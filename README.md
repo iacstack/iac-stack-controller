@@ -50,6 +50,147 @@ Manage infrastructure through a declarative Kubernetes API, with lifecycle manag
 
 Infrastructure intent persists independently of individual workflow executions, allowing the controller to coordinate reconciliation over time.
 
+## How it works
+
+Declare an infrastructure stack, select an execution workflow, and let the controller coordinate its lifecycle.
+
+### 1. Declare an infrastructure stack
+
+The following example describes an EKS stack that uses an existing IaC repository, a governed execution workflow, and a network dependency.
+
+> **Proposed API (`v1alpha1`):** This example illustrates the intended standalone API, including the proposed `inputs` and `lifecycle.deletionPolicy` fields. It is not an installable manifest for the current proof of concept. The API group `iacstack.io` is provisional pending domain verification.
+
+```yaml
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: eks-production
+
+spec:
+  sourceRef:
+    repository: https://github.com/org/infrastructure.git
+    path: stacks/eks
+    version: v1.0.0
+
+  workflowRef:
+    name: governed
+
+  inputs:
+    entity: br
+    environment: prod
+    region: us-east-1
+
+  dependsOn:
+    - name: network-production
+
+  suspend: false
+
+  reconciliation:
+    driftCheckInterval: 24h
+    retryPolicy:
+      strategy: ExponentialBackoff
+      interval: 30s
+      maxInterval: 10m
+      maxRetries: 3
+
+  lifecycle:
+    destroy: false
+    deletionPolicy: Retain
+```
+
+| Field | Purpose |
+| --- | --- |
+| `sourceRef` | Identifies the existing IaC source, path, and revision. The workflow resolves and pins the effective revision. |
+| `workflowRef` | Selects a registered execution integration by alias. If omitted, the configured default is used. |
+| `inputs` | Supplies user-defined data to the execution workflow without imposing tool-specific semantics. The proposed initial format is a map of string values. |
+| `dependsOn` | Declares prerequisite stacks in the same namespace. |
+| `suspend` | Controls whether new reconciliation attempts may be scheduled. |
+| `reconciliation` | Configures periodic drift checks and retry behavior. |
+| `lifecycle` | Expresses explicit destruction intent and the policy for deleting the stack resource. |
+
+The proposed `deletionPolicy` uses `Retain` as the safe default and `Destroy` to request governed teardown upon deletion. Setting `destroy: true` expresses explicit destruction intent while the stack resource still exists. Neither setting bypasses workflow governance or grants implicit authorization to modify infrastructure.
+
+### 2. Reuse your existing configuration model
+
+The controller passes the declared inputs to the execution workflow. It does not interpret them as Terraform variables or enforce a specific infrastructure configuration model.
+
+For teams using centralized configuration, the workflow can use identifiers such as `entity` and `environment` to resolve the appropriate configuration files, backend, and target.
+
+For teams using traditional IaC inputs, a compatible workflow can instead map the supplied values directly to the module's variables.
+
+```yaml
+# Alternative inputs for a workflow that maps them to module variables.
+inputs:
+  instance_type: t3.medium
+  instance_count: "3"
+  enable_monitoring: "true"
+```
+
+The workflow is responsible for validation and any conversion to the types expected by the IaC tool. Credentials and sensitive values should be obtained through authorized secret mechanisms, not embedded in the stack inputs.
+
+### 3. Execute the selected workflow
+
+The controller observes the stack, evaluates dependencies and reconciliation requirements, and starts the registered `governed` integration through the Argo Workflows adapter.
+
+In this example, the organization has configured a Terraform workflow with policy-driven decisions, conditional human approval, and the controller's authorization handshake enabled.
+
+```mermaid
+flowchart TD
+    subgraph Control["IaC Stack Controller"]
+        A["Observe IaCStack"] --> B["Evaluate dependencies and reconciliation"]
+        B --> C["Resolve workflow alias: governed"]
+        C --> D["Submit execution intent"]
+        H["Validate current intent and authorize"]
+        S["Track result and update stack status"]
+    end
+    subgraph Execution["Argo Workflows — example governed workflow"]
+        E["Prepare: resolve source, target, state and inputs"] --> F["Plan"]
+        F --> G{"Changes detected?"}
+        G -->|No| N["Report NoChanges"]
+        G -->|Yes| P["Evaluate policies with OPA"]
+        P --> Q{"Policy decision"}
+        Q -->|Deny| X["Report Blocked"]
+        Q -->|Manual approval| M["Wait for human approval"]
+        Q -->|Automatic approval| R["Request controller authorization"]
+        M -->|Approved| R
+        M -->|Rejected| X
+        R --> K["Claim valid authorization"]
+        K --> L["Apply approved plan"]
+        L --> V["Verify infrastructure"]
+        V --> W["Report Verified"]
+    end
+    D --> E
+    R --> H
+    H --> K
+    N --> S
+    X --> S
+    W --> S
+```
+
+*Illustrative successful and governance-blocked paths, not a mandatory workflow definition. The diagram assumes authorization is enabled and that the claim succeeds. Operational failures, cancellation, stale intents, and authorization conflicts are handled by the execution contract and controller.*
+
+The workflow publishes its resolved source and target binding before reporting progress, requesting authorization, or reporting success. Policy evaluation and human approval determine whether a change is acceptable; controller authorization separately confirms that the execution is still associated with the current valid intent. An automatic policy decision does not bypass the authorization handshake.
+
+The organization can replace OPA, add scanners, cost analysis, or tests, or choose a different approval strategy without modifying the controller.
+
+### 4. Continue managing the lifecycle
+
+The workflow reports its outcome through the execution contract. The controller updates the resource status and conditions and continues observing the declared intent.
+
+| Event | Expected behavior |
+| --- | --- |
+| Source revision or inputs change | Evaluate the updated intent and coordinate a new execution safely. |
+| Dependency is not ready | Wait until the dependency requirements are satisfied. |
+| Drift-check interval elapses | Schedule a drift check through the selected workflow; remediation follows that workflow's governance. |
+| Retryable execution failure | Apply the configured retry strategy when eligible. |
+| Explicit destroy intent | Coordinate destruction through the selected workflow and its governance controls. |
+| Stack deletion with `Retain` | Remove the stack resource without destroying its managed infrastructure. |
+| Stack deletion with `Destroy` | Request governed teardown before finalizing deletion. |
+
+Only one execution may be active per stack. State locking and protection against multiple stacks managing the same infrastructure remain responsibilities of the workflow and its backend.
+
+**One declarative API. Your existing IaC. Your own workflows. Continuous lifecycle management.**
+
 ## The problem
 
 Organizations often already have years of investment in Infrastructure as Code: reusable modules, established remote backends, CI pipelines, approval processes, security policies, and production infrastructure.

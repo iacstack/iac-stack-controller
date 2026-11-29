@@ -215,9 +215,6 @@ Argo Workflows is the only implemented execution-engine integration today. The a
 | Terraform | Initial reference workflow |
 | OpenTofu | Initial reference workflow |
 | Pulumi | Potential integration |
-| AWS CloudFormation | Potential integration |
-| AWS CDK | Potential integration |
-| Ansible | Potential integration, subject to compatible lifecycle semantics |
 
 The controller's execution contract is independent of the IaC tool. Additional tools require compatible workflows and validation of their lifecycle, identity, state, and verification semantics before they can be considered supported integrations.
 

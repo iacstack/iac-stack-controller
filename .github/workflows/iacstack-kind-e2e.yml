@@ -1,0 +1,66 @@
+name: IaCStack E2E em Kind
+
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kind-e2e:
+    name: Kind / ${{ matrix.engine }} / ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [tofu, terraform]
+        group: [governance, independent, lifecycle, recovery, active-execution, adoption]
+        include:
+          - group: governance
+            scenarios: governed approvals
+          - group: independent
+            scenarios: independent concurrency
+          - group: lifecycle
+            scenarios: dependencies deletion suspended-deletion
+          - group: recovery
+            scenarios: retries disappearance
+          - group: active-execution
+            scenarios: approved-stale restart-active changed-target
+          - group: adoption
+            scenarios: partial-apply brownfield
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+          cache: false
+      - name: Preparar ferramentas de teste
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/iacstack-venv"
+          "$RUNNER_TEMP/iacstack-venv/bin/pip" install PyYAML
+          kubectl version --client
+          helm version --short
+          docker buildx version
+      - name: Executar cenários no Kind
+        env:
+          IAC_ENGINE: ${{ matrix.engine }}
+          SCENARIOS: ${{ matrix.scenarios }}
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/iacstack-diagnostics"
+          read -r -a scenarios <<< "$SCENARIOS"
+          args=()
+          for scenario in "${scenarios[@]}"; do args+=(--scenario "$scenario"); done
+          "$RUNNER_TEMP/iacstack-venv/bin/python" -u tests/e2e/run.py \
+            --engine "$IAC_ENGINE" --timeout 420 --diagnostics "$RUNNER_TEMP/iacstack-diagnostics" "${args[@]}" \
+            2>&1 | tee "$RUNNER_TEMP/iacstack-diagnostics/run.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iacstack-e2e-${{ matrix.engine }}-${{ matrix.group }}
+          path: ${{ runner.temp }}/iacstack-diagnostics
+          if-no-files-found: warn
+          retention-days: 7

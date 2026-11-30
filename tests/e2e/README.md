@@ -1,0 +1,53 @@
+# IaCStack E2E em Kind
+
+A bateria sobe um cluster Kind exclusivo e instala o CRD, o controller e o Argo Workflows. Execute sob demanda, a partir da raiz deste repositório, com Docker em execução, Docker Buildx, Kind, kubectl, Helm, Python 3 e PyYAML. O primeiro uso baixa as imagens, o chart do Argo e o provider Kubernetes do binário escolhido.
+
+```bash
+python3 -m pip install PyYAML
+python3 tests/e2e/run.py --engine terraform
+```
+
+O padrão local é `tofu` quando `--engine` é omitido. A mesma seleção vale para o workflow de referência, o workflow independente e o Job que prepara o state brownfield.
+
+No GitHub, abra **Actions → IaCStack E2E em Kind → Run workflow** para rodar Terraform e OpenTofu. A execução sob demanda distribui a bateria entre governança, workflow independente, lifecycle, recuperação, mudanças durante a execução e adoção. Cada grupo guarda seus diagnósticos como artefato, inclusive quando um cenário falha.
+
+Há dois workflows reais. A referência usa o runner e os módulos OPA da fixture. A fixture usa Git local e backend Kubernetes e guarda os artefatos em um endpoint S3 de teste (Moto). O workflow independente usa outro template, sem OPA, e tem variantes com e sem claim. O binário selecionado gerencia ConfigMaps no Kind e os testes alteram esses ConfigMaps diretamente para detectar drift e conferir a remediação. Os comandos passam um kubeconfig exclusivo ao kubectl e ao Helm.
+
+| Cenário | Aceite |
+| --- | --- |
+| `governed` | Criação por AutoApply, atualização aprovada, NoChanges, drift com remediação automática e com aprovação, Deny, substituição no diff e verificação do log, do artefato e do resumo do plan. |
+| `independent` | Apply, drift automático e mudança permitida por template sem OPA, além de uma variante com claim. |
+| `approvals` | Rejeição, expiração e tentativa de aprovar depois que outra revisão substituiu a anterior. |
+| `dependencies` | Perda de Ready cancela a tentativa antes do claim, e o retorno da dependência inicia outra tentativa. |
+| `retries` | Três retries, esgotamento persistido após reinício do controller, drift parado e retry manual sem replay da anotação. |
+| `disappearance` | Workflow removido antes do claim, depois do claim e em integração sem handshake. |
+| `deletion` | Retain, destroy explícito e retry de teardown rejeitado preservando o alvo. |
+| `suspended-deletion` | Teardown após retirar a suspensão, com mudança de alvo bloqueada e aprovação do alvo original. |
+| `concurrency` | Claims de stacks independentes em paralelo e coalescência de alterações enquanto um claim está ativo. |
+| `approved-stale` | A CLI recusa o claim de um plano aprovado cuja intenção mudou, mesmo com o controller temporariamente parado. |
+| `restart-active` | O controller reinicia com um gate aberto e outro workflow em Applying. O gate, o claim e as duas identidades são preservados. |
+| `changed-target` | Uma mudança externa após o plan faz a revalidação abortar o apply antes do claim. |
+| `partial-apply` | O segundo recurso falha após a criação do primeiro. O retry converge e preserva o UID do primeiro recurso. |
+| `brownfield` | Um Job legado grava o state e cria o recurso. A adesão ao mesmo backend resulta em NoChanges e preserva o UID. |
+
+Use `--scenario` várias vezes para rodar um recorte. Cada espera tem limite ajustável com `--timeout`.
+
+```bash
+python3 tests/e2e/run.py --scenario governed --scenario independent --keep-cluster
+```
+
+A bateria imprime o diretório de diagnóstico com status dos CRs e workflows, eventos e logs. Por padrão, apaga o cluster ao terminar. Com `--keep-cluster`, também imprime o nome e o kubeconfig para inspeção manual.
+
+```bash
+kubectl --kubeconfig CAMINHO -n argo-workflows port-forward svc/argo-workflows-server 2746:2746
+```
+
+Para inspeção visual, abra `https://localhost:2746` com a autenticação de cliente da instalação. A automação confere a saída do nó e o artefato pela API. A aparência do gate continua sendo um aceite visual. O ensaio no EKS cobre em separado Pod Identity, S3 AWS, roles e rede.
+
+## Evoluir a bateria
+
+- Acrescente uma regressão ao cenário existente quando ela exercitar o mesmo fluxo. Crie um cenário separado para um comportamento com preparação própria.
+- Verifique o status do `IaCStack` e o estado do recurso no destino. Use condições observáveis para sincronizar a execução.
+- Para um cenário novo, registre-o em `SCENARIOS`, inclua-o em um grupo do workflow e documente o resultado esperado na tabela acima.
+
+Para inspecionar o cluster depois da execução, use `--keep-cluster` e o kubeconfig impresso. Ao terminar, remova o cluster com `kind delete cluster --name <nome-impresso>`. Remova as imagens locais do teste pelas tags com o mesmo nome de cluster e apague o kubeconfig de diagnóstico quando ele não for mais necessário.

@@ -1,0 +1,44 @@
+name: Validate controller and execution contract
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  controller:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check formatting and dependencies
+        run: |
+          test -z "$(gofmt -l api cmd internal)"
+          go mod tidy -diff
+      - name: Test and build
+        run: |
+          go test -race ./...
+          go vet ./...
+          go build -mod=readonly ./cmd ./cmd/iacstack
+      - name: Test with Kubernetes API and etcd
+        run: |
+          go install sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.21
+          export KUBEBUILDER_ASSETS="$("$(go env GOPATH)/bin/setup-envtest" use 1.33.x -p path)"
+          test -x "$KUBEBUILDER_ASSETS/kube-apiserver"
+          test -x "$KUBEBUILDER_ASSETS/etcd"
+          go test -race -count=1 ./internal/controller -run TestEnvtest
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check schema and contract fixtures
+        run: |
+          python -m pip install PyYAML jsonschema
+          python -m unittest discover -s tests/contract
+          bash -n tests/e2e/independent.sh
+          bash -n tests/e2e/fixtures/governed/pipeline.sh

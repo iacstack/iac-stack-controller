@@ -1,0 +1,274 @@
+package argo
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+
+	"github.com/go-logr/logr"
+
+	"github.com/iacstack/iac-stack-controller/internal/execution"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/log"
+)
+
+type M = execution.Data
+
+const uidLabel = "iacstack.io/stack-uid"
+const stackNameKey = "iacstack.io/stack-name"
+const workflowLabel = "iacstack.io/workflow"
+const workflowLabelValue = "iacstack"
+
+type Adapter struct {
+	Client client.Client
+	Reader client.Reader
+	Config WorkflowConfig
+}
+
+var _ execution.Engine = (*Adapter)(nil)
+
+func obj(v any) M      { m, _ := v.(map[string]any); return m }
+func str(v any) string { s, _ := v.(string); return s }
+func arr(v any) []any  { a, _ := v.([]any); return a }
+
+func (a *Adapter) Validate() error { return a.Config.Validate() }
+func (a *Adapter) Snapshot() M     { return a.Config.Snapshot() }
+
+func WorkflowObject() *unstructured.Unstructured {
+	o := &unstructured.Unstructured{}
+	o.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Workflow"})
+	return o
+}
+
+func (a *Adapter) Raw(ctx context.Context, name string) (*unstructured.Unstructured, error) {
+	w := WorkflowObject()
+	err := a.Reader.Get(ctx, client.ObjectKey{Namespace: a.Config.Namespace, Name: name}, w)
+	if apierrors.IsNotFound(err) {
+		return nil, nil
+	}
+	return w, err
+}
+
+func (a *Adapter) body(req execution.Request) (*unstructured.Unstructured, error) {
+	intent, err := json.Marshal(req)
+	if err != nil {
+		return nil, err
+	}
+	w := WorkflowObject()
+	w.SetName(req.Workflow)
+	w.SetNamespace(a.Config.Namespace)
+	labels := map[string]string{
+		workflowLabel: workflowLabelValue,
+		uidLabel:      req.Intent.UID,
+	}
+	if len(req.Intent.Stack) <= 63 {
+		labels[stackNameKey] = req.Intent.Stack
+	} else {
+		w.SetAnnotations(map[string]string{stackNameKey: req.Intent.Stack})
+	}
+	w.SetLabels(labels)
+	w.Object["spec"] = M{
+		"serviceAccountName":  a.Config.ServiceAccountName,
+		"workflowTemplateRef": M{"name": a.Config.TemplateRef.Name},
+		"arguments":           M{"parameters": []any{M{"name": a.Config.Parameters.Input.Intent, "value": string(intent)}}},
+	}
+	return w, nil
+}
+
+func (a *Adapter) Create(ctx context.Context, req execution.Request) error {
+	w, err := a.body(req)
+	if err != nil {
+		return err
+	}
+	err = a.Client.Create(ctx, w)
+	if err == nil {
+		a.logger(ctx, req).Info("workflow created", "event", "execution.created")
+	}
+	return err
+}
+
+func (a *Adapter) valid(w *unstructured.Unstructured, req execution.Request) bool {
+	labels, spec := w.GetLabels(), obj(w.Object["spec"])
+	if w.GetName() != req.Workflow || w.GetNamespace() != a.Config.Namespace ||
+		labels[workflowLabel] != workflowLabelValue ||
+		labels[uidLabel] != req.Intent.UID || stackName(w) != req.Intent.Stack ||
+		spec["serviceAccountName"] != a.Config.ServiceAccountName ||
+		obj(spec["workflowTemplateRef"])["name"] != a.Config.TemplateRef.Name ||
+		obj(spec["workflowTemplateRef"])["clusterScope"] == true {
+		return false
+	}
+	params := arr(obj(spec["arguments"])["parameters"])
+	if len(params) != 1 || obj(params[0])["name"] != a.Config.Parameters.Input.Intent {
+		return false
+	}
+	expected, err := json.Marshal(req)
+	return err == nil && str(obj(params[0])["value"]) == string(expected)
+}
+
+func (a *Adapter) logger(ctx context.Context, req execution.Request) logr.Logger {
+	return log.FromContext(ctx).WithValues("component", "argo-adapter", "workflow", req.Workflow,
+		"intentHash", req.IntentHash, "workflowNamespace", a.Config.Namespace,
+		"workflowTemplate", a.Config.TemplateRef.Name, "authorizationRequired", a.Config.RequiresAuthorization())
+}
+
+func (a *Adapter) Get(ctx context.Context, req execution.Request) (*execution.Run, error) {
+	w, err := a.Raw(ctx, req.Workflow)
+	if err != nil || w == nil {
+		return nil, err
+	}
+	if !a.valid(w, req) {
+		a.logger(ctx, req).V(1).Info("workflow identity invalid", "event", "execution.identity.invalid")
+		return &execution.Run{}, nil
+	}
+	return observeWithDiagnostic(w, a.Config.Parameters.Output, req, a.Config.RequiresAuthorization(), func(reason, output string) {
+		a.logger(ctx, req).V(1).Info("execution contract invalid", "event", "execution.contract.invalid", "reason", reason, "output", output)
+	}), nil
+}
+
+func (a *Adapter) Cancel(ctx context.Context, req execution.Request) error {
+	w, err := a.Raw(ctx, req.Workflow)
+	if err != nil || w == nil {
+		return err
+	}
+	if !a.valid(w, req) {
+		return fmt.Errorf("identidade de execução inválida")
+	}
+	spec := obj(w.Object["spec"])
+	if spec["shutdown"] == "Terminate" {
+		return nil
+	}
+	old := w.DeepCopy()
+	spec["shutdown"] = "Terminate"
+	err = a.Client.Patch(ctx, w, client.MergeFromWithOptions(old, client.MergeFromWithOptimisticLock{}))
+	if err == nil {
+		a.logger(ctx, req).Info("workflow termination requested", "event", "execution.cancel.requested")
+	}
+	return err
+}
+
+func observe(w *unstructured.Unstructured, names OutputParameters, req execution.Request) *execution.Run {
+	return observeWithAuthorization(w, names, req, true)
+}
+
+func observeWithAuthorization(w *unstructured.Unstructured, names OutputParameters, req execution.Request, authorizationRequired bool) *execution.Run {
+	return observeWithDiagnostic(w, names, req, authorizationRequired, func(string, string) {})
+}
+
+func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters, req execution.Request, authorizationRequired bool, diagnostic func(string, string)) *execution.Run {
+	status := obj(w.Object["status"])
+	native := str(status["phase"])
+	phase := execution.Running
+	terminal := native == "Succeeded" || native == "Failed" || native == "Error"
+	if native == "" || native == "Pending" {
+		phase = execution.Pending
+	}
+	out := &execution.Run{Valid: true, Phase: phase}
+	invalid := func(reason, output string) *execution.Run {
+		diagnostic(reason, output)
+		if terminal {
+			phase = execution.Blocked
+		}
+		return &execution.Run{Valid: true, Phase: phase, ContractError: true}
+	}
+	if native != "" && native != "Pending" && native != "Running" && !terminal {
+		return invalid("InvalidNativePhase", "")
+	}
+
+	outputs := map[string]string{}
+	for _, p := range arr(obj(status["outputs"])["parameters"]) {
+		param := obj(p)
+		key := str(param["name"])
+		if key == "" {
+			continue
+		}
+		switch key {
+		case names.State, names.Authorization, names.Result, names.ResolvedSource:
+			value, ok := param["value"].(string)
+			if _, exists := outputs[key]; exists || !ok {
+				return invalid("DuplicateOrNonStringOutput", key)
+			}
+			outputs[key] = value
+		}
+	}
+
+	if raw := outputs[names.ResolvedSource]; raw != "" {
+		var source execution.ResolvedSource
+		if !execution.DecodeOutput(raw, &source) || source.Identity != req.Identity ||
+			!req.AcceptsResolution(source.Resolution) {
+			return invalid("InvalidResolvedSource", names.ResolvedSource)
+		}
+		out.Resolution = &source.Resolution
+	}
+	if raw := outputs[names.State]; raw != "" {
+		var progress execution.Progress
+		if !execution.DecodeOutput(raw, &progress) || progress.Identity != req.Identity ||
+			(progress.Phase != execution.Running && progress.Phase != execution.Waiting) ||
+			!execution.ValidDiagnostics(progress.Diagnostics) || out.Resolution == nil {
+			return invalid("InvalidProgress", names.State)
+		}
+		out.Progress = &progress
+	}
+	if raw := outputs[names.Authorization]; raw != "" {
+		if !authorizationRequired {
+			return invalid("UnexpectedAuthorization", names.Authorization)
+		}
+		var approval execution.Authorization
+		if !execution.DecodeOutput(raw, &approval) || approval.Identity != req.Identity ||
+			!execution.ValidOpaque(approval.Token) || out.Resolution == nil {
+			return invalid("InvalidAuthorization", names.Authorization)
+		}
+		out.Authorization = approval.Token
+	}
+	if raw := outputs[names.Result]; raw != "" {
+		var result execution.Result
+		if !execution.DecodeOutput(raw, &result) || result.Identity != req.Identity || !execution.ValidDiagnostics(result.Diagnostics) {
+			return invalid("InvalidResult", names.Result)
+		}
+		switch result.Outcome {
+		case execution.NoChanges:
+			if req.Intent.Operation != execution.Apply || out.Resolution == nil || out.Authorization != "" ||
+				(out.Progress != nil && out.Progress.Phase == execution.Waiting) || (terminal && native != "Succeeded") {
+				return invalid("InconsistentNoChanges", names.Result)
+			}
+			if terminal {
+				out.Phase = execution.Succeeded
+			}
+		case execution.Verified:
+			if out.Resolution == nil || (authorizationRequired && out.Authorization == "") || (terminal && native != "Succeeded") {
+				return invalid("InconsistentVerified", names.Result)
+			}
+			if terminal {
+				out.Phase = execution.Succeeded
+			}
+		case execution.OutcomeBlocked:
+			if out.Authorization != "" {
+				return invalid("UnexpectedAuthorization", names.Result)
+			}
+			if terminal {
+				out.Phase = execution.Blocked
+			}
+		case execution.OutcomeCancelled:
+			if terminal {
+				out.Phase = execution.Cancelled
+			}
+		default:
+			return invalid("UnknownOutcome", names.Result)
+		}
+		out.Result = &result
+		return out
+	}
+	switch {
+	case native == "Succeeded":
+		return invalid("MissingTerminalResult", names.Result)
+	case terminal:
+		out.Phase = execution.Failed
+	case out.Authorization != "":
+		out.Phase = execution.AuthorizationRequested
+	case out.Progress != nil && out.Progress.Phase == execution.Waiting:
+		out.Phase = execution.Waiting
+	}
+	return out
+}

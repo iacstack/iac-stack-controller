@@ -1,0 +1,356 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack
+  namespace: argo-workflows
+spec:
+  entrypoint: reconcile
+  artifactRepositoryRef:
+    configMap: iacstack-artifact-repository
+    key: s3
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+      - name: intent
+  volumes:
+    - name: workspace
+      emptyDir: {}
+    - name: common
+      configMap:
+        name: iacstack-common
+    - name: platform
+      configMap:
+        name: iacstack-platform
+    - name: scripts
+      configMap:
+        name: iacstack-scripts
+    - name: policy
+      configMap:
+        name: iacstack-policy
+    - name: profile
+      configMap:
+        name: iacstack-simulator-profile
+  templates:
+    - name: reconcile
+      steps:
+        - - {name: resolve, template: resolve}
+        - - name: prepare
+            template: prepare
+            when: '{{steps.resolve.outputs.parameters.allowed}} == true'
+        - - name: execute
+            template: execute
+            arguments:
+              artifacts:
+                - name: workspace
+                  from: '{{steps.prepare.outputs.artifacts.workspace}}'
+            when: "{{=steps.resolve.outputs.parameters.allowed == 'true' && steps.prepare.outputs.parameters.allowed == 'true'}}"
+        - - name: cleanup
+            template: cleanup
+            continueOn: {failed: true, error: true}
+            when: "{{=steps.prepare.status == 'Succeeded' && steps.prepare.outputs.parameters.allowed == 'true'}}"
+    - name: execute
+      inputs:
+        artifacts:
+          - name: workspace
+      steps:
+        - - name: init
+            template: init
+            arguments:
+              artifacts:
+                - {name: workspace, from: '{{inputs.artifacts.workspace}}'}
+        - - name: validate
+            template: validate
+            arguments:
+              artifacts:
+                - {name: workspace, from: '{{steps.init.outputs.artifacts.workspace}}'}
+        - - name: plan
+            template: plan
+            arguments:
+              artifacts:
+                - {name: workspace, from: '{{steps.init.outputs.artifacts.workspace}}'}
+        - - name: opa
+            template: opa
+            arguments:
+              artifacts:
+                - {name: policy-input, from: '{{steps.plan.outputs.artifacts.policy-input}}'}
+            continueOn: {failed: true, error: true}
+        - - name: decision
+            template: decision
+            arguments:
+              parameters:
+                - name: result
+                  value: "{{=steps.opa.status == 'Succeeded' ? steps.opa.outputs.result : ''}}"
+                - {name: plan-hash, value: '{{steps.plan.outputs.parameters.plan-hash}}'}
+                - {name: document-hash, value: '{{steps.plan.outputs.parameters.document-hash}}'}
+                - {name: context-hash, value: '{{steps.plan.outputs.parameters.context-hash}}'}
+                - {name: plan-exit, value: '{{steps.plan.outputs.parameters.plan-exit}}'}
+                - {name: drift-detected, value: '{{steps.plan.outputs.parameters.drift-detected}}'}
+        - - name: approval
+            template: approval
+            when: '{{steps.decision.outputs.parameters.decision}} == RequireApproval'
+        - - name: authorize
+            template: authorize
+            arguments:
+              parameters:
+                - {name: decision, value: '{{steps.decision.outputs.parameters.decision}}'}
+                - {name: plan-hash, value: '{{steps.plan.outputs.parameters.plan-hash}}'}
+                - name: approval
+                  value: "{{=steps.decision.outputs.parameters.decision == 'RequireApproval' ? steps.approval.outputs.parameters.approval : 'Reject'}}"
+        - - name: apply
+            template: apply
+            when: "{{=steps.authorize.outputs.parameters['apply-request'] != 'none'}}"
+            arguments:
+              parameters:
+                - {name: plan-hash, value: '{{steps.plan.outputs.parameters.plan-hash}}'}
+                - {name: manifest-hash, value: '{{steps.plan.outputs.parameters.manifest-hash}}'}
+              artifacts:
+                - {name: workspace, from: '{{steps.plan.outputs.artifacts.workspace}}'}
+        - - name: verify
+            template: verify
+            when: "{{=steps.authorize.outputs.parameters['apply-request'] != 'none'}}"
+            arguments:
+              artifacts:
+                - {name: workspace, from: '{{steps.apply.outputs.artifacts.workspace}}'}
+    - name: resolve
+      activeDeadlineSeconds: 90
+      container:
+        image: iacstack-runner:local
+        imagePullPolicy: IfNotPresent
+        command: [bash, /platform/scripts/pipeline.sh]
+        args: [resolve]
+        env:
+          - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+          - {name: WORKFLOW, value: '{{workflow.name}}'}
+        volumeMounts:
+          - {name: scripts, mountPath: /platform/scripts, readOnly: true}
+          - {name: profile, mountPath: /platform/profile, readOnly: true}
+          - {name: common, mountPath: /platform/common, readOnly: true}
+          - {name: platform, mountPath: /platform/platform, readOnly: true}
+        securityContext: &restricted
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+      outputs:
+        parameters:
+          - {name: allowed, valueFrom: {path: /tmp/allowed}}
+          - {name: execution-context, globalName: execution-context, valueFrom: {path: /tmp/execution-context}}
+          - {name: execution-result, globalName: execution-result, valueFrom: {path: /tmp/execution-result}}
+    - name: prepare
+      activeDeadlineSeconds: 900
+      container:
+        <<: &runner
+          image: iacstack-runner:local
+          imagePullPolicy: IfNotPresent
+          command: [bash, /platform/scripts/pipeline.sh]
+          env:
+            - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+            - {name: WORKFLOW, value: '{{workflow.name}}'}
+            - {name: EXECUTION_CONTEXT, value: '{{workflow.outputs.parameters.execution-context}}'}
+          volumeMounts:
+            - {name: workspace, mountPath: /state}
+            - {name: scripts, mountPath: /platform/scripts, readOnly: true}
+            - {name: policy, mountPath: /platform/policy, readOnly: true}
+          securityContext: *restricted
+        args: [prepare]
+      outputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+            s3:
+              key: artifacts/{{workflow.uid}}/{{pod.name}}/workspace.tgz
+        parameters:
+          - {name: allowed, valueFrom: {path: /tmp/allowed}}
+          - {name: resolved-source, globalName: resolved-source, valueFrom: {path: /tmp/resolved-source}}
+          - {name: execution-result, globalName: execution-result, valueFrom: {path: /tmp/execution-result}}
+    - name: init
+      inputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+      activeDeadlineSeconds: 900
+      container:
+        <<: *runner
+        args: [init]
+      outputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+            s3:
+              key: artifacts/{{workflow.uid}}/{{pod.name}}/workspace.tgz
+    - name: validate
+      inputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+      activeDeadlineSeconds: 900
+      container:
+        <<: *runner
+        args: [validate]
+    - name: plan
+      inputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+      activeDeadlineSeconds: 900
+      container:
+        <<: *runner
+        args: [plan]
+      outputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+            s3:
+              key: artifacts/{{workflow.uid}}/{{pod.name}}/workspace.tgz
+          - name: policy-input
+            path: /state/{{workflow.name}}/policy-input.json
+            archive:
+              none: {}
+            s3:
+              key: artifacts/{{workflow.uid}}/{{pod.name}}/policy-input.json
+          - name: plan-review
+            path: /state/{{workflow.name}}/plan-review.txt
+            archive:
+              none: {}
+            s3:
+              key: artifacts/{{workflow.uid}}/{{pod.name}}/plan-review.txt
+        parameters:
+          - {name: plan-hash, valueFrom: {path: /tmp/plan-hash}}
+          - {name: document-hash, valueFrom: {path: /tmp/document-hash}}
+          - {name: context-hash, valueFrom: {path: /tmp/context-hash}}
+          - {name: plan-exit, valueFrom: {path: /tmp/plan-exit}}
+          - {name: plan-summary, globalName: plan-summary, valueFrom: {path: /tmp/plan-summary}}
+          - {name: drift-detected, valueFrom: {path: /tmp/drift-detected}}
+          - {name: manifest-hash, valueFrom: {path: /tmp/manifest-hash}}
+    - name: opa
+      inputs:
+        artifacts:
+          - name: policy-input
+            path: /tmp/policy-input.json
+      activeDeadlineSeconds: 60
+      container:
+        image: openpolicyagent/opa:1.11.0-static
+        command: [/opa]
+        # O ConfigMap expõe as mesmas regras em entradas visíveis e em ..data.
+        args:
+          - eval
+          - --fail
+          - --format=raw
+          - --ignore
+          - '..*'
+          - --data
+          - /platform/policy
+          - --input
+          - /tmp/policy-input.json
+          - data.iacstack.decision
+        volumeMounts:
+          - {name: policy, mountPath: /platform/policy, readOnly: true}
+        securityContext: *restricted
+    - name: decision
+      activeDeadlineSeconds: 60
+      inputs:
+        parameters:
+          - {name: result}
+          - {name: plan-hash}
+          - {name: document-hash}
+          - {name: context-hash}
+          - {name: plan-exit}
+          - {name: drift-detected}
+      container:
+        <<: *runner
+        args: [decision]
+        env:
+          - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+          - {name: WORKFLOW, value: '{{workflow.name}}'}
+          - {name: EXECUTION_CONTEXT, value: '{{workflow.outputs.parameters.execution-context}}'}
+          - {name: POLICY_RESULT, value: '{{inputs.parameters.result}}'}
+          - {name: PLAN_HASH, value: '{{inputs.parameters.plan-hash}}'}
+          - {name: DOCUMENT_HASH, value: '{{inputs.parameters.document-hash}}'}
+          - {name: CONTEXT_HASH, value: '{{inputs.parameters.context-hash}}'}
+          - {name: PLAN_EXIT, value: '{{inputs.parameters.plan-exit}}'}
+          - {name: DRIFT_DETECTED, value: '{{inputs.parameters.drift-detected}}'}
+      outputs:
+        parameters:
+          - {name: decision, valueFrom: {path: /tmp/decision}}
+          - {name: execution-state, globalName: execution-state, valueFrom: {path: /tmp/execution-state}}
+    - name: approval
+      suspend:
+        duration: "24h"
+      inputs:
+        parameters:
+          - name: approval
+            default: Reject
+            enum: [Reject, Approve]
+            description: '{{workflow.outputs.parameters.plan-summary}}. Open the **plan** node and read its logs or the **plan-review** artifact before deciding. Replacements are counted separately.'
+      outputs:
+        parameters:
+          - name: approval
+            valueFrom:
+              supplied: {}
+              default: Reject
+    - name: authorize
+      activeDeadlineSeconds: 60
+      inputs:
+        parameters:
+          - {name: decision}
+          - {name: plan-hash}
+          - {name: approval}
+      container:
+        <<: *runner
+        args: [authorize]
+        env:
+          - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+          - {name: WORKFLOW, value: '{{workflow.name}}'}
+          - {name: EXECUTION_CONTEXT, value: '{{workflow.outputs.parameters.execution-context}}'}
+          - {name: DECISION, value: '{{inputs.parameters.decision}}'}
+          - {name: PLAN_HASH, value: '{{inputs.parameters.plan-hash}}'}
+          - {name: APPROVAL, value: '{{inputs.parameters.approval}}'}
+      outputs:
+        parameters:
+          - {name: apply-request, valueFrom: {path: /tmp/apply-request}}
+          - {name: authorization-request, globalName: authorization-request, valueFrom: {path: /tmp/authorization-request}}
+          - {name: execution-result, globalName: execution-result, valueFrom: {path: /tmp/execution-result}}
+    - name: apply
+      activeDeadlineSeconds: 3600
+      inputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+        parameters:
+          - {name: plan-hash}
+          - {name: manifest-hash}
+      container:
+        <<: *runner
+        args: [apply]
+        env:
+          - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+          - {name: WORKFLOW, value: '{{workflow.name}}'}
+          - {name: EXECUTION_CONTEXT, value: '{{workflow.outputs.parameters.execution-context}}'}
+          - {name: PLAN_HASH, value: '{{inputs.parameters.plan-hash}}'}
+          - {name: MANIFEST_HASH, value: '{{inputs.parameters.manifest-hash}}'}
+      outputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+            s3:
+              key: artifacts/{{workflow.uid}}/{{pod.name}}/workspace.tgz
+    - name: verify
+      inputs:
+        artifacts:
+          - name: workspace
+            path: /state/{{workflow.name}}
+      activeDeadlineSeconds: 900
+      container:
+        <<: *runner
+        args: [verify]
+      outputs:
+        parameters:
+          - {name: execution-result, globalName: execution-result, valueFrom: {path: /tmp/execution-result}}
+    - name: cleanup
+      activeDeadlineSeconds: 60
+      container:
+        <<: *runner
+        args: [cleanup]

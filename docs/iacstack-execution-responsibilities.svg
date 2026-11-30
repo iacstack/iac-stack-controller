@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 1130" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif"><title id="title">IaC Stack — Responsabilidades de execução</title><desc id="desc">Controller gerencia lifecycle, Argo Workflows orquestra e pipeline executa. A CLI implementa o cliente do contrato. Diagrama da pipeline governada com aprovação, autorização, claim, apply e verificação.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#516477"/></marker>
+<symbol id="gear" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="5"/><path d="M13 3h6l1 4 3 2 4-1 3 5-3 3 0 3 3 3-3 5-4-1-3 2-1 3h-6l-1-3-3-2-4 1-3-5 3-3v-3l-3-3 3-5 4 1 3-2z"/></g></symbol>
+<symbol id="doc" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h12l7 7v19H7zM19 3v8h7M12 16h9M12 21h9M12 25h6"/></g></symbol>
+<symbol id="plug" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3v8M21 3v8M7 11h18v4a9 9 0 0 1-18 0zM16 24v6"/></g></symbol>
+<symbol id="nodes" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="2" width="8" height="7" rx="2"/><rect x="2" y="23" width="8" height="7" rx="2"/><rect x="22" y="23" width="8" height="7" rx="2"/><path d="M16 9v7H6v7M16 16h10v7"/></g></symbol>
+<symbol id="layers" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 14 8-14 8L2 11zM2 17l14 8 14-8M2 23l14 8 14-8"/></g></symbol>
+<symbol id="cube" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 12 7v13l-12 7-12-7V10zM4 10l12 7 12-7M16 17v13"/></g></symbol>
+<symbol id="check" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="13"/><path d="m9 16 5 5 9-10"/></g></symbol>
+<symbol id="plan" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="20" height="27" rx="2"/><path d="M11 9h10M11 15h10M11 21h6"/></g></symbol>
+<symbol id="policy" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3v25M8 29h16M3 8h26M7 8 2 20h10L7 8M25 8l-5 12h10z"/></g></symbol>
+<symbol id="person" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="9" r="6"/><path d="M4 29v-4a12 12 0 0 1 24 0v4z"/></g></symbol>
+<symbol id="lock" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="13" width="22" height="17" rx="3"/><path d="M10 13V9a6 6 0 0 1 12 0v4M16 20v4"/></g></symbol>
+<symbol id="apply" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 4 8 5v10l-8-5zM13 10l8 5v10l-8-5zM23 15l7-4v10l-7 4z"/></g></symbol>
+<symbol id="search" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="13" r="9"/><path d="m20 20 9 9"/></g></symbol>
+<symbol id="terminal" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="28" height="23" rx="3"/><path d="m7 12 5 5-5 5M17 22h7"/></g></symbol>
+<symbol id="cloud" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 27a7 7 0 0 1-1-14 10 10 0 0 1 19 1 6 6 0 0 1 0 13z"/></g></symbol>
+<symbol id="kube" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 2 13 10-5 16H8L3 12z"/><circle cx="16" cy="16" r="7"/><path d="M16 5v22M5 12l22 8M5 20l22-8"/></g></symbol>
+<symbol id="stop" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="13"/><path d="m7 7 18 18"/></g></symbol>
+<symbol id="refresh" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M27 11A12 12 0 0 0 6 7l-3 4M3 3v8h8M5 21a12 12 0 0 0 21 4l3-4M29 29v-8h-8"/></g></symbol>
+</defs>
+<rect x="0" y="0" width="1800" height="1130" rx="0" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+<text x="48" y="57" font-size="42" font-weight="700" fill="#172b42" text-anchor="start">IaC Stack — Responsabilidades de execução</text>
+<text x="50" y="88" font-size="22" font-weight="400" fill="#52657a" text-anchor="start">Manage · Orchestrate · Execute</text>
+<rect x="48" y="108" width="500" height="62" rx="12" fill="#f4f7fb" stroke="#aabbd0" stroke-width="1.5"/>
+<use href="#kube" x="62" y="122" width="34" height="34" color="#215db2"/>
+<text x="108" y="135" font-size="22" font-weight="700" fill="#172b42" text-anchor="start">IaCStack CR</text>
+<text x="108" y="157" font-size="16" font-weight="400" fill="#52657a" text-anchor="start">Intenção declarativa · Kubernetes API</text>
+<rect x="48" y="190" width="1704" height="190" rx="17" fill="#eef5ff" stroke="#215db2" stroke-width="1.8"/>
+<rect x="48" y="190" width="178" height="190" rx="17" fill="#215db2" stroke="none" stroke-width="1.5"/>
+<rect x="207" y="190" width="19" height="190" rx="0" fill="#215db2" stroke="none" stroke-width="1.5"/>
+<use href="#gear" x="66" y="208" width="38" height="38" color="#fff"/>
+<text x="66" y="268" font-size="15" font-weight="400" fill="#fff" text-anchor="start">01</text>
+<text x="66" y="293" font-size="18" font-weight="700" fill="#fff" text-anchor="start">CONTROL</text>
+<text x="66" y="316" font-size="18" font-weight="700" fill="#fff" text-anchor="start">PLANE</text>
+<text x="66" y="360" font-size="20" font-weight="700" fill="#fff" text-anchor="start">MANAGE</text>
+<text x="247" y="219" font-size="25" font-weight="700" fill="#215db2" text-anchor="start">IaC Stack Controller</text>
+<text x="1709" y="219" font-size="16" font-weight="400" fill="#52657a" text-anchor="end">Mesmo processo do controller</text>
+<rect x="247" y="234" width="565" height="126" rx="12" fill="#fff" stroke="#b6cbe8" stroke-width="1.5"/>
+<use href="#gear" x="262" y="247" width="30" height="30" color="#215db2"/>
+<text x="302" y="269" font-size="21" font-weight="700" fill="#172b42" text-anchor="start">Controller Core</text>
+<text x="263" y="298" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Reconciliação · Lifecycle · Dependências</text>
+<text x="263" y="321" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Concorrência · Drift · Retry · Autorização</text>
+<text x="263" y="344" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Status · Events · Logs · Métricas</text>
+<rect x="844" y="234" width="414" height="126" rx="12" fill="#fff" stroke="#b6cbe8" stroke-width="1.5"/>
+<use href="#doc" x="859" y="247" width="30" height="30" color="#215db2"/>
+<text x="899" y="269" font-size="21" font-weight="700" fill="#172b42" text-anchor="start">Execution Contract</text>
+<text x="860" y="298" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Intent · Resolution · Progress</text>
+<text x="860" y="321" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Authorization · Claim · Result</text>
+<rect x="1290" y="234" width="440" height="126" rx="12" fill="#fff" stroke="#b6cbe8" stroke-width="1.5"/>
+<use href="#plug" x="1305" y="247" width="30" height="30" color="#215db2"/>
+<text x="1345" y="269" font-size="21" font-weight="700" fill="#172b42" text-anchor="start">Argo Adapter</text>
+<text x="1306" y="298" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Traduzir · Submeter · Observar</text>
+<text x="1306" y="321" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Cancelar conforme a reconciliação</text>
+<path d="M812 296 H844" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M1258 296 H1290" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M300 170 V190" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<rect x="48" y="410" width="1704" height="110" rx="17" fill="#fff7e8" stroke="#a96110" stroke-width="1.8"/>
+<rect x="48" y="410" width="178" height="110" rx="17" fill="#a96110" stroke="none" stroke-width="1.5"/>
+<rect x="207" y="410" width="19" height="110" rx="0" fill="#a96110" stroke="none" stroke-width="1.5"/>
+<use href="#nodes" x="66" y="428" width="38" height="38" color="#fff"/>
+<text x="66" y="488" font-size="15" font-weight="400" fill="#fff" text-anchor="start">02</text>
+<text x="66" y="513" font-size="18" font-weight="700" fill="#fff" text-anchor="start">WORKFLOW</text>
+<text x="66" y="500" font-size="20" font-weight="700" fill="#fff" text-anchor="start">ORCHESTRATE</text>
+<rect x="48" y="410" width="178" height="110" rx="15" fill="#a96110" stroke="none" stroke-width="1.5"/>
+<rect x="207" y="410" width="19" height="110" rx="0" fill="#a96110" stroke="none" stroke-width="1.5"/>
+<use href="#nodes" x="62" y="423" width="30" height="30" color="#fff"/>
+<text x="103" y="442" font-size="15" font-weight="400" fill="#fff" text-anchor="start">02</text>
+<text x="62" y="473" font-size="15" font-weight="700" fill="#fff" text-anchor="start">WORKFLOW PLANE</text>
+<text x="62" y="498" font-size="17" font-weight="700" fill="#fff" text-anchor="start">ORCHESTRATE</text>
+<rect x="247" y="424" width="1483" height="82" rx="12" fill="#fff" stroke="#e7c68f" stroke-width="1.5"/>
+<use href="#nodes" x="266" y="445" width="38" height="38" color="#a96110"/>
+<text x="320" y="454" font-size="25" font-weight="700" fill="#172b42" text-anchor="start">Argo Workflows</text>
+<text x="320" y="480" font-size="18" font-weight="400" fill="#52657a" text-anchor="start">Orquestração · Steps · Pods · Artifacts · Suspend / Resume · Inputs / Outputs</text>
+<rect x="1430" y="437" width="280" height="55" rx="8" fill="#fff7e8" stroke="#e7c68f" stroke-width="1.5"/>
+<text x="1570" y="459" font-size="16" font-weight="700" fill="#a96110" text-anchor="middle">Workflow status</text>
+<text x="1570" y="479" font-size="16" font-weight="700" fill="#a96110" text-anchor="middle">Outputs + fase nativa</text>
+<path d="M1510 380 V410" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<rect x="48" y="550" width="1704" height="500" rx="17" fill="#ecf9f5" stroke="#087d70" stroke-width="1.8"/>
+<rect x="48" y="550" width="178" height="500" rx="17" fill="#087d70" stroke="none" stroke-width="1.5"/>
+<rect x="207" y="550" width="19" height="500" rx="0" fill="#087d70" stroke="none" stroke-width="1.5"/>
+<use href="#layers" x="66" y="568" width="38" height="38" color="#fff"/>
+<text x="66" y="628" font-size="15" font-weight="400" fill="#fff" text-anchor="start">03</text>
+<text x="66" y="653" font-size="18" font-weight="700" fill="#fff" text-anchor="start">EXECUTION</text>
+<text x="66" y="676" font-size="18" font-weight="700" fill="#fff" text-anchor="start">LAYER</text>
+<text x="66" y="1030" font-size="20" font-weight="700" fill="#fff" text-anchor="start">EXECUTE</text>
+<text x="247" y="583" font-size="25" font-weight="700" fill="#087d70" text-anchor="start">Pipeline governada de referência</text>
+<text x="247" y="608" font-size="16" font-weight="400" fill="#52657a" text-anchor="start">Exemplo com autorização habilitada · etapas customizáveis</text>
+<path d="M780 520 V550" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="247" y="635" width="182" height="74" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#cube" x="259" y="647" width="26" height="26" color="#087d70"/>
+<text x="292" y="666" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Resolve / Prepare</text>
+<text x="259" y="688" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Fonte · destino</text>
+<rect x="452" y="635" width="172" height="74" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#check" x="464" y="647" width="26" height="26" color="#087d70"/>
+<text x="497" y="666" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Init / Validate</text>
+<text x="464" y="688" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Backend · IaC</text>
+<rect x="647" y="635" width="146" height="74" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#plan" x="659" y="647" width="26" height="26" color="#087d70"/>
+<text x="692" y="666" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Plan</text>
+<text x="659" y="688" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Plano salvo</text>
+<rect x="816" y="635" width="180" height="74" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#policy" x="828" y="647" width="26" height="26" color="#087d70"/>
+<text x="861" y="666" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">OPA / Decision</text>
+<text x="828" y="688" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Política · drift</text>
+<path d="M429 672 H452" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M624 672 H647" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M793 672 H816" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1074 629 1130 672 1074 715 1018 672Z" fill="#fff1d2" stroke="#c68a2a" stroke-width="1.8"/>
+<text x="1074" y="677" font-size="17" font-weight="700" fill="#a96110" text-anchor="middle">Decisão</text>
+<path d="M996 672 H1018" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1180" y="620" width="210" height="37" rx="8" fill="#e5f6e9" stroke="#24784a" stroke-width="1.5"/>
+<use href="#check" x="1189" y="628" width="21" height="21" color="#24784a"/>
+<text x="1218" y="644" font-size="16" font-weight="700" fill="#24784a" text-anchor="start">NoChanges</text>
+<rect x="1180" y="666" width="210" height="37" rx="8" fill="#fff0f0" stroke="#b83b43" stroke-width="1.5"/>
+<use href="#stop" x="1189" y="674" width="21" height="21" color="#b83b43"/>
+<text x="1218" y="690" font-size="16" font-weight="700" fill="#b83b43" text-anchor="start">Blocked</text>
+<rect x="1180" y="714" width="210" height="62" rx="10" fill="#fffaf0" stroke="#e5c383" stroke-width="1.5"/>
+<use href="#person" x="1192" y="726" width="26" height="26" color="#a96110"/>
+<text x="1225" y="745" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Aprovação humana</text>
+<text x="1192" y="767" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Approve / Reject</text>
+<path d="M1130 672 H1150 V638 H1180" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1150 672 V684 H1180" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1150 684 V745 H1180" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1158" y="708" font-size="12" font-weight="400" fill="#52657a" text-anchor="end">Manual</text>
+<path d="M1390 745 H1408 V684 H1390" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1408" y="723" font-size="12" font-weight="700" fill="#b83b43" text-anchor="end">Reject</text>
+<path d="M1074 715 V790 H339 V815" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1004" y="765" font-size="14" font-weight="700" fill="#087d70" text-anchor="end">AutoApply</text>
+<path d="M1285 776 V790 H1074" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1300" y="788" font-size="13" font-weight="700" fill="#087d70" text-anchor="start">Approve</text>
+<text x="247" y="777" font-size="17" font-weight="700" fill="#087d70" text-anchor="start">Mutação autorizada</text>
+<rect x="247" y="815" width="185" height="83" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#doc" x="259" y="827" width="26" height="26" color="#087d70"/>
+<text x="292" y="846" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Authorization</text>
+<text x="259" y="868" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">request · token</text>
+<text x="259" y="887" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Publicar antes do claim</text>
+<rect x="455" y="815" width="237" height="83" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#lock" x="467" y="827" width="26" height="26" color="#087d70"/>
+<text x="500" y="846" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Revalidar / Claim</text>
+<text x="467" y="868" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Plano e binding</text>
+<text x="467" y="887" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Claim confirmado na API</text>
+<rect x="715" y="815" width="208" height="83" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#apply" x="727" y="827" width="26" height="26" color="#087d70"/>
+<text x="760" y="846" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Apply</text>
+<text x="727" y="868" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Terraform / OpenTofu</text>
+<text x="727" y="887" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Plano aprovado</text>
+<rect x="946" y="815" width="192" height="83" rx="10" fill="#fff" stroke="#a7c9c0" stroke-width="1.5"/>
+<use href="#search" x="958" y="827" width="26" height="26" color="#087d70"/>
+<text x="991" y="846" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Verify</text>
+<text x="958" y="868" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Verificar convergência</text>
+<rect x="1161" y="815" width="229" height="83" rx="10" fill="#effaf1" stroke="#91c9a5" stroke-width="1.5"/>
+<use href="#check" x="1173" y="827" width="26" height="26" color="#24784a"/>
+<text x="1206" y="846" font-size="18" font-weight="700" fill="#172b42" text-anchor="start">Verified</text>
+<text x="1173" y="868" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Resultado funcional</text>
+<path d="M432 856 H455" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M692 856 H715" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M923 856 H946" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M1138 856 H1161" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="247" y="914" width="1143" height="38" rx="8" fill="#fff" stroke="#b7d2ca" stroke-width="1.5"/>
+<text x="260" y="938" font-size="16" font-weight="400" fill="#52657a" text-anchor="start">Sem apply: claim rejeitado → Cancelled  ·  Timeout, erro de API ou falha operacional → fase nativa de falha</text>
+<rect x="247" y="967" width="1143" height="62" rx="10" fill="#fff" stroke="#b7d2ca" stroke-width="1.5"/>
+<use href="#cloud" x="262" y="983" width="32" height="32" color="#215db2"/>
+<text x="306" y="990" font-size="21" font-weight="700" fill="#172b42" text-anchor="start">Infraestrutura gerenciada</text>
+<text x="306" y="1012" font-size="16" font-weight="400" fill="#52657a" text-anchor="start">Simulator Kubernetes ou destino AWS autorizado</text>
+<text x="1368" y="1002" font-size="15" font-weight="700" fill="#215db2" text-anchor="end">Apply altera o destino</text>
+<rect x="1430" y="635" width="300" height="394" rx="12" fill="#fff" stroke="#84bfb0" stroke-width="1.5"/>
+<use href="#terminal" x="1447" y="651" width="32" height="32" color="#087d70"/>
+<text x="1490" y="675" font-size="23" font-weight="700" fill="#172b42" text-anchor="start">IaC Stack CLI</text>
+<text x="1448" y="701" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Cliente reutilizável do</text>
+<text x="1448" y="722" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Execution Contract</text>
+<rect x="1448" y="743" width="264" height="108" rx="8" fill="#f0f8f5" stroke="none" stroke-width="1.5"/>
+<text x="1460" y="766" font-size="16" font-weight="600" fill="#087d70" text-anchor="start">intent · resolve</text>
+<text x="1460" y="788" font-size="16" font-weight="600" fill="#087d70" text-anchor="start">progress · result</text>
+<text x="1460" y="810" font-size="16" font-weight="600" fill="#087d70" text-anchor="start">authorization request</text>
+<text x="1460" y="832" font-size="16" font-weight="600" fill="#087d70" text-anchor="start">authorization claim</text>
+<text x="1448" y="878" font-size="16" font-weight="700" fill="#172b42" text-anchor="start">Integração transversal</text>
+<text x="1448" y="902" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Outputs JSON → Argo</text>
+<text x="1448" y="922" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Claim → status do CR</text>
+<text x="1448" y="942" font-size="15" font-weight="400" fill="#52657a" text-anchor="start">Não executa IaC nem política</text>
+<path d="M1570 635 V506" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<text x="1584" y="569" font-size="14" font-weight="700" fill="#52657a" text-anchor="start">Publicação de outputs</text>
+<text x="1448" y="1009" font-size="15" font-weight="700" fill="#087d70" text-anchor="start">Mesmo binário nos steps</text>
+<rect x="685" y="108" width="1025" height="62" rx="12" fill="#f4f7fb" stroke="#aabbd0" stroke-width="1.5"/>
+<use href="#refresh" x="699" y="122" width="30" height="30" color="#215db2"/>
+<text x="742" y="135" font-size="20" font-weight="700" fill="#172b42" text-anchor="start">Reconciliação contínua</text>
+<text x="742" y="156" font-size="17" font-weight="400" fill="#52657a" text-anchor="start">Watch de Workflow e CR · status, autorização e próxima execução</text>
+<path d="M685 139 H548" fill="none" stroke="#516477" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 6" marker-end="url(#arrow)"/>
+<rect x="48" y="1070" width="1704" height="42" rx="9" fill="#f4f7fb" stroke="#d4dce5" stroke-width="1.5"/>
+<text x="67" y="1097" font-size="16" font-weight="700" fill="#215db2" text-anchor="start">MANAGE  ·  Controller define quando reconciliar</text>
+<text x="632" y="1097" font-size="16" font-weight="700" fill="#a96110" text-anchor="start">ORCHESTRATE  ·  Argo coordena a execução</text>
+<text x="1190" y="1097" font-size="16" font-weight="700" fill="#087d70" text-anchor="start">EXECUTE  ·  Pipeline implementa a lógica</text>
+</svg>

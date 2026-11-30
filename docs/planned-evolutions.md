@@ -1,6 +1,6 @@
 # Planned evolutions
 
-**Status as of 2026-11-30.** Checked items are implemented in the [POC baseline](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f). Open items track standalone delivery or acceptance evidence. The official repository currently contains the product and design documentation.
+**Status as of 2026-11-30.** Checked items are implemented in the [POC baseline](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f). Open items track standalone delivery, future design or acceptance evidence. The official repository currently contains the product and design documentation.
 
 ## Summary
 
@@ -8,6 +8,8 @@
 | --- | --- | --- | --- |
 | EVO-001 | Declarative API | Implemented | Extract and validate the published API |
 | EVO-002 | Optional Execution Contract CLI | Implemented and used by the reference runner | Publish versioned artifacts and demonstrate independent adoption |
+
+| EVO-003 | API-first operational inventory and actions | Planned | Design and validate executor-independent operations |
 
 ## Evolution 001 — Standalone declarative API refinement
 
@@ -92,6 +94,40 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 - [ ] Run real Argo end-to-end and protocol conformance tests against the standalone artifacts.
 - [ ] Demonstrate adoption by an independent author using an existing workflow and state. Record changes required, integration effort and evidence that ownership is preserved.
 
+## Evolution 003 — API-first operational inventory and actions
+
+**Status:** Planned; design and implementation pending. Tracking: [Issue #1](https://github.com/iacstack/iac-stack-controller/issues/1).
+
+**Motivation:** Operate the entire IaCStack lifecycle at scale through the Kubernetes API, without depending on an execution-engine UI or committing to a portal.
+
+### Operational discovery and filtering
+
+- List and watch `iacstacks` across authorized namespaces, with pagination and useful printer columns.
+- Filter by execution phase and independent conditions: pending approval, running, succeeded, failed, rejected, cancelled, suspended, dependency-blocked, retry-exhausted, interrupted, timed out, stalled and drifted. These are operational categories, not finalized enum values.
+- Distinguish execution phase, approval state and drift condition; they may coexist. Expose reason, transition timestamps, observedGeneration, execution identity and age. Distinguish legitimate approval waits from stalled executions.
+- Support arbitrary user-defined Kubernetes metadata labels (team, application, environment, country, domain, etc.), equality/set selectors and combined operational/label/namespace filters. Preserve user labels.
+- Evaluate selectableFields where supported, controller-owned derived labels with reserved prefixes, and documented client-side fallback. Do not assume arbitrary status fields support server-side selection.
+
+### Investigation and actions
+
+- Inspect individual stacks and execution history, including structured change summaries, plan references, governance results, logs and events correlated to the exact execution. Terraform/OpenTofu and OPA are reference examples, not mandatory tools.
+- Keep large artifacts external; define secure access, retention, redaction and expired-artifact behavior.
+- Provide programmatic approve/reject, cancel, retry/reexecute and request-drift-check operations where supported by the workflow contract. Preserve existing retry and recovery semantics.
+- Evaluate a dedicated action/decision CRD versus other Kubernetes-native mechanisms through an ADR. Bind approval to the exact execution, current intent and immutable plan or equivalent artifact digest; prevent stale decisions, replay and concurrent conflicts.
+- Enforce RBAC, separation of duties, auditability, expiration and idempotency. Human approval remains distinct from controller authorization; neither bypasses workflow governance.
+- Keep the controller tool-agnostic and translate executor-specific operations through adapters. Preserve one active execution per stack and workflow freedom.
+
+### Acceptance checklist
+
+- [ ] Simulate 100 stacks with mixed states, including 50 drifted, pending approvals, failures and stalled executions; verify individual and combined label/state filters.
+- [ ] Validate status transitions, watch, pagination, namespace scope and RBAC.
+- [ ] Retrieve correlated plan, governance results and logs without the Argo UI.
+- [ ] Approve/reject programmatically; reject stale, unauthorized, expired and replayed decisions; test concurrent spec changes and controller restart.
+- [ ] Demonstrate kubectl and independent client integration; validate executor-neutral contract and adapter conformance.
+- [ ] Document API schema, selectors, security, compatibility and operational examples.
+
+**Non-goals:** No portal, Backstage/Headlamp plugin or operator-facing CLI implementation in this evolution. The optional Execution Contract CLI in EVO-002 remains a separate workflow integration concern. Exact fields, action resource names, indexing strategy and delivery milestone remain design decisions.
+
 ## Lifecycle behavior to preserve during extraction
 
 Implemented in the POC and merged in [PR #100](https://github.com/DavidFerreira21/platform-engineering-poc/pull/100).
@@ -102,7 +138,7 @@ Implemented in the POC and merged in [PR #100](https://github.com/DavidFerreira2
 - [x] Apply the failure policy to a missing execution before a required claim. A missing execution with a claim or without a handshake requires operator acknowledgement after investigation.
 - [ ] Validate these paths with the extracted controller and a real Argo installation, including restart, retry exhaustion and manual recovery.
 
-The reference workflow accepts Approve or Reject in Argo and verifies the saved plan internally. Workflow steps, policy and human approval remain the workflow author's responsibility.
+The current reference workflow accepts Approve or Reject in Argo and verifies the saved plan internally. EVO-003 tracks future API-first operational access. Workflow steps, policy and human approval remain the workflow author's responsibility.
 
 ## Project license
 

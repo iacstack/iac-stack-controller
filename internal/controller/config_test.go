@@ -7,7 +7,7 @@ import (
 )
 
 func TestConfigValidation(t *testing.T) {
-	b, e := os.ReadFile("../../controller-config.yaml")
+	b, e := os.ReadFile("../../config/controller/controller-config.yaml")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -32,7 +32,7 @@ func TestConfigValidation(t *testing.T) {
 }
 
 func TestMultipleWorkflowConfig(t *testing.T) {
-	b, err := os.ReadFile("../../controller-config.yaml")
+	b, err := os.ReadFile("../../config/controller/controller-config.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

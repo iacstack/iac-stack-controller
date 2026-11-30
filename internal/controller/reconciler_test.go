@@ -36,7 +36,7 @@ func fixture(t *testing.T) (*Reconciler, *unstructured.Unstructured) {
 	o.SetAnnotations(map[string]string{revision: strings.Repeat("a", 40)})
 	o.Object["spec"] = M{"sourceRef": M{"repository": "https://example.org/stacks.git", "path": "foundation/stacks/simulator"}, "inputs": M{"arbitrary-key": "arbitrary-value"}}
 	cl := fake.NewClientBuilder().WithScheme(runtime.NewScheme()).WithStatusSubresource(stackObject(), argo.WorkflowObject()).WithObjects(o).Build()
-	config, e := LoadConfig("../../controller-config.yaml")
+	config, e := LoadConfig("../../config/controller/controller-config.yaml")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -374,7 +374,7 @@ func TestEnvtestStatusCAS(t *testing.T) {
 	if os.Getenv("KUBEBUILDER_ASSETS") == "" {
 		t.Skip("configure KUBEBUILDER_ASSETS")
 	}
-	env := &envtest.Environment{CRDDirectoryPaths: []string{filepath.Join("..", "..", "..", "crd")}, ErrorIfCRDPathMissing: true}
+	env := &envtest.Environment{CRDDirectoryPaths: []string{filepath.Join("..", "..", "config", "crd")}, ErrorIfCRDPathMissing: true}
 	cfg, e := env.Start()
 	if e != nil {
 		t.Fatal(e)

@@ -372,7 +372,7 @@ class Lab:
                     capture=False)
             self.kubeconfig.unlink(missing_ok=True)
         if self.images_built:
-            command("docker", "image", "rm", self.controller_image, self.runner_image, check=False)
+            command("docker", "image", "rm", self.controller_image, self.runner_image, self.artifacts_image, check=False)
 
 
 def require_cidr(lab, name, expected):

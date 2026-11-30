@@ -1,16 +1,13 @@
 # Planned evolutions
 
-**Status:** Planning record for extraction of the standalone IaC Stack Controller.  
-**Purpose:** Preserve agreed product/API changes and planned improvements until the controller code is separated from the Platform Engineering proof of concept.
-
-This document is not an implementation status report. The POC remains unchanged; apply these evolutions in the standalone repository during or after extraction. Each item requires implementation, validation and review before being marked complete.
+**Status as of 2026-11-30.** Checked items are implemented in the [POC baseline](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f). Open items track standalone delivery or acceptance evidence. The official repository currently contains the product and design documentation.
 
 ## Summary
 
-| ID | Evolution | Status | Target |
+| ID | Evolution | POC | Standalone milestone |
 | --- | --- | --- | --- |
-| EVO-001 | Standalone declarative API refinement | Agreed design; pending implementation | Code extraction / initial standalone API |
-| EVO-002 | Official optional Execution Contract CLI | Agreed direction; pending implementation | After API and protocol alignment, before public alpha target |
+| EVO-001 | Declarative API | Implemented | Extract and validate the published API |
+| EVO-002 | Optional Execution Contract CLI | Implemented and used by the reference runner | Publish versioned artifacts and demonstrate independent adoption |
 
 ## Evolution 001 — Standalone declarative API refinement
 
@@ -18,10 +15,10 @@ This document is not an implementation status report. The POC remains unchanged;
 
 ### Agreed changes
 
-| Field | Current POC | Proposed standalone API |
+| Field | Previous API | Implemented POC API |
 | --- | --- | --- |
 | Resource kind | `TerraformStack` | `IaCStack` |
-| Resource names | `terraformstacks` / `terraformstack` | `iacstacks` / `iacstack`; proposed short name `iacs` |
+| Resource names | `terraformstacks` / `terraformstack` | `iacstacks` / `iacstack`; use the full resource name with kubectl (no short name) |
 | API group | `platform.example.io` | `iacstack.io` (provisional; confirm domain ownership) |
 | API version | `v1alpha1` | `v1alpha1` |
 | Generic workflow data | `spec.context` | `spec.inputs` |
@@ -32,7 +29,7 @@ Keep `sourceRef`, `workflowRef`, `dependsOn`, `suspend`, `reconciliation.driftCh
 
 The deletion policy changes the API representation, not the intent to preserve the existing safety guarantees. `destroy: true` requests explicit destruction while the CR exists. `deletionPolicy: Destroy` requests governed teardown on CR deletion. Neither bypasses workflow governance or the configured authorization protocol.
 
-### Proposed contract
+### API example
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -65,21 +62,16 @@ spec:
     deletionPolicy: Retain
 ```
 
-This is the intended standalone API, not an installable manifest for the current POC.
+The example uses the POC schema. The workflow alias and source must exist in the installation.
 
 ### Implementation checklist
 
-- [ ] Confirm final API group and resource naming before publishing the API.
-- [ ] Update Go API types, CRD schema, OpenAPI descriptions, validation and defaults.
-- [ ] Update controller reconciliation and deletion/finalizer logic without changing existing safety semantics.
-- [ ] Align intent serialization, hashing, dependency logic and execution adapter; decide the protocol version/migration strategy for `context` → `inputs`.
-- [ ] Review labels, annotations, finalizers, RBAC, admission policies, manifests, metrics and documentation for the new resource identity.
-- [ ] Update reference workflows, configuration resolution, examples, tests and CI.
-- [ ] Decide migration/compatibility strategy for any real existing CRs; do not assume renaming a CRD preserves resource ownership or finalizers.
-- [ ] Verify defaults, both deletion policies, explicit destruction, updates, retention, safe adoption and backward compatibility as applicable.
-- [ ] Verify end-to-end reconciliation and authorization behavior before declaring the API ready.
-
-**Acceptance:** A consumer can express the complete proposed stack using the new fields; the workflow receives the intended inputs; retain is safe by default; explicit and on-deletion destroy remain governed; no regression in dependency handling, drift, retries, concurrency or authorization. The POC is not retroactively changed as part of this record.
+- [x] Implement `iacstack.io/v1alpha1`, kind `IaCStack`, plural `iacstacks`, singular `iacstack`. The naming decision is closed.
+- [x] Align Go types, CRD defaults and validation, intent serialization, identity checks, dependency handling, finalizers and adapter with the new resource and inputs. [Controller, CRD and examples](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/control-plane/iacstack)
+- [x] Update manifests, admission, RBAC, telemetry, reference workflow, examples, documentation and CI in the POC. [Reference workflow](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/workflow-plane/argo-workflows/iacstack) · [CI](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/.github/workflows)
+- [ ] Verify domain ownership before publishing the API group.
+- [ ] Decide and document standalone migration/compatibility for existing CRs, finalizers, ownership and the former `context` payload, including which versions are supported.
+- [ ] Validate the extracted installation end to end: defaults, updates, retain, both destroy paths, authorization, recovery and applicable migration scenarios.
 
 ## Evolution 002 — Execution Contract CLI
 
@@ -91,23 +83,19 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 
 ### Implementation checklist
 
-- [ ] Establish a canonical shared Go protocol package and explicit contract version/compatibility policy.
-- [ ] Implement intent reading and validation, envelope creation, output mapping and diagnostics.
-- [ ] Implement authorization request and atomic claim with fail-closed behavior; preserve current controller invariants.
-- [ ] Implement and test commands and error semantics, including workflows without the handshake.
-- [ ] Integrate the CLI into reference Terraform/OpenTofu workflows and provide direct Argo step examples.
-- [ ] Keep direct protocol integration available and document custom transport mappings.
-- [ ] Build and publish versioned binaries and OCI artifacts with supply-chain metadata.
-- [ ] Provide unit, integration, end-to-end and conformance tests.
-- [ ] Demonstrate brownfield adoption by an independent workflow author and quantify integration effort.
-
-**Acceptance:** The same released CLI can serve multiple compatible workflows without per-consumer recompilation or controller changes. The native protocol and security guarantees are preserved, and the CLI does not assume responsibility for IaC execution, target resolution or business governance.
+- [x] Use shared Go execution types and validation across the controller, Argo adapter and CLI. [Protocol](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/control-plane/iacstack/controller/internal/execution)
+- [x] Implement the seven commands, intent validation, envelopes, diagnostics, output files, exit codes, timeout and atomic claim. Document workflows with and without the handshake. [CLI and tests](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/control-plane/iacstack/controller/internal/cli) · [CLI guide](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/docs/flows/iacstack-execution-cli.md)
+- [x] Integrate the CLI into the Terraform/OpenTofu reference workflow and retain direct protocol integration and configurable Argo transport mappings. [Template](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/workflow-plane/argo-workflows/iacstack/workflowtemplate.yaml) · [Contract](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/docs/flows/iacstack-execution-contract.md)
+- [x] Exercise the implementation with unit tests and Kubernetes API integration tests in POC CI.
+- [ ] Define contract version discovery, compatibility and upgrade rules for the controller, CLI and workflows.
+- [ ] Finalize standalone package/image layout, reusable Argo packaging and the release matrix. Publish versioned binaries and OCI artifacts, checksums, SBOM, signatures and provenance.
+- [ ] Run real Argo end-to-end and protocol conformance tests against the standalone artifacts.
+- [ ] Demonstrate adoption by an independent author using an existing workflow and state. Record changes required, integration effort and evidence that ownership is preserved.
 
 ## Execution order
 
-1. Extract and establish the standalone baseline, preserving the validated POC behavior.
-2. Implement EVO-001 and align the Execution Contract and tests.
-3. Implement EVO-002 against the aligned contract; migrate reference workflows and validate compatibility.
-4. Run end-to-end and brownfield acceptance checks before treating either evolution as complete.
+1. Extract the implemented POC baseline and establish standalone installation, documentation and reference workflows.
+2. Resolve domain, compatibility, licensing, contribution, security and release decisions.
+3. Validate standalone lifecycle, recovery, conformance and brownfield acceptance before public release.
 
-The exact release schedule, domain, distribution artifacts and versioning policy are still pending. No implementation or migration is performed by this planning record.
+Tekton and additional IaC tools remain future directions in the [product roadmap](../README.md#project-status-and-roadmap-direction).

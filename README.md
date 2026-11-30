@@ -58,7 +58,7 @@ Declare an infrastructure stack, select an execution workflow, and let the contr
 
 The following example describes an EKS stack that uses an existing IaC repository, a governed execution workflow, and a network dependency.
 
-> **Proposed API (`v1alpha1`):** This example illustrates the intended standalone API, including the proposed `inputs` and `lifecycle.deletionPolicy` fields. It is not an installable manifest for the current proof of concept. The API group `iacstack.io` is provisional pending domain verification.
+> **API baseline (`v1alpha1`).** The POC implements `inputs` and `lifecycle.deletionPolicy`. The example requires a configured workflow and source. Ownership of the `iacstack.io` domain remains to be verified before publication.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -102,13 +102,13 @@ spec:
 | --- | --- |
 | `sourceRef` | Identifies the existing IaC source, path, and revision. The workflow resolves and pins the effective revision. |
 | `workflowRef` | Selects a registered execution integration by alias. If omitted, the configured default is used. |
-| `inputs` | Supplies user-defined data to the execution workflow without imposing tool-specific semantics. The proposed initial format is a map of string values. |
+| `inputs` | Supplies user-defined data to the execution workflow without imposing tool-specific semantics. The current format is a map of string values. |
 | `dependsOn` | Declares prerequisite stacks in the same namespace. |
 | `suspend` | Controls whether new reconciliation attempts may be scheduled. |
 | `reconciliation` | Configures periodic drift checks and retry behavior. |
 | `lifecycle` | Expresses explicit destruction intent and the policy for deleting the stack resource. |
 
-The proposed `deletionPolicy` uses `Retain` as the safe default and `Destroy` to request governed teardown upon deletion. Setting `destroy: true` expresses explicit destruction intent while the stack resource still exists. Neither setting bypasses workflow governance or grants implicit authorization to modify infrastructure.
+The `deletionPolicy` field uses `Retain` as the safe default and `Destroy` to request governed teardown upon deletion. Setting `destroy: true` expresses explicit destruction intent while the stack resource still exists. Neither setting bypasses workflow governance or grants implicit authorization to modify infrastructure.
 
 ### 2. Reuse your existing configuration model
 
@@ -413,7 +413,7 @@ The standalone repository is being prepared. The current implementation originat
 
 Tekton and additional IaC tools are future directions, not commitments to a specific release.
 
-The proposed Kubernetes resource kind is `IaCStack`, with an initial `v1alpha1` API. The final API group is pending domain verification. Installation instructions, compatibility guarantees, and the license will be published once established.
+The implemented Kubernetes resource kind is `IaCStack`, with an initial `v1alpha1` API. The final API group is pending domain verification. Installation instructions, compatibility guarantees, and the license will be published once established.
 
 ---
 

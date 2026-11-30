@@ -1,16 +1,16 @@
 # IaC Stack CLI — Execution Contract Client
 
-**Status:** Planned design — not implemented or distributed.  
+**Status:** Implemented in the [POC runner](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/docs/flows/iacstack-execution-cli.md). Standalone extraction and distribution remain open.  
 **Scope:** Standalone IaC Stack Controller, after extraction from the Platform Engineering proof of concept.  
 **Related:** [Planned evolutions](../planned-evolutions.md#evolution-002--execution-contract-cli) · [Product overview](../../README.md)
 
 ## 1. Purpose
 
-The IaC Stack CLI is the proposed official, optional client of the Execution Contract. It makes integrating existing and custom workflows easier without changing the responsibilities of the controller or prescribing an IaC tool, governance policy, or workflow structure.
+The IaC Stack CLI is the optional client of the Execution Contract. It makes integrating existing and custom workflows easier without changing the responsibilities of the controller or prescribing an IaC tool, governance policy, or workflow structure.
 
 **Standardized contract. Flexible execution.**
 
-Today, the reference workflow implements protocol integration in Bash using jq and kubectl. It extracts the intent, builds JSON envelopes, emits outputs, checks authorization, and atomically registers claims. Other workflow developers should not have to reimplement these mechanics.
+The reference workflow uses the Go CLI to read intent, emit outputs and atomically register claims. Custom workflows can use the same commands or implement the protocol directly.
 
 The CLI advances Seamless Adoption and Workflow Freedom by packaging reusable protocol logic in one versioned binary. It is not a new server or workflow engine.
 
@@ -57,7 +57,7 @@ The current POC permits mapping Argo input/output parameter names. This is a tra
 
 ### Contract baseline
 
-The following table describes the existing protocol baseline. The planned standalone API renames the POC's `context` to `inputs`; the corresponding intent payload and compatibility/version strategy must be finalized during extraction.
+The following table describes the existing protocol baseline. The POC now supplies `intent.inputs`. The public compatibility policy remains open.
 
 | Message | Direction | Core fields |
 | --- | --- | --- |
@@ -85,9 +85,9 @@ Example result envelope:
 
 This is illustrative, not a complete valid execution identity. The client must preserve the actual identity received in the request, never construct a replacement identity or hash on the workflow's behalf.
 
-## 5. Proposed command interface
+## 5. Command interface
 
-All command names, flags and artifact locations below are design proposals, subject to implementation and testing.
+The POC implements the following commands.
 
 | Command | Purpose |
 | --- | --- |
@@ -99,13 +99,13 @@ All command names, flags and artifact locations below are design proposals, subj
 | `iacstack authorization claim --token TOKEN` | Wait for the matching grant, validate current intent, and atomically claim authorization immediately before mutation. |
 | `iacstack result --outcome Verified` | Emit a functional result with optional reason, message and bounded details. |
 
-Input can default to the existing `INTENT` environment variable, with `WORKFLOW` available for transport identity validation. Exact input precedence, timeout flags, output directory override and exit codes are implementation decisions. Commands must fail closed on malformed requests, invalid output or unsuccessful claims; they must not silently invent values or proceed on missing authorization.
+The CLI reads `INTENT` or `--intent-file`, checks `WORKFLOW` when supplied and writes under `/tmp` or `--output-dir`. The POC CLI guide specifies exit codes and timeout bounds. Commands must fail closed on malformed requests, invalid output or unsuccessful claims; they must not silently invent values or proceed on missing authorization.
 
 The CLI must be usable without contacting Kubernetes for ordinary JSON output construction. Kubernetes access is needed for the claim operations, not simply for emitting a result file.
 
 ### Before and after
 
-Current reference pipeline (simplified):
+Earlier reference pipeline (simplified):
 
 ```bash
 jq -cn --arg workflow "$WORKFLOW" --arg hash "$intent_hash" \
@@ -113,7 +113,7 @@ jq -cn --arg workflow "$WORKFLOW" --arg hash "$intent_hash" \
   > /tmp/execution-result
 ```
 
-Proposed:
+CLI equivalent:
 
 ```bash
 iacstack result --outcome Verified
@@ -181,7 +181,7 @@ This step must depend on actual successful verification. The same pattern can be
 
 ### Argo output mapping
 
-| Message | Proposed default output file | Standard global parameter |
+| Message | Default output file | Standard global parameter |
 | --- | --- | --- |
 | Resolved source | `/tmp/resolved-source` | `resolved-source` |
 | Progress | `/tmp/execution-state` | `execution-state` |
@@ -265,9 +265,8 @@ No separate CLI is needed for each IaC tool, environment, governance policy or c
 ## 11. Open implementation decisions
 
 - Final executable/package/image naming and release matrix.
-- CLI command/flag conventions, output configuration, error codes and timeouts.
 - Exact contract version mechanism and compatibility policy, including the `context` → `inputs` change.
 - Shared Go package boundaries and reusable Argo template packaging.
-- Recovery semantics for ambiguous claims and exact transport implementation for future engines.
+- Transport and execution identity for future engines. The POC returns exit code 5 for an ambiguous claim write and requires confirmed success before mutation.
 
 The CLI remains optional. Direct protocol implementation must remain a supported integration approach for advanced consumers. No code, binaries or release artifacts are delivered by this design document.

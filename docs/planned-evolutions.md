@@ -92,6 +92,18 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 - [ ] Run real Argo end-to-end and protocol conformance tests against the standalone artifacts.
 - [ ] Demonstrate adoption by an independent author using an existing workflow and state. Record changes required, integration effort and evidence that ownership is preserved.
 
+## Lifecycle behavior to preserve during extraction
+
+Implemented in the POC and merged in [PR #100](https://github.com/DavidFerreira21/platform-engineering-poc/pull/100).
+
+- [x] Keep one active execution per stack. After a terminal failure, use the configured retry interval and budget. Exhaustion stops both automatic retry and drift for that intent.
+- [x] Retry a failed or blocked execution explicitly via `iacstack.io/retry-execution` targeted to its workflow name. A blocked deletion keeps the finalizer and frozen destroy target across attempts.
+- [x] Resume a run interrupted by the controller for a dependency once the previous execution has ended and dependencies are ready. Preserve its retry budget.
+- [x] Apply the failure policy to a missing execution before a required claim. A missing execution with a claim or without a handshake requires operator acknowledgement after investigation.
+- [ ] Validate these paths with the extracted controller and a real Argo installation, including restart, retry exhaustion and manual recovery.
+
+The reference workflow accepts Approve or Reject in Argo and verifies the saved plan internally. Workflow steps, policy and human approval remain the workflow author's responsibility.
+
 ## Project license
 
 - [x] Select Apache License 2.0 (`Apache-2.0`) for the standalone project.

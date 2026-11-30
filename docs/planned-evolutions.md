@@ -92,10 +92,15 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 - [ ] Run real Argo end-to-end and protocol conformance tests against the standalone artifacts.
 - [ ] Demonstrate adoption by an independent author using an existing workflow and state. Record changes required, integration effort and evidence that ownership is preserved.
 
+## Project license
+
+- [x] Select Apache License 2.0 (`Apache-2.0`) for the standalone project.
+- [ ] Include the license text in the standalone repository for release.
+
 ## Execution order
 
 1. Extract the implemented POC baseline and establish standalone installation, documentation and reference workflows.
-2. Resolve domain, compatibility, licensing, contribution, security and release decisions.
+2. Resolve domain, compatibility, contribution, security and release decisions.
 3. Validate standalone lifecycle, recovery, conformance and brownfield acceptance before public release.
 
 Tekton and additional IaC tools remain future directions in the [product roadmap](../README.md#project-status-and-roadmap-direction).

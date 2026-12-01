@@ -22,7 +22,7 @@ jobs:
           - group: governance
             scenarios: governed approvals
           - group: independent
-            scenarios: independent concurrency
+            scenarios: independent concurrency quickstart
           - group: lifecycle
             scenarios: dependencies deletion suspended-deletion
           - group: recovery

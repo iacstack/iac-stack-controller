@@ -23,6 +23,8 @@ HERE = Path(__file__).resolve().parent
 CONTROLLER = ROOT / "config/controller"
 FIXTURES = HERE / "fixtures"
 PIPELINE = FIXTURES / "governed"
+QUICKSTART = ROOT / "website/static/examples/quickstart"
+ENGINE_TARGETS = {"tofu": "opentofu", "terraform": "terraform"}
 WORKFLOWS = "argo-workflows"
 STACKS = "platform-system"
 TARGET = "e2e-target"
@@ -158,6 +160,12 @@ class Lab:
         self.controller_image = f"iacstack-controller:{self.cluster}"
         self.runner_image = f"iacstack-runner:{self.cluster}"
         self.artifacts_image = f"iacstack-artifacts:{self.cluster}"
+        self.engine_target = ENGINE_TARGETS[args.engine]
+        self.images = [self.controller_image, self.runner_image, self.artifacts_image]
+        self.quickstart_image = None
+        if not args.scenario or "quickstart" in args.scenario:
+            self.quickstart_image = f"iacstack-runner-{self.engine_target}:{self.cluster}"
+            self.images.append(self.quickstart_image)
         self.images_built = False
 
     def kubectl(self, *args, **kwargs):
@@ -193,15 +201,17 @@ class Lab:
         self.diagnostics.mkdir(parents=True, mode=0o700)
         command("docker", "build", "-t", self.controller_image, ROOT, capture=False)
         self.images_built = True
-        command("docker", "buildx", "build", "--load", "--target", "e2e-runner",
+        command("docker", "buildx", "build", "--load", "--target", f"e2e-runner-{self.engine_target}",
                 "-t", self.runner_image, ROOT, capture=False)
+        if self.quickstart_image:
+            command("docker", "buildx", "build", "--load", "--target", f"runner-{self.engine_target}",
+                    "-t", self.quickstart_image, ROOT, capture=False)
 
         command("docker", "build", "-f", HERE / "artifacts.Dockerfile", "-t", self.artifacts_image, HERE, capture=False)
         self.created = True
         command("kind", "create", "cluster", "--name", self.cluster, "--kubeconfig", self.kubeconfig,
                 "--wait", "180s", capture=False)
-        command("kind", "load", "docker-image", self.controller_image, self.runner_image, self.artifacts_image,
-                "--name", self.cluster, capture=False)
+        command("kind", "load", "docker-image", *self.images, "--name", self.cluster, capture=False)
         for namespace in (WORKFLOWS, STACKS, TARGET, "e2e-state"):
             self.kubectl("create", "namespace", namespace)
 
@@ -261,6 +271,15 @@ class Lab:
             alias = copy.deepcopy(config["workflows"][0])
             alias.update(name=name, templateRef={"name": name}, contract={"authorization": claim})
             config["workflows"].append(alias)
+        if self.quickstart_image:
+            quickstart = list(yaml.safe_load_all((QUICKSTART / "workflow.yaml").read_text()))
+            template = next(doc for doc in quickstart if doc["kind"] == "WorkflowTemplate")
+            script = template["spec"]["templates"][0]["script"]
+            script["image"] = self.quickstart_image
+            next(var for var in script["env"] if var["name"] == "IAC_ENGINE")["value"] = self.args.engine
+            self.apply(*quickstart)
+            integration = yaml.safe_load((QUICKSTART / "controller-config.yaml").read_text())
+            config["workflows"].extend(integration["workflows"])
         deployment = yaml.safe_load((CONTROLLER / "deployment.yaml").read_text())
         deployment["spec"]["replicas"] = 1
         deployment["spec"]["template"]["spec"]["containers"][0]["image"] = self.controller_image
@@ -403,7 +422,7 @@ class Lab:
                     capture=False)
             self.kubeconfig.unlink(missing_ok=True)
         if self.images_built:
-            command("docker", "image", "rm", self.controller_image, self.runner_image, self.artifacts_image, check=False)
+            command("docker", "image", "rm", *self.images, check=False)
 
 
 def require_cidr(lab, name, expected):
@@ -809,7 +828,23 @@ cd "$work"
     require_cidr(lab, name, BASELINE)
 
 
+def quickstart(lab):
+    stack = yaml.safe_load((QUICKSTART / "stack.yaml").read_text())
+    name = stack["metadata"]["name"]
+    lab.apply(stack)
+    first = lab.terminal(name, "Ready", reason="Verified")
+    initial = lab.get("iacstack-quickstart", "cm", name)["data"]["message"]
+    require(initial == stack["spec"]["inputs"]["message"], "A primeira execução não aplicou a mensagem declarada.")
+
+    updated = "Reconciled by IaCStack"
+    lab.patch(name, inputs={"message": updated})
+    lab.terminal(name, "Ready", after=first["sequence"], reason="Verified")
+    actual = lab.get("iacstack-quickstart", "cm", name)["data"]["message"]
+    require(actual == updated, "A reconciliação não atualizou a mensagem do ConfigMap.")
+
+
 SCENARIOS = {
+    "quickstart": quickstart,
     "governed": governed,
     "independent": independent,
     "approvals": approvals,

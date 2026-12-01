@@ -1,0 +1,27 @@
+name: Feature proposal
+description: Propose a product improvement or integration
+title: "[Proposal] "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and use case
+      description: What is difficult today and who benefits?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior and alternatives
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: API, workflow, security and compatibility implications
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+    validations:
+      required: true

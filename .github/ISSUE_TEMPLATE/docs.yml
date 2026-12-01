@@ -1,0 +1,16 @@
+name: Documentation
+description: Report unclear, incorrect or missing instructions
+title: "[Docs] "
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page URL and language
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem, expected outcome and suggested improvement
+    validations:
+      required: true

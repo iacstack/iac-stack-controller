@@ -41,3 +41,7 @@ Por exemplo, uma alteração de `instance_count: "2"` para `"3"` pode chegar pel
 Um agente GitOps observa diferenças entre o Git e o objeto Kubernetes. Uma checagem de drift da stack compara o recurso gerenciado com a infraestrutura declarada no IaC. Assim, um manifesto pode estar sincronizado enquanto o recurso na AWS ainda aguarda correção. Para experimentar o produto, você pode aplicar o manifesto diretamente com `kubectl`.
 
 [Princípios do OpenGitOps](https://opengitops.dev/) · [Arquitetura]({{< relref "/docs/architecture" >}})
+
+## Escolhendo uma abordagem
+
+[Compare controle do workflow e modelos de adoção]({{< relref "/docs/concepts/choosing-a-controller" >}}) entre IaC Stack Controller, Tofu Controller e Burrito.

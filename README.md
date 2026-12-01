@@ -4,6 +4,8 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Early alpha](https://img.shields.io/badge/status-early%20alpha-orange.svg)](CHANGELOG.md)
+
 **Adopt. Don't rebuild.**
 
 Bring your existing infrastructure, IaC code, and automation into a declarative Kubernetes lifecycle.
@@ -22,7 +24,7 @@ Bring your existing infrastructure, IaC code, and automation into a declarative 
 
 IaC Stack Controller is a Kubernetes Operator written in Go for Kubernetes API-first Infrastructure as Code orchestration. It introduces the `IaCStack` custom resource to bring existing Terraform and OpenTofu pipelines into a declarative, extensible reconciliation lifecycle. It coordinates when a stack runs and tracks the result. Argo Workflows orchestrates the selected pipeline, where your team defines how to plan, review, and apply the change.
 
-Teams can keep their modules, state, and automation while adding reconciliation and lifecycle controls through the Kubernetes API. [Concepts and adoption](docs/concepts.md)
+Teams can keep their modules, state, and automation while adding reconciliation and lifecycle controls through the Kubernetes API. The distinguishing choice is workflow ownership: adapt execution to your enterprise's policies and processes instead of replacing them. [Concepts and adoption](docs/concepts.md) · [Compare execution models](https://iacstack.github.io/iac-stack-controller/docs/concepts/choosing-a-controller/)
 
 ## How it works
 
@@ -51,15 +53,15 @@ You can also use inputs to express higher-level intent. For a module that resolv
 
 ### Execute the selected workflow
 
-Use `workflowRef.name` to select the workflow registered for a stack. These five example pipelines show how teams can build on the same controller and API.
+Use `workflowRef.name` to select the workflow registered for a stack. These examples illustrate how teams can build on the same controller and API. Checkov and Infracost currently include plan-only labs and reusable analysis steps, not validated full Argo apply pipelines.
 
 | Example pipeline | What the lab demonstrates |
 | --- | --- |
 | [Direct apply](docs/workflow-examples.md#1-direct-apply) | Validate → Plan → Apply automatically in a disposable lab. |
 | [Manual approval](docs/workflow-examples.md#2-manual-approval) | Validate → Plan → review in Argo → authorize and apply if approved. |
 | [OPA governance](docs/workflow-examples.md#3-opa-governance) | Validate → Plan → OPA decides whether to apply automatically, ask for approval, or block. Includes automatic and approval-based drift remediation. |
-| [Checkov security review](docs/workflow-examples.md#4-checkov-security-review) | Validate → Plan → scan with Checkov → review findings before approval and apply. A policy can block selected findings. |
-| [Infracost review](docs/workflow-examples.md#5-infracost-review) | Validate → Plan → estimate the cost change with Infracost → review before approval and apply. The lab also includes a plan-only path. |
+| [Checkov security review](docs/workflow-examples.md#4-checkov-security-review) | Plan-only security review with Checkov; reusable step for a custom approval/apply workflow. |
+| [Infracost review](docs/workflow-examples.md#5-infracost-review) | Plan-only cost review with Infracost; reusable step for a custom approval/apply workflow. |
 
 **Illustrated below: OPA governance.** This example shows the policy decision, the optional human approval, and the controller authorization before apply.
 
@@ -86,3 +88,11 @@ Install with the versioned OCI Helm chart and matching GHCR runner images, witho
 - [Architecture](docs/architecture.md) — component responsibilities and supported tools.
 - [Workflow examples](docs/workflow-examples.md) — step-by-step behavior, configuration, and integrating your own pipeline.
 - [API reference](docs/api-reference.md) — stack fields, practical manifests, and lifecycle settings.
+
+## Project community
+
+Early alpha: do not assume production readiness or API stability. See [changelog](CHANGELOG.md), [release process](RELEASE_PROCESS.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md), [code of conduct](CODE_OF_CONDUCT.md) and [governance](GOVERNANCE.md).
+
+## License
+
+Project-authored code is licensed under [Apache-2.0](LICENSE). Bundled engines and dependencies retain their own licenses; the Terraform runner includes BUSL-1.1 Terraform. See [third-party notices](THIRD_PARTY_NOTICES.md). The project is independent and is not a CNCF project.

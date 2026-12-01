@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security reporting
+    url: https://github.com/iacstack/iac-stack-controller/security/policy
+    about: Report vulnerabilities privately using the security policy, not a public issue.
+  - name: Documentation
+    url: https://iacstack.github.io/iac-stack-controller/
+    about: Read the installation and workflow guides.

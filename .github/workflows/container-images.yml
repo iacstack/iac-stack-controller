@@ -5,6 +5,11 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
+      - LICENSE
+      - NOTICE
+      - THIRD_PARTY_NOTICES.md
+      - LICENSES/**
+      - charts/**
       - go.mod
       - go.sum
       - api/**
@@ -16,6 +21,11 @@ on:
     paths:
       - Dockerfile
       - .dockerignore
+      - LICENSE
+      - NOTICE
+      - THIRD_PARTY_NOTICES.md
+      - LICENSES/**
+      - charts/**
       - go.mod
       - go.sum
       - api/**

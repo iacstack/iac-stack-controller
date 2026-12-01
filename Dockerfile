@@ -35,15 +35,19 @@ RUN apt-get update \
     && groupadd --gid 10001 iacstack \
     && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack
 COPY --from=cli-build /iacstack /usr/local/bin/iacstack
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/licenses/iacstack/
+
 ENV TF_IN_AUTOMATION=true TF_INPUT=false HOME=/tmp
 USER 10001:10001
 ENTRYPOINT ["bash"]
 
 FROM runner-base AS runner-opentofu
 COPY --from=opentofu /usr/local/bin/tofu /usr/local/bin/tofu
+COPY LICENSES/opentofu-1.13.11.txt /usr/share/licenses/iacstack/opentofu-LICENSE.txt
 
 FROM runner-base AS runner-terraform
 COPY --from=terraform /bin/terraform /usr/local/bin/terraform
+COPY LICENSES/terraform-1.17.2.txt /usr/share/licenses/iacstack/terraform-LICENSE.txt
 
 # The Kind harness uses extra tools for Kubernetes and S3 fixtures.
 FROM runner-base AS e2e-tools
@@ -65,5 +69,6 @@ COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
 
 FROM gcr.io/distroless/static-debian13:nonroot AS controller
 COPY --from=controller-build /manager /manager
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/licenses/iacstack/
 USER 10001:10001
 ENTRYPOINT ["/manager"]

@@ -19,3 +19,5 @@ The project uses the `0.1` alpha line, starting with `v0.1.0-alpha.1`, followed 
 Git tags, GitHub Releases, and the controller, OpenTofu runner, and Terraform runner image tags in GHCR use the same `vMAJOR.MINOR.PATCH` form, with no leading zeros in the numbers. The Helm chart uses the corresponding SemVer without the `v` prefix (for example, `0.1.0-alpha.1`), and `appVersion` will record the Git tag. The Kubernetes API version, such as `v1alpha1`, tracks the resource schema separately.
 
 [Helm chart](../charts/iacstack-controller/) · [Planned evolutions](planned-evolutions.md)
+
+The release procedure and community governance now live in [RELEASE_PROCESS.md](../RELEASE_PROCESS.md) and [GOVERNANCE.md](../GOVERNANCE.md). Distribution review and independent acceptance remain prerequisites for public announcement.

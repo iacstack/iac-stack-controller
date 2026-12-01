@@ -41,3 +41,7 @@ For example, a team can review a change from `instance_count: "2"` to `"3"` thro
 A GitOps agent looks for differences between Git and the Kubernetes object. A stack drift check compares the managed resource with the IaC configuration. The manifest can be in sync while a resource in AWS is still awaiting correction. For a quick trial, apply the manifest directly with `kubectl`.
 
 [OpenGitOps principles](https://opengitops.dev/) · [Architecture]({{< relref "/docs/architecture" >}})
+
+## Choosing an approach
+
+[Compare workflow ownership and adoption models]({{< relref "/docs/concepts/choosing-a-controller" >}}) across IaC Stack Controller, Tofu Controller and Burrito.

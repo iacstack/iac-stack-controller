@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a reproducible problem (not a security vulnerability)
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: "For security concerns use the private reporting route in SECURITY.md. Redact credentials, plans and state."
+  - type: input
+    id: version
+    attributes:
+      label: IaC Stack Controller / chart version
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Kubernetes, Argo Workflows, engine and architecture
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include a minimal sanitized IaCStack and workflow if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Sanitized status, events and logs

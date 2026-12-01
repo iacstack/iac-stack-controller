@@ -9,7 +9,7 @@ python3 tests/e2e/run.py --engine terraform
 
 O padrão local é `tofu` quando `--engine` é omitido. A mesma seleção vale para o workflow de referência, o workflow independente e o Job que prepara o state brownfield.
 
-No GitHub, abra **Actions → IaCStack E2E em Kind → Run workflow** para rodar Terraform e OpenTofu. A execução sob demanda distribui a bateria entre governança, workflow independente, lifecycle, recuperação, mudanças durante a execução e adoção. Cada grupo guarda seus diagnósticos como artefato, inclusive quando um cenário falha.
+No GitHub, abra **Actions → IaCStack E2E em Kind → Run workflow** para rodar Terraform e OpenTofu. A matriz completa roda também diariamente às 05:00 UTC e é obrigatória antes de publicar uma release (ou reaproveitada para o mesmo SHA). PRs relevantes executam apenas o perfil smoke, com OpenTofu e cenário quickstart. Veja [estratégia CI](../../docs/ci-validation.md). A execução sob demanda distribui a bateria entre governança, workflow independente, lifecycle, recuperação, mudanças durante a execução e adoção. Cada grupo guarda seus diagnósticos como artefato, inclusive quando um cenário falha.
 
 Há dois workflows reais. A referência usa o runner e os módulos OPA da fixture. A fixture usa Git local e backend Kubernetes e guarda os artefatos em um endpoint S3 de teste (Moto). O workflow independente usa outro template, sem OPA, e tem variantes com e sem claim. O binário selecionado gerencia ConfigMaps no Kind e os testes alteram esses ConfigMaps diretamente para detectar drift e conferir a remediação. Os comandos passam um kubeconfig exclusivo ao kubectl e ao Helm.
 

@@ -1,97 +1,57 @@
 name: Container images and Helm chart
 
 on:
-  pull_request:
-    paths:
-      - Dockerfile
-      - .dockerignore
-      - LICENSE
-      - NOTICE
-      - THIRD_PARTY_NOTICES.md
-      - LICENSES/**
-      - charts/**
-      - go.mod
-      - go.sum
-      - api/**
-      - cmd/**
-      - internal/**
-      - .github/workflows/container-images.yml
-  push:
-    branches: [main]
-    paths:
-      - Dockerfile
-      - .dockerignore
-      - LICENSE
-      - NOTICE
-      - THIRD_PARTY_NOTICES.md
-      - LICENSES/**
-      - charts/**
-      - go.mod
-      - go.sum
-      - api/**
-      - cmd/**
-      - internal/**
-      - .github/workflows/container-images.yml
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version for images and Helm chart in GHCR (for example v0.1.0-alpha.1)'
+        description: 'Release version for images and Helm chart in GHCR (for example v0.1.0-alpha.2)'
         required: true
         type: string
+      regression_run_id:
+        description: Optional successful full regression run on the exact same main SHA
+        required: false
+        default: ''
+        type: string
 
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  core:
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/validate.yml
+    with:
+      release: true
+  regression:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/iacstack-kind-e2e.yml
+    with:
+      profile: full
+      reuse_run_id: ${{ inputs.regression_run_id }}
   security:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
       security-events: write
     uses: ./.github/workflows/security.yml
-
+    with:
+      profile: full
   build:
-    name: Build and smoke test / ${{ matrix.target }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [controller, runner-opentofu, runner-terraform]
-    env:
-      TARGET: ${{ matrix.target }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build image
-        run: docker buildx build --pull --platform linux/amd64 --load --target "$TARGET" -t "iacstack-$TARGET:test" .
-      - name: Verify controller runtime
-        if: matrix.target == 'controller'
-        run: |
-          test "$(docker image inspect --format '{{.Config.User}}' iacstack-controller:test)" = "10001:10001"
-          docker run --rm --read-only iacstack-controller:test --help
-      - name: Verify runner runtime
-        if: matrix.target != 'controller'
-        run: |
-          docker run --rm --read-only --tmpfs /tmp:rw,mode=1777 "iacstack-$TARGET:test" -euc '
-            test "$(id -u)" = 10001
-            test -w "$HOME"
-            test -s /etc/ssl/certs/ca-certificates.crt
-            iacstack --help
-            git --version
-            jq --version
-            case "$1" in
-              runner-opentofu) tofu version; ! command -v terraform ;;
-              runner-terraform) terraform version; ! command -v tofu ;;
-            esac
-          ' bash "$TARGET"
-      - name: Record image size
-        run: |
-          bytes=$(docker image inspect --format '{{.Size}}' "iacstack-$TARGET:test")
-          printf '%s linux/amd64 local image size: %s bytes\n' "$TARGET" "$bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/image-build.yml
 
   publish:
     name: Publish images and chart to GHCR
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: [build, security]
+    needs: [core, regression, build, security]
     runs-on: ubuntu-latest
     permissions:
       contents: read

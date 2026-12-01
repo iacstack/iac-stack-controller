@@ -4,7 +4,7 @@ description: Entenda os builds, os gates de vulnerabilidades e as exceções ups
 weight: 18
 ---
 
-O workflow de release constrói e executa smoke tests nas imagens do controller e dos runners Terraform e OpenTofu. Também executa o workflow de segurança antes de publicar as imagens e o chart Helm no GHCR. Atualmente, as imagens de release são destinadas a Linux/amd64 e incluem atestações de SBOM e de proveniência do build.
+PRs que alteram código Go executam checks de segurança de código; alterações nos inputs de imagens também executam gates de segurança das imagens. Scans completos rodam diariamente, sob demanda e antes da release. O workflow de release constrói e executa smoke tests nas imagens do controller e dos runners Terraform e OpenTofu. Também executa o workflow de segurança antes de publicar as imagens e o chart Helm no GHCR. Atualmente, as imagens de release são destinadas a Linux/amd64 e incluem atestações de SBOM e de proveniência do build.
 
 | Verificação | Gate de release |
 | --- | --- |

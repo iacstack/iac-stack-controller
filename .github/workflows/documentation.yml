@@ -1,16 +1,6 @@
 name: Documentation
 
 on:
-  pull_request:
-    paths:
-      - website/**
-      - .github/workflows/documentation.yml
-  push:
-    branches:
-      - codex/docs-site
-    paths:
-      - website/**
-      - .github/workflows/documentation.yml
   workflow_dispatch:
     inputs:
       publish:

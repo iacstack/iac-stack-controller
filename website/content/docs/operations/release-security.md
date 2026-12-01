@@ -4,7 +4,7 @@ description: Understand the build, vulnerability gates and upstream exceptions f
 weight: 18
 ---
 
-The release workflow builds and smoke-tests the controller, Terraform runner and OpenTofu runner, and runs the security workflow before publishing the images and Helm chart to GHCR. Release images currently target Linux/amd64 and include SBOM and build provenance attestations.
+Pull requests touching Go code run code security checks; changes to image inputs also run the image security gates. Full scans run nightly, on demand and before release. The release workflow builds and smoke-tests the controller, Terraform runner and OpenTofu runner, and runs the security workflow before publishing the images and Helm chart to GHCR. Release images currently target Linux/amd64 and include SBOM and build provenance attestations.
 
 | Check | Release gate |
 | --- | --- |

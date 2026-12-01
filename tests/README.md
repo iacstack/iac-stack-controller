@@ -1,6 +1,6 @@
 # Testing
 
-Run from the repository root.
+Run from the repository root. See [CI and test strategy](../docs/ci-validation.md) for automatic checks by change, nightly/manual regression and release gates. Contributors need only the relevant checks for their changes; maintainers can request extra regression.
 
 | Layer | Command |
 | --- | --- |

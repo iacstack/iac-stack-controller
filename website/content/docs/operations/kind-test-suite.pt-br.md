@@ -3,7 +3,7 @@ title: Suíte de testes em Kind
 weight: 20
 ---
 
-O harness Python serve para desenvolvimento e testes de regressão. Ele instala o Argo e as fixtures de teste, executa as verificações e pode manter o cluster para inspeção.
+O harness Python serve para desenvolvimento e testes de regressão. PRs relevantes executam smoke do quickstart com OpenTofu; a matriz completa Terraform/OpenTofu roda diariamente, manualmente e antes da release (ou reaproveita resultado validado do mesmo commit). Veja [estratégia CI](https://github.com/iacstack/iac-stack-controller/blob/main/docs/ci-validation.md). Ele instala o Argo e as fixtures de teste, executa as verificações e pode manter o cluster para inspeção.
 
 ## 1. Prepare o laboratório
 

@@ -1,0 +1,43 @@
+name: Image build and smoke
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  build:
+    name: Build and smoke test / ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [controller, runner-opentofu, runner-terraform]
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker buildx build --pull --platform linux/amd64 --load --target "$TARGET" -t "iacstack-$TARGET:test" .
+      - name: Verify controller runtime
+        if: matrix.target == 'controller'
+        run: |
+          test "$(docker image inspect --format '{{.Config.User}}' iacstack-controller:test)" = "10001:10001"
+          docker run --rm --read-only iacstack-controller:test --help
+      - name: Verify runner runtime
+        if: matrix.target != 'controller'
+        run: |
+          docker run --rm --read-only --tmpfs /tmp:rw,mode=1777 "iacstack-$TARGET:test" -euc '
+            test "$(id -u)" = 10001
+            test -w "$HOME"
+            test -s /etc/ssl/certs/ca-certificates.crt
+            iacstack --help
+            git --version
+            jq --version
+            case "$1" in
+              runner-opentofu) tofu version; ! command -v terraform ;;
+              runner-terraform) terraform version; ! command -v tofu ;;
+            esac
+          ' bash "$TARGET"
+      - name: Record image size
+        run: |
+          bytes=$(docker image inspect --format '{{.Size}}' "iacstack-$TARGET:test")
+          printf '%s linux/amd64 local image size: %s bytes\n' "$TARGET" "$bytes" | tee -a "$GITHUB_STEP_SUMMARY"

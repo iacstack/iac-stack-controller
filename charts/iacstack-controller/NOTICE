@@ -1,0 +1,6 @@
+IaC Stack Controller Helm chart
+Copyright 2026 The IaC Stack Controller contributors
+
+This chart is licensed under the Apache License, Version 2.0.
+Referenced container images and bundled engines have separate license terms.
+See https://github.com/iacstack/iac-stack-controller/blob/main/THIRD_PARTY_NOTICES.md

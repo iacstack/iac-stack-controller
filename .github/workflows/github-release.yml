@@ -1,0 +1,92 @@
+name: Draft GitHub release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact published image tag
+        required: true
+        default: v0.1.0-alpha.1
+        type: string
+      publication_run_id:
+        description: Successful Container images and Helm chart run ID
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: draft-release-${{ inputs.version }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ inputs.version }}
+      PUBLICATION_RUN_ID: ${{ inputs.publication_run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify publication provenance
+        run: |
+          set -euo pipefail
+          number='(0|[1-9][0-9]*)'
+          [[ "$VERSION" =~ ^v${number}\.${number}\.${number}(-(alpha|beta|rc)\.${number})?$ ]]
+          [[ "$PUBLICATION_RUN_ID" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID")
+          source=$(jq -er 'select(.event=="workflow_dispatch" and .head_branch=="main" and .conclusion=="success" and (.path | startswith(".github/workflows/container-images.yml"))) | .head_sha' <<<"$run")
+          [[ "$source" =~ ^[a-f0-9]{40}$ ]]
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name=="Publish images and chart to GHCR" and .conclusion=="success") | .id' | grep -Eq '^[0-9]+$'
+          git merge-base --is-ancestor "$source" HEAD
+          if git show-ref --verify --quiet "refs/tags/$VERSION"; then
+            test "$(git rev-parse "refs/tags/$VERSION^{commit}")" = "$source"
+          fi
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Release already exists; review it instead of recreating it." >&2
+            exit 1
+          fi
+          echo "SOURCE_SHA=$source" >> "$GITHUB_ENV"
+      - name: Verify public packages and record digests
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous-docker" HELM_REGISTRY_CONFIG="$RUNNER_TEMP/anonymous-helm.json"
+          mkdir -p "$DOCKER_CONFIG"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          notes="$RUNNER_TEMP/package-evidence.md"
+          printf '## Published artifacts\n\n' > "$notes"
+          for target in controller runner-opentofu runner-terraform; do
+            image="ghcr.io/$owner/iacstack-$target:$VERSION"
+            docker pull --platform linux/amd64 "$image"
+            test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$SOURCE_SHA"
+            test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$image")" = "$VERSION"
+            printf -- '- `%s` — `%s`\n' "$image" "$(docker inspect --format '{{index .RepoDigests 0}}' "$image")" >> "$notes"
+          done
+          chart="oci://ghcr.io/$owner/charts/iacstack-controller"
+          helm pull "$chart" --version "${VERSION#v}" --destination "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/chart-pull.log"
+          helm show chart "$RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" | grep -F "version: ${VERSION#v}"
+          helm show chart "$RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" | grep -Eq "^appVersion: [\"']?$VERSION[\"']?$"
+          digest=$(awk '/^Digest: sha256:/ {print $2}' "$RUNNER_TEMP/chart-pull.log")
+          test -n "$digest"
+          printf -- '- `%s` version `%s` — `%s`\n' "$chart" "${VERSION#v}" "$digest" >> "$notes"
+      - name: Create reviewable draft
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+          printf '## %s\n\nSource commit: `%s`\n\nPublication: %s/%s/actions/runs/%s\n\n' "$VERSION" "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PUBLICATION_RUN_ID" > "$notes"
+          grep -Fq "## $VERSION " CHANGELOG.md || { echo "Add the release entry to CHANGELOG.md first." >&2; exit 1; }
+          awk -v version="$VERSION" '/^## / { if (active) exit; if ($2==version) active=1; next } active {print}' CHANGELOG.md >> "$notes"
+          printf '\n' >> "$notes"
+          cat "$RUNNER_TEMP/package-evidence.md" >> "$notes"
+          printf '\n## Maintainer review required\n\nVerify consumer acceptance, licensing/attribution, compatibility and security exceptions before publishing this draft.\n' >> "$notes"
+          if ! git cat-file -e "$SOURCE_SHA:LICENSE" 2>/dev/null; then
+            printf '\n**Historical source snapshot:** this commit predates the project LICENSE. This draft does not retroactively license that snapshot or the published packages. Do not announce it as a licensed distribution; build a new release after licensing review.\n' >> "$notes"
+          fi
+          args=(--draft --target "$SOURCE_SHA" --title "$VERSION" --notes-file "$notes")
+          if [[ "$VERSION" == *-* ]]; then args+=(--prerelease); fi
+          gh release create "$VERSION" "${args[@]}"

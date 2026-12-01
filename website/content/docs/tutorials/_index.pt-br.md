@@ -4,7 +4,7 @@ description: Explore cinco pipelines, da aplicação direta à revisão de polí
 weight: 40
 ---
 
-Os cinco workflows de exemplo usam o mesmo controller e a mesma API do Kubernetes. Selecione o alias configurado com `spec.workflowRef.name`.
+Comece pelo quickstart Helm. Apply direto, aprovação manual e OPA usam IaCStack e alias registrado. Checkov e Infracost são labs plan-only com steps de análise Argo reutilizáveis; nenhum exige conta AWS nem cria recursos cloud.
 
 - [Aplicação direta]({{< relref "/docs/tutorials/direct-apply" >}})
 - [Aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}})
@@ -28,3 +28,7 @@ Comece pela aplicação direta no Kind. Use [exemplos para consumidores]({{< rel
 - [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}})
 - [Migre uma pipeline GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}})
 - [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}})
+
+## Onde executar os exemplos
+
+Os mesmos tutoriais IaCStack/Argo se aplicam conceitualmente a um sandbox Kubernetes existente usando [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}). Kind é o caminho local reproduzível, não dependência. Veja [Exemplo de integração EKS]({{< relref "/docs/getting-started/eks" >}}) para requisitos AWS. O aceite prático entre distribuições está pendente.

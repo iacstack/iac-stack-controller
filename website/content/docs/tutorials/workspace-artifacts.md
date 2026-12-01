@@ -13,7 +13,7 @@ A new Argo Pod does not inherit the previous Pod's files or environment. The con
 | Argo artifacts / S3 | Cross-Pod transport and retained evidence; configure repository and identity |
 | Existing external store | Workflow owns download, verification and access |
 
-The [consumer lab]({{< relref "/docs/tutorials/consumer-examples" >}}) uses a PVC mounted at /workspace and volumeClaimGC. The IaC state remains in the Kubernetes backend.
+The [consumer lab]({{< relref "/docs/tutorials/consumer-examples" >}}) uses a PVC mounted at /workspace and volumeClaimGC. The IaC state remains in the Kubernetes backend. For EKS, the recommended reference is S3 artifacts plus a separate S3 state backend, not a shared PVC. See [Amazon EKS integration]({{< relref "/docs/getting-started/eks" >}}).
 
 ```yaml
 volumeClaimTemplates:

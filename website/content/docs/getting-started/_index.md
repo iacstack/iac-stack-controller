@@ -10,6 +10,16 @@ At the end, you will see three objects: the `IaCStack` you declared, the Argo `W
 
 **Prerequisites.** Docker (or another supported Kind container provider), Kind, kubectl, Helm 3 or later, curl and a Bash-compatible shell. Use a Linux/amd64 cluster: the initial release images target this architecture. This guide pulls the versioned OCI chart and runner image from GHCR; no source checkout or local image build is required. For an existing cluster, see [Install with Helm]({{< relref "/docs/getting-started/helm" >}}). For development builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
 
+## Choose your environment
+
+**Kind is optional.** This quickstart creates a disposable Kubernetes cluster with container-based nodes, so you can learn without cloud credentials. The controller, CRD, Helm chart and execution contract do not depend on Kind.
+
+- New local lab: continue below.
+- Existing Kubernetes cluster: use [Install with Helm]({{< relref "/docs/getting-started/helm" >}}); do not create or delete a Kind cluster.
+- Amazon EKS: follow the same Helm installation and see [EKS integration example]({{< relref "/docs/getting-started/eks" >}}) for workload identity, storage and AWS state.
+
+The initial release images require Linux/amd64 nodes. Compatibility with every Kubernetes distribution is not yet certified. Check the Argo and controller prerequisites on your target cluster.
+
 ## Installation order
 
 Argo Workflows and IaC Stack Controller have separate installations. Start with Argo or reuse a healthy installation, install the controller, register and apply the WorkflowTemplate, then create the first stack. Each component has its own Helm release. Apply the template and stack after the controller is ready.

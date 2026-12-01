@@ -9,7 +9,7 @@ Altere um input da stack de [Primeiros passos]({{< relref "/docs/getting-started
 
 ## 1. Atualize a mensagem
 
-Confirme que o contexto é `kind-iacstack-quickstart`. Atualize o campo `spec.inputs.message` da stack.
+Confirme que o contexto corresponde ao cluster isolado usado no quickstart (no Kind, `kind-iacstack-quickstart`). Atualize o campo `spec.inputs.message` da stack.
 
 ```bash
 kubectl config current-context
@@ -27,4 +27,4 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
 ```
 
-O ConfigMap deve mostrar `IaCStack reconciled`. Para experimentar um gate, siga para o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}), que usa o ambiente da suíte de testes em Kind.
+O ConfigMap deve mostrar `IaCStack reconciled`. Para experimentar um gate, siga para o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}), ou para os [exemplos com a release]({{< relref "/docs/tutorials/consumer-examples" >}}), que reaproveitam este cluster sem builds locais.

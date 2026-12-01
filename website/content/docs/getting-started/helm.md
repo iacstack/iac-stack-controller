@@ -8,6 +8,12 @@ Argo Workflows must already be installed. The IaC Stack Controller chart install
 
 The commands below use the alpha release `v0.1.0-alpha.1` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. For a complete disposable-cluster walkthrough, follow [Get started]({{< relref "/docs/getting-started" >}}). For local builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
 
+## Kubernetes cluster requirements
+
+This is the distribution-independent installation path for an existing Kubernetes cluster, including managed or self-managed environments. No Kind commands or AWS credentials are required to install the controller. Use an authorized sandbox context, compatible Kubernetes/Argo versions, Linux/amd64 schedulable nodes, registry access and permissions to install CRDs, RBAC and workloads. The example also needs access to its source repository and IaC provider registry.
+
+Use isolated namespaces and a separate release if another controller or stack already owns these resources. For multi-step PVC examples, provision an appropriate StorageClass. For actual cloud resources, configure identity, backend and network access in the workflow, not in the controller. See [EKS integration example]({{< relref "/docs/getting-started/eks" >}}).
+
 ## 1. Check your Argo installation
 
 Select the intended Kubernetes context. Confirm that the Argo controller watches the namespace where the workflow will run. The quickstart values use `argo-workflows`.
@@ -18,7 +24,15 @@ kubectl get namespace argo-workflows
 kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io
 ```
 
-If Argo is missing, install it first using the [Argo step in Get started]({{< relref "/docs/getting-started#1-install-argo-workflows" >}}).
+If Argo is missing, install it in the selected sandbox cluster (do not run the Kind creation or context-selection commands):
+
+```bash
+helm upgrade --install argo-workflows argo-workflows \
+  --repo https://argoproj.github.io/argo-helm --version 2.0.18 \
+  --namespace argo-workflows --create-namespace --wait --timeout 5m
+kubectl wait --for=condition=Established \
+  crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
+```
 
 ## 2. Install the chart with the direct workflow values
 
@@ -56,3 +70,5 @@ kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.mes
 The output should be `Hello from IaCStack`. For Terraform, set the workflow image to `ghcr.io/iacstack/iacstack-runner-terraform:$APP_VERSION` and `IAC_ENGINE` to `terraform` in the workflow file before applying it.
 
 The example automatically applies changes in its lab namespace. Delete the disposable Kind cluster once finished, or follow the [upgrade and uninstall guide]({{< relref "/docs/operations/helm-lifecycle" >}}) for a shared cluster.
+
+Continue with the [consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) using the same authorized sandbox context; do not delete an existing Kubernetes cluster to clean up a lab.

@@ -1,14 +1,35 @@
 ---
 title: What is IaC Stack Controller?
 linkTitle: What is IaC Stack?
-description: Understand the purpose of the controller and how it works with your pipelines.
+description: Learn the components and the flows for creation, drift detection, and remediation.
 weight: 5
 ---
 
-IaC Stack Controller lets you manage infrastructure through the Kubernetes API. You declare an `IaCStack` with the source of your IaC code, its inputs, and a registered workflow. The controller reconciles that declaration as the desired state changes.
+**IaC Stack Controller** gives Terraform and OpenTofu infrastructure a lifecycle in Kubernetes. Declare an `IaCStack` with a source, inputs, and the pipeline that should run. The declaration stays in the Kubernetes API after the pipeline ends. The controller watches that desired state and coordinates another execution when intent changes or a drift check is due.
 
-The **controller** coordinates when to run, evaluates dependencies, schedules drift checks, and records each attempt's result on the stack. **Argo Workflows** runs the pipeline you choose. That pipeline defines how to plan, review, apply, and verify a change.
+## Main components
 
-You can adopt it while keeping existing Terraform or OpenTofu modules, state, and the execution logic your team already uses. The same API can drive a simple workflow or one with policy and manual approval.
+A CustomResourceDefinition, or CRD, adds the `IaCStack` type to Kubernetes. Each stack is one instance of that type.
 
-[Get started]({{< relref "/docs/getting-started" >}}) · [How it works]({{< relref "/docs/how-it-works" >}})
+![IaC Stack Controller architecture from the Kubernetes API through Argo Workflows to Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}})
+
+| Component | Responsibility |
+| --- | --- |
+| **`IaCStack` CRD** | Adds an API resource for declaring a stack's source, inputs, workflow and lifecycle rules. The resource status shows the outcome. |
+| **Controller written in Go** | Watches stacks, evaluates dependencies and suspension, schedules executions and drift checks, and records results. |
+| **Argo Workflows** | Runs the chosen pipeline. It orchestrates its steps, Pods, and configured approvals. |
+| **Your pipeline** | Defines how to resolve the source and backend, create a plan, evaluate policy, request approval, and apply with Terraform or OpenTofu. |
+
+The operator registers pipelines as integrations. A stack selects one through `spec.workflowRef.name`. Start with an example or register your own pipeline with your team's images, stages and governance. [Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Component responsibilities]({{< relref "/docs/architecture" >}})
+
+## Three everyday flows
+
+| Flow | What happens |
+| --- | --- |
+| **Create or update** | The controller starts an attempt for the new intent. The workflow validates, plans, runs its configured checks, and applies the plan when permitted. |
+| **Detect drift** | At the configured interval, the controller schedules a check. The workflow compares desired and actual infrastructure and can report a difference, such as a change made in the cloud console. |
+| **Remediate drift** | When policy allows it, the workflow corrects the difference automatically and verifies the outcome. A policy that requires review lets the plan wait for approval. |
+
+Imagine a stack that declares three instances. The first execution plans and creates all three. If someone removes one outside IaC, a subsequent check can detect the difference. A governed workflow can restore the instance automatically or pause to let the team review the corrective plan.
+
+[Get started]({{< relref "/docs/getting-started" >}}) · [How it works]({{< relref "/docs/how-it-works" >}}) · [Drift with OPA]({{< relref "/docs/tutorials/opa-governance" >}})

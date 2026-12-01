@@ -27,6 +27,8 @@ When intent changes, the controller checks the alias, dependencies and suspensio
 
 In the direct example, the runner resolves the commit, validates the module, plans and applies if there are changes. A governed workflow can also run OPA and request human approval. When the authorization contract is enabled, the workflow requests a controller grant for the current attempt and records its claim before apply. Authorization and human approval are distinct steps.
 
+[Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
+
 ## 3. Follow the result
 
 Start with the Kubernetes status. The `status.execution.workflow` field identifies the execution in Argo.

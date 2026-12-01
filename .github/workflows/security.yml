@@ -57,7 +57,7 @@ jobs:
       - name: Scan reachable Go vulnerabilities
         run: |
           set -o pipefail
-          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
           "$(go env GOPATH)/bin/govulncheck" ./... 2>&1 | tee "$RUNNER_TEMP/govulncheck.txt"
       - name: Upload Go vulnerability report
         if: always()

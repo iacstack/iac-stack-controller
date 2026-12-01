@@ -1,0 +1,17 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: consumer-manual
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/quickstart/module
+    version: main
+  workflowRef:
+    name: governed-lab
+  inputs:
+    message: "Hello from manual"
+    policy_mode: manual
+  lifecycle:
+    deletionPolicy: Retain

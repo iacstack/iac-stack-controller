@@ -3,6 +3,8 @@ title: Workflow de aprovação manual
 weight: 20
 ---
 
+**Alternativa com a release:** [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) inclui aprovação humana e política OPA no cluster do quickstart, sem builds locais. O exercício abaixo usa o harness de desenvolvimento.
+
 Revise o plano salvo antes de alterar o alvo. O exercício usa o alias `iacstack` já instalado no Kind e um input que direciona o plano para aprovação humana. O desenho mostra esse caminho.
 
 ![Revisão, aprovação ou rejeição e autorização antes do apply]({{< site-asset "diagrams/workflow-manual.pt-br.svg" >}})

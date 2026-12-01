@@ -24,3 +24,7 @@ O IaC Stack Controller gerencia infraestrutura declarada como recursos `IaCStack
 - [Arquitetura]({{< relref "/docs/architecture" >}}) explica as responsabilidades do controller, do adapter e do runner.
 - [Operação]({{< relref "/docs/operations" >}}) cobre ciclo de vida, state e diagnóstico.
 - [Referência]({{< relref "/docs/reference" >}}) reúne os links da API e do contrato de execução.
+
+## Plataforma e autores de workflows
+
+[Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) · [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) · [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}}) · [Migre GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) · [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}) · [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}})

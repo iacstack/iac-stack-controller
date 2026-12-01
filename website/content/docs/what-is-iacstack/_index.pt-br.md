@@ -5,7 +5,7 @@ description: Entenda os componentes do produto e os fluxos de criação, detecç
 weight: 5
 ---
 
-O **IaC Stack Controller** dá à infraestrutura declarada em Terraform ou OpenTofu um ciclo de vida no Kubernetes. Você cria uma `IaCStack` informando a origem do código, os inputs e a pipeline que deve executar. A declaração continua na API depois que a pipeline termina. O controller acompanha esse estado desejado e coordena novas execuções quando a intenção muda ou chega a hora de checar drift.
+O **IaC Stack Controller é um Kubernetes Operator desenvolvido em Go para orquestração de Infrastructure as Code com Kubernetes API-first.** Introduz o recurso customizado `IaCStack` para dar à infraestrutura Terraform e OpenTofu um ciclo de vida declarativo no Kubernetes. Você cria uma `IaCStack` informando a origem do código, os inputs e a pipeline que deve executar. A declaração continua na API depois que a pipeline termina. O controller acompanha esse estado desejado e coordena novas execuções quando a intenção muda ou chega a hora de checar drift.
 
 ## Por que usar?
 
@@ -39,3 +39,5 @@ O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas
 Imagine uma stack declarando três instâncias. Na criação, a pipeline calcula o plano e cria as três. Se alguém remover uma delas fora do IaC, a próxima checagem pode detectar a diferença. Um workflow governado pode restaurar a instância automaticamente ou pausar para que a equipe revise o plano de correção.
 
 [Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Como funciona]({{< relref "/docs/how-it-works" >}}) · [Drift com OPA]({{< relref "/docs/tutorials/opa-governance" >}})
+
+Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) e [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) para entender como essa interface se encaixa em GitOps, Backstage e plataformas internas.

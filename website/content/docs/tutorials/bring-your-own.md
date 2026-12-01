@@ -47,3 +47,5 @@ See [the CLI reference]({{< relref "/docs/reference/execution-cli" >}}) for conc
 3. Stop all old pipeline writers for that state and retain backend locking. Confirm that no other IaCStack manages the same state.
 4. Perform a controlled plan-only review or an approval-gated plan with no mutation permitted. Verify the binding, revision and expected diff. A nonempty plan needs investigation, not automatic application.
 5. Enable reconciliation only after the handoff is accepted; monitor status and logs. To roll back, stop new attempts and drain active executions before restoring the old writer. Do not run both systems concurrently against the same state.
+
+Follow the [GitHub Actions migration walkthrough]({{< relref "/docs/tutorials/migrate-github-actions" >}}) and [workspace transport guide]({{< relref "/docs/tutorials/workspace-artifacts" >}}). For a complete release-based WorkflowTemplate, see [Build a pipeline from scratch]({{< relref "/docs/tutorials/build-pipeline" >}}).

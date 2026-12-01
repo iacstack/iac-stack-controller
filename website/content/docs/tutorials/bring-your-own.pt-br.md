@@ -47,3 +47,5 @@ Consulte [a referência da CLI]({{< relref "/docs/reference/execution-cli" >}}) 
 3. Interrompa todas as escritas da pipeline antiga para aquele state e mantenha o locking do backend. Confirme que nenhuma outra IaCStack gerencia o mesmo state.
 4. Faça um plan controlado sem apply, ou com aprovação impedindo mutação. Confira binding, revisão e diff esperado. Um plano não vazio exige investigação, não apply automático.
 5. Habilite reconciliação somente após aceitar a transição; monitore status e logs. Para reverter, interrompa novas tentativas e drene execuções ativas antes de restaurar o escritor antigo. Nunca opere os dois sistemas simultaneamente sobre o mesmo state.
+
+Siga o [guia de migração GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) e o [guia de transporte de workspace]({{< relref "/docs/tutorials/workspace-artifacts" >}}). Para um WorkflowTemplate completo usando a release, veja [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}}).

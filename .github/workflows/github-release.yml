@@ -79,6 +79,7 @@ jobs:
           set -euo pipefail
           notes="$RUNNER_TEMP/release-notes.md"
           printf '## %s\n\nSource commit: `%s`\n\nPublication: %s/%s/actions/runs/%s\n\n' "$VERSION" "$SOURCE_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$PUBLICATION_RUN_ID" > "$notes"
+          grep -Fq "## $VERSION " CHANGELOG.md || { echo "Add the release entry to CHANGELOG.md first." >&2; exit 1; }
           awk -v version="$VERSION" '/^## / { if (active) exit; if ($2==version) active=1; next } active {print}' CHANGELOG.md >> "$notes"
           printf '\n' >> "$notes"
           cat "$RUNNER_TEMP/package-evidence.md" >> "$notes"

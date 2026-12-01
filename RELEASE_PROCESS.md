@@ -22,3 +22,5 @@ For an older artifact produced before licensing or attribution files existed, a 
 ## After release
 
 Check the release page, public OCI pulls, chart version, documentation, known limitations and source revision. Record a support policy and issue links. Investigate failures and publish a new version rather than rewriting a published release.
+
+See [repository setup](docs/repository-setup.md) for administrative settings that are not applied by a source commit.

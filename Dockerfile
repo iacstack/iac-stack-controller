@@ -43,11 +43,11 @@ ENTRYPOINT ["bash"]
 
 FROM runner-base AS runner-opentofu
 COPY --from=opentofu /usr/local/bin/tofu /usr/local/bin/tofu
-COPY LICENSES/opentofu-1.13.11.txt /usr/share/licenses/iacstack/opentofu-LICENSE.txt
+COPY LICENSES/opentofu-1.13.11.txt /usr/share/licenses/iacstack/LICENSES/opentofu-1.13.11.txt
 
 FROM runner-base AS runner-terraform
 COPY --from=terraform /bin/terraform /usr/local/bin/terraform
-COPY LICENSES/terraform-1.17.2.txt /usr/share/licenses/iacstack/terraform-LICENSE.txt
+COPY LICENSES/terraform-1.17.2.txt /usr/share/licenses/iacstack/LICENSES/terraform-1.17.2.txt
 
 # The Kind harness uses extra tools for Kubernetes and S3 fixtures.
 FROM runner-base AS e2e-tools

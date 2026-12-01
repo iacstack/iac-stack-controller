@@ -1,0 +1,19 @@
+{{- $page := cond .IsTranslated . .Site.Home -}}
+<div class="td-lang-menu dropdown">
+  <button class="nav-link dropdown-toggle td-lang-menu__title" type="button"
+          data-bs-toggle="dropdown" aria-expanded="false" aria-label="{{ T "iac_language" }}">
+    <span class="td-lang-menu__title-text">{{ .Language.LanguageName }}</span>
+    <span class="td-lang-menu__title-code">{{ .Language.Lang | upper }}</span>
+  </button>
+  <ul class="dropdown-menu">
+    {{- range $page.AllTranslations }}
+    <li>
+      {{- if eq .Language.Lang $.Language.Lang }}
+      <span class="dropdown-item active" aria-current="true">{{ .Language.LanguageName }}</span>
+      {{- else }}
+      <a class="dropdown-item" href="{{ .RelPermalink }}" hreflang="{{ .Language.Lang }}">{{ .Language.LanguageName }}</a>
+      {{- end }}
+    </li>
+    {{- end }}
+  </ul>
+</div>

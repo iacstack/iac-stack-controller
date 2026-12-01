@@ -1,0 +1,11 @@
+{{- $name := printf "search-index.%s.json" .Site.Language.Lang -}}
+{{- $index := resources.Get "json/site-search.json" | resources.ExecuteAsTemplate $name .Site | fingerprint -}}
+<div class="iac-search" role="search"
+    data-index="{{ $index.RelPermalink }}"
+    data-empty="{{ T "iac_search_empty" }}"
+    data-error="{{ T "iac_search_error" }}">
+  <span class="iac-search__icon" aria-hidden="true"></span>
+  <input type="search" class="iac-search__input" placeholder="{{ T "ui_search" }}"
+       aria-label="{{ T "ui_search" }}" autocomplete="off">
+  <div class="iac-search__results" aria-live="polite" hidden></div>
+</div>

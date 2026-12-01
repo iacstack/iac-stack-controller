@@ -8,7 +8,7 @@ Install Argo Workflows and IaC Stack Controller in an isolated cluster. You will
 
 At the end, you will see three objects: the `IaCStack` you declared, the Argo `Workflow` created for that attempt, and the `ConfigMap` the workflow manages. Changing an input on the stack starts a new execution. You can check each stage independently as you go.
 
-**Prerequisites.** Docker with Buildx, Kind, kubectl, Helm and Git. This guide uses the chart from the checkout and local images. For the OCI package and release images, see [Install with Helm]({{< relref "/docs/getting-started/helm" >}}).
+**Prerequisites.** Docker (or another supported Kind container provider), Kind, kubectl, Helm 3 or later, curl and a Bash-compatible shell. Use a Linux/amd64 cluster: the initial release images target this architecture. This guide pulls the versioned OCI chart and runner image from GHCR; no source checkout or local image build is required. For an existing cluster, see [Install with Helm]({{< relref "/docs/getting-started/helm" >}}). For development builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 ## Installation order
 
@@ -32,34 +32,32 @@ kubectl wait --for=condition=Established \
 
 The Helm release provides the workflow controller and CRDs. Argo will create the Pods that run the example pipeline. The Argo controller and IaC Stack Controller have separate roles in the lab.
 
-If your development cluster already has Argo in the `argo-workflows` namespace, confirm its controller watches that namespace and that the CRDs are established. The local image-loading commands below target Kind.
+If your development cluster already has Argo in the `argo-workflows` namespace, confirm its controller watches that namespace and that the CRDs are established.
 
-## 2. Build and load the two images
+## 2. Select a release and download the example manifests
+
+Use the same release for the controller chart and runner image. The chart version omits the `v` prefix; the image tag includes it. The following example uses the alpha release `v0.1.0-alpha.1`.
 
 ```bash
-git clone https://github.com/iacstack/iac-stack-controller.git
-cd iac-stack-controller
-docker build -t iacstack-controller:local .
-docker buildx build --load --target runner-opentofu -t iacstack-runner-opentofu:local .
-kind load docker-image --name iacstack-quickstart \
-  iacstack-controller:local iacstack-runner-opentofu:local
+CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
+CHART_VERSION=0.1.0-alpha.1
+APP_VERSION=v0.1.0-alpha.1
+
+mkdir -p iacstack-quickstart
+cd iacstack-quickstart
+{{< quickstart-assets "controller-config.yaml,workflow.yaml,stack.yaml" >}}
 ```
 
-The controller image observes `IaCStack` resources. The runner image is used by the Argo workflow and contains OpenTofu, Git, jq and the `iacstack` CLI.
-
-To run the same example with Terraform, build and load the `runner-terraform` target as `iacstack-runner-terraform:local`. In `website/static/examples/quickstart/workflow.yaml`, set the script image to that tag and set `IAC_ENGINE` to `terraform` before applying the workflow.
+The example WorkflowTemplate is a source fixture; the next steps replace its local development image reference with the selected release image.
 
 ## 3. Install the controller and configure the alias
 
 Pass the [example configuration]({{< site-asset "examples/quickstart/controller-config.yaml" >}}) as chart values. It registers the `direct` alias for the `iacstack-quickstart-direct` WorkflowTemplate.
 
 ```bash
-QUICKSTART=website/static/examples/quickstart
-helm upgrade --install iacstack-controller ./charts/iacstack-controller \
+helm upgrade --install iacstack-controller "$CHART" --version "$CHART_VERSION" \
   --namespace platform-system --create-namespace \
-  --values "$QUICKSTART/controller-config.yaml" \
-  --set image.repository=iacstack-controller --set-string image.tag=local \
-  --set image.pullPolicy=Never --wait --timeout 4m
+  --values controller-config.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
 ```
 
@@ -67,12 +65,15 @@ The controller watches stacks in `platform-system`. The registered template runs
 
 ## 4. Apply the WorkflowTemplate
 
-The [workflow manifest]({{< site-asset "examples/quickstart/workflow.yaml" >}}) creates the lab namespace and a ServiceAccount scoped to the target, state, and Argo task results. The WorkflowTemplate defines the pipeline used when a stack selects `direct`.
+The [workflow manifest]({{< site-asset "examples/quickstart/workflow.yaml" >}}) creates the lab namespace and a ServiceAccount scoped to the target, state, and Argo task results. The WorkflowTemplate defines the pipeline used when a stack selects `direct`. Use the matching release runner image rather than the local development tag.
 
 ```bash
-kubectl apply -f "$QUICKSTART/workflow.yaml"
+sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" workflow.yaml > workflow-release.yaml
+kubectl apply -f workflow-release.yaml
 kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct
 ```
+
+For Terraform instead, edit `workflow-release.yaml` before applying it: use `ghcr.io/iacstack/iacstack-runner-terraform:$APP_VERSION` (substitute the actual tag) and set `IAC_ENGINE` to `terraform`. The controller chart is unchanged.
 
 ## 5. Apply the stack and inspect the result
 
@@ -83,7 +84,7 @@ The manifest connects three things: the source, the registered workflow alias, a
 ```
 
 ```bash
-kubectl apply -f "$QUICKSTART/stack.yaml"
+kubectl apply -f stack.yaml
 kubectl -n platform-system get iacstack hello-stack -w
 ```
 
@@ -96,9 +97,11 @@ kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.mes
 
 The last command should print `Hello from IaCStack`. The stack status shows the result and the name of the Argo workflow. The Argo workflow shows the runner's validate, plan and apply output, and the ConfigMap confirms the result in Kubernetes.
 
-If the stack stays pending, run `kubectl -n platform-system describe iacstack hello-stack` and confirm that the `direct` alias and WorkflowTemplate are registered. If Argo created a workflow but the runner never started, inspect its Pod and check that the two local images were loaded into the correct Kind cluster. [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) · [Argo Workflows UI]({{< relref "/docs/operations/argo-ui" >}})
+If the stack stays pending, run `kubectl -n platform-system describe iacstack hello-stack` and confirm that the `direct` alias and WorkflowTemplate are registered. If Argo created a workflow but the runner never started, inspect its Pod and check the versioned image references, the node architecture, and GHCR access. [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) · [Argo Workflows UI]({{< relref "/docs/operations/argo-ui" >}})
 
 Continue to the [direct apply tutorial]({{< relref "/docs/tutorials/direct-apply" >}}) to update the message and observe another reconciliation.
+
+Before cleaning up, try [creating your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}) in this cluster. It uses the files and release variables you already prepared.
 
 ## 6. Clean up
 

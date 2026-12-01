@@ -75,7 +75,7 @@ The selector queries the controller replicas. Filter the JSON logs by `namespace
 | --- | --- |
 | No Workflow was created | Read the condition and events. `UnknownWorkflow` points to an alias registration problem. Check dependencies, suspension, the WorkflowTemplate in the expected namespace, and controller permissions. |
 | Workflow exists without an active Pod | Inspect its nodes. A running `Suspend` node may be waiting for a decision. If the step should start a Pod, check Workflow events and the ServiceAccount permissions in Argo. |
-| Pod in `Pending` or `ImagePullBackOff` | Read the Pod events to distinguish scheduling, image references, and registry access. In Kind, confirm the image was loaded into the lab's cluster. |
+| Pod in `Pending` or `ImagePullBackOff` | Read the Pod events to distinguish scheduling, image references, and registry access. For release images, confirm the tag, registry access and node architecture (Linux/amd64 for the initial release). For local development images only, confirm the image was loaded into the correct Kind cluster. |
 | Workflow finished, but the stack is blocked | Check the stack phase and reasons. For `InvalidExecutionContract`, check the global parameter names and outputs the executor reported. Read the OPA or approval decision in the Workflow. |
 | `ExecutionMissing` | Verify that Pods and executor processes stopped and check the state backend and lock before requesting a retry. |
 | Outstanding drift | Open the Workflow that reported drift and check the plan and execution policy. After remediation, confirm convergence through the next ready result and `status.driftPending`. |

@@ -6,6 +6,16 @@ weight: 1
 
 O IaC Stack Controller gerencia infraestrutura declarada como recursos `IaCStack` no Kubernetes. O Argo Workflows orquestra a pipeline selecionada por cada stack.
 
+## Sua jornada de aprendizado
+
+1. Entenda o produto e seus limites.
+2. Instale e reconcilie sua primeira stack.
+3. Explore aplicação direta, aprovação e governança.
+4. [Crie seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}) e [construa um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}).
+5. [Adote uma pipeline existente]({{< relref "/docs/tutorials/bring-your-own" >}}) usando a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}).
+
+## Explore a documentação
+
 - [O que é o IaC Stack?]({{< relref "/docs/what-is-iacstack" >}}) apresenta o produto e o papel do controller.
 - [Primeiros passos]({{< relref "/docs/getting-started" >}}) explica como instalar e executar a primeira stack.
 - [Conceitos]({{< relref "/docs/concepts" >}}) explica por que usar o controller e onde o GitOps entra.

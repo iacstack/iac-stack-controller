@@ -30,7 +30,7 @@ spec:
       - name: intent
 ```
 
-O parâmetro `intent` carrega a solicitação da stack. O runner lê a intenção com `iacstack intent read`, resolve a revisão Git e o vínculo com o state e reporta o resultado. O template disponibiliza esses outputs ao adapter para o controller registrar o desfecho. [Manifesto completo do workflow]({{< site-asset "examples/quickstart/workflow.yaml" >}})
+O parâmetro `intent` carrega a solicitação da stack. O runner lê a intenção com `iacstack intent read`, resolve a revisão Git e o vínculo com o state e reporta o resultado. O template disponibiliza esses outputs ao adapter para o controller registrar o desfecho. O fixture disponível para download usa uma tag local do runner; o [quickstart com Helm]({{< relref "/docs/getting-started" >}}) substitui essa referência pela imagem versionada no GHCR. [Manifesto completo do workflow]({{< site-asset "examples/quickstart/workflow.yaml" >}})
 
 ## Configure sua própria pipeline
 
@@ -49,3 +49,5 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 Use [Primeiros passos]({{< relref "/docs/getting-started" >}}) para rodar o fluxo direto. Os [tutoriais de workflows]({{< relref "/docs/tutorials" >}}) cobrem aprovação, OPA, Checkov e Infracost. O [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) define os sinais para uma integração própria.
 
 [WorkflowTemplates no Argo](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/)
+
+Próximos passos: [crie e registre seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}), [construa uma imagem de runner]({{< relref "/docs/tutorials/custom-runner" >}}) ou [aprenda os comandos da CLI]({{< relref "/docs/reference/execution-cli" >}}).

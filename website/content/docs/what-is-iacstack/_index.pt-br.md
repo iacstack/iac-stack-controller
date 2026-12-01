@@ -7,6 +7,12 @@ weight: 5
 
 O **IaC Stack Controller** dá à infraestrutura declarada em Terraform ou OpenTofu um ciclo de vida no Kubernetes. Você cria uma `IaCStack` informando a origem do código, os inputs e a pipeline que deve executar. A declaração continua na API depois que a pipeline termina. O controller acompanha esse estado desejado e coordena novas execuções quando a intenção muda ou chega a hora de checar drift.
 
+## Por que usar?
+
+Uma pipeline de CI tradicional termina após o apply. O IaC Stack Controller acrescenta uma declaração persistente no Kubernetes e um ciclo de reconciliação ao redor dessa automação. Você mantém código IaC, backend e regras de execução, podendo escolher um workflow diferente por stack. O produto não substitui Terraform, não é um backend de state, um provider de nuvem nem uma pipeline fixa de plan/apply. A integração de execução atual é Argo Workflows; workflows do GitHub Actions precisam ser adaptados, não cadastrados diretamente.
+
+O operador de plataforma instala o controller e registra templates confiáveis. O autor do workflow cria o runner e a pipeline. O consumidor seleciona um alias e fornece inputs sem reconstruir essa automação.
+
 ## Os componentes principais
 
 O Kubernetes aprende o tipo `IaCStack` por meio de uma CustomResourceDefinition, ou CRD. Cada stack é uma instância desse tipo.

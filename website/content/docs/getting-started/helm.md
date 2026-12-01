@@ -6,7 +6,7 @@ weight: 10
 
 Argo Workflows must already be installed. The IaC Stack Controller chart installs the controller, its configuration, the IaCStack CRD, and namespace-scoped permissions. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
 
-The commands below use the planned first prerelease. When its OCI package and images are available on GHCR, use this workflow. For a checkout build, follow [Get started]({{< relref "/docs/getting-started" >}}).
+The commands below use the alpha release `v0.1.0-alpha.1` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. For a complete disposable-cluster walkthrough, follow [Get started]({{< relref "/docs/getting-started" >}}). For local builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 ## 1. Check your Argo installation
 

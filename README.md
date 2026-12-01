@@ -73,6 +73,10 @@ Already have a pipeline that plans and applies your infrastructure? Keep your Ia
 
 The controller coordinates executions as intent changes and schedules drift checks. The workflow detects drift and can remediate automatically or wait for approval. Request an explicit destroy, or configure whether deleting the stack retains or destroys its resources. [Lifecycle and drift](docs/concepts.md#lifecycle-and-drift)
 
+## Install
+
+Install with the versioned OCI Helm chart and matching GHCR runner images, without building Docker images locally. The initial alpha targets Linux/amd64. Follow the [Helm-first quickstart](https://iacstack.github.io/iac-stack-controller/docs/getting-started/) for a complete lab or [install on an existing Argo cluster](https://iacstack.github.io/iac-stack-controller/docs/getting-started/helm/). For contributors, see the [development quickstart](docs/development-quickstart.md).
+
 ## Documentation
 
 - [Get started](docs/getting-started.md) — installation paths and the first stack.

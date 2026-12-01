@@ -9,6 +9,7 @@ Use this section to inspect an execution, diagnose a failure, or connect the con
 - [Argo Workflows UI]({{< relref "/docs/operations/argo-ui" >}}) covers access, the execution graph, and what the pipeline publishes for review.
 - [Observability]({{< relref "/docs/operations/observability" >}}) covers metrics, logs, events, and how to collect them.
 - [Helm upgrades and uninstall]({{< relref "/docs/operations/helm-lifecycle" >}}) covers the controller release and CRD lifecycle.
+- [Release security]({{< relref "/docs/operations/release-security" >}}) explains the image scans, release gates and upstream exceptions.
 - [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}) provides a disposable environment with example workflows.
 
 ## Lifecycle and state

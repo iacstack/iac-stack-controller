@@ -4,7 +4,7 @@ This chart installs the IaCStack CRD, controller Deployment, immutable configura
 
 ## Install
 
-Use the chart's version and the corresponding images from the same release. These commands use the planned first prerelease.
+Use the chart's version and the corresponding images from the same release. These commands use the alpha release `v0.1.0-alpha.1`. Release images target Linux/amd64.
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
@@ -12,7 +12,7 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
   --values values.yaml --wait --timeout 4m
 ```
 
-Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. From a checkout, the [quickstart values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [checkout quickstart](https://iacstack.github.io/iac-stack-controller/docs/getting-started/) includes local builds and a complete workflow.
+Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. From a checkout, the [quickstart values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [Helm-first quickstart](https://iacstack.github.io/iac-stack-controller/docs/getting-started/) includes a complete workflow using release images. For local builds, see the [development quickstart](../../docs/development-quickstart.md).
 
 | Value | Behavior |
 | --- | --- |

@@ -1,4 +1,4 @@
-name: Container images
+name: Container images and Helm chart
 
 on:
   pull_request:
@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag to publish to GHCR (for example v0.1.0-alpha.1)'
+        description: 'Release version for images and Helm chart in GHCR (for example v0.1.0-alpha.1)'
         required: true
         type: string
 
@@ -72,7 +72,7 @@ jobs:
           printf '%s linux/amd64 local image size: %s bytes\n' "$TARGET" "$bytes" | tee -a "$GITHUB_STEP_SUMMARY"
 
   publish:
-    name: Publish tested images to GHCR
+    name: Publish images and chart to GHCR
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
@@ -92,6 +92,12 @@ jobs:
             printf 'Use vMAJOR.MINOR.PATCH with an optional alpha.N, beta.N, or rc.N suffix. Example: v0.1.0-alpha.1.\n' >&2
             exit 1
           fi
+      - name: Package Helm chart
+        run: |
+          helm version --short
+          cmp config/crd/iacstack.yaml charts/iacstack-controller/crds/iacstack.yaml
+          helm lint charts/iacstack-controller --strict
+          helm package charts/iacstack-controller --version "${VERSION#v}" --app-version "$VERSION" --destination "$RUNNER_TEMP"
       - name: Sign in to GHCR
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
       - name: Publish images and build attestations
@@ -105,3 +111,7 @@ jobs:
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               --label "org.opencontainers.image.version=$VERSION" .
           done
+      - name: Publish Helm chart
+        run: |
+          printf '%s' "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push "$RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"

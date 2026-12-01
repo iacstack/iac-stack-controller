@@ -10,7 +10,7 @@ O harness Python serve para desenvolvimento e testes de regressão. Ele instala 
 Instale Docker com Buildx, Kind, kubectl, Helm, Git e Python 3. Confira se o Docker está executando. Use um terminal separado para o laboratório.
 
 ```bash
-git clone --branch import-standalone-controller https://github.com/iacstack/iac-stack-controller.git
+git clone https://github.com/iacstack/iac-stack-controller.git
 cd iac-stack-controller
 python3 -m venv .venv
 . .venv/bin/activate
@@ -24,6 +24,8 @@ python tests/e2e/run.py --engine tofu --scenario independent --keep-cluster
 ```
 
 Use `--engine terraform` para rodar o mesmo lab com Terraform. O harness cria um cluster com nome único e imprime o nome e o kubeconfig. Guarde os dois para inspecionar e limpar o lab.
+
+Use `--scenario quickstart` para validar instalação, upgrade, rollback e desinstalação por Helm.
 
 ## 3. Acompanhe o resultado
 

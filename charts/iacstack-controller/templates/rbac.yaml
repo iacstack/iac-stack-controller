@@ -1,0 +1,63 @@
+{{- $name := include "iacstack.name" . }}
+{{- $account := include "iacstack.serviceAccount" . }}
+{{- $stackNamespace := include "iacstack.stackNamespace" . }}
+{{- if .Values.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $account }}
+  namespace: {{ .Release.Namespace }}
+---
+{{- end }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  namespace: {{ $stackNamespace }}
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks]
+    verbs: [get, list, watch, update, patch]
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks/status]
+    verbs: [update]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  namespace: {{ $stackNamespace }}
+subjects:
+  - {kind: ServiceAccount, name: {{ $account }}, namespace: {{ .Release.Namespace }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}}
+{{- $namespaces := dict }}
+{{- range .Values.workflows }}
+{{- $_ := set $namespaces .namespace true }}
+{{- end }}
+{{- range $namespace := keys $namespaces | sortAlpha }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-workflow
+  namespace: {{ $namespace }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflows]
+    verbs: [create, get, list, watch, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-workflow
+  namespace: {{ $namespace }}
+subjects:
+  - {kind: ServiceAccount, name: {{ $account }}, namespace: {{ $.Release.Namespace }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}-workflow}
+{{- end }}

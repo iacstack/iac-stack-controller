@@ -30,7 +30,7 @@ spec:
       - name: intent
 ```
 
-O parâmetro `intent` carrega a solicitação da stack. O runner lê a intenção com `iacstack intent read`, resolve a revisão Git e o vínculo com o state e reporta o resultado. O template disponibiliza esses outputs ao adapter para o controller registrar o desfecho. [Manifesto completo do workflow]({{< site-asset "examples/quickstart/workflow.yaml" >}})
+O parâmetro `intent` carrega a solicitação da stack. O runner lê a intenção com `iacstack intent read`, resolve a revisão Git e o vínculo com o state e reporta o resultado. O template disponibiliza esses outputs ao adapter para o controller registrar o desfecho. O fixture disponível para download usa uma tag local do runner; o [quickstart com Helm]({{< relref "/docs/getting-started" >}}) substitui essa referência pela imagem versionada no GHCR. [Manifesto completo do workflow]({{< site-asset "examples/quickstart/workflow.yaml" >}})
 
 ## Configure sua própria pipeline
 

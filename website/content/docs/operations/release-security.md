@@ -1,0 +1,21 @@
+---
+title: Release security
+description: Understand the build, vulnerability gates and upstream exceptions for release images.
+weight: 18
+---
+
+The release workflow builds and smoke-tests the controller, Terraform runner and OpenTofu runner, and runs the security workflow before publishing the images and Helm chart to GHCR. Release images currently target Linux/amd64 and include SBOM and build provenance attestations.
+
+| Check | Release gate |
+| --- | --- |
+| CodeQL (Go) | Reject findings with security severity of 7 or higher. |
+| govulncheck | Scan reachable vulnerabilities in the project's Go code and dependencies; a failing scan blocks publication. |
+| Trivy | Scan all three image targets. Reject CRITICAL findings and HIGH findings with a known fixed version, except explicitly accepted upstream findings. |
+
+HIGH findings without a known fix and lower-severity findings remain in the reports. A green gate does not mean the images are vulnerability-free.
+
+The initial release gate includes six narrowly scoped HIGH-severity exceptions in the official OpenTofu 1.13.11 binary. The exceptions match the engine version, binary path, CVE, package and installed version. They do not apply to the controller or Terraform runner and do not suppress CRITICAL findings. Review these exceptions when updating OpenTofu.
+
+The reports are uploaded to GitHub Actions as artifacts. Inspect the [Security checks workflow](https://github.com/iacstack/iac-stack-controller/actions/workflows/security.yml) and the [release gate policy](https://github.com/iacstack/iac-stack-controller/blob/main/.github/security/trivy-release-gate.jq) for the current implementation.
+
+Use a matching chart and runner version, keep the registry and workflow identities scoped to their purpose, and review your infrastructure policies independently. The product's release security checks do not replace the governance of the IaC workflows that users register.

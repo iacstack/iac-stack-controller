@@ -9,6 +9,7 @@ Use esta seção para inspecionar uma execução, investigar uma falha ou integr
 - [UI do Argo Workflows]({{< relref "/docs/operations/argo-ui" >}}) mostra como acessar o Argo, ler o grafo e consultar o que a pipeline publicou para revisão.
 - [Observabilidade]({{< relref "/docs/operations/observability" >}}) explica as métricas, os logs, os eventos e como coletá-los.
 - [Atualização e desinstalação com Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) explica o ciclo de vida da release e do CRD.
+- [Segurança das releases]({{< relref "/docs/operations/release-security" >}}) explica os scans, gates e exceções upstream.
 - [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) fornece um ambiente descartável com workflows de exemplo.
 
 ## Ciclo de vida e state

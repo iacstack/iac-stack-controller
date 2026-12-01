@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=$BUILDPLATFORM golang:1.24.13-bookworm AS go-source
+FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS go-source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -22,13 +22,14 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
     go build -mod=readonly -trimpath -ldflags="-s -w" -o /iacstack ./cmd/iacstack
 
-FROM hashicorp/terraform:1.13.5 AS terraform
-FROM ghcr.io/opentofu/opentofu:1.13.9-minimal AS opentofu
+FROM hashicorp/terraform:1.17.2 AS terraform
+FROM ghcr.io/opentofu/opentofu:1.13.11-minimal AS opentofu
 FROM registry.k8s.io/kubectl:v1.35.0 AS kubectl
 FROM docker.io/amazon/aws-cli:2.27.41 AS awscli
 
-FROM debian:bookworm-slim AS runner-base
+FROM debian:trixie-slim AS runner-base
 RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends bash ca-certificates git jq \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 iacstack \
@@ -62,7 +63,7 @@ COPY --from=runner-opentofu /usr/local/bin/tofu /usr/local/bin/tofu
 FROM e2e-tools AS e2e-runner-terraform
 COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
 
-FROM gcr.io/distroless/static-debian12:nonroot AS controller
+FROM gcr.io/distroless/static-debian13:nonroot AS controller
 COPY --from=controller-build /manager /manager
 USER 10001:10001
 ENTRYPOINT ["/manager"]

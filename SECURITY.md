@@ -12,6 +12,6 @@ Include affected release and component, reproducible steps in a disposable envir
 
 ## Release security
 
-The release gates use govulncheck, CodeQL and Trivy. CRITICAL image findings block release; HIGH with an available fix block unless a narrowly documented exception applies. Known exceptions and reports are described in [release security](https://iacstack.github.io/iac-stack-controller/docs/operations/release-security/). Gates are not an independent audit or a claim that vulnerabilities are absent. Responsible use requires trusted workflows, scoped identities, protected state and plan artifacts, and backend locking.
+The release gates use govulncheck, CodeQL and Trivy. CRITICAL image findings block release; HIGH with an available fix block unless a narrowly documented exception applies. Known exceptions and reports are described in [release security](https://iacstack.io/docs/operations/release-security/). Gates are not an independent audit or a claim that vulnerabilities are absent. Responsible use requires trusted workflows, scoped identities, protected state and plan artifacts, and backend locking.
 
 See [CI and test strategy](docs/ci-validation.md) for code-only PR security checks, full image scans on relevant changes, nightly scans and mandatory release gates.

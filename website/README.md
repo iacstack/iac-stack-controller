@@ -20,9 +20,9 @@ English pages use the default Markdown filename. Add a matching `.pt-br.md` file
 
 ## Build and publish
 
-The Documentation workflow creates a build artifact for changes on the docs branch and for pull requests touching the site. Publishing requires a manual run from `main` with the **Publish the documentation to GitHub Pages** input selected. For the first publication, select **GitHub Actions** under the repository's **Settings → Pages**. GitHub Pages plan and organization policies apply while the repository is private.
+The pull request CI runs the documentation build check for site changes. The Documentation workflow also supports a manual build preview. Publishing requires a manual run from `main` with the **Publish the documentation to GitHub Pages** input selected. For the first publication, select **GitHub Actions** under the repository's **Settings → Pages**. GitHub Pages plan and organization policies apply while the repository is private.
 
-The Pages workflow obtains the deployment base URL from GitHub. For a custom domain, verify the domain in the organization, add it to Pages, point DNS to GitHub Pages, then confirm HTTPS. The default project URL is available when the site is first deployed.
+The canonical website is [https://iacstack.io/](https://iacstack.io/). Hugo uses this root URL by default; the publishing workflow reads the configured Pages deployment URL and passes it to Hugo. Verify the custom domain in the organization, configure it in Pages, point DNS to GitHub Pages, and enable HTTPS when the certificate is available. After changing the domain, publish a fresh build from main and check the English and Portuguese navigation, styles, search, and downloadable examples at the new root URL.
 
 ## Product branding
 

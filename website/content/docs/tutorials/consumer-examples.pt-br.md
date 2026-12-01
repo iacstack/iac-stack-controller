@@ -10,7 +10,7 @@ Conclua [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}})
 Drene tentativas ativas antes. O values substitui a lista de integrações e mantém o alias direto original, não aliases adicionados depois.
 
 ```bash
-BASE=https://iacstack.github.io/iac-stack-controller/examples/consumer
+BASE=https://iacstack.io/examples/consumer
 for file in workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml; do
   curl -fsSL "$BASE/$file" -o "consumer-$file"
 done

@@ -10,7 +10,7 @@ Complete [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}
 Drain active attempts first. The values file replaces the integration list and retains the original direct alias, not arbitrary aliases added later.
 
 ```bash
-BASE=https://iacstack.github.io/iac-stack-controller/examples/consumer
+BASE=https://iacstack.io/examples/consumer
 for file in workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml; do
   curl -fsSL "$BASE/$file" -o "consumer-$file"
 done

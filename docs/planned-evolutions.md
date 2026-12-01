@@ -151,4 +151,4 @@ The current reference workflow accepts Approve or Reject in Argo and verifies th
 2. Resolve domain, compatibility, contribution, security and release decisions.
 3. Validate standalone lifecycle, recovery, conformance and brownfield acceptance before public release.
 
-Additional IaC tools require compatible workflows and validation. [Product roadmap](../README.md#project-status-and-roadmap-direction)
+Additional IaC tools require compatible workflows and validation. [Product roadmap](product-roadmap.md)

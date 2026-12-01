@@ -1,11 +1,20 @@
 name: Security checks
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '30 5 * * *'
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Scan Go code only or all image targets as well
+        type: choice
+        options: [code, full]
+        default: full
   workflow_call:
+    inputs:
+      profile:
+        type: string
+        default: full
 
 permissions:
   contents: read
@@ -68,6 +77,7 @@ jobs:
           if-no-files-found: warn
 
   trivy:
+    if: inputs.profile != 'code'
     name: Trivy / ${{ matrix.target }}
     runs-on: ubuntu-latest
     strategy:

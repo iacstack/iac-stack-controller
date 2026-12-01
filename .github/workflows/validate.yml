@@ -1,15 +1,67 @@
-name: Validate controller and execution contract
+name: CI / pull request validation
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release:
+        description: Run complete core checks; caller handles regression, security and image builds
+        type: boolean
+        default: false
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-validation-${{ github.run_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
+  actions: read
+  security-events: write
 jobs:
+  scope:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.scope.outputs.go }}
+      contract: ${{ steps.scope.outputs.contract }}
+      helm: ${{ steps.scope.outputs.helm }}
+      docs: ${{ steps.scope.outputs.docs }}
+      smoke: ${{ steps.scope.outputs.smoke }}
+      images: ${{ steps.scope.outputs.images }}
+      security: ${{ steps.scope.outputs.security }}
+      workflow: ${{ steps.scope.outputs.workflow }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test routing rules and classify changed paths
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+          FULL: ${{ inputs.release || github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          python3 .github/ci/scope.py --self-test
+          if [[ "$FULL" == true || ! "$BASE" =~ ^[a-f0-9]{40}$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            python3 .github/ci/scope.py --full </dev/null | tee -a "$GITHUB_OUTPUT"
+          else
+            git diff --name-only -z "$BASE" HEAD | python3 .github/ci/scope.py | tee -a "$GITHUB_OUTPUT"
+          fi
+  workflow:
+    needs: scope
+    if: needs.scope.outputs.workflow == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Validate GitHub Actions workflows
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes=""
   controller:
+    needs: scope
+    if: needs.scope.outputs.go == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +85,8 @@ jobs:
           test -x "$KUBEBUILDER_ASSETS/etcd"
           go test -race -count=1 ./internal/controller -run TestEnvtest
   contract:
+    needs: scope
+    if: needs.scope.outputs.contract == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -45,7 +99,11 @@ jobs:
           python -m unittest discover -s tests/contract
           bash -n tests/e2e/independent.sh
           bash -n tests/e2e/fixtures/governed/pipeline.sh
+          bash -n tests/acceptance/consumer.sh
+          bash -n tests/acceptance/reviews.sh
   helm:
+    needs: scope
+    if: needs.scope.outputs.helm == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,3 +116,42 @@ jobs:
           helm template iacstack-controller "$chart" --namespace platform-system \
             --values website/static/examples/quickstart/controller-config.yaml --include-crds >/dev/null
           helm package "$chart" --destination "$RUNNER_TEMP"
+  documentation:
+    permissions:
+      contents: read
+    needs: scope
+    if: needs.scope.outputs.docs == 'true'
+    uses: ./.github/workflows/documentation-check.yml
+  security:
+    needs: scope
+    if: needs.scope.outputs.security == 'true' && github.event_name != 'push' && !inputs.release
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+    with:
+      profile: ${{ needs.scope.outputs.images == 'true' && 'full' || 'code' }}
+  smoke:
+    permissions:
+      contents: read
+      actions: read
+    needs: scope
+    if: needs.scope.outputs.smoke == 'true' && github.event_name != 'push' && !inputs.release
+    uses: ./.github/workflows/iacstack-kind-e2e.yml
+    with:
+      profile: smoke
+  images:
+    needs: scope
+    if: needs.scope.outputs.images == 'true' && github.event_name != 'push' && !inputs.release
+    uses: ./.github/workflows/image-build.yml
+  gate:
+    name: CI gate
+    if: always()
+    needs: [scope, workflow, controller, contract, helm, documentation, security, smoke, images]
+    runs-on: ubuntu-latest
+    env:
+      RESULTS: ${{ toJSON(needs) }}
+    steps:
+      - name: Check selected validations
+        run: |
+          jq -e '.scope.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS"

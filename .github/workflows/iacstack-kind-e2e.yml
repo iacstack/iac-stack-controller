@@ -1,36 +1,60 @@
 name: IaCStack E2E em Kind
 
 on:
-  pull_request:
+  schedule:
+    - cron: '0 5 * * *'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        default: full
+      reuse_run_id:
+        type: string
+        default: ''
+
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: kind-regression-${{ github.ref }}-${{ inputs.profile || 'full' }}-${{ github.run_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
+      PROFILE: ${{ inputs.profile || 'full' }}
+    steps:
+      - name: Validate profile and optional regression evidence
+        run: |
+          set -euo pipefail
+          [[ "$PROFILE" == full || "$PROFILE" == smoke ]]
+          if [[ -z "$REUSE_RUN_ID" ]]; then exit 0; fi
+          [[ "$PROFILE" == full && "$REUSE_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_REF" == refs/heads/main ]]
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN_ID")"
+          jq -e --arg sha "$GITHUB_SHA" 'select(.head_sha == $sha and .head_branch == "main" and .conclusion == "success" and (.event == "schedule" or .event == "workflow_dispatch") and (.path | startswith(".github/workflows/iacstack-kind-e2e.yml")))' <<<"$run" >/dev/null
+          jobs="$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN_ID/jobs?per_page=100")"
+          jq -e '
+            [ .[].jobs[] | select(.name | startswith("Kind / ")) ] as $jobs
+            | ["tofu","terraform"] as $engines
+            | ["governance","independent","lifecycle","recovery","active-execution","adoption"] as $groups
+            | ($jobs | length) == 12 and all($jobs[]; .conclusion == "success")
+              and ([ $jobs[].name ] | sort) == ([ $engines[] as $e | $groups[] | "Kind / " + $e + " / " + . ] | sort)
+          ' <<<"$jobs"
+          echo "Reusing all 12 successful regression jobs for exact SHA $GITHUB_SHA from run $REUSE_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
   kind-e2e:
+    needs: evidence
+    if: inputs.reuse_run_id == '' || inputs.reuse_run_id == null
     name: Kind / ${{ matrix.engine }} / ${{ matrix.group }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
     strategy:
       fail-fast: false
-      matrix:
-        engine: [tofu, terraform]
-        group: [governance, independent, lifecycle, recovery, active-execution, adoption]
-        include:
-          - group: governance
-            scenarios: governed approvals
-          - group: independent
-            scenarios: independent concurrency quickstart
-          - group: lifecycle
-            scenarios: dependencies deletion suspended-deletion
-          - group: recovery
-            scenarios: retries disappearance
-          - group: active-execution
-            scenarios: approved-stale restart-active changed-target
-          - group: adoption
-            scenarios: partial-apply brownfield
+      matrix: ${{ fromJSON(inputs.profile == 'smoke' && '{"include":[{"engine":"tofu","group":"smoke","scenarios":"quickstart"}]}' || '{"include":[{"engine":"tofu","group":"governance","scenarios":"governed approvals"},{"engine":"tofu","group":"independent","scenarios":"independent concurrency quickstart"},{"engine":"tofu","group":"lifecycle","scenarios":"dependencies deletion suspended-deletion"},{"engine":"tofu","group":"recovery","scenarios":"retries disappearance"},{"engine":"tofu","group":"active-execution","scenarios":"approved-stale restart-active changed-target"},{"engine":"tofu","group":"adoption","scenarios":"partial-apply brownfield"},{"engine":"terraform","group":"governance","scenarios":"governed approvals"},{"engine":"terraform","group":"independent","scenarios":"independent concurrency quickstart"},{"engine":"terraform","group":"lifecycle","scenarios":"dependencies deletion suspended-deletion"},{"engine":"terraform","group":"recovery","scenarios":"retries disappearance"},{"engine":"terraform","group":"active-execution","scenarios":"approved-stale restart-active changed-target"},{"engine":"terraform","group":"adoption","scenarios":"partial-apply brownfield"}]}') }}
     steps:
       - uses: actions/checkout@v4
       - name: Liberar espaço para o Kind
@@ -74,3 +98,21 @@ jobs:
             !${{ runner.temp }}/iacstack-diagnostics/**/kubeconfig
           if-no-files-found: warn
           retention-days: 7
+  gate:
+    name: Regression gate
+    if: always()
+    needs: [evidence, kind-e2e]
+    runs-on: ubuntu-latest
+    env:
+      EVIDENCE: ${{ needs.evidence.result }}
+      MATRIX_RESULT: ${{ needs.kind-e2e.result }}
+      REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
+    steps:
+      - name: Require successful regression or verified equivalent evidence
+        run: |
+          test "$EVIDENCE" = success
+          if [[ -n "$REUSE_RUN_ID" ]]; then
+            test "$MATRIX_RESULT" = skipped
+          else
+            test "$MATRIX_RESULT" = success
+          fi

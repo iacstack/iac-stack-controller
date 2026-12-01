@@ -1,0 +1,2 @@
+{{- $search := resources.Get "js/site-search.js" | minify | fingerprint -}}
+<script defer src="{{ $search.RelPermalink }}" integrity="{{ $search.Data.Integrity }}"></script>

@@ -1,0 +1,15 @@
+iac_home_headline: Infraestrutura declarativa com seus workflows.
+iac_home_summary: Traga seu código IaC, state e automação para o Kubernetes. O IaC Stack Controller coordena quando uma stack roda. Seus workflows no Argo definem como as mudanças são planejadas, revisadas e aplicadas.
+iac_start: Primeiros passos
+iac_tutorials: Explorar workflows
+iac_explore: Explore a documentação
+iac_reference: Referência da API e de execução
+iac_flow_declare: Declare a intenção
+iac_flow_declare_desc: IaCStack
+iac_flow_reconcile: Reconcilie o ciclo de vida
+iac_flow_reconcile_desc: IaC Stack Controller
+iac_flow_execute: Execute sua pipeline
+iac_flow_execute_desc: Argo Workflows
+iac_search_empty: Nenhuma página encontrada.
+iac_search_error: A busca está temporariamente indisponível.
+iac_language: Idioma

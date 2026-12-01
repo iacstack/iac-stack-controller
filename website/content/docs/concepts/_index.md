@@ -1,5 +1,6 @@
 ---
 title: Concepts
+description: Learn why teams adopt the controller and how it fits with GitOps.
 weight: 20
 ---
 

@@ -1,6 +1,5 @@
 ---
 title: IaC Stack Controller
-type: docs
 ---
 
 **Adopt. Don't rebuild.**

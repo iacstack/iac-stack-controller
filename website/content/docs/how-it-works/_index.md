@@ -1,5 +1,6 @@
 ---
 title: How it works
+description: Follow stack intent from the Kubernetes API through Argo Workflows.
 weight: 30
 ---
 

@@ -1,0 +1,5 @@
+{{- $entries := slice -}}
+{{- range where .Pages "Kind" "in" (slice "section" "page") -}}
+  {{- $entries = $entries | append (dict "title" .Title "href" .RelPermalink "body" .Plain) -}}
+{{- end -}}
+{{- $entries | jsonify -}}

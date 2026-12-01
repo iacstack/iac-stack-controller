@@ -1,5 +1,6 @@
 ---
 title: Tutorials
+description: Explore five pipelines, from direct apply to policy, security, and cost review.
 weight: 40
 ---
 

@@ -1,15 +1,34 @@
 baseURL = 'https://iacstack.github.io/iac-stack-controller/'
 title = 'IaC Stack Controller'
-locale = 'en'
 defaultContentLanguage = 'en'
 disableKinds = ['taxonomy', 'term']
 
-[[menu.main]]
+[languages.en]
+locale = 'en'
+label = 'English'
+weight = 1
+
+[[languages.en.menu.main]]
 name = 'Documentation'
 pageRef = '/docs'
 weight = 10
 
-[[menu.main]]
+[[languages.en.menu.main]]
+name = 'GitHub'
+url = 'https://github.com/iacstack/iac-stack-controller'
+weight = 20
+
+[languages.pt-br]
+locale = 'pt-BR'
+label = 'Português'
+weight = 2
+
+[[languages.pt-br.menu.main]]
+name = 'Documentação'
+pageRef = '/docs'
+weight = 10
+
+[[languages.pt-br.menu.main]]
 name = 'GitHub'
 url = 'https://github.com/iacstack/iac-stack-controller'
 weight = 20
@@ -24,7 +43,9 @@ github_subdir = 'website'
 navbar_logo = false
 sidebar_menu_compact = true
 breadcrumb_disable = false
-sidebar_search_disable = true
+sidebar_search_disable = false
+sidebar_menu_foldable = true
+navbar_theme = 'dark'
 
 [module]
 proxy = "https://proxy.golang.org,direct"

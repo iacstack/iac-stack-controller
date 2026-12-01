@@ -2,6 +2,8 @@
 
 <div align="center">
 
+<img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
+
 **Adopt. Don't rebuild.**
 
 Bring your existing infrastructure, IaC code, and automation into a declarative Kubernetes lifecycle.

@@ -229,3 +229,7 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 .iac-pillars h2 { color: var(--iac-navy); font-weight: 740; margin-bottom: 1rem; }
 .iac-pillar-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; }
 @media (max-width: 767px) { .iac-pillar-grid { grid-template-columns: 1fr; } }
+
+/* The brand symbol is intentionally compact; keep the translated site name beside it. */
+.td-navbar .navbar-brand svg { width: 36px; height: 36px; flex-shrink: 0; margin-right: .55rem; }
+@media (max-width: 575px) { .td-navbar .navbar-brand svg { width: 30px; height: 30px; margin-right: .4rem; } }

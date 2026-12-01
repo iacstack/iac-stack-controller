@@ -43,6 +43,9 @@ kubectl wait --for=condition=Established crd/workflows.argoproj.io crd/workflowt
 helm upgrade --install iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --create-namespace --values controller-config.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
 sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|;s|value: tofu|value: $ENGINE|" workflow.yaml > workflow-release.yaml
+grep -Fq "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION" workflow-release.yaml
+grep -Eq "^[[:space:]]+value: $ENGINE[[:space:]]*$" workflow-release.yaml
+if grep -Fq "iacstack-runner-opentofu:local" workflow-release.yaml; then echo "Local runner tag remains" >&2; exit 1; fi
 kubectl apply -f workflow-release.yaml
 stack_json() { kubectl -n platform-system get iacstack "$1" -o json; }
 wait_result() {
@@ -86,15 +89,20 @@ expect_message hello-stack "IaCStack reconciled"
 echo "PASS Getting started and Direct apply"
 # Use the documented published workflow rather than a development fixture.
 sed -E "s|ghcr.io/iacstack/iacstack-runner-opentofu:v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|g;s|name: IAC_ENGINE, value: tofu|name: IAC_ENGINE, value: $ENGINE|g" consumer-workflow.yaml > governed-release.yaml
+grep -Fq "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION" governed-release.yaml
+grep -Fq "name: IAC_ENGINE, value: $ENGINE" governed-release.yaml
+if [[ "$ENGINE" == terraform ]] && grep -Fq "iacstack-runner-opentofu:" governed-release.yaml; then echo "Unexpected OpenTofu runner in Terraform test" >&2; exit 1; fi
 kubectl apply -f governed-release.yaml
 helm upgrade iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --values consumer-controller-values.yaml --wait --timeout 4m
 kubectl apply -f consumer-auto.yaml -f consumer-manual.yaml -f consumer-deny.yaml
 wait_result consumer-auto Ready 0 Verified
 expect_message consumer-auto "Hello from auto"
-wait_result consumer-deny Blocked 0 PolicyDenied
+wait_result consumer-deny ReconcileBlocked 0 ExecutionBlocked
+stack_json consumer-deny | jq -e '.status.result.reason == "PolicyDenied"' >/dev/null
 expect_absent consumer-deny
 approve consumer-manual Reject 0
-wait_result consumer-manual Blocked 0 ApprovalRejected
+wait_result consumer-manual ReconcileBlocked 0 ExecutionBlocked
+stack_json consumer-manual | jq -e '.status.result.reason == "ApprovalRejected"' >/dev/null
 expect_absent consumer-manual
 first="$(sequence consumer-manual)"
 kubectl -n platform-system patch iacstack consumer-manual --type merge -p '{"spec":{"inputs":{"message":"Approved change"}}}'

@@ -28,3 +28,5 @@ Check the job conclusions and diagnostics, not just the workflow build. The suit
 ## Cluster coverage
 
 Kind is a reproducible Kubernetes environment, not a product dependency. The automated consumer job intentionally creates and deletes only its own Kind cluster. Do not point it at an existing cluster. Repeat the documented Helm and tutorial commands in a separate authorized Kubernetes sandbox for distribution-level acceptance. EKS additionally needs an explicit AWS integration test covering workload identity, backend, network, state and cleanup. No EKS deployment is attempted by this workflow.
+
+The EKS reference architecture uses separate S3 state and artifact storage with native state locking and workflow identity. Its acceptance must exercise artifact upload/download and exact saved-plan integrity without relying on a shared PVC. These cloud integrations are not validated by the Kind acceptance workflow.

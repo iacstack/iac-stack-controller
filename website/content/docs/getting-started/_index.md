@@ -10,6 +10,12 @@ At the end, you will see three objects: the `IaCStack` you declared, the Argo `W
 
 **Prerequisites.** Docker with Buildx, Kind, kubectl, Helm, Git and curl. The controller installation below uses locally built images and Kustomize while the release chart is being prepared.
 
+## Installation order
+
+Argo Workflows and IaC Stack Controller have separate installations. Start with Argo or reuse a healthy installation, install the controller, register and apply the WorkflowTemplate, then create the first stack. The release installation will use two Helm releases. This guide installs the controller with Kustomize from source while its chart is being prepared. In both paths, apply the template and stack after the controller is ready.
+
+[Understand WorkflowTemplates and aliases]({{< relref "/docs/how-it-works/argo-workflows" >}})
+
 ## 1. Install Argo Workflows
 
 Create a disposable cluster, select its context, and install the Argo Helm chart.
@@ -43,9 +49,9 @@ kind load docker-image --name iacstack-quickstart \
 
 The controller image observes `IaCStack` resources. The runner image is used by the Argo workflow and contains OpenTofu, Git and the `iacstack` CLI.
 
-## 3. Register the workflow and install the controller
+## 3. Install the controller and configure the alias
 
-Download the [workflow and permissions]({{< site-asset "examples/quickstart/workflow.yaml" >}}), the [controller configuration]({{< site-asset "examples/quickstart/controller-config.yaml" >}}) and the [Kustomize overlay]({{< site-asset "examples/quickstart/kustomization.yaml" >}}). The template creates the demo namespace and gives the workflow a ServiceAccount scoped to that namespace and Argo task results. The overlay registers the alias `direct`.
+Download the [workflow and permissions]({{< site-asset "examples/quickstart/workflow.yaml" >}}), the [controller configuration]({{< site-asset "examples/quickstart/controller-config.yaml" >}}) and the [Kustomize overlay]({{< site-asset "examples/quickstart/kustomization.yaml" >}}). The overlay configures the `direct` alias in the controller. The alias points to the `iacstack-quickstart-direct` template in the Argo namespace.
 
 ```bash
 mkdir -p quickstart
@@ -53,7 +59,6 @@ cd quickstart
 {{< quickstart-assets "workflow.yaml,controller-config.yaml,kustomization.yaml,stack.yaml" >}}
 cd ..
 kubectl create namespace platform-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f quickstart/workflow.yaml
 kubectl apply -k quickstart
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
 kubectl -n platform-system rollout status deployment/iacstack-controller --timeout=180s
@@ -61,7 +66,16 @@ kubectl -n platform-system rollout status deployment/iacstack-controller --timeo
 
 The controller watches stacks in `platform-system`. The registered template runs in `argo-workflows` and uses the `iacstack-quickstart` namespace for the ConfigMap and its state. The `direct` alias validates, plans and applies automatically in this disposable environment.
 
-## 4. Apply the stack and inspect the result
+## 4. Apply the WorkflowTemplate
+
+The [workflow manifest]({{< site-asset "examples/quickstart/workflow.yaml" >}}) creates the lab namespace and a ServiceAccount scoped to the target, state, and Argo task results. The WorkflowTemplate defines the pipeline used when a stack selects `direct`.
+
+```bash
+kubectl apply -f quickstart/workflow.yaml
+kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct
+```
+
+## 5. Apply the stack and inspect the result
 
 The manifest connects three things: the source, the registered workflow alias, and the input we want to manage.
 
@@ -87,7 +101,7 @@ If the stack stays pending, run `kubectl -n platform-system describe iacstack he
 
 Continue to the [direct apply tutorial]({{< relref "/docs/tutorials/direct-apply" >}}) to update the message and observe another reconciliation.
 
-## 5. Clean up
+## 6. Clean up
 
 When finished, remove the disposable cluster. This removes the ConfigMap and state that were created inside it.
 

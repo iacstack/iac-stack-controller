@@ -32,4 +32,4 @@ The approved plan belongs to the workflow. Store it with restricted access, chec
 
 Argo Workflows is installed in its own Helm release. Install the controller separately. A workflow may run in a dedicated namespace watched by Argo, using a ServiceAccount scoped to its target and state. The base controller image and a workflow runner image are distinct artifacts. The WorkflowTemplate decides which image each step uses.
 
-[How it works]({{< relref "/docs/how-it-works" >}}) · [Operations]({{< relref "/docs/operations" >}}) · [Execution reference]({{< relref "/docs/reference/execution-contract" >}})
+[How it works]({{< relref "/docs/how-it-works" >}}) · [Operations]({{< relref "/docs/operations" >}}) · [Execution reference]({{< relref "/docs/reference/execution-contract" >}}) · [Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})

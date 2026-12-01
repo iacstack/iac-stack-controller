@@ -1,0 +1,21 @@
+# Documentation site
+
+The site uses Hugo Extended and Docsy. Hugo source lives in `website/`. The current repository documentation remains in `docs/` while the release guides are prepared.
+
+## Preview locally
+
+Install Go 1.24 or later, Node.js 24 and Hugo Extended 0.160.1, then run from the repository root:
+
+```bash
+cd website
+npm ci --ignore-scripts
+hugo server
+```
+
+Build the static preview with `hugo --source website --gc --minify`. The output is written to `website/public/`.
+
+## Build and publish
+
+The Documentation workflow creates a build artifact for changes on the docs branch and for pull requests touching the site. Publishing requires a manual run from `main` with the **Publish the documentation to GitHub Pages** input selected. For the first publication, select **GitHub Actions** under the repository's **Settings → Pages**. GitHub Pages plan and organization policies apply while the repository is private.
+
+The Pages workflow obtains the deployment base URL from GitHub. For a custom domain, verify the domain in the organization, add it to Pages, point DNS to GitHub Pages, then confirm HTTPS. The default project URL is available when the site is first deployed.

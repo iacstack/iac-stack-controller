@@ -18,7 +18,7 @@ Bring your existing infrastructure, IaC code, and automation into a declarative 
 
 ## What is IaC Stack Controller?
 
-IaC Stack Controller is a Kubernetes controller for managing Infrastructure as Code through an `IaCStack` resource. It coordinates when a stack runs and tracks the result. Argo Workflows orchestrates the selected pipeline, where your team defines how to plan, review, and apply the change.
+IaC Stack Controller is a Kubernetes Operator written in Go for Kubernetes API-first Infrastructure as Code orchestration. It introduces the `IaCStack` custom resource to bring existing Terraform and OpenTofu pipelines into a declarative, extensible reconciliation lifecycle. It coordinates when a stack runs and tracks the result. Argo Workflows orchestrates the selected pipeline, where your team defines how to plan, review, and apply the change.
 
 Teams can keep their modules, state, and automation while adding reconciliation and lifecycle controls through the Kubernetes API. [Concepts and adoption](docs/concepts.md)
 

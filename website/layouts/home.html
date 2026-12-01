@@ -2,11 +2,12 @@
 <section class="iac-hero">
   <div class="iac-shell iac-hero__grid">
     <div>
+      <p class="iac-hero__eyebrow">{{ T "iac_product_name" }}</p>
       <h1>{{ T "iac_home_headline" }}</h1>
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
       <div class="iac-actions">
         <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started").RelPermalink }}">{{ T "iac_start" }} <span aria-hidden="true">→</span></a>
-        <a class="iac-button" href="{{ (site.GetPage "/docs/tutorials").RelPermalink }}">{{ T "iac_tutorials" }}</a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}">{{ T "iac_what" }}</a>
       </div>
     </div>
     <div class="iac-hero__flow">
@@ -20,10 +21,18 @@
     <div class="iac-mobile-search d-lg-none">{{ partial "search-input.html" . }}</div>
   </div>
 </section>
+<section class="iac-shell iac-pillars" aria-labelledby="iac-pillars">
+  <h2 id="iac-pillars">{{ T "iac_pillars" }}</h2>
+  <div class="iac-pillar-grid">
+    {{ range slice "adopt" "workflow" "lifecycle" }}
+    <div class="iac-doc-card"><strong class="iac-doc-card__heading">{{ T (printf "iac_pillar_%s" .) }}</strong><span>{{ T (printf "iac_pillar_%s_desc" .) }}</span></div>
+    {{ end }}
+  </div>
+</section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-doc-map">
   <h2 id="iac-doc-map">{{ T "iac_explore" }}</h2>
   <div class="iac-card-grid">
-    {{ range slice "getting-started" "concepts" "how-it-works" "tutorials" }}
+    {{ range slice "what-is-iacstack" "getting-started" "concepts/kubernetes-api-first" "concepts/platform-engineering" "tutorials" "tutorials/bring-your-own" }}
       {{ $page := site.GetPage (printf "/docs/%s" .) }}
       <a class="iac-doc-card" href="{{ $page.RelPermalink }}">
         <span class="iac-doc-card__heading">{{ $page.Title }} <span aria-hidden="true">→</span></span>

@@ -1,5 +1,5 @@
-iac_home_headline: Declarative infrastructure. Your existing workflows.
-iac_home_summary: Bring your IaC code, state, and automation into Kubernetes. IaC Stack Controller coordinates when a stack runs. Your Argo workflows define how changes are planned, reviewed, and applied.
+iac_home_headline: Kubernetes API-first Infrastructure as Code orchestration.
+iac_home_summary: IaC Stack Controller is a Kubernetes Operator written in Go that introduces the IaCStack custom resource. Bring existing Terraform and OpenTofu pipelines into a declarative, extensible reconciliation lifecycle through the Kubernetes API. Your Argo workflows decide how changes are planned, reviewed, and applied.
 iac_start: Get started
 iac_tutorials: Explore workflows
 iac_explore: Explore the documentation
@@ -13,3 +13,12 @@ iac_flow_execute_desc: Argo Workflows
 iac_search_empty: No matching pages.
 iac_search_error: Search is temporarily unavailable.
 iac_language: Language
+iac_product_name: IaC Stack Controller
+iac_what: What is IaC Stack Controller?
+iac_pillars: Three principles
+iac_pillar_adopt: Seamless Adoption
+iac_pillar_adopt_desc: Adopt existing infrastructure, IaC modules, state and automation without rebuilding. Validate ownership and locking first.
+iac_pillar_workflow: Workflow Freedom
+iac_pillar_workflow_desc: Your workflows, your rules. Choose your images, stages, approvals and governance.
+iac_pillar_lifecycle: Declarative Lifecycle
+iac_pillar_lifecycle_desc: Use the Kubernetes API for reconciliation, dependencies, drift and execution status.

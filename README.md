@@ -6,9 +6,11 @@
 
 Bring your existing infrastructure, IaC code, and automation into a declarative Kubernetes lifecycle.
 
-| **Seamless Adoption** | **Workflow Freedom** | **Declarative Lifecycle** |
-| :---: | :---: | :---: |
-| Reuse what you have | Your workflows, your rules | Reconcile continuously |
+| Core pillar | What it gives you |
+| --- | --- |
+| **Seamless Adoption** · Adopt without rebuilding | Reuse existing IaC modules, infrastructure, state, and automation. Validate state ownership and locking before transferring control of an existing stack. |
+| **Workflow Freedom** · Your workflows, your rules | Choose your runner, execution stages, approvals, and policy. Register a compatible Argo WorkflowTemplate and select it per stack with `workflowRef.name`. |
+| **Declarative Lifecycle** · Continuous reconciliation | Manage dependencies, retries, drift checks, retention, and destruction through the Kubernetes API. Inspect progress through status, conditions, events, logs, and metrics. |
 
 </div>
 

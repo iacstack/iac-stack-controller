@@ -8,7 +8,7 @@ The following settings are recommended for the initial independent open-source p
 - Website: https://iacstack.github.io/iac-stack-controller/
 - Topics: kubernetes, platform-engineering, infrastructure-as-code, terraform, opentofu, argo-workflows, gitops, kubernetes-operator, golang, helm, cloud-native
 
-Do not use CNCF membership or certification badges; the project is not a CNCF project.
+Use project-owned branding and accurate badges. Only claim memberships, certifications or endorsements when they have actually been granted and their use is authorized.
 
 ## Security and repository settings
 

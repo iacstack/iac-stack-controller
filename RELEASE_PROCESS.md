@@ -1,6 +1,6 @@
 # Release process
 
-Inspired by the [Tofu Controller release process](https://github.com/flux-iac/tofu-controller/blob/main/RELEASE_PROCESS.md) and [Kubernetes project practices](https://github.com/kubernetes/kubernetes-template-project). IaC Stack Controller is independent of CNCF; this process is not CNCF certification.
+This release process draws on the [Tofu Controller release process](https://github.com/flux-iac/tofu-controller/blob/main/RELEASE_PROCESS.md) and [Kubernetes project practices](https://github.com/kubernetes/kubernetes-template-project), adapted to IaC Stack Controller's release artifacts and validation gates.
 
 ## Versioning
 

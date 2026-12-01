@@ -20,7 +20,7 @@ Abra `my-workflow.yaml`. No template direto, o runner é selecionado por step:
 
 ```yaml
 script:
-  image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.1
+  image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
   imagePullPolicy: IfNotPresent
   command: [bash]
   env:

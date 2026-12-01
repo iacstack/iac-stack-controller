@@ -31,7 +31,7 @@ data:
   policy.rego: |
     package iacstack
     import rego.v1
-    
+
     default decision := "Deny"
     decision := "NoChanges" if {
       input.operation == "apply"
@@ -115,7 +115,7 @@ spec:
     - name: plan
       activeDeadlineSeconds: 900
       script:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.1
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
@@ -189,7 +189,7 @@ spec:
         parameters:
           - name: decision
       script:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.1
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
@@ -225,7 +225,7 @@ spec:
           - name: token
           - name: approval
       script:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.1
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
@@ -262,7 +262,7 @@ spec:
         parameters:
           - name: token
       script:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.1
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}

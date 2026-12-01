@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-VERSION="${VERSION:?Set VERSION, e.g. v0.1.0-alpha.1}"
+VERSION="${VERSION:?Set VERSION, e.g. v0.1.0-alpha.2}"
 ENGINE="${ENGINE:?Set ENGINE to tofu or terraform}"
 SITE="${SITE:-https://iacstack.github.io/iac-stack-controller}"
 [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
@@ -66,9 +66,9 @@ expect_absent() { test -z "$(kubectl -n iacstack-quickstart get cm "$1" --ignore
 approve() {
   local name="$1" decision="$2" after="$3" deadline=$((SECONDS+600)) workflow node
   while (( SECONDS < deadline )); do
-    workflow="$(stack_json "$name" | jq -r --argjson after "$after" 'select((.status.execution.sequence // 0) > $after) | .status.execution.workflow // empty')"
+    workflow="$(stack_json "$name" | jq -r --argjson after "$after" 'select((.status.execution.sequence // 0) > $after) | .status.execution.workflow // empty')" || { sleep 4; continue; }
     if [[ -n "$workflow" ]]; then
-      node="$(kubectl -n argo-workflows get workflow "$workflow" -o json | jq -r '[.status.nodes // {} | to_entries[] | select(.value.type=="Suspend" and .value.phase=="Running") | .key][0] // empty')"
+      node="$(kubectl -n argo-workflows get workflow "$workflow" -o json | jq -r '[.status.nodes // {} | to_entries[] | select(.value.type=="Suspend" and .value.phase=="Running") | .key][0] // empty')" || { sleep 4; continue; }
       if [[ -n "$node" ]]; then
         expect_absent "$name"
         kubectl -n argo-workflows exec deployment/argo-workflows-server -- argo -n argo-workflows node set "$workflow" --node-field-selector "id=$node,phase=Running" --output-parameter "approval=$decision" --phase Succeeded

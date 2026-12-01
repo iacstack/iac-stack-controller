@@ -1,0 +1,117 @@
+name: Security checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  codeql:
+    name: CodeQL / Go
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: go
+          build-mode: manual
+      - name: Build controller and CLI
+        run: go build -mod=readonly ./cmd ./cmd/iacstack
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          output: ${{ runner.temp }}/codeql-results
+      - name: Upload CodeQL report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-codeql
+          path: ${{ runner.temp }}/codeql-results
+          if-no-files-found: warn
+      - name: Reject high-severity findings
+        run: |
+          jq -e -s '
+            [ .[] | .runs[] | .tool.driver.rules as $rules | .results[]? | .ruleId as $id |
+              $rules[]? | select(.id == $id) |
+              select(((.properties["security-severity"] // "0") | tonumber) >= 7) ] | length == 0
+          ' "$RUNNER_TEMP"/codeql-results/*.sarif
+
+  govulncheck:
+    name: govulncheck / Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Scan reachable Go vulnerabilities
+        run: |
+          set -o pipefail
+          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          "$(go env GOPATH)/bin/govulncheck" ./... 2>&1 | tee "$RUNNER_TEMP/govulncheck.txt"
+      - name: Upload Go vulnerability report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-govulncheck
+          path: ${{ runner.temp }}/govulncheck.txt
+          if-no-files-found: warn
+
+  trivy:
+    name: Trivy / ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [controller, runner-opentofu, runner-terraform]
+    env:
+      TARGET: ${{ matrix.target }}
+      TRIVY_VERSION: '0.76.2'
+      TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the release target
+        run: docker buildx build --pull --platform linux/amd64 --load --target "$TARGET" -t "iacstack-$TARGET:scan" .
+      - name: Install verified Trivy release
+        working-directory: ${{ runner.temp }}
+        run: |
+          archive="trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSL --retry 2 --retry-all-errors -o "$archive" \
+            "https://github.com/aquasecurity/trivy/releases/download/v$TRIVY_VERSION/$archive?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s  %s\n' "$TRIVY_SHA256" "$archive" | sha256sum --check -
+          tar -xzf "$archive" trivy
+      - name: Scan image
+        run: |
+          "$RUNNER_TEMP/trivy" image --image-src docker --scanners vuln --timeout 10m \
+            --format json --output "$RUNNER_TEMP/trivy-$TARGET.json" "iacstack-$TARGET:scan"
+      - name: Upload image report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-trivy-${{ matrix.target }}
+          path: ${{ runner.temp }}/trivy-${{ matrix.target }}.json
+          if-no-files-found: warn
+      - name: Report findings and check the release gate
+        run: |
+          report="$RUNNER_TEMP/trivy-$TARGET.json"
+          echo 'High and critical vulnerabilities (target, ID, component, installed, fixed)' >> "$GITHUB_STEP_SUMMARY"
+          jq -r '
+            .Results[]? | .Target as $target | .Vulnerabilities[]? |
+            select(.Severity == "HIGH" or .Severity == "CRITICAL") |
+            [$target, .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "")] | @tsv
+          ' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '
+            [ .Results[]? | .Vulnerabilities[]? |
+              select(.Severity == "CRITICAL" or (.Severity == "HIGH" and (.FixedVersion // "") != "")) ] |
+            length == 0
+          ' "$report"

@@ -63,7 +63,7 @@ COPY --from=runner-opentofu /usr/local/bin/tofu /usr/local/bin/tofu
 FROM e2e-tools AS e2e-runner-terraform
 COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
 
-FROM gcr.io/distroless/static-debian12:nonroot AS controller
+FROM gcr.io/distroless/static-debian13:nonroot AS controller
 COPY --from=controller-build /manager /manager
 USER 10001:10001
 ENTRYPOINT ["/manager"]

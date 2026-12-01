@@ -45,3 +45,16 @@ jobs:
           python -m unittest discover -s tests/contract
           bash -n tests/e2e/independent.sh
           bash -n tests/e2e/fixtures/governed/pipeline.sh
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and package Helm chart
+        run: |
+          chart=charts/iacstack-controller
+          helm version --short
+          cmp config/crd/iacstack.yaml "$chart/crds/iacstack.yaml"
+          helm lint "$chart" --strict
+          helm template iacstack-controller "$chart" --namespace platform-system \
+            --values website/static/examples/quickstart/controller-config.yaml --include-crds >/dev/null
+          helm package "$chart" --destination "$RUNNER_TEMP"

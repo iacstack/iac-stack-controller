@@ -10,7 +10,7 @@ The Python harness is for development and regression testing. It provisions Argo
 Install Docker with Buildx, Kind, kubectl, Helm, Git and Python 3. Make sure Docker is running. Open an isolated terminal for the lab.
 
 ```bash
-git clone --branch import-standalone-controller https://github.com/iacstack/iac-stack-controller.git
+git clone https://github.com/iacstack/iac-stack-controller.git
 cd iac-stack-controller
 python3 -m venv .venv
 . .venv/bin/activate
@@ -23,7 +23,7 @@ python -m pip install PyYAML
 python tests/e2e/run.py --engine tofu --scenario independent --keep-cluster
 ```
 
-Use `--engine terraform` to run the same lab with Terraform. The harness creates a unique cluster and prints its name and kubeconfig. Keep both for inspection and cleanup.
+Use `--engine terraform` to run the same lab with Terraform. Select `--scenario quickstart` to exercise installation, upgrade, rollback, and uninstall with the Helm chart. The harness creates a unique cluster and prints its name and kubeconfig. Keep both for inspection and cleanup.
 
 ## 3. Follow the result
 

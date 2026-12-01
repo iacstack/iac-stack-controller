@@ -1,0 +1,49 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/iacstack/iacstack-controller
+  # Defaults to the chart's appVersion.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+
+controller:
+  # Defaults to the Helm release namespace.
+  stackNamespace: ""
+  workers: 4
+  leaderElection: true
+
+logLevel: info
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# A single integration is the implicit default. Name the default when adding aliases.
+defaultWorkflow: ""
+workflows:
+  - name: iacstack
+    namespace: argo-workflows
+    templateRef:
+      name: iacstack
+    serviceAccountName: iacstack-executor
+    contract:
+      authorization: true
+    parameters:
+      input:
+        intent: intent
+      output:
+        state: execution-state
+        authorization: authorization-request
+        result: execution-result
+        resolvedSource: resolved-source

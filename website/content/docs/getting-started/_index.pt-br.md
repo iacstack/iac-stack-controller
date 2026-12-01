@@ -8,11 +8,11 @@ Instale o Argo Workflows e o IaC Stack Controller em um cluster isolado. Você v
 
 No final, você verá três objetos: a `IaCStack` que declarou, o `Workflow` que o Argo executou e o `ConfigMap` que a pipeline gerencia. Ao mudar um input da stack, começa uma nova execução. Você pode conferir cada etapa conforme avança.
 
-**Pré-requisitos.** Docker com Buildx, Kind, kubectl, Helm, Git e curl. Enquanto o chart de release está em preparação, o guia instala o controller com imagens construídas localmente e Kustomize.
+**Pré-requisitos.** Docker com Buildx, Kind, kubectl, Helm e Git. Este guia usa o chart do checkout e imagens locais. Para usar o pacote OCI e as imagens de release, siga a [instalação com Helm]({{< relref "/docs/getting-started/helm" >}}).
 
 ## Ordem de instalação
 
-O Argo Workflows e o IaC Stack Controller têm instalações separadas. Comece pelo Argo (ou use uma instalação que já esteja saudável), instale o controller, registre e aplique o WorkflowTemplate e crie a primeira stack. Na distribuição de release, serão duas releases Helm. Neste guia, o controller é instalado com Kustomize a partir do código porque seu chart ainda está em preparação. Em ambos os casos, o template e a stack são aplicados depois que o controller estiver pronto.
+O Argo Workflows e o IaC Stack Controller têm instalações separadas. Comece pelo Argo (ou use uma instalação que já esteja saudável), instale o controller, registre e aplique o WorkflowTemplate e crie a primeira stack. O Argo e o controller usam releases Helm próprias. Aplique o template do exemplo e a stack depois que o controller estiver pronto.
 
 [Entenda o WorkflowTemplate e o alias]({{< relref "/docs/how-it-works/argo-workflows" >}})
 
@@ -47,21 +47,20 @@ kind load docker-image --name iacstack-quickstart \
 
 A imagem do controller observa recursos `IaCStack`. A do runner é usada pelo workflow do Argo e contém OpenTofu, Git, jq e a CLI `iacstack`.
 
-Para rodar o mesmo exemplo com Terraform, construa e carregue o target `runner-terraform` como `iacstack-runner-terraform:local`. No arquivo `quickstart/workflow.yaml` baixado, use essa tag no campo `image` do script e defina `IAC_ENGINE` como `terraform` antes de aplicar o workflow.
+Para rodar o mesmo exemplo com Terraform, construa e carregue o target `runner-terraform` como `iacstack-runner-terraform:local`. No arquivo `website/static/examples/quickstart/workflow.yaml`, use essa tag no campo `image` do script e defina `IAC_ENGINE` como `terraform` antes de aplicar o workflow.
 
 ## 3. Instale o controller e configure o alias
 
-Confira o [workflow e as permissões]({{< site-asset "examples/quickstart/workflow.yaml" >}}), a [configuração do controller]({{< site-asset "examples/quickstart/controller-config.yaml" >}}) e o [overlay Kustomize]({{< site-asset "examples/quickstart/kustomization.yaml" >}}). O overlay configura o alias `direct` no controller. Esse alias aponta para o template `iacstack-quickstart-direct` no namespace do Argo.
+Passe a [configuração do exemplo]({{< site-asset "examples/quickstart/controller-config.yaml" >}}) como valores do chart. Ela registra o alias `direct` para o `WorkflowTemplate` `iacstack-quickstart-direct`.
 
 ```bash
-mkdir -p quickstart
-cd quickstart
-{{< quickstart-assets "workflow.yaml,controller-config.yaml,kustomization.yaml,stack.yaml" >}}
-cd ..
-kubectl create namespace platform-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -k quickstart
+QUICKSTART=website/static/examples/quickstart
+helm upgrade --install iacstack-controller ./charts/iacstack-controller \
+  --namespace platform-system --create-namespace \
+  --values "$QUICKSTART/controller-config.yaml" \
+  --set image.repository=iacstack-controller --set-string image.tag=local \
+  --set image.pullPolicy=Never --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
-kubectl -n platform-system rollout status deployment/iacstack-controller --timeout=180s
 ```
 
 O controller observa stacks em `platform-system`. O template registrado roda em `argo-workflows` e usa o namespace `iacstack-quickstart` para o ConfigMap e seu state. O alias `direct` valida, planeja e aplica automaticamente nesse ambiente descartável.
@@ -71,7 +70,7 @@ O controller observa stacks em `platform-system`. O template registrado roda em 
 O [manifesto do workflow]({{< site-asset "examples/quickstart/workflow.yaml" >}}) cria o namespace de laboratório e uma ServiceAccount com permissões para o alvo, o state e os resultados de tarefas do Argo. O WorkflowTemplate é a definição da pipeline que será usada quando uma stack selecionar `direct`.
 
 ```bash
-kubectl apply -f quickstart/workflow.yaml
+kubectl apply -f "$QUICKSTART/workflow.yaml"
 kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct
 ```
 
@@ -84,7 +83,7 @@ O manifesto conecta a fonte do módulo, o alias do workflow e o input que querem
 ```
 
 ```bash
-kubectl apply -f quickstart/stack.yaml
+kubectl apply -f "$QUICKSTART/stack.yaml"
 kubectl -n platform-system get iacstack hello-stack -w
 ```
 

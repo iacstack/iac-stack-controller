@@ -1,6 +1,6 @@
 # Development quickstart
 
-This guide uses the controller and workflow fixtures built from the current checkout. The examples use a disposable cluster and Kubernetes ConfigMaps as the managed infrastructure.
+This guide uses the controller and workflow fixtures built from the current checkout. For a manual Helm installation and the direct workflow, follow [Get started](getting-started.md). The examples use a disposable cluster and Kubernetes ConfigMaps as the managed infrastructure.
 
 ## Try a stack in Kind
 
@@ -11,9 +11,9 @@ python3 -m pip install PyYAML
 python3 tests/e2e/run.py --engine tofu --scenario independent
 ```
 
-The harness creates an isolated Kind cluster, installs Argo Workflows and the controller, registers example workflows, and verifies ConfigMap creation and reconciliation. It removes the cluster and locally built test images after the run. Use `--engine terraform` for Terraform, or `--keep-cluster` to inspect the resulting resources. When keeping the cluster, use the printed kubeconfig, cluster name, and cleanup instructions from the [Kind suite guide](../tests/e2e/README.md).
+The `quickstart` scenario installs the packaged chart, reconciles an input change after upgrade, rolls back, and checks that uninstall preserves the stack and its target. Run it with either engine. The harness creates an isolated Kind cluster, installs Argo Workflows and the controller, registers example workflows, and verifies ConfigMap creation and reconciliation. It removes the cluster and locally built test images after the run. Use `--engine terraform` for Terraform, or `--keep-cluster` to inspect the resulting resources. When keeping the cluster, use the printed kubeconfig, cluster name, and cleanup instructions from the [Kind suite guide](../tests/e2e/README.md).
 
-## Use an existing Argo Workflows installation
+## Validate the Kustomize baseline with an existing Argo installation
 
 The base installation targets `platform-system` for stack resources and `argo-workflows` for execution. Verify your current Kubernetes context and these namespaces. The controller image must be accessible to the cluster, for example by loading the local image into your development Kind cluster. The base Kustomize image is `iacstack-controller:local`.
 

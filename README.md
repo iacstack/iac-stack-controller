@@ -14,7 +14,7 @@ Bring your existing infrastructure, IaC code, and automation into a declarative 
 
 </div>
 
-[Get started](docs/getting-started.md) · [Workflow examples](docs/workflow-examples.md) · [Bring your own pipeline](#bring-your-own-pipeline) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md)
+[Get started](docs/getting-started.md) · [Helm chart](charts/iacstack-controller/) · [Workflow examples](docs/workflow-examples.md) · [Bring your own pipeline](#bring-your-own-pipeline) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md)
 
 ## What is IaC Stack Controller?
 

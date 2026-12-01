@@ -1,0 +1,33 @@
+# IaC Stack Controller Helm chart
+
+This chart installs the IaCStack CRD, controller Deployment, immutable configuration, controller ServiceAccount, namespace-scoped RBAC, and ClusterIP metrics Service. Install Argo Workflows independently and ensure it watches the namespaces declared in `workflows`. Apply your WorkflowTemplates and executor identities separately.
+
+## Install
+
+Use the chart's version and the corresponding images from the same release. These commands use the planned first prerelease.
+
+```bash
+helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.1.0-alpha.1 --namespace platform-system --create-namespace \
+  --values values.yaml --wait --timeout 4m
+```
+
+Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. From a checkout, the [quickstart values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [checkout quickstart](https://iacstack.github.io/iac-stack-controller/docs/getting-started/) includes local builds and a complete workflow.
+
+| Value | Behavior |
+| --- | --- |
+| `image.repository`, `image.tag`, `image.digest` | The tag defaults to `appVersion`. Set a digest to pull by digest. |
+| `image.pullPolicy`, `imagePullSecrets` | Configure how the controller Pod pulls its image and which registry Secrets it uses. |
+| `replicaCount`, `controller.workers`, `controller.leaderElection` | Set deployment size, concurrency, and leader election. Keep election enabled when using multiple replicas. |
+| `controller.stackNamespace` | Namespace watched for stacks. Defaults to the release namespace. Create it first when it differs. |
+| `workflows`, `defaultWorkflow` | Register aliases with namespaces, WorkflowTemplates, execution identities, and execution contracts. With one alias the default can be implicit. |
+| `serviceAccount.create`, `serviceAccount.name` | Use the release name by default or bind an existing controller ServiceAccount in the release namespace. |
+| `resources`, `logLevel` | Set container requests and limits and the controller log level. |
+
+The chart creates the RBAC in the watched stack namespace and in each configured workflow namespace. The execution ServiceAccount belongs to the workflow installation and needs permissions for the selected target and state. Metrics are served at `<release>-metrics:8080/metrics` inside the cluster.
+
+## Manage the CRD and upgrades
+
+The canonical CRD is `config/crd/iacstack.yaml` in the repository. Refresh the chart's copy when that source changes. CI compares the files byte for byte.
+
+Helm installs the CRD on a fresh install. Use `--skip-crds` when the CRD is managed separately. When the schema changes, apply the target release CRD explicitly before upgrading the controller. Helm rollback and uninstall preserve the CRD and existing IaCStacks. Drain active workflows before changing integration settings. [Upgrade, rollback, and uninstall guide](https://iacstack.github.io/iac-stack-controller/docs/operations/helm-lifecycle/)

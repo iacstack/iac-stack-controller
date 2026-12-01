@@ -16,6 +16,6 @@ The implemented Kubernetes resource kind is `IaCStack`, with an initial `v1alpha
 
 The project is in unreleased development on the `0.1` line. The first test release is planned as `v0.1.0-alpha.1`, followed by `v0.1.0-alpha.2` if another alpha is needed. Beta and release candidates use `beta.N` and `rc.N`. The first release in this line without a prerelease suffix will be `v0.1.0`.
 
-Git tags, GitHub Releases, and the controller, OpenTofu runner, and Terraform runner image tags in GHCR use the same `vMAJOR.MINOR.PATCH` form, with no leading zeros in the numbers. The planned Helm chart will use the corresponding SemVer without the `v` prefix (for example, `0.1.0-alpha.1`), and `appVersion` will record the Git tag. The Kubernetes API version, such as `v1alpha1`, tracks the resource schema separately.
+Git tags, GitHub Releases, and the controller, OpenTofu runner, and Terraform runner image tags in GHCR use the same `vMAJOR.MINOR.PATCH` form, with no leading zeros in the numbers. The Helm chart uses the corresponding SemVer without the `v` prefix (for example, `0.1.0-alpha.1`), and `appVersion` will record the Git tag. The Kubernetes API version, such as `v1alpha1`, tracks the resource schema separately.
 
-[Planned evolutions](planned-evolutions.md)
+[Helm chart](../charts/iacstack-controller/) · [Planned evolutions](planned-evolutions.md)

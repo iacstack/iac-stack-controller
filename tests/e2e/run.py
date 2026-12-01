@@ -24,6 +24,7 @@ CONTROLLER = ROOT / "config/controller"
 FIXTURES = HERE / "fixtures"
 PIPELINE = FIXTURES / "governed"
 QUICKSTART = ROOT / "website/static/examples/quickstart"
+CHART = ROOT / "charts/iacstack-controller"
 ENGINE_TARGETS = {"tofu": "opentofu", "terraform": "terraform"}
 WORKFLOWS = "argo-workflows"
 STACKS = "platform-system"
@@ -171,6 +172,19 @@ class Lab:
     def kubectl(self, *args, **kwargs):
         return command("kubectl", "--kubeconfig", self.kubeconfig, *args, **kwargs)
 
+    def helm(self, *args):
+        return command("helm", "--kubeconfig", self.kubeconfig, "--namespace", STACKS, *args, capture=False)
+
+    def install_chart(self, *options):
+        package = next(self.diagnostics.glob("iacstack-controller-*.tgz"))
+        self.helm("upgrade", "--install", "iacstack-controller", package, "--wait", "--timeout", "4m",
+                  "--values", self.diagnostics / "controller-values.yaml", *options)
+
+    def chart_config(self):
+        deployment = self.get(STACKS, "deployment", "iacstack-controller")
+        volumes = deployment["spec"]["template"]["spec"]["volumes"]
+        return next(volume["configMap"]["name"] for volume in volumes if volume["name"] == "controller-config")
+
     def apply(self, *resources):
         return self.kubectl("apply", "-f", "-", data=yaml.safe_dump_all(resources))
 
@@ -263,9 +277,6 @@ class Lab:
                            self.args.engine, "version").stdout, flush=True)
         self.artifact_command("create-bucket", "--bucket", "iacstack-artifacts")
 
-        self.kubectl("apply", "-f", ROOT / "config/crd/iacstack.yaml")
-        self.kubectl("wait", "--for=condition=Established", "crd/iacstacks.iacstack.io", "--timeout=120s")
-        self.kubectl("apply", "-f", CONTROLLER / "rbac.yaml")
         config = yaml.safe_load((CONTROLLER / "controller-config.yaml").read_text())
         for name, claim in (("iacstack-expiry", True), ("iacstack-independent", False), ("iacstack-claim", True)):
             alias = copy.deepcopy(config["workflows"][0])
@@ -280,6 +291,14 @@ class Lab:
             self.apply(*quickstart)
             integration = yaml.safe_load((QUICKSTART / "controller-config.yaml").read_text())
             config["workflows"].extend(integration["workflows"])
+            config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
+            (self.diagnostics / "controller-values.yaml").write_text(yaml.safe_dump(config))
+            command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)
+            self.install_chart()
+            return
+        self.kubectl("apply", "-f", ROOT / "config/crd/iacstack.yaml")
+        self.kubectl("wait", "--for=condition=Established", "crd/iacstacks.iacstack.io", "--timeout=120s")
+        self.kubectl("apply", "-f", CONTROLLER / "rbac.yaml")
         deployment = yaml.safe_load((CONTROLLER / "deployment.yaml").read_text())
         deployment["spec"]["replicas"] = 1
         deployment["spec"]["template"]["spec"]["containers"][0]["image"] = self.controller_image
@@ -836,11 +855,19 @@ def quickstart(lab):
     initial = lab.get("iacstack-quickstart", "cm", name)["data"]["message"]
     require(initial == stack["spec"]["inputs"]["message"], "A primeira execução não aplicou a mensagem declarada.")
 
+    original_config = lab.chart_config()
+    lab.install_chart("--skip-crds", "--set", "controller.workers=3")
+    require(lab.chart_config() != original_config, "O upgrade não substituiu a configuração imutável.")
+
     updated = "Reconciled by IaCStack"
     lab.patch(name, inputs={"message": updated})
-    lab.terminal(name, "Ready", after=first["sequence"], reason="Verified")
+    run = lab.terminal(name, "Ready", after=first["sequence"], reason="Verified")
     actual = lab.get("iacstack-quickstart", "cm", name)["data"]["message"]
     require(actual == updated, "A reconciliação não atualizou a mensagem do ConfigMap.")
+
+    lab.helm("rollback", "iacstack-controller", "1", "--wait", "--timeout", "4m")
+    require(lab.chart_config() == original_config, "O rollback não restaurou a configuração.")
+    require(lab.execution(name)["workflow"] == run["workflow"], "O rollback alterou a tentativa da stack.")
 
 
 SCENARIOS = {
@@ -884,6 +911,20 @@ def main():
             except (AssertionError, RuntimeError, KeyError, StopIteration, subprocess.TimeoutExpired) as error:
                 print(f"FAIL {name}: {error}", file=sys.stderr, flush=True)
                 failed.append(name)
+        if lab.quickstart_image and not failed and not args.keep_cluster:
+            print("\n=== helm-uninstall ===", flush=True)
+            stack = yaml.safe_load((QUICKSTART / "stack.yaml").read_text())
+            name = stack["metadata"]["name"]
+            namespace = "iacstack-quickstart"
+            states = {item["metadata"]["uid"] for item in lab.get(namespace, "secrets")["items"]}
+            require(states, "O quickstart não criou o state no Kubernetes.")
+            lab.helm("uninstall", "iacstack-controller", "--wait", "--timeout", "4m")
+            require(lab.stack(name), "A desinstalação removeu o CRD ou a IaCStack.")
+            require(lab.get(namespace, "cm", name), "A desinstalação removeu o recurso gerenciado.")
+            remaining = {item["metadata"]["uid"] for item in lab.get(namespace, "secrets")["items"]}
+            require(states <= remaining, "A desinstalação removeu o state.")
+            lab.kubectl("get", "crd", "workflows.argoproj.io")
+            print("PASS helm-uninstall", flush=True)
     finally:
         if lab.created:
             try:

@@ -14,7 +14,7 @@ Bring your existing infrastructure, IaC code, and automation into a declarative 
 
 </div>
 
-[Get started](docs/getting-started.md) · [Workflow examples](docs/workflow-examples.md) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md)
+[Get started](docs/getting-started.md) · [Workflow examples](docs/workflow-examples.md) · [Bring your own pipeline](#bring-your-own-pipeline) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md)
 
 ## What is IaC Stack Controller?
 
@@ -49,17 +49,25 @@ You can also use inputs to express higher-level intent. For a module that resolv
 
 ### Execute the selected workflow
 
-Use `workflowRef.name` to select an integration registered by your platform team. The [five example walkthroughs](docs/workflow-examples.md) cover:
+Use `workflowRef.name` to select the workflow registered for a stack. These five example pipelines show how teams can build on the same controller and API.
 
-- [Direct apply](docs/workflow-examples.md#1-direct-apply) — validate, plan, and apply in a disposable lab.
-- [Manual approval](docs/workflow-examples.md#2-manual-approval) — review the plan and approve or reject it in Argo.
-- [OPA governance](docs/workflow-examples.md#3-opa-governance) — apply automatically, request approval, or block.
-- [Checkov security review](docs/workflow-examples.md#4-checkov-security-review) — review findings with an optional blocking policy.
-- [Infracost review](docs/workflow-examples.md#5-infracost-review) — review the estimated cost change before apply.
+| Example pipeline | What the lab demonstrates |
+| --- | --- |
+| [Direct apply](docs/workflow-examples.md#1-direct-apply) | Validate → Plan → Apply automatically in a disposable lab. |
+| [Manual approval](docs/workflow-examples.md#2-manual-approval) | Validate → Plan → review in Argo → authorize and apply if approved. |
+| [OPA governance](docs/workflow-examples.md#3-opa-governance) | Validate → Plan → OPA decides whether to apply automatically, ask for approval, or block. Includes automatic and approval-based drift remediation. |
+| [Checkov security review](docs/workflow-examples.md#4-checkov-security-review) | Validate → Plan → scan with Checkov → review findings before approval and apply. A policy can block selected findings. |
+| [Infracost review](docs/workflow-examples.md#5-infracost-review) | Validate → Plan → estimate the cost change with Infracost → review before approval and apply. The lab also includes a plan-only path. |
 
-The diagram shows **one example**, a workflow with OPA governance and optional human approval.
+**Illustrated below: OPA governance.** This example shows the policy decision, the optional human approval, and the controller authorization before apply.
 
 ![OPA workflow showing policy, human approval, controller authorization, and execution results](docs/diagrams/execute-selected-workflow.svg)
+
+### Bring your own pipeline
+
+Already have a pipeline that plans and applies your infrastructure? Keep your IaC modules, state backend, runner, and governance. Adapt your existing execution steps to an Argo `WorkflowTemplate`, use the `iacstack` CLI or the execution contract to report progress and results, and register it under your own alias.
+
+[Integrate your pipeline](docs/workflow-examples.md#bring-your-own-workflow) · [See adoption before and after](docs/concepts.md#before-and-after)
 
 ### Reconcile over time
 

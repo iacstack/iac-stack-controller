@@ -110,8 +110,15 @@ jobs:
             select(.Severity == "HIGH" or .Severity == "CRITICAL") |
             [$target, .VulnerabilityID, .PkgName, .InstalledVersion, (.FixedVersion // "")] | @tsv
           ' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
-          jq -e '
-            [ .Results[]? | .Vulnerabilities[]? |
-              select(.Severity == "CRITICAL" or (.Severity == "HIGH" and (.FixedVersion // "") != "")) ] |
-            length == 0
-          ' "$report"
+          engine_version=""
+          if [[ "$TARGET" == runner-opentofu ]]; then
+            engine_version="$(docker run --rm --entrypoint /usr/local/bin/tofu "iacstack-$TARGET:scan" version -json |
+              jq -er .terraform_version)"
+          fi
+          gate="$RUNNER_TEMP/trivy-$TARGET-gate.json"
+          jq --arg image_target "$TARGET" --arg engine_version "$engine_version" \
+            -f .github/security/trivy-release-gate.jq "$report" > "$gate"
+          jq -r '
+            .accepted[] | "Accepted for OpenTofu 1.13.11: \(.id) (\(.package) \(.installed))"
+          ' "$gate" | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '.blocking | length == 0' "$gate"

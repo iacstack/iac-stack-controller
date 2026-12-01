@@ -14,4 +14,4 @@ This policy applies to project repositories, issues, PRs and other project-manag
 
 Maintainers will consider reports fairly, protect confidentiality as far as practical and choose proportionate action, including a warning, removal of content, temporary restriction or exclusion from project spaces. Decisions should be documented privately and avoid conflicts of interest. No formal committee or guaranteed response SLA is implied.
 
-This is the independent project's policy, informed by community governance practices and the [Contributor Covenant](https://www.contributor-covenant.org/). It does not imply affiliation with Kubernetes, the Linux Foundation or CNCF.
+This project-specific policy draws on open-source community practices, including the [Contributor Covenant](https://www.contributor-covenant.org/).

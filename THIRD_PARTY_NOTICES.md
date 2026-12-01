@@ -14,6 +14,6 @@ The Terraform runner contains source-available Terraform, not an entirely Apache
 
 The OpenTofu executable remains MPL-2.0; the corresponding unmodified source is available from its upstream release. Preserve upstream notices and source availability for binary redistribution. OCI SBOM/provenance are evidence of composition, not a complete license audit.
 
-Before every release, verify the actual pinned engine versions, corresponding license texts, dependencies and base-image notices. This file identifies key components; it is not an exhaustive third-party attribution inventory. Complete the redistribution review before publicly announcing a release. Do not infer CNCF licensing approval from adoption of Apache-2.0.
+Before every release, verify the actual pinned engine versions, corresponding license texts, dependencies and base-image notices. This file identifies key components; it is not an exhaustive third-party attribution inventory. Complete the redistribution review before publicly announcing a release.
 
 Historical note: alpha.1 images and chart were published from commit `f628083ead080e79f1ec6f0630c1e35ff1215d84` before these repository notices existed. Do not overwrite that tag or claim the historical image contains these notices. A new version must be built after the notices and distribution review are complete.

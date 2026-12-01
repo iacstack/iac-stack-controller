@@ -3,7 +3,7 @@ title: Direct apply workflow
 weight: 10
 ---
 
-Change an input on the stack from [Get started]({{< relref "/docs/getting-started" >}}) and watch the same workflow apply the new intent. The `direct` alias uses automatic apply in the lab.
+Change an input on the stack from [Install on Kubernetes]({{< relref "/docs/getting-started/helm" >}}) and watch the same workflow apply the new intent. The `direct` alias uses automatic apply in the lab.
 
 ![Direct workflow from validation through verification]({{< site-asset "diagrams/workflow-direct.en.svg" >}})
 

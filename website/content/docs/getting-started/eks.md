@@ -1,10 +1,10 @@
 ---
-title: Amazon EKS integration example
+title: Amazon EKS Integration
 description: Use the same Kubernetes-native controller with AWS-specific runner integrations.
-weight: 20
+weight: 30
 ---
 
-EKS is one possible hosting environment, not a controller dependency. Start with [Install with Helm]({{< relref "/docs/getting-started/helm" >}}) in an isolated existing EKS cluster and run the ConfigMap example first. The same chart, IaCStack CRD, Argo WorkflowTemplate and CLI apply. The ConfigMap lab uses a Kubernetes backend and does not require an AWS role in the runner.
+EKS is one possible hosting environment, not a controller dependency. Start with [Install on Kubernetes]({{< relref "/docs/getting-started/helm" >}}) in an isolated existing EKS cluster and run the ConfigMap example first. The same chart, IaCStack CRD, Argo WorkflowTemplate and CLI apply. The ConfigMap lab uses a Kubernetes backend and does not require an AWS role in the runner.
 
 ## What changes when managing AWS infrastructure?
 

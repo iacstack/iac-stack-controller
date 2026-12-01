@@ -1,10 +1,10 @@
 ---
-title: Exemplo de integração Amazon EKS
+title: Integração Amazon EKS
 description: Use o mesmo controller Kubernetes-native com integrações AWS no runner.
-weight: 20
+weight: 30
 ---
 
-EKS é um possível ambiente de execução, não uma dependência do controller. Comece pela [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}) num EKS existente isolado e execute primeiro o exemplo de ConfigMap. O chart, CRD IaCStack, WorkflowTemplate e CLI são os mesmos. O lab ConfigMap usa backend Kubernetes e não precisa de role AWS no runner.
+EKS é um possível ambiente de execução, não uma dependência do controller. Comece pela [Instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) num EKS existente isolado e execute primeiro o exemplo de ConfigMap. O chart, CRD IaCStack, WorkflowTemplate e CLI são os mesmos. O lab ConfigMap usa backend Kubernetes e não precisa de role AWS no runner.
 
 ## O que muda para gerenciar infraestrutura AWS?
 

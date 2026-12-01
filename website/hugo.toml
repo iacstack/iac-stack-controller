@@ -40,7 +40,7 @@ github_branch = 'main'
 github_subdir = 'website'
 
 [params.ui]
-navbar_logo = true
+navbar_logo = false # Explicit brand mark is provided by project CSS.
 sidebar_menu_compact = true
 breadcrumb_disable = false
 sidebar_search_disable = false

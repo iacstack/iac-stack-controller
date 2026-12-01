@@ -1,8 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "iacstack.name" . }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ include "iacstack.name" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
   labels:
     {{- include "iacstack.selector" . | nindent 4 }}
 spec:
@@ -17,7 +17,7 @@ spec:
       labels:
         {{- include "iacstack.selector" . | nindent 8 }}
     spec:
-      serviceAccountName: {{ include "iacstack.serviceAccount" . }}
+      serviceAccountName: {{ include "iacstack.serviceAccount" . | quote }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -55,4 +55,4 @@ spec:
       volumes:
         - name: controller-config
           configMap:
-            name: {{ include "iacstack.configName" . }}
+            name: {{ include "iacstack.configName" . | quote }}

@@ -5,15 +5,15 @@
 apiVersion: v1
 kind: ServiceAccount
 metadata:
-  name: {{ $account }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ $account | quote }}
+  namespace: {{ .Release.Namespace | quote }}
 ---
 {{- end }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $name }}
-  namespace: {{ $stackNamespace }}
+  name: {{ $name | quote }}
+  namespace: {{ $stackNamespace | quote }}
 rules:
   - apiGroups: [iacstack.io]
     resources: [iacstacks]
@@ -31,11 +31,11 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $name }}
-  namespace: {{ $stackNamespace }}
+  name: {{ $name | quote }}
+  namespace: {{ $stackNamespace | quote }}
 subjects:
-  - {kind: ServiceAccount, name: {{ $account }}, namespace: {{ .Release.Namespace }}}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}}
+  - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ .Release.Namespace | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name | quote }}}
 {{- $namespaces := dict }}
 {{- range .Values.workflows }}
 {{- $_ := set $namespaces .namespace true }}
@@ -45,8 +45,8 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ $name }}-workflow
-  namespace: {{ $namespace }}
+  name: {{ printf "%s-workflow" $name | quote }}
+  namespace: {{ $namespace | quote }}
 rules:
   - apiGroups: [argoproj.io]
     resources: [workflows]
@@ -55,9 +55,9 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ $name }}-workflow
-  namespace: {{ $namespace }}
+  name: {{ printf "%s-workflow" $name | quote }}
+  namespace: {{ $namespace | quote }}
 subjects:
-  - {kind: ServiceAccount, name: {{ $account }}, namespace: {{ $.Release.Namespace }}}
-roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}-workflow}
+  - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ $.Release.Namespace | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ printf "%s-workflow" $name | quote }}}
 {{- end }}

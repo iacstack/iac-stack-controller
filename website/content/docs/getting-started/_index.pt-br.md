@@ -6,6 +6,8 @@ weight: 10
 
 Instale o Argo Workflows e o IaC Stack Controller em um cluster isolado. Você vai registrar um workflow no Argo, aplicar uma `IaCStack` e acompanhar o OpenTofu criar e atualizar um ConfigMap. O state fica no Kubernetes e o exemplo dispensa credenciais de nuvem.
 
+No final, você verá três objetos: a `IaCStack` que declarou, o `Workflow` que o Argo executou e o `ConfigMap` que a pipeline gerencia. Ao mudar um input da stack, começa uma nova execução. Você pode conferir cada etapa conforme avança.
+
 **Pré-requisitos.** Docker com Buildx, Kind, kubectl, Helm, Git e curl. Enquanto o chart de release está em preparação, o guia instala o controller com imagens construídas localmente e Kustomize.
 
 ## 1. Instale o Argo Workflows
@@ -21,6 +23,8 @@ helm upgrade --install argo-workflows argo-workflows \
 kubectl wait --for=condition=Established \
   crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
 ```
+
+A release Helm instala o controller e os CRDs do Argo. O Argo será responsável por criar os Pods da pipeline de exemplo. O controller do Argo e o IaC Stack Controller têm papéis separados no lab.
 
 Se o seu cluster de desenvolvimento já tem Argo no namespace `argo-workflows`, confirme que o controller do Argo observa esse namespace e que os CRDs estão estabelecidos. Os comandos de carregamento de imagens abaixo são para Kind.
 
@@ -55,7 +59,7 @@ kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120
 kubectl -n platform-system rollout status deployment/iacstack-controller --timeout=180s
 ```
 
-O workflow `direct` valida, planeja e aplica automaticamente. Use essa configuração no laboratório descartável.
+O controller observa stacks em `platform-system`. O template registrado roda em `argo-workflows` e usa o namespace `iacstack-quickstart` para o ConfigMap e seu state. O alias `direct` valida, planeja e aplica automaticamente nesse ambiente descartável.
 
 ## 4. Aplique a stack e inspecione o resultado
 
@@ -77,7 +81,11 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
 ```
 
-O último comando deve mostrar `Hello from IaCStack`. Siga para o [tutorial de aplicação direta]({{< relref "/docs/tutorials/direct-apply" >}}) para mudar a mensagem e observar outra reconciliação.
+O último comando deve mostrar `Hello from IaCStack`. O status da stack mostra o resultado e o nome do workflow. No Argo, você vê a saída de validate, plan e apply. O ConfigMap confirma o resultado no Kubernetes.
+
+Se a stack ficar pendente, rode `kubectl -n platform-system describe iacstack hello-stack` e confira o registro do alias `direct` e do WorkflowTemplate. Se o Argo criou o workflow mas o runner não iniciou, inspecione o Pod e confira se as duas imagens locais foram carregadas no cluster Kind certo. [Operação]({{< relref "/docs/operations" >}})
+
+Siga para o [tutorial de aplicação direta]({{< relref "/docs/tutorials/direct-apply" >}}) para mudar a mensagem e observar outra reconciliação.
 
 ## 5. Limpe o laboratório
 

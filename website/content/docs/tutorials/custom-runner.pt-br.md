@@ -11,7 +11,7 @@ A imagem do controller não é o runner. O Argo cria um Pod para cada step de ex
 Crie um Dockerfile em um diretório de build novo (fora dos arquivos baixados do quickstart). Por exemplo, adicione curl ao runner OpenTofu. Para estender Terraform, use a imagem Terraform correspondente.
 
 ```dockerfile
-FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.1
+FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
@@ -26,7 +26,7 @@ Instale ferramentas, scripts e certificados adicionais durante o build, fixe ver
 Copie a CLI versionada de um runner oficial com multi-stage build. Este exemplo também copia Terraform; substitua pelo seu toolchain existente se já o fornecer.
 
 ```dockerfile
-FROM ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.1 AS contract-cli
+FROM ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2 AS contract-cli
 FROM debian:trixie-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates git jq \

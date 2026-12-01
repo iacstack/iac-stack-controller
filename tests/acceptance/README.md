@@ -16,8 +16,8 @@ After publishing the release and matching documentation, choose **Actions → Do
 The final two are plan-only, not proof of full integration in Argo. Neither executes AWS apply. Infracost requires an account token; no token is sent to PR jobs. Full Argo review integrations, independent usability review and visual site inspection remain separate acceptance criteria. Consumer test diagnostics contain only the disposable example stack and workflows; do not use these scripts against production. On a local Linux/amd64 host with Docker, Kind, Helm, kubectl, curl and jq:
 
 ```bash
-VERSION=v0.1.0-alpha.1 ENGINE=tofu bash tests/acceptance/consumer.sh
-VERSION=v0.1.0-alpha.1 ENGINE=terraform bash tests/acceptance/consumer.sh
+VERSION=v0.1.0-alpha.2 ENGINE=tofu bash tests/acceptance/consumer.sh
+VERSION=v0.1.0-alpha.2 ENGINE=terraform bash tests/acceptance/consumer.sh
 bash tests/acceptance/reviews.sh checkov
 # With the authenticated Infracost CLI installed:
 bash tests/acceptance/reviews.sh infracost

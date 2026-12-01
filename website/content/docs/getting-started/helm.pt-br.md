@@ -6,7 +6,7 @@ weight: 20
 
 Esta é a instalação Helm comum para Kind e qualquer cluster Kubernetes existente compatível. O Argo Workflows é necessário; instale-o na etapa 1 se estiver ausente. O chart do IaC Stack Controller instala o controller, sua configuração, o CRD da IaCStack e as permissões nos namespaces configurados. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
 
-Os comandos usam a release alpha `v0.1.0-alpha.1` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Para um laboratório completo em um cluster descartável, siga [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}). Para builds locais, consulte a [suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
+Os comandos usam a release alpha `v0.1.0-alpha.2` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Para um laboratório completo em um cluster descartável, siga [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}). Para builds locais, consulte a [suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 ## Requisitos do cluster Kubernetes
 
@@ -38,8 +38,8 @@ kubectl wait --for=condition=Established \
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.1.0-alpha.1
-APP_VERSION=v0.1.0-alpha.1
+CHART_VERSION=0.1.0-alpha.2
+APP_VERSION=v0.1.0-alpha.2
 
 mkdir -p quickstart
 cd quickstart

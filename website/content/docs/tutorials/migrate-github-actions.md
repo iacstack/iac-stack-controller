@@ -34,7 +34,7 @@ jobs:
 ```yaml
 # Argo template fragment
 script:
-  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.1
+  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
   command: [bash]
   env:
     - {name: INTENT, value: "{{workflow.parameters.intent}}"}

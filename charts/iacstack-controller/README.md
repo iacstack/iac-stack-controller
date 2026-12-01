@@ -6,11 +6,11 @@ This chart installs the IaCStack CRD, controller Deployment, immutable configura
 
 ## Install
 
-Use the chart's version and the corresponding images from the same release. These commands use the alpha release `v0.1.0-alpha.1`. Release images target Linux/amd64.
+Use the chart's version and the corresponding images from the same release. These commands use the alpha release `v0.1.0-alpha.2`. Release images target Linux/amd64.
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.1.0-alpha.1 --namespace platform-system --create-namespace \
+  --version 0.1.0-alpha.2 --namespace platform-system --create-namespace \
   --values values.yaml --wait --timeout 4m
 ```
 

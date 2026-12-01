@@ -3,6 +3,8 @@ title: Manual approval workflow
 weight: 20
 ---
 
+**Release-based alternative:** [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) includes manual approval and OPA policy on the quickstart cluster without local image builds. The exercise below uses the development harness.
+
 Review a saved plan before changing the target. This exercise uses the Kind lab's existing `iacstack` alias and selects an input that routes the plan to manual approval. The diagram shows that path.
 
 ![Plan review, approval or rejection, and authorization before apply]({{< site-asset "diagrams/workflow-manual.en.svg" >}})

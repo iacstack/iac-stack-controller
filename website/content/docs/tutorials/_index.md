@@ -12,7 +12,7 @@ The five example workflows use the same controller and Kubernetes API. Select th
 - [Checkov security review]({{< relref "/docs/tutorials/checkov-security-review" >}})
 - [Infracost review]({{< relref "/docs/tutorials/infracost-review" >}})
 
-Start with the direct apply tutorial in Kind. Manual approval and OPA use the Kind test suite environment, which includes the lab policies and approval gates. The Checkov and Infracost tutorials include plan-only exercises and reusable Argo analysis templates.
+Start with direct apply in Kind. Use [consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) for a multi-step OPA/approval lab using release runners and the Helm chart, without the development harness. The original manual approval and OPA harness exercises remain available for deeper regression testing. Checkov and Infracost offer plan-only exercises and reusable Argo analysis templates.
 
 [Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}})
 
@@ -21,3 +21,10 @@ Start with the direct apply tutorial in Kind. Manual approval and OPA use the Ki
 - [Create your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}) — register a new alias and run a second stack.
 - [Build a custom runner image]({{< relref "/docs/tutorials/custom-runner" >}}) — add tools or bring your own base image.
 - [Execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) — commands, transport and authorization.
+
+## Release-based and integration guides
+
+- [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}})
+- [Build a pipeline from scratch]({{< relref "/docs/tutorials/build-pipeline" >}})
+- [Migrate a GitHub Actions pipeline]({{< relref "/docs/tutorials/migrate-github-actions" >}})
+- [Workspace and artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}})

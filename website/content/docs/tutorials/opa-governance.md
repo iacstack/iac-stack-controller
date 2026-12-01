@@ -3,6 +3,8 @@ title: OPA governance workflow
 weight: 30
 ---
 
+**Release-based alternative:** [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) includes manual approval and OPA policy on the quickstart cluster without local image builds. The exercise below uses the development harness.
+
 Use policy to choose what happens after plan. The controller coordinates the attempt. The workflow evaluates OPA, optionally pauses for a person, and obtains authorization before apply.
 
 ![OPA policy decision and execution]({{< site-asset "diagrams/execute-selected-workflow.svg" >}})

@@ -3,6 +3,8 @@ title: Workflow com governança OPA
 weight: 30
 ---
 
+**Alternativa com a release:** [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) inclui aprovação humana e política OPA no cluster do quickstart, sem builds locais. O exercício abaixo usa o harness de desenvolvimento.
+
 Use política para decidir o que acontece depois do plan. O controller coordena a tentativa. O workflow avalia o OPA, pausa para revisão quando necessário e obtém autorização antes do apply.
 
 ![Decisão do OPA e execução]({{< site-asset "diagrams/execute-selected-workflow.svg" >}})

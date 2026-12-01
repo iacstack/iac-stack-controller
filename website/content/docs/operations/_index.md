@@ -3,23 +3,12 @@ title: Operations
 weight: 45
 ---
 
-## Inspect a stack
+Use this section to inspect an execution, diagnose a failure, or connect the controller's telemetry to your platform.
 
-```bash
-kubectl -n platform-system get iacstack
-kubectl -n platform-system describe iacstack STACK
-kubectl -n platform-system get iacstack STACK -o json | jq '.status'
-kubectl -n platform-system logs deployment/iacstack-controller --tail=100
-```
-
-Use the workflow identifier in the stack status to inspect the matching Workflow in Argo. Keep the stack condition, workflow nodes and logs together when diagnosing an attempt.
-
-| Signal | What to inspect |
-| --- | --- |
-| Waiting for approval | Find the suspend node and the plan associated with that workflow. |
-| `Blocked` | Inspect the workflow result and its policy or approval reason. |
-| No visible workflow | Check the alias, template namespace and controller RBAC. For an execution reported lost, investigate Pods, backend and state lock before attempting recovery. |
-| Drift | Inspect the trigger, the workflow's plan and its policy. Check that the target converges after auto-apply or approval. |
+- [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) follows one stack from its spec and status to the Workflow, Pods, and logs.
+- [Argo Workflows UI]({{< relref "/docs/operations/argo-ui" >}}) covers access, the execution graph, and what the pipeline publishes for review.
+- [Observability]({{< relref "/docs/operations/observability" >}}) covers metrics, logs, events, and how to collect them.
+- [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}) provides a disposable environment with example workflows.
 
 ## Lifecycle and state
 

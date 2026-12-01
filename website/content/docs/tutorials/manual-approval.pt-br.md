@@ -31,6 +31,8 @@ kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
 
 Confirme que o alvo ainda está ausente com `kubectl -n e2e-target get cm manual-review --ignore-not-found`.
 
+[Veja como abrir a UI e inspecionar o nó de plano]({{< relref "/docs/operations/argo-ui" >}})
+
 ## 3. Decida e confira o resultado
 
 Preencha o ID do nó em execução e escolha `Approve` ou `Reject`. O comando abaixo executa a CLI dentro do servidor Argo deste laboratório descartável.

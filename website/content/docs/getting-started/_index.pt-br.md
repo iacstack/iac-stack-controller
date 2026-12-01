@@ -97,7 +97,7 @@ kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.mes
 
 O último comando deve mostrar `Hello from IaCStack`. O status da stack mostra o resultado e o nome do workflow. No Argo, você vê a saída de validate, plan e apply. O ConfigMap confirma o resultado no Kubernetes.
 
-Se a stack ficar pendente, rode `kubectl -n platform-system describe iacstack hello-stack` e confira o registro do alias `direct` e do WorkflowTemplate. Se o Argo criou o workflow mas o runner não iniciou, inspecione o Pod e confira se as duas imagens locais foram carregadas no cluster Kind certo. [Operação]({{< relref "/docs/operations" >}})
+Se a stack ficar pendente, rode `kubectl -n platform-system describe iacstack hello-stack` e confira o registro do alias `direct` e do WorkflowTemplate. Se o Argo criou o workflow mas o runner não iniciou, inspecione o Pod e confira se as duas imagens locais foram carregadas no cluster Kind certo. [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) · [UI do Argo Workflows]({{< relref "/docs/operations/argo-ui" >}})
 
 Siga para o [tutorial de aplicação direta]({{< relref "/docs/tutorials/direct-apply" >}}) para mudar a mensagem e observar outra reconciliação.
 

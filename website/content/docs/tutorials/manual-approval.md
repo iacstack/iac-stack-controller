@@ -31,6 +31,8 @@ kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
 
 Check that the target is still absent with `kubectl -n e2e-target get cm manual-review --ignore-not-found`.
 
+[Open the UI and inspect the plan node]({{< relref "/docs/operations/argo-ui" >}})
+
 ## 3. Decide and verify
 
 Set the ID of the running node, then choose `Approve` or `Reject`. The CLI command below runs inside the Argo server in this disposable lab.

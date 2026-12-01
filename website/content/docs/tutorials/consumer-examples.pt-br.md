@@ -4,7 +4,7 @@ description: Execute workflows governados com artefatos da release, sem build de
 weight: 75
 ---
 
-Conclua [Primeiros passos]({{< relref "/docs/getting-started" >}}) no Kind ou [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}) num cluster Kubernetes existente isolado com nodes Linux/amd64. Use o mesmo contexto, namespaces e arquivos baixados do quickstart. O quickstart fornece ServiceAccount, namespace alvo e permissões de backend. Este lab requer StorageClass dinâmica padrão, jq e acesso ao servidor Argo para aprovação. Usa a alpha inicial; atualize todas as tags de runner juntas ao usar outra versão.
+Conclua [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) no Kind ou [Instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) num cluster Kubernetes existente isolado com nodes Linux/amd64. Use o mesmo contexto, namespaces e arquivos baixados do quickstart. O quickstart fornece ServiceAccount, namespace alvo e permissões de backend. Este lab requer StorageClass dinâmica padrão, jq e acesso ao servidor Argo para aprovação. Usa a alpha inicial; atualize todas as tags de runner juntas ao usar outra versão.
 
 ## Instale
 Drene tentativas ativas antes. O values substitui a lista de integrações e mantém o alias direto original, não aliases adicionados depois.

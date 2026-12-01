@@ -3,7 +3,7 @@ title: Workflow de aplicação direta
 weight: 10
 ---
 
-Altere um input da stack de [Primeiros passos]({{< relref "/docs/getting-started" >}}) e observe o mesmo workflow aplicar a nova intenção. O alias `direct` usa apply automático no laboratório.
+Altere um input da stack de [Instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) e observe o mesmo workflow aplicar a nova intenção. O alias `direct` usa apply automático no laboratório.
 
 ![Workflow direto da validação até a verificação]({{< site-asset "diagrams/workflow-direct.pt-br.svg" >}})
 

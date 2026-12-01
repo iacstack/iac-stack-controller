@@ -4,7 +4,7 @@ description: Copie um workflow funcional, registre outro alias e reconcilie uma 
 weight: 65
 ---
 
-Conclua [Primeiros passos]({{< relref "/docs/getting-started" >}}) e mantenha o cluster Kind. Execute os comandos no diretório do quickstart com `workflow-release.yaml`, `controller-config.yaml` e `stack.yaml`. Mantenha `CHART`, `CHART_VERSION` e `APP_VERSION` definidos como no quickstart. O laboratório cria outra stack sem alterar o state da primeira.
+Conclua [Instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) no cluster isolado (ou comece pelo [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}})). Mantenha o cluster em execução. Execute os comandos no diretório do quickstart com `workflow-release.yaml`, `controller-config.yaml` e `stack.yaml`. Mantenha `CHART`, `CHART_VERSION` e `APP_VERSION` definidos como no quickstart. O laboratório cria outra stack sem alterar o state da primeira.
 
 ## 1. Crie um WorkflowTemplate
 
@@ -108,4 +108,4 @@ O template direto completo contém validação de fonte, resolução de revisão
 
 Para adicionar aprovação, use um step suspend e a configuração com autorização descrita na [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) e no [tutorial de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}). Não habilite autorização simplesmente em um template que não publica pedido nem faz claim.
 
-Próximos passos: [construa um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e [traga sua pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}). Ao terminar, exclua o cluster descartável conforme o quickstart.
+Próximos passos: [construa um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e [traga sua pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}). Exclua o cluster somente se o criou para o quickstart Kind; caso contrário siga o guia de lifecycle Helm.

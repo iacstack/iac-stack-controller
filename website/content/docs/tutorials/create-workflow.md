@@ -4,7 +4,7 @@ description: Copy a working workflow, register a second alias and reconcile a se
 weight: 65
 ---
 
-Finish [Get started]({{< relref "/docs/getting-started" >}}) and keep the Kind cluster. Run the commands in the quickstart directory containing `workflow-release.yaml`, `controller-config.yaml` and `stack.yaml`. Keep `CHART`, `CHART_VERSION` and `APP_VERSION` set as in the quickstart. This lab creates a second stack without changing the first stack's state.
+Finish [Install on Kubernetes]({{< relref "/docs/getting-started/helm" >}}) in your isolated cluster (or start with [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}})). Keep the cluster running. Run the commands in the quickstart directory containing `workflow-release.yaml`, `controller-config.yaml` and `stack.yaml`. Keep `CHART`, `CHART_VERSION` and `APP_VERSION` set as in the quickstart. This lab creates a second stack without changing the first stack's state.
 
 ## 1. Create a WorkflowTemplate
 
@@ -108,4 +108,4 @@ The full direct template contains source validation, revision resolution, backen
 
 To add approval, use a suspend step and the authorization-enabled configuration described in [the execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) and the [manual approval tutorial]({{< relref "/docs/tutorials/manual-approval" >}}). Do not simply enable authorization on a template that does not publish a request and claim a grant.
 
-Next: [build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}), then [bring your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}). When finished, delete the disposable cluster as described in the quickstart.
+Next: [build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}), then [bring your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}). Delete the cluster only if you created it for the Kind quickstart; otherwise follow the scoped Helm lifecycle guide.

@@ -1,16 +1,16 @@
 ---
-title: Install with Helm
+title: Install on Kubernetes
 description: Install the controller from an OCI chart and configure a workflow on an existing Argo cluster.
-weight: 10
+weight: 20
 ---
 
-Argo Workflows must already be installed. The IaC Stack Controller chart installs the controller, its configuration, the IaCStack CRD, and namespace-scoped permissions. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
+This is the common Helm-based installation for Kind and any compatible existing Kubernetes cluster. Argo Workflows is required; install it in step 1 if it is missing. The IaC Stack Controller chart installs the controller, its configuration, the IaCStack CRD, and namespace-scoped permissions. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
 
-The commands below use the alpha release `v0.1.0-alpha.1` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. For a complete disposable-cluster walkthrough, follow [Get started]({{< relref "/docs/getting-started" >}}). For local builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
+The commands below use the alpha release `v0.1.0-alpha.1` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. For a complete disposable-cluster walkthrough, follow [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}). For local builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 ## Kubernetes cluster requirements
 
-This is the distribution-independent installation path for an existing Kubernetes cluster, including managed or self-managed environments. No Kind commands or AWS credentials are required to install the controller. Use an authorized sandbox context, compatible Kubernetes/Argo versions, Linux/amd64 schedulable nodes, registry access and permissions to install CRDs, RBAC and workloads. The example also needs access to its source repository and IaC provider registry.
+The installation is distribution-independent and works conceptually in managed or self-managed Kubernetes environments. No Kind commands or AWS credentials are required to install the controller. Use an authorized sandbox context, compatible Kubernetes/Argo versions, Linux/amd64 schedulable nodes, registry access and permissions to install CRDs, RBAC and workloads. The example also needs access to its source repository and IaC provider registry.
 
 Use isolated namespaces and a separate release if another controller or stack already owns these resources. For multi-step PVC examples, provision an appropriate StorageClass. For actual cloud resources, configure identity, backend and network access in the workflow, not in the controller. See [EKS integration example]({{< relref "/docs/getting-started/eks" >}}).
 
@@ -48,6 +48,7 @@ cd quickstart
 helm upgrade --install iacstack-controller "$CHART" --version "$CHART_VERSION" \
   --namespace platform-system --create-namespace --values controller-config.yaml \
   --wait --timeout 4m
+kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
 ```
 
 For your own workflow, declare each alias in `workflows`, with its Argo namespace, template, ServiceAccount and [contract outputs]({{< relref "/docs/reference/execution-contract" >}}). Create the target namespaces first. The chart grants the controller access to the stack namespace and each configured workflow namespace. In a multi-workflow installation, `defaultWorkflow` selects the alias for stacks that omit `spec.workflowRef.name`.
@@ -55,8 +56,10 @@ For your own workflow, declare each alias in `workflows`, with its Argo namespac
 ## 3. Run the direct workflow
 
 ```bash
-sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" workflow.yaml |
-  kubectl apply -f -
+sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" workflow.yaml > workflow-release.yaml
+# For Terraform instead, before applying:
+# sed -i.bak "s|iacstack-runner-opentofu:$APP_VERSION|iacstack-runner-terraform:$APP_VERSION|;s|value: tofu|value: terraform|" workflow-release.yaml
+kubectl apply -f workflow-release.yaml
 kubectl apply -f stack.yaml
 kubectl -n platform-system get iacstack hello-stack -w
 ```
@@ -69,6 +72,6 @@ kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.mes
 
 The output should be `Hello from IaCStack`. For Terraform, set the workflow image to `ghcr.io/iacstack/iacstack-runner-terraform:$APP_VERSION` and `IAC_ENGINE` to `terraform` in the workflow file before applying it.
 
-The example automatically applies changes in its lab namespace. Delete the disposable Kind cluster once finished, or follow the [upgrade and uninstall guide]({{< relref "/docs/operations/helm-lifecycle" >}}) for a shared cluster.
+The example automatically applies changes in its lab namespace. If you created a Kind cluster, return to [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}) for cleanup. In an existing cluster, follow the [upgrade and uninstall guide]({{< relref "/docs/operations/helm-lifecycle" >}}) and remove only resources you own.
 
 Continue with the [consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) using the same authorized sandbox context; do not delete an existing Kubernetes cluster to clean up a lab.

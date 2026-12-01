@@ -24,3 +24,5 @@ Um alias de confiança pode usar `contract.authorization: false`. Nesse modo, o 
 A CLI de execução implementa o protocolo do lado do workflow. Um runner próprio pode incluir o binário versionado `iacstack` para ler a intenção, reportar fonte e progresso, solicitar e confirmar autorização e publicar o resultado. O workflow também pode implementar diretamente o transporte. Mantenha planos completos, state e segredos fora do status e dos parâmetros do workflow.
 
 [Traga seu workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Design da CLI e do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/execution-cli.md)
+
+Para a sintaxe completa dos comandos, mapeamento de outputs, semântica dos resultados e códigos de falha do claim, use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}). Consulte a [especificação completa do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) para regras de identidade, envelopes e lifecycle.

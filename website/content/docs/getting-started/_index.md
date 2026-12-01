@@ -101,6 +101,8 @@ If the stack stays pending, run `kubectl -n platform-system describe iacstack he
 
 Continue to the [direct apply tutorial]({{< relref "/docs/tutorials/direct-apply" >}}) to update the message and observe another reconciliation.
 
+Before cleaning up, try [creating your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}) in this cluster. It uses the files and release variables you already prepared.
+
 ## 6. Clean up
 
 When finished, remove the disposable cluster. This removes the ConfigMap and state that were created inside it.

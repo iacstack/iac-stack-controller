@@ -49,3 +49,5 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 Use [Primeiros passos]({{< relref "/docs/getting-started" >}}) para rodar o fluxo direto. Os [tutoriais de workflows]({{< relref "/docs/tutorials" >}}) cobrem aprovação, OPA, Checkov e Infracost. O [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) define os sinais para uma integração própria.
 
 [WorkflowTemplates no Argo](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/)
+
+Próximos passos: [crie e registre seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}), [construa uma imagem de runner]({{< relref "/docs/tutorials/custom-runner" >}}) ou [aprenda os comandos da CLI]({{< relref "/docs/reference/execution-cli" >}}).

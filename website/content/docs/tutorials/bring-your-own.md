@@ -14,3 +14,36 @@ You can reuse the modules, backend, runner and governance from an existing pipel
 ![Existing pipeline before and after adoption]({{< site-asset "diagrams/seamless-adoption.svg" >}})
 
 [Execution contract and CLI]({{< relref "/docs/reference/execution-contract" >}}) · [Operations]({{< relref "/docs/operations" >}})
+
+## Translate the pipeline, not its state
+
+| Existing CI/CD concept | Argo / IaC Stack equivalent |
+| --- | --- |
+| Trigger, manual dispatch, pipeline inputs | IaCStack declaration, reconciliation and `intent` |
+| Jobs and dependencies | WorkflowTemplate steps or DAG |
+| Runner image and tools | Per-template `script.image` or `container.image` |
+| Environment credentials | Workflow ServiceAccount, workload identity and secret references |
+| Job outputs / uploaded plan | Argo parameters for small signals; protected artifacts for the saved plan |
+| Manual approval or policy | Argo suspend and policy steps; controller authorization is separate |
+| Pipeline result | CLI publishes a functional `execution-result` |
+
+For example, migrate a GitHub Actions plan/apply job by extracting its shell logic to scripts in your runner or repository. Replace checkout/ref inputs with the validated intent and immutable revision. Preserve the backend configuration, provider lock file and tool versions. Use Argo artifacts or an appropriately scoped PVC to transport a saved plan and the required execution context between Pods. A fresh Pod does not inherit another Pod's files or environment.
+
+## Wire the contract
+
+- Read `INTENT` and `WORKFLOW`; validate the requested source, operation, target and existing binding.
+- Resolve the immutable revision and backend/target binding, then publish `resolved-source`.
+- Run plan with detailed exit codes (0 = no change, 2 = change, 1 = error). A no-change apply reports `NoChanges` without mutating. Destroy must be verified and report `Verified`, even if the target is already absent.
+- For an authorization-enabled integration, run policy/approval, publish the request from a completed step, verify the reviewed plan and binding in the mutation step, then claim before applying.
+- Apply the saved plan and verify the outcome before reporting `Verified`. A functional rejection reports `Blocked`; a deliberate cancellation without mutation reports `Cancelled`. Operational errors fail the Argo step. Do not turn a failed apply into a successful result.
+- Map the output files to global Argo parameters and register the same names in Helm values.
+
+See [the CLI reference]({{< relref "/docs/reference/execution-cli" >}}) for concrete commands and [the workflow lab]({{< relref "/docs/tutorials/create-workflow" >}}) for a complete registration example. For a split-stage implementation with artifacts, policy and approval, inspect the [governed test fixture](https://github.com/iacstack/iac-stack-controller/tree/main/tests/e2e/fixtures/governed) and the [OPA governance tutorial]({{< relref "/docs/tutorials/opa-governance" >}}). Test fixtures include development-only images and storage configuration; they are not production-ready drop-in manifests.
+
+## Cut over safely
+
+1. Test the adapted workflow with an isolated backend and least-privilege identity. Exercise no-change, change, rejection, failure, and destroy against disposable resources.
+2. Inventory the real state and backend key, credentials, Terraform/OpenTofu and provider versions. Back up state and record resource identities.
+3. Stop all old pipeline writers for that state and retain backend locking. Confirm that no other IaCStack manages the same state.
+4. Perform a controlled plan-only review or an approval-gated plan with no mutation permitted. Verify the binding, revision and expected diff. A nonempty plan needs investigation, not automatic application.
+5. Enable reconciliation only after the handoff is accepted; monitor status and logs. To roll back, stop new attempts and drain active executions before restoring the old writer. Do not run both systems concurrently against the same state.

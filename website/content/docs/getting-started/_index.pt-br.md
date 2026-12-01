@@ -101,6 +101,8 @@ Se a stack ficar pendente, rode `kubectl -n platform-system describe iacstack he
 
 Siga para o [tutorial de aplicação direta]({{< relref "/docs/tutorials/direct-apply" >}}) para mudar a mensagem e observar outra reconciliação.
 
+Antes de limpar o laboratório, experimente [criar seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}) neste cluster. O tutorial usa os arquivos e as variáveis de release que você já preparou.
+
 ## 6. Limpe o laboratório
 
 Quando terminar, exclua o cluster descartável. Isso remove o ConfigMap e o state criados no cluster.

@@ -24,3 +24,5 @@ A trusted alias may use `contract.authorization: false`. It omits the authorizat
 The execution CLI packages the protocol on the workflow side. A custom runner can include the versioned `iacstack` binary and invoke it to read intent, report source and progress, request and claim authorization, and return a result. A workflow may implement the same transport directly. Do not put full plans, state, or secrets in status or workflow parameters.
 
 [Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [CLI command and transport design](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/execution-cli.md)
+
+For the full command syntax, output mapping, result semantics and claim failure codes, use the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}). See the [complete transport specification](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) for identity, envelope and lifecycle rules.

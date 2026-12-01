@@ -84,8 +84,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate version
         run: |
-          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
-            printf 'Expected a version such as v0.1.0-alpha.1 or v0.1.0.\n' >&2
+          number='(0|[1-9][0-9]*)'
+          release_tag="^v${number}\.${number}\.${number}(-(alpha|beta|rc)\.${number})?$"
+          if [[ ! "$VERSION" =~ $release_tag ]]; then
+            printf 'Use vMAJOR.MINOR.PATCH with an optional alpha.N, beta.N, or rc.N suffix. Example: v0.1.0-alpha.1.\n' >&2
             exit 1
           fi
       - name: Sign in to GHCR

@@ -10,7 +10,7 @@ on:
       version:
         description: Published public release tag
         required: true
-        default: v0.1.0-alpha.1
+        default: v0.1.0-alpha.2
         type: string
       run_infracost:
         description: Run authenticated Infracost plan-only exercise

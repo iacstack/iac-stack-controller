@@ -4,9 +4,37 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
-### Community and distribution
-- Add the project's Apache-2.0 license, third-party engine license notices, contributor and security policies, governance, issue and PR templates.
-- Define the release process, document comparison and improve published runner attribution.
+## v0.1.0-alpha.2 — first community prerelease candidate
+
+IaC Stack Controller brings existing Terraform and OpenTofu automation into a Kubernetes API-first declarative lifecycle without prescribing a single enterprise pipeline. This is an experimental prerelease, not a production-readiness or compatibility guarantee.
+
+### Added
+- Apache-2.0 licensing for project-authored code, contribution and security policies, governance, maintainers, changelog and issue/PR templates.
+- Third-party engine license texts and image/chart license notices for new distributions. Terraform 1.17.2 remains BUSL-1.1; OpenTofu 1.13.11 remains MPL-2.0.
+- Path-aware PR checks, scheduled/manual full regression and explicit release gates.
+- Draft GitHub Release workflow linking OCI digests, chart version and publication source commit.
+- Bilingual getting-started navigation (Kind, existing Kubernetes, EKS), workflow integration guides and comparisons with Tofu Controller and Burrito.
+
+### Product capabilities
+- Kubernetes `iacstack.io/v1alpha1` API, Go operator, stack dependencies, retries, drift scheduling, suspend, retain and destroy lifecycle.
+- Argo Workflows integration with configurable workflow aliases and execution contract/CLI, including optional authorization.
+- Versioned Terraform/OpenTofu runners and OCI Helm chart. Existing IaC code and state can be adopted with a validated single-writer handoff.
+
+### Changed
+- Align chart, runner references, examples and manual acceptance defaults to this candidate.
+- Consumer acceptance polling tolerates a workflow not yet created while waiting for the approval node.
+
+### Validation and known limitations
+- The preceding full regression passed 12/12 jobs for both engines ([regression evidence](https://github.com/iacstack/iac-stack-controller/actions/runs/46649309556)); the CI refactor passed 18/18 jobs ([CI evidence](https://github.com/iacstack/iac-stack-controller/actions/runs/46654202433)). These are historical results, not evidence for this candidate.
+- Candidate-specific full regression, release security/build checks, anonymous OCI access and published consumer acceptance must be recorded before publishing the GitHub Release.
+- Linux/amd64 only; API and execution contract are alpha. Argo Workflows is the only supported execution adapter.
+- EKS integration is a reference guide, not a certified or fully tested environment. Checkov and Infracost examples are plan-only exercises and reusable analysis steps; Infracost requires authentication.
+- Six narrowly scoped HIGH exceptions in OpenTofu 1.13.11 remain subject to the existing release policy. No vulnerability-free claim.
+- Review third-party distribution/attribution and rights before announcement. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
+### Upgrade
+- No intentional change to the IaCStack schema or controller reconciliation logic compared with alpha.1. Follow the [Helm lifecycle guide](https://iacstack.github.io/iac-stack-controller/docs/operations/helm-lifecycle/); drain active attempts, preserve state and use matching chart and runner versions.
+- Do not overwrite alpha.1. Use a fresh sandbox before upgrading an existing installation.
 
 ## v0.1.0-alpha.1 — 2026-12-01
 

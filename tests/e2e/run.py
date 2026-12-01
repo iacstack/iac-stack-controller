@@ -193,8 +193,8 @@ class Lab:
         self.diagnostics.mkdir(parents=True, mode=0o700)
         command("docker", "build", "-t", self.controller_image, ROOT, capture=False)
         self.images_built = True
-        command("docker", "buildx", "build", "--load", "--build-context", f"iacstack-source={ROOT}",
-                "-f", FIXTURES / "runner.Dockerfile", "-t", self.runner_image, FIXTURES, capture=False)
+        command("docker", "buildx", "build", "--load", "--target", "e2e-runner",
+                "-t", self.runner_image, ROOT, capture=False)
 
         command("docker", "build", "-f", HERE / "artifacts.Dockerfile", "-t", self.artifacts_image, HERE, capture=False)
         self.created = True

@@ -37,17 +37,15 @@ Se o seu cluster de desenvolvimento já tem Argo no namespace `argo-workflows`, 
 ## 2. Construa e carregue as duas imagens
 
 ```bash
-git clone --branch import-standalone-controller https://github.com/iacstack/iac-stack-controller.git
+git clone https://github.com/iacstack/iac-stack-controller.git
 cd iac-stack-controller
 docker build -t iacstack-controller:local .
-docker buildx build --load --build-context iacstack-source=. \
-  -f tests/e2e/fixtures/runner.Dockerfile \
-  -t iacstack-runner:local tests/e2e/fixtures
+docker buildx build --load --target runner -t iacstack-runner:local .
 kind load docker-image --name iacstack-quickstart \
   iacstack-controller:local iacstack-runner:local
 ```
 
-A imagem do controller observa recursos `IaCStack`. A do runner é usada pelo workflow do Argo e contém o OpenTofu, Git e a CLI `iacstack`.
+A imagem do controller observa recursos `IaCStack`. A do runner é usada pelo workflow do Argo e contém o OpenTofu, Terraform, Git, jq e a CLI `iacstack`.
 
 ## 3. Instale o controller e configure o alias
 

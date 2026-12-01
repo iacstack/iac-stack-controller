@@ -1,0 +1,141 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: e2e-artifact-keys
+  namespace: argo-workflows
+stringData:
+  access: iacstack-local
+  secret: iacstack-local-artifacts
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: iacstack-artifact-repository
+  namespace: argo-workflows
+data:
+  s3: |
+    s3:
+      bucket: iacstack-artifacts
+      endpoint: artifact-store.argo-workflows.svc.cluster.local:9000
+      insecure: true
+      accessKeySecret:
+        name: e2e-artifact-keys
+        key: access
+      secretKeySecret:
+        name: e2e-artifact-keys
+        key: secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: artifact-store
+  namespace: argo-workflows
+spec:
+  selector: {app: artifact-store}
+  ports: [{port: 9000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: artifact-store
+  namespace: argo-workflows
+spec:
+  selector:
+    matchLabels: {app: artifact-store}
+  template:
+    metadata:
+      labels: {app: artifact-store}
+    spec:
+      containers:
+        - name: artifact-store
+          image: iacstack-artifacts:local
+          imagePullPolicy: IfNotPresent
+          args: ["-H", "0.0.0.0", "-p", "9000"]
+          env:
+            - {name: S3_IGNORE_SUBDOMAIN_BUCKETNAME, value: "true"}
+          readinessProbe:
+            tcpSocket: {port: 9000}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fixture-git
+  namespace: argo-workflows
+spec:
+  selector: {app: fixture-git}
+  ports: [{port: 9418}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fixture-git
+  namespace: argo-workflows
+spec:
+  selector:
+    matchLabels: {app: fixture-git}
+  template:
+    metadata:
+      labels: {app: fixture-git}
+    spec:
+      containers:
+        - name: git
+          image: iacstack-runner:local
+          imagePullPolicy: IfNotPresent
+          command: [bash, -euc]
+          args:
+            - |
+              mkdir -p /tmp/repos/fixture/simulator
+              cd /tmp/repos/fixture
+              cp /fixture/main.tf simulator/main.tf
+              git init -q
+              git config user.name 'IaCStack E2E'
+              git config user.email 'e2e@example.invalid'
+              git config uploadpack.allowReachableSHA1InWant true
+              git add simulator
+              export GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z
+              git commit -qm fixture
+              exec git daemon --export-all --base-path=/tmp/repos /tmp/repos
+          env:
+            - {name: AWS_ACCESS_KEY_ID, value: iacstack-local}
+            - {name: AWS_SECRET_ACCESS_KEY, value: iacstack-local-artifacts}
+            - {name: AWS_DEFAULT_REGION, value: us-east-1}
+          readinessProbe:
+            tcpSocket: {port: 9418}
+          volumeMounts: [{name: fixture, mountPath: /fixture, readOnly: true}]
+      volumes: [{name: fixture, configMap: {name: e2e-fixture}}]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: e2e-executor
+  namespace: e2e-target
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create, get, list, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: e2e-executor
+  namespace: e2e-state
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create, get, list, update, patch, delete]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [create, get, list, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: e2e-executor
+  namespace: platform-system
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks]
+    verbs: [get]
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks/status]
+    verbs: [patch]

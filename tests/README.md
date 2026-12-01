@@ -1,0 +1,11 @@
+# Testing
+
+Run from the repository root.
+
+| Layer | Command |
+| --- | --- |
+| Go unit tests | `go test -race ./...` |
+| Go vet | `go vet ./...` |
+| API server integration | Run the `envtest` job in CI, or set `KUBEBUILDER_ASSETS` locally and run `go test -race -count=1 ./internal/controller -run TestEnvtest`. |
+| Contract and manifests | With PyYAML and jsonschema installed, run `python3 -m unittest discover -s tests/contract`. |
+| Kubernetes end to end | Follow the [Kind suite guide](e2e/README.md) for Terraform and OpenTofu. |

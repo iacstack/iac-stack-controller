@@ -1,0 +1,175 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"strings"
+	"time"
+
+	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	"github.com/iacstack/iac-stack-controller/internal/execution"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/rest"
+)
+
+var errClaimRejected = errors.New("claim rejeitado pela intenção vigente")
+var errClaimDeadline = errors.New("prazo para obter o claim expirou")
+var errClaimUnknown = errors.New("não foi possível confirmar o claim na API Kubernetes")
+
+type stackStatusClient interface {
+	Get(context.Context, string) (*unstructured.Unstructured, error)
+	PatchClaim(context.Context, string, []byte) (*unstructured.Unstructured, error)
+}
+
+type restStacks struct {
+	client    rest.Interface
+	namespace string
+}
+
+func inClusterStacks(namespace string) (stackStatusClient, error) {
+	config, err := rest.InClusterConfig()
+	if err != nil {
+		return nil, errClaimUnknown
+	}
+	client, err := rest.UnversionedRESTClientFor(dynamic.ConfigFor(config))
+	if err != nil {
+		return nil, errClaimUnknown
+	}
+	return restStacks{client: client, namespace: namespace}, nil
+}
+
+func (s restStacks) stackPath(name string) []string {
+	return []string{"apis", api.GroupVersion.Group, api.GroupVersion.Version, "namespaces", s.namespace, "iacstacks", name}
+}
+
+func (s restStacks) Get(ctx context.Context, name string) (*unstructured.Unstructured, error) {
+	var stack unstructured.Unstructured
+	err := s.client.Get().AbsPath(s.stackPath(name)...).Do(ctx).Into(&stack)
+	return &stack, err
+}
+
+func (s restStacks) PatchClaim(ctx context.Context, name string, patch []byte) (*unstructured.Unstructured, error) {
+	var stack unstructured.Unstructured
+	path := append(s.stackPath(name), "status")
+	// Não delegar retries de PATCH ao transporte, inclusive em Retry-After.
+	err := s.client.Patch(types.JSONPatchType).AbsPath(path...).MaxRetries(0).Body(patch).Do(ctx).Into(&stack)
+	return &stack, err
+}
+
+func claim(ctx context.Context, client stackStatusClient, req execution.Request, token string, poll time.Duration) error {
+	intent, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&req.Intent)
+	if err != nil {
+		return errClaimUnknown
+	}
+	expected := map[string]any{
+		"workflow": req.Workflow, "intentHash": req.IntentHash, "authorization": token,
+	}
+	for {
+		if ctx.Err() != nil {
+			return errClaimDeadline
+		}
+		stack, err := client.Get(ctx, req.Intent.Stack)
+		switch {
+		case ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded):
+			return errClaimDeadline
+		case apierrors.IsNotFound(err):
+			return errClaimRejected
+		case err != nil:
+			return errClaimUnknown
+		}
+		ready, err := claimable(stack, req, intent, token)
+		if err != nil {
+			return err
+		}
+		if ready {
+			patch, err := json.Marshal([]map[string]any{
+				{"op": "test", "path": "/metadata/resourceVersion", "value": stack.GetResourceVersion()},
+				{"op": "add", "path": "/status/claim", "value": expected},
+			})
+			if err != nil {
+				return errClaimUnknown
+			}
+			updated, err := client.PatchClaim(ctx, req.Intent.Stack, patch)
+			if err == nil {
+				if updated == nil {
+					return errClaimUnknown
+				}
+				actual, _, invalid := unstructured.NestedMap(updated.Object, "status", "claim")
+				if invalid != nil || !reflect.DeepEqual(actual, expected) ||
+					updated.GetUID() != stack.GetUID() || updated.GetNamespace() != stack.GetNamespace() ||
+					updated.GetName() != stack.GetName() {
+					return errClaimUnknown
+				}
+				return nil
+			}
+			// Um PATCH ambíguo pode ter sido aplicado. Uma leitura posterior
+			// não prova que esta chamada venceu a corrida pelo claim.
+			if !staleVersion(err) {
+				return errClaimUnknown
+			}
+		}
+
+		timer := time.NewTimer(poll)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return errClaimDeadline
+		case <-timer.C:
+		}
+	}
+}
+
+func staleVersion(err error) bool {
+	if apierrors.IsConflict(err) {
+		return true
+	}
+	// A API também pode responder 422 quando o teste de JSON Patch falha.
+	message := err.Error()
+	return apierrors.IsInvalid(err) &&
+		strings.Contains(message, "/metadata/resourceVersion") && strings.Contains(message, "test failed")
+}
+
+func claimable(stack *unstructured.Unstructured, req execution.Request, intent map[string]any, token string) (bool, error) {
+	if stack == nil {
+		return false, errClaimUnknown
+	}
+	desired := req.Intent
+	suspended, _, suspendErr := unstructured.NestedBool(stack.Object, "spec", "suspend")
+	run, _, runErr := unstructured.NestedMap(stack.Object, "status", "execution")
+	existing, _, claimErr := unstructured.NestedFieldNoCopy(stack.Object, "status", "claim")
+	if suspendErr != nil || runErr != nil || claimErr != nil {
+		return false, errClaimUnknown
+	}
+	if stack.GetName() != desired.Stack || stack.GetNamespace() != desired.Namespace ||
+		string(stack.GetUID()) != desired.UID || stack.GetGeneration() != desired.Generation ||
+		stack.GetAnnotations()[api.RevisionAnnotation] != desired.RevisionAnnotation ||
+		(!stack.GetDeletionTimestamp().IsZero()) != desired.Deleting ||
+		suspended || existing != nil || run["cancelling"] == true ||
+		run["workflow"] != req.Workflow || run["intentHash"] != req.IntentHash ||
+		!reflect.DeepEqual(run["intent"], intent) {
+		return false, errClaimRejected
+	}
+	if desired.Deleting {
+		snapshot, _, err := unstructured.NestedMap(stack.Object, "status", "deletionIntent")
+		if err != nil || !reflect.DeepEqual(snapshot, intent) {
+			return false, errClaimRejected
+		}
+	}
+	switch run["phase"] {
+	case string(execution.Pending), string(execution.Running), string(execution.Waiting):
+		if run["authorization"] == nil || run["authorization"] == "" {
+			return false, nil
+		}
+	case string(execution.AuthorizationRequested):
+		if run["authorization"] == token && stack.GetResourceVersion() != "" {
+			return true, nil
+		}
+	}
+	return false, errClaimRejected
+}

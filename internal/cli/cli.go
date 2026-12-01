@@ -1,0 +1,249 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/iacstack/iac-stack-controller/internal/execution"
+)
+
+const (
+	exitInvalid     = 2
+	exitRejected    = 3
+	exitDeadline    = 4
+	exitOperational = 5
+)
+
+const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
+  intent read
+  intent get CAMPO
+  resolve --reference REV --binding VÍNCULO
+  progress --phase Running|Waiting [--drift-detected] [diagnóstico]
+  authorization request --token TOKEN
+  authorization claim --token TOKEN [--timeout 30s]
+  result --outcome Verified|NoChanges|Blocked|Cancelled [diagnóstico]
+  diagnóstico: --reason CÓDIGO --message TEXTO --detail CHAVE=VALOR (repetível)
+`
+
+type details map[string]string
+
+func (d details) String() string { return "" }
+
+func (d details) Set(value string) error {
+	key, val, ok := strings.Cut(value, "=")
+	if _, duplicate := d[key]; !ok || key == "" || duplicate {
+		return errors.New("detalhe inválido ou duplicado")
+	}
+	d[key] = val
+	return nil
+}
+
+func Run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	fail := func(code int, message string) int {
+		fmt.Fprintln(stderr, "iacstack:", message)
+		return code
+	}
+	global := flag.NewFlagSet("iacstack", flag.ContinueOnError)
+	global.SetOutput(io.Discard)
+	intentFile := global.String("intent-file", "", "")
+	outputDir := global.String("output-dir", "/tmp", "")
+	if err := global.Parse(args); errors.Is(err, flag.ErrHelp) {
+		fmt.Fprint(stdout, usage)
+		return 0
+	} else if err != nil || global.NArg() == 0 {
+		return fail(exitInvalid, "argumentos inválidos. Use --help")
+	}
+	args = global.Args()
+	command := args[0]
+	args = args[1:]
+	if command == "intent" || command == "authorization" {
+		if len(args) == 0 {
+			return fail(exitInvalid, "subcomando obrigatório. Use --help")
+		}
+		command += " " + args[0]
+		args = args[1:]
+	}
+
+	flags := flag.NewFlagSet(command, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	var reference, binding, phase, outcome, token, reason, message string
+	var drift bool
+	var timeout time.Duration
+	diagnosticDetails := details{}
+	switch command {
+	case "intent read", "intent get":
+	case "resolve":
+		flags.StringVar(&reference, "reference", "", "")
+		flags.StringVar(&binding, "binding", "", "")
+	case "progress":
+		flags.StringVar(&phase, "phase", "", "")
+		flags.BoolVar(&drift, "drift-detected", false, "")
+	case "authorization request", "authorization claim":
+		flags.StringVar(&token, "token", "", "")
+		if command == "authorization claim" {
+			flags.DurationVar(&timeout, "timeout", 30*time.Second, "")
+		}
+	case "result":
+		flags.StringVar(&outcome, "outcome", "", "")
+	default:
+		return fail(exitInvalid, "comando inválido. Use --help")
+	}
+	if command == "progress" || command == "result" {
+		flags.StringVar(&reason, "reason", "", "")
+		flags.StringVar(&message, "message", "", "")
+		flags.Var(diagnosticDetails, "detail", "")
+	}
+	if err := flags.Parse(args); errors.Is(err, flag.ErrHelp) {
+		fmt.Fprint(stdout, usage)
+		return 0
+	} else if err != nil ||
+		(command == "intent get" && flags.NArg() != 1) ||
+		(command != "intent get" && flags.NArg() != 0) {
+		return fail(exitInvalid, "argumentos inválidos. Use --help")
+	}
+
+	raw, err := readIntent(*intentFile, getenv)
+	if err != nil {
+		return fail(exitInvalid, err.Error())
+	}
+	req, err := execution.DecodeRequest(raw, getenv("WORKFLOW"))
+	if err != nil {
+		return fail(exitInvalid, err.Error())
+	}
+	diagnostics := execution.Diagnostics{Reason: reason, Message: message, Details: diagnosticDetails}
+	if !execution.ValidDiagnostics(diagnostics) {
+		return fail(exitInvalid, "diagnóstico fora do contrato")
+	}
+
+	var output string
+	var envelope any
+	switch command {
+	case "intent read":
+		if err := json.NewEncoder(stdout).Encode(req); err != nil {
+			return fail(exitOperational, "falha ao escrever a intenção")
+		}
+		return 0
+	case "intent get":
+		value, err := intentField(req.Intent, flags.Arg(0))
+		if err != nil {
+			return fail(exitInvalid, err.Error())
+		}
+		if _, err := fmt.Fprintln(stdout, value); err != nil {
+			return fail(exitOperational, "falha ao escrever o campo")
+		}
+		return 0
+	case "resolve":
+		resolution := execution.Resolution{Reference: reference, Binding: binding}
+		if !req.AcceptsResolution(resolution) {
+			return fail(exitInvalid, "referência ou vínculo inválido")
+		}
+		output, envelope = "resolved-source", execution.ResolvedSource{Identity: req.Identity, Resolution: resolution}
+	case "progress":
+		progress := execution.Progress{Identity: req.Identity, Phase: execution.Phase(phase), DriftDetected: drift, Diagnostics: diagnostics}
+		if progress.Phase != execution.Running && progress.Phase != execution.Waiting {
+			return fail(exitInvalid, "fase de progresso inválida")
+		}
+		output, envelope = "execution-state", progress
+	case "authorization request":
+		if !execution.ValidOpaque(token) {
+			return fail(exitInvalid, "token de autorização inválido")
+		}
+		output, envelope = "authorization-request", execution.Authorization{Identity: req.Identity, Token: token}
+	case "authorization claim":
+		if !execution.ValidOpaque(token) || timeout <= 0 || timeout > 5*time.Minute {
+			return fail(exitInvalid, "token ou prazo de claim inválido")
+		}
+		client, err := inClusterStacks(req.Intent.Namespace)
+		if err != nil {
+			return fail(exitOperational, err.Error())
+		}
+		deadline, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		switch err := claim(deadline, client, req, token, time.Second); err {
+		case nil:
+			return 0
+		case errClaimRejected:
+			return fail(exitRejected, err.Error())
+		case errClaimDeadline:
+			return fail(exitDeadline, err.Error())
+		default:
+			return fail(exitOperational, errClaimUnknown.Error())
+		}
+	case "result":
+		result := execution.Result{Identity: req.Identity, Outcome: execution.Outcome(outcome), Diagnostics: diagnostics}
+		switch result.Outcome {
+		case execution.NoChanges:
+			if req.Intent.Operation != execution.Apply {
+				return fail(exitInvalid, "NoChanges exige operação apply")
+			}
+		case execution.Verified, execution.OutcomeBlocked, execution.OutcomeCancelled:
+		default:
+			return fail(exitInvalid, "resultado inválido")
+		}
+		output, envelope = "execution-result", result
+	}
+	encoded, err := json.Marshal(envelope)
+	if err != nil || len(encoded) > execution.MaxOutputBytes {
+		return fail(exitInvalid, "envelope inválido ou acima do limite de 4 KiB")
+	}
+	if err := writeOutput(*outputDir, output, encoded); err != nil {
+		return fail(exitOperational, "falha ao gravar o arquivo de saída")
+	}
+	return 0
+}
+
+func readIntent(path string, getenv func(string) string) ([]byte, error) {
+	if path == "" {
+		return []byte(getenv("INTENT")), nil
+	}
+	input, err := os.Open(path)
+	if err != nil {
+		return nil, errors.New("falha ao abrir arquivo de intenção")
+	}
+	defer input.Close()
+	data, err := io.ReadAll(io.LimitReader(input, execution.MaxRequestBytes+1))
+	if err != nil {
+		return nil, errors.New("falha ao ler arquivo de intenção")
+	}
+	return data, nil
+}
+
+func intentField(intent execution.Intent, path string) (string, error) {
+	raw, err := json.Marshal(intent)
+	if err != nil {
+		return "", errors.New("estrutura de intenção inválida")
+	}
+	for _, key := range strings.Split(path, ".") {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &fields); err != nil || fields[key] == nil {
+			return "", errors.New("campo ausente na intenção")
+		}
+		raw = fields[key]
+	}
+	var value string
+	if raw[0] == '"' && json.Unmarshal(raw, &value) == nil {
+		return value, nil
+	}
+	return string(raw), nil
+}
+
+func writeOutput(dir, name string, data []byte) error {
+	file, err := os.CreateTemp(dir, "."+name+"-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(file.Name())
+	_, writeErr := file.Write(data)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), filepath.Join(dir, name))
+}

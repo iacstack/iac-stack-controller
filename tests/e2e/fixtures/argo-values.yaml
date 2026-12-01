@@ -1,0 +1,15 @@
+crds:
+  install: true
+  full: true
+singleNamespace: true
+server:
+  enabled: true
+  secure: true
+  serviceType: ClusterIP
+  authModes:
+  - client
+workflow:
+  serviceAccount:
+    create: true
+  rbac:
+    create: true

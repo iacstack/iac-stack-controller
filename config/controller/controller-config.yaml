@@ -1,0 +1,23 @@
+# Configuração operacional e nomes de transporte sob controle do Platform Team.
+controller:
+  stackNamespace: platform-system
+  workers: 4
+  leaderElection: true
+# O nome da integração é a referência opcional em spec.workflowRef.name.
+defaultWorkflow: iacstack
+workflows:
+  - name: iacstack
+    namespace: argo-workflows
+    templateRef:
+      name: iacstack
+    serviceAccountName: iacstack-executor
+    contract:
+      authorization: true
+    parameters:
+      input:
+        intent: intent
+      output:
+        state: execution-state
+        authorization: authorization-request
+        result: execution-result
+        resolvedSource: resolved-source

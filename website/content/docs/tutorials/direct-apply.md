@@ -27,4 +27,4 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
 ```
 
-The ConfigMap should show `IaCStack reconciled`. To try a gate, continue with the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}), which uses the Kind test suite setup.
+The ConfigMap should show `IaCStack reconciled`. To try a gate, continue with the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}), or the [release-based consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}), which reuse this same cluster without local builds.

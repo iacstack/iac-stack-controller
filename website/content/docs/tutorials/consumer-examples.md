@@ -14,7 +14,7 @@ BASE=https://iacstack.github.io/iac-stack-controller/examples/consumer
 for file in workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml; do
   curl -fsSL "$BASE/$file" -o "consumer-$file"
 done
-kubectl config current-context
+test "$(kubectl config current-context)" = kind-iacstack-quickstart
 kubectl get storageclass
 kubectl apply -f consumer-workflow.yaml
 helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
@@ -61,11 +61,12 @@ Verify:
 
 ```bash
 kubectl -n platform-system get iacstack consumer-auto consumer-manual consumer-deny
-kubectl -n iacstack-quickstart get cm consumer-auto consumer-manual
+kubectl -n iacstack-quickstart get cm consumer-auto
+kubectl -n iacstack-quickstart get cm consumer-manual --ignore-not-found
 kubectl -n iacstack-quickstart get cm consumer-deny --ignore-not-found
 ```
 
-On rejection, the manual ConfigMap should also be absent; inspect the stack condition. Change the manual message input to trigger a new intent and test another decision. Normal apply denies delete actions; explicit destroy requires approval.
+On rejection of the first creation, the manual ConfigMap should be absent; on rejection of an update, its old value is preserved. Inspect the stack condition. Change the manual message input to trigger a new intent and test another decision. Normal apply denies delete actions; explicit destroy requires approval.
 
 For Terraform, update every OpenTofu runner image and both IAC_ENGINE values before installing on a fresh lab. Checkov and Infracost remain [security review]({{< relref "/docs/tutorials/checkov-security-review" >}}) and [cost review]({{< relref "/docs/tutorials/infracost-review" >}}) plan-only exercises and reusable templates, not preinstalled full apply workflows. The new manifests are educational; full execution from public registry is a release acceptance check, not yet verified. Delete the disposable cluster when done.
 

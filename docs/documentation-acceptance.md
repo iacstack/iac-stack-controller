@@ -15,3 +15,7 @@ Record release, site revision, engine, commands and actual results. A green Hugo
 | EN/PT rendering | Links, diagrams, desktop/mobile navigation | Pending |
 
 Development E2E complements but does not replace consumer tests against published artifacts.
+
+## Automated acceptance
+
+Run the **Documentation consumer acceptance** workflow after publishing public packages and the site. It uses the public Helm chart, published images and downloaded site manifests in a fresh Kind cluster for each engine. It verifies create/update, auto-apply, denial, rejection and approval. Checkov tests an unencrypted and encrypted plan; Infracost requires an explicitly enabled authenticated scan. Passing plan-only checks does not prove full Argo integration. Record the run URL, engine and version; do not mark pending cases as passed.

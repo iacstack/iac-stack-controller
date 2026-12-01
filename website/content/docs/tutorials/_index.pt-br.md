@@ -4,7 +4,7 @@ description: Explore cinco pipelines, da aplicação direta à revisão de polí
 weight: 40
 ---
 
-Os cinco workflows de exemplo usam o mesmo controller e a mesma API do Kubernetes. Selecione o alias configurado com `spec.workflowRef.name`.
+Comece pelo quickstart Helm. Apply direto, aprovação manual e OPA usam IaCStack e alias registrado. Checkov e Infracost são labs plan-only com steps de análise Argo reutilizáveis; nenhum exige conta AWS nem cria recursos cloud.
 
 - [Aplicação direta]({{< relref "/docs/tutorials/direct-apply" >}})
 - [Aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}})

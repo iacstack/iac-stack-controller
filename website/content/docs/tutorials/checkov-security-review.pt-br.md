@@ -29,7 +29,16 @@ jq '[.results.failed_checks[] | {check_id, check_name, resource}]' checkov-repor
 jq -e 'all(.results.failed_checks[]; .check_id != "CKV_AWS_3")' checkov-report.json
 ```
 
-O relatório deve incluir o achado `CKV_AWS_3` de criptografia. No modo informativo, publique o relatório e prossiga para revisão. No modo de bloqueio, o achado faz o último comando retornar um código diferente de zero. Compare com o plano corrigido usando `terraform plan -var=volume_encrypted=true`.
+O relatório deve incluir o achado `CKV_AWS_3` de criptografia. No modo informativo, publique o relatório e prossiga para revisão. No modo de bloqueio, o achado faz o último comando retornar um código diferente de zero. Gere e analise o plano corrigido, sem apply:
+
+```bash
+terraform plan -input=false -var=volume_encrypted=true -out=encrypted.tfplan
+terraform show -json encrypted.tfplan > encrypted.plan.json
+bash checkov-report.sh encrypted.plan.json encrypted-report.json
+jq -e 'all(.results.failed_checks[]; .check_id != "CKV_AWS_3")' encrypted-report.json
+```
+
+O último comando deve retornar zero para este gate específico de criptografia. Outros achados podem permanecer.
 
 ## 3. Conecte a análise ao workflow
 

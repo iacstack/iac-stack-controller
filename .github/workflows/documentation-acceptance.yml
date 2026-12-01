@@ -1,0 +1,93 @@
+name: Documentation consumer acceptance
+on:
+  pull_request:
+    paths:
+      - 'website/static/examples/**'
+      - 'tests/acceptance/**'
+      - '.github/workflows/documentation-acceptance.yml'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published public release tag
+        required: true
+        default: v0.1.0-alpha.1
+        type: string
+      run_infracost:
+        description: Run authenticated Infracost plan-only exercise
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  checkov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.2'
+          terraform_wrapper: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Checkov
+        run: pip install 'checkov==3.3.17'
+      - name: Validate scripts and run plan-only tutorial
+        env:
+          SITE: ${{ github.event_name == 'workflow_dispatch' && 'https://iacstack.github.io/iac-stack-controller/' || '' }}
+        run: |
+          bash -n tests/acceptance/consumer.sh tests/acceptance/reviews.sh
+          bash tests/acceptance/reviews.sh checkov
+  consumer:
+    if: github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [tofu, terraform]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install Kind
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+      - name: Public registry and consumer tutorial acceptance
+        env:
+          VERSION: ${{ inputs.version }}
+          ENGINE: ${{ matrix.engine }}
+          DIAGNOSTICS: ${{ runner.temp }}/consumer-diagnostics
+        run: bash tests/acceptance/consumer.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: consumer-${{ matrix.engine }}-diagnostics
+          path: ${{ runner.temp }}/consumer-diagnostics
+          if-no-files-found: warn
+          retention-days: 7
+  infracost:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_infracost
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.2'
+          terraform_wrapper: false
+      - name: Install pinned Infracost CLI
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/infracost/cli/v2.4.2/scripts/install.sh -o "$RUNNER_TEMP/install-infracost.sh"
+          INFRACOST_VERSION=v2.4.2 sh "$RUNNER_TEMP/install-infracost.sh"
+          infracost --version
+      - name: Run authenticated cost tutorial
+        env:
+          SITE: https://iacstack.github.io/iac-stack-controller/
+          INFRACOST_CLI_AUTHENTICATION_TOKEN: ${{ secrets.INFRACOST_CLI_AUTHENTICATION_TOKEN }}
+        run: bash tests/acceptance/reviews.sh infracost

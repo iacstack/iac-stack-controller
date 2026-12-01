@@ -29,7 +29,16 @@ jq '[.results.failed_checks[] | {check_id, check_name, resource}]' checkov-repor
 jq -e 'all(.results.failed_checks[]; .check_id != "CKV_AWS_3")' checkov-report.json
 ```
 
-The report should include the encryption finding `CKV_AWS_3`. In advisory mode, publish the report and continue to human review. In blocking mode, that check makes the last command return a nonzero status. Compare the fixed plan with `terraform plan -var=volume_encrypted=true`.
+The report should include the encryption finding `CKV_AWS_3`. In advisory mode, publish the report and continue to human review. In blocking mode, that check makes the last command return a nonzero status. Generate and scan the corrected plan, without applying it:
+
+```bash
+terraform plan -input=false -var=volume_encrypted=true -out=encrypted.tfplan
+terraform show -json encrypted.tfplan > encrypted.plan.json
+bash checkov-report.sh encrypted.plan.json encrypted-report.json
+jq -e 'all(.results.failed_checks[]; .check_id != "CKV_AWS_3")' encrypted-report.json
+```
+
+The final command must return zero for this specific encryption gate. Other findings may remain.
 
 ## 3. Add the review step to your workflow
 

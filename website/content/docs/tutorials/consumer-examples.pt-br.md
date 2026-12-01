@@ -14,7 +14,7 @@ BASE=https://iacstack.github.io/iac-stack-controller/examples/consumer
 for file in workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml; do
   curl -fsSL "$BASE/$file" -o "consumer-$file"
 done
-kubectl config current-context
+test "$(kubectl config current-context)" = kind-iacstack-quickstart
 kubectl get storageclass
 kubectl apply -f consumer-workflow.yaml
 helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
@@ -61,11 +61,12 @@ Verifique:
 
 ```bash
 kubectl -n platform-system get iacstack consumer-auto consumer-manual consumer-deny
-kubectl -n iacstack-quickstart get cm consumer-auto consumer-manual
+kubectl -n iacstack-quickstart get cm consumer-auto
+kubectl -n iacstack-quickstart get cm consumer-manual --ignore-not-found
 kubectl -n iacstack-quickstart get cm consumer-deny --ignore-not-found
 ```
 
-Se rejeitou, o ConfigMap manual também deve estar ausente; inspecione a condition da stack. Altere input message da manual para nova intenção e teste outra decisão. Apply normal recusa deletes; destroy explícito requer aprovação.
+Se rejeitou a criação inicial, o ConfigMap manual deve estar ausente; se rejeitou uma atualização, preserva o valor anterior. Inspecione a condition da stack. Altere input message da manual para nova intenção e teste outra decisão. Apply normal recusa deletes; destroy explícito requer aprovação.
 
 Para Terraform, altere todas as imagens OpenTofu e ambos valores IAC_ENGINE antes de instalar em lab novo. Checkov e Infracost continuam como exercícios plan-only de [revisão de segurança]({{< relref "/docs/tutorials/checkov-security-review" >}}) e [revisão de custo]({{< relref "/docs/tutorials/infracost-review" >}}) e templates reutilizáveis, não pipelines completas de apply pré-instaladas. Os novos manifests são educacionais; execução completa via registry público é critério de aceite ainda não verificado. Exclua cluster descartável ao terminar.
 

@@ -1,10 +1,60 @@
 ---
-title: Aprovação manual
+title: Workflow de aprovação manual
 weight: 20
 ---
 
-1. Registre `manual-approval` com a autorização do controller habilitada e envie uma mudança.
-2. Espere o Argo pausar após o plan. Abra o resumo do plano e escolha **Approve** ou **Reject**.
-3. Verifique que a tentativa aprovada confirma a autorização antes de aplicar o plano revisado. A tentativa rejeitada registra o resultado e preserva o alvo.
+Revise o plano salvo antes de alterar o alvo. O exercício usa o alias `iacstack` já instalado no Kind e um input que direciona o plano para aprovação humana. O desenho mostra esse caminho.
 
-A aprovação humana decide se a mudança é aceitável. A autorização do controller confirma que a tentativa pode aplicar a intenção vigente.
+![Revisão, aprovação ou rejeição e autorização antes do apply]({{< site-asset "diagrams/workflow-manual.pt-br.svg" >}})
+
+## 1. Envie um plano para revisão
+
+Preserve o cluster de [Primeiros passos]({{< relref "/docs/getting-started" >}}). Baixe [manual-review.yaml]({{< site-asset "examples/kind/manual-review.yaml" >}}) e aplique o manifesto.
+
+```bash
+kubectl apply -f manual-review.yaml
+kubectl -n platform-system get iacstack manual-review -w
+```
+
+## 2. Inspecione o plano e o nó de aprovação
+
+Quando o workflow chegar ao nó de suspensão, consulte o resumo do plano e o identificador do nó. No Argo, o nó de plan também guarda o artefato detalhado para revisão.
+
+```bash
+WORKFLOW=$(kubectl -n platform-system get iacstack manual-review \
+  -o jsonpath='{.status.execution.workflow}')
+kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
+  jq '.status.outputs.parameters // [] | map(select(.name == "plan-summary"))'
+kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
+  jq '.status.nodes | to_entries[] | select(.value.type == "Suspend" and .value.phase == "Running") | .key'
+```
+
+Confirme que o alvo ainda está ausente com `kubectl -n e2e-target get cm manual-review --ignore-not-found`.
+
+## 3. Decida e confira o resultado
+
+Preencha o ID do nó em execução e escolha `Approve` ou `Reject`. O comando abaixo executa a CLI dentro do servidor Argo deste laboratório descartável.
+
+```bash
+NODE_ID="paste-node-id-here"
+DECISION=Approve
+kubectl -n argo-workflows exec deployment/argo-workflows-server -- \
+  argo -n argo-workflows node set "$WORKFLOW" \
+  --node-field-selector "id=$NODE_ID,phase=Running" \
+  --output-parameter "approval=$DECISION" --phase Succeeded
+```
+
+
+```bash
+kubectl -n platform-system get iacstack manual-review -o json | jq '.status'
+kubectl -n e2e-target get configmap manual-review --ignore-not-found
+```
+
+Se aprovar, o workflow solicita a autorização do controller, confirma o claim e aplica o plano revisado. Se rejeitar, o alvo permanece como estava e a stack registra a decisão. Para testar a outra escolha, envie um novo input e consulte o novo workflow e o novo ID do nó.
+
+```bash
+kubectl -n platform-system patch iacstack manual-review --type=merge \
+  -p '{"spec":{"inputs":{"cidr":"10.83.0.0/16"}}}'
+```
+
+[Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) · [Workflow com governança OPA]({{< relref "/docs/tutorials/opa-governance" >}})

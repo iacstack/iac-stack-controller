@@ -1,0 +1,65 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-plan-review
+spec:
+  templates:
+    - name: checkov
+      inputs:
+        parameters:
+          - name: image
+          - name: block-check
+            value: ""
+        artifacts:
+          - name: plan-json
+            path: /tmp/plan.json
+      script:
+        image: "{{inputs.parameters.image}}"
+        command: [sh]
+        env:
+          - name: BLOCK_CHECK
+            value: "{{inputs.parameters.block-check}}"
+        source: |
+          set -eu
+          checkov -f /tmp/plan.json --framework terraform_plan --soft-fail -o json > /tmp/checkov.json
+          jq -er '.results.failed_checks | length' /tmp/checkov.json > /tmp/findings
+          jq -r --arg check "$BLOCK_CHECK"             '$check != "" and any(.results.failed_checks[]; .check_id == $check)'             /tmp/checkov.json > /tmp/security-blocked
+      outputs:
+        parameters:
+          - name: findings
+            valueFrom:
+              path: /tmp/findings
+          - name: security-blocked
+            valueFrom:
+              path: /tmp/security-blocked
+        artifacts:
+          - name: checkov-report
+            path: /tmp/checkov.json
+    - name: infracost
+      inputs:
+        parameters:
+          - name: image
+        artifacts:
+          - name: plan-json
+            path: /tmp/plan.json
+      script:
+        image: "{{inputs.parameters.image}}"
+        command: [sh]
+        env:
+          - name: INFRACOST_CLI_AUTHENTICATION_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: infracost
+                key: token
+        source: |
+          set -eu
+          infracost scan /tmp/plan.json --json > /tmp/infracost.json
+          test -s /tmp/infracost.json
+          infracost inspect --file /tmp/infracost.json --summary > /tmp/cost-summary.txt
+          test -s /tmp/cost-summary.txt
+      outputs:
+        artifacts:
+          - name: infracost-report
+            path: /tmp/infracost.json
+          - name: cost-summary
+            path: /tmp/cost-summary.txt

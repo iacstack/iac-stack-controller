@@ -1,0 +1,13 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: manual-review
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: git://fixture-git.argo-workflows.svc.cluster.local/fixture
+    path: simulator
+  workflowRef:
+    name: iacstack
+  inputs:
+    cidr: "10.82.0.0/16"

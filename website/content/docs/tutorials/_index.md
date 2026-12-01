@@ -1,5 +1,5 @@
 ---
-title: Tutorials
+title: Workflow tutorials
 description: Explore five pipelines, from direct apply to policy, security, and cost review.
 weight: 40
 ---
@@ -12,4 +12,6 @@ The five example workflows use the same controller and Kubernetes API. Select th
 - [Checkov security review]({{< relref "/docs/tutorials/checkov-security-review" >}})
 - [Infracost review]({{< relref "/docs/tutorials/infracost-review" >}})
 
-For reusable components and integration patterns, see [Bring your own workflow](https://github.com/iacstack/iac-stack-controller/blob/main/docs/workflow-examples.md#bring-your-own-workflow).
+Start with direct apply in Kind, then reuse that environment for manual approval. The OPA scenario creates its own Kind cluster. The Checkov and Infracost tutorials include plan-only exercises and reusable Argo analysis templates.
+
+[Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}})

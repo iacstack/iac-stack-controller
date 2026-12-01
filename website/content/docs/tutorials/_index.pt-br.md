@@ -28,3 +28,7 @@ Comece pela aplicação direta no Kind. Use [exemplos para consumidores]({{< rel
 - [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}})
 - [Migre uma pipeline GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}})
 - [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}})
+
+## Onde executar os exemplos
+
+Os mesmos tutoriais IaCStack/Argo se aplicam conceitualmente a um sandbox Kubernetes existente usando [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}). Kind é o caminho local reproduzível, não dependência. Veja [Exemplo de integração EKS]({{< relref "/docs/getting-started/eks" >}}) para requisitos AWS. O aceite prático entre distribuições está pendente.

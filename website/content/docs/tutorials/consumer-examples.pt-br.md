@@ -4,7 +4,7 @@ description: Execute workflows governados com artefatos da release, sem build de
 weight: 75
 ---
 
-Conclua [Primeiros passos]({{< relref "/docs/getting-started" >}}) e mantenha o cluster descartável Linux/amd64. O quickstart fornece ServiceAccount, namespace alvo e permissões de backend. Este lab requer StorageClass dinâmica padrão, jq e acesso ao servidor Argo para aprovação. Usa a alpha inicial; atualize todas as tags de runner juntas ao usar outra versão.
+Conclua [Primeiros passos]({{< relref "/docs/getting-started" >}}) no Kind ou [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}) num cluster Kubernetes existente isolado com nodes Linux/amd64. Use o mesmo contexto, namespaces e arquivos baixados do quickstart. O quickstart fornece ServiceAccount, namespace alvo e permissões de backend. Este lab requer StorageClass dinâmica padrão, jq e acesso ao servidor Argo para aprovação. Usa a alpha inicial; atualize todas as tags de runner juntas ao usar outra versão.
 
 ## Instale
 Drene tentativas ativas antes. O values substitui a lista de integrações e mantém o alias direto original, não aliases adicionados depois.
@@ -14,7 +14,8 @@ BASE=https://iacstack.github.io/iac-stack-controller/examples/consumer
 for file in workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml; do
   curl -fsSL "$BASE/$file" -o "consumer-$file"
 done
-test "$(kubectl config current-context)" = kind-iacstack-quickstart
+kubectl config current-context
+# Confirm this is your intended isolated sandbox context before applying.
 kubectl get storageclass
 kubectl apply -f consumer-workflow.yaml
 helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
@@ -68,6 +69,6 @@ kubectl -n iacstack-quickstart get cm consumer-deny --ignore-not-found
 
 Se rejeitou a criação inicial, o ConfigMap manual deve estar ausente; se rejeitou uma atualização, preserva o valor anterior. Inspecione a condition da stack. Altere input message da manual para nova intenção e teste outra decisão. Apply normal recusa deletes; destroy explícito requer aprovação.
 
-Para Terraform, altere todas as imagens OpenTofu e ambos valores IAC_ENGINE antes de instalar em lab novo. Checkov e Infracost continuam como exercícios plan-only de [revisão de segurança]({{< relref "/docs/tutorials/checkov-security-review" >}}) e [revisão de custo]({{< relref "/docs/tutorials/infracost-review" >}}) e templates reutilizáveis, não pipelines completas de apply pré-instaladas. Os novos manifests são educacionais; execução completa via registry público é critério de aceite ainda não verificado. Exclua cluster descartável ao terminar.
+Para Terraform, altere todas as imagens OpenTofu e ambos valores IAC_ENGINE antes de instalar em lab novo. Checkov e Infracost continuam como exercícios plan-only de [revisão de segurança]({{< relref "/docs/tutorials/checkov-security-review" >}}) e [revisão de custo]({{< relref "/docs/tutorials/infracost-review" >}}) e templates reutilizáveis, não pipelines completas de apply pré-instaladas. Os novos manifests são educacionais; execução completa via registry público é critério de aceite ainda não verificado. Exclua o cluster somente se o criou no Kind para este lab. Em cluster existente, siga o guia de lifecycle Helm e remova apenas os recursos criados por você após conferir a propriedade do state.
 
 Próximos passos: [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}}) · [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}).

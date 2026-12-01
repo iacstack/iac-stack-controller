@@ -24,3 +24,7 @@ bash tests/acceptance/reviews.sh infracost
 ```
 
 Check the job conclusions and diagnostics, not just the workflow build. The suite is initially unverified until the first successful run.
+
+## Cluster coverage
+
+Kind is a reproducible Kubernetes environment, not a product dependency. The automated consumer job intentionally creates and deletes only its own Kind cluster. Do not point it at an existing cluster. Repeat the documented Helm and tutorial commands in a separate authorized Kubernetes sandbox for distribution-level acceptance. EKS additionally needs an explicit AWS integration test covering workload identity, backend, network, state and cleanup. No EKS deployment is attempted by this workflow.

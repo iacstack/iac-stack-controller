@@ -9,7 +9,7 @@ Change an input on the stack from [Get started]({{< relref "/docs/getting-starte
 
 ## 1. Update the message
 
-Check that the current context is `kind-iacstack-quickstart`, then update `spec.inputs.message` on the stack.
+Check that the current context is the isolated cluster used for the quickstart (in Kind, `kind-iacstack-quickstart`), then update `spec.inputs.message` on the stack.
 
 ```bash
 kubectl config current-context

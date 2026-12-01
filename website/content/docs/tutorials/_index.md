@@ -28,3 +28,7 @@ Start with direct apply in Kind. Use [consumer examples]({{< relref "/docs/tutor
 - [Build a pipeline from scratch]({{< relref "/docs/tutorials/build-pipeline" >}})
 - [Migrate a GitHub Actions pipeline]({{< relref "/docs/tutorials/migrate-github-actions" >}})
 - [Workspace and artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}})
+
+## Where to run the examples
+
+The same IaCStack/Argo tutorials work conceptually on an existing Kubernetes sandbox using [Install with Helm]({{< relref "/docs/getting-started/helm" >}}). Kind is the reproducible local path, not a dependency. See [EKS integration example]({{< relref "/docs/getting-started/eks" >}}) for AWS-specific prerequisites. Actual cross-distribution acceptance is pending.

@@ -9,7 +9,7 @@ Altere um input da stack de [Primeiros passos]({{< relref "/docs/getting-started
 
 ## 1. Atualize a mensagem
 
-Confirme que o contexto é `kind-iacstack-quickstart`. Atualize o campo `spec.inputs.message` da stack.
+Confirme que o contexto corresponde ao cluster isolado usado no quickstart (no Kind, `kind-iacstack-quickstart`). Atualize o campo `spec.inputs.message` da stack.
 
 ```bash
 kubectl config current-context

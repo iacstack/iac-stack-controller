@@ -11,12 +11,11 @@ on:
         type: boolean
         default: false
 concurrency:
-  group: ci-validation-${{ github.run_id }}
-  cancel-in-progress: false
+  group: ci-validation-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
   actions: read
-  security-events: write
 jobs:
   scope:
     runs-on: ubuntu-latest
@@ -44,7 +43,8 @@ jobs:
           if [[ "$FULL" == true || ! "$BASE" =~ ^[a-f0-9]{40}$ ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             python3 .github/ci/scope.py --full </dev/null | tee -a "$GITHUB_OUTPUT"
           else
-            git diff --name-only -z "$BASE" HEAD | python3 .github/ci/scope.py | tee -a "$GITHUB_OUTPUT"
+            git diff --check "$BASE" HEAD
+            git diff --no-renames --name-only -z "$BASE" HEAD | python3 .github/ci/scope.py | tee -a "$GITHUB_OUTPUT"
           fi
   workflow:
     needs: scope
@@ -151,7 +151,22 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RESULTS: ${{ toJSON(needs) }}
+      POST_MERGE: ${{ github.event_name == 'push' }}
+      RELEASE_CORE: ${{ inputs.release || false }}
     steps:
       - name: Check selected validations
         run: |
-          jq -e '.scope.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS"
+          jq -e --arg post "$POST_MERGE" --arg release "$RELEASE_CORE" '
+            . as $n
+            | .scope.result == "success"
+              and all(.[]; .result == "success" or .result == "skipped")
+              and all(["go","contract","helm","docs","workflow","smoke","security","images"][];
+                . as $key
+                | ($n.scope.outputs[$key]) as $selected
+                | ($key == "smoke" or $key == "security" or $key == "images") as $heavy
+                | (if $key == "go" then "controller" elif $key == "docs" then "documentation" else $key end) as $job
+                | ($selected == "true" or $selected == "false")
+                  and (if $selected == "true" and (($heavy | not) or ($post != "true" and $release != "true"))
+                    then $n[$job].result == "success"
+                    else $n[$job].result == "skipped" end))
+          ' <<<"$RESULTS"

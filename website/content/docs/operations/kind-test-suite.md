@@ -3,7 +3,7 @@ title: Kind test suite
 weight: 20
 ---
 
-The Python harness is for development and regression testing. It provisions Argo and the test fixtures, runs assertions, and can leave the cluster available for inspection.
+The Python harness is for development and regression testing. Pull requests run a targeted OpenTofu quickstart smoke only for relevant changes. The full Terraform/OpenTofu matrix runs nightly, manually and before release (or reuses verified results for the same commit). See [CI and test strategy](https://github.com/iacstack/iac-stack-controller/blob/main/docs/ci-validation.md). It provisions Argo and the test fixtures, runs assertions, and can leave the cluster available for inspection.
 
 ## 1. Prepare the lab
 

@@ -14,6 +14,8 @@ def classify(paths, full=False):
             mark("go", "contract", "helm", "docs", "smoke", "images", "security", "workflow")
         elif path.startswith(".github/security/"):
             mark("security", "images", "workflow")
+        elif path.endswith(("/README.md", "/README.pt-br.md")) and not path.startswith("website/"):
+            pass
         elif path.startswith(("api/", "internal/", "cmd/")) or path in ("go.mod", "go.sum"):
             mark("go", "contract", "security", "smoke")
             if path.startswith("api/"):

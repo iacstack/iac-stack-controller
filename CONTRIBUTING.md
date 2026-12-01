@@ -7,8 +7,8 @@ Welcome! We value focused, reproducible contributions from infrastructure and pl
 1. Search existing issues; open a bug or proposal with the relevant context. Use a small PR for documentation corrections.
 2. Fork the repository, branch from main and make a focused change. Discuss substantial CRD, execution contract or safety changes before implementation.
 3. Add regression coverage and update affected documentation (including EN/PT where applicable).
-4. Run the checks below. Open a PR describing the change, risk, test evidence and compatibility impact.
-5. A maintainer reviews and merges once required CI and review are satisfactory. Never include secrets, corporate code, proprietary material or sensitive plan/state data.
+4. Run the checks relevant to your changes below. Open a PR describing the change, risk, test evidence and compatibility impact.
+5. A maintainer reviews and merges after the path-aware **CI gate** and review are satisfactory. The full regression matrix is not a mandatory check on every PR. Never include secrets, corporate code, proprietary material or sensitive plan/state data.
 
 ```bash
 go test -race ./...
@@ -17,6 +17,8 @@ python3 -m pip install PyYAML jsonschema
 python3 -m unittest discover -s tests/contract
 helm lint charts/iacstack-controller --strict
 ```
+
+See [CI and test strategy](docs/ci-validation.md) for change-based routing, full regression and release validation. Documentation-only contributions do not need Go, Kind or image builds unless their changes affect executable examples or build configuration. Maintainers may request a targeted or full regression for risky changes before merging.
 
 See [tests](tests/README.md), [development setup](docs/development-quickstart.md), and [release process](RELEASE_PROCESS.md). E2E uses a disposable Kind cluster; public artifact acceptance is separate. Use gofmt for Go. Keep lifecycle orchestration separate from IaC-specific logic; preserve backward compatibility where possible, and explicitly describe any alpha API break.
 

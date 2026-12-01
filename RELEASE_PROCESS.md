@@ -9,8 +9,8 @@ Use `vMAJOR.MINOR.PATCH[-alpha.N|-beta.N|-rc.N]` for Git tags, GitHub Releases a
 ## Prepare
 
 1. Open a release PR with version changes, changelog entry, release notes, compatibility and migration notes. Verify license ownership, Go dependency/base image attribution, exact engine licenses, distribution permissions, and outstanding security exceptions.
-2. Merge after relevant unit, API/contract, Helm, E2E, documentation and security checks pass. Record the exact commit; review public package visibility.
-3. Run [Container images and Helm chart](https://github.com/iacstack/iac-stack-controller/actions/workflows/container-images.yml) on main with the release version. Never reuse a published tag; if a release is defective, increment its version. Confirm all jobs passed and record the publication run ID and source SHA.
+2. Merge after the path-aware CI gate and maintainer review pass. Request extra regression before merge for high-risk changes. Record the exact candidate commit and review public package visibility.
+3. Run [Container images and Helm chart](https://github.com/iacstack/iac-stack-controller/actions/workflows/container-images.yml) on main with the release version. It runs the full core validation, both-engine full regression, image builds/smoke and full security gates before publishing. Optionally supply `regression_run_id` for a successful nightly/manual full regression on the exact same main SHA; the workflow checks all 12 jobs and refuses mismatched or incomplete evidence. Leave it empty to run the matrix in the release workflow. Never reuse a published tag; increment the version if defective. Record the publication run ID and source SHA. See [CI and test strategy](docs/ci-validation.md).
 4. Run [Documentation consumer acceptance](https://github.com/iacstack/iac-stack-controller/actions/workflows/documentation-acceptance.yml) against the published release and site. Record both engines, skipped authenticated checks, compatibility and EKS status. No production-ready claim without evidence.
 
 ## Draft GitHub Release

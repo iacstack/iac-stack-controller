@@ -22,7 +22,7 @@ It decouples infrastructure reconciliation from execution, allowing organization
 
 The controller manages **when to execute, under which conditions, and how to track the lifecycle**. The workflow defines **how to execute**.
 
-The initial implementation integrates with Argo Workflows as its execution engine and uses Terraform and OpenTofu in its reference execution workflows.
+The controller uses Argo Workflows as its workflow engine. Its reference workflows use Terraform and OpenTofu.
 
 ## Core pillars
 
@@ -134,40 +134,9 @@ The controller observes the stack, evaluates dependencies and reconciliation req
 
 In this example, the organization has configured a Terraform workflow with policy-driven decisions, conditional human approval, and the controller's authorization handshake enabled.
 
-```mermaid
-flowchart TD
-    subgraph Control["IaC Stack Controller"]
-        A["Observe IaCStack"] --> B["Evaluate dependencies and reconciliation"]
-        B --> C["Resolve workflow alias: governed"]
-        C --> D["Submit execution intent"]
-        H["Validate current intent and authorize"]
-        S["Track result and update stack status"]
-    end
-    subgraph Execution["Argo Workflows — example governed workflow"]
-        E["Prepare: resolve source, target, state and inputs"] --> F["Plan"]
-        F --> G{"Changes detected?"}
-        G -->|No| N["Report NoChanges"]
-        G -->|Yes| P["Evaluate policies with OPA"]
-        P --> Q{"Policy decision"}
-        Q -->|Deny| X["Report Blocked"]
-        Q -->|Manual approval| M["Wait for human approval"]
-        Q -->|Automatic approval| R["Request controller authorization"]
-        M -->|Approved| R
-        M -->|Rejected| X
-        R --> K["Claim valid authorization"]
-        K --> L["Apply approved plan"]
-        L --> V["Verify infrastructure"]
-        V --> W["Report Verified"]
-    end
-    D --> E
-    R --> H
-    H --> K
-    N --> S
-    X --> S
-    W --> S
-```
+![Governed workflow showing controller authorization, OPA decisions, human approval, and the NoChanges, Blocked, and Verified results](docs/diagrams/execute-selected-workflow.svg)
 
-*Illustrative successful and governance-blocked paths, not a mandatory workflow definition. The diagram assumes authorization is enabled and that the claim succeeds. Operational failures, cancellation, stale intents, and authorization conflicts are handled by the execution contract and controller.*
+*This example shows the successful and governance-blocked paths with authorization enabled and a successful claim. The execution contract and controller also handle operational failures, cancellation, stale intents, and authorization conflicts.*
 
 The workflow publishes its resolved source and target binding before reporting progress, requesting authorization, or reporting success. Policy evaluation and human approval determine whether a change is acceptable; controller authorization separately confirms that the execution is still associated with the current valid intent. An automatic policy decision does not bypass the authorization handshake.
 
@@ -213,22 +182,7 @@ An organization running Terraform through GitHub Actions can retain its existing
 
 ### Before and after
 
-```mermaid
-flowchart TD
-    subgraph Before["Before — Traditional infrastructure automation"]
-        B1["Existing IaC repository"] --> B2["GitHub Actions"]
-        B2 --> B3["Init / Plan / Scan / Approval / Apply"]
-        B3 --> B4["Existing infrastructure"]
-    end
-    subgraph After["After — Declarative infrastructure lifecycle"]
-        A1["Existing IaC repository"] --> A2["IaCStack"]
-        A2 --> A3["IaC Stack Controller"]
-        A3 <--> A4["Execution contract"]
-        A4 <--> A5["Argo Workflows"]
-        A5 --> A6["Reused and adapted execution logic"]
-        A6 --> A7["Same infrastructure"]
-    end
-```
+![Before and after adoption showing how existing IaC and automation are reused with IaCStack, the controller, and Argo Workflows](docs/diagrams/seamless-adoption.svg)
 
 ### Preserve existing investments
 
@@ -287,28 +241,8 @@ The controller coordinates drift checks; detection and remediation are performed
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    GitOps["GitOps"] --> API["Kubernetes API / IaCStack"]
-    IDP["Platform API / IDP"] --> API
-    CLI["CLI / kubectl"] --> API
-    API <--> Core["IaC Stack Controller"]
-    Core <--> Contract["Execution contract"]
-    Contract <--> ArgoAdapter["Argo adapter"]
-    Contract <-.-> TektonAdapter["Tekton adapter — planned"]
-    ArgoAdapter <--> Argo["Argo Workflows — initial engine"]
-    TektonAdapter <-.-> Tekton["Tekton Pipelines — planned"]
-    Argo --> Workflow["Custom execution workflows"]
-    Tekton -.-> Workflow
-    Workflow --> Terraform["Terraform"]
-    Workflow --> OpenTofu["OpenTofu"]
-    Workflow -.-> Other["Additional IaC tools — potential"]
-    Terraform --> Infra["Infrastructure"]
-    OpenTofu --> Infra
-    Other -.-> Infra
-```
+![Architecture showing IaCStack, the controller, the execution contract, and Argo Workflows orchestrating Terraform or OpenTofu](docs/diagrams/architecture.svg)
 
-*Conceptual architecture. Dashed paths represent planned or potential integrations, not currently supported functionality.*
 
 ### Separation of responsibilities
 
@@ -340,14 +274,9 @@ A workflow must report its result and resolved source according to the contract.
 
 ## Integrations
 
-### Execution engines
+### Workflow engine
 
-| Engine | Status |
-| --- | --- |
-| Argo Workflows | Initial implementation; required by the current controller integration |
-| Tekton Pipelines | Planned; adapter and integration validation required |
-
-Argo Workflows is the only implemented execution-engine integration today. The architecture is designed to accommodate additional adapters, but multiple execution engines are not yet supported. Argo CD and Flux are not mandatory GitOps dependencies of the controller.
+Argo Workflows orchestrates execution. The controller submits intent through its Argo adapter and reads back workflow progress and results. Teams can submit stack intent through any Kubernetes API client, including GitOps tools such as Argo CD and Flux.
 
 ### Infrastructure tools
 
@@ -385,7 +314,7 @@ These stages illustrate a possible adoption journey, not a mandatory maturity mo
 IaC Stack Controller is not intended to be:
 
 - A new Infrastructure as Code language or a replacement for Terraform or OpenTofu.
-- A CI/CD or workflow engine, or a replacement for Argo Workflows or Tekton.
+- A CI/CD or workflow engine, or a replacement for Argo Workflows.
 - An Internal Developer Portal.
 - A policy engine.
 - A complete infrastructure automation platform.
@@ -397,7 +326,7 @@ Its focus is declarative infrastructure lifecycle management while preserving fr
 
 **Mission:** Simplify the adoption of declarative infrastructure management while preserving existing investments and allowing organizations to define their own execution and governance processes.
 
-**Vision:** Become an extensible Kubernetes-native infrastructure lifecycle management layer, independent of specific IaC tools and capable of integrating with different execution engines.
+**Vision:** Become an extensible Kubernetes-native infrastructure lifecycle management layer, independent of specific IaC tools with flexible workflow execution through Argo Workflows.
 
 **Value proposition:** Enable organizations to evolve their infrastructure and Platform Engineering practices without unnecessarily rebuilding existing automation or sacrificing operational freedom.
 
@@ -411,7 +340,7 @@ The standalone repository is being prepared. The current implementation originat
 - Validate end-to-end reconciliation, governance, failure recovery, and operational behavior.
 - Establish release, contribution, security, and licensing practices.
 
-Tekton and additional IaC tools are future directions, not commitments to a specific release.
+Additional IaC tools require compatible workflows and separate validation.
 
 The implemented Kubernetes resource kind is `IaCStack`, with an initial `v1alpha1` API. The final API group is pending domain verification. Installation instructions, compatibility guarantees, and the license will be published once established.
 

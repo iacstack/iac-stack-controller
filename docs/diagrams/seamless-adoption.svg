@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="488" viewBox="0 0 920 488" role="img" aria-labelledby="title description">
+<title id="title">Seamless adoption</title><desc id="description">Existing IaC modules, variables, state and backend feed both deployment approaches. Before, GitHub Actions runs the pipeline. After, IaCStack and its controller drive Argo Workflows. Both target the same infrastructure.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 0 0 L 9 5 L 0 10 Z" fill="#536c8c"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="1" y="1" width="918" height="486" rx="21" fill="#f7faff" stroke="#c9d7e9"/>
+<text x="32" y="40" font-size="27" fill="#12223a" font-weight="600" text-anchor="start">Seamless adoption</text>
+<rect x="230" y="60" width="460" height="57" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
+<text x="460.0" y="85.5" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">Existing IaC repository</text>
+<text x="460.0" y="105.5" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Reuse modules, variables and backend</text>
+<rect x="30" y="144" width="419" height="240" rx="15" fill="#f0f5fd" stroke="#bed0e7"/>
+<text x="48" y="170" font-size="15" fill="#2455a4" font-weight="600" text-anchor="start">BEFORE · TRADITIONAL AUTOMATION</text>
+<rect x="471" y="144" width="419" height="240" rx="15" fill="#eef8f6" stroke="#b4d8d1"/>
+<text x="489" y="170" font-size="15" fill="#087a70" font-weight="600" text-anchor="start">AFTER · DECLARATIVE LIFECYCLE</text>
+<path d="M460 117 V132 H389 V180" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M460 117 V132 H830 V180" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="67" y="182" width="345" height="58" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
+<text x="239.5" y="217.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">GitHub Actions</text>
+<path d="M239 240 V276" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="67" y="278" width="345" height="71" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
+<text x="239.5" y="310.5" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Existing pipeline</text>
+<text x="239.5" y="330.5" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Init, plan, scan, approve, apply</text>
+<rect x="508" y="182" width="345" height="54" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
+<text x="680.5" y="206.0" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">IaCStack and controller</text>
+<text x="680.5" y="226.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Declare intent and coordinate lifecycle</text>
+<path d="M680 236 V259" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="691" y="252" font-size="13" fill="#415675" font-weight="400" text-anchor="start">Execution contract</text>
+<rect x="508" y="261" width="345" height="54" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
+<text x="680.5" y="285.0" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">Argo Workflows</text>
+<text x="680.5" y="305.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Orchestrate team-owned automation</text>
+<path d="M680 315 V327" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="508" y="329" width="345" height="35" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
+<text x="680.5" y="352.5" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Reused execution logic</text>
+<rect x="230" y="412" width="460" height="55" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
+<text x="460.0" y="436.5" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">Same infrastructure</text>
+<text x="460.0" y="456.5" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Preserve ownership and validate the state binding</text>
+<path d="M239 349 V397 H349 V410" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M680 364 V397 H571 V410" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</g></svg>

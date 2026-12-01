@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="696" viewBox="0 0 920 696" role="img" aria-labelledby="title description">
+<title id="title">Execute the selected workflow</title><desc id="description">The controller submits an intent to Argo Workflows. No changes, a policy denial or rejection, and a verified apply each report a result. Apply requires a controller authorization and claim.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 0 0 L 9 5 L 0 10 Z" fill="#536c8c"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="1" y="1" width="918" height="694" rx="21" fill="#f7faff" stroke="#c9d7e9"/>
+<text x="32" y="40" font-size="27" fill="#12223a" font-weight="600" text-anchor="start">Execute the selected workflow</text>
+<rect x="30" y="61" width="860" height="110" rx="15" fill="#f0f5fd" stroke="#bed0e7"/>
+<text x="48" y="87" font-size="15" fill="#2455a4" font-weight="600" text-anchor="start">IAC STACK CONTROLLER</text>
+<rect x="30" y="197" width="860" height="409" rx="15" fill="#eef8f6" stroke="#b4d8d1"/>
+<text x="48" y="223" font-size="15" fill="#087a70" font-weight="600" text-anchor="start">ARGO WORKFLOWS · GOVERNED EXAMPLE</text>
+<rect x="48" y="102" width="177" height="52" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
+<text x="136.5" y="134.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Observe IaCStack</text>
+<rect x="246" y="102" width="216" height="52" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
+<text x="354.0" y="125.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Check dependencies</text>
+<text x="354.0" y="145.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Resolve governed alias</text>
+<rect x="483" y="102" width="174" height="52" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
+<text x="570.0" y="134.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Submit intent</text>
+<rect x="678" y="102" width="194" height="52" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
+<text x="775.0" y="125.0" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">Authorize attempt</text>
+<text x="775.0" y="145.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Validate current intent</text>
+<path d="M225 128 H244" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M462 128 H481" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M570 154 V244" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="470" y="246" width="200" height="52" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
+<text x="570.0" y="269.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Prepare and plan</text>
+<text x="570.0" y="289.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Resolve source and binding</text>
+<rect x="49" y="246" width="190" height="52" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
+<text x="144.0" y="278.0" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">NoChanges</text>
+<path d="M470 272 H241" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="350" y="264" font-size="13" fill="#415675" font-weight="400" text-anchor="middle">No changes</text>
+<rect x="470" y="328" width="200" height="52" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
+<text x="570.0" y="360.0" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">Evaluate OPA policy</text>
+<path d="M570 298 V326" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="582" y="317" font-size="13" fill="#415675" font-weight="400" text-anchor="start">Changes</text>
+<rect x="49" y="425" width="190" height="52" rx="10" fill="#fff0f1" stroke="#dfb0b5"/>
+<text x="144.0" y="457.0" font-size="18" fill="#a23a43" font-weight="600" text-anchor="middle">Blocked</text>
+<rect x="267" y="425" width="172" height="52" rx="10" fill="#fff5e3" stroke="#dfc395"/>
+<text x="353.0" y="457.0" font-size="18" fill="#8b5a17" font-weight="600" text-anchor="middle">Human approval</text>
+<rect x="679" y="425" width="192" height="52" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
+<text x="775.0" y="448.0" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">Request grant</text>
+<text x="775.0" y="468.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Controller authorization</text>
+<path d="M470 354 H144 V423" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="156" y="375" font-size="13" fill="#415675" font-weight="400" text-anchor="start">Deny</text>
+<path d="M492 380 V400 H353 V423" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="368" y="393" font-size="13" fill="#415675" font-weight="400" text-anchor="start">Manual</text>
+<path d="M670 354 H775 V423" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="785" y="387" font-size="13" fill="#415675" font-weight="400" text-anchor="start">Automatic</text>
+<path d="M267 451 H241" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="251" y="417" font-size="13" fill="#415675" font-weight="400" text-anchor="middle">Reject</text>
+<path d="M439 451 H676" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="553" y="443" font-size="13" fill="#415675" font-weight="400" text-anchor="middle">Approve</text>
+<path d="M874 128 H881 V446 H873" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<rect x="414" y="527" width="241" height="52" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
+<text x="534.5" y="559.0" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">Claim, apply and verify</text>
+<path d="M775 477 V502 H535 V525" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="746" y="497" font-size="13" fill="#415675" font-weight="400" text-anchor="middle">Grant received</text>
+<rect x="679" y="527" width="192" height="52" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
+<text x="775.0" y="559.0" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">Verified</text>
+<path d="M655 553 H676" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="283" y="630" width="354" height="45" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
+<text x="460.0" y="658.5" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">Controller updates IaCStack status</text>
+<path d="M49 272 H39 V652 H281" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M144 477 V627 H358 V628" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M775 579 V652 H639" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+</g></svg>

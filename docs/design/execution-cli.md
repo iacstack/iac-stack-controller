@@ -247,7 +247,7 @@ These image tags are illustrative. The actual distribution and image paths must 
 
 Define a formal Execution Contract version and compatibility policy before public release. This is distinct from the Kubernetes API version and CLI binary version. The controller and CLI must agree on the contract version; workflows should not silently negotiate an incompatible schema. Specify version discovery, validation and upgrade behavior before choosing a version field or changing message layouts.
 
-Argo Workflows is the initial and only implemented engine integration. Future Tekton support may require a transport implementation for Tekton Results and its execution identity semantics, while keeping the same user-facing commands and shared protocol types where feasible. Pulumi is a potential IaC integration, not validated support.
+Argo Workflows is the workflow engine. Pulumi is a potential IaC integration that would require validation.
 
 No separate CLI is needed for each IaC tool, environment, governance policy or custom workflow. Changes to the CLI are justified by protocol evolution, new transports, compatibility fixes or defects, not routine changes to consumer pipelines.
 

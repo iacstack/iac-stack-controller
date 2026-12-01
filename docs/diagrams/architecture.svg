@@ -1,46 +1,47 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="525" viewBox="0 0 920 525" role="img" aria-labelledby="title description">
-<title id="title">IaC Stack Controller architecture</title><desc id="description">GitOps, platform APIs, and kubectl submit IaCStack resources. The controller exchanges intent and status with the Kubernetes API and integrates through the execution contract and Argo adapter. Argo Workflows orchestrates Terraform or OpenTofu against infrastructure.</desc>
-<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 0 0 L 9 5 L 0 10 Z" fill="#536c8c"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="416" viewBox="0 0 920 416" role="img" aria-labelledby="title desc">
+<title id="title">IaC Stack Controller architecture</title><desc id="desc">GitOps, platform APIs and kubectl submit IaCStack resources to Kubernetes. The controller exchanges intent and results through the contract and its Argo adapter. Argo Workflows runs a team-owned workflow using Terraform or OpenTofu.</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="#677d96"/></marker></defs>
 <g font-family="Arial, Helvetica, sans-serif">
-<rect x="1" y="1" width="918" height="523" rx="21" fill="#f7faff" stroke="#c9d7e9"/>
-<text x="32" y="40" font-size="27" fill="#12223a" font-weight="600" text-anchor="start">IaC Stack Controller architecture</text>
-<rect x="52" y="63" width="240" height="44" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
-<text x="172.0" y="91.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">GitOps</text>
-<rect x="340" y="63" width="240" height="44" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
-<text x="460.0" y="91.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Platform API / IDP</text>
-<rect x="628" y="63" width="240" height="44" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
-<text x="748.0" y="91.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">kubectl</text>
-<rect x="30" y="143" width="860" height="126" rx="15" fill="#f0f5fd" stroke="#bed0e7"/>
-<text x="48" y="169" font-size="15" fill="#2455a4" font-weight="600" text-anchor="start">CONTROL PLANE</text>
-<rect x="30" y="301" width="860" height="195" rx="15" fill="#eef8f6" stroke="#b4d8d1"/>
-<text x="48" y="327" font-size="15" fill="#087a70" font-weight="600" text-anchor="start">WORKFLOW EXECUTION</text>
-<rect x="50" y="185" width="245" height="57" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
-<text x="172.5" y="210.5" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">Kubernetes API</text>
-<text x="172.5" y="230.5" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">IaCStack</text>
-<rect x="337" y="185" width="245" height="57" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
-<text x="459.5" y="210.5" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">IaC Stack Controller</text>
-<text x="459.5" y="230.5" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Reconcile intent and status</text>
-<rect x="624" y="185" width="245" height="57" rx="10" fill="#edf4ff" stroke="#a9c4ef"/>
-<text x="746.5" y="210.5" font-size="18" fill="#2455a4" font-weight="600" text-anchor="middle">Execution contract</text>
-<text x="746.5" y="230.5" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Argo adapter</text>
-<path d="M172 107 V117 H203 V182" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<path d="M460 107 V126 H234 V182" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<path d="M748 107 V134 H266 V182" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<path d="M298 214 H334" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-<path d="M585 214 H621" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-<rect x="624" y="346" width="245" height="58" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
-<text x="746.5" y="372.0" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">Argo Workflows</text>
-<text x="746.5" y="392.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Workflow engine</text>
-<path d="M746 245 V343" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
-<rect x="337" y="346" width="245" height="58" rx="10" fill="#e8f8f5" stroke="#91cdbf"/>
-<text x="459.5" y="372.0" font-size="18" fill="#087a70" font-weight="600" text-anchor="middle">Custom workflow</text>
-<text x="459.5" y="392.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">Execution and governance</text>
-<path d="M624 375 H584" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<rect x="50" y="346" width="245" height="58" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
-<text x="172.5" y="372.0" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Terraform / OpenTofu</text>
-<text x="172.5" y="392.0" font-size="14" fill="#415675" font-weight="400" text-anchor="middle">IaC engine</text>
-<path d="M337 375 H297" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<rect x="50" y="428" width="245" height="45" rx="10" fill="#ffffff" stroke="#c3d1e4"/>
-<text x="172.5" y="456.5" font-size="18" fill="#12223a" font-weight="600" text-anchor="middle">Infrastructure</text>
-<path d="M172 404 V426" fill="none" stroke="#536c8c" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1" y="1" width="918" height="414" rx="18" fill="#ffffff" stroke="#d7e2ed"/>
+<text x="32" y="44" fill="#14243b" font-size="27" font-weight="700" text-anchor="start">IaC Stack Controller architecture</text>
+<text x="32" y="86" fill="#2358a4" font-size="15" font-weight="700" text-anchor="start">Declare intent</text>
+<rect x="235" y="68" width="169" height="38" rx="10" fill="#f3f6fa" stroke="none"/>
+<text x="319.5" y="93.0" fill="#14243b" font-size="17" font-weight="700" text-anchor="middle">GitOps</text>
+<rect x="425" y="68" width="169" height="38" rx="10" fill="#f3f6fa" stroke="none"/>
+<text x="509.5" y="93.0" fill="#14243b" font-size="17" font-weight="700" text-anchor="middle">Platform API / IDP</text>
+<rect x="615" y="68" width="169" height="38" rx="10" fill="#f3f6fa" stroke="none"/>
+<text x="699.5" y="93.0" fill="#14243b" font-size="17" font-weight="700" text-anchor="middle">kubectl</text>
+<path d="M319 106 V124 H311 V156" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M509 106 V132 H339 V156" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M699 106 V140 H367 V156" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M32 148 H888" fill="none" stroke="#dce6ef" stroke-width="1"/>
+<text x="32" y="180" fill="#2358a4" font-size="15" font-weight="700" text-anchor="start">Manage lifecycle</text>
+<rect x="204" y="158" width="211" height="57" rx="10" fill="#edf4ff" stroke="none"/>
+<text x="309.5" y="183.5" fill="#2358a4" font-size="17" font-weight="700" text-anchor="middle">Kubernetes API</text>
+<text x="309.5" y="203.5" fill="#475b72" font-size="14" font-weight="400" text-anchor="middle">IaCStack</text>
+<rect x="437" y="158" width="211" height="57" rx="10" fill="#edf4ff" stroke="none"/>
+<text x="542.5" y="183.5" fill="#2358a4" font-size="17" font-weight="700" text-anchor="middle">IaC Stack Controller</text>
+<text x="542.5" y="203.5" fill="#475b72" font-size="14" font-weight="400" text-anchor="middle">Reconciliation and status</text>
+<rect x="670" y="158" width="218" height="57" rx="10" fill="#edf4ff" stroke="none"/>
+<text x="779.0" y="183.5" fill="#2358a4" font-size="17" font-weight="700" text-anchor="middle">Execution contract</text>
+<text x="779.0" y="203.5" fill="#475b72" font-size="14" font-weight="400" text-anchor="middle">Argo adapter</text>
+<path d="M418 186 H434" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M651 186 H667" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M32 244 H888" fill="none" stroke="#dce6ef" stroke-width="1"/>
+<text x="32" y="278" fill="#0b6c60" font-size="15" font-weight="700" text-anchor="start">Orchestrate and run</text>
+<rect x="670" y="264" width="218" height="57" rx="10" fill="#e8f6f2" stroke="none"/>
+<text x="779.0" y="289.5" fill="#0b6c60" font-size="17" font-weight="700" text-anchor="middle">Argo Workflows</text>
+<text x="779.0" y="309.5" fill="#475b72" font-size="14" font-weight="400" text-anchor="middle">Workflow engine</text>
+<rect x="437" y="264" width="211" height="57" rx="10" fill="#e8f6f2" stroke="none"/>
+<text x="542.5" y="289.5" fill="#0b6c60" font-size="17" font-weight="700" text-anchor="middle">Custom workflow</text>
+<text x="542.5" y="309.5" fill="#475b72" font-size="14" font-weight="400" text-anchor="middle">Execution and governance</text>
+<rect x="204" y="264" width="211" height="57" rx="10" fill="#f3f6fa" stroke="none"/>
+<text x="309.5" y="289.5" fill="#14243b" font-size="17" font-weight="700" text-anchor="middle">Terraform / OpenTofu</text>
+<text x="309.5" y="309.5" fill="#475b72" font-size="14" font-weight="400" text-anchor="middle">IaC engine</text>
+<path d="M779 218 V261" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+<path d="M670 292 H650" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M437 292 H417" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="204" y="351" width="211" height="43" rx="10" fill="#e8f6f2" stroke="none"/>
+<text x="309.5" y="378.5" fill="#0b6c60" font-size="17" font-weight="700" text-anchor="middle">Infrastructure</text>
+<path d="M310 321 V349" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 </g></svg>

@@ -5,7 +5,7 @@ The following settings are recommended for the initial independent open-source p
 ## About
 
 - Description: Kubernetes-native IaC lifecycle orchestration. Bring your Terraform and OpenTofu workflows, state and governance.
-- Website: https://iacstack.github.io/iac-stack-controller/
+- Website: https://iacstack.io/
 - Topics: kubernetes, platform-engineering, infrastructure-as-code, terraform, opentofu, argo-workflows, gitops, kubernetes-operator, golang, helm, cloud-native
 
 Use project-owned branding and accurate badges. Only claim memberships, certifications or endorsements when they have actually been granted and their use is authorized.

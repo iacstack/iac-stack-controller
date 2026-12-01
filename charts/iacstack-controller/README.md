@@ -14,7 +14,7 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
   --values values.yaml --wait --timeout 4m
 ```
 
-Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. From a checkout, the [quickstart values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [Helm-first quickstart](https://iacstack.github.io/iac-stack-controller/docs/getting-started/) includes a complete workflow using release images. For local builds, see the [development quickstart](../../docs/development-quickstart.md).
+Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. From a checkout, the [quickstart values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [Helm-first quickstart](https://iacstack.io/docs/getting-started/) includes a complete workflow using release images. For local builds, see the [development quickstart](../../docs/development-quickstart.md).
 
 | Value | Behavior |
 | --- | --- |
@@ -32,4 +32,4 @@ The chart creates the RBAC in the watched stack namespace and in each configured
 
 The canonical CRD is `config/crd/iacstack.yaml` in the repository. Refresh the chart's copy when that source changes. CI compares the files byte for byte.
 
-Helm installs the CRD on a fresh install. Use `--skip-crds` when the CRD is managed separately. When the schema changes, apply the target release CRD explicitly before upgrading the controller. Helm rollback and uninstall preserve the CRD and existing IaCStacks. Drain active workflows before changing integration settings. [Upgrade, rollback, and uninstall guide](https://iacstack.github.io/iac-stack-controller/docs/operations/helm-lifecycle/)
+Helm installs the CRD on a fresh install. Use `--skip-crds` when the CRD is managed separately. When the schema changes, apply the target release CRD explicitly before upgrading the controller. Helm rollback and uninstall preserve the CRD and existing IaCStacks. Drain active workflows before changing integration settings. [Upgrade, rollback, and uninstall guide](https://iacstack.io/docs/operations/helm-lifecycle/)

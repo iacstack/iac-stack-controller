@@ -33,7 +33,7 @@ IaC Stack Controller brings existing Terraform and OpenTofu automation into a Ku
 - Review third-party distribution/attribution and rights before announcement. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ### Upgrade
-- No intentional change to the IaCStack schema or controller reconciliation logic compared with alpha.1. Follow the [Helm lifecycle guide](https://iacstack.github.io/iac-stack-controller/docs/operations/helm-lifecycle/); drain active attempts, preserve state and use matching chart and runner versions.
+- No intentional change to the IaCStack schema or controller reconciliation logic compared with alpha.1. Follow the [Helm lifecycle guide](https://iacstack.io/docs/operations/helm-lifecycle/); drain active attempts, preserve state and use matching chart and runner versions.
 - Do not overwrite alpha.1. Use a fresh sandbox before upgrading an existing installation.
 
 ## v0.1.0-alpha.1 — 2026-12-01

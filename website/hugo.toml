@@ -1,4 +1,4 @@
-baseURL = 'https://iacstack.github.io/iac-stack-controller/'
+baseURL = 'https://iacstack.io/'
 title = 'IaC Stack Controller'
 defaultContentLanguage = 'en'
 disableKinds = ['taxonomy', 'term']

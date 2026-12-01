@@ -10,6 +10,8 @@
 
 Bring your existing infrastructure, IaC code, and automation into a declarative Kubernetes lifecycle.
 
+**Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
+
 | Core pillar | What it gives you |
 | --- | --- |
 | **Seamless Adoption** · Adopt without rebuilding | Reuse existing IaC modules, infrastructure, state, and automation. Validate state ownership and locking before transferring control of an existing stack. |
@@ -24,7 +26,7 @@ Bring your existing infrastructure, IaC code, and automation into a declarative 
 
 IaC Stack Controller is a Kubernetes Operator written in Go for Kubernetes API-first Infrastructure as Code orchestration. It introduces the `IaCStack` custom resource to bring existing Terraform and OpenTofu pipelines into a declarative, extensible reconciliation lifecycle. It coordinates when a stack runs and tracks the result. Argo Workflows orchestrates the selected pipeline, where your team defines how to plan, review, and apply the change.
 
-Teams can keep their modules, state, and automation while adding reconciliation and lifecycle controls through the Kubernetes API. The distinguishing choice is workflow ownership: adapt execution to your enterprise's policies and processes instead of replacing them. [Concepts and adoption](docs/concepts.md) · [Compare execution models](https://iacstack.github.io/iac-stack-controller/docs/concepts/choosing-a-controller/)
+Teams can keep their modules, state, and automation while adding reconciliation and lifecycle controls through the Kubernetes API. The distinguishing choice is workflow ownership: adapt execution to your enterprise's policies and processes instead of replacing them. [Concepts and adoption](docs/concepts.md) · [Compare execution models](https://iacstack.io/docs/concepts/choosing-a-controller/)
 
 ## How it works
 
@@ -79,9 +81,11 @@ The controller coordinates executions as intent changes and schedules drift chec
 
 ## Install
 
-Install with the versioned OCI Helm chart and matching GHCR runner images, without building Docker images locally. The initial alpha targets Linux/amd64. Follow the [Quickstart with Kind](https://iacstack.github.io/iac-stack-controller/docs/getting-started/quickstart/) for a complete lab or [install on an existing Kubernetes cluster](https://iacstack.github.io/iac-stack-controller/docs/getting-started/helm/). For contributors, see the [development quickstart](docs/development-quickstart.md).
+Install with the versioned OCI Helm chart and matching GHCR runner images, without building Docker images locally. The initial alpha targets Linux/amd64. Follow the [Quickstart with Kind](https://iacstack.io/docs/getting-started/quickstart/) for a complete lab or [install on an existing Kubernetes cluster](https://iacstack.io/docs/getting-started/helm/). For contributors, see the [development quickstart](docs/development-quickstart.md).
 
 ## Documentation
+
+Visit the [official documentation at iacstack.io](https://iacstack.io/docs/) for the complete English and Brazilian Portuguese guides.
 
 - [Get started](docs/getting-started.md) — installation paths and the first stack.
 - [Concepts](docs/concepts.md) — the three pillars, brownfield adoption, and reconciliation.

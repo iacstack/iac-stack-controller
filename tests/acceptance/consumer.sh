@@ -2,7 +2,7 @@
 set -euo pipefail
 VERSION="${VERSION:?Set VERSION, e.g. v0.1.0-alpha.2}"
 ENGINE="${ENGINE:?Set ENGINE to tofu or terraform}"
-SITE="${SITE:-https://iacstack.github.io/iac-stack-controller}"
+SITE="${SITE:-https://iacstack.io}"
 [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
 case "$ENGINE" in tofu) runner=opentofu;; terraform) runner=terraform;; *) exit 2;; esac
 work="$(mktemp -d)"

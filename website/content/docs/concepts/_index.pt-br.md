@@ -14,6 +14,8 @@ Se o GitHub Actions já gerencia uma stack, identifique os passos que resolvem a
 
 Antes de transferir o controle, valide a revisão resolvida, as credenciais, o destino e o vínculo com o state. Desabilite a escrita pela automação anterior durante a transição e revise o primeiro plano em relação aos recursos existentes.
 
+![Antes e depois da adoção do workflow]({{< site-asset "diagrams/seamless-adoption.svg" >}})
+
 ## Onde o GitOps entra
 
 Uma ferramenta de GitOps pode sincronizar manifests de `IaCStack` do Git para o Kubernetes. O IaC Stack Controller reconcilia a intenção declarada, e o Argo Workflows executa o workflow selecionado. As equipes também podem enviar os manifests diretamente pela API do Kubernetes.

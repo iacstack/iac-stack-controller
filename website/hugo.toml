@@ -52,3 +52,11 @@ proxy = "https://proxy.golang.org,direct"
 
 [[module.imports]]
 path = 'github.com/google/docsy'
+
+[[module.mounts]]
+source = 'static'
+target = 'static'
+
+[[module.mounts]]
+source = '../docs/diagrams'
+target = 'static/diagrams'

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 238" role="img" aria-labelledby="title desc">
+<title id="title">Security review workflow</title><desc id="desc">Validate &amp; plan → Checkov scan → Review findings → Authorize &amp; apply</desc>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#617e9e"/></marker></defs>
+<rect x="1" y="1" width="898" height="236" rx="18" fill="#f8fbff" stroke="#cbdced"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<text x="28" y="42" fill="#173354" font-size="25" font-weight="700" text-anchor="start">Security review workflow</text>
+<rect x="28" y="68" width="198" height="51" rx="10" fill="#edf4ff"/>
+<text x="127" y="100" fill="#173c6d" font-size="16" font-weight="700" text-anchor="middle">Validate &amp; plan</text>
+<path d="M226 94 H241" stroke="#617e9e" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="243" y="68" width="198" height="51" rx="10" fill="#edf4ff"/>
+<text x="342" y="100" fill="#173c6d" font-size="16" font-weight="700" text-anchor="middle">Checkov scan</text>
+<path d="M441 94 H456" stroke="#617e9e" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="458" y="68" width="198" height="51" rx="10" fill="#fff1da"/>
+<text x="557" y="100" fill="#774417" font-size="16" font-weight="700" text-anchor="middle">Review findings</text>
+<path d="M656 94 H671" stroke="#617e9e" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="673" y="68" width="198" height="51" rx="10" fill="#e2f4ef"/>
+<text x="772" y="100" fill="#08695e" font-size="16" font-weight="700" text-anchor="middle">Authorize &amp; apply</text>
+<path d="M342 119 V146" stroke="#617e9e" stroke-width="1.8" marker-end="url(#arrow)"/>
+<rect x="243" y="150" width="198" height="48" rx="9" fill="#fcecef"/>
+<text x="342" y="169" fill="#8d2f44" font-size="14" font-weight="700" text-anchor="middle">Policy blocks</text>
+<text x="342" y="186" fill="#4a627e" font-size="13" font-weight="400" text-anchor="middle">Preserve the target</text>
+<text x="28" y="219" fill="#4a627e" font-size="14" font-weight="400" text-anchor="start">The full scan report stays with the workflow run</text>
+</g></svg>

@@ -1,12 +1,39 @@
 ---
-title: OPA governance
+title: OPA governance workflow
 weight: 30
 ---
 
-1. Register `opa-governed` and run validate, plan, and policy evaluation.
-2. Exercise one change for each policy decision. `AutoApply` proceeds to authorization and apply, `ManualApproval` pauses for a reviewer, and `Reject` blocks the attempt.
-3. Change a managed ConfigMap outside the stack. Observe a scheduled drift check under a policy that allows automatic remediation. Repeat using a policy that requires approval, and check that the target changes back only after approval.
+Use policy to choose what happens after plan. The controller coordinates the attempt. The workflow evaluates OPA, optionally pauses for a person, and obtains authorization before apply.
 
-[Governed workflow diagram](https://github.com/iacstack/iac-stack-controller/blob/main/docs/diagrams/execute-selected-workflow.svg)
+![OPA policy decision and execution]({{< site-asset "diagrams/execute-selected-workflow.svg" >}})
 
-The workflow publishes the resolved source and target binding before requesting authorization. For eligible attempts, the controller grants authorization and the workflow claims it before applying. The controller records the result and the workflow owns the policy decision.
+## 1. Run the governed scenario
+
+Use the prerequisites from [Get started]({{< relref "/docs/getting-started" >}}) and execute the governed scenario from the repository root.
+
+```bash
+python tests/e2e/run.py --engine tofu --scenario governed --keep-cluster
+```
+
+The harness creates a new Kind cluster, checks each result, and prints the kubeconfig. Use `--engine terraform` to repeat with Terraform.
+
+## 2. Compare the policy decisions
+
+| Input or event | Decision in the lab | Expected target |
+| --- | --- | --- |
+| Create baseline `10.81.0.0/16` | `AutoApply` | ConfigMap is created after claim. |
+| Change to `10.82.0.0/16` | `RequireApproval` | Target stays at the previous value while the workflow waits. |
+| Request `192.168.0.0/16` | `Deny` | The attempt reports `PolicyDenied` and preserves the target. |
+
+## 3. Observe two drift corrections
+
+The harness edits the ConfigMap outside the stack and waits for the scheduled check. With the baseline input, the policy allows automatic correction. With the reviewed input, the policy waits for human approval before restoring the declared value. Inspect the matching workflows and the stack status.
+
+```bash
+kubectl -n platform-system get iacstack opa -o yaml
+kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=opa
+kubectl -n e2e-target get configmap opa \
+  -o jsonpath='{.data.network\.json}'
+```
+
+To exercise a gate yourself, use the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}). Follow the cluster cleanup in [Get started]({{< relref "/docs/getting-started" >}}).

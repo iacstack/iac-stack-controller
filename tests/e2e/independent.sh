@@ -29,6 +29,9 @@ case "$1" in
     git -C /tmp/source checkout -q --detach FETCH_HEAD
     [[ "$(git -C /tmp/source rev-parse HEAD)" == "$REVISION" ]]
     cd /tmp/source/simulator
+    TF_DATA_DIR="$(mktemp -d /tmp/iacstack-tf-data.XXXXXX)"
+    export TF_DATA_DIR
+    trap 'rm -rf -- "$TF_DATA_DIR"' EXIT
     "$engine" init -input=false -no-color -backend-config=namespace=e2e-state "-backend-config=secret_suffix=$slot"
     export TF_VAR_slot="$slot" TF_VAR_namespace=e2e-target
     TF_VAR_cidr="$(jq -er .intent.inputs.cidr <<<"$intent")"

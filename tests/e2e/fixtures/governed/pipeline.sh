@@ -131,7 +131,10 @@ saved="$workspace/plan.bin"
 IAC_BIN="$(bound .iac)"
 case "$IAC_BIN" in terraform|tofu) ;; *) exit 2 ;; esac
 export IAC_BIN
-export TF_DATA_DIR=/tmp/terraform-data TF_WORKSPACE=default
+TF_DATA_DIR="$(mktemp -d /tmp/iacstack-tf-data.XXXXXX)"
+export TF_DATA_DIR TF_WORKSPACE=default
+# O workspace do plano fica em /state. Os providers locais podem ser liberados ao sair do Pod.
+trap 'rm -rf -- "$TF_DATA_DIR"' EXIT
 export AWS_REGION="$(bound .backend.region)"
 export AWS_DEFAULT_REGION="$AWS_REGION"
 if [[ "$(bound '.target.type // ""')" == aws ]]; then

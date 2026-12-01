@@ -33,6 +33,11 @@ jobs:
             scenarios: partial-apply brownfield
     steps:
       - uses: actions/checkout@v4
+      - name: Liberar espaço para o Kind
+        run: |
+          # A imagem hospedada inclui SDKs que o laboratório não usa.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h /
       - uses: actions/setup-go@v5
         with:
           go-version: '1.24.x'

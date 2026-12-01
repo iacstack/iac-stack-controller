@@ -2,6 +2,7 @@
 """Provisiona um Kind descartável e exercita o IaCStack de ponta a ponta."""
 import argparse
 import copy
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -10,6 +11,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.error import URLError
+from urllib.request import Request, urlopen
 import uuid
 
 import yaml
@@ -28,6 +31,9 @@ BASELINE = "10.81.0.0/16"
 CHANGE = "10.82.0.0/16"
 EXTERNAL = "10.99.0.0/16"
 S3_ENDPOINT = "http://artifact-store.argo-workflows.svc.cluster.local:9000"
+ARGO_CHART = "argo-workflows-2.0.18"
+ARGO_CHART_URL = f"https://github.com/argoproj/argo-helm/releases/download/{ARGO_CHART}/{ARGO_CHART}.tgz"
+ARGO_CHART_SHA256 = "f8626de065fc597be16919b97f93226c23fea95a6c9f21d1f56951bb3259f24c"
 
 
 def command(*args, data=None, capture=True, check=True):
@@ -43,6 +49,26 @@ def command(*args, data=None, capture=True, check=True):
 def require(predicate, message):
     if not predicate:
         raise AssertionError(message)
+
+
+def download_argo_chart(destination):
+    for attempt in range(1, 4):
+        # A fresh release URL avoids a cached redirect with an expired asset token.
+        request = Request(f"{ARGO_CHART_URL}?iacstack-e2e={uuid.uuid4().hex}",
+                          headers={"Cache-Control": "no-cache"})
+        try:
+            with urlopen(request, timeout=30) as response:
+                payload = response.read()
+        except (URLError, TimeoutError) as error:
+            if attempt == 3:
+                raise RuntimeError(f"Falha ao baixar o chart {ARGO_CHART}: {error}") from error
+            print(f"Download do chart {ARGO_CHART} falhou (tentativa {attempt}/3): {error}", flush=True)
+            time.sleep(2 * attempt)
+            continue
+        require(hashlib.sha256(payload).hexdigest() == ARGO_CHART_SHA256,
+                f"Checksum inválido para o chart {ARGO_CHART}.")
+        destination.write_bytes(payload)
+        return
 
 
 def configmap(name, namespace, data):
@@ -179,11 +205,13 @@ class Lab:
         for namespace in (WORKFLOWS, STACKS, TARGET, "e2e-state"):
             self.kubectl("create", "namespace", namespace)
 
-        command("helm", "upgrade", "--install", "argo-workflows", "argo-workflows",
-                "--repo", "https://argoproj.github.io/argo-helm", "--version", "2.0.18",
-                "--kubeconfig", self.kubeconfig, "--namespace", WORKFLOWS,
-                "-f", FIXTURES / "argo-values.yaml",
-                "--wait", "--timeout", "5m", capture=False)
+        with tempfile.TemporaryDirectory(prefix="iacstack-argo-chart-") as chart_dir:
+            chart = Path(chart_dir) / f"{ARGO_CHART}.tgz"
+            download_argo_chart(chart)
+            command("helm", "upgrade", "--install", "argo-workflows", chart,
+                    "--kubeconfig", self.kubeconfig, "--namespace", WORKFLOWS,
+                    "-f", FIXTURES / "argo-values.yaml",
+                    "--wait", "--timeout", "5m", capture=False)
         self.kubectl("wait", "--for=condition=Established",
                      "crd/workflows.argoproj.io", "crd/workflowtemplates.argoproj.io", "--timeout=180s")
 
@@ -349,6 +377,9 @@ class Lab:
     def collect(self):
         if not self.kubeconfig.exists():
             return
+        disk = command("docker", "exec", f"{self.cluster}-control-plane",
+                       "df", "-h", "/var/lib/containerd", check=False)
+        (self.diagnostics / "kind-disk.txt").write_text(disk.stdout + disk.stderr)
         commands = {
             "stacks.yaml": ("-n", STACKS, "get", "iacstacks", "-o", "yaml"),
             "workflows.yaml": ("-n", WORKFLOWS, "get", "workflows", "-o", "yaml"),

@@ -37,7 +37,8 @@ jobs:
         env:
           SITE: ${{ github.event_name == 'workflow_dispatch' && 'https://iacstack.github.io/iac-stack-controller/' || '' }}
         run: |
-          bash -n tests/acceptance/consumer.sh tests/acceptance/reviews.sh
+          bash -n tests/acceptance/consumer.sh
+          bash -n tests/acceptance/reviews.sh
           bash tests/acceptance/reviews.sh checkov
   consumer:
     if: github.event_name == 'workflow_dispatch'

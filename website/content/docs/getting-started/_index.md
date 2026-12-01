@@ -1,56 +1,98 @@
 ---
 title: Get started
-description: Install the controller and reconcile your first stack in a sandbox.
+description: Install Argo Workflows and the controller, then reconcile a ConfigMap in Kind.
 weight: 10
 ---
 
-Start with an isolated Kind cluster. This walkthrough uses the test harness from the standalone import to build images, install Argo Workflows and the controller, and run a stack that manages a ConfigMap. It uses Kubernetes for state. The release chart and packaged tutorials are tracked separately.
+Install Argo Workflows and IaC Stack Controller in an isolated cluster. You will register an Argo workflow, apply an `IaCStack`, and watch OpenTofu create and update a ConfigMap. The example keeps state in Kubernetes and uses no cloud credentials.
 
-## 1. Prepare the lab
+At the end, you will see three objects: the `IaCStack` you declared, the Argo `Workflow` created for that attempt, and the `ConfigMap` the workflow manages. Changing an input on the stack starts a new execution. You can check each stage independently as you go.
 
-Install Docker with Buildx, Kind, kubectl, Helm, Git and Python 3. Make sure Docker is running. Open an isolated terminal for the lab.
+**Prerequisites.** Docker with Buildx, Kind, kubectl, Helm, Git and curl. The controller installation below uses locally built images and Kustomize while the release chart is being prepared.
+
+## 1. Install Argo Workflows
+
+Create a disposable cluster, select its context, and install the Argo Helm chart.
+
+```bash
+kind create cluster --name iacstack-quickstart
+kubectl config use-context kind-iacstack-quickstart
+helm upgrade --install argo-workflows argo-workflows \
+  --repo https://argoproj.github.io/argo-helm --version 2.0.18 \
+  --namespace argo-workflows --create-namespace --wait --timeout 5m
+kubectl wait --for=condition=Established \
+  crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
+```
+
+The Helm release provides the workflow controller and CRDs. Argo will create the Pods that run the example pipeline. The Argo controller and IaC Stack Controller have separate roles in the lab.
+
+If your development cluster already has Argo in the `argo-workflows` namespace, confirm its controller watches that namespace and that the CRDs are established. The local image-loading commands below target Kind.
+
+## 2. Build and load the two images
 
 ```bash
 git clone --branch import-standalone-controller https://github.com/iacstack/iac-stack-controller.git
 cd iac-stack-controller
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install PyYAML
+docker build -t iacstack-controller:local .
+docker buildx build --load --build-context iacstack-source=. \
+  -f tests/e2e/fixtures/runner.Dockerfile \
+  -t iacstack-runner:local tests/e2e/fixtures
+kind load docker-image --name iacstack-quickstart \
+  iacstack-controller:local iacstack-runner:local
 ```
 
-## 2. Run your first stack
+The controller image observes `IaCStack` resources. The runner image is used by the Argo workflow and contains OpenTofu, Git and the `iacstack` CLI.
+
+## 3. Register the workflow and install the controller
+
+Download the [workflow and permissions]({{< site-asset "examples/quickstart/workflow.yaml" >}}), the [controller configuration]({{< site-asset "examples/quickstart/controller-config.yaml" >}}) and the [Kustomize overlay]({{< site-asset "examples/quickstart/kustomization.yaml" >}}). The template creates the demo namespace and gives the workflow a ServiceAccount scoped to that namespace and Argo task results. The overlay registers the alias `direct`.
 
 ```bash
-python tests/e2e/run.py --engine tofu --scenario independent --keep-cluster
+mkdir -p quickstart
+cd quickstart
+{{< quickstart-assets "workflow.yaml,controller-config.yaml,kustomization.yaml,stack.yaml" >}}
+cd ..
+kubectl create namespace platform-system --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f quickstart/workflow.yaml
+kubectl apply -k quickstart
+kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
+kubectl -n platform-system rollout status deployment/iacstack-controller --timeout=180s
 ```
 
-Use `--engine terraform` to run the same lab with Terraform. The harness creates a unique cluster and prints its name and kubeconfig. Keep both for inspection and cleanup.
+The controller watches stacks in `platform-system`. The registered template runs in `argo-workflows` and uses the `iacstack-quickstart` namespace for the ConfigMap and its state. The `direct` alias validates, plans and applies automatically in this disposable environment.
 
-## 3. Follow the result
+## 4. Apply the stack and inspect the result
 
-Set `KUBECONFIG` and `LAB_CLUSTER` to the values printed by the previous command.
+The manifest connects three things: the source, the registered workflow alias, and the input we want to manage.
+
+```yaml
+{{< quickstart-stack >}}
+```
 
 ```bash
-kubectl config current-context
-kubectl -n platform-system get iacstack
-kubectl -n argo-workflows get workflow
-kubectl -n e2e-target get configmap independent -o yaml
+kubectl apply -f quickstart/stack.yaml
+kubectl -n platform-system get iacstack hello-stack -w
 ```
 
-Look for the `independent` stack and its ConfigMap. The scenario also checks an input update and drift correction. Continue to [Direct apply]({{< relref "/docs/tutorials/direct-apply" >}}) to reproduce the input change yourself.
-
-## 4. Clean up
+The [stack manifest]({{< site-asset "examples/quickstart/stack.yaml" >}}) selects `direct` and points to a small [OpenTofu module]({{< site-asset "examples/quickstart/module/main.tf" >}}). The workflow resolves the Git branch to a commit for the attempt. When the execution finishes, stop the watch and check the workflow and managed ConfigMap.
 
 ```bash
-kind delete cluster --name "$LAB_CLUSTER"
+kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
+kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
 ```
 
-The cluster contains the lab's state, workloads and in-cluster fixtures. Keep it running while you work through the direct, manual approval and OPA tutorials.
+The last command should print `Hello from IaCStack`. The stack status shows the result and the name of the Argo workflow. The Argo workflow shows the runner's validate, plan and apply output, and the ConfigMap confirms the result in Kubernetes.
 
-## Use an existing Argo Workflows installation
+If the stack stays pending, run `kubectl -n platform-system describe iacstack hello-stack` and confirm that the `direct` alias and WorkflowTemplate are registered. If Argo created a workflow but the runner never started, inspect its Pod and check that the two local images were loaded into the correct Kind cluster. [Operations]({{< relref "/docs/operations" >}})
 
-Check which namespaces your Argo controller watches, and confirm the Workflow and WorkflowTemplate CRDs are established. Install the IaC Stack Controller separately, then apply the lab or your own WorkflowTemplate and ServiceAccount. The [source installation guide](https://github.com/iacstack/iac-stack-controller/blob/import-standalone-controller/docs/development-quickstart.md#use-an-existing-argo-workflows-installation) shows the current Kustomize route.
+Continue to the [direct apply tutorial]({{< relref "/docs/tutorials/direct-apply" >}}) to update the message and observe another reconciliation.
 
-For Helm distribution, Argo Workflows and the IaC Stack Controller use independent releases. In an empty cluster, install Argo first and wait for it to be healthy. In a cluster with Argo, start from the controller installation. Both paths register the workflow and then create the first stack.
+## 5. Clean up
 
-[Architecture]({{< relref "/docs/architecture" >}}) · [Workflow tutorials]({{< relref "/docs/tutorials" >}})
+When finished, remove the disposable cluster. This removes the ConfigMap and state that were created inside it.
+
+```bash
+kind delete cluster --name iacstack-quickstart
+```
+
+[Architecture]({{< relref "/docs/architecture" >}}) · [Workflow tutorials]({{< relref "/docs/tutorials" >}}) · [Development test suite]({{< relref "/docs/operations/kind-test-suite" >}})

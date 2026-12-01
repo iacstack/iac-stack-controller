@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: iacstack-quickstart
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: iacstack-quickstart
+  namespace: argo-workflows
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart-results
+  namespace: argo-workflows
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart-results
+  namespace: argo-workflows
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-results
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart
+  namespace: iacstack-quickstart
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, secrets]
+    verbs: [create, get, list, patch, update, delete]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [create, get, list, patch, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart
+  namespace: iacstack-quickstart
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-quickstart-direct
+  namespace: argo-workflows
+spec:
+  entrypoint: direct
+  serviceAccountName: iacstack-quickstart
+  arguments:
+    parameters:
+      - name: intent
+  templates:
+    - name: direct
+      script:
+        image: iacstack-runner:local
+        imagePullPolicy: IfNotPresent
+        command: [bash]
+        env:
+          - name: INTENT
+            value: "{{workflow.parameters.intent}}"
+          - name: WORKFLOW
+            value: "{{workflow.name}}"
+        source: |
+          set -euo pipefail
+
+          intent="$(iacstack intent read)"
+          repository="$(jq -er '.intent.sourceRef.repository' <<<"$intent")"
+          module="$(jq -er '.intent.sourceRef.path' <<<"$intent")"
+          version="$(jq -er '.intent.sourceRef.version' <<<"$intent")"
+          stack="$(jq -er '.intent.stack' <<<"$intent")"
+          operation="$(jq -er '.intent.operation' <<<"$intent")"
+
+          [[ "$repository" == https://github.com/iacstack/iac-stack-controller.git ]]
+          [[ "$module" == website/static/examples/quickstart/module ]]
+          pinned="$(jq -r '.pinnedReference // empty' <<<"$intent")"
+          if [[ -n "$pinned" ]]; then
+            [[ "$pinned" =~ ^[0-9a-f]{40}$ ]]
+            ref="$pinned"
+          else
+            ref="refs/heads/$version"
+            git check-ref-format "$ref"
+          fi
+
+          git init -q /tmp/quickstart
+          git -C /tmp/quickstart fetch -q --depth=1 "$repository" "$ref"
+          git -C /tmp/quickstart checkout -q --detach FETCH_HEAD
+          revision="$(git -C /tmp/quickstart rev-parse HEAD)"
+          iacstack resolve --reference "$revision" --binding "kind:iacstack-quickstart/$stack"
+
+          cd "/tmp/quickstart/$module"
+          export TF_VAR_stack_name="$stack"
+          TF_VAR_message="$(jq -er '.intent.inputs.message' <<<"$intent")"
+          export TF_VAR_message
+
+          tofu init -input=false "-backend-config=secret_suffix=$stack"
+          tofu validate
+
+          plan_args=()
+          if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
+          status=0
+          tofu plan -input=false -detailed-exitcode -out=/tmp/change.plan "${plan_args[@]}" || status=$?
+          if [[ "$status" == 0 && "$operation" == apply ]]; then
+            iacstack result --outcome NoChanges
+            exit 0
+          fi
+          [[ "$status" == 0 || "$status" == 2 ]]
+          tofu apply -input=false /tmp/change.plan
+          tofu plan -input=false -detailed-exitcode "${plan_args[@]}"
+          iacstack result --outcome Verified
+      outputs:
+        parameters:
+          - name: resolved-source
+            globalName: resolved-source
+            valueFrom:
+              path: /tmp/resolved-source
+              default: ""
+          - name: execution-result
+            globalName: execution-result
+            valueFrom:
+              path: /tmp/execution-result
+              default: ""

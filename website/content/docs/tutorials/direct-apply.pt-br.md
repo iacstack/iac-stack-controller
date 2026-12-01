@@ -3,34 +3,28 @@ title: Workflow de aplicação direta
 weight: 10
 ---
 
-Execute um workflow automático no Kind descartável de [Primeiros passos]({{< relref "/docs/getting-started" >}}). O lab registra o alias `iacstack-independent` com a autorização do controller desabilitada. Cada tentativa resolve a revisão e o alvo, gera o plano, aplica as mudanças e verifica o resultado.
+Altere um input da stack de [Primeiros passos]({{< relref "/docs/getting-started" >}}) e observe o mesmo workflow aplicar a nova intenção. O alias `direct` usa apply automático no laboratório.
 
 ![Workflow direto da validação até a verificação]({{< site-asset "diagrams/workflow-direct.pt-br.svg" >}})
 
-## 1. Inspecione a primeira execução
+## 1. Atualize a mensagem
 
-Após o cenário `independent` terminar, preserve o cluster e defina `KUBECONFIG` com o caminho impresso pelo harness. Compare o workflow e o ConfigMap atual.
-
-```bash
-kubectl -n platform-system get iacstack independent -o yaml
-kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=independent
-kubectl -n e2e-target get configmap independent \
-  -o jsonpath='{.data.network\.json}'
-```
-
-O harness faz uma atualização de input. Registre o valor observado antes de testar a próxima alteração.
-
-## 2. Altere o estado desejado
-
+Confirme que o contexto é `kind-iacstack-quickstart`. Atualize o campo `spec.inputs.message` da stack.
 
 ```bash
-kubectl -n platform-system patch iacstack independent --type=merge \
-  -p '{"spec":{"inputs":{"cidr":"10.84.0.0/16"}}}'
-kubectl -n platform-system get iacstack independent -w
+kubectl config current-context
+kubectl -n platform-system patch iacstack hello-stack --type merge \
+  -p '{"spec":{"inputs":{"message":"IaCStack reconciled"}}}'
+kubectl -n platform-system get iacstack hello-stack -w
 ```
 
-Aguarde a nova execução terminar. Consulte novamente o ConfigMap e confirme o CIDR `10.84.0.0/16`. Essa integração direta publica o resultado sem claim ou aprovação humana.
+## 2. Confira a nova execução
 
-## 3. Preserve ou remova o laboratório
+Aguarde a nova tentativa terminar, encerre o watch e confira o valor atualizado.
 
-Mantenha o cluster para o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}). Quando terminar, siga a limpeza de [Primeiros passos]({{< relref "/docs/getting-started" >}}).
+```bash
+kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
+kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
+```
+
+O ConfigMap deve mostrar `IaCStack reconciled`. Para experimentar um gate, siga para o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}), que usa o ambiente da suíte de testes em Kind.

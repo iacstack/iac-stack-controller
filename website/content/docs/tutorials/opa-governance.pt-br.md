@@ -9,7 +9,7 @@ Use política para decidir o que acontece depois do plan. O controller coordena 
 
 ## 1. Execute o cenário governado
 
-Instale os pré-requisitos de [Primeiros passos]({{< relref "/docs/getting-started" >}}) e execute o cenário a partir da raiz do repositório.
+Instale os pré-requisitos de [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) e execute o cenário a partir da raiz do repositório.
 
 ```bash
 python tests/e2e/run.py --engine tofu --scenario governed --keep-cluster
@@ -36,4 +36,4 @@ kubectl -n e2e-target get configmap opa \
   -o jsonpath='{.data.network\.json}'
 ```
 
-Para decidir uma aprovação manualmente, use o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}). Siga a limpeza do Kind em [Primeiros passos]({{< relref "/docs/getting-started" >}}).
+Para decidir uma aprovação manualmente, use o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}). Siga a limpeza do Kind em [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).

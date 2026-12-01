@@ -1,0 +1,20 @@
+controller:
+  stackNamespace: platform-system
+  workers: 4
+  leaderElection: true
+
+defaultWorkflow: direct
+workflows:
+  - name: direct
+    namespace: argo-workflows
+    templateRef:
+      name: iacstack-quickstart-direct
+    serviceAccountName: iacstack-quickstart
+    contract:
+      authorization: false
+    parameters:
+      input:
+        intent: intent
+      output:
+        resolvedSource: resolved-source
+        result: execution-result

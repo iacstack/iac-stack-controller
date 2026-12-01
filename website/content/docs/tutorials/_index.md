@@ -12,6 +12,6 @@ The five example workflows use the same controller and Kubernetes API. Select th
 - [Checkov security review]({{< relref "/docs/tutorials/checkov-security-review" >}})
 - [Infracost review]({{< relref "/docs/tutorials/infracost-review" >}})
 
-Start with direct apply in Kind, then reuse that environment for manual approval. The OPA scenario creates its own Kind cluster. The Checkov and Infracost tutorials include plan-only exercises and reusable Argo analysis templates.
+Start with the direct apply tutorial in Kind. Manual approval and OPA use the Kind test suite environment, which includes the lab policies and approval gates. The Checkov and Infracost tutorials include plan-only exercises and reusable Argo analysis templates.
 
 [Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}})

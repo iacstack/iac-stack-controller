@@ -9,7 +9,7 @@ Revise o plano salvo antes de alterar o alvo. O exercício usa o alias `iacstack
 
 ## 1. Envie um plano para revisão
 
-Preserve o cluster de [Primeiros passos]({{< relref "/docs/getting-started" >}}). Baixe [manual-review.yaml]({{< site-asset "examples/kind/manual-review.yaml" >}}) e aplique o manifesto.
+Preserve o cluster de [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}). Baixe [manual-review.yaml]({{< site-asset "examples/kind/manual-review.yaml" >}}) e aplique o manifesto.
 
 ```bash
 kubectl apply -f manual-review.yaml

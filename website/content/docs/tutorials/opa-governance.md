@@ -9,7 +9,7 @@ Use policy to choose what happens after plan. The controller coordinates the att
 
 ## 1. Run the governed scenario
 
-Use the prerequisites from [Get started]({{< relref "/docs/getting-started" >}}) and execute the governed scenario from the repository root.
+Use the prerequisites from [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}) and execute the governed scenario from the repository root.
 
 ```bash
 python tests/e2e/run.py --engine tofu --scenario governed --keep-cluster
@@ -36,4 +36,4 @@ kubectl -n e2e-target get configmap opa \
   -o jsonpath='{.data.network\.json}'
 ```
 
-To exercise a gate yourself, use the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}). Follow the cluster cleanup in [Get started]({{< relref "/docs/getting-started" >}}).
+To exercise a gate yourself, use the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}). Follow the cluster cleanup in [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).

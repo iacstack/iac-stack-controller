@@ -1,0 +1,16 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: hello-stack
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/quickstart/module
+    version: main
+  workflowRef:
+    name: direct
+  inputs:
+    message: Hello from IaCStack
+  lifecycle:
+    deletionPolicy: Retain

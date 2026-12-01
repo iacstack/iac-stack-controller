@@ -3,34 +3,28 @@ title: Direct apply workflow
 weight: 10
 ---
 
-Run an automatic workflow in the disposable Kind cluster from [Get started]({{< relref "/docs/getting-started" >}}). The lab registers it as `iacstack-independent`, with controller authorization disabled. Each attempt resolves the revision and target, plans, applies changes, and verifies the result.
+Change an input on the stack from [Get started]({{< relref "/docs/getting-started" >}}) and watch the same workflow apply the new intent. The `direct` alias uses automatic apply in the lab.
 
-![Direct workflow from validate to verification]({{< site-asset "diagrams/workflow-direct.en.svg" >}})
+![Direct workflow from validation through verification]({{< site-asset "diagrams/workflow-direct.en.svg" >}})
 
-## 1. Inspect the first execution
+## 1. Update the message
 
-After the `independent` scenario finishes, keep the cluster and set `KUBECONFIG` to the path printed by the harness. Compare the workflow and the current ConfigMap.
-
-```bash
-kubectl -n platform-system get iacstack independent -o yaml
-kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=independent
-kubectl -n e2e-target get configmap independent \
-  -o jsonpath='{.data.network\.json}'
-```
-
-The harness updates the input once. Record the result you see before trying the next change.
-
-## 2. Change the desired state
-
+Check that the current context is `kind-iacstack-quickstart`, then update `spec.inputs.message` on the stack.
 
 ```bash
-kubectl -n platform-system patch iacstack independent --type=merge \
-  -p '{"spec":{"inputs":{"cidr":"10.84.0.0/16"}}}'
-kubectl -n platform-system get iacstack independent -w
+kubectl config current-context
+kubectl -n platform-system patch iacstack hello-stack --type merge \
+  -p '{"spec":{"inputs":{"message":"IaCStack reconciled"}}}'
+kubectl -n platform-system get iacstack hello-stack -w
 ```
 
-Wait for the new execution to finish. Repeat the ConfigMap query and verify the new CIDR is `10.84.0.0/16`. This direct integration reports the result without a claim or a human approval.
+## 2. Inspect the new execution
 
-## 3. Keep or remove the environment
+Wait for the new attempt to finish, stop the watch, and check the updated value.
 
-Keep the cluster for the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}). To finish, use the cleanup commands in [Get started]({{< relref "/docs/getting-started" >}}).
+```bash
+kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
+kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
+```
+
+The ConfigMap should show `IaCStack reconciled`. To try a gate, continue with the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}), which uses the Kind test suite setup.

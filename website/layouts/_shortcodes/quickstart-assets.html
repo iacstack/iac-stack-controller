@@ -1,0 +1,5 @@
+{{- $files := split (.Get 0) "," -}}
+{{- $base := "examples/quickstart/" | absURL -}}
+{{- range $files -}}
+{{ printf "curl -fsSL %q -o %s" (printf "%s%s" $base .) . }}
+{{ end -}}

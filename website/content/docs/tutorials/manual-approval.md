@@ -9,7 +9,7 @@ Review a saved plan before changing the target. This exercise uses the Kind lab'
 
 ## 1. Submit a plan for review
 
-Keep the cluster from [Get started]({{< relref "/docs/getting-started" >}}). Download [manual-review.yaml]({{< site-asset "examples/kind/manual-review.yaml" >}}) and apply it.
+Keep the cluster from [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}). Download [manual-review.yaml]({{< site-asset "examples/kind/manual-review.yaml" >}}) and apply it.
 
 ```bash
 kubectl apply -f manual-review.yaml

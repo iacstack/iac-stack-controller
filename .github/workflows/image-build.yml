@@ -41,4 +41,3 @@ jobs:
         run: |
           bytes=$(docker image inspect --format '{{.Size}}' "iacstack-$TARGET:test")
           printf '%s linux/amd64 local image size: %s bytes\n' "$TARGET" "$bytes" | tee -a "$GITHUB_STEP_SUMMARY"
-

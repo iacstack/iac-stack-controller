@@ -1,5 +1,7 @@
 # IaC Stack Controller Helm chart
 
+<img src="../../website/static/brand/logo.svg" alt="IaC Stack Controller" width="300" />
+
 This chart installs the IaCStack CRD, controller Deployment, immutable configuration, controller ServiceAccount, namespace-scoped RBAC, and ClusterIP metrics Service. Install Argo Workflows independently and ensure it watches the namespaces declared in `workflows`. Apply your WorkflowTemplates and executor identities separately.
 
 ## Install

@@ -1,10 +1,68 @@
-FROM golang:1.24 AS build
+# syntax=docker/dockerfile:1
+
+FROM --platform=$BUILDPLATFORM golang:1.24.13-bookworm AS go-source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY . .
-RUN CGO_ENABLED=0 go build -mod=readonly -trimpath -ldflags="-s -w" -o /manager ./cmd
-FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /manager /manager
+COPY api ./api
+COPY cmd ./cmd
+COPY internal ./internal
+
+FROM go-source AS controller-build
+ARG TARGETOS
+ARG TARGETARCH
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+    go build -mod=readonly -trimpath -ldflags="-s -w" -o /manager ./cmd
+
+FROM go-source AS cli-build
+ARG TARGETOS
+ARG TARGETARCH
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+    go build -mod=readonly -trimpath -ldflags="-s -w" -o /iacstack ./cmd/iacstack
+
+FROM hashicorp/terraform:1.13.5 AS terraform
+FROM ghcr.io/opentofu/opentofu:1.13.9-minimal AS opentofu
+FROM registry.k8s.io/kubectl:v1.35.0 AS kubectl
+FROM docker.io/amazon/aws-cli:2.27.41 AS awscli
+
+FROM debian:bookworm-slim AS runner-base
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends bash ca-certificates git jq \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 iacstack \
+    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack
+COPY --from=cli-build /iacstack /usr/local/bin/iacstack
+ENV TF_IN_AUTOMATION=true TF_INPUT=false HOME=/tmp
+USER 10001:10001
+ENTRYPOINT ["bash"]
+
+FROM runner-base AS runner-opentofu
+COPY --from=opentofu /usr/local/bin/tofu /usr/local/bin/tofu
+
+FROM runner-base AS runner-terraform
+COPY --from=terraform /bin/terraform /usr/local/bin/terraform
+
+# The Kind harness uses extra tools for Kubernetes and S3 fixtures.
+FROM runner-base AS e2e-tools
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 python3-yaml \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
+COPY --from=awscli /usr/local/aws-cli /usr/local/aws-cli
+RUN ln -s /usr/local/aws-cli/v2/current/bin/aws /usr/local/bin/aws
+ENV AWS_EC2_METADATA_DISABLED=true
+USER 10001:10001
+
+FROM e2e-tools AS e2e-runner-opentofu
+COPY --from=runner-opentofu /usr/local/bin/tofu /usr/local/bin/tofu
+
+FROM e2e-tools AS e2e-runner-terraform
+COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
+
+FROM gcr.io/distroless/static-debian12:nonroot AS controller
+COPY --from=controller-build /manager /manager
 USER 10001:10001
 ENTRYPOINT ["/manager"]

@@ -37,17 +37,17 @@ If your development cluster already has Argo in the `argo-workflows` namespace, 
 ## 2. Build and load the two images
 
 ```bash
-git clone --branch import-standalone-controller https://github.com/iacstack/iac-stack-controller.git
+git clone https://github.com/iacstack/iac-stack-controller.git
 cd iac-stack-controller
 docker build -t iacstack-controller:local .
-docker buildx build --load --build-context iacstack-source=. \
-  -f tests/e2e/fixtures/runner.Dockerfile \
-  -t iacstack-runner:local tests/e2e/fixtures
+docker buildx build --load --target runner-opentofu -t iacstack-runner-opentofu:local .
 kind load docker-image --name iacstack-quickstart \
-  iacstack-controller:local iacstack-runner:local
+  iacstack-controller:local iacstack-runner-opentofu:local
 ```
 
-The controller image observes `IaCStack` resources. The runner image is used by the Argo workflow and contains OpenTofu, Git and the `iacstack` CLI.
+The controller image observes `IaCStack` resources. The runner image is used by the Argo workflow and contains OpenTofu, Git, jq and the `iacstack` CLI.
+
+To run the same example with Terraform, build and load the `runner-terraform` target as `iacstack-runner-terraform:local`. In the downloaded `quickstart/workflow.yaml`, set the script image to that tag and set `IAC_ENGINE` to `terraform` before applying the workflow.
 
 ## 3. Install the controller and configure the alias
 

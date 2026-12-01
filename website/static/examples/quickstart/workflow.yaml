@@ -70,7 +70,7 @@ spec:
   templates:
     - name: direct
       script:
-        image: iacstack-runner:local
+        image: iacstack-runner-opentofu:local
         imagePullPolicy: IfNotPresent
         command: [bash]
         env:
@@ -78,8 +78,11 @@ spec:
             value: "{{workflow.parameters.intent}}"
           - name: WORKFLOW
             value: "{{workflow.name}}"
+          - name: IAC_ENGINE
+            value: tofu
         source: |
           set -euo pipefail
+          case "$IAC_ENGINE" in tofu|terraform) ;; *) exit 2 ;; esac
 
           intent="$(iacstack intent read)"
           repository="$(jq -er '.intent.sourceRef.repository' <<<"$intent")"
@@ -110,20 +113,20 @@ spec:
           TF_VAR_message="$(jq -er '.intent.inputs.message' <<<"$intent")"
           export TF_VAR_message
 
-          tofu init -input=false "-backend-config=secret_suffix=$stack"
-          tofu validate
+          "$IAC_ENGINE" init -input=false "-backend-config=secret_suffix=$stack"
+          "$IAC_ENGINE" validate
 
           plan_args=()
           if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
           status=0
-          tofu plan -input=false -detailed-exitcode -out=/tmp/change.plan "${plan_args[@]}" || status=$?
+          "$IAC_ENGINE" plan -input=false -detailed-exitcode -out=/tmp/change.plan "${plan_args[@]}" || status=$?
           if [[ "$status" == 0 && "$operation" == apply ]]; then
             iacstack result --outcome NoChanges
             exit 0
           fi
           [[ "$status" == 0 || "$status" == 2 ]]
-          tofu apply -input=false /tmp/change.plan
-          tofu plan -input=false -detailed-exitcode "${plan_args[@]}"
+          "$IAC_ENGINE" apply -input=false /tmp/change.plan
+          "$IAC_ENGINE" plan -input=false -detailed-exitcode "${plan_args[@]}"
           iacstack result --outcome Verified
       outputs:
         parameters:

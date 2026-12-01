@@ -26,4 +26,4 @@ The Pages workflow obtains the deployment base URL from GitHub. For a custom dom
 
 ## Product branding
 
-The approved vector logo and symbol are in `static/brand/`. The Docsy navbar uses `assets/icons/logo.svg`; the site favicon uses `static/favicon.svg`. Both are copies of `static/brand/mark.svg`. Keep them synchronized when updating the brand. The main GitHub README references the full wordmark directly.
+The approved vector logo and symbol are in `static/brand/`. The navbar explicitly renders the square mark using a CSS pseudo-element with an embedded SVG data URI in `assets/scss/_styles_project.scss`, independently of Docsy’s optional navbar logo markup. The site favicon uses `static/favicon.svg`. Keep the embedded SVG and favicon synchronized with `static/brand/mark.svg`. The main GitHub README references the full wordmark directly.

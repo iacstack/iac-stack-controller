@@ -1,3 +1,69 @@
+# Local build and test output
 /bin/
+/dist/
+/coverage.out
+/coverage.html
+*.test
+*.log
 __pycache__/
 *.pyc
+.pytest_cache/
+.venv/
+acceptance-diagnostics/
+iacstack-diagnostics/
+iacstack-e2e/
+
+# Local IDE and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local environment, credentials and key material
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+.envrc
+.aws/
+.kube/
+.ssh/
+.netrc
+.npmrc
+.pypirc
+credentials
+kubeconfig
+kubeconfig.yaml
+kubeconfig.yml
+*.kubeconfig
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Terraform / OpenTofu local working files and sensitive outputs
+.terraform/
+.terraform.d/
+.terraformrc
+terraform.rc
+*.tfstate
+*.tfstate.*
+.terraform.tfstate.lock.info
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+plan.out
+*.plan.json
+crash.log
+crash.*.log
+# Keep .terraform.lock.hcl tracked for reproducible provider selection.
+
+# Generated website output
+/website/public/
+/website/resources/_gen/
+/website/.hugo_build.lock

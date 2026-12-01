@@ -1,37 +1,72 @@
 # IaC Stack Controller
 
+<div align="center">
+
 **Adopt. Don't rebuild.**
 
-IaC Stack Controller brings existing infrastructure automation into a declarative Kubernetes lifecycle. Declare a stack, select a workflow, and let Kubernetes track the infrastructure intent and its execution.
+Bring your existing infrastructure, IaC code, and automation into a declarative Kubernetes lifecycle.
 
-| Core pillar | What it gives you |
-| --- | --- |
-| **Seamless Adoption** · Adopt without rebuilding | Reuse existing IaC modules, infrastructure, state, and automation. Validate state ownership and locking before transferring control of an existing stack. |
-| **Workflow Freedom** · Your workflows, your rules | Choose your runner, execution stages, approvals, and policy. Register a compatible Argo WorkflowTemplate and select it per stack with `workflowRef.name`. |
-| **Declarative Lifecycle** · Continuous reconciliation | Manage dependencies, retries, drift checks, retention, and destruction through the Kubernetes API. Inspect progress through status, conditions, events, logs, and metrics. |
+| **Seamless Adoption** | **Workflow Freedom** | **Declarative Lifecycle** |
+| :---: | :---: | :---: |
+| Reuse what you have | Your workflows, your rules | Reconcile continuously |
 
-**Status:** early development. This repository contains the standalone source and development installation. Published release artifacts and licensing are pending. Argo Workflows is the implemented execution integration. The reference test workflows exercise Terraform and OpenTofu.
+</div>
 
-## Get started
+[Get started](docs/getting-started.md) · [Workflow examples](docs/workflow-examples.md) · [API reference](docs/api-reference.md) · [Architecture](docs/architecture.md)
 
-- [Try a stack in Kind](docs/getting-started.md#try-a-stack-in-kind) using the local developer smoke test.
-- [Install into a development cluster with Argo Workflows](docs/getting-started.md#use-an-existing-argo-workflows-installation).
-- [Register your own workflow](docs/getting-started.md#register-a-workflow) and see the [execution contract](docs/iacstack-execution-contract.md).
-- [Run the full test suite](tests/README.md).
+## What is IaC Stack Controller?
+
+IaC Stack Controller is a Kubernetes controller for managing Infrastructure as Code through an `IaCStack` resource. It coordinates when a stack runs and tracks the result. Argo Workflows orchestrates the selected pipeline, where your team defines how to plan, review, and apply the change.
+
+Teams can keep their modules, state, and automation while adding reconciliation and lifecycle controls through the Kubernetes API. [Concepts and adoption](docs/concepts.md)
 
 ## How it works
 
-The controller reconciles `IaCStack` resources, evaluates dependencies, manages execution eligibility and authorization, and tracks results. Argo Workflows orchestrates the chosen execution. The workflow resolves the source and target, operates the infrastructure, and reports the outcome. That separation lets an existing workflow keep its own execution logic and governance.
+### Declare an infrastructure stack
 
-[Architecture and responsibilities](docs/architecture.md) · [Operations](docs/operations.md) · [Roadmap](docs/planned-evolutions.md)
+Point the stack to an IaC repository and choose a registered workflow. In this example, the workflow maps `inputs` directly to module variables.
 
-## Repository layout
+```yaml
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: app-compute
+spec:
+  sourceRef:
+    repository: https://github.com/org/infrastructure.git
+    path: stacks/compute
+    version: v1.0.0
+  workflowRef:
+    name: direct
+  inputs:
+    instance_type: t3.medium
+    instance_count: "3"
+```
 
-| Path | Contents |
-| --- | --- |
-| [api/](api/) | Kubernetes API types. The installable CRD lives in [config/crd/](config/crd/). |
-| [cmd/](cmd/) | Controller executable and optional workflow integration CLI. |
-| [internal/](internal/) | Reconciliation, execution contract, Argo adapter, and observability. |
-| [config/](config/) | Base Kubernetes installation, controller settings, and RBAC. |
-| [docs/](docs/) | Architecture, integration, development installation, and operations. |
-| [tests/](tests/) | Contract and Kind integration checks, with self-contained workflow fixtures. |
+You can also use inputs to express higher-level intent. For a module that resolves its configuration from `entity: br` and `environment: prod`, pass those values and let the workflow translate them into module variables. [Full stack examples and field reference](docs/api-reference.md)
+
+### Execute the selected workflow
+
+Use `workflowRef.name` to select an integration registered by your platform team. The [five example walkthroughs](docs/workflow-examples.md) cover:
+
+- [Direct apply](docs/workflow-examples.md#1-direct-apply) — validate, plan, and apply in a disposable lab.
+- [Manual approval](docs/workflow-examples.md#2-manual-approval) — review the plan and approve or reject it in Argo.
+- [OPA governance](docs/workflow-examples.md#3-opa-governance) — apply automatically, request approval, or block.
+- [Checkov security review](docs/workflow-examples.md#4-checkov-security-review) — review findings with an optional blocking policy.
+- [Infracost review](docs/workflow-examples.md#5-infracost-review) — review the estimated cost change before apply.
+
+The diagram shows **one example**, a workflow with OPA governance and optional human approval.
+
+![OPA workflow showing policy, human approval, controller authorization, and execution results](docs/diagrams/execute-selected-workflow.svg)
+
+### Reconcile over time
+
+The controller coordinates executions as intent changes and schedules drift checks. The workflow detects drift and can remediate automatically or wait for approval. Request an explicit destroy, or configure whether deleting the stack retains or destroys its resources. [Lifecycle and drift](docs/concepts.md#lifecycle-and-drift)
+
+## Documentation
+
+- [Get started](docs/getting-started.md) — installation paths and the first stack.
+- [Concepts](docs/concepts.md) — the three pillars, brownfield adoption, and reconciliation.
+- [Architecture](docs/architecture.md) — component responsibilities and supported tools.
+- [Workflow examples](docs/workflow-examples.md) — step-by-step behavior, configuration, and integrating your own pipeline.
+- [API reference](docs/api-reference.md) — stack fields, practical manifests, and lifecycle settings.

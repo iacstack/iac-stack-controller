@@ -1,0 +1,71 @@
+---
+title: Construa uma pipeline do zero
+description: Monte e execute um WorkflowTemplate multi-step.
+weight: 80
+---
+
+Comece pelo quickstart funcional. O [WorkflowTemplate completo, RBAC e política]({{< site-asset "examples/consumer/workflow.yaml" >}}) implementa os steps abaixo. Use [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) para instalar e rodar; trechos explicam cada parte, não são manifests independentes.
+
+## 1. Declare entrypoint e identidade
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-governed-lab
+  namespace: argo-workflows
+spec:
+  entrypoint: pipeline
+  serviceAccountName: iacstack-quickstart
+  arguments:
+    parameters:
+      - name: intent
+```
+
+O controller preenche intent. ServiceAccount precisa de acesso a alvo/backend e task results Argo; autorização acrescenta get na IaCStack e patch no status. Lab restringe a três stacks nomeadas; produção também exige admissão restrita ao claim.
+
+## 2. Desenhe etapas
+| Step | Responsabilidade | Contrato |
+| --- | --- | --- |
+| plan | Validar intenção, resolver Git e binding, init, validate, salvar plano | resolve e token |
+| policy | OPA avalia documento derivado do plan | Resultado Argo |
+| progress | Reportar necessidade de aprovação | execution-state |
+| approval | Suspend opcional, Reject padrão | Output supplied Argo |
+| authorize | Decisão, pedido de token ou resultado terminal | authorization-request/result |
+| apply | Conferir token, claim, apply do plano salvo, verificar | claim e Verified |
+
+## 3. Escolha imagem por step
+
+Use runner oficial via script.image ou container.image, ou [seu runner próprio]({{< relref "/docs/tutorials/custom-runner" >}}) com CLI. Passe INTENT e WORKFLOW aos steps da CLI. OPA usa imagem separada e política montada. Nomes de etapas e ferramentas são definidos por você.
+
+## 4. Resolva e transporte
+Valide repositório/path e binding existente, respeite pinnedReference, resolva commit imutável e publique output da CLI:
+
+```yaml
+outputs:
+  parameters:
+    - name: resolved-source
+      globalName: resolved-source
+      valueFrom:
+        path: /tmp/resolved-source
+```
+
+Exemplo salva workspace e plano binário em PVC por workflow. Token vincula hash do plano, revisão, binding, hash de intent e engine. OPA lê documento pequeno de decisão, não state. Consulte [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
+
+## 5. Aprovação não é autorização
+
+```bash
+iacstack authorization request --token "$TOKEN"
+# Complete request step and publish the global output.
+# In a separate apply step, verify saved plan and context:
+iacstack authorization claim --token "$TOKEN" --timeout 30s
+# Apply the verified saved plan and verify the outcome.
+```
+
+Use steps distintos de pedido e mutação. Apply sem mudanças reporta NoChanges; recusa reporta Blocked; falhas falham o step. Verified exige verificação real. Consulte [Referência da CLI]({{< relref "/docs/reference/execution-cli" >}}).
+
+## 6. Registre e teste
+
+Os [values Helm completos]({{< site-asset "examples/consumer/controller-values.yaml" >}}) registram alias e mapeiam sinais. Três manifests de stack exercitam decisões com mesmo workflow. Siga [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) para comandos e resultados. Produção exige integridade de workspace, proveniência, validação de alvo, locking e admissão mais fortes que o lab educacional.
+
+Próximo passo: [Migre GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}).

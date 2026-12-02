@@ -869,6 +869,22 @@ def quickstart(lab):
     require(lab.chart_config() == original_config, "O rollback não restaurou a configuração.")
     require(lab.execution(name)["workflow"] == run["workflow"], "O rollback alterou a tentativa da stack.")
 
+    lab.patch(name, reconciliation={"driftCheckInterval": "30s"})
+    baseline = lab.terminal(name, "Ready", after=run["sequence"])
+    namespace = "iacstack-quickstart"
+    external = "changed out of band"
+    lab.kubectl("-n", namespace, "patch", "cm", name, "--type=merge",
+                "-p", json.dumps({"data": {"message": external}}))
+    require(lab.get(namespace, "cm", name)["data"]["message"] == external,
+            "O teste não alterou o ConfigMap fora do workflow.")
+    repaired = lab.terminal(name, "Ready", after=baseline["sequence"], reason="Verified")
+    require(repaired["trigger"] == "DriftCheck" and repaired["workflow"] != baseline["workflow"],
+            "O ConfigMap não foi reconciliado por uma checagem periódica.")
+    require(lab.get(namespace, "cm", name)["data"]["message"] == updated
+            and lab.stack(name)["spec"]["inputs"]["message"] == updated,
+            "O drift não foi corrigido para o valor declarado.")
+    lab.patch(name, reconciliation={"driftCheckInterval": None})
+
 
 SCENARIOS = {
     "quickstart": quickstart,

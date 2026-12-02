@@ -42,6 +42,39 @@ def check_workflows(docs):
                         command(shell, "-n", input=cmaps[volume["configMap"]["name"]]["data"][Path(script).name])
     return workflows
 
+def check_aliases(values, workflows, stacks):
+    config = yaml.safe_load(values.read_text())
+    aliases = {alias["name"]: alias for alias in config["workflows"]}
+    assert len(aliases) == len(config["workflows"]), values
+
+    def connected_outputs(template, seen):
+        if template in seen:
+            return set()
+        seen.add(template)
+        outputs = set()
+        for recipe in workflows[template]["templates"]:
+            outputs.update(p["globalName"] for p in recipe.get("outputs", {}).get("parameters", [])
+                           if p.get("globalName"))
+            for step in (s for group in recipe.get("steps", []) for s in group):
+                if ref := step.get("templateRef"):
+                    outputs.update(connected_outputs(ref["name"], seen))
+        return outputs
+
+    for path, expected_alias in stacks:
+        stack = yaml.safe_load(path.read_text())
+        selected = stack["spec"]["workflowRef"]["name"]
+        assert selected == expected_alias, path
+        alias = aliases[selected]
+        name = alias["templateRef"]["name"]
+        workflow = workflows[name]
+        assert alias["serviceAccountName"] == workflow["serviceAccountName"], name
+        mapped = alias["parameters"]
+        assert mapped["input"]["intent"] in {
+            p["name"] for p in workflow["arguments"]["parameters"]
+        }, name
+        assert set(mapped["output"].values()) <= connected_outputs(name, set()), name
+
+
 def check_reports():
     script = ROOT / "eks-lab/reports/render-report.sh"
     metadata = dict(stack="<lab>&", environment="SANDBOX", engine="Terraform", version="1.0",
@@ -138,8 +171,14 @@ esac
         )
 
 def main():
-    check_workflows(bundle("quickstart"))
+    direct = check_workflows(bundle("quickstart"))
     kind = check_workflows(bundle("consumer") + [yaml.safe_load((ROOT / "kind-lab/manual-workflow.yaml").read_text())])
+    check_aliases(ROOT / "kind-lab/controller-values.yaml", direct | kind, (
+        (ROOT / "quickstart/stack.yaml", "direct"),
+        (ROOT / "kind-lab/manual.yaml", "manual-lab"),
+        (ROOT / "consumer/auto.yaml", "governed-lab"),
+        (ROOT / "consumer/deny.yaml", "governed-lab"),
+    ))
     with TemporaryDirectory() as temp:
         lab = Path(temp) / "eks-lab"
         shutil.copytree(ROOT / "eks-lab", lab, ignore=shutil.ignore_patterns("rendered"))
@@ -155,6 +194,12 @@ def main():
             assert (rendered / "s3-suffix").read_text().strip() == suffix
             docs = bundle(rendered)
             eks = check_workflows(docs)
+            check_aliases(rendered / "controller-values.yaml", direct | eks, (
+                (rendered / "direct-stack.yaml", "direct-aws-sg"),
+                (rendered / "manual-stack.yaml", "manual-aws-sg"),
+                *((rendered / f"{name}.yaml", "governed-opa-aws")
+                  for name in ("opa-s3-private", "opa-s3-public", "opa-vpc")),
+            ))
             artifact_config = next(d for d in docs if d["metadata"]["name"] == "iacstack-lab-artifacts")
             s3 = yaml.safe_load(artifact_config["data"]["s3"])["s3"]
             assert s3["endpoint"] == f"s3.{region}.amazonaws.com"

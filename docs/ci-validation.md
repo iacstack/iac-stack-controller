@@ -7,7 +7,7 @@ The project preserves the existing test coverage while avoiding the full Kuberne
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
 | [CI / pull request validation](../.github/workflows/validate.yml) | Every PR, main push, manual, reusable release core | Path-aware checks; stable CI gate. Main push repeats relevant core checks only. Manual runs all contribution checks. |
-| [IaCStack E2E em Kind](../.github/workflows/iacstack-kind-e2e.yml) | Daily 05:00 UTC, manual, reusable | Full 12-job regression (2 engines × 6 groups); internal smoke profile for relevant PRs. |
+| [IaCStack E2E em Kind](../.github/workflows/iacstack-kind-e2e.yml) | Daily 05:00 UTC, manual, harness PR, reusable | Full 12-job regression (2 engines × 6 groups); internal smoke profile for relevant PRs. |
 | [Security checks](../.github/workflows/security.yml) | Daily 05:30 UTC, manual, reusable | CodeQL/govulncheck; Trivy all images in full profile. Code-only profile for Go PRs. |
 | [Image build and smoke](../.github/workflows/image-build.yml) | Reusable only | Three target builds and runtime smoke checks; called by relevant CI and release. |
 | [Documentation build check](../.github/workflows/documentation-check.yml) | Reusable only | Hugo build preview; no deployment privileges. |
@@ -32,11 +32,11 @@ Routing is implemented and self-tested by [scope.py](../.github/ci/scope.py). Th
 | Helm chart | Helm, contract, Kind smoke |
 | Dockerfile, engine licenses or security gate | Image builds/smoke and full security; Docker/license changes also Kind smoke |
 | Contract tests | Contract |
-| E2E harness | Contract, Kind smoke |
+| E2E harness | Contract and Kind smoke; separate full Kind regression |
 | Acceptance scripts | Contract and separate Checkov exercise |
 | Workflow or CI routing changes / unknown paths | All applicable contribution checks |
 
-The smoke profile runs OpenTofu quickstart in one disposable Kind cluster, including chart install, create/update, upgrade/rollback and uninstall checks in the existing harness. It is not a substitute for the 12-job regression. Main pushes run only the relevant core checks because PR smoke and security already run on the merge candidate; nightly and release protect against integration changes. Direct pushes to main are discouraged; use branch protection.
+The smoke profile runs OpenTofu quickstart in one disposable Kind cluster, including chart install, create/update/drift, upgrade/rollback and uninstall checks in the existing harness. It is not a substitute for the 12-job regression. Main pushes run only the relevant core checks because PR smoke and security already run on the merge candidate; nightly and release protect against integration changes. Direct pushes to main are discouraged; use branch protection.
 
 Do not require the 12 regression matrix jobs or path-filtered workflow statuses in branch protection. Require the exact observed CI gate status and maintainer review; examine separate Checkov checks when affected. Maintainers can request full regression for changes affecting claims, destroy, state adoption or concurrency. PRs are not released automatically, and do not get package-write or Pages deployment credentials.
 

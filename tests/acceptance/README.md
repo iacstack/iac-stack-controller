@@ -8,8 +8,9 @@ After publishing the release and matching documentation, choose **Actions → Do
 | --- | --- |
 | Getting started | Anonymous chart/image pulls, create and verify ConfigMap |
 | Direct apply | Changed input and verified update |
-| Manual approval | Reject before mutation, change input, approve and verify |
-| OPA governance | AutoApply, RequireApproval and Deny; target checks |
+| Manual approval | Published policy-free manual template: reject before mutation, change input, approve and verify |
+| OPA governance | Published Kind OPA workflow: AutoApply and Deny; target checks. The regression suite separately covers RequireApproval. |
+| Direct drift | Change the published quickstart ConfigMap out of band; verify DriftCheck restores the declared value |
 | Checkov | Known encryption finding, explicit block, corrected plan passes that gate |
 | Infracost | Authenticated scan and inspect for both plan sizes; inspect numerical estimates |
 

@@ -4,6 +4,10 @@ on:
   schedule:
     - cron: '0 5 * * *'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tests/e2e/**'
+      - '.github/workflows/iacstack-kind-e2e.yml'
   workflow_call:
     inputs:
       profile:

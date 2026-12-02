@@ -8,6 +8,8 @@ The `IaCStack` is a persistent declaration in the Kubernetes API. IaC Stack Cont
 
 ![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}})
 
+Solid arrows show intent and execution. Dashed arrows show the result returning through Argo and the controller updating the stack status. The Argo adapter is part of the controller, not a separately deployed service.
+
 ## Separation of responsibilities
 
 | Component | Responsibility |

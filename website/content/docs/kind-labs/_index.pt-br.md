@@ -1,7 +1,8 @@
 ---
 title: Laboratórios no Kind
+linkTitle: Labs no Kind
 description: Crie ConfigMaps com aprovação, compare decisões do OPA e corrija drift em um cluster Kind local.
-weight: 14
+weight: 11
 ---
 
 Faça estes exercícios no cluster descartável do [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}), onde o primeiro apply direto cria o ConfigMap `hello-stack`. Os recursos e o state ficam no Kubernetes. Não precisa de conta AWS, credenciais, bucket S3 nem EKS.
@@ -120,13 +121,16 @@ kubectl -n platform-system get iacstack hello-stack -w
 Quando a stack estiver pronta, encerre a observação e faça uma alteração fora do workflow:
 
 ```bash
+DESIRED_MESSAGE=$(kubectl -n platform-system get iacstack hello-stack \
+  -o jsonpath='{.spec.inputs.message}')
+printf '%s\n' "$DESIRED_MESSAGE"
 kubectl -n iacstack-quickstart patch configmap hello-stack --type=merge \
   -p '{"data":{"message":"changed out of band"}}'
 kubectl -n iacstack-quickstart get configmap hello-stack \
   -o jsonpath='{.data.message}{"\n"}' -w
 ```
 
-Na próxima reconciliação periódica bem-sucedida, a mensagem volta para `Hello from IaCStack`. Encerre a observação e verifique a execução da stack:
+Na próxima reconciliação periódica bem-sucedida, a mensagem volta ao valor de `DESIRED_MESSAGE`. Encerre a observação e verifique a execução da stack:
 
 ```bash
 kubectl -n platform-system get iacstack hello-stack \

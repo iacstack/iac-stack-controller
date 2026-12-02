@@ -14,7 +14,7 @@
     {
       "Effect": "Allow",
       "Action": "ec2:CreateVpc",
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:vpc/*",
       "Condition": {
         "StringEquals": {
           "aws:RequestTag/Project": "iacstack-lab",
@@ -25,7 +25,7 @@
     {
       "Effect": "Allow",
       "Action": "ec2:CreateTags",
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:vpc/*",
       "Condition": {
         "StringEquals": {
           "ec2:CreateAction": "CreateVpc",
@@ -40,7 +40,7 @@
         "ec2:CreateTags",
         "ec2:DeleteTags"
       ],
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:vpc/*",
       "Condition": {
         "StringEquals": {
           "ec2:ResourceTag/Project": "iacstack-lab",
@@ -59,7 +59,7 @@
         "ec2:ModifyVpcAttribute",
         "ec2:DeleteVpc"
       ],
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:vpc/*",
       "Condition": {
         "StringEquals": {
           "ec2:ResourceTag/Project": "iacstack-lab",
@@ -78,8 +78,8 @@
         "s3:GetReplicationConfiguration"
       ],
       "Resource": [
-        "arn:aws:s3:::iacstack-opa-s3-public-LAB_ACCOUNT_ID-use1",
-        "arn:aws:s3:::iacstack-opa-s3-private-LAB_ACCOUNT_ID-use1"
+        "arn:aws:s3:::iacstack-opa-s3-public-LAB_ACCOUNT_ID-LAB_BUCKET_SUFFIX",
+        "arn:aws:s3:::iacstack-opa-s3-private-LAB_ACCOUNT_ID-LAB_BUCKET_SUFFIX"
       ]
     },
     {
@@ -91,7 +91,7 @@
         "s3:PutBucketPublicAccessBlock"
       ],
       "Resource": [
-        "arn:aws:s3:::iacstack-opa-s3-private-LAB_ACCOUNT_ID-use1"
+        "arn:aws:s3:::iacstack-opa-s3-private-LAB_ACCOUNT_ID-LAB_BUCKET_SUFFIX"
       ]
     },
     {

@@ -20,6 +20,10 @@ spec:
         value: "LAB_ACCOUNT_ID"
       - name: LAB_BUCKET
         value: "LAB_STATE_BUCKET"
+      - name: LAB_AWS_REGION
+        value: "LAB_REGION"
+      - name: LAB_S3_SUFFIX
+        value: "LAB_BUCKET_SUFFIX"
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
       - name: WORKFLOW
@@ -281,6 +285,10 @@ spec:
         value: "LAB_ACCOUNT_ID"
       - name: LAB_BUCKET
         value: "LAB_STATE_BUCKET"
+      - name: LAB_AWS_REGION
+        value: "LAB_REGION"
+      - name: LAB_S3_SUFFIX
+        value: "LAB_BUCKET_SUFFIX"
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
       - name: WORKFLOW
@@ -327,6 +335,8 @@ spec:
       env:
       - name: VPC_ID
         value: '{{inputs.parameters.vpc-id}}'
+      - name: LAB_AWS_REGION
+        value: "LAB_REGION"
       volumeMounts:
       - name: lab-scripts
         mountPath: /lab/scripts

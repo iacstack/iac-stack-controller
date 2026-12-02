@@ -1,6 +1,6 @@
 ---
 title: Operação
-weight: 45
+weight: 40
 ---
 
 Use esta seção para inspecionar uma execução, investigar uma falha ou integrar a telemetria do controller à sua plataforma.

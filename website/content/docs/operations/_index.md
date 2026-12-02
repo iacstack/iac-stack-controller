@@ -1,6 +1,6 @@
 ---
 title: Operations
-weight: 45
+weight: 40
 ---
 
 Use this section to inspect an execution, diagnose a failure, or connect the controller's telemetry to your platform.

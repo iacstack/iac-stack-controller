@@ -20,6 +20,8 @@ spec:
         value: "LAB_ACCOUNT_ID"
       - name: LAB_BUCKET
         value: "LAB_STATE_BUCKET"
+      - name: LAB_AWS_REGION
+        value: "LAB_REGION"
       - name: LAB_EXPECTED_VPC
         value: "LAB_VPC_ID"
       - name: INTENT
@@ -65,6 +67,8 @@ spec:
         value: "LAB_ACCOUNT_ID"
       - name: LAB_BUCKET
         value: "LAB_STATE_BUCKET"
+      - name: LAB_AWS_REGION
+        value: "LAB_REGION"
       - name: LAB_EXPECTED_VPC
         value: "LAB_VPC_ID"
       - name: INTENT
@@ -128,6 +132,8 @@ spec:
         value: "LAB_ACCOUNT_ID"
       - name: LAB_BUCKET
         value: "LAB_STATE_BUCKET"
+      - name: LAB_AWS_REGION
+        value: "LAB_REGION"
       - name: LAB_EXPECTED_VPC
         value: "LAB_VPC_ID"
       - name: INTENT

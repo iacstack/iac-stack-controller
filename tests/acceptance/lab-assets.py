@@ -77,20 +77,50 @@ def main():
     check_workflows(bundle("quickstart"))
     kind = check_workflows(bundle("consumer") + [yaml.safe_load((ROOT / "kind-lab/manual-workflow.yaml").read_text())])
     with TemporaryDirectory() as temp:
-        rendered = Path(temp) / "rendered"
-        shutil.copytree(ROOT / "eks-lab", rendered)
-        settings = {"LAB_ACCOUNT_ID": "123456789012", "LAB_STATE_BUCKET": "iacstack-docs-test",
-                    "LAB_VPC_ID": "vpc-0123456789abcdef0"}
-        for path in (*rendered.rglob("*.yaml"), *rendered.glob("*-permissions.json")):
-            text = path.read_text()
-            for key, value in settings.items():
-                text = text.replace(key, value)
-            path.write_text(text)
-        eks = check_workflows(bundle(rendered))
-        env = next(t for t in eks["iacstack-direct-aws-sg-steps"]["templates"]
-                   if t["name"] == "plan")["container"]["env"]
-        assert {"name": "LAB_EXPECTED_ACCOUNT", "value": settings["LAB_ACCOUNT_ID"]} in env
-        assert {"name": "LAB_BUCKET", "value": settings["LAB_STATE_BUCKET"]} in env
+        lab = Path(temp) / "eks-lab"
+        shutil.copytree(ROOT / "eks-lab", lab, ignore=shutil.ignore_patterns("rendered"))
+        rendered = lab / "rendered"
+        renderer = lab / "render.sh"
+        account, vpc, bucket = "123456789012", "vpc-0123456789abcdef0", "iacstack-docs-test"
+        for region in ("cn-north-1", "us-gov-west-1", "invalid/region"):
+            result = subprocess.run(["bash", renderer, region, account, vpc, bucket],
+                                    text=True, capture_output=True)
+            assert result.returncode == 2 and not rendered.exists(), (region, result.stderr)
+        for region, suffix in (("us-east-1", "use1"), ("eu-west-1", "eu-west-1")):
+            command("bash", renderer, region, account, vpc, bucket)
+            assert (rendered / "s3-suffix").read_text().strip() == suffix
+            docs = bundle(rendered)
+            eks = check_workflows(docs)
+            artifact_config = next(d for d in docs if d["metadata"]["name"] == "iacstack-lab-artifacts")
+            s3 = yaml.safe_load(artifact_config["data"]["s3"])["s3"]
+            assert s3["endpoint"] == f"s3.{region}.amazonaws.com"
+            assert s3["region"] == region and s3["bucket"] == bucket
+            for template_name, steps_to_check in (
+                ("iacstack-direct-aws-sg-steps", {"validate", "plan", "apply"}),
+                ("iacstack-manual-aws-sg-steps", {"validate", "plan", "apply"}),
+                ("iacstack-governed-opa-aws-steps", {"plan", "apply", "observe"}),
+            ):
+                recipes = {t["name"]: t for t in eks[template_name]["templates"]}
+                for step in steps_to_check:
+                    env = {e["name"]: e["value"] for e in recipes[step]["container"]["env"]}
+                    assert env["LAB_AWS_REGION"] == region
+                    if step != "observe":
+                        assert env["LAB_EXPECTED_ACCOUNT"] == account
+                        assert env["LAB_BUCKET"] == bucket
+                        if template_name == "iacstack-governed-opa-aws-steps":
+                            assert env["LAB_S3_SUFFIX"] == suffix
+                        else:
+                            assert env["LAB_EXPECTED_VPC"] == vpc
+            opa_permissions = (rendered / "opa-permissions.json").read_text()
+            sg_permissions = (rendered / "sg-permissions.json").read_text()
+            assert f"arn:aws:ec2:{region}:{account}:vpc/{vpc}" in sg_permissions
+            assert f"arn:aws:ec2:{region}:{account}:vpc/*" in opa_permissions
+            for visibility in ("public", "private"):
+                assert f"arn:aws:s3:::iacstack-opa-s3-{visibility}-{account}-{suffix}" in opa_permissions
+            for path in (*rendered.rglob("*.yaml"), *rendered.glob("*-permissions.json")):
+                assert all(marker not in path.read_text() for marker in (
+                    "LAB_ACCOUNT_ID", "LAB_STATE_BUCKET", "LAB_VPC_ID", "LAB_REGION", "LAB_BUCKET_SUFFIX"
+                )), path
     def steps(workflow):
         return [s["name"] for group in workflow["templates"][0]["steps"] for s in group]
     assert "policy" not in steps(kind["iacstack-kind-manual"])

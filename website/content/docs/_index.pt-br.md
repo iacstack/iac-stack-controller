@@ -4,25 +4,16 @@ type: docs
 weight: 1
 ---
 
-O IaC Stack Controller acompanha o ciclo de vida das stacks declaradas no Kubernetes. Cada `IaCStack` seleciona o workflow que o Argo executa.
+O IaC Stack Controller acrescenta reconciliação ao Terraform e ao OpenTofu sem impor como planejar, aprovar ou aplicar. O Kubernetes guarda a intenção da stack, o controller coordena o ciclo de vida, e seu workflow no Argo roda a pipeline que você escolheu.
 
-## Por onde começar
+## Encontre seu ponto de partida
 
-- **Primeiro contato?** [Comece no Kind]({{< relref "/docs/getting-started/quickstart" >}}). Use um cluster local para ver apply direto, aprovação, OPA e drift em ConfigMaps. Não precisa de conta AWS.
-- **Já tem um EKS de sandbox?** [Abra os labs no EKS]({{< relref "/docs/eks-labs" >}}). Use um cluster existente para executar Terraform com Pod Identity e S3 e conferir o resultado na AWS.
-- **Quer só instalar em um Kubernetes existente?** Siga a [instalação com Helm]({{< relref "/docs/getting-started/helm" >}}).
+{{< reader-paths >}}
 
-## Explore a documentação
+## Siga uma trilha
 
-- [O que é o IaC Stack?]({{< relref "/docs/what-is-iacstack" >}}) apresenta o produto e o papel do controller.
-- [Primeiros passos]({{< relref "/docs/getting-started" >}}) explica como instalar e executar a primeira stack.
-- [Conceitos]({{< relref "/docs/concepts" >}}) explica por que usar o controller e onde o GitOps entra.
-- [Como funciona]({{< relref "/docs/how-it-works" >}}) acompanha a intenção da declaração até a reconciliação.
-- [Tutoriais]({{< relref "/docs/tutorials" >}}) reúne exemplos avançados, integrações e personalização de workflows.
-- [Arquitetura]({{< relref "/docs/architecture" >}}) explica as responsabilidades do controller, do adapter e do runner.
-- [Operação]({{< relref "/docs/operations" >}}) cobre ciclo de vida, state e diagnóstico.
-- [Referência]({{< relref "/docs/reference" >}}) reúne os links da API e do contrato de execução.
+- **Primeira execução:** [Crie e atualize um ConfigMap no Kind]({{< relref "/docs/getting-started/quickstart" >}}). Depois, escolha aprovação, OPA ou drift no [catálogo de labs]({{< relref "/docs/labs" >}}).
+- **Hora de customizar:** [Acrescente uma etapa real ao seu workflow]({{< relref "/docs/tutorials/create-workflow" >}}), [sincronize uma stack a partir do Git]({{< relref "/docs/tutorials/sync-from-git" >}}) ou [consulte os guias por tarefa]({{< relref "/docs/tutorials" >}}).
+- **Avaliando adoção:** veja [o que o controller faz]({{< relref "/docs/what-is-iacstack" >}}), [quem cuida de cada componente]({{< relref "/docs/architecture" >}}) e [como os modelos de execução se comparam]({{< relref "/docs/concepts/choosing-a-controller" >}}). O projeto está em alpha.
 
-## Plataforma e autores de workflows
-
-[Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) · [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) · [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}}) · [Migre GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) · [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}) · [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}})
+[Instale em um cluster existente]({{< relref "/docs/getting-started/helm" >}}) · [Referência da API e de execução]({{< relref "/docs/reference" >}})

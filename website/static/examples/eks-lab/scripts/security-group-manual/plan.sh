@@ -21,7 +21,7 @@ if [[ "$vpc_id" != "${LAB_EXPECTED_VPC}" ]]; then
   printf '%s\n' 'spec.inputs.vpc_id must match the sandbox VPC configured for this workflow.' >&2
   exit 1
 fi
-export TF_VAR_account_id=${LAB_EXPECTED_ACCOUNT} TF_VAR_region=us-east-1 TF_VAR_vpc_id="$vpc_id"
+export TF_VAR_account_id=${LAB_EXPECTED_ACCOUNT} TF_VAR_region="$LAB_AWS_REGION" TF_VAR_vpc_id="$vpc_id"
 plan_args=()
 if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
 token() {
@@ -32,7 +32,7 @@ revision="$(git -C /workspace/source rev-parse HEAD)"
 [[ -z "$pinned" || "$revision" == "$pinned" ]]
 iacstack resolve --reference "$revision" --binding "$binding"
 cd /workspace/source/.iacstack-root
-"$IAC_ENGINE" init -input=false -backend-config=bucket=${LAB_BUCKET} "-backend-config=key=states/$stack/terraform.tfstate" -backend-config=region=us-east-1 -backend-config=encrypt=true -backend-config=use_lockfile=true
+"$IAC_ENGINE" init -input=false -backend-config=bucket=${LAB_BUCKET} "-backend-config=key=states/$stack/terraform.tfstate" "-backend-config=region=$LAB_AWS_REGION" -backend-config=encrypt=true -backend-config=use_lockfile=true
 status=0
 "$IAC_ENGINE" plan -input=false -detailed-exitcode -out=/workspace/change.plan "${plan_args[@]}" || status=$?
 case "$status" in

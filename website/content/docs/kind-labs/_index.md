@@ -1,7 +1,7 @@
 ---
 title: Kind labs
 description: Create ConfigMaps with approval, compare OPA decisions and recover from drift in a local Kind cluster.
-weight: 14
+weight: 11
 ---
 
 Run these exercises in the disposable cluster from [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}), where the first direct apply creates the `hello-stack` ConfigMap. All resources and IaC state stay in Kubernetes. No AWS account, credentials, S3 bucket or EKS cluster is needed.
@@ -120,13 +120,16 @@ kubectl -n platform-system get iacstack hello-stack -w
 After the stack is ready, stop the watch and make the out-of-band edit:
 
 ```bash
+DESIRED_MESSAGE=$(kubectl -n platform-system get iacstack hello-stack \
+  -o jsonpath='{.spec.inputs.message}')
+printf '%s\n' "$DESIRED_MESSAGE"
 kubectl -n iacstack-quickstart patch configmap hello-stack --type=merge \
   -p '{"data":{"message":"changed out of band"}}'
 kubectl -n iacstack-quickstart get configmap hello-stack \
   -o jsonpath='{.data.message}{"\n"}' -w
 ```
 
-Within the next successful periodic reconciliation, the message returns to `Hello from IaCStack`. Stop the watch, check the stack’s execution and inspect the completed workflow logs:
+Within the next successful periodic reconciliation, the message returns to `DESIRED_MESSAGE`. Stop the watch, check the stack’s execution and inspect the completed workflow logs:
 
 ```bash
 kubectl -n platform-system get iacstack hello-stack \

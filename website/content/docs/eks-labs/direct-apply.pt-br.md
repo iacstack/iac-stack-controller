@@ -88,7 +88,7 @@ O Argo segue para **Terraform-Apply** sem pausa. Se o plano não tiver mudanças
 2. Na mesma sessão AWS do setup, liste os Security Groups com o nome esperado na VPC do lab. A primeira coluna mostra o ID criado (prefixo `sg-`):
 
    ```bash
-   aws ec2 describe-security-groups --region us-east-1 \
+   aws ec2 describe-security-groups --region "$AWS_REGION" \
      --filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=iacstack-lab-sg" \
      --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
    ```
@@ -97,7 +97,7 @@ O Argo segue para **Terraform-Apply** sem pausa. Se o plano não tiver mudanças
 
    ```bash
    read -r -p 'ID do Security Group retornado pela AWS: ' SG_ID
-   aws ec2 describe-security-groups --region us-east-1 --group-ids "$SG_ID" \
+   aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "$SG_ID" \
      --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
    ```
 

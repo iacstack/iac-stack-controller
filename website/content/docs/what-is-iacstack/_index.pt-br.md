@@ -2,10 +2,10 @@
 title: O que é o IaC Stack Controller?
 linkTitle: O que é o IaC Stack?
 description: Entenda os componentes do produto e os fluxos de criação, detecção e correção de drift.
-weight: 5
+weight: 21
 ---
 
-O **IaC Stack Controller é um Kubernetes Operator desenvolvido em Go para orquestração de Infrastructure as Code com Kubernetes API-first.** Introduz o recurso customizado `IaCStack` para dar à infraestrutura Terraform e OpenTofu um ciclo de vida declarativo no Kubernetes. Você cria uma `IaCStack` informando a origem do código, os inputs e a pipeline que deve executar. A declaração continua na API depois que a pipeline termina. O controller acompanha esse estado desejado e coordena novas execuções quando a intenção muda ou chega a hora de checar drift.
+O **IaC Stack Controller acompanha a infraestrutura que você declara no Kubernetes**, mesmo depois que o Terraform termina. Na `IaCStack`, você informa o código, os inputs e o workflow que vai rodar. O controller observa essa declaração e coordena uma nova execução quando ela muda ou chega a hora de checar drift.
 
 ## Por que usar?
 

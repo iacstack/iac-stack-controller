@@ -15,8 +15,13 @@ weight = 10
 
 [[languages.en.menu.main]]
 name = 'Labs'
-pageRef = '/docs/getting-started'
+pageRef = '/docs/labs'
 weight = 15
+
+[[languages.en.menu.main]]
+name = 'Guides'
+pageRef = '/docs/tutorials'
+weight = 17
 
 [[languages.en.menu.main]]
 name = 'GitHub'
@@ -35,8 +40,13 @@ weight = 10
 
 [[languages.pt-br.menu.main]]
 name = 'Laboratórios'
-pageRef = '/docs/getting-started'
+pageRef = '/docs/labs'
 weight = 15
+
+[[languages.pt-br.menu.main]]
+name = 'Guias'
+pageRef = '/docs/tutorials'
+weight = 17
 
 [[languages.pt-br.menu.main]]
 name = 'GitHub'

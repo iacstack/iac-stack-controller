@@ -5,6 +5,19 @@ weight: 60
 
 Reaproveite módulos, backend, runner e governança de uma pipeline existente, inclusive uma que hoje roda no GitHub Actions. Adapte a lógica de execução para um WorkflowTemplate no Argo e conecte-o pelo contrato da IaCStack.
 
+
+## O que você pode mudar e o que precisa manter
+
+| Você decide | A integração precisa de |
+| --- | --- |
+| Módulo, inputs, imagens e etapas. Relatório HTML, OPA e formulário são opcionais. | Um `WorkflowTemplate` Argo registrado e selecionado pela stack. O YAML de GitHub Actions não roda diretamente. |
+| Identidade, alvo, backend e lock do state. | Um vínculo consistente com o alvo e um único escritor do state. Isso é responsabilidade da pipeline e do backend. |
+| Quando revisar um plano, corrigir drift ou bloquear um apply. | A intenção e os resultados no formato do contrato. Se o alias exige autorização, publique o pedido e faça o claim antes de aplicar. Aprovação humana não substitui isso. |
+
+Quer ver uma alteração antes de migrar? [Adicione uma etapa real no Kind]({{< relref "/docs/tutorials/create-workflow" >}}). Para adoção de um state existente, siga o roteiro abaixo.
+
+## Conecte uma pipeline existente
+
 1. Identifique os passos de resolução de fonte e alvo, plan, revisão e apply.
 2. Empacote as dependências do runner e a CLI `iacstack` versionada. Você também pode implementar o transporte descrito no contrato de execução.
 3. Dê ao workflow uma ServiceAccount para o alvo e o state. Registre o alias, o template e a configuração do contrato no controller. Selecione o alias com `spec.workflowRef.name`.

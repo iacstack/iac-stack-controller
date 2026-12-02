@@ -1,7 +1,8 @@
 ---
 title: Getting Started
+linkTitle: Start here
 description: Choose a local Kind lab or the Terraform labs on EKS.
-weight: 10
+weight: 5
 ---
 
 ## Choose where to start
@@ -14,3 +15,5 @@ weight: 10
 If this is your first time using the controller, start with **Kind**. The tracks are independent: you do not have to finish Kind before starting on EKS.
 
 Already have Kubernetes and only need to install the controller? Use [the Helm installation guide]({{< relref "/docs/getting-started/helm" >}}). Kind and AWS are example environments, not product dependencies.
+
+[Compare all labs by scenario]({{< relref "/docs/labs" >}}) or [learn what the controller does]({{< relref "/docs/concepts" >}}) before installing.

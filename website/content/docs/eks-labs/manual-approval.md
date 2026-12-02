@@ -56,7 +56,7 @@ The image below shows the full Plan Review rendered from the original HTML of an
 Wait for **Manual-Approval** to pause. Before choosing a decision, query AWS from the shell you used for setup. Expect `[]`. If the group already exists, stop and check the account, VPC and previous lab runs.
 
 ```bash
-aws ec2 describe-security-groups --region us-east-1 \
+aws ec2 describe-security-groups --region "$AWS_REGION" \
   --filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=iacstack-lab-manual-sg" \
   --query 'SecurityGroups[].[GroupId,GroupName]' --output json
 ```
@@ -65,7 +65,7 @@ Open **Manual-Approval → Resume**, choose **Reject** and confirm. Wait for the
 
 ```bash
 kubectl -n platform-system get iacstack "$STACK" -o json | jq '.status'
-aws ec2 describe-security-groups --region us-east-1 \
+aws ec2 describe-security-groups --region "$AWS_REGION" \
   --filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=iacstack-lab-manual-sg" \
   --query 'SecurityGroups[].[GroupId,GroupName]' --output json
 ```
@@ -105,7 +105,7 @@ Copy the `GroupId` from the AWS result for the new group. If you want to check t
 
 ```bash
 read -r -p "Security group ID: " SG_ID
-aws ec2 describe-security-groups --region us-east-1 --group-ids "$SG_ID" \
+aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "$SG_ID" \
   --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
 ```
 

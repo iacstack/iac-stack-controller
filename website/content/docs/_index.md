@@ -4,25 +4,16 @@ type: docs
 weight: 1
 ---
 
-IaC Stack Controller tracks the lifecycle of stacks declared in Kubernetes. Each `IaCStack` selects the workflow that Argo runs.
+The IaC Stack Controller adds reconciliation to Terraform and OpenTofu without prescribing how you plan, approve, or apply. Kubernetes holds the desired stack; the controller coordinates its lifecycle; your Argo workflow runs the pipeline you choose.
 
-## Where to start
+## Find your starting point
 
-- **New to the controller?** [Start with Kind]({{< relref "/docs/getting-started/quickstart" >}}). Run direct apply, approval, OPA and drift locally with ConfigMaps. No AWS account is needed.
-- **Already have a sandbox EKS cluster?** [Open the EKS labs]({{< relref "/docs/eks-labs" >}}). Run Terraform with Pod Identity and S3, then verify the result in AWS.
-- **Just installing on an existing Kubernetes cluster?** Use [the Helm installation guide]({{< relref "/docs/getting-started/helm" >}}).
+{{< reader-paths >}}
 
-## Explore the documentation
+## Follow a path
 
-- [What is IaC Stack?]({{< relref "/docs/what-is-iacstack" >}}) introduces the product and the role of the controller.
-- [Get started]({{< relref "/docs/getting-started" >}}) explains the installation paths and the first stack.
-- [Concepts]({{< relref "/docs/concepts" >}}) explains why to adopt the controller and where GitOps fits.
-- [How it works]({{< relref "/docs/how-it-works" >}}) follows an intent from declaration to reconciliation.
-- [Tutorials]({{< relref "/docs/tutorials" >}}) covers advanced examples, workflow customization and integration guides.
-- [Architecture]({{< relref "/docs/architecture" >}}) explains the responsibilities of the controller, adapter and runner.
-- [Operations]({{< relref "/docs/operations" >}}) covers lifecycle, state and troubleshooting.
-- [Reference]({{< relref "/docs/reference" >}}) links to the API and execution contract.
+- **First run:** [Create and update a ConfigMap in Kind]({{< relref "/docs/getting-started/quickstart" >}}). Then choose approval, OPA, or drift from the [lab catalog]({{< relref "/docs/labs" >}}).
+- **Ready to customize:** [Add a real step to your workflow]({{< relref "/docs/tutorials/create-workflow" >}}), [sync a stack from Git]({{< relref "/docs/tutorials/sync-from-git" >}}), or [review the guides by task]({{< relref "/docs/tutorials" >}}).
+- **Evaluating adoption:** Read [what the controller does]({{< relref "/docs/what-is-iacstack" >}}), [who owns each component]({{< relref "/docs/architecture" >}}), and the [supported execution models]({{< relref "/docs/concepts/choosing-a-controller" >}}). The project is early alpha.
 
-## Platform and workflow authors
-
-[Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) · [Platform Engineering integration]({{< relref "/docs/concepts/platform-engineering" >}}) · [Build a pipeline from scratch]({{< relref "/docs/tutorials/build-pipeline" >}}) · [Migrate GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) · [Workspace and artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}) · [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}})
+[Install in an existing cluster]({{< relref "/docs/getting-started/helm" >}}) · [API and execution reference]({{< relref "/docs/reference" >}})

@@ -1,28 +1,24 @@
 ---
-title: Additional tutorials
+title: Integration and customization guides
+linkTitle: Guides
 description: Integration guides, custom runners, security and cost reviews.
-weight: 40
+weight: 30
 ---
 
-New to the product? Start with [the Kind labs]({{< relref "/docs/getting-started/quickstart" >}}) or [the EKS labs]({{< relref "/docs/eks-labs" >}}). Use the guides below to adapt or integrate a workflow.
+If you have not run your first stack, [start in Kind]({{< relref "/docs/getting-started/quickstart" >}}). Come back here to adapt a pipeline, connect Git, or evaluate adoption.
 
-## Extra tutorials
+| I want to… | Guide |
+| --- | --- |
+| **Change a workflow and see the difference in Argo** | [Add a step to the Kind workflow]({{< relref "/docs/tutorials/create-workflow" >}}) |
+| **Deliver a declaration with GitOps** | [Sync an IaCStack in Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}) |
+| **Reuse an existing pipeline** | [Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) or [migrate from GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) |
+| **Build a multi-step pipeline** | [Design a WorkflowTemplate]({{< relref "/docs/tutorials/build-pipeline" >}}) and [pass the plan between pods]({{< relref "/docs/tutorials/workspace-artifacts" >}}) |
+| **Use my own tools and image** | [Build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}) |
+| **Customize reviews in Argo** | [Edit approval forms, labels, and reports]({{< relref "/docs/argo-customization" >}}) |
+| **Understand the controller interface** | [Execution contract]({{< relref "/docs/reference/execution-contract" >}}) and [CLI reference]({{< relref "/docs/reference/execution-cli" >}}) |
 
-Plan-only labs · [Checkov]({{< relref "/docs/tutorials/checkov-security-review" >}}) · [Infracost]({{< relref "/docs/tutorials/infracost-review" >}})
+## Try a specific task
 
-[Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}})
-
-### Build your own integration
-
-- [Create your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}) — register a new alias and run a second stack.
-- [Build a custom runner image]({{< relref "/docs/tutorials/custom-runner" >}}) — add tools or bring your own base image.
-- [Execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) — commands, transport and authorization.
-
-### Release-based and integration guides
-
-- [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}})
-- [Build a pipeline from scratch]({{< relref "/docs/tutorials/build-pipeline" >}})
-- [Migrate a GitHub Actions pipeline]({{< relref "/docs/tutorials/migrate-github-actions" >}})
-- [Workspace and artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}})
-
-[Kind regression suite]({{< relref "/docs/operations/kind-test-suite" >}})
+- [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}): exercise governed outcomes with release artifacts.
+- [Checkov]({{< relref "/docs/tutorials/checkov-security-review" >}}) and [Infracost]({{< relref "/docs/tutorials/infracost-review" >}}): try security and cost analysis on a plan without running apply.
+- [Kind regression suite]({{< relref "/docs/operations/kind-test-suite" >}}): validate the product from source.

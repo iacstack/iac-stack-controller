@@ -4,7 +4,7 @@ description: Build and execute a multi-step WorkflowTemplate.
 weight: 80
 ---
 
-Begin with the working quickstart. The [WorkflowTemplate and RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implements the steps below. Use [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) to install and run it; the snippets explain each part, not separate manifests to apply.
+Begin with the working quickstart. The [WorkflowTemplate and RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implements the steps below. The snippets explain each part, not separate manifests to apply.
 
 ## 1. Declare the entrypoint and identity
 
@@ -66,6 +66,6 @@ Use distinct request and mutation steps. No-change apply reports NoChanges; deni
 
 ## 6. Register and test
 
-The [complete Helm values]({{< site-asset "examples/consumer/controller-values.yaml" >}}) register the alias and map all signals. Three stack manifests exercise policy decisions with the same workflow. Follow [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) for commands and expected outcomes. Production requires stronger workspace integrity, provenance, target validation, locking and admission rules than this educational lab.
+The [complete Helm values]({{< site-asset "examples/consumer/controller-values.yaml" >}}) register the alias and map all signals. Three stack manifests exercise policy decisions with the same workflow. To register the alias and test an intent, follow [Create a WorkflowTemplate]({{< relref "/docs/tutorials/create-workflow" >}}). Compare policy outcomes in the [OPA labs]({{< relref "/docs/labs" >}}). Production requires stronger workspace integrity, provenance, target validation, locking and admission rules than this educational lab.
 
 Next: [Migrate GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}).

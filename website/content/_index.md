@@ -6,7 +6,7 @@ title: IaC Stack Controller
 
 Bring your existing infrastructure, IaC code, and automation into a declarative Kubernetes lifecycle. The controller manages when stacks run and tracks their outcomes. Your team decides how each workflow plans, reviews, and applies a change.
 
-[Get started]({{< relref "/docs/getting-started" >}}) · [How it works]({{< relref "/docs/how-it-works" >}}) · [Explore the workflows]({{< relref "/docs/tutorials" >}})
+[Get started]({{< relref "/docs/getting-started" >}}) · [How it works]({{< relref "/docs/what-is-iacstack" >}}#how-it-works) · [Explore the workflows]({{< relref "/docs/tutorials" >}})
 
 ## Three principles
 

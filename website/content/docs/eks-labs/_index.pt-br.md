@@ -10,6 +10,7 @@ hide_summary: true
 
 [Todos os laboratórios]({{< relref "/docs/labs" >}})
 
+## O que você vai testar
 
 Use um EKS que você já tem para testar Terraform na AWS. Comece pelo Security Group direto, depois veja o que muda com aprovação e OPA. Cada cenário roda sozinho.
 

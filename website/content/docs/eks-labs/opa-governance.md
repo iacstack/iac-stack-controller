@@ -4,6 +4,8 @@ weight: 30
 aliases: ["/docs/tutorials/opa-governance/"]
 ---
 
+## What you will try
+
 You can run this scenario immediately after setup. OPA uses the rules in `policy.rego` to select one of three paths from the Terraform plan. A private bucket proceeds automatically, a public bucket is denied and a new VPC waits for human review.
 
 ## 1. Check EKS and the workflow

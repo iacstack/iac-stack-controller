@@ -4,7 +4,7 @@ description: Monte e execute um WorkflowTemplate multi-step.
 weight: 80
 ---
 
-Comece pelo quickstart funcional. O [WorkflowTemplate e RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implementa os steps abaixo. Use [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) para instalar e rodar; trechos explicam cada parte, não são manifests independentes.
+Comece pelo quickstart funcional. O [WorkflowTemplate e RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implementa os steps abaixo. Os trechos explicam cada parte e não são manifests independentes.
 
 ## 1. Declare entrypoint e identidade
 
@@ -66,6 +66,6 @@ Use steps distintos de pedido e mutação. Apply sem mudanças reporta NoChanges
 
 ## 6. Registre e teste
 
-Os [values Helm completos]({{< site-asset "examples/consumer/controller-values.yaml" >}}) registram alias e mapeiam sinais. Três manifests de stack exercitam decisões com mesmo workflow. Siga [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) para comandos e resultados. Produção exige integridade de workspace, proveniência, validação de alvo, locking e admissão mais fortes que o lab educacional.
+Os [values Helm completos]({{< site-asset "examples/consumer/controller-values.yaml" >}}) registram alias e mapeiam sinais. Três manifests de stack exercitam decisões com mesmo workflow. Para aprender a registrar o alias e testar uma intenção, siga [Crie um WorkflowTemplate]({{< relref "/docs/tutorials/create-workflow" >}}). Compare os resultados de política no [laboratório de OPA]({{< relref "/docs/labs" >}}). Produção exige integridade de workspace, proveniência, validação de alvo, locking e admissão mais fortes que o lab educacional.
 
 Próximo passo: [Migre GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}).

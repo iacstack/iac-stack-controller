@@ -23,39 +23,50 @@ Instale ferramentas, scripts e certificados adicionais durante o build, fixe ver
 
 ## Opção B — Use uma imagem base própria
 
-Copie a CLI versionada de um runner oficial com multi-stage build. Este exemplo também copia Terraform; substitua pelo seu toolchain existente se já o fornecer.
+O Dockerfile abaixo não usa as imagens do projeto nem como base, nem como estágio de build. Ele compila a CLI de uma tag do projeto e copia o OpenTofu da distribuição upstream para uma base Debian. Use um diretório de build novo. Se já tem seu próprio toolchain, mantenha-o e adicione apenas a CLI.
 
 ```dockerfile
-FROM ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2 AS contract-cli
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS cli-build
+ARG TARGETOS
+ARG TARGETARCH
+ARG IACSTACK_VERSION=v0.1.0-alpha.2
+WORKDIR /src
+RUN git clone --depth 1 --branch "$IACSTACK_VERSION" https://github.com/iacstack/iac-stack-controller.git .
+RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+    go build -mod=readonly -trimpath -o /iacstack ./cmd/iacstack
+
+FROM ghcr.io/opentofu/opentofu:1.13.11-minimal AS engine
 FROM debian:trixie-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates git jq \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 iacstack \
-    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home iacstack
-COPY --from=contract-cli /usr/local/bin/iacstack /usr/local/bin/iacstack
-COPY --from=contract-cli /usr/local/bin/terraform /usr/local/bin/terraform
+    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack
+COPY --from=cli-build /iacstack /usr/local/bin/iacstack
+COPY --from=cli-build /src/LICENSE /src/NOTICE /src/THIRD_PARTY_NOTICES.md /usr/share/licenses/iacstack/
+COPY --from=engine /usr/local/bin/tofu /usr/local/bin/tofu
 ENV HOME=/tmp TF_IN_AUTOMATION=true TF_INPUT=false
 USER 10001:10001
 ENTRYPOINT ["bash"]
 ```
 
-A CLI está em `/usr/local/bin/iacstack` nos dois runners publicados. Use uma plataforma compatível, forneça diretório de saída gravável (padrão `/tmp`), ambiente/identidade para chamadas à API Kubernetes quando houver autorização e as ferramentas exigidas pela pipeline. O controller não inspeciona a imagem nem exige a base oficial. As imagens da release atual são Linux/amd64.
+A maneira mais simples de integrar sua pipeline ao controller é usar a CLI `iacstack`. Ela lê a intenção e escreve os sinais do contrato; o workflow expõe esses arquivos como parâmetros globais no Argo. A opção mais rápida para obter o binário já compilado é copiar `/usr/local/bin/iacstack` de um runner oficial da mesma versão em um estágio Docker separado. A release não publica o binário como um download separado no GitHub. Nos dois casos, forneça um diretório de saída gravável (padrão `/tmp`) e a identidade necessária para requisições à API do Kubernetes se houver autorização.
 
 ## Construa, verifique e publique
 
-Para a opção A, autentique-se num registry sob seu controle e execute:
+Para qualquer uma das opções, autentique-se num registry sob seu controle e execute:
 
 ```bash
 IMAGE=ghcr.io/YOUR_ORG/my-iac-runner:v1.0.0
-# Replace YOUR_ORG with a writable registry namespace and authenticate first.
+# Troque YOUR_ORG pelo namespace do seu registry e autentique-se primeiro.
 docker buildx build --platform linux/amd64 --load -t "$IMAGE" .
 docker run --rm --entrypoint /usr/local/bin/iacstack "$IMAGE" --help
-docker run --rm "$IMAGE" -ec 'id; git --version; jq --version; tofu version'
+docker run --rm --entrypoint bash "$IMAGE" -ec 'id; git --version; jq --version; tofu version'
 docker push "$IMAGE"
 ```
 
-Para a opção B, substitua `tofu version` por `terraform version`. Use tags imutáveis ou digests em ambientes compartilhados. Analise sua própria imagem; os checks de segurança do projeto cobrem apenas os artefatos oficiais. Garanta que os nodes possam baixar a imagem, incluindo imagePullSecrets no WorkflowTemplate ou sua ServiceAccount quando necessário.
+Use tags imutáveis ou digests em ambientes compartilhados. Analise sua própria imagem; os checks de segurança do projeto cobrem apenas os artefatos oficiais. Garanta que os nodes possam baixar a imagem, incluindo imagePullSecrets no WorkflowTemplate ou sua ServiceAccount quando necessário.
 
 ## Use a imagem em um workflow
 

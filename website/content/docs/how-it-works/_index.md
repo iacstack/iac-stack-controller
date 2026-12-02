@@ -2,6 +2,8 @@
 title: How it works
 description: Follow an IaCStack from declaration to execution in Argo and its next reconciliation.
 weight: 22
+toc_hide: true
+hide_summary: true
 ---
 
 An `IaCStack` is a Kubernetes API resource that describes infrastructure intent. The controller watches the declaration, determines when an execution can start, and tracks its result. Argo Workflows runs the selected pipeline.

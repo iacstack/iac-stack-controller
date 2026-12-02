@@ -10,6 +10,7 @@ hide_summary: true
 
 [All hands-on labs]({{< relref "/docs/labs" >}})
 
+## What you will try
 
 Use an existing EKS cluster to try Terraform on AWS. Start with a direct security group apply, then see what approval and OPA add. Each scenario can run on its own.
 

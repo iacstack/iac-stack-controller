@@ -4,6 +4,8 @@ weight: 10
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
+## What you will try
+
 Create an empty security group in the lab VPC. Watch Terraform propose one resource and Argo automatically proceed to apply.
 
 ## 1. Check EKS and the workflow

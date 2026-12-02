@@ -1,8 +1,8 @@
 ---
 title: O que é o IaC Stack Controller?
-linkTitle: O que é o IaC Stack?
+linkTitle: O que é o IaC Stack Controller?
 description: Entenda os componentes do produto e os fluxos de criação, detecção e correção de drift.
-weight: 21
+weight: 1
 ---
 
 O **IaC Stack Controller acompanha a infraestrutura que você declara no Kubernetes**, mesmo depois que o Terraform termina. Na `IaCStack`, você informa o código, os inputs e o workflow que vai rodar. O controller observa essa declaração e coordena uma nova execução quando ela muda ou chega a hora de checar drift.
@@ -17,16 +17,25 @@ O operador de plataforma instala o controller e registra templates confiáveis. 
 
 O Kubernetes aprende o tipo `IaCStack` por meio de uma CustomResourceDefinition, ou CRD. Cada stack é uma instância desse tipo.
 
-![Arquitetura do IaC Stack Controller, da API do Kubernetes até a execução com Argo Workflows e Terraform ou OpenTofu]({{< site-asset "diagrams/architecture.svg" >}})
-
 | Componente | O que faz |
 | --- | --- |
 | **CRD `IaCStack`** | Adiciona à API do Kubernetes um tipo para declarar a fonte, os inputs, o workflow e as regras de ciclo de vida da stack. Você acompanha o resultado no status desse recurso. |
 | **Controller em Go** | Observa as stacks, avalia dependências e suspensão, agenda execuções e checagens de drift e registra os resultados. |
 | **Argo Workflows** | É o motor de workflow. Executa a pipeline escolhida, coordena os passos, os Pods e as aprovações configuradas pela equipe. |
+| **Runner** | É o container que executa os scripts e ferramentas escolhidos no workflow. |
 | **Sua pipeline** | Define como resolver a fonte e o backend, gerar o plano, avaliar política, pedir aprovação e aplicar com Terraform ou OpenTofu. |
 
 O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas com `spec.workflowRef.name`. Você pode usar um workflow de exemplo ou registrar uma pipeline própria com as imagens, etapas e controles da sua equipe. [Configuração de workflows no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Responsabilidades por componente]({{< relref "/docs/architecture" >}})
+
+## Como funciona {#how-it-works}
+
+{{< execution-flow >}}
+
+O controller recebe a intenção e inicia uma execução no Argo a partir do `WorkflowTemplate` registrado. O template define a ordem das etapas, a imagem do runner e os scripts. A pipeline lê a intenção e publica o resultado; o controller acompanha o Workflow e atualiza o status da stack. Se houver aprovação manual, o Argo pausa para a pessoa decidir. A autorização técnica do controller, quando habilitada, é uma verificação separada da tentativa antes do apply.
+
+O binário em Go `iacstack` ajuda a pipeline a ler a intenção e produzir o resultado no formato esperado pelo controller. Você pode trocar a imagem, as ferramentas e as etapas. O contrato é o que mantém essa integração funcionando.
+
+[Acompanhe uma execução em detalhe]({{< relref "/docs/how-it-works" >}}) · [Workflow no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Contrato e CLI]({{< relref "/docs/reference/execution-contract" >}})
 
 ## Três fluxos no dia a dia
 
@@ -38,6 +47,6 @@ O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas
 
 Imagine uma stack declarando três instâncias. Na criação, a pipeline calcula o plano e cria as três. Se alguém remover uma delas fora do IaC, a próxima checagem pode detectar a diferença. Um workflow governado pode restaurar a instância automaticamente ou pausar para que a equipe revise o plano de correção.
 
-[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Como funciona]({{< relref "/docs/how-it-works" >}}) · [Experimente no Kind]({{< relref "/docs/getting-started/quickstart" >}})
+[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Experimente no Kind]({{< relref "/docs/getting-started/quickstart" >}})
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) e [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) para entender como essa interface se encaixa em GitOps, Backstage e plataformas internas.

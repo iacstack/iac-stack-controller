@@ -66,4 +66,4 @@ The output should be `Hello from IaCStack`.
 
 The example automatically applies changes in its lab namespace. If you created a Kind cluster, return to [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}) for cleanup. In an existing cluster, follow the [upgrade and uninstall guide]({{< relref "/docs/operations/helm-lifecycle" >}}) and remove only resources you own.
 
-Continue with the [consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) using the same authorized sandbox context; do not delete an existing Kubernetes cluster to clean up a lab.
+Continue with the [workflow guides]({{< relref "/docs/tutorials" >}}) using the same authorized sandbox context; do not delete an existing Kubernetes cluster to clean up a lab.

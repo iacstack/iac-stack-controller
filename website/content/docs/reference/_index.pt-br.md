@@ -1,6 +1,6 @@
 ---
 title: Referência
-weight: 50
+weight: 25
 ---
 
 - [API da IaCStack]({{< relref "/docs/reference/iacstack-api" >}})

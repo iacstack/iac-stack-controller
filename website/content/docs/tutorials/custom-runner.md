@@ -23,39 +23,50 @@ Install your additional tools, scripts and certificates at build time, pin depen
 
 ## Option B — Start with your own base image
 
-Copy the versioned CLI from an official runner with a multi-stage build. This example also copies Terraform; replace it with your existing toolchain if you already provide one.
+The Dockerfile below does not use any project image, even as a build stage. It compiles the CLI from a tagged checkout and copies OpenTofu from its upstream distribution into a Debian base. Use a new build directory. If you already have a toolchain, keep it and add only the CLI.
 
 ```dockerfile
-FROM ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2 AS contract-cli
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS cli-build
+ARG TARGETOS
+ARG TARGETARCH
+ARG IACSTACK_VERSION=v0.1.0-alpha.2
+WORKDIR /src
+RUN git clone --depth 1 --branch "$IACSTACK_VERSION" https://github.com/iacstack/iac-stack-controller.git .
+RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+    go build -mod=readonly -trimpath -o /iacstack ./cmd/iacstack
+
+FROM ghcr.io/opentofu/opentofu:1.13.11-minimal AS engine
 FROM debian:trixie-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends bash ca-certificates git jq \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 iacstack \
-    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home iacstack
-COPY --from=contract-cli /usr/local/bin/iacstack /usr/local/bin/iacstack
-COPY --from=contract-cli /usr/local/bin/terraform /usr/local/bin/terraform
+    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack
+COPY --from=cli-build /iacstack /usr/local/bin/iacstack
+COPY --from=cli-build /src/LICENSE /src/NOTICE /src/THIRD_PARTY_NOTICES.md /usr/share/licenses/iacstack/
+COPY --from=engine /usr/local/bin/tofu /usr/local/bin/tofu
 ENV HOME=/tmp TF_IN_AUTOMATION=true TF_INPUT=false
 USER 10001:10001
 ENTRYPOINT ["bash"]
 ```
 
-The CLI is at `/usr/local/bin/iacstack` in both release runners. Use a compatible platform and provide a writable output directory (default `/tmp`), the environment/identity needed for Kubernetes API calls when authorization is enabled, and your pipeline's required tools. The controller does not inspect your image or require the official base image. The current release images target Linux/amd64.
+The simplest way to connect a pipeline to the controller is the `iacstack` CLI. It reads intent and writes contract signals; your workflow exposes those files as Argo global output parameters. For a quicker build, copy the prebuilt `/usr/local/bin/iacstack` from an official runner at the same version in a separate Docker stage. The release does not publish a separate executable download on GitHub. Either way, provide a writable output directory (default `/tmp`) and the identity required for Kubernetes API calls if authorization is enabled.
 
 ## Build, verify and publish
 
-For Option A, authenticate to a registry you control and run:
+For either option, authenticate to a registry you control and run:
 
 ```bash
 IMAGE=ghcr.io/YOUR_ORG/my-iac-runner:v1.0.0
 # Replace YOUR_ORG with a writable registry namespace and authenticate first.
 docker buildx build --platform linux/amd64 --load -t "$IMAGE" .
 docker run --rm --entrypoint /usr/local/bin/iacstack "$IMAGE" --help
-docker run --rm "$IMAGE" -ec 'id; git --version; jq --version; tofu version'
+docker run --rm --entrypoint bash "$IMAGE" -ec 'id; git --version; jq --version; tofu version'
 docker push "$IMAGE"
 ```
 
-For Option B, replace `tofu version` with `terraform version`. Use immutable tags or digests for shared deployments. Scan your own image; the project's release security checks cover only the official artifacts. Ensure the Kubernetes nodes can pull the image, including imagePullSecrets on the WorkflowTemplate or its ServiceAccount where required.
+Use immutable tags or digests for shared deployments. Scan your own image; the project's release security checks cover only the official artifacts. Ensure the Kubernetes nodes can pull the image, including imagePullSecrets on the WorkflowTemplate or its ServiceAccount where required.
 
 ## Use the image in a workflow
 

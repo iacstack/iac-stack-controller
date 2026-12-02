@@ -10,6 +10,10 @@ An `IaCStack` is a Kubernetes API resource that describes infrastructure intent.
 
 {{< execution-flow >}}
 
+## From intent to EC2 in 38 seconds
+
+{{< reconciliation-demo "en" >}}
+
 A **WorkflowTemplate** is the reusable recipe. A **Workflow** is one run of that recipe in Argo. The pipeline is the recipe’s sequence of stages and the scripts and tools you choose. Add security checks, use your own runner image, or run without a pause.
 
 ## Before the first run

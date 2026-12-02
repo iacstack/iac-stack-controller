@@ -6,7 +6,7 @@ weight: 20
 
 O IaC Stack Controller pode compor o lifecycle de uma Internal Developer Platform. A arquitetura é conceitual: não inclui plugin nativo Backstage nem portal.
 
-![Platform Engineering integration]({{< site-asset "diagrams/platform-engineering.svg" >}})
+![Integração com Platform Engineering]({{< site-asset "diagrams/platform-engineering.pt-br.svg" >}})
 
 | Camada | Responsabilidade |
 | --- | --- |

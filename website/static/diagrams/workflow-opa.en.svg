@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="790" height="243" viewBox="0 0 790 243" role="img" aria-labelledby="title desc">
+<title id="title">OPA decision paths</title><desc id="desc">AutoApply: Authorize and apply, RequireApproval: Review before apply, Deny: Block without applying</desc>
+<rect x="1" y="1" width="788" height="241" rx="10" fill="#F4F8FD" stroke="#C9DBED"/>
+<g font-family="Arial, sans-serif">
+<text x="22" y="36" font-size="23" fill="#173354" font-weight="700" text-anchor="start">OPA decision paths</text>
+<rect x="85" y="54" width="275" height="44" rx="10" fill="#E6F0FB" stroke="none"/>
+<text x="222" y="82" font-size="19" fill="#173354" font-weight="700" text-anchor="middle">Plan + observations</text>
+<rect x="430" y="54" width="275" height="44" rx="10" fill="#E6F0FB" stroke="none"/>
+<text x="567" y="82" font-size="19" fill="#173354" font-weight="700" text-anchor="middle">Evaluate with OPA</text>
+<g fill="none" stroke="#50799F" stroke-width="2"><path d="M361 76H425m-7-4 7 4-7 4"/><path d="M567 98V122H146V146m-4-7 4 7 4-7"/><path d="M395 122V146m-4-7 4 7 4-7"/><path d="M567 122H645V146m-4-7 4 7 4-7"/></g>
+<rect x="22" y="149" width="247" height="67" rx="10" fill="#E8F6F2" stroke="none"/>
+<text x="145" y="177" font-size="20" fill="#0B6C60" font-weight="700" text-anchor="middle">AutoApply</text>
+<text x="145" y="199" font-size="15" fill="#0B6C60" font-weight="400" text-anchor="middle">Authorize and apply</text>
+<rect x="271" y="149" width="247" height="67" rx="10" fill="#FFF2D9" stroke="none"/>
+<text x="394" y="177" font-size="20" fill="#805609" font-weight="700" text-anchor="middle">RequireApproval</text>
+<text x="394" y="199" font-size="15" fill="#805609" font-weight="400" text-anchor="middle">Review before apply</text>
+<rect x="520" y="149" width="247" height="67" rx="10" fill="#FDEEF0" stroke="none"/>
+<text x="643" y="177" font-size="20" fill="#9B3445" font-weight="700" text-anchor="middle">Deny</text>
+<text x="643" y="199" font-size="15" fill="#9B3445" font-weight="400" text-anchor="middle">Block without applying</text>
+</g>
+</svg>

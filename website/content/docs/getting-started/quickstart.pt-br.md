@@ -85,6 +85,10 @@ kubectl -n argo-workflows get workflows,pods
 
 Não apareceu nenhum Workflow? Confira os eventos da stack e se o WorkflowTemplate `iacstack-quickstart-direct` está em `argo-workflows`. Se o Workflow falhou, abra o nó com erro na [interface do Argo]({{< relref "/docs/operations/argo-ui" >}}) ou confira os logs do Pod. Em caso de `ImagePullBackOff`, confira o acesso ao GHCR e se os nodes são compatíveis com Linux/amd64.
 
+Trechos dos logs do teste automatizado em Kind: o primeiro apply criou o ConfigMap; outro workflow atualizou sua mensagem. O teste usa um texto diferente para a segunda mensagem. [Execução no GitHub Actions](https://github.com/iacstack/iac-stack-controller/actions/runs/46930491127/job/143637524707).
+
+![Dois workflows concluídos; o primeiro criou o ConfigMap e o segundo mudou a mensagem]({{< site-asset "diagrams/kind-quickstart-evidence.pt-br.svg" >}})
+
 ## 5. Continue ou limpe o ambiente
 
 Continue no mesmo cluster para [aprovação, OPA e drift]({{< relref "/docs/kind-labs" >}}), [adicione uma etapa ao workflow]({{< relref "/docs/tutorials/create-workflow" >}}) ou [sincronize a stack a partir do Git]({{< relref "/docs/tutorials/sync-from-git" >}}).

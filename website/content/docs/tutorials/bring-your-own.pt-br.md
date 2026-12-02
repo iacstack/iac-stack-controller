@@ -24,7 +24,7 @@ Quer ver uma alteração antes de migrar? [Adicione uma etapa real no Kind]({{< 
 4. Confira identidade do alvo, vínculo com o backend, locking e propriedade do state. Desabilite escritas pela pipeline anterior durante a transição.
 5. Rode o primeiro plan em um ambiente controlado. Se a configuração for idêntica, a adoção deve reportar `NoChanges` e preservar a identidade do recurso. Teste uma mudança controlada de input antes do uso regular.
 
-![Pipeline existente antes e depois da adoção]({{< site-asset "diagrams/seamless-adoption.svg" >}})
+![Pipeline existente antes e depois da adoção]({{< site-asset "diagrams/seamless-adoption.pt-br.svg" >}})
 
 [Contrato de execução e CLI]({{< relref "/docs/reference/execution-contract" >}}) · [Operação]({{< relref "/docs/operations" >}})
 

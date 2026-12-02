@@ -28,6 +28,8 @@ All three stacks select the same alias. Follow `plan → observe → policy` in 
 
 **Trace the result back to the stack.** The [authorize]({{< site-asset "examples/eks-lab/scripts/governed/authorize.sh" >}}) step can finish a denial with `iacstack result --outcome Blocked` or request authorization for the plan. In [apply]({{< site-asset "examples/eks-lab/scripts/governed/apply.sh" >}}), the runner claims authorization, applies the saved plan and reports `Verified` after verification. The alias maps the `execution-result` output to the result the controller reads.
 
+![Three OPA policy paths: direct apply, review before apply, and deny]({{< site-asset "diagrams/workflow-opa.en.svg" >}})
+
 ## 2. Submit the request
 
 ```bash
@@ -52,11 +54,11 @@ Open the two HTML reports from the same attempt:
 
 1. **Terraform-Plan → Artifacts → plan-review**: Check the resource address, proposed action, and plan fingerprint. The HTML shows selected attributes. Open **Logs → main** on the same node for the complete diff.
 
-   ![Full S3 Plan Review example with metadata, change counts, and the plan's resources]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})
+   [![Full S3 Plan Review example with metadata, change counts, and the plan's resources]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})
 
 2. **OPA-Governance-Review → Artifacts → policy-review**: Read the rule outcome and compare its fingerprint with Plan Review. The first HTML report shows what Terraform proposes; the second explains which route the OPA decision selects.
 
-   ![Full OPA Decision example with metadata, fingerprint, and the decision for the plan]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})
+   [![Full OPA Decision example with metadata, fingerprint, and the decision for the plan]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})
 
 ## 4. Verify creation of the private bucket
 

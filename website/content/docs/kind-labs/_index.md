@@ -143,6 +143,10 @@ kubectl -n platform-system get iacstack hello-stack \
 
 Look for `DriftCheck` and review the workflow logs for the plan that corrected the change. The simple direct runner demonstrates recovery without a separate policy or drift notification; later checks may report no changes.
 
+Kind regression log excerpt: the out-of-band edit was corrected to the test’s declared value without editing the IaCStack. [GitHub Actions run](https://github.com/iacstack/iac-stack-controller/actions/runs/46930491127/job/143637524707).
+
+![The plan reverses the out-of-band edit and apply updates one resource]({{< site-asset "diagrams/kind-drift-evidence.en.svg" >}})
+
 ## Clean up
 
 When finished, delete only the disposable cluster you created for the lab. This removes its ConfigMaps, Kubernetes backend state and workflow PVCs. Do not run this cleanup on a shared cluster.

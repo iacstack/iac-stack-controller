@@ -21,9 +21,6 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: website/package-lock.json
-      - name: Install CSS build dependencies
-        working-directory: website
-        run: npm ci --ignore-scripts
       - name: Set up Hugo Extended
         shell: bash
         run: |
@@ -36,9 +33,11 @@ jobs:
           awk -v name="$archive" '$2 == name' "hugo_${HUGO_VERSION}_checksums.txt" | sha256sum --check -
           tar -xzf "$archive" hugo
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
-      - name: Build documentation
-        working-directory: website
-        run: hugo --gc --minify --panicOnWarning
+      - name: Build documentation like a hosted preview
+        env:
+          CF_PAGES_BRANCH: docs/ci-preview
+          CF_PAGES_URL: https://fixture.iacstack-docs.pages.dev
+        run: bash website/scripts/build-preview.sh
       - name: Upload build preview
         uses: actions/upload-artifact@v4
         with:

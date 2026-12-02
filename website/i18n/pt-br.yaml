@@ -22,3 +22,5 @@ iac_pillar_workflow: Workflow Freedom
 iac_pillar_workflow_desc: Seus workflows, suas regras. Escolha imagens, etapas, aprovações e governança.
 iac_pillar_lifecycle: Declarative Lifecycle
 iac_pillar_lifecycle_desc: Use a API Kubernetes para reconciliação, dependências, drift e status de execução.
+iac_start_kind: Teste localmente com Kind
+iac_start_eks: Explore os labs no EKS

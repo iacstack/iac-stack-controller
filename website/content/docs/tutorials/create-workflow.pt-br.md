@@ -106,6 +106,6 @@ Espere a mensagem `Hello from IaCStack` e uma condição de sucesso na stack. Al
 
 O template direto completo contém validação de fonte, resolução de revisão, configuração de backend, plan, apply e verificação. Preserve essas garantias ao extrair comandos para scripts próprios. Divida em steps ou DAG quando necessário; transporte o plano salvo e workspace necessário como artifacts protegidos ou em PVC apropriado. Use parâmetros de output apenas para sinais pequenos do contrato.
 
-Para adicionar aprovação, use um step suspend e a configuração com autorização descrita na [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) e no [tutorial de aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}). Não habilite autorização simplesmente em um template que não publica pedido nem faz claim.
+Para adicionar aprovação, use um step suspend e a configuração com autorização descrita na [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) e no [lab de aprovação manual no Kind]({{< relref "/docs/kind-labs" >}}). Não habilite autorização simplesmente em um template que não publica pedido nem faz claim.
 
 Próximos passos: [construa um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e [traga sua pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}). Exclua o cluster somente se o criou para o quickstart Kind; caso contrário siga o guia de lifecycle Helm.

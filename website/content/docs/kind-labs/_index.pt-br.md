@@ -1,0 +1,145 @@
+---
+title: Laboratórios no Kind
+description: Crie ConfigMaps com aprovação, compare decisões do OPA e corrija drift em um cluster Kind local.
+weight: 14
+---
+
+Faça estes exercícios no cluster descartável do [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}), onde o primeiro apply direto cria o ConfigMap `hello-stack`. Os recursos e o state ficam no Kubernetes. Não precisa de conta AWS, credenciais, bucket S3 nem EKS.
+
+| Exercício | O que você vai observar |
+| --- | --- |
+| [Apply direto]({{< relref "/docs/getting-started/quickstart" >}}) | O runner valida, planeja e cria um ConfigMap sem aprovação. |
+| [Aprovação manual](#1-aprovação-manual) | Uma pessoa revisa o plano salvo e decide se aplica. O OPA não participa. |
+| [Governança com OPA](#2-governança-com-opa) | Rego permite um ConfigMap planejado e bloqueia outro. |
+| [Drift](#3-altere-um-configmap-fora-do-workflow) | A próxima verificação periódica corrige uma alteração feita fora do fluxo. |
+
+## Prepare os exemplos de workflow
+
+Para os exercícios de aprovação e OPA, fique no diretório `quickstart` da instalação e mantenha o contexto `kind-iacstack-quickstart`. Você precisa de `jq` pra consultar o status do Argo e de uma StorageClass padrão pra provisionar o PVC de trabalho. Aguarde o fim do apply direto antes de atualizar o chart. O exercício de drift usa só o workflow direto e não depende dessa preparação.
+
+```bash
+test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
+  printf '%s\n' 'Selecione kind-iacstack-quickstart antes de continuar.' >&2
+  exit 1
+}
+kubectl get storageclass
+CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
+CHART_VERSION=0.1.0-alpha.2
+BASE={{< site-asset "examples" "absolute" >}}
+for f in workflow.yaml auto.yaml deny.yaml; do
+  curl -fsSL "$BASE/consumer/$f" -o "consumer-$f" || exit 1
+done
+for f in manual-workflow.yaml controller-values.yaml manual.yaml; do
+  curl -fsSL "$BASE/kind-lab/$f" -o "kind-$f" || exit 1
+done
+kubectl apply -f consumer-workflow.yaml -f kind-manual-workflow.yaml
+helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
+  --namespace platform-system --values kind-controller-values.yaml --wait --timeout 4m
+```
+
+Abra os [values dos aliases]({{< site-asset "examples/kind-lab/controller-values.yaml" >}}), o [workflow manual]({{< site-asset "examples/kind-lab/manual-workflow.yaml" >}}) e o [workflow com OPA]({{< site-asset "examples/consumer/workflow.yaml" >}}). Os values preservam o alias `direct` e registram `manual-lab` e `governed-lab`. Os workflows reutilizam a ServiceAccount e as permissões limitadas a namespaces do quickstart. Os manifests de consumo adicionam permissão de claim só para as três stacks do exemplo. Não use esses values para sobrescrever outra instalação.
+
+## 1. Aprovação manual
+
+A [stack manual]({{< site-asset "examples/kind-lab/manual.yaml" >}}) seleciona `manual-lab`. O Argo reutiliza as etapas de plan e apply publicadas, mas quem decide é uma pessoa depois de revisar o plano. O passo `inspect-plan` só verifica se há mudanças e não executa Rego. Se não houver mudanças numa reconciliação normal, o workflow informa `NoChanges` sem pedir aprovação.
+
+```bash
+kubectl apply -f kind-manual.yaml
+kubectl -n platform-system get iacstack consumer-manual -w
+```
+
+Quando a stack estiver aguardando aprovação, encerre a observação com Ctrl+C. O ConfigMap ainda não deve existir. Localize o Workflow e o nó de aprovação pendente:
+
+```bash
+kubectl -n iacstack-quickstart get configmap consumer-manual --ignore-not-found
+WORKFLOW=$(kubectl -n platform-system get iacstack consumer-manual \
+  -o jsonpath='{.status.execution.workflow}')
+NODE_ID=$(kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
+  jq -er '.status.nodes | to_entries[] | select(.value.type == "Suspend" and .value.phase == "Running") | .key')
+printf '%s\n' "$WORKFLOW" "$NODE_ID"
+```
+
+Na [interface do Argo]({{< relref "/docs/operations/argo-ui" >}}), abra o Workflow e leia os logs do nó `plan`. Com o servidor padrão do quickstart, também dá pra abrir os logs no terminal:
+
+```bash
+kubectl -n argo-workflows exec deployment/argo-workflows-server -- \
+  argo -n argo-workflows logs "$WORKFLOW"
+```
+
+Escolha `Approve` só depois de confirmar que o plano cria o ConfigMap do lab. Pra testar a rejeição, troque `Approve` por `Reject` no bloco abaixo.
+
+```bash
+DECISION=Approve
+test -n "$NODE_ID" && kubectl -n argo-workflows exec deployment/argo-workflows-server -- \
+  argo -n argo-workflows node set "$WORKFLOW" \
+  --node-field-selector "id=$NODE_ID,phase=Running" \
+  --output-parameter "approval=$DECISION" --phase Succeeded
+```
+
+Aguarde o fim do workflow e confira o recurso e a stack:
+
+```bash
+kubectl -n platform-system get iacstack consumer-manual \
+  -o jsonpath='{.status.result.outcome}{" "}{.status.result.reason}{"\n"}'
+kubectl -n iacstack-quickstart get configmap consumer-manual --ignore-not-found \
+  -o jsonpath='{.data.message}{"\n"}'
+```
+
+Se aprovar, o plano salvo é aplicado e o valor fica `Hello from manual`. Se rejeitar a primeira criação, a stack informa `ApprovalRejected` e o ConfigMap não existe. Para testar a decisão oposta, altere `spec.inputs.message` no `kind-manual.yaml`, aplique novamente e procure pelo novo Workflow. Se rejeitar uma atualização, o valor anterior é preservado.
+
+## 2. Governança com OPA
+
+Os manifests [auto.yaml]({{< site-asset "examples/consumer/auto.yaml" >}}) e [deny.yaml]({{< site-asset "examples/consumer/deny.yaml" >}}) selecionam `governed-lab`. O nó `policy` avalia o `policy.rego` do exemplo com o resumo do plano. Os inputs de `policy_mode` são diferentes pra demonstrar dois resultados. Não é uma política de produção.
+
+```bash
+kubectl apply -f consumer-auto.yaml -f consumer-deny.yaml
+kubectl -n platform-system get iacstack consumer-auto consumer-deny -w
+```
+
+Quando as duas tentativas terminarem, encerre a observação. Abra os Workflows correspondentes, pelo campo `status.execution.workflow` de cada stack, e confira a saída do nó `policy`. O esperado é `AutoApply` para `consumer-auto` e `Deny` para `consumer-deny`. Confira que só o ConfigMap permitido existe:
+
+```bash
+kubectl -n iacstack-quickstart get configmap consumer-auto \
+  -o jsonpath='{.data.message}{"\n"}'
+kubectl -n iacstack-quickstart get configmap consumer-deny --ignore-not-found
+kubectl -n platform-system get iacstack consumer-deny \
+  -o jsonpath='{.status.result.reason}{"\n"}'
+```
+
+O primeiro comando imprime `Hello from auto`. O segundo não imprime nada. O terceiro imprime `PolicyDenied`.
+
+## 3. Altere um ConfigMap fora do workflow
+
+Use o ConfigMap `hello-stack` do apply direto. Ative um intervalo curto de reconciliação e aguarde até a stack ficar pronta antes de alterar o ConfigMap. Não mude a mensagem na intenção da stack.
+
+```bash
+kubectl -n platform-system patch iacstack hello-stack --type=merge \
+  -p '{"spec":{"reconciliation":{"driftCheckInterval":"30s"}}}'
+kubectl -n platform-system get iacstack hello-stack -w
+```
+
+Quando a stack estiver pronta, encerre a observação e faça uma alteração fora do workflow:
+
+```bash
+kubectl -n iacstack-quickstart patch configmap hello-stack --type=merge \
+  -p '{"data":{"message":"changed out of band"}}'
+kubectl -n iacstack-quickstart get configmap hello-stack \
+  -o jsonpath='{.data.message}{"\n"}' -w
+```
+
+Na próxima reconciliação periódica bem-sucedida, a mensagem volta para `Hello from IaCStack`. Encerre a observação e verifique a execução da stack:
+
+```bash
+kubectl -n platform-system get iacstack hello-stack \
+  -o jsonpath='{.status.execution.trigger}{" "}{.status.execution.workflow}{"\n"}'
+```
+
+Procure por `DriftCheck` e confira nos logs do Workflow o plano que corrigiu a alteração. O runner direto demonstra a correção sem uma política ou notificação de drift separada. Verificações posteriores podem informar que não há mudanças.
+
+## Limpe o laboratório
+
+Quando terminar, exclua só o cluster descartável criado para o lab. Isso remove os ConfigMaps, o state do backend Kubernetes e os PVCs dos workflows. Não use essa limpeza em um cluster compartilhado.
+
+```bash
+kind delete cluster --name iacstack-quickstart
+```

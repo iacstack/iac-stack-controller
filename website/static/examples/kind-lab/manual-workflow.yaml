@@ -1,0 +1,68 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-kind-manual
+  namespace: argo-workflows
+spec:
+  serviceAccountName: iacstack-quickstart
+  entrypoint: pipeline
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+    - metadata:
+        name: workspace
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+  arguments:
+    parameters:
+      - name: intent
+  templates:
+    - name: pipeline
+      steps:
+        - - name: plan
+            templateRef: {name: iacstack-governed-lab, template: plan}
+        - - {name: inspect-plan, template: inspect-plan}
+        - - name: progress
+            templateRef: {name: iacstack-governed-lab, template: progress}
+            arguments:
+              parameters:
+                - {name: decision, value: '{{steps.inspect-plan.outputs.result}}'}
+        - - name: approval
+            templateRef: {name: iacstack-governed-lab, template: approval}
+            when: '{{steps.inspect-plan.outputs.result}} == RequireApproval'
+        - - name: authorize
+            templateRef: {name: iacstack-governed-lab, template: authorize}
+            arguments:
+              parameters:
+                - {name: decision, value: '{{steps.inspect-plan.outputs.result}}'}
+                - {name: token, value: '{{steps.plan.outputs.parameters.plan-token}}'}
+                - name: approval
+                  value: "{{=steps['inspect-plan'].outputs.result == 'RequireApproval' ? steps.approval.outputs.parameters.approval : 'Reject'}}"
+        - - name: apply
+            templateRef: {name: iacstack-governed-lab, template: apply}
+            when: "{{=steps.authorize.outputs.parameters['apply-request'] != 'none'}}"
+            arguments:
+              parameters:
+                - {name: token, value: '{{steps.authorize.outputs.parameters.apply-request}}'}
+    - name: inspect-plan
+      activeDeadlineSeconds: 60
+      container:
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
+        command: [jq]
+        args:
+          - -er
+          - |
+            if .operation == "apply" and .plan_exit == 0 then "NoChanges"
+            elif (.operation == "apply" and .plan_exit == 2) or .operation == "destroy" then "RequireApproval"
+            else error("unexpected plan result") end
+          - /workspace/policy-input.json
+        volumeMounts:
+          - {name: workspace, mountPath: /workspace, readOnly: true}

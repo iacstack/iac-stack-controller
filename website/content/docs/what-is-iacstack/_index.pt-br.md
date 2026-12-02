@@ -38,6 +38,6 @@ O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas
 
 Imagine uma stack declarando três instâncias. Na criação, a pipeline calcula o plano e cria as três. Se alguém remover uma delas fora do IaC, a próxima checagem pode detectar a diferença. Um workflow governado pode restaurar a instância automaticamente ou pausar para que a equipe revise o plano de correção.
 
-[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Como funciona]({{< relref "/docs/how-it-works" >}}) · [Drift com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
+[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Como funciona]({{< relref "/docs/how-it-works" >}}) · [Experimente no Kind]({{< relref "/docs/getting-started/quickstart" >}})
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) e [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) para entender como essa interface se encaixa em GitOps, Backstage e plataformas internas.

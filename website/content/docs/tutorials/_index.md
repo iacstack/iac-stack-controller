@@ -4,7 +4,7 @@ description: Integration guides, custom runners, security and cost reviews.
 weight: 40
 ---
 
-**First Terraform run on AWS:** [Prepare EKS for the labs]({{< relref "/docs/eks-labs" >}}) → [1. Apply a security group directly]({{< relref "/docs/eks-labs/direct-apply" >}}) → [2. Apply with approval]({{< relref "/docs/eks-labs/manual-approval" >}}) → [3. Govern with OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
+New to the product? Start with [the Kind labs]({{< relref "/docs/getting-started/quickstart" >}}) or [the EKS labs]({{< relref "/docs/eks-labs" >}}). Use the guides below to adapt or integrate a workflow.
 
 ## Extra tutorials
 
@@ -25,4 +25,4 @@ Plan-only labs · [Checkov]({{< relref "/docs/tutorials/checkov-security-review"
 - [Migrate a GitHub Actions pipeline]({{< relref "/docs/tutorials/migrate-github-actions" >}})
 - [Workspace and artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}})
 
-[EKS prerequisites]({{< relref "/docs/getting-started/eks" >}}) · [Kind regression suite]({{< relref "/docs/operations/kind-test-suite" >}})
+[Kind regression suite]({{< relref "/docs/operations/kind-test-suite" >}})

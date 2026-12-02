@@ -81,7 +81,7 @@ The controller coordinates executions as intent changes and schedules drift chec
 
 ## Install
 
-Install with the versioned OCI Helm chart and matching GHCR runner images, without building Docker images locally. The initial alpha targets Linux/amd64. Follow the [Quickstart with Kind](https://iacstack.io/docs/getting-started/quickstart/) for a complete lab or [install on an existing Kubernetes cluster](https://iacstack.io/docs/getting-started/helm/). For contributors, see the [development quickstart](docs/development-quickstart.md).
+Install with the versioned OCI Helm chart and matching GHCR runner images, without building Docker images locally. The initial alpha targets Linux/amd64. Follow the [Quickstart with Kind](https://iacstack.io/docs/getting-started/quickstart/) for a complete lab with ConfigMaps (no AWS account required), [run Terraform on an existing sandbox EKS cluster](https://iacstack.io/docs/eks-labs/), or [install on an existing Kubernetes cluster](https://iacstack.io/docs/getting-started/helm/). For contributors, see the [development quickstart](docs/development-quickstart.md).
 
 ## Documentation
 

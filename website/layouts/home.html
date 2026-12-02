@@ -6,8 +6,8 @@
       <h1>{{ T "iac_home_headline" }}</h1>
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
       <div class="iac-actions">
-        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started").RelPermalink }}">{{ T "iac_start" }} <span aria-hidden="true">→</span></a>
-        <a class="iac-button" href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}">{{ T "iac_what" }}</a>
+        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_start_kind" }} <span aria-hidden="true">→</span></a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/eks-labs").RelPermalink }}">{{ T "iac_start_eks" }}</a>
       </div>
     </div>
     <div class="iac-hero__flow">
@@ -32,7 +32,7 @@
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-doc-map">
   <h2 id="iac-doc-map">{{ T "iac_explore" }}</h2>
   <div class="iac-card-grid">
-    {{ range slice "what-is-iacstack" "getting-started" "concepts/kubernetes-api-first" "concepts/platform-engineering" "tutorials" "tutorials/bring-your-own" }}
+    {{ range slice "getting-started/quickstart" "eks-labs" "what-is-iacstack" "getting-started/helm" "tutorials" "tutorials/bring-your-own" }}
       {{ $page := site.GetPage (printf "/docs/%s" .) }}
       <a class="iac-doc-card" href="{{ $page.RelPermalink }}">
         <span class="iac-doc-card__heading">{{ $page.Title }} <span aria-hidden="true">→</span></span>

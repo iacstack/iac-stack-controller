@@ -4,7 +4,7 @@ description: Try the published release in a disposable local Kubernetes cluster.
 weight: 10
 ---
 
-Use Kind for a reproducible first experience, without AWS credentials or source image builds. Kind runs Kubernetes nodes in containers. You will create a cluster, use the shared Helm installation guide, reconcile a ConfigMap and remove the lab when finished.
+Use Kind for a reproducible first experience, without AWS credentials or source image builds. Kind runs Kubernetes nodes in containers. Create a cluster and reconcile a ConfigMap with direct apply. Then use the same cluster for manual approval, OPA and drift. None of these steps requires EKS or AWS credentials.
 
 ## 1. Prepare the local cluster
 
@@ -16,15 +16,17 @@ kubectl config use-context kind-iacstack-quickstart
 kubectl get nodes
 ```
 
-## 2. Install and run your first stack
+## 2. Install the controller and try direct apply
 
 Follow [Install on Kubernetes]({{< relref "/docs/getting-started/helm" >}}) in the cluster you just created, starting at step 1. The instructions install Argo Workflows if missing, pull the published controller chart and runner image, and create a ConfigMap. Keep the shell and downloaded files for subsequent tutorials.
 
 Expected result: the IaCStack finishes successfully, Argo completes its workflow and the ConfigMap contains `Hello from IaCStack`.
 
-## 3. Continue learning
+The `stack.yaml` file selects the `direct` alias in `controller-config.yaml`. That alias points to the WorkflowTemplate installed from `workflow-release.yaml`. The runner validates, plans and applies the ConfigMap in the same Argo node, with no approval or OPA evaluation.
 
-Keep the cluster to run [Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}), [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) or [Create your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}). The PVC-based consumer example requires a default dynamic StorageClass.
+## 3. Try approval, OPA and drift
+
+Keep the cluster and your `quickstart` directory. Follow the [Kind labs]({{< relref "/docs/kind-labs" >}}) for manual approval, OPA decisions and recovery after an out-of-band ConfigMap change.
 
 ## 4. Clean up
 

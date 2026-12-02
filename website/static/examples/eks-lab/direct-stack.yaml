@@ -11,6 +11,7 @@ spec:
   workflowRef:
     name: governed-aws-sg
   inputs:
+    vpc_id: "LAB_VPC_ID"
     policy_mode: auto
   lifecycle:
     deletionPolicy: Retain

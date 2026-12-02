@@ -257,7 +257,12 @@ spec:
         existing="$(jq -r '.binding // empty' <<<"$intent")"
         [[ -z "$existing" || "$existing" == "$binding" ]]
         pinned="$(jq -r '.pinnedReference // empty' <<<"$intent")"
-        export TF_VAR_account_id=LAB_ACCOUNT_ID TF_VAR_region=us-east-1 TF_VAR_vpc_id=LAB_VPC_ID
+        vpc_id="$(jq -er '.intent.inputs.vpc_id | strings | select(length > 0)' <<<"$intent")"
+        if [[ "$vpc_id" != "LAB_VPC_ID" ]]; then
+          printf '%s\n' 'spec.inputs.vpc_id must match the sandbox VPC configured for this workflow.' >&2
+          exit 1
+        fi
+        export TF_VAR_account_id=LAB_ACCOUNT_ID TF_VAR_region=us-east-1 TF_VAR_vpc_id="$vpc_id"
         plan_args=()
         if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
         token() {
@@ -577,7 +582,12 @@ spec:
         existing="$(jq -r '.binding // empty' <<<"$intent")"
         [[ -z "$existing" || "$existing" == "$binding" ]]
         pinned="$(jq -r '.pinnedReference // empty' <<<"$intent")"
-        export TF_VAR_account_id=LAB_ACCOUNT_ID TF_VAR_region=us-east-1 TF_VAR_vpc_id=LAB_VPC_ID
+        vpc_id="$(jq -er '.intent.inputs.vpc_id | strings | select(length > 0)' <<<"$intent")"
+        if [[ "$vpc_id" != "LAB_VPC_ID" ]]; then
+          printf '%s\n' 'spec.inputs.vpc_id must match the sandbox VPC configured for this workflow.' >&2
+          exit 1
+        fi
+        export TF_VAR_account_id=LAB_ACCOUNT_ID TF_VAR_region=us-east-1 TF_VAR_vpc_id="$vpc_id"
         plan_args=()
         if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
         token() {

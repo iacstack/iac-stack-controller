@@ -6,7 +6,7 @@ weight: 23
 
 The `IaCStack` is a persistent declaration in the Kubernetes API. IaC Stack Controller reconciles it and delegates each execution to a registered Argo WorkflowTemplate. The same cluster can use multiple workflow aliases with different pipelines and permissions.
 
-![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}})
+![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}}?rev=2)
 
 Solid arrows show intent and execution. Dashed arrows show the result returning through Argo and the controller updating the stack status. The Argo adapter is part of the controller, not a separately deployed service.
 

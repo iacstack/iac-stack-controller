@@ -26,7 +26,7 @@ Se uma pipeline do GitHub Actions já gerencia sua infraestrutura, comece mapean
 2. **Registre a integração.** Configure um alias, o namespace, o template e a ServiceAccount. Uma stack pode selecionar esse alias com `spec.workflowRef.name`.
 3. **Valide a adoção do state.** Confira revisão, inputs, identidade, destino, endereço do state e lock. Restrinja a escrita da automação antiga durante a transferência de controle. Se o código corresponde aos recursos existentes, o primeiro plan deve retornar `NoChanges`. Investigue mudanças inesperadas antes de aplicar.
 
-![Antes e depois da adoção do workflow]({{< site-asset "diagrams/seamless-adoption.svg" >}})
+![Antes e depois da adoção do workflow]({{< site-asset "diagrams/seamless-adoption.pt-br.svg" >}})
 
 [Traga seu próprio workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}})
 

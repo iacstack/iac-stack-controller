@@ -144,6 +144,10 @@ kubectl -n platform-system get iacstack hello-stack \
 
 Procure por `DriftCheck` e confira nos logs do Workflow o plano que corrigiu a alteração. O runner direto demonstra a correção sem uma política ou notificação de drift separada. Verificações posteriores podem informar que não há mudanças.
 
+Trecho do teste automatizado em Kind: a alteração externa foi corrigida para o valor declarado no teste, sem editar a IaCStack. [Execução no GitHub Actions](https://github.com/iacstack/iac-stack-controller/actions/runs/46930491127/job/143637524707).
+
+![O plano reverte a alteração externa e o apply atualiza um recurso]({{< site-asset "diagrams/kind-drift-evidence.pt-br.svg" >}})
+
 ## Limpe o laboratório
 
 Quando terminar, exclua só o cluster descartável criado para o lab. Isso remove os ConfigMaps, o state do backend Kubernetes e os PVCs dos workflows. Não use essa limpeza em um cluster compartilhado.

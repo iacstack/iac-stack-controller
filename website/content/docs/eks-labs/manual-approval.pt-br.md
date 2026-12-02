@@ -51,7 +51,7 @@ No grafo, abra **Terraform-Plan → Artifacts → plan-review** e confirme a cri
 
 A imagem abaixo mostra o Plan Review completo, renderizado a partir do HTML original de uma execução anterior no EKS. Use as etapas deste guia para o fluxo de aprovação atual.
 
-![Exemplo do Plan Review completo do fluxo manual]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
+[![Exemplo do Plan Review completo do fluxo manual]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
 
 ## 4. Rejeite o primeiro plano
 
@@ -97,7 +97,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 Abra esse novo Workflow no Argo, revise o Plan Review e o log completo do novo plano e procure a descrição que você alterou em **Manual-Approval → Resume**.
 
-![Campos de decisão, ticket e comentário]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
+[![Campos de decisão, ticket e comentário]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
 
 ## 6. Aprove e confira o novo plano
 

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="743" viewBox="0 0 720 743" role="img" aria-labelledby="title desc">
+<title id="title">From intent to continuous reconciliation</title>
+<desc id="desc">The Kubernetes API stores IaCStack intent. IaC Stack Controller starts an Argo workflow, which runs the team's Terraform or OpenTofu pipeline to create or update infrastructure. The result returns through Argo to the controller, which updates IaCStack status. The reconciliation loop detects drift. The workflow can correct it directly or require approval before correcting it.</desc>
+<defs><marker id="forward" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#4774A1"/></marker><marker id="return" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#26796B"/></marker></defs>
+<rect x="1" y="1" width="718" height="741" rx="23" fill="#F2F7FE" stroke="#D7E4F3" stroke-width="2"/>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<text x="30" y="51" font-size="27" font-weight="700" fill="#172F50">From intent to continuous reconciliation</text>
+<text x="30" y="77" font-size="16" fill="#3D5472">IaC Stack Controller · end-to-end flow</text>
+<rect x="30" y="100" width="510" height="83" rx="13" fill="#FFFFFF" stroke="#CDDEF0" stroke-width="1.4"/>
+<text x="53" y="122" font-size="13" font-weight="700" letter-spacing="1.2" fill="#1C5CB0">INTENT</text>
+<text x="53" y="149" font-size="25" font-weight="700" fill="#172F50">Kubernetes API</text>
+<text x="53" y="171" font-size="17" fill="#3D5472">IaCStack declares the desired state</text>
+<rect x="30" y="205" width="510" height="83" rx="13" fill="#18395E" stroke="#18395E" stroke-width="1.4"/>
+<text x="53" y="227" font-size="13" font-weight="700" letter-spacing="1.2" fill="#9CCBFF">RECONCILE</text>
+<text x="53" y="254" font-size="25" font-weight="700" fill="#FFFFFF">IaC Stack Controller</text>
+<text x="53" y="276" font-size="17" fill="#E4F0FF">Detects the change and selects the workflow</text>
+<rect x="30" y="310" width="510" height="83" rx="13" fill="#FFFFFF" stroke="#CDDEF0" stroke-width="1.4"/>
+<text x="53" y="332" font-size="13" font-weight="700" letter-spacing="1.2" fill="#1C5CB0">ORCHESTRATE</text>
+<text x="53" y="359" font-size="25" font-weight="700" fill="#172F50">Argo Workflows</text>
+<text x="53" y="381" font-size="17" fill="#3D5472">Starts the runner from your WorkflowTemplate</text>
+<rect x="30" y="415" width="510" height="83" rx="13" fill="#FFFFFF" stroke="#CDDEF0" stroke-width="1.4"/>
+<text x="53" y="437" font-size="13" font-weight="700" letter-spacing="1.2" fill="#1C5CB0">EXECUTE</text>
+<text x="53" y="464" font-size="25" font-weight="700" fill="#172F50">Runner · Terraform / OpenTofu</text>
+<text x="53" y="486" font-size="17" fill="#3D5472">Your pipeline plans and applies the change</text>
+<rect x="30" y="520" width="510" height="83" rx="13" fill="#E9F6F0" stroke="#B0DACA" stroke-width="1.4"/>
+<text x="53" y="542" font-size="13" font-weight="700" letter-spacing="1.2" fill="#126A5A">OUTCOME</text>
+<text x="53" y="569" font-size="25" font-weight="700" fill="#172F50">Infrastructure</text>
+<text x="53" y="591" font-size="17" fill="#3D5472">Resources are created or updated</text>
+<g fill="none" stroke="#4774A1" stroke-width="2.5" marker-end="url(#forward)"><path d="M285 184V202"/><path d="M285 289V307"/><path d="M285 394V412"/><path d="M285 499V517"/></g>
+<g fill="none" stroke="#26796B" stroke-width="2.4" stroke-dasharray="5 4" stroke-linejoin="round" marker-end="url(#return)">
+<path d="M541 352H561Q571 352 571 342V278Q571 268 561 268H543"/>
+<path d="M541 229H561Q571 229 571 219V163Q571 153 561 153H543"/>
+</g>
+<g fill="#176757" font-size="16" font-weight="700">
+<text x="586" y="197">Stack status</text>
+<text x="586" y="315">Run result</text>
+</g>
+<rect x="30" y="628" width="510" height="90" rx="13" fill="#18395E" stroke="#18395E" stroke-width="1.4"/>
+<text x="53" y="661" font-size="23" font-weight="700" fill="#FFFFFF">Drift detection and reconciliation</text>
+<g font-size="14" font-weight="600" text-anchor="middle">
+<rect x="53" y="675" width="155" height="29" rx="8" fill="#284F77" stroke="#6E96BF"/>
+<text x="130.5" y="694" fill="#F3F8FF">Direct remediation</text>
+<text x="227" y="694" fill="#E4F0FF">or</text>
+<rect x="246" y="675" width="237" height="29" rx="8" fill="#284F77" stroke="#6E96BF"/>
+<text x="364.5" y="694" fill="#F3F8FF">Approval before remediation</text>
+</g>
+<g fill="none" stroke="#4774A1" stroke-width="2.4" stroke-dasharray="5 4" stroke-linejoin="round" marker-end="url(#forward)">
+<path d="M285 604V625"/>
+<path d="M541 673H681Q693 673 693 661V258Q693 246 681 246H543"/>
+</g>
+</g></svg>

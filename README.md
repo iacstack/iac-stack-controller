@@ -17,12 +17,11 @@ IaC Stack Controller adds that lifecycle to Kubernetes. Teams declare infrastruc
 
 ## How it works
 
-![IaCStack intent flows through the controller and Argo Workflows to Terraform or OpenTofu. The controller reports the result in the stack status.](docs/diagrams/architecture.svg)
+![An IaCStack goes from the Kubernetes API through the controller and Argo to Terraform or OpenTofu. Argo reports the execution result, the controller updates the stack status, and drift checks bring the stack back through the same loop.](docs/diagrams/continuous-reconciliation.svg)
 
-1. **Declare what you want.** An `IaCStack` specifies the module and revision, inputs, and workflow alias.
-2. **Let the controller decide when to run.** It watches the stack and starts an eligible execution from the registered Argo `WorkflowTemplate` after a change or when a configured drift check is due.
-3. **Run your pipeline.** Argo starts the runner. Your scripts run Terraform or OpenTofu. The `iacstack` CLI helps read the intent and publish the result through Argo.
-4. **Follow the result.** The controller updates the stack status. Your workflow owns human approval, policy decisions, and what to do if it detects drift.
+1. **Declare the desired state.** An `IaCStack` points to the module and revision, supplies inputs, and selects a registered workflow alias. The controller watches the stack and starts an eligible run in Argo.
+2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run Terraform or OpenTofu, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
+3. **Keep reconciling after apply.** Changes to the declaration can trigger a new run. If drift checks are configured, the controller also starts runs to compare the actual infrastructure with the desired state. The workflow decides whether to correct drift directly, require approval before applying the correction, or report it without applying.
 
 [See the complete execution flow](https://iacstack.io/docs/how-it-works/)
 

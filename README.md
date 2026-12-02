@@ -11,9 +11,13 @@
 
 ## What is IaC Stack Controller?
 
+IaC Stack Controller is a **Kubernetes controller written in Go** that manages the lifecycle of Terraform and OpenTofu stacks. It uses Argo Workflows to run your pipeline, from the first provisioning request declared in an `IaCStack` to ongoing reconciliation, including drift checks when configured.
+
+### The problem it solves
+
 Terraform and OpenTofu can apply a change. A pipeline run alone doesn't keep track of whether the infrastructure still matches what a team requested. An internal platform also needs a common way for teams to request infrastructure and see the result without each team operating its own automation.
 
-IaC Stack Controller adds that lifecycle to Kubernetes. Teams declare infrastructure as an `IaCStack` from Git or through the Kubernetes API and follow its status there. The platform team keeps its modules, state backend, and rules for how changes are planned, reviewed, and applied.
+Teams declare infrastructure in Git or through the Kubernetes API and follow its status on the `IaCStack`. The platform team keeps its modules, state backend, and rules for how changes are planned, reviewed, and applied.
 
 ## How it works
 

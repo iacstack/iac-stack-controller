@@ -30,6 +30,8 @@ If Argo is missing, install it in the selected sandbox cluster (do not run the K
 {{< quickstart-command "argo" >}}
 ```
 
+The command installs [Argo Workflows v4.1.7](https://github.com/argoproj/argo-workflows/releases/tag/v4.1.7) using Helm chart `2.0.20`.
+
 ## 2. Install the chart with the direct workflow values
 
 ```bash

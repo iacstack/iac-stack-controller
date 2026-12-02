@@ -16,7 +16,7 @@ kubectl -n "$WORKFLOW_NS" rollout status deployment/argo-workflows-server --time
 kubectl -n "$WORKFLOW_NS" port-forward svc/argo-workflows-server 2746:2746
 ```
 
-Open [http://localhost:2746](http://localhost:2746) with the defaults of Helm chart `2.0.18` used in [Get started]({{< relref "/docs/getting-started" >}}). With `server.secure: true`, as in the [Kind lab]({{< relref "/docs/operations/kind-test-suite" >}}), open [https://localhost:2746](https://localhost:2746). The local certificate may be self-signed.
+Open [http://localhost:2746](http://localhost:2746) with the defaults of Helm chart `2.0.20` used in [Get started]({{< relref "/docs/getting-started" >}}). With `server.secure: true`, as in the [Kind lab]({{< relref "/docs/operations/kind-test-suite" >}}), open [https://localhost:2746](https://localhost:2746). The local certificate may be self-signed.
 
 To set the configuration explicitly when installing Argo for the lab, save the snippet below as `argo-ui-values.yaml` and add `--values argo-ui-values.yaml` to the Get started Helm command. For an existing installation, apply any required changes through the values your team manages.
 
@@ -29,7 +29,7 @@ server:
     - client
 ```
 
-[Argo Workflows 2.0.18 chart values](https://github.com/argoproj/argo-helm/blob/argo-workflows-2.0.18/charts/argo-workflows/values.yaml)
+[Argo Workflows 2.0.20 chart values](https://github.com/argoproj/argo-helm/blob/argo-workflows-2.0.20/charts/argo-workflows/values.yaml)
 
 ## 2. Sign in and select the Workflow
 

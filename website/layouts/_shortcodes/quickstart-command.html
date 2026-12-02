@@ -1,7 +1,7 @@
 {{- $step := .Get 0 -}}
 {{- if eq $step "argo" -}}
 {{- `helm upgrade --install argo-workflows argo-workflows \
-  --repo https://argoproj.github.io/argo-helm --version 2.0.18 \
+  --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
   --namespace argo-workflows --create-namespace --wait --timeout 5m
 kubectl wait --for=condition=Established \
   crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s` -}}

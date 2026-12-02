@@ -20,7 +20,7 @@ controller:
 
 ```bash
 helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
-  --version 2.0.18 -n argo-workflows --reuse-values -f argo-values.yaml --wait
+  --version 2.0.20 -n argo-workflows --reuse-values -f argo-values.yaml --wait
 ```
 
 Para filtrar por ambiente, engine e operação, confira ou edite este bloco em spec.workflowMetadata do WorkflowTemplate escolhido em `rendered/workflows/direct.yaml` ou `rendered/workflows/manual.yaml` (direto ou manual). As labels serão gravadas nas novas execuções. Ajuste o ambiente ao perfil do template. O template direto de SG usa SANDBOX. O template manual usa PROD para demonstrar campos de aprovação obrigatórios. O rótulo do exemplo não indica uma conta de produção.

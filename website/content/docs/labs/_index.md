@@ -1,5 +1,5 @@
 ---
-title: Labs
+title: Hands-on Labs
 description: Choose a local lab without a cloud account or run Terraform against AWS in an existing EKS sandbox.
 weight: 10
 ---
@@ -8,7 +8,7 @@ Pick an environment first, then choose what to observe. The two tracks are indep
 
 | Environment | What you need | First result |
 | --- | --- | --- |
-| [Kind: no AWS]({{< relref "/docs/getting-started/quickstart" >}}) | A local container runtime, Kind, kubectl, and Helm on a Linux/amd64 setup for the release images. | Create a ConfigMap, edit one input, and watch the controller reconcile it. |
+| [Kind: no AWS]({{< relref "/docs/kind-labs" >}}) | A local container runtime, Kind, kubectl, and Helm on a Linux/amd64 setup for the release images. | Create a ConfigMap, edit one input, and watch the controller reconcile it. |
 | [EKS: Terraform on AWS]({{< relref "/docs/eks-labs" >}}) | An existing sandbox EKS cluster, workload identity, and a private S3 bucket. The setup guide lists the required access. | Create a security group and verify it with the AWS CLI. |
 
 ## Choose a workflow to try

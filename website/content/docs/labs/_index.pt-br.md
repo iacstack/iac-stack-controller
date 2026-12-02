@@ -8,7 +8,7 @@ Escolha primeiro o ambiente e depois o que quer observar. As duas trilhas são i
 
 | Ambiente | O que você precisa | Primeiro resultado |
 | --- | --- | --- |
-| [Kind: sem AWS]({{< relref "/docs/getting-started/quickstart" >}}) | Runtime de containers, Kind, kubectl e Helm. As imagens da release são Linux/amd64. | Crie um ConfigMap, altere um input e veja o controller reconciliar a mudança. |
+| [Kind: sem AWS]({{< relref "/docs/kind-labs" >}}) | Runtime de containers, Kind, kubectl e Helm. As imagens da release são Linux/amd64. | Crie um ConfigMap, altere um input e veja o controller reconciliar a mudança. |
 | [EKS: Terraform na AWS]({{< relref "/docs/eks-labs" >}}) | EKS de sandbox já criado, identidade para os pods e um bucket S3 privado. O guia de preparação lista os acessos. | Crie um Security Group e confirme pela AWS CLI. |
 
 ## Escolha o fluxo que quer testar

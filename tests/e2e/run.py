@@ -34,9 +34,9 @@ BASELINE = "10.81.0.0/16"
 CHANGE = "10.82.0.0/16"
 EXTERNAL = "10.99.0.0/16"
 S3_ENDPOINT = "http://artifact-store.argo-workflows.svc.cluster.local:9000"
-ARGO_CHART = "argo-workflows-2.0.18"
+ARGO_CHART = "argo-workflows-2.0.20"
 ARGO_CHART_URL = f"https://github.com/argoproj/argo-helm/releases/download/{ARGO_CHART}/{ARGO_CHART}.tgz"
-ARGO_CHART_SHA256 = "f8626de065fc597be16919b97f93226c23fea95a6c9f21d1f56951bb3259f24c"
+ARGO_CHART_SHA256 = "df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5"
 
 
 def command(*args, data=None, capture=True, check=True):

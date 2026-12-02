@@ -14,7 +14,7 @@ pageRef = '/docs'
 weight = 10
 
 [[languages.en.menu.main]]
-name = 'Labs'
+name = 'Hands-on Labs'
 pageRef = '/docs/labs'
 weight = 15
 

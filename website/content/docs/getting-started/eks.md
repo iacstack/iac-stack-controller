@@ -4,6 +4,8 @@ description: Use the same Kubernetes-native controller with AWS-specific runner 
 weight: 30
 ---
 
+**First Terraform run on AWS:** [Prepare EKS for the labs]({{< relref "/docs/eks-labs" >}}) → [1. Apply a security group directly]({{< relref "/docs/eks-labs/direct-apply" >}}) → [2. Apply with approval]({{< relref "/docs/eks-labs/manual-approval" >}}) → [3. Govern with OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
+
 EKS is one possible hosting environment, not a controller dependency. Start with [Install on Kubernetes]({{< relref "/docs/getting-started/helm" >}}) in an isolated existing EKS cluster and run the ConfigMap example first. The same chart, IaCStack CRD, Argo WorkflowTemplate and CLI apply. The ConfigMap lab uses a Kubernetes backend and does not require an AWS role in the runner.
 
 ## What changes when managing AWS infrastructure?

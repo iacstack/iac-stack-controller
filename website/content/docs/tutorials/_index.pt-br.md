@@ -1,16 +1,10 @@
 ---
-title: Tutoriais de workflows
-description: Escolha entre apply direto, aprovação manual e governança com OPA.
+title: Tutoriais extras
+description: Guias de integração, runners, revisão de segurança e custo.
 weight: 40
 ---
 
-[Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}) → escolha como uma mudança chega ao apply.
-
-## Três cenários principais
-
-1. **[Apply direto]({{< relref "/docs/tutorials/direct-apply" >}})** — aplique uma atualização de ConfigMap automaticamente e confira o valor.
-2. **[Apply com aprovação]({{< relref "/docs/tutorials/manual-approval" >}})** — revise o plano salvo e aprove ou rejeite antes da alteração do alvo.
-3. **[Governança com OPA]({{< relref "/docs/tutorials/opa-governance" >}})** — deixe a política escolher entre aplicação automática, revisão humana e bloqueio.
+**Primeira execução de Terraform na AWS:** [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}) → [1. Apply direto de Security Group]({{< relref "/docs/eks-labs/direct-apply" >}}) → [2. Apply com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}) → [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
 
 ## Tutoriais extras
 

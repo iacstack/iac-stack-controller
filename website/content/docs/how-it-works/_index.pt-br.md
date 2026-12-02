@@ -57,6 +57,6 @@ spec:
     deletionPolicy: Retain
 ```
 
-Esse trecho é parte de uma stack. O workflow precisa implementar a checagem e reportar o resultado para o controller. O intervalo agenda a tentativa. A política do workflow define se o drift fica para revisão ou se pode ser corrigido automaticamente. Veja os dois caminhos no [tutorial com OPA]({{< relref "/docs/tutorials/opa-governance" >}}).
+Esse trecho é parte de uma stack. O workflow precisa implementar a checagem e reportar o resultado para o controller. O intervalo agenda a tentativa. A política do workflow define se o drift fica para revisão ou se pode ser corrigido automaticamente. Veja os dois caminhos no [tutorial com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
 
 [Arquitetura e responsabilidades]({{< relref "/docs/architecture" >}}) · [Operação]({{< relref "/docs/operations" >}})

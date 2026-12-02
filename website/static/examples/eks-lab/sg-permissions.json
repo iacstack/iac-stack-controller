@@ -1,0 +1,95 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSecurityGroupRules",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeTags"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/LAB_VPC_ID"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "iacstack-lab",
+          "aws:RequestTag/Purpose": "aws-sg-validation"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "iacstack-lab",
+          "aws:RequestTag/Purpose": "aws-sg-validation",
+          "ec2:CreateAction": "CreateSecurityGroup"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DeleteSecurityGroup",
+        "ec2:RevokeSecurityGroupEgress"
+      ],
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:ResourceTag/Project": "iacstack-lab",
+          "ec2:ResourceTag/Purpose": "aws-sg-validation"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "states/direct-apply-security-group/*",
+            "states/manual-approval-security-group/*",
+            "artifacts/aws-sg/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/direct-apply-security-group/terraform.tfstate",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/manual-approval-security-group/terraform.tfstate",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/direct-apply-security-group/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/manual-approval-security-group/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:DeleteObject",
+      "Resource": [
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/direct-apply-security-group/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/manual-approval-security-group/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*"
+      ]
+    }
+  ]
+}

@@ -38,7 +38,7 @@ For example, migrate a GitHub Actions plan/apply job by extracting its shell log
 - Apply the saved plan and verify the outcome before reporting `Verified`. A functional rejection reports `Blocked`; a deliberate cancellation without mutation reports `Cancelled`. Operational errors fail the Argo step. Do not turn a failed apply into a successful result.
 - Map the output files to global Argo parameters and register the same names in Helm values.
 
-See [the CLI reference]({{< relref "/docs/reference/execution-cli" >}}) for concrete commands and [the workflow lab]({{< relref "/docs/tutorials/create-workflow" >}}) for a complete registration example. For a split-stage implementation with artifacts, policy and approval, inspect the [governed test fixture](https://github.com/iacstack/iac-stack-controller/tree/main/tests/e2e/fixtures/governed) and the [OPA governance tutorial]({{< relref "/docs/tutorials/opa-governance" >}}). Test fixtures include development-only images and storage configuration; they are not production-ready drop-in manifests.
+See [the CLI reference]({{< relref "/docs/reference/execution-cli" >}}) for concrete commands and [the workflow lab]({{< relref "/docs/tutorials/create-workflow" >}}) for a complete registration example. For a split-stage implementation with artifacts, policy and approval, inspect the [governed test fixture](https://github.com/iacstack/iac-stack-controller/tree/main/tests/e2e/fixtures/governed) and the [OPA governance tutorial]({{< relref "/docs/eks-labs/opa-governance" >}}). Test fixtures include development-only images and storage configuration; they are not production-ready drop-in manifests.
 
 ## Cut over safely
 

@@ -17,7 +17,7 @@ IaC Stack Controller is a **Kubernetes controller written in Go** that manages t
 
 Terraform and OpenTofu can apply a change. A pipeline run alone doesn't keep track of whether the infrastructure still matches what a team requested. An internal platform also needs a common way for teams to request infrastructure and see the result without each team operating its own automation.
 
-Teams declare infrastructure in Git or through the Kubernetes API and follow its status on the `IaCStack`. The platform team keeps its modules, state backend, and rules for how changes are planned, reviewed, and applied.
+You can bring an existing Terraform or OpenTofu pipeline into continuous reconciliation by adapting its execution steps to Argo Workflows. Teams declare infrastructure in Git or through the Kubernetes API and follow its status on the `IaCStack`. The platform team keeps its modules, state backend, and rules for how changes are planned, reviewed, and applied.
 
 ## How it works
 

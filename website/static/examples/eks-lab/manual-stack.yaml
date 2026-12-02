@@ -1,0 +1,17 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: manual-approval-security-group
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/terraform-aws-modules/terraform-aws-security-group.git
+    path: examples/complete
+    version: v4.13.0
+  workflowRef:
+    name: governed-aws-sg
+  inputs:
+    vpc_id: "LAB_VPC_ID"
+    policy_mode: manual
+  lifecycle:
+    deletionPolicy: Retain

@@ -38,7 +38,7 @@ Por exemplo, extraia a lógica shell dos jobs de plan/apply do GitHub Actions pa
 - Aplique o plano salvo e verifique o resultado antes de reportar `Verified`. Uma recusa funcional reporta `Blocked`; um cancelamento deliberado sem mutação reporta `Cancelled`. Erros operacionais falham o step Argo. Não transforme falhas de apply em sucesso.
 - Mapeie os arquivos de saída para parâmetros globais do Argo e registre os mesmos nomes nos values Helm.
 
-Consulte [a referência da CLI]({{< relref "/docs/reference/execution-cli" >}}) para comandos concretos e [o laboratório de workflow]({{< relref "/docs/tutorials/create-workflow" >}}) para um exemplo completo de registro. Para uma implementação em múltiplos steps com artifacts, política e aprovação, veja o [fixture governado de testes](https://github.com/iacstack/iac-stack-controller/tree/main/tests/e2e/fixtures/governed) e [o tutorial de governança OPA]({{< relref "/docs/tutorials/opa-governance" >}}). Os fixtures incluem imagens de desenvolvimento e configuração de storage de laboratório; não são manifests prontos para produção.
+Consulte [a referência da CLI]({{< relref "/docs/reference/execution-cli" >}}) para comandos concretos e [o laboratório de workflow]({{< relref "/docs/tutorials/create-workflow" >}}) para um exemplo completo de registro. Para uma implementação em múltiplos steps com artifacts, política e aprovação, veja o [fixture governado de testes](https://github.com/iacstack/iac-stack-controller/tree/main/tests/e2e/fixtures/governed) e [o tutorial de governança OPA]({{< relref "/docs/eks-labs/opa-governance" >}}). Os fixtures incluem imagens de desenvolvimento e configuração de storage de laboratório; não são manifests prontos para produção.
 
 ## Transição segura
 

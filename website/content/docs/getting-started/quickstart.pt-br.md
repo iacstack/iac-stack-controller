@@ -24,7 +24,7 @@ Resultado esperado: a IaCStack termina com sucesso, o Argo conclui o workflow e 
 
 ## 3. Continue aprendendo
 
-Mantenha o cluster para executar [Apply direto]({{< relref "/docs/tutorials/direct-apply" >}}), [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) ou [Crie seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}). O exemplo com PVC requer StorageClass dinâmica padrão.
+Mantenha o cluster para executar [Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}), [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) ou [Crie seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}). O exemplo com PVC requer StorageClass dinâmica padrão.
 
 ## 4. Limpe o laboratório
 

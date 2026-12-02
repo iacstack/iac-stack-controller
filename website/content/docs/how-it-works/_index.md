@@ -57,6 +57,6 @@ spec:
     deletionPolicy: Retain
 ```
 
-This snippet is part of a stack. The workflow implements the check and reports the result to the controller. The interval schedules the attempt. The workflow policy determines whether detected drift needs review or can be corrected automatically. Try both paths in the [OPA tutorial]({{< relref "/docs/tutorials/opa-governance" >}}).
+This snippet is part of a stack. The workflow implements the check and reports the result to the controller. The interval schedules the attempt. The workflow policy determines whether detected drift needs review or can be corrected automatically. Try both paths in the [OPA tutorial]({{< relref "/docs/eks-labs/opa-governance" >}}).
 
 [Architecture and responsibilities]({{< relref "/docs/architecture" >}}) · [Operations]({{< relref "/docs/operations" >}})

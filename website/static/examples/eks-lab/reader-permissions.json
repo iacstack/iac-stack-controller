@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "artifacts/aws-sg/*/plan-review.html*",
+            "artifacts/opa-aws/*/plan-review.html*",
+            "artifacts/aws-sg/*/policy-review.html*",
+            "artifacts/opa-aws/*/policy-review.html*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:GetObject",
+      "Resource": [
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*/plan-review.html",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/opa-aws/*/plan-review.html",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*/policy-review.html",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/opa-aws/*/policy-review.html"
+      ]
+    }
+  ]
+}

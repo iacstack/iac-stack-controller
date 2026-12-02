@@ -114,4 +114,4 @@ outputs:
 
 Keep full plans and reports containing sensitive data in storage with restricted access and defined retention. To read logs after Pods are deleted, configure centralized logging or Argo log archiving with an artifact repository. The Workflow Archive retains workflow status. [Artifacts](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/) · [Workflow Archive](https://argo-workflows.readthedocs.io/en/latest/workflow-archive/) · [Log archiving](https://argo-workflows.readthedocs.io/en/latest/configure-archive-logs/)
 
-[Manual approval tutorial]({{< relref "/docs/tutorials/manual-approval" >}}) · [Observability]({{< relref "/docs/operations/observability" >}})
+[Manual approval tutorial]({{< relref "/docs/eks-labs/manual-approval" >}}) · [Observability]({{< relref "/docs/operations/observability" >}})

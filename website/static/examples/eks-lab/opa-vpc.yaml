@@ -1,0 +1,16 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: opa-vpc
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/terraform-aws-modules/terraform-aws-vpc.git
+    path: examples/complete
+    version: v5.19.0
+  workflowRef:
+    name: governed-opa-aws
+  lifecycle:
+    deletionPolicy: Retain
+  reconciliation:
+    driftCheckInterval: 2m

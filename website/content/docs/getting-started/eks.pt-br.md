@@ -4,6 +4,8 @@ description: Use o mesmo controller Kubernetes-native com integrações AWS no r
 weight: 30
 ---
 
+**Primeira execução de Terraform na AWS:** [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}) → [1. Apply direto de Security Group]({{< relref "/docs/eks-labs/direct-apply" >}}) → [2. Apply com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}) → [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
+
 EKS é um possível ambiente de execução, não uma dependência do controller. Comece pela [Instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) num EKS existente isolado e execute primeiro o exemplo de ConfigMap. O chart, CRD IaCStack, WorkflowTemplate e CLI são os mesmos. O lab ConfigMap usa backend Kubernetes e não precisa de role AWS no runner.
 
 ## O que muda para gerenciar infraestrutura AWS?

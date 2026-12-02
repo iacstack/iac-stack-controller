@@ -1,0 +1,14 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: opa-s3-public
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/terraform-aws-modules/terraform-aws-s3-bucket.git
+    path: examples/complete
+    version: v4.1.2
+  workflowRef:
+    name: governed-opa-aws
+  lifecycle:
+    deletionPolicy: Retain

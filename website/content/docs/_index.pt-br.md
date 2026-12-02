@@ -4,6 +4,8 @@ type: docs
 weight: 1
 ---
 
+**Primeira execução de Terraform na AWS:** [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}) → [1. Apply direto de Security Group]({{< relref "/docs/eks-labs/direct-apply" >}}) → [2. Apply com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}) → [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
+
 O IaC Stack Controller gerencia infraestrutura declarada como recursos `IaCStack` no Kubernetes. O Argo Workflows orquestra a pipeline selecionada por cada stack.
 
 ## Sua jornada de aprendizado

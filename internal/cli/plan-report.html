@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IaC Stack Controller | Plan review</title>
+<style>
+:root{color-scheme:light;font:14px/1.45 system-ui,sans-serif;color:#16304f;background:#f4f7fc}
+main{max-width:760px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:10px}header svg{width:34px;height:34px;flex:none}
+h1{font-size:21px;margin:0}header p,p{margin:4px 0 12px;color:#4d6380}
+.summary{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.summary span{padding:4px 8px;border-radius:6px;background:#e3ebf7;color:#153558}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{text-align:left;padding:6px 9px;border-bottom:1px solid #e0e8f3}
+code{overflow-wrap:anywhere}strong{font-weight:650}
+.warning{background:#fff0d2;padding:6px 9px}
+</style>
+<main><header><div aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="20 248 576 576"><rect x="20" y="248" width="576" height="576" rx="100" style="fill:#fff"/>
+<path style="fill:#00194c;fill-rule:evenodd" d="M532,558 542,561 549,571 547,582 534,590 524,587 518,579 519,567ZM80,555 92,557 99,566 98,578 88,586 75,584 68,575 71,561ZM542,482 523,492 523,545 508,556 503,567 506,589 524,603 521,675 385,755 390,761 409,764 527,697 540,683 543,604 559,591 563,582 560,559 542,544ZM131,429 88,452 79,462 74,477 74,541 57,555 53,576 61,592 74,600 74,671 78,684 89,696 159,736 163,755 201,730 166,702 161,701 159,714 101,680 94,670 94,600 108,590 114,577 109,553 94,541 94,477 105,465 149,441 138,430ZM462,442 485,456 503,461 506,478 544,454 508,424 504,425 503,440 477,431ZM323,442 312,424 300,441 304,444ZM327,416 335,436 348,419ZM295,416 274,419 287,436ZM309,396 303,404 312,411 318,401ZM346,384 331,400 351,406ZM275,384 271,407 291,399ZM283,373 302,385 304,364ZM317,363 319,385 338,374ZM308,328 316,332 317,350 329,352 349,365 364,355 371,359 370,365 357,376 364,391 365,410 380,414 383,422 380,425 361,423 354,437 341,448 347,462 344,470 336,467 330,455 316,458 293,455 287,467 279,470 276,462 282,449 270,439 261,423 247,426 239,423 242,415 257,411 258,389 264,377 250,364 250,359 257,356 271,366 282,357 303,350ZM148,406 152,421 160,429 294,498 320,500 459,427 470,413 471,402 459,383 324,310 304,308 159,386Z"/>
+<path style="fill:#004fec;fill-rule:evenodd" d="M124,529 126,541 136,553 288,635 310,641 340,632 469,561 489,547 494,534 485,512 409,469 332,510 317,513 317,522 324,528 403,531 410,537 413,551 425,563 423,578 410,586 394,578 392,563 403,552 398,540 325,539 317,535 317,581 327,589 329,602 323,611 311,615 304,613 295,601 297,590 307,582 307,535 298,539 229,539 222,544 221,552 232,562 231,577 224,584 214,586 199,574 200,561 211,552 212,542 220,532 230,528 300,528 307,521 306,513 291,511 206,469 136,509Z"/>
+<path style="fill:#12c5b1;fill-rule:evenodd" d="M342,683 343,715 315,731 314,698ZM283,683 312,699 311,731 282,715ZM285,679 313,663 341,680 313,696ZM438,649 439,682 411,698 410,665ZM379,649 408,666 406,698 378,681ZM246,649 247,682 219,698 218,665ZM187,649 216,666 215,698 186,681ZM381,645 410,630 437,646 407,662ZM189,646 215,630 245,646 218,662ZM122,642 125,656 137,668 294,760 307,764 328,762 488,669 502,651 501,635 492,623 439,593 336,649 318,654 292,651 183,593 133,622Z"/>
+</svg></div><div><h1>Plan review</h1><p>IaC Stack Controller</p></div></header>
+<div class="summary"><span>{{.Create}} create</span><span>{{.Update}} update</span><span>{{.Delete}} delete</span><span>{{.Replace}} replace</span>{{if .Other}}<span>{{.Other}} other</span>{{end}}</div>
+{{if .Incomplete}}<p class="warning"><strong>Incomplete plan.</strong> Review the full plan log before applying.</p>{{end}}
+{{if .Rows}}<table aria-label="Planned resource changes"><thead><tr><th scope="col">Action</th><th scope="col">Logical resource</th><th scope="col">Count</th></tr></thead>
+<tbody>{{range .Rows}}<tr><td>{{.Action}}</td><td><code>{{.Resource}}</code></td><td>{{.Count}}</td></tr>{{end}}</tbody></table>
+{{else}}<p>No managed resource mutations to show.</p>{{end}}
+<p>Summary only. Values and instance keys are omitted. Review the full plan in the pipeline log.</p>
+</main></html>

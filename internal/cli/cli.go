@@ -23,6 +23,7 @@ const (
 )
 
 const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
+  report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO
   resolve --reference REV --binding VÍNCULO
@@ -47,6 +48,10 @@ func (d details) Set(value string) error {
 }
 
 func Run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	return run(ctx, args, getenv, os.Stdin, stdout, stderr)
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fail := func(code int, message string) int {
 		fmt.Fprintln(stderr, "iacstack:", message)
 		return code
@@ -64,6 +69,9 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	args = global.Args()
 	command := args[0]
 	args = args[1:]
+	if command == "report" {
+		return runReport(args, stdin, stdout, stderr)
+	}
 	if command == "intent" || command == "authorization" {
 		if len(args) == 0 {
 			return fail(exitInvalid, "subcomando obrigatório. Use --help")

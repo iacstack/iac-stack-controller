@@ -7,18 +7,22 @@ Você vai criar um Security Group com Terraform e acompanhar a execução no Arg
 
 [1. Apply direto de Security Group]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Apply com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
 
+Cada cenário depende apenas da preparação desta página. Faça os três na ordem para comparar os fluxos ou vá direto ao cenário que quer testar. A imagem de runner e a versão do controller são as mesmas; muda a receita selecionada pela stack.
+
 ## Como ler os arquivos do laboratório
 
 Abra a pasta `website/static/examples/eks-lab/` no repositório. Siga uma solicitação de SG por estes arquivos, na ordem em que as peças se conectam.
 
 | Abra | Procure | O que isso explica |
 |---|---|---|
-| [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/direct-stack.yaml) | `spec.workflowRef.name` | A stack pede o alias governed-aws-sg. Em inputs, `vpc_id` vai para o módulo e `policy_mode` seleciona o caminho automático ou manual deste exemplo. |
-| [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/controller-values.yaml) | `workflows[].templateRef.name` | O registro do alias aponta para iacstack-governed-aws-sg no namespace argo-workflows e escolhe a ServiceAccount do executor. |
-| [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml) | `entrypoint: pipeline` | O WorkflowTemplate guarda a receita reutilizável. O template interno chamado pipeline lista os passos e suas condições. A implementação de cada passo está no mesmo arquivo, em spec.templates. |
-| [shared.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/shared.yaml) | `report.jq` | Os passos de revisão usam esse filtro para transformar o plano e a decisão em HTML. O arquivo também contém a política simplificada do SG. |
+| [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/direct-stack.yaml) | `spec.workflowRef.name` | A stack pede o alias `direct-aws-sg` e passa `vpc_id` ao módulo. Para testar a aprovação, `manual-stack.yaml` escolhe o alias `manual-aws-sg`. |
+| [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml) | `workflows[].templateRef.name` | O registro do alias aponta para iacstack-direct-aws-sg no namespace argo-workflows e escolhe a ServiceAccount do executor. |
+| [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml) | `entrypoint: pipeline` | O arquivo registra dois WorkflowTemplates independentes: direto e manual. O template interno chamado pipeline lista os passos e suas condições. A implementação de cada passo está no mesmo arquivo, em spec.templates. |
+| [shared.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/shared.yaml) | `report.jq` | O filtro gera o Plan Review nos três cenários e o HTML da decisão apenas no cenário com OPA. |
 
 Ao enviar uma IaCStack, o controller cria um **Workflow** para aquela tentativa. É esse objeto que você abre no Argo. Para entender por que um nó apareceu ou foi pulado, volte ao **WorkflowTemplate** e procure seu nome em `pipeline.steps`. Para encontrar a tentativa atual a partir da stack, leia `status.execution.workflow`.
+
+> Se você já executou uma versão anterior com o alias `governed-aws-sg`, encerre aquelas stacks com os manifests da versão anterior antes de substituir os aliases. O roteiro abaixo parte de um lab novo.
 
 ## 1. Prepare um cluster de laboratório
 
@@ -41,11 +45,11 @@ Em um EKS dedicado com nodes Linux/amd64, siga [Integração com Amazon EKS]({{<
 
 Copie os arquivos para um diretório de trabalho. Escolha um bucket privado e exclusivo do lab, com versionamento, criptografia e bloqueio de acesso público. O mesmo bucket usa states/ para o state e lock e artifacts/ para o workspace privado e HTML. Crie-o se ainda não existir.
 
-A revisão padrão fixa os manifests usados neste guia com controller e runner na versão `0.1.0-alpha.2`. Para testar um PR antes do merge, defina `LAB_EXAMPLES_REF` com a branch dele (no PR #26, `docs/eks-guided-labs`). Comece em um diretório novo e pare se o checkout falhar.
+A revisão padrão fixa os manifests usados neste guia com controller e runner na versão `0.1.0-alpha.2`. Para testar um PR antes do merge, defina `LAB_EXAMPLES_REF` com a branch dele. Comece em um diretório novo e pare se o checkout falhar.
 
 ```bash
 git clone --no-checkout https://github.com/iacstack/iac-stack-controller.git
-LAB_EXAMPLES_REF=${LAB_EXAMPLES_REF:-079d3162cea2e6d64825a4bb5f5f1cf67bf8522d}
+LAB_EXAMPLES_REF=${LAB_EXAMPLES_REF:-1729f6a599716be7c7cdb3b60d032745f420677d}
 git -C iac-stack-controller fetch origin "$LAB_EXAMPLES_REF" &&
   git -C iac-stack-controller checkout --detach FETCH_HEAD
 cp -R iac-stack-controller/website/static/examples/eks-lab ./eks-lab
@@ -94,14 +98,15 @@ Os comandos de criação pressupõem roles dedicadas novas. Se a conta já tiver
 
 ## 4. Instale as receitas de execução
 
-O arquivo controller-values.yaml liga cada alias a um WorkflowTemplate e a uma ServiceAccount. O arquivo sg-workflow.yaml contém a raiz Terraform do SG, o plan, a revisão e o apply. opa-workflow.yaml contém as raízes S3/VPC e a política Rego. shared.yaml fornece o repositório S3 e o gerador HTML. Os values a seguir pertencem ao cluster dedicado e substituem a lista de aliases. Confira os templates antes de criar a primeira stack.
+O arquivo controller-values.yaml liga cada alias a um WorkflowTemplate e a uma ServiceAccount. O arquivo `sg-workflow.yaml` contém a raiz Terraform do SG e as pipelines direta e manual. opa-workflow.yaml contém as raízes S3/VPC e a política Rego. shared.yaml fornece o repositório S3 e o gerador HTML. Os values a seguir pertencem ao cluster dedicado e substituem a lista de aliases. Confira os templates antes de criar a primeira stack.
 
 ```bash
 kubectl apply --dry-run=server -f rendered/sg-workflow.yaml -f rendered/opa-workflow.yaml
 kubectl apply -f rendered/sg-workflow.yaml -f rendered/opa-workflow.yaml
 helm upgrade iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version 0.1.0-alpha.2 -n platform-system -f rendered/controller-values.yaml --wait
-kubectl -n argo-workflows get workflowtemplate iacstack-governed-aws-sg iacstack-governed-opa-aws
+kubectl -n argo-workflows get workflowtemplate \
+  iacstack-direct-aws-sg iacstack-manual-aws-sg iacstack-governed-opa-aws
 kubectl auth can-i patch iacstacks.iacstack.io/direct-apply-security-group --subresource=status \
   --as=system:serviceaccount:argo-workflows:iacstack-aws-sg -n platform-system
 ```

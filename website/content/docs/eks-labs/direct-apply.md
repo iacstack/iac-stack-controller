@@ -12,26 +12,25 @@ Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs" >}}). In the eks
 
 ```bash
 kubectl config current-context
-kubectl -n argo-workflows get workflowtemplate iacstack-governed-aws-sg
+kubectl -n argo-workflows get workflowtemplate iacstack-direct-aws-sg
 cat rendered/direct-stack.yaml
 ```
-
 
 ![Terraform execution flow]({{< site-asset "diagrams/workflow-direct.en.svg" >}})
 
 ### Where is this scenario’s pipeline?
 
-**Request:** [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/direct-stack.yaml) · **Alias registration:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/controller-values.yaml#L21) · **Full pipeline:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml#L150).
+**Request:** [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/direct-stack.yaml) · **Alias registration:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml#L21) · **Full pipeline:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml).
 
-Open the full pipeline link. In `steps`, start with `plan`, `policy`, `governance-review` and `progress`. These save the plan, evaluate policy, publish the review and report progress. Read the `when` on `manual-approval`. It opens the gate only for RequireApproval. Here the decision is AutoApply.
+In the `WorkflowTemplate` named `iacstack-direct-aws-sg`, `entrypoint: pipeline` calls **Validate → Plan → Apply**. Validate checks the Terraform configuration; Plan saves the proposed changes and generates the HTML; Apply runs the saved plan if there are changes. There is no OPA, policy decision, or approval pause.
 
-**Trace the result back to the stack.** The [authorize](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml#L442) step can finish a denial with `iacstack result --outcome Blocked` or request authorization for the plan. In [apply](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml#L536), the runner claims authorization, applies the saved plan and reports `Verified` after verification. The alias maps the `execution-result` output to the result the controller reads.
+Plan and Apply still use the controller’s execution authorization to bind the run to the saved plan. This happens automatically without a human decision. The runner publishes `execution-result`, which the controller reads to update the stack.
 
 ### Follow the intent into Terraform
 
 In `rendered/direct-stack.yaml`, `sourceRef` declares the repository, path and revision; in this example `version: v4.13.0` selects a tag. `workflowRef.name` selects a registered workflow. `inputs` is a map the workflow interprets. In `sg-workflow.yaml`, find `iacstack intent read` in the `plan` step: it reads the intent passed to the runner.
 
-The example uses the community module `terraform-aws-modules/security-group/aws` and HashiCorp's `hashicorp/aws` provider. In the CR, `spec.inputs.vpc_id` is the value that reaches the module. `policy_mode: auto` also comes from the CR but is used by the approval policy. This is the rendered manifest with an illustrative VPC ID:
+The example uses the community module `terraform-aws-modules/security-group/aws` and HashiCorp's `hashicorp/aws` provider. In the CR, `spec.inputs.vpc_id` is the value that reaches the module. This is the rendered manifest with an illustrative VPC ID:
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -45,10 +44,9 @@ spec:
     path: examples/complete
     version: v4.13.0
   workflowRef:
-    name: governed-aws-sg
+    name: direct-aws-sg
   inputs:
     vpc_id: "vpc-0123456789abcdef0"
-    policy_mode: auto
   lifecycle:
     deletionPolicy: Retain
 ```
@@ -75,20 +73,36 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Read the plan in Argo
 
-In the graph, open **Terraform-Plan → Artifacts → plan-review**. Check the resource address and proposed action. Open **Logs → main** for the full diff. Under **OPA-Governance-Review → Artifacts → policy-review**, match the plan fingerprint and read the decision. Both HTML files belong to the attempt you opened.
+In the graph, open **Terraform-Plan → Artifacts → plan-review**. On the first run, look for one creation and confirm the security group's resource address. The HTML report shows selected attributes; open **Logs → main** on the same node for the full diff.
 
-![One SG proposed for creation]({{< site-asset "images/tutorials/direct-sg-plan.png" >}})
+The image below renders the project’s report template with illustrative inputs. It is not an EKS run capture.
 
-For the first creation, look for one addition and AutoApply. The gate is skipped and the workflow checks authorization and claim before applying the saved plan. The report remains available after completion.
+![Full Plan Review with its header, stack metadata, change counts, and resource details]({{< site-asset "images/tutorials/direct-sg-plan-full.png" >}})
+
+Argo continues to **Terraform-Apply** without pausing. When there are no changes, the stack reports `NoChanges` and Apply is skipped.
 
 ## 4. Verify the effect in AWS
 
-```bash
-kubectl -n platform-system get iacstack "$STACK" -o json | jq '.status'
-aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC" \
-  "Name=group-name,Values=iacstack-lab-sg" --query 'SecurityGroups[].[GroupId,GroupName]' --output table
-```
+1. Wait for **Terraform-Apply** to finish in Argo. Check the stack for `Verified`:
 
-Acceptance is Verified and one SG with the name in the query. A rejected first plan leaves the target absent.
+   ```bash
+   kubectl -n platform-system get iacstack "$STACK" -o json | jq '.status'
+   ```
+
+2. In the AWS session you used for setup, list security groups with the expected name in the lab VPC. The first column shows the new ID (starting with `sg-`):
+
+   ```bash
+   aws ec2 describe-security-groups --region us-east-1 \
+     --filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=iacstack-lab-sg" \
+     --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
+   ```
+
+3. Expect one row with the name `iacstack-lab-sg` and your VPC ID. To verify the group by ID, use the value returned above:
+
+   ```bash
+   read -r -p 'Security group ID returned by AWS: ' SG_ID
+   aws ec2 describe-security-groups --region us-east-1 --group-ids "$SG_ID" \
+     --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
+   ```
 
 [2. Apply with approval]({{< relref "/docs/eks-labs/manual-approval" >}}) · [Lab teardown]({{< relref "/docs/eks-labs/cleanup" >}})

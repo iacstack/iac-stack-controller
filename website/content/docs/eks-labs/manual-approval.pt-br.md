@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-Crie um segundo Security Group na mesma VPC. Desta vez o Terraform prepara o plano e espera você decidir no Argo antes de criar o recurso.
+Crie um Security Group na VPC do laboratório. Você pode executar este cenário logo após o setup, sem executar o lab direto. Desta vez o Terraform prepara o plano e espera você decidir no Argo antes de criar o recurso.
 
 ## 1. Confira o EKS e o workflow
 
@@ -12,23 +12,20 @@ Conclua [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}).
 
 ```bash
 kubectl config current-context
-kubectl -n argo-workflows get workflowtemplate iacstack-governed-aws-sg
+kubectl -n argo-workflows get workflowtemplate iacstack-manual-aws-sg
 cat rendered/manual-stack.yaml
 ```
 
-Em `manual-stack.yaml`, `spec.workflowRef.name: governed-aws-sg` seleciona o alias registrado em `controller-values.yaml`. Em `spec.sourceRef`, a tag v4.13.0 identifica o módulo comunitário terraform-aws-modules/security-group/aws. HashiCorp mantém o provider hashicorp/aws. O runner resolve a revisão upstream e usa a raiz Terraform do ConfigMap em sg-workflow.yaml para passar ao módulo o ID da VPC recebido em `spec.inputs.vpc_id` e fixar a versão do módulo.
+Em `manual-stack.yaml`, `spec.workflowRef.name: manual-aws-sg` seleciona o alias registrado em `controller-values.yaml`. Em `spec.sourceRef`, a tag v4.13.0 identifica o módulo comunitário terraform-aws-modules/security-group/aws. HashiCorp mantém o provider hashicorp/aws. O runner resolve a revisão upstream e usa a raiz Terraform do ConfigMap em sg-workflow.yaml para passar ao módulo o ID da VPC recebido em `spec.inputs.vpc_id` e fixar a versão do módulo.
 
-O campo `spec.inputs.policy_mode: manual` faz a policy retornar RequireApproval para essa criação. O template mantém a mesma sequência de plan e revisão e abre um gate.
 
 ![Fluxo de execução do Terraform]({{< site-asset "diagrams/workflow-manual.pt-br.svg" >}})
 
 ### Onde está a pipeline deste cenário?
 
-**Pedido:** [manual-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/manual-stack.yaml) · **Registro do alias:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/controller-values.yaml#L21) · **Pipeline completa:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml#L150).
+**Pedido:** [manual-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/manual-stack.yaml) · **Registro do alias:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml#L21) · **Pipeline completa:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml).
 
-Compare o manifesto manual com o [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/direct-stack.yaml). Eles selecionam o mesmo WorkflowTemplate. O valor `policy_mode: manual` faz a política do SG encaminhar a criação para RequireApproval. Em `pipeline.steps`, procure `manual-approval`: a condição `when` decide se esse passo roda, e `template: approval` aponta para o formulário. Depois da retomada, `authorize` recebe Decision, Change-Ticket e Review-Comments antes de solicitar autorização.
-
-**Siga o resultado até a stack.** O passo [authorize](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml#L442) pode encerrar uma negativa com `iacstack result --outcome Blocked` ou solicitar autorização para o plano. No passo [apply](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml#L536), o runner obtém o claim, aplica o plano salvo e registra `Verified` após a verificação. O alias mapeia a saída `execution-result` para o resultado que o controller lê.
+Abra o `WorkflowTemplate` `iacstack-manual-aws-sg`. O fluxo é **Validate → Plan → Manual-Approval → Apply**. Quando o plano tem mudanças, `manual-approval` abre o formulário. A pessoa revisa o plano e escolhe Approve ou Reject. Não há OPA nesse cenário. A autorização técnica acontece após a aprovação e vincula o Apply ao plano que foi revisado.
 
 ## 2. Solicite a execução
 
@@ -48,9 +45,11 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Leia o plano no Argo
 
-No grafo, abra **Terraform-Plan → Artifacts → plan-review**. Confira o endereço do recurso e a ação proposta. Abra **Logs → main** para ver o diff completo. Em **OPA-Governance-Review → Artifacts → policy-review**, compare o fingerprint do plano e leia a decisão. Ambos os HTMLs pertencem à tentativa que você abriu.
+No grafo, abra **Terraform-Plan → Artifacts → plan-review** e confirme a criação proposta. Abra **Logs → main** no mesmo nó para ver o diff completo. A decisão é sua no formulário **Manual-Approval**, que fica pausado enquanto você revisa.
 
-![Aprovação suspensa após os relatórios]({{< site-asset "images/tutorials/manual-sg-graph.png" >}})
+A imagem abaixo usa o template de relatório do projeto com dados ilustrativos. Não é uma captura de execução no EKS.
+
+![Exemplo do Plan Review completo do fluxo manual]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
 
 ## 4. Rejeite o primeiro plano
 
@@ -73,7 +72,7 @@ aws ec2 describe-security-groups --region us-east-1 \
 
 ## 5. Altere o formulário no mesmo EKS
 
-Em `rendered/sg-workflow.yaml`, encontre `spec.templates` → `approval` → input `Change-Ticket`. Altere apenas a `description`, por exemplo para `Lab sandbox: informe uma CHG de exemplo, como CHG0001234.` Mantenha o nome do campo e as regras de aprovação. Aplique o template atualizado:
+Em `rendered/sg-workflow.yaml`, encontre o documento `iacstack-manual-aws-sg`, depois `spec.templates` → `approval` → input `Change-Ticket`. Altere apenas a `description`, por exemplo para `Lab sandbox: informe uma CHG de exemplo, como CHG0001234.` Mantenha o nome do campo e as regras de aprovação. Aplique o template atualizado:
 
 ```bash
 kubectl apply --dry-run=server -f rendered/sg-workflow.yaml &&
@@ -94,13 +93,21 @@ WF=$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.status.exec
 kubectl -n argo-workflows get workflow "$WF"
 ```
 
-Abra esse novo Workflow no Argo, revise os relatórios de plano e política dele e procure a descrição que você alterou em **Manual-Approval → Resume**.
+Abra esse novo Workflow no Argo, revise o Plan Review e o log completo do novo plano e procure a descrição que você alterou em **Manual-Approval → Resume**.
 
 ![Campos de decisão, ticket e comentário]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
 
 ## 6. Aprove e confira o novo plano
 
 Escolha **Approve**, informe uma CHG de exemplo, como `CHG0001234`, e um comentário de revisão. Confirme. O workflow valida esses campos depois da retomada. Aguarde a conclusão e repita as consultas da stack e da AWS do passo 4. O esperado é `Verified` e exatamente um Security Group chamado `iacstack-lab-manual-sg`.
+
+Copie o `GroupId` retornado pela AWS. Se quiser confirmar exatamente esse recurso, faça a consulta pelo ID:
+
+```bash
+read -r -p "ID do Security Group: " SG_ID
+aws ec2 describe-security-groups --region us-east-1 --group-ids "$SG_ID" \
+  --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
+```
 
 No mesmo YAML, siga o pedido e a resposta: `plan` passa o `intent` ao runner, onde `iacstack intent read` lê o pedido. `authorize` informa a rejeição ou solicita autorização. `apply` obtém a autorização, aplica o plano salvo e chama `iacstack result`. O Argo publica o output global `execution-result`; o alias em `controller-values.yaml` indica qual output o controller lê. Você mudou o formulário sem alterar esse contrato.
 

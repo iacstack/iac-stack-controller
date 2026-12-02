@@ -23,7 +23,7 @@ helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/arg
   --version 2.0.18 -n argo-workflows --reuse-values -f argo-values.yaml --wait
 ```
 
-To filter by environment, engine and operation, find or edit the following under spec.workflowMetadata of the WorkflowTemplate in rendered/sg-workflow.yaml. The labels appear on new runs. Match the environment to the template profile. PROD is the lab approval profile.
+To filter by environment, engine and operation, find or edit the following under spec.workflowMetadata of the chosen WorkflowTemplate in `rendered/sg-workflow.yaml` (direct or manual). The labels appear on new runs. Match the environment to the template profile. The direct SG template uses SANDBOX. The manual SG template uses PROD to demonstrate required approval fields. This is a label for the sample, not a production account.
 
 ```yaml
 spec:
@@ -59,7 +59,7 @@ FINGERPRINT=$(sha256sum /workspace/change.plan | cut -d ' ' -f1)
   --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/plan-review.html
 ```
 
-Under the producer’s outputs.artifacts, publish the file uncompressed. The key includes the UID so two attempts have separate reports. In governance-review, the OPA decision arrives as a parameter and the same renderer uses mode=policy. This step runs before manual-approval.
+Under the producer’s outputs.artifacts, publish the file uncompressed. The key includes the UID so two attempts have separate reports. Only the OPA scenario produces a second report. In `opa-workflow.yaml`, the OPA decision arrives as a parameter to `governance-review`; the same renderer uses `mode=policy`. This step runs before `manual-approval`.
 
 ```yaml
 outputs:
@@ -82,9 +82,11 @@ printf '"%s"' "$DECISION" | jq -er --arg mode "$MODE" --arg stack "$STACK" --arg
   --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/policy-review.html
 ```
 
-The second artifact is named policy-review, reads /tmp/policy-review.html and uses artifacts/aws-sg/{{workflow.uid}}/policy-review.html. In Argo → node → Artifacts, open both and compare fingerprints. Plan review shows counts and selected attributes. The plan log holds the native diff. Policy review displays the aggregate decision and policy revision. For a 403 check the Argo Server reader identity and reader-permissions.json prefixes. Keep the HTML static and test in the authenticated iframe.
+The second artifact is named policy-review, reads /tmp/policy-review.html and uses artifacts/opa-aws/{{workflow.uid}}/policy-review.html. In Argo → node → Artifacts, open both and compare fingerprints. Plan review shows counts and selected attributes. The plan log holds the native diff. Policy review displays the aggregate decision and policy revision. For a 403 check the Argo Server reader identity and reader-permissions.json prefixes. Keep the HTML static and test in the authenticated iframe.
 
 ## 3. Build the approval form
+
+The manual and OPA labs both use an approval form. The snippet below is from `opa-workflow.yaml`. In the manual lab, review only Plan Review and the full plan log.
 
 Find approval under spec.templates. suspend opens the gate. Each input parameter creates a field in Modify parameters. Decision uses an enum for its choices. Change-Ticket and Review-Comments accept text. supplied exposes submitted values as outputs of the same name. Resume and OK are native Argo controls.
 
@@ -125,6 +127,8 @@ outputs:
 ![SG approval form]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
 
 ## 4. Pass the decision to the pipeline
+
+The snippet below is from `opa-workflow.yaml`. In the manual lab, the pause depends on whether the plan has changes, not on an OPA decision.
 
 Under pipeline.steps the manual-approval step invokes the template. The authorize step receives the three outputs in arguments.parameters. The expression uses bracket notation for hyphenated step names, get for optional fields and fallback values when the gate was skipped.
 

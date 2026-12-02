@@ -1,6 +1,6 @@
 ---
 title: Como funciona
-description: Siga uma IaCStack da declaração à execução no Argo e à próxima reconciliação.
+description: Prepare o controller e o workflow e acompanhe uma IaCStack da intenção ao resultado.
 weight: 22
 toc_hide: true
 hide_summary: true
@@ -8,14 +8,38 @@ hide_summary: true
 
 Uma `IaCStack` é um recurso da API do Kubernetes que descreve a intenção de infraestrutura. O controller observa essa declaração, decide quando uma execução pode começar e acompanha seu resultado. O Argo Workflows executa a pipeline escolhida.
 
-
 {{< execution-flow >}}
 
 Um **WorkflowTemplate** é a receita reutilizável. Um **Workflow** é uma tentativa executada pelo Argo. A pipeline é a sequência de etapas da receita, com os scripts e ferramentas que você escolher. Você pode incluir testes de segurança, usar sua própria imagem ou não ter nenhuma pausa.
 
-**Quando tem aprovação manual:** o Plan salva o plano e o Argo pausa. O workflow avisa que está aguardando e o controller atualiza o status. Uma pessoa revisa e decide no Argo. Se rejeitar, não há Apply. Se aprovar e o alias exigir autorização técnica, a pipeline pede autorização ao controller, que verifica se a tentativa ainda é a atual. Antes de aplicar, o runner confere o plano salvo e confirma a autorização. São duas decisões diferentes: a pessoa aceita a mudança, o controller verifica a tentativa.
+## Antes da primeira execução
 
-[Veja onde mexer nos labs EKS]({{< relref "/docs/eks-labs" >}}) · [Crie ou adapte um workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Documentação de WorkflowTemplates do Argo](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/)
+Esta é a ordem do [quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}). Você pode preparar o runner e o template antes. O importante é que controller, alias, template e identidade do runner estejam prontos **antes** de aplicar a primeira stack.
+
+1. **Tenha Kubernetes e Argo Workflows rodando.** O Argo precisa observar o namespace que vai receber os Workflows. No lab, é `argo-workflows`. A entrega por GitOps é opcional; este lab não precisa de Argo CD nem de nuvem.
+2. **Instale o IaC Stack Controller e registre o alias.** O [chart Helm]({{< relref "/docs/getting-started/helm" >}}) instala o controller, o CRD de `IaCStack` e suas permissões. Nos values, cada alias aponta para um namespace do Argo, um template, a identidade do runner e o mapeamento dos parâmetros. Este é o registro do lab direto:
+
+   ```yaml
+   workflows:
+     - name: direct
+       namespace: argo-workflows
+       templateRef:
+         name: iacstack-quickstart-direct
+       serviceAccountName: iacstack-quickstart
+       contract:
+         authorization: false
+       parameters:
+         input:
+           intent: intent
+         output:
+           resolvedSource: resolved-source
+           result: execution-result
+   ```
+
+   A stack escolhe o alias `direct`. O mapeamento de saída diz ao controller quais parâmetros globais do Argo carregam a fonte resolvida e o resultado da execução. Neste exemplo isolado não há autorização técnica nem aprovação humana.
+3. **Aplique o conjunto de manifests do workflow.** Ele contém o ServiceAccount do runner e suas permissões, o ConfigMap de scripts e o `WorkflowTemplate`. O ServiceAccount permite ao pod reportar os resultados das tarefas e acessar o destino e o backend de state. O template define a etapa inicial, recebe o JSON `intent`, escolhe a imagem do runner e chama o script montado `validate-plan-apply.sh`. Ele publica os arquivos gravados pelo runner nas duas saídas mapeadas. É aqui que você coloca seus scripts e ferramentas, não no controller.
+
+[Veja o exemplo completo de WorkflowTemplate e alias]({{< relref "/docs/tutorials/create-workflow" >}}) · [Execute o lab passo a passo]({{< relref "/docs/getting-started/quickstart" >}})
 
 ## 1. Declare a stack
 
@@ -34,11 +58,12 @@ O mesmo manifesto pode ser aplicado com `kubectl` ou entregue por GitOps. [Refer
 
 ## 2. Da declaração ao workflow
 
-Quando a intenção muda, o controller verifica o alias, as dependências e a suspensão. Quando a stack está elegível, ele envia a intenção para o workflow registrado no Argo. O workflow usa uma ServiceAccount com acesso ao destino e ao backend.
+1. **O controller vê a stack.** Ele verifica se a stack pode executar, incluindo alias, dependências e suspensão. Cria uma tentativa e dispara no Argo um Workflow a partir do template registrado. A operação, a fonte, os inputs e a identidade da tentativa vão em `intent`.
+2. **O Argo sobe o pod.** Ele executa a imagem e o script configurados com o ServiceAccount do runner. No lab direto, o script chama `iacstack intent read` para validar e ler a intenção, resolve o módulo para um commit e roda validate, plan e apply do OpenTofu quando há mudança.
+3. **O resultado volta pelo Argo.** O runner usa a CLI em Go `iacstack` para escrever os arquivos do contrato. O Argo publica `resolved-source` e `execution-result`; o controller observa o Workflow e atualiza o status da stack. A CLI facilita a integração, mas você pode usar outro runner ou implementar o mesmo contrato.
+4. **Controles opcionais ficam no workflow.** Um fluxo manual salva o plano e espera alguém aprovar ou rejeitar. OPA pode acrescentar uma decisão de política. Se a autorização técnica estiver habilitada, o workflow pede autorização para a tentativa atual e confirma o direito de executar antes do apply. A pessoa aprova a mudança; o controller autoriza a tentativa. Um plano rejeitado não chega ao apply.
 
-No exemplo direto, o runner resolve o commit, valida o módulo, gera o plan e aplica se houver mudança. Em um workflow governado, o plan também pode passar por OPA e aprovação humana. Quando o contrato de autorização está habilitado, o workflow solicita o grant do controller para a tentativa vigente e registra o claim antes do apply. A autorização e a aprovação humana são dois passos distintos.
-
-[Como configurar workflows no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
+[Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) · [Referência da CLI]({{< relref "/docs/reference/execution-cli" >}}) · [Integração com Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
 
 ## 3. Acompanhe o resultado
 

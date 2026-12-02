@@ -1,5 +1,5 @@
-iac_home_headline: Bring Terraform to GitOps. Keep your pipeline.
-iac_home_summary: Declare an IaCStack in Kubernetes. The controller coordinates runs, retries, and drift checks. Your Argo workflow owns the plan, approvals, and apply with Terraform or OpenTofu.
+iac_home_headline: Terraform and OpenTofu through the Kubernetes API
+iac_home_summary: Teams declare what they need and follow the result in Kubernetes. The controller keeps tracking the stack after apply, while your Argo workflow still decides how to plan, approve, and apply.
 iac_start: Get started
 iac_tutorials: Explore workflows
 iac_explore: What do you want to do?

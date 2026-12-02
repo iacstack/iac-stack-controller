@@ -5,13 +5,15 @@ description: Learn the components and the flows for creation, drift detection, a
 weight: 1
 ---
 
-**IaC Stack Controller keeps track of infrastructure you declare in Kubernetes**, even after Terraform finishes. An `IaCStack` specifies the code, inputs, and workflow to run. The controller watches that declaration and coordinates a new run when it changes or when a drift check is due.
+A Terraform or OpenTofu pipeline can provision infrastructure. The platform engineering challenge is offering a common way for teams to request changes and track them without making every team build and operate its own pipeline. An apply also doesn't, on its own, keep track of whether the infrastructure still matches what was requested.
+
+IaC Stack Controller connects the two. An `IaCStack` records the desired infrastructure in Kubernetes and shows the outcome there. When the declaration changes or a scheduled drift check is due, the controller starts the workflow registered for that stack.
 
 ## Why use it?
 
-A traditional CI pipeline ends after apply. IaC Stack Controller adds a persistent Kubernetes declaration and a reconciliation lifecycle around that automation. You can keep your IaC code, backend and execution rules while selecting a different workflow for each stack. It is not a Terraform replacement, a state backend, a cloud provider, or a fixed plan/apply pipeline. The current execution integration is Argo Workflows; existing GitHub Actions workflows must be adapted, not registered as-is.
+The platform team keeps its existing modules, state backend, and rules for executing changes. A team requesting infrastructure specifies inputs and selects a registered workflow instead of rebuilding that automation. The workflow can apply directly, wait for a review, or use a policy to decide. If a drift check finds an out-of-band change, the workflow determines whether to report it, request approval, or correct it.
 
-A platform operator installs the controller and registers trusted workflow templates. A workflow author builds the runner and pipeline. A stack consumer selects an alias and supplies inputs without needing to recreate that automation.
+The controller doesn't replace Terraform, OpenTofu, or your state backend. It uses Argo Workflows to run the pipeline you register. If you use GitHub Actions today, you can reuse the underlying scripts and tools, but the workflow itself needs to be adapted.
 
 ## Main components
 

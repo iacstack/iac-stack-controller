@@ -14,6 +14,34 @@ hugo server
 
 Build the static preview with `hugo --source website --gc --minify`. The output is written to `website/public/`.
 
+## Preview documentation pull requests
+
+The public website stays on GitHub Pages. Use a separate Cloudflare Pages project for reviews so that a PR cannot replace the official site. No GitHub Actions deployment token or production DNS change is needed.
+
+### One-time maintainer setup
+
+In Cloudflare **Workers & Pages**, create a **Pages** project using [GitHub integration](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/) and authorize access to just `iacstack/iac-stack-controller`. Use the following settings:
+
+| Setting | Value |
+| --- | --- |
+| Framework preset | None |
+| Production branch | `main`; disable automatic production deployments under **Settings → Build → Branch control** |
+| Preview branches | All non-production branches (or exclude `dependabot/*` with custom branches) |
+| Root directory | Repository root, so Hugo can read `docs/diagrams/` |
+| Build command | `bash website/scripts/build-preview.sh` |
+| Build output directory | `website/public` |
+| Build variables (Preview) | `HUGO_VERSION=0.160.1`, `GO_VERSION=1.24.3`, `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1` |
+| Build watch paths (include) | `website/*` and `docs/diagrams/*` |
+| Custom domain | None; do not attach `iacstack.io` |
+
+If setup attempts an initial build of `main`, there should be no preview: the script rejects it. Disable automatic production deployments before verifying the first PR build. Keep the Cloudflare check out of required branch protection; non-site PRs and forks do not get a hosted preview. The existing GitHub CI gate continues to run independently.
+
+### Review a change
+
+Open a PR from a branch in this repository and change a watched path. Once the Cloudflare Pages check passes, open its preview URL from the PR or the Cloudflare deployment list. The branch URL follows the latest deployed commit; use the unique deployment URL if you need to review or share a specific revision. Reviews should cover the English and Portuguese menus, language switcher, search, diagrams and downloadable examples. Confirm that navigation stays on the preview host.
+
+Cloudflare preview URLs are public by default, even though they are [marked `noindex`](https://developers.cloudflare.com/pages/configuration/preview-deployments/). Publish only content that is safe to share before merge. Do not use previews for secrets or unpublished security fixes. Fork PRs can use the local build above and the GitHub Actions artifact instead. To stop previews, disable the Cloudflare preview builds; the GitHub Pages publication process is unaffected.
+
 ## Languages and search
 
 English pages use the default Markdown filename. Add a matching `.pt-br.md` file with the same page path for Brazilian Portuguese. The sidebar and language switcher use the corresponding page in each language. Each build produces a separate client-side search index for English and Portuguese.

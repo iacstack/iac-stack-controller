@@ -18,6 +18,14 @@ cat rendered/opa-s3-private.yaml
 
 In `opa-s3-private.yaml`, `spec.workflowRef.name: governed-opa-aws` selects the alias registered in `controller-values.yaml`. Read s3.tf and vpc.tf in opa-workflow.yaml. They call terraform-aws-modules/s3-bucket/aws 4.1.2 and terraform-aws-modules/vpc/aws 5.19.0 using the hashicorp/aws provider. The stack name selects the root and inputs. policy.rego evaluates the resulting plan.
 
+### Where is this scenario’s pipeline?
+
+**Request:** [opa-s3-private.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-s3-private.yaml), [opa-s3-public.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-s3-public.yaml) and [opa-vpc.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-vpc.yaml) · **Alias registration:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/controller-values.yaml#L36) · **Full pipeline:** [opa-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-workflow.yaml#L304).
+
+All three stacks select the same alias. Follow `plan → observe → policy` in the YAML. The first step produces the proposed Terraform changes. The second collects VPC Flow Log observations when applicable. The third evaluates these data with the file’s `policy.rego` rules. `governance-review` publishes the decision. Find the conditional `manual-approval`, `apply` and `policy-denied` steps to see how one pipeline handles all three outcomes.
+
+**Trace the result back to the stack.** The [authorize](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-workflow.yaml#L647) step can finish a denial with `iacstack result --outcome Blocked` or request authorization for the plan. In [apply](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-workflow.yaml#L748), the runner claims authorization, applies the saved plan and reports `Verified` after verification. The alias maps the `execution-result` output to the result the controller reads.
+
 ## 2. Submit the request
 
 ```bash

@@ -22,6 +22,14 @@ The field `spec.inputs.policy_mode: auto` tells the simple policy to proceed aut
 
 ![Terraform execution flow]({{< site-asset "diagrams/workflow-direct.en.svg" >}})
 
+### Where is this scenario’s pipeline?
+
+**Request:** [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/direct-stack.yaml) · **Alias registration:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/controller-values.yaml#L21) · **Full pipeline:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml#L150).
+
+Open the full pipeline link. In `steps`, start with `plan`, `policy`, `governance-review` and `progress`. These save the plan, evaluate policy, publish the review and report progress. Read the `when` on `manual-approval`. It opens the gate only for RequireApproval. Here the decision is AutoApply.
+
+**Trace the result back to the stack.** The [authorize](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml#L442) step can finish a denial with `iacstack result --outcome Blocked` or request authorization for the plan. In [apply](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml#L536), the runner claims authorization, applies the saved plan and reports `Verified` after verification. The alias maps the `execution-result` output to the result the controller reads.
+
 ## 2. Submit the request
 
 ```bash

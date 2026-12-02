@@ -22,6 +22,14 @@ O campo `spec.inputs.policy_mode: auto` orienta a policy simplificada a seguir a
 
 ![Fluxo de execução do Terraform]({{< site-asset "diagrams/workflow-direct.pt-br.svg" >}})
 
+### Onde está a pipeline deste cenário?
+
+**Pedido:** [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/direct-stack.yaml) · **Registro do alias:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/controller-values.yaml#L21) · **Pipeline completa:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml#L150).
+
+Abra a pipeline no último link. Em `steps`, leia primeiro `plan`, `policy`, `governance-review` e `progress`. Esses passos salvam o plano, avaliam a política, publicam a revisão e informam o progresso. Veja a condição `when` de `manual-approval`: ela só abre o gate para RequireApproval. Neste cenário a decisão é AutoApply.
+
+**Siga o resultado até a stack.** O passo [authorize](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml#L442) pode encerrar uma negativa com `iacstack result --outcome Blocked` ou solicitar autorização para o plano. No passo [apply](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml#L536), o runner obtém o claim, aplica o plano salvo e registra `Verified` após a verificação. O alias mapeia a saída `execution-result` para o resultado que o controller lê.
+
 ## 2. Solicite a execução
 
 ```bash

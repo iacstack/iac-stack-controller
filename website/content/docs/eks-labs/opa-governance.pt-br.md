@@ -18,6 +18,14 @@ cat rendered/opa-s3-private.yaml
 
 Em `opa-s3-private.yaml`, `spec.workflowRef.name: governed-opa-aws` seleciona o alias registrado em `controller-values.yaml`. Leia as raízes s3.tf e vpc.tf em opa-workflow.yaml. Elas chamam terraform-aws-modules/s3-bucket/aws 4.1.2 e terraform-aws-modules/vpc/aws 5.19.0 pelo provider hashicorp/aws. O nome da stack escolhe a raiz e os parâmetros. policy.rego avalia o plano gerado.
 
+### Onde está a pipeline deste cenário?
+
+**Pedido:** [opa-s3-private.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-s3-private.yaml), [opa-s3-public.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-s3-public.yaml) e [opa-vpc.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-vpc.yaml) · **Registro do alias:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/controller-values.yaml#L36) · **Pipeline completa:** [opa-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-workflow.yaml#L304).
+
+As três stacks selecionam o mesmo alias. Siga `plan → observe → policy` no YAML. O primeiro passo gera as mudanças propostas pelo Terraform. O segundo reúne a observação de Flow Logs da VPC quando aplicável. O terceiro avalia esses dados com as regras de `policy.rego` do próprio arquivo. `governance-review` publica a decisão. Procure os passos condicionais `manual-approval`, `apply` e `policy-denied` para ver como a mesma pipeline atende aos três resultados.
+
+**Siga o resultado até a stack.** O passo [authorize](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-workflow.yaml#L647) pode encerrar uma negativa com `iacstack result --outcome Blocked` ou solicitar autorização para o plano. No passo [apply](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/opa-workflow.yaml#L748), o runner obtém o claim, aplica o plano salvo e registra `Verified` após a verificação. O alias mapeia a saída `execution-result` para o resultado que o controller lê.
+
 ## 2. Solicite a execução
 
 ```bash

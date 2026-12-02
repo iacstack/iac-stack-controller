@@ -7,6 +7,19 @@ Você vai criar um Security Group com Terraform e acompanhar a execução no Arg
 
 [1. Apply direto de Security Group]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Apply com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
 
+## Como ler os arquivos do laboratório
+
+Abra a pasta `website/static/examples/eks-lab/` no repositório. Siga uma solicitação de SG por estes arquivos, na ordem em que as peças se conectam.
+
+| Abra | Procure | O que isso explica |
+|---|---|---|
+| [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/direct-stack.yaml) | `spec.workflowRef.name` | A stack pede o alias governed-aws-sg. Em inputs, policy_mode seleciona o caminho automático ou manual deste exemplo. |
+| [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/controller-values.yaml) | `workflows[].templateRef.name` | O registro do alias aponta para iacstack-governed-aws-sg no namespace argo-workflows e escolhe a ServiceAccount do executor. |
+| [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml) | `entrypoint: pipeline` | O WorkflowTemplate guarda a receita reutilizável. O template interno chamado pipeline lista os passos e suas condições. A implementação de cada passo está no mesmo arquivo, em spec.templates. |
+| [shared.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/shared.yaml) | `report.jq` | Os passos de revisão usam esse filtro para transformar o plano e a decisão em HTML. O arquivo também contém a política simplificada do SG. |
+
+Ao enviar uma IaCStack, o controller cria um **Workflow** para aquela tentativa. É esse objeto que você abre no Argo. Para entender por que um nó apareceu ou foi pulado, volte ao **WorkflowTemplate** e procure seu nome em `pipeline.steps`. Para encontrar a tentativa atual a partir da stack, leia `status.execution.workflow`.
+
 ## 1. Prepare um cluster de laboratório
 
 Use uma conta sandbox em us-east-1, uma sessão AWS autorizada, AWS CLI v2, kubectl, Helm, Git, jq e Bash. Os exemplos criam recursos reais e o EKS gera custos. Para criar um cluster descartável do zero com eksctl, use:

@@ -31,18 +31,37 @@ mkdir -p "$DOCKER_CONFIG"
 helm pull "$chart" --version "${VERSION#v}"
 docker pull "ghcr.io/iacstack/iacstack-controller:$VERSION"
 docker pull "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION"
-for file in controller-config.yaml workflow.yaml stack.yaml; do
-  curl -fsSL --retry 3 "${SITE%/}/examples/quickstart/$file" -o "$file"
-done
-for file in workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml; do
-  curl -fsSL --retry 3 "${SITE%/}/examples/consumer/$file" -o "consumer-$file"
-done
+fetch_lab() {
+  local name="$1"
+  local dir="$name"
+  mkdir -p "$dir"
+  if curl -fLsS --retry 3 "${SITE%/}/examples/download-$name.sh" -o "$dir/download.sh"; then
+    bash "$dir/download.sh"
+  else
+    # Published sites from before the split still serve self-contained manifests.
+    local file
+    for file in "${@:2}"; do
+      curl -fsSL --retry 3 "${SITE%/}/examples/$name/$file" -o "$dir/$file"
+    done
+  fi
+}
+fetch_lab quickstart controller-config.yaml workflow.yaml stack.yaml
+fetch_lab consumer workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml
+
+workflow_bundle() {
+  if [[ -s "$1/kustomization.yaml" ]]; then
+    kubectl kustomize "$1"
+  else
+    cat "$1/workflow.yaml"
+  fi
+}
 kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG"
 helm upgrade --install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm --version 2.0.18 --namespace argo-workflows --create-namespace --wait --timeout 5m
 kubectl wait --for=condition=Established crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
-helm upgrade --install iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --create-namespace --values controller-config.yaml --wait --timeout 4m
+helm upgrade --install iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --create-namespace --values quickstart/controller-config.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
-sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|;s|value: tofu|value: $ENGINE|" workflow.yaml > workflow-release.yaml
+workflow_bundle quickstart |
+  sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|;s|value: tofu|value: $ENGINE|" > workflow-release.yaml
 grep -Fq "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION" workflow-release.yaml
 grep -Eq "^[[:space:]]+value: $ENGINE[[:space:]]*$" workflow-release.yaml
 if grep -Fq "iacstack-runner-opentofu:local" workflow-release.yaml; then echo "Local runner tag remains" >&2; exit 1; fi
@@ -79,7 +98,7 @@ approve() {
   done
   return 1
 }
-kubectl apply -f stack.yaml
+kubectl apply -f quickstart/stack.yaml
 wait_result hello-stack Ready 0 Verified
 expect_message hello-stack "Hello from IaCStack"
 first="$(sequence hello-stack)"
@@ -88,13 +107,14 @@ wait_result hello-stack Ready "$first" Verified
 expect_message hello-stack "IaCStack reconciled"
 echo "PASS Getting started and Direct apply"
 # Use the documented published workflow rather than a development fixture.
-sed -E "s|ghcr.io/iacstack/iacstack-runner-opentofu:v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|g;s|name: IAC_ENGINE, value: tofu|name: IAC_ENGINE, value: $ENGINE|g" consumer-workflow.yaml > governed-release.yaml
+workflow_bundle consumer |
+  sed -E "s|ghcr.io/iacstack/iacstack-runner-opentofu:v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|g;s|name: IAC_ENGINE, value: tofu|name: IAC_ENGINE, value: $ENGINE|g;s|value: tofu|value: $ENGINE|g" > governed-release.yaml
 grep -Fq "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION" governed-release.yaml
-grep -Fq "name: IAC_ENGINE, value: $ENGINE" governed-release.yaml
+grep -Eq "(name: IAC_ENGINE, )?value: $ENGINE" governed-release.yaml
 if [[ "$ENGINE" == terraform ]] && grep -Fq "iacstack-runner-opentofu:" governed-release.yaml; then echo "Unexpected OpenTofu runner in Terraform test" >&2; exit 1; fi
 kubectl apply -f governed-release.yaml
-helm upgrade iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --values consumer-controller-values.yaml --wait --timeout 4m
-kubectl apply -f consumer-auto.yaml -f consumer-manual.yaml -f consumer-deny.yaml
+helm upgrade iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --values consumer/controller-values.yaml --wait --timeout 4m
+kubectl apply -f consumer/auto.yaml -f consumer/manual.yaml -f consumer/deny.yaml
 wait_result consumer-auto Ready 0 Verified
 expect_message consumer-auto "Hello from auto"
 wait_result consumer-deny ReconcileBlocked 0 ExecutionBlocked

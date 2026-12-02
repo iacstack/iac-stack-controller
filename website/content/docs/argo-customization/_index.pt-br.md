@@ -23,7 +23,7 @@ helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/arg
   --version 2.0.18 -n argo-workflows --reuse-values -f argo-values.yaml --wait
 ```
 
-Para filtrar por ambiente, engine e operação, confira ou edite este bloco em spec.workflowMetadata do WorkflowTemplate escolhido em `rendered/sg-workflow.yaml` (direto ou manual). As labels serão gravadas nas novas execuções. Ajuste o ambiente ao perfil do template. O template direto de SG usa SANDBOX. O template manual usa PROD para demonstrar campos de aprovação obrigatórios. O rótulo do exemplo não indica uma conta de produção.
+Para filtrar por ambiente, engine e operação, confira ou edite este bloco em spec.workflowMetadata do WorkflowTemplate escolhido em `rendered/workflows/direct.yaml` ou `rendered/workflows/manual.yaml` (direto ou manual). As labels serão gravadas nas novas execuções. Ajuste o ambiente ao perfil do template. O template direto de SG usa SANDBOX. O template manual usa PROD para demonstrar campos de aprovação obrigatórios. O rótulo do exemplo não indica uma conta de produção.
 
 ```yaml
 spec:
@@ -38,8 +38,8 @@ spec:
 
 
 ```bash
-kubectl apply --dry-run=server -f rendered/sg-workflow.yaml
-kubectl apply -f rendered/sg-workflow.yaml
+kubectl apply --dry-run=server -k rendered
+kubectl apply -k rendered
 # After submitting a new stack attempt:
 kubectl -n argo-workflows get workflows -l 'experience.iacstack.io/environment=PROD,experience.iacstack.io/engine=Terraform' --show-labels
 ```
@@ -48,18 +48,18 @@ Na lista do Argo, use o mesmo seletor em Labels. O filtro por iacstack.io/stack-
 
 ## 2. Publique o plan review e o policy review
 
-Abra o template plan em sg-workflow.yaml. O Terraform salva change.plan. O script calcula o SHA-256 do binário e executa o comando abaixo com os metadados da tentativa. O ConfigMap de shared.yaml monta report.jq em /review. No modo plan, o filtro projeta atributos, mascara campos e escapa o HTML. Preserve o plano binário privado.
+Os relatórios HTML são opcionais. O controller não lê esses arquivos; quem revisa pode usar o log nativo do Plan. No lab EKS, abra `scripts/security-group/plan.sh`. O script calcula o SHA-256 do plano salvo e passa o JSON e os metadados a `reports/render-report.sh`. O Kustomize empacota `reports/` num ConfigMap que o Argo monta em `/review`. O filtro jq seleciona e mascara campos, escapa o texto e preenche `plan-review.html`. Mantenha o plano binário privado.
 
 ```bash
 MODE=plan
 FINGERPRINT=$(sha256sum /workspace/change.plan | cut -d ' ' -f1)
-"$IAC_ENGINE" show -json /workspace/change.plan | jq -er --arg mode "$MODE" --arg stack "$STACK" --arg environment "$ENVIRONMENT" --arg engine "$ENGINE_LABEL" \
+"$IAC_ENGINE" show -json /workspace/change.plan | bash /review/render-report.sh --arg mode "$MODE" --arg stack "$STACK" --arg environment "$ENVIRONMENT" --arg engine "$ENGINE_LABEL" \
   --arg version "$VERSION" --arg operation "$OPERATION" --arg execution "$WORKFLOW_UID" --arg revision "$REVISION" \
   --arg workflow "$WORKFLOW" --arg generated "$(date -u +%FT%TZ)" --arg fingerprint "$FINGERPRINT" \
-  --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/plan-review.html
+  --arg policy_revision "${POLICY_REVISION:-}" > /tmp/plan-review.html
 ```
 
-Em outputs.artifacts do produtor, publique o arquivo sem compressão. A chave inclui o UID para que duas tentativas não compartilhem o relatório. Só o cenário OPA publica um segundo relatório. Em `opa-workflow.yaml`, a decisão do OPA chega como parâmetro a `governance-review`; o gerador usa `mode=policy`. Esse passo vem antes de `manual-approval`.
+Em outputs.artifacts do produtor, publique o arquivo sem compressão. A chave inclui o UID para que duas tentativas não compartilhem o relatório. Só o cenário OPA publica um segundo relatório. Em `workflows/opa.yaml`, a decisão do OPA chega como parâmetro a `governance-review`; o gerador usa `mode=policy`. Esse passo vem antes de `manual-approval`.
 
 ```yaml
 outputs:
@@ -76,17 +76,17 @@ outputs:
 ```bash
 set -euo pipefail
 MODE=policy
-printf '"%s"' "$DECISION" | jq -er --arg mode "$MODE" --arg stack "$STACK" --arg environment "$ENVIRONMENT" --arg engine "$ENGINE_LABEL" \
+printf '"%s"' "$DECISION" | bash /review/render-report.sh --arg mode "$MODE" --arg stack "$STACK" --arg environment "$ENVIRONMENT" --arg engine "$ENGINE_LABEL" \
   --arg version "$VERSION" --arg operation "$OPERATION" --arg execution "$WORKFLOW_UID" --arg revision "$REVISION" \
   --arg workflow "$WORKFLOW" --arg generated "$(date -u +%FT%TZ)" --arg fingerprint "$FINGERPRINT" \
-  --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/policy-review.html
+  --arg policy_revision "${POLICY_REVISION:-}" > /tmp/policy-review.html
 ```
 
 O segundo artefato usa o nome policy-review, o arquivo /tmp/policy-review.html e a chave artifacts/opa-aws/{{workflow.uid}}/policy-review.html. Em Argo → nó → Artifacts, abra ambos e compare o fingerprint. Plan review mostra contagens e atributos selecionados; o log do plan contém o diff nativo. Policy review mostra a decisão agregada e a revisão da política. Se aparecer 403, confira a identidade de leitura do Argo Server e os prefixos do reader-permissions.json. Mantenha o HTML estático e teste no iframe autenticado.
 
 ## 3. Monte o formulário do gate
 
-O formulário existe no lab manual e no lab OPA. O trecho abaixo vem de `opa-workflow.yaml`. No lab manual, revise apenas o Plan Review e o log completo.
+O formulário existe no lab manual e no lab OPA. O trecho abaixo vem de `workflows/steps/opa.yaml`. No lab manual, revise apenas o Plan Review e o log completo.
 
 Em spec.templates, localize approval. suspend abre a espera. Cada parâmetro de input cria um campo no formulário Modify parameters. Decision usa enum para oferecer opções; Change-Ticket e Review-Comments aceitam texto. supplied expõe os valores enviados como outputs do mesmo nome. Os controles Resume e OK pertencem à interface do Argo.
 
@@ -128,13 +128,15 @@ outputs:
 
 ## 4. Passe a decisão para a pipeline
 
-O trecho abaixo vem de `opa-workflow.yaml`. No lab manual, a pausa depende de o plano ter mudanças, não de uma decisão OPA.
+O trecho abaixo vem de `workflows/opa.yaml`. No lab manual, a pausa depende de o plano ter mudanças, não de uma decisão OPA.
 
 Em pipeline.steps, o passo manual-approval chama esse template. O passo authorize recebe os três outputs em arguments.parameters. A expressão acessa nomes com hífen entre colchetes, usa get para campos opcionais e fornece valores seguros quando o gate foi pulado.
 
 ```yaml
 name: authorize
-template: authorize
+templateRef:
+  name: iacstack-governed-opa-aws-steps
+  template: authorize
 arguments:
   parameters:
   - name: approval
@@ -154,7 +156,7 @@ inputs:
   - name: approval
   - name: change-ticket
   - name: review-comments
-script:
+container:
   env:
   - name: APPROVAL
     value: '{{inputs.parameters.approval}}'

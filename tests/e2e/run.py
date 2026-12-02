@@ -283,11 +283,11 @@ class Lab:
             alias.update(name=name, templateRef={"name": name}, contract={"authorization": claim})
             config["workflows"].append(alias)
         if self.quickstart_image:
-            quickstart = list(yaml.safe_load_all((QUICKSTART / "workflow.yaml").read_text()))
+            quickstart = list(yaml.safe_load_all(self.kubectl("kustomize", QUICKSTART).stdout))
             template = next(doc for doc in quickstart if doc["kind"] == "WorkflowTemplate")
-            script = template["spec"]["templates"][0]["script"]
-            script["image"] = self.quickstart_image
-            next(var for var in script["env"] if var["name"] == "IAC_ENGINE")["value"] = self.args.engine
+            container = template["spec"]["templates"][0]["container"]
+            container["image"] = self.quickstart_image
+            next(var for var in container["env"] if var["name"] == "IAC_ENGINE")["value"] = self.args.engine
             self.apply(*quickstart)
             integration = yaml.safe_load((QUICKSTART / "controller-config.yaml").read_text())
             config["workflows"].extend(integration["workflows"])

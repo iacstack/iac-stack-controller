@@ -1,0 +1,411 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-governed-opa-aws-steps
+  namespace: argo-workflows
+spec:
+  templates:
+  - name: plan
+    activeDeadlineSeconds: '900'
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-opa-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      - name: ENVIRONMENT
+        value: PROD
+      - name: ENGINE_LABEL
+        value: Terraform
+      - name: WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      - name: sg-root
+        mountPath: /sg-root
+        readOnly: true
+      - name: report-scripts
+        mountPath: /review
+        readOnly: true
+      args: ["/lab/scripts/plan.sh"]
+    outputs:
+      artifacts:
+      - name: workspace
+        path: /workspace
+        s3:
+          key: artifacts/opa-aws/{{workflow.uid}}/workspace.tgz
+      - name: policy-input
+        path: /workspace/policy-input.json
+        s3:
+          key: artifacts/opa-aws/{{workflow.uid}}/policy-input.tgz
+      - name: plan-review
+        path: /tmp/plan-review.html
+        archive:
+          none: {}
+        s3:
+          key: artifacts/opa-aws/{{workflow.uid}}/plan-review.html
+      parameters:
+      - name: resolved-source
+        globalName: resolved-source
+        valueFrom:
+          path: /tmp/resolved-source
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+      - name: drift
+        valueFrom:
+          path: /tmp/drift
+      - name: vpc-id
+        valueFrom:
+          path: /tmp/vpc-id
+      - name: stack
+        valueFrom:
+          path: /tmp/stack
+      - name: operation
+        valueFrom:
+          path: /tmp/operation
+      - name: revision
+        valueFrom:
+          path: /tmp/revision
+      - name: version
+        valueFrom:
+          path: /tmp/version
+      - name: fingerprint
+        valueFrom:
+          path: /tmp/fingerprint
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Plan
+  - name: policy
+    inputs:
+      artifacts:
+      - name: policy-input
+        path: /tmp/policy-input.json
+      - name: flow-logs
+        path: /tmp/flow-logs.json
+    activeDeadlineSeconds: '60'
+    container:
+      image: openpolicyagent/opa:1.11.0-static
+      command:
+      - /opa
+      args:
+      - eval
+      - --format=raw
+      - --data
+      - /policy/policy.rego
+      - --data
+      - /tmp/flow-logs.json
+      - --input
+      - /tmp/policy-input.json
+      - data.iacstack.aws_review.decision
+      volumeMounts:
+      - name: policy
+        mountPath: /policy
+        readOnly: true
+    annotations:
+      workflows.argoproj.io/display-name: OPA-Evaluation
+  - name: progress
+    inputs:
+      parameters:
+      - name: decision
+      - name: terraform-drift
+      - name: external
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-opa-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: DECISION
+        value: '{{inputs.parameters.decision}}'
+      - name: TF_DRIFT
+        value: '{{inputs.parameters.terraform-drift}}'
+      - name: EXTERNAL
+        value: '{{inputs.parameters.external}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      args: ["/lab/scripts/progress.sh"]
+    outputs:
+      parameters:
+      - name: execution-state
+        globalName: execution-state
+        valueFrom:
+          path: /tmp/execution-state
+    annotations:
+      workflows.argoproj.io/display-name: Execution-Status
+  - name: approval
+    suspend:
+      duration: 24h
+    inputs:
+      parameters:
+      - name: Decision
+        default: Reject
+        enum:
+        - Reject
+        - Approve
+        description: Review both reports and the full plan log. Approve requests authorization; Reject blocks apply. The recorded identity depends on the login method.
+      - name: Change-Ticket
+        default: ''
+        description: 'PROD: required. Enter your change ticket identifier, for example CHG0001234. Maximum 64 characters.'
+      - name: Review-Comments
+        default: ''
+        description: 'PROD: required. Explain the review in up to 1000 characters. Do not enter secrets.'
+    outputs:
+      parameters:
+      - name: Decision
+        valueFrom:
+          supplied: {}
+          default: Reject
+      - name: Change-Ticket
+        valueFrom:
+          supplied: {}
+          default: ''
+      - name: Review-Comments
+        valueFrom:
+          supplied: {}
+          default: ''
+    annotations:
+      workflows.argoproj.io/display-name: Manual-Approval
+  - name: authorize
+    inputs:
+      parameters:
+      - name: decision
+      - name: token
+      - name: approval
+      - name: change-ticket
+      - name: review-comments
+      - name: stack
+      - name: fingerprint
+      - name: external
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-opa-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: DECISION
+        value: '{{inputs.parameters.decision}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: APPROVAL
+        value: '{{inputs.parameters.approval}}'
+      - name: CHANGE_TICKET
+        value: '{{inputs.parameters.change-ticket}}'
+      - name: REVIEW_COMMENTS
+        value: '{{inputs.parameters.review-comments}}'
+      - name: STACK
+        value: '{{inputs.parameters.stack}}'
+      - name: FINGERPRINT
+        value: '{{inputs.parameters.fingerprint}}'
+      - name: ENVIRONMENT
+        value: PROD
+      - name: EXTERNAL
+        value: '{{inputs.parameters.external}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      args: ["/lab/scripts/authorize.sh"]
+    outputs:
+      parameters:
+      - name: apply-request
+        valueFrom:
+          path: /tmp/apply-request
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      artifacts:
+      - name: approval-audit
+        path: /tmp/approval-audit.json
+        archive:
+          none: {}
+        s3:
+          key: artifacts/opa-aws/{{workflow.uid}}/approval-audit.json
+    annotations:
+      workflows.argoproj.io/display-name: Execution-Authorization
+  - name: apply
+    activeDeadlineSeconds: '900'
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: workspace
+        path: /tmp/s3-workspace
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-opa-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      args: ["/lab/scripts/apply.sh"]
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Apply
+  - name: policy-denied
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      - -ec
+      args:
+      - 'printf ''\033[1;31mOPA: DENY — IaCStack Blocked / PolicyDenied. Apply ignorado.\033[0m\n'''
+  - name: observe
+    inputs:
+      parameters:
+      - name: vpc-id
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-opa-scripts
+    container:
+      image: amazon/aws-cli:2.32.0
+      command:
+      - sh
+      env:
+      - name: VPC_ID
+        value: '{{inputs.parameters.vpc-id}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      args: ["/lab/scripts/observe.sh"]
+    outputs:
+      parameters:
+      - name: external
+        valueFrom:
+          path: /tmp/external
+      artifacts:
+      - name: flow-logs
+        path: /tmp/flow-logs.json
+        s3:
+          key: artifacts/opa-aws/{{workflow.uid}}/flow-logs.tgz
+  - name: governance-review
+    annotations:
+      workflows.argoproj.io/display-name: OPA-Governance-Review
+    inputs:
+      parameters:
+      - name: stack
+      - name: operation
+      - name: revision
+      - name: version
+      - name: fingerprint
+      - name: decision
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-opa-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: report-scripts
+        mountPath: /review
+        readOnly: true
+      env:
+      - name: ENVIRONMENT
+        value: PROD
+      - name: ENGINE_LABEL
+        value: Terraform
+      - name: WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: POLICY_REVISION
+        value: 153c4d54d35d27bf765588209901a369ec4ce7afd4b3386f854d2461fa694ab8
+      - name: STACK
+        value: '{{inputs.parameters.stack}}'
+      - name: OPERATION
+        value: '{{inputs.parameters.operation}}'
+      - name: REVISION
+        value: '{{inputs.parameters.revision}}'
+      - name: VERSION
+        value: '{{inputs.parameters.version}}'
+      - name: FINGERPRINT
+        value: '{{inputs.parameters.fingerprint}}'
+      - name: DECISION
+        value: '{{inputs.parameters.decision}}'
+      args: ["/lab/scripts/governance-review.sh"]
+    outputs:
+      artifacts:
+      - name: policy-review
+        path: /tmp/policy-review.html
+        archive:
+          none: {}
+        s3:
+          key: artifacts/opa-aws/{{workflow.uid}}/policy-review.html
+  workflowMetadata:
+    labels:
+      experience.iacstack.io/environment: PROD
+      experience.iacstack.io/engine: Terraform
+    labelsFrom:
+      experience.iacstack.io/operation:
+        expression: "jsonpath(workflow.parameters.intent, '$.intent.operation')"
+    annotations:
+      workflows.argoproj.io/description: Consulte o nó policy para a decisão OPA. A etapa policy-denied sinaliza bloqueio; o resultado de negócio fica em execution-result.

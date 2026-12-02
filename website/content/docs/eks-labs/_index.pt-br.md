@@ -48,19 +48,17 @@ VPC=$(aws eks describe-cluster --name "$CLUSTER" --region "$AWS_REGION" \
 printf 'Account: %s\nVPC: %s\nBucket: %s\n' "$ACCOUNT" "$VPC" "$BUCKET"
 ```
 
-A revisão padrão fixa os manifests usados com a versão `0.1.0-alpha.2`. Para testar um PR antes do merge, defina `LAB_EXAMPLES_REF` com a branch dele. Comece em um diretório vazio e pare se o checkout falhar.
+Baixe os mesmos exemplos servidos pela página que você está lendo. Em uma prévia de PR, isso usa os arquivos da própria prévia. Comece em um diretório vazio.
 
 ```bash
-git clone --no-checkout https://github.com/iacstack/iac-stack-controller.git
-LAB_EXAMPLES_REF=${LAB_EXAMPLES_REF:-1729f6a599716be7c7cdb3b60d032745f420677d}
-git -C iacstack-controller fetch origin "$LAB_EXAMPLES_REF" &&
-  git -C iacstack-controller checkout --detach FETCH_HEAD &&
-  cp -R iacstack-controller/website/static/examples/eks-lab ./eks-lab &&
-  cd eks-lab
-mkdir -p rendered
-for f in *.yaml *-permissions.json; do
+{{< lab-assets "eks-lab" >}}
+cd eks-lab
+[[ "$ACCOUNT" =~ ^[0-9]{12}$ && "$VPC" =~ ^vpc-[0-9a-f]+$ && "$BUCKET" =~ ^[a-z0-9.-]+$ ]] || exit 1
+mkdir -p rendered || exit 1
+cp -R scripts reports policies terraform workflows kustomization.yaml kustomize-argo.yaml rendered/ || exit 1
+for f in *.yaml *-permissions.json workflows/*.yaml workflows/steps/*.yaml; do
   sed -e "s/LAB_ACCOUNT_ID/$ACCOUNT/g" -e "s/LAB_STATE_BUCKET/$BUCKET/g" \
-      -e "s/LAB_VPC_ID/$VPC/g" "$f" > "rendered/$f"
+      -e "s/LAB_VPC_ID/$VPC/g" "$f" > "rendered/$f" || exit 1
 done
 ```
 
@@ -108,8 +106,8 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
   --version 0.1.0-alpha.2 --namespace platform-system --create-namespace \
   --values rendered/controller-values.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
-kubectl apply --dry-run=server -f rendered/sg-workflow.yaml -f rendered/opa-workflow.yaml
-kubectl apply -f rendered/sg-workflow.yaml -f rendered/opa-workflow.yaml
+kubectl apply --dry-run=server -k rendered
+kubectl apply -k rendered
 kubectl -n argo-workflows get workflowtemplate \
   iacstack-direct-aws-sg iacstack-manual-aws-sg iacstack-governed-opa-aws
 ```
@@ -145,15 +143,30 @@ Abra [https://localhost:2746](https://localhost:2746), faça login com o token d
 
 [1. Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) · [Encerrar o lab]({{< relref "/docs/eks-labs/cleanup" >}})
 
-## Como ler os arquivos do laboratório
+## Como ler os arquivos do lab
 
-Abra a pasta `website/static/examples/eks-lab/` no repositório. Siga uma solicitação de SG por estes arquivos, na ordem em que as peças se conectam.
+Comece por um cenário. Não precisa ler a implementação de todos os passos.
 
-| Abra | Procure | O que isso explica |
-|---|---|---|
-| [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/direct-stack.yaml) | `spec.workflowRef.name` | A stack pede o alias `direct-aws-sg` e passa `vpc_id` ao módulo. Para testar a aprovação, `manual-stack.yaml` escolhe o alias `manual-aws-sg`. |
-| [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml) | `workflows[].templateRef.name` | O registro do alias aponta para iacstack-direct-aws-sg no namespace argo-workflows e escolhe a ServiceAccount do executor. |
-| [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml) | `entrypoint: pipeline` | O arquivo registra dois WorkflowTemplates independentes: direto e manual. O template interno chamado pipeline lista os passos e suas condições. A implementação de cada passo está no mesmo arquivo, em spec.templates. |
-| [shared.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/shared.yaml) | `report.jq` | O filtro gera o Plan Review nos três cenários e o HTML da decisão apenas no cenário com OPA. |
+| Abra | O que esse arquivo controla |
+|---|---|
+| [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) | O pedido: módulo, versão, inputs e alias do workflow. |
+| [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) | Como o controller liga o alias ao template do Argo e às saídas do contrato. |
+| [workflows/direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}) | A receita: Validate → Plan → Apply. Os cenários manual e OPA acrescentam condições e pausas. |
+| [workflows/steps/direct.yaml]({{< site-asset "examples/eks-lab/workflows/steps/direct.yaml" >}}) | Como cada nó do Argo roda: imagem, entradas, arquivos montados e saídas. |
+| [scripts/security-group/plan.sh]({{< site-asset "examples/eks-lab/scripts/security-group/plan.sh" >}}) | O que o Plan faz: lê a intenção, executa o Terraform e exporta o plano salvo e seu status. |
+| [reports/plan-review.html]({{< site-asset "examples/eks-lab/reports/plan-review.html" >}}) | A aparência do Plan Review. O script preenche o template com campos selecionados e mascarados. |
+| [policies/policy.rego]({{< site-asset "examples/eks-lab/policies/policy.rego" >}}) | A regra de decisão do OPA. Só o terceiro cenário roda a regra e publica [opa-decision.html]({{< site-asset "examples/eks-lab/reports/opa-decision.html" >}}). |
 
-Ao enviar uma IaCStack, o controller cria um **Workflow** para aquela tentativa. É esse objeto que você abre no Argo. Para entender por que um nó apareceu ou foi pulado, volte ao **WorkflowTemplate** e procure seu nome em `pipeline.steps`. Para encontrar a tentativa atual a partir da stack, leia `status.execution.workflow`.
+**Siga o nó Plan:**
+
+```text
+kubectl apply -k rendered
+  → kustomization.yaml empacota scripts, HTML, Terraform e Rego em ConfigMaps
+  → o pod do Argo monta os arquivos que precisa, só para leitura
+  → o nó Plan roda bash /lab/scripts/plan.sh
+  → render-report.sh preenche plan-review.html; o Argo publica o artefato
+```
+
+O Kustomize gera um nome novo para o ConfigMap quando um arquivo muda e atualiza as referências nos WorkflowTemplates. Deixe as execuções do lab terminarem antes de mudar os workflows. Depois de editar a cópia em `rendered/`, reaplique e rode uma nova tentativa para ver a diferença. Para encontrar a execução no Argo, leia `status.execution.workflow` no IaCStack.
+
+**O que pode ficar de fora do seu workflow:** o controller precisa do [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) configurado para o alias. HTML, Rego e formulário do Argo são escolhas do exemplo. O log nativo do Plan basta se você não precisa de relatório; aqui o HTML facilita a leitura. Use OPA só se quiser que regras decidam entre aplicar, pausar e bloquear. Se o alias exige autorização do controller, mantenha o pedido e o claim de autorização mesmo sem revisão humana.

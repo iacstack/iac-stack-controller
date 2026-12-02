@@ -24,6 +24,8 @@ Expected result: the IaCStack finishes successfully, Argo completes its workflow
 
 The `stack.yaml` file selects the `direct` alias in `controller-config.yaml`. That alias points to the WorkflowTemplate installed from `workflow-release.yaml`. The runner validates, plans and applies the ConfigMap in the same Argo node, with no approval or OPA evaluation.
 
+Open [workflow.yaml]({{< site-asset "examples/quickstart/workflow.yaml" >}}) to see how Argo calls [validate-plan-apply.sh]({{< site-asset "examples/quickstart/scripts/validate-plan-apply.sh" >}}). The [kustomization.yaml]({{< site-asset "examples/quickstart/kustomization.yaml" >}}) packages the script into a ConfigMap that the pod mounts read-only. The node log is enough here: there is no custom HTML or OPA.
+
 ## 3. Try approval, OPA and drift
 
 Keep the cluster and your `quickstart` directory. Follow the [Kind labs]({{< relref "/docs/kind-labs" >}}) for manual approval, OPA decisions and recovery after an out-of-band ConfigMap change.

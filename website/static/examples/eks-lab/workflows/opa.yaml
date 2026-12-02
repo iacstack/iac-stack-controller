@@ -1,0 +1,130 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-governed-opa-aws
+  namespace: argo-workflows
+spec:
+  serviceAccountName: iacstack-opa-aws
+  entrypoint: pipeline
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  artifactRepositoryRef:
+    configMap: iacstack-lab-artifacts
+    key: s3
+  volumes:
+  - name: workspace
+    emptyDir: {}
+  - name: policy
+    configMap:
+      name: iacstack-lab-opa-rules
+  - name: sg-root
+    configMap:
+      name: iacstack-lab-opa-roots
+  - name: report-scripts
+    configMap:
+      name: iacstack-lab-reports
+  arguments:
+    parameters:
+    - name: intent
+  templates:
+  - name: pipeline
+    steps:
+    - - name: plan
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: plan
+    - - name: observe
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: observe
+        arguments:
+          parameters:
+          - name: vpc-id
+            value: '{{steps.plan.outputs.parameters.vpc-id}}'
+    - - name: policy
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: policy
+        arguments:
+          artifacts:
+          - name: policy-input
+            from: '{{steps.plan.outputs.artifacts.policy-input}}'
+          - name: flow-logs
+            from: '{{steps.observe.outputs.artifacts.flow-logs}}'
+    - - name: governance-review
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: governance-review
+        arguments:
+          parameters:
+          - name: stack
+            value: '{{steps.plan.outputs.parameters.stack}}'
+          - name: operation
+            value: '{{steps.plan.outputs.parameters.operation}}'
+          - name: revision
+            value: '{{steps.plan.outputs.parameters.revision}}'
+          - name: version
+            value: '{{steps.plan.outputs.parameters.version}}'
+          - name: fingerprint
+            value: '{{steps.plan.outputs.parameters.fingerprint}}'
+          - name: decision
+            value: '{{steps.policy.outputs.result}}'
+    - - name: progress
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: progress
+        arguments:
+          parameters:
+          - name: decision
+            value: '{{steps.policy.outputs.result}}'
+          - name: terraform-drift
+            value: '{{steps.plan.outputs.parameters.drift}}'
+          - name: external
+            value: '{{steps.observe.outputs.parameters.external}}'
+    - - name: manual-approval
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: approval
+        when: '{{steps.policy.outputs.result}} == RequireApproval'
+    - - name: authorize
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: authorize
+        arguments:
+          parameters:
+          - name: decision
+            value: '{{steps.policy.outputs.result}}'
+          - name: token
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+          - name: approval
+            value: '{{=steps.policy.outputs.result == ''RequireApproval'' ? (get(steps[''manual-approval''].outputs.parameters, ''Decision'') ?? ''Reject'') : ''Reject''}}'
+          - name: change-ticket
+            value: '{{=steps.policy.outputs.result == ''RequireApproval'' ? (get(steps[''manual-approval''].outputs.parameters, ''Change-Ticket'') ?? '''') : ''''}}'
+          - name: review-comments
+            value: '{{=steps.policy.outputs.result == ''RequireApproval'' ? (get(steps[''manual-approval''].outputs.parameters, ''Review-Comments'') ?? '''') : ''''}}'
+          - name: stack
+            value: '{{steps.plan.outputs.parameters.stack}}'
+          - name: fingerprint
+            value: '{{steps.plan.outputs.parameters.fingerprint}}'
+          - name: external
+            value: '{{steps.observe.outputs.parameters.external}}'
+    - - name: apply
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: apply
+        when: '{{=steps.authorize.outputs.parameters[''apply-request''] != ''none''}}'
+        arguments:
+          parameters:
+          - name: token
+            value: '{{steps.authorize.outputs.parameters.apply-request}}'
+          artifacts:
+          - name: workspace
+            from: '{{steps.plan.outputs.artifacts.workspace}}'
+    - - name: policy-denied
+        templateRef:
+          name: iacstack-governed-opa-aws-steps
+          template: policy-denied
+        when: '{{steps.policy.outputs.result}} == Deny'

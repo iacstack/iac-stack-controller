@@ -25,26 +25,25 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
 kubectl get storageclass
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
 CHART_VERSION=0.1.0-alpha.2
-BASE={{< site-asset "examples" "absolute" >}}
-for f in workflow.yaml auto.yaml deny.yaml; do
-  curl -fsSL "$BASE/consumer/$f" -o "consumer-$f" || exit 1
-done
-for f in manual-workflow.yaml controller-values.yaml manual.yaml; do
-  curl -fsSL "$BASE/kind-lab/$f" -o "kind-$f" || exit 1
-done
-kubectl apply -f consumer-workflow.yaml -f kind-manual-workflow.yaml
+{{< lab-assets "consumer" >}}
+{{< lab-assets "kind-lab" >}}
+kubectl apply -k consumer
+kubectl apply -f kind-lab/manual-workflow.yaml
 helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
-  --namespace platform-system --values kind-controller-values.yaml --wait --timeout 4m
+  --namespace platform-system --values kind-lab/controller-values.yaml --wait --timeout 4m
 ```
 
 Abra os [values dos aliases]({{< site-asset "examples/kind-lab/controller-values.yaml" >}}), o [workflow manual]({{< site-asset "examples/kind-lab/manual-workflow.yaml" >}}) e o [workflow com OPA]({{< site-asset "examples/consumer/workflow.yaml" >}}). Os values preservam o alias `direct` e registram `manual-lab` e `governed-lab`. Os workflows reutilizam a ServiceAccount e as permissões limitadas a namespaces do quickstart. Os manifests de consumo adicionam permissão de claim só para as três stacks do exemplo. Não use esses values para sobrescrever outra instalação.
+
+
+**Onde está a lógica?** Os dois workflows chamam os mesmos scripts de [plan]({{< site-asset "examples/consumer/scripts/plan.sh" >}}) e [apply]({{< site-asset "examples/consumer/scripts/apply.sh" >}}). O [Kustomize]({{< site-asset "examples/consumer/kustomization.yaml" >}}) coloca os scripts e a [regra Rego]({{< site-asset "examples/consumer/policies/policy.rego" >}}) em ConfigMaps distintos. Só o cenário com OPA lê a regra. Nos dois, revise o plano pelo log do Argo. Veja também [o mapa de arquivos do lab EKS]({{< relref "/docs/eks-labs" >}}#como-ler-os-arquivos-do-lab), que inclui os reports HTML opcionais.
 
 ## 1. Aprovação manual
 
 A [stack manual]({{< site-asset "examples/kind-lab/manual.yaml" >}}) seleciona `manual-lab`. O Argo reutiliza as etapas de plan e apply publicadas, mas quem decide é uma pessoa depois de revisar o plano. O passo `inspect-plan` só verifica se há mudanças e não executa Rego. Se não houver mudanças numa reconciliação normal, o workflow informa `NoChanges` sem pedir aprovação.
 
 ```bash
-kubectl apply -f kind-manual.yaml
+kubectl apply -f kind-lab/manual.yaml
 kubectl -n platform-system get iacstack consumer-manual -w
 ```
 
@@ -85,14 +84,14 @@ kubectl -n iacstack-quickstart get configmap consumer-manual --ignore-not-found 
   -o jsonpath='{.data.message}{"\n"}'
 ```
 
-Se aprovar, o plano salvo é aplicado e o valor fica `Hello from manual`. Se rejeitar a primeira criação, a stack informa `ApprovalRejected` e o ConfigMap não existe. Para testar a decisão oposta, altere `spec.inputs.message` no `kind-manual.yaml`, aplique novamente e procure pelo novo Workflow. Se rejeitar uma atualização, o valor anterior é preservado.
+Se aprovar, o plano salvo é aplicado e o valor fica `Hello from manual`. Se rejeitar a primeira criação, a stack informa `ApprovalRejected` e o ConfigMap não existe. Para testar a decisão oposta, altere `spec.inputs.message` no `kind-lab/manual.yaml`, aplique novamente e procure pelo novo Workflow. Se rejeitar uma atualização, o valor anterior é preservado.
 
 ## 2. Governança com OPA
 
 Os manifests [auto.yaml]({{< site-asset "examples/consumer/auto.yaml" >}}) e [deny.yaml]({{< site-asset "examples/consumer/deny.yaml" >}}) selecionam `governed-lab`. O nó `policy` avalia o `policy.rego` do exemplo com o resumo do plano. Os inputs de `policy_mode` são diferentes pra demonstrar dois resultados. Não é uma política de produção.
 
 ```bash
-kubectl apply -f consumer-auto.yaml -f consumer-deny.yaml
+kubectl apply -f consumer/auto.yaml -f consumer/deny.yaml
 kubectl -n platform-system get iacstack consumer-auto consumer-deny -w
 ```
 

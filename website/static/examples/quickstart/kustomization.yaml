@@ -1,15 +1,13 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-
 resources:
-  - ../config
-
-configMapGenerator:
-  - name: iacstack-controller-config
-    namespace: platform-system
-    behavior: replace
-    files:
-      - controller-config.yaml
-
+- workflow.yaml
+configurations:
+- kustomize-argo.yaml
 generatorOptions:
   immutable: true
+configMapGenerator:
+- name: iacstack-lab-direct-script
+  namespace: argo-workflows
+  files:
+  - scripts/validate-plan-apply.sh

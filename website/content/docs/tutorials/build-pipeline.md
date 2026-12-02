@@ -4,7 +4,7 @@ description: Build and execute a multi-step WorkflowTemplate.
 weight: 80
 ---
 
-Begin with the working quickstart. The [complete WorkflowTemplate, RBAC and policy]({{< site-asset "examples/consumer/workflow.yaml" >}}) implements the steps below. Use [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) to install and run it; the snippets explain each part, not separate manifests to apply.
+Begin with the working quickstart. The [WorkflowTemplate and RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implements the steps below. Use [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) to install and run it; the snippets explain each part, not separate manifests to apply.
 
 ## 1. Declare the entrypoint and identity
 

@@ -14,7 +14,7 @@ Argo Workflows is the execution engine. The controller hands it a stack intent. 
 | `Workflow` | One execution of that pipeline. Inspect this resource in Argo to follow running steps, approvals, outputs and failures. |
 | Alias | The registered name a stack selects through `spec.workflowRef.name`. The controller configuration maps it to a template, namespace, ServiceAccount and execution contract. |
 
-The example below is the entry point and transport portion of the direct-apply template. The published YAML contains the complete runner script and scoped RBAC.
+The example below is the entry point and transport portion of the direct-apply template. The published YAML declares the runner and scoped RBAC; the runner script is a separate file.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -30,7 +30,7 @@ spec:
       - name: intent
 ```
 
-The `intent` parameter carries the stack request. The runner reads it with `iacstack intent read`, resolves the Git revision and state binding, and reports the execution result. The template exposes those outputs to the adapter so the controller can record the outcome. The downloadable source fixture uses a local runner tag; the [Helm quickstart]({{< relref "/docs/getting-started" >}}) replaces it with the versioned GHCR image. [Full workflow manifest]({{< site-asset "examples/quickstart/workflow.yaml" >}})
+The `intent` parameter carries the stack request. The runner reads it with `iacstack intent read`, resolves the Git revision and state binding, and reports the execution result. The template exposes those outputs to the adapter so the controller can record the outcome. The downloadable source fixture uses a local runner tag; the [Helm quickstart]({{< relref "/docs/getting-started" >}}) replaces it with the versioned GHCR image. [Full workflow manifest]({{< site-asset "examples/quickstart/workflow.yaml" >}}) · [direct node script]({{< site-asset "examples/quickstart/scripts/validate-plan-apply.sh" >}})
 
 ## Configure your own pipeline
 

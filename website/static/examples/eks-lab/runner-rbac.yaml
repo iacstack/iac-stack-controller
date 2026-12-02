@@ -1,0 +1,107 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-aws-sg-claim
+  namespace: platform-system
+rules:
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstacks
+  resourceNames:
+  - direct-apply-security-group
+  - manual-approval-security-group
+  verbs:
+  - get
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstacks/status
+  resourceNames:
+  - direct-apply-security-group
+  - manual-approval-security-group
+  verbs:
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-aws-sg-claim
+  namespace: platform-system
+subjects:
+- kind: ServiceAccount
+  name: iacstack-aws-sg
+  namespace: argo-workflows
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-aws-sg-claim
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-aws-sg-results
+  namespace: argo-workflows
+subjects:
+- kind: ServiceAccount
+  name: iacstack-aws-sg
+  namespace: argo-workflows
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-results
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-opa-aws-claim
+  namespace: platform-system
+rules:
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstacks
+  resourceNames:
+  - opa-s3-public
+  - opa-s3-private
+  - opa-vpc
+  verbs:
+  - get
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstacks/status
+  resourceNames:
+  - opa-s3-public
+  - opa-s3-private
+  - opa-vpc
+  verbs:
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-opa-aws-claim
+  namespace: platform-system
+subjects:
+- kind: ServiceAccount
+  name: iacstack-opa-aws
+  namespace: argo-workflows
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-opa-aws-claim
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-opa-aws-results
+  namespace: argo-workflows
+subjects:
+- kind: ServiceAccount
+  name: iacstack-opa-aws
+  namespace: argo-workflows
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-results

@@ -20,7 +20,7 @@ cat rendered/direct-stack.yaml
 
 ### Where is this scenario’s pipeline?
 
-**Request:** [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/direct-stack.yaml) · **Alias registration:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml#L21) · **Full pipeline:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml).
+**Request:** [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) · **Alias registration:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Full pipeline:** [direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}).
 
 In the `WorkflowTemplate` named `iacstack-direct-aws-sg`, `entrypoint: pipeline` calls **Validate → Plan → Apply**. Validate checks the Terraform configuration; Plan saves the proposed changes and generates the HTML; Apply runs the saved plan if there are changes. There is no OPA, policy decision, or approval pause.
 
@@ -28,7 +28,7 @@ Plan and Apply still use the controller’s execution authorization to bind the 
 
 ### Follow the intent into Terraform
 
-In `rendered/direct-stack.yaml`, `sourceRef` declares the repository, path and revision; in this example `version: v4.13.0` selects a tag. `workflowRef.name` selects a registered workflow. `inputs` is a map the workflow interprets. In `sg-workflow.yaml`, find `iacstack intent read` in the `plan` step: it reads the intent passed to the runner.
+In `rendered/direct-stack.yaml`, `sourceRef` declares the repository, path and revision; in this example `version: v4.13.0` selects a tag. `workflowRef.name` selects a registered workflow. `inputs` is a map the workflow interprets. Follow the `plan` step in `workflows/direct.yaml` to `scripts/security-group/plan.sh` and look for `iacstack intent read`: it reads the intent passed to the runner.
 
 The example uses the community module `terraform-aws-modules/security-group/aws` and HashiCorp's `hashicorp/aws` provider. In the CR, `spec.inputs.vpc_id` is the value that reaches the module. This is the rendered manifest with an illustrative VPC ID:
 
@@ -51,7 +51,7 @@ spec:
     deletionPolicy: Retain
 ```
 
-In the `plan` step of `sg-workflow.yaml`, the runner reads `.intent.inputs.vpc_id`, checks it against the allowed sandbox VPC, and exports `TF_VAR_vpc_id`. The Terraform root in the same YAML passes `var.vpc_id` to the module. The controller forwards the inputs; the workflow defines how they map to Terraform variables.
+In the `plan` step of the direct workflow, the runner reads `.intent.inputs.vpc_id`, checks it against the allowed sandbox VPC, and exports `TF_VAR_vpc_id`. The Terraform root in `terraform/security-group/main.tf` passes `var.vpc_id` to the module. The controller forwards the inputs; the workflow defines how they map to Terraform variables.
 
 To use your own module, set `sourceRef` to your repository, path and revision, and select a WorkflowTemplate that accepts it. That workflow can map your `spec.inputs` to Terraform variables and use your runner, backend and permissions. The lab template deliberately checks the repository, path and stack names, so editing only `sourceRef` won't work with this specific template. See [Bring your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}) for an adaptable example.
 

@@ -48,19 +48,17 @@ VPC=$(aws eks describe-cluster --name "$CLUSTER" --region "$AWS_REGION" \
 printf 'Account: %s\nVPC: %s\nBucket: %s\n' "$ACCOUNT" "$VPC" "$BUCKET"
 ```
 
-The default revision pins the manifests used with version `0.1.0-alpha.2`. To try a PR before merge, set `LAB_EXAMPLES_REF` to its branch. Start in an empty directory and stop if checkout fails.
+Download the examples served by this page. If you opened a PR preview, you get the matching files from that preview. Start in a fresh directory.
 
 ```bash
-git clone --no-checkout https://github.com/iacstack/iac-stack-controller.git
-LAB_EXAMPLES_REF=${LAB_EXAMPLES_REF:-1729f6a599716be7c7cdb3b60d032745f420677d}
-git -C iacstack-controller fetch origin "$LAB_EXAMPLES_REF" &&
-  git -C iacstack-controller checkout --detach FETCH_HEAD &&
-  cp -R iacstack-controller/website/static/examples/eks-lab ./eks-lab &&
-  cd eks-lab
-mkdir -p rendered
-for f in *.yaml *-permissions.json; do
+{{< lab-assets "eks-lab" >}}
+cd eks-lab
+[[ "$ACCOUNT" =~ ^[0-9]{12}$ && "$VPC" =~ ^vpc-[0-9a-f]+$ && "$BUCKET" =~ ^[a-z0-9.-]+$ ]] || exit 1
+mkdir -p rendered || exit 1
+cp -R scripts reports policies terraform workflows kustomization.yaml kustomize-argo.yaml rendered/ || exit 1
+for f in *.yaml *-permissions.json workflows/*.yaml workflows/steps/*.yaml; do
   sed -e "s/LAB_ACCOUNT_ID/$ACCOUNT/g" -e "s/LAB_STATE_BUCKET/$BUCKET/g" \
-      -e "s/LAB_VPC_ID/$VPC/g" "$f" > "rendered/$f"
+      -e "s/LAB_VPC_ID/$VPC/g" "$f" > "rendered/$f" || exit 1
 done
 ```
 
@@ -108,8 +106,8 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
   --version 0.1.0-alpha.2 --namespace platform-system --create-namespace \
   --values rendered/controller-values.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
-kubectl apply --dry-run=server -f rendered/sg-workflow.yaml -f rendered/opa-workflow.yaml
-kubectl apply -f rendered/sg-workflow.yaml -f rendered/opa-workflow.yaml
+kubectl apply --dry-run=server -k rendered
+kubectl apply -k rendered
 kubectl -n argo-workflows get workflowtemplate \
   iacstack-direct-aws-sg iacstack-manual-aws-sg iacstack-governed-opa-aws
 ```
@@ -147,13 +145,28 @@ Open [https://localhost:2746](https://localhost:2746), sign in with the short-li
 
 ## How to read the lab files
 
-Open `website/static/examples/eks-lab/` in the repository. Follow one security group request through these files in the order the pieces connect.
+Start with one scenario. You don't need to read the implementation of every step.
 
-| Open | Find | What it tells you |
-|---|---|---|
-| [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/direct-stack.yaml) | `spec.workflowRef.name` | The stack asks for the `direct-aws-sg` alias and passes `vpc_id` to the module. For the approval lab, `manual-stack.yaml` selects `manual-aws-sg` instead. |
-| [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml) | `workflows[].templateRef.name` | The alias registration points to iacstack-direct-aws-sg in argo-workflows and selects its executor service account. |
-| [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml) | `entrypoint: pipeline` | The file registers two independent WorkflowTemplates, one direct and one manual. Its internal template named pipeline lists the steps and their conditions. Each step is implemented in the same file under spec.templates. |
-| [shared.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/shared.yaml) | `report.jq` | This filter renders Plan Review in all three scenarios and decision HTML only in the OPA scenario. |
+| Open | What it controls |
+|---|---|
+| [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) | The request: module, version, inputs and workflow alias. |
+| [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) | How the controller maps that alias to an Argo template and its contract outputs. |
+| [workflows/direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}) | The recipe: Validate → Plan → Apply. The manual and OPA recipes add their own conditions and gates. |
+| [workflows/steps/direct.yaml]({{< site-asset "examples/eks-lab/workflows/steps/direct.yaml" >}}) | How each Argo node runs: image, inputs, mounted files and outputs. |
+| [scripts/security-group/plan.sh]({{< site-asset "examples/eks-lab/scripts/security-group/plan.sh" >}}) | What Plan does: reads the intent, runs Terraform, and exports the saved plan and its status. |
+| [reports/plan-review.html]({{< site-asset "examples/eks-lab/reports/plan-review.html" >}}) | What the Plan Review looks like. The shell renderer fills it with selected, redacted fields. |
+| [policies/policy.rego]({{< site-asset "examples/eks-lab/policies/policy.rego" >}}) | What OPA decides. Only the third recipe runs it and publishes [opa-decision.html]({{< site-asset "examples/eks-lab/reports/opa-decision.html" >}}). |
 
-When you submit an IaCStack, the controller creates a **Workflow** for that attempt. Open that object in Argo. To understand why a node ran or was skipped, look up its name in the **WorkflowTemplate** under the pipeline template’s steps. To find the current attempt from the stack, read `status.execution.workflow`.
+**Follow the Plan node:**
+
+```text
+kubectl apply -k rendered
+  → kustomization.yaml packages scripts, HTML, Terraform and Rego into ConfigMaps
+  → the Argo pod mounts the files it needs, read-only
+  → the Plan node runs bash /lab/scripts/plan.sh
+  → render-report.sh fills plan-review.html; Argo publishes the artifact
+```
+
+Kustomize generates a new ConfigMap name when a file changes and updates the WorkflowTemplate references. Let active lab attempts finish before changing recipes. After editing the copy under `rendered/`, reapply it and run a new attempt to see the difference. To find the run in Argo, read `status.execution.workflow` on the IaCStack.
+
+**What you can leave out of your own workflow:** The controller needs the [execution contract]({{< relref "/docs/reference/execution-contract" >}}) configured for your alias. It does not need HTML reports, Rego or an Argo approval form. Use the native Plan log if you don't need a report; these labs render a custom HTML artifact to make reviews easier to scan. Use OPA only when you want rules to choose between applying, pausing and blocking. If an alias is configured to require controller authorization, keep its authorization request and claim even in a pipeline without human review.

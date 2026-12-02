@@ -1,0 +1,11 @@
+{{- $dir := . -}}
+{{- $body := "" -}}
+{{- range readDir (printf "static/examples/%s" $dir) -}}
+  {{- $path := path.Join $dir .Name -}}
+  {{- if .IsDir -}}
+    {{- $body = printf "%smkdir -p %q\n%s" $body $path (partial "lab-downloads.html" $path) -}}
+  {{- else -}}
+    {{- $body = printf "%scurl -fsSL %q -o %q\n" $body (absURL (printf "examples/%s" $path)) $path -}}
+  {{- end -}}
+{{- end -}}
+{{- return $body -}}

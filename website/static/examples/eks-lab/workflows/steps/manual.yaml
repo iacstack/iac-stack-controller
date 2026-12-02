@@ -1,0 +1,272 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-manual-aws-sg-steps
+  namespace: argo-workflows
+spec:
+  templates:
+  - name: validate
+    activeDeadlineSeconds: '900'
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-sg-manual-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: LAB_EXPECTED_VPC
+        value: "LAB_VPC_ID"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      - name: sg-root
+        mountPath: /sg-root
+        readOnly: true
+      args: ["/lab/scripts/validate.sh"]
+    outputs:
+      artifacts:
+      - name: validated-source
+        path: /workspace/source
+        s3:
+          key: artifacts/aws-sg/{{workflow.uid}}/validated-source.tgz
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Validate
+  - name: plan
+    activeDeadlineSeconds: '900'
+    inputs:
+      artifacts:
+      - name: validated-source
+        path: /tmp/validated-source
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-sg-manual-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: LAB_EXPECTED_VPC
+        value: "LAB_VPC_ID"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      - name: ENVIRONMENT
+        value: PROD
+      - name: ENGINE_LABEL
+        value: Terraform
+      - name: WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      - name: report-scripts
+        mountPath: /review
+        readOnly: true
+      args: ["/lab/scripts/plan.sh"]
+    outputs:
+      artifacts:
+      - name: workspace
+        path: /workspace
+        s3:
+          key: artifacts/aws-sg/{{workflow.uid}}/workspace.tgz
+      - name: plan-review
+        path: /tmp/plan-review.html
+        archive:
+          none: {}
+        s3:
+          key: artifacts/aws-sg/{{workflow.uid}}/plan-review.html
+      parameters:
+      - name: resolved-source
+        globalName: resolved-source
+        valueFrom:
+          path: /tmp/resolved-source
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      - name: plan-action
+        valueFrom:
+          path: /tmp/plan-action
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+      - name: execution-state
+        globalName: execution-state
+        valueFrom:
+          path: /tmp/execution-state
+      - name: stack
+        valueFrom:
+          path: /tmp/stack
+      - name: fingerprint
+        valueFrom:
+          path: /tmp/fingerprint
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Plan
+  - name: approval
+    suspend:
+      duration: 24h
+    inputs:
+      parameters:
+      - name: Decision
+        default: Reject
+        enum:
+        - Reject
+        - Approve
+        description: Review the Plan Review and the full plan log. Approve requests authorization; Reject blocks apply. The recorded identity depends on the login method.
+      - name: Change-Ticket
+        default: ''
+        description: 'PROD: required. Enter your change ticket identifier, for example CHG0001234. Maximum 64 characters.'
+      - name: Review-Comments
+        default: ''
+        description: 'PROD: required. Explain the review in up to 1000 characters. Do not enter secrets.'
+    outputs:
+      parameters:
+      - name: Decision
+        valueFrom:
+          supplied: {}
+          default: Reject
+      - name: Change-Ticket
+        valueFrom:
+          supplied: {}
+          default: ''
+      - name: Review-Comments
+        valueFrom:
+          supplied: {}
+          default: ''
+    annotations:
+      workflows.argoproj.io/display-name: Manual-Approval
+  - name: authorize
+    inputs:
+      parameters:
+      - name: token
+      - name: approval
+      - name: change-ticket
+      - name: review-comments
+      - name: stack
+      - name: fingerprint
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-sg-manual-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: APPROVAL
+        value: '{{inputs.parameters.approval}}'
+      - name: CHANGE_TICKET
+        value: '{{inputs.parameters.change-ticket}}'
+      - name: REVIEW_COMMENTS
+        value: '{{inputs.parameters.review-comments}}'
+      - name: STACK
+        value: '{{inputs.parameters.stack}}'
+      - name: FINGERPRINT
+        value: '{{inputs.parameters.fingerprint}}'
+      - name: ENVIRONMENT
+        value: PROD
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      args: ["/lab/scripts/authorize.sh"]
+    outputs:
+      parameters:
+      - name: apply-request
+        valueFrom:
+          path: /tmp/apply-request
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      artifacts:
+      - name: approval-audit
+        path: /tmp/approval-audit.json
+        archive:
+          none: {}
+        s3:
+          key: artifacts/aws-sg/{{workflow.uid}}/approval-audit.json
+    annotations:
+      workflows.argoproj.io/display-name: Execution-Authorization
+  - name: apply
+    activeDeadlineSeconds: '900'
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: workspace
+        path: /tmp/s3-workspace
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-sg-manual-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: LAB_EXPECTED_VPC
+        value: "LAB_VPC_ID"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      args: ["/lab/scripts/apply.sh"]
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Apply

@@ -16,14 +16,14 @@ kubectl -n argo-workflows get workflowtemplate iacstack-manual-aws-sg
 cat rendered/manual-stack.yaml
 ```
 
-Em `manual-stack.yaml`, `spec.workflowRef.name: manual-aws-sg` seleciona o alias registrado em `controller-values.yaml`. Em `spec.sourceRef`, a tag v4.13.0 identifica o módulo comunitário terraform-aws-modules/security-group/aws. HashiCorp mantém o provider hashicorp/aws. O runner resolve a revisão upstream e usa a raiz Terraform do ConfigMap em sg-workflow.yaml para passar ao módulo o ID da VPC recebido em `spec.inputs.vpc_id` e fixar a versão do módulo.
+Em `manual-stack.yaml`, `spec.workflowRef.name: manual-aws-sg` seleciona o alias registrado em `controller-values.yaml`. Em `spec.sourceRef`, a tag v4.13.0 identifica o módulo comunitário terraform-aws-modules/security-group/aws. HashiCorp mantém o provider hashicorp/aws. O runner resolve a revisão upstream e usa a raiz Terraform montada de `terraform/security-group/main.tf` para passar ao módulo o ID da VPC recebido em `spec.inputs.vpc_id` e fixar a versão do módulo.
 
 
 ![Fluxo de execução do Terraform]({{< site-asset "diagrams/workflow-manual.pt-br.svg" >}})
 
 ### Onde está a pipeline deste cenário?
 
-**Pedido:** [manual-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/manual-stack.yaml) · **Registro do alias:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml#L21) · **Pipeline completa:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml).
+**Pedido:** [manual-stack.yaml]({{< site-asset "examples/eks-lab/manual-stack.yaml" >}}) · **Registro do alias:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Pipeline completa:** [manual.yaml]({{< site-asset "examples/eks-lab/workflows/manual.yaml" >}}).
 
 Abra o `WorkflowTemplate` `iacstack-manual-aws-sg`. O fluxo é **Validate → Plan → Manual-Approval → Apply**. Quando o plano tem mudanças, `manual-approval` abre o formulário. A pessoa revisa o plano e escolhe Approve ou Reject. Não há OPA nesse cenário. A autorização técnica acontece após a aprovação e vincula o Apply ao plano que foi revisado.
 
@@ -72,11 +72,11 @@ aws ec2 describe-security-groups --region us-east-1 \
 
 ## 5. Altere o formulário no mesmo EKS
 
-Em `rendered/sg-workflow.yaml`, encontre o documento `iacstack-manual-aws-sg`, depois `spec.templates` → `approval` → input `Change-Ticket`. Altere apenas a `description`, por exemplo para `Lab sandbox: informe uma CHG de exemplo, como CHG0001234.` Mantenha o nome do campo e as regras de aprovação. Aplique o template atualizado:
+Em `rendered/workflows/steps/manual.yaml`, encontre o documento `iacstack-manual-aws-sg-steps`, depois `spec.templates` → `approval` → input `Change-Ticket`. Altere apenas a `description`, por exemplo para `Lab sandbox: informe uma CHG de exemplo, como CHG0001234.` Mantenha o nome do campo e as regras de aprovação. Aplique o template atualizado:
 
 ```bash
-kubectl apply --dry-run=server -f rendered/sg-workflow.yaml &&
-  kubectl apply -f rendered/sg-workflow.yaml
+kubectl apply --dry-run=server -k rendered &&
+  kubectl apply -k rendered
 ```
 
 Só depois de confirmar `ApprovalRejected` e `[]` na AWS, recrie a IaCStack para gerar uma nova tentativa. O lab usa `deletionPolicy: Retain`: excluir essa declaração não remove recursos da AWS. Mantenha o nome original da stack.

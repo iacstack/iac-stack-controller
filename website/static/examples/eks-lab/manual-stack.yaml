@@ -9,9 +9,8 @@ spec:
     path: examples/complete
     version: v4.13.0
   workflowRef:
-    name: governed-aws-sg
+    name: manual-aws-sg
   inputs:
     vpc_id: "LAB_VPC_ID"
-    policy_mode: manual
   lifecycle:
     deletionPolicy: Retain

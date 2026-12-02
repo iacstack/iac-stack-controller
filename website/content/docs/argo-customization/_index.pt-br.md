@@ -23,7 +23,7 @@ helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/arg
   --version 2.0.18 -n argo-workflows --reuse-values -f argo-values.yaml --wait
 ```
 
-Para filtrar por ambiente, engine e operação, confira ou edite este bloco em spec.workflowMetadata do WorkflowTemplate em rendered/sg-workflow.yaml. As labels serão gravadas nas novas execuções. Ajuste o ambiente ao perfil do template. No lab PROD é o nome do perfil de aprovação.
+Para filtrar por ambiente, engine e operação, confira ou edite este bloco em spec.workflowMetadata do WorkflowTemplate escolhido em `rendered/sg-workflow.yaml` (direto ou manual). As labels serão gravadas nas novas execuções. Ajuste o ambiente ao perfil do template. O template direto de SG usa SANDBOX. O template manual usa PROD para demonstrar campos de aprovação obrigatórios. O rótulo do exemplo não indica uma conta de produção.
 
 ```yaml
 spec:
@@ -59,7 +59,7 @@ FINGERPRINT=$(sha256sum /workspace/change.plan | cut -d ' ' -f1)
   --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/plan-review.html
 ```
 
-Em outputs.artifacts do produtor, publique o arquivo sem compressão. A chave inclui o UID para que duas tentativas não compartilhem o relatório. No template governance-review, a decisão do OPA chega como parâmetro e o mesmo gerador usa mode=policy. O passo vem antes de manual-approval.
+Em outputs.artifacts do produtor, publique o arquivo sem compressão. A chave inclui o UID para que duas tentativas não compartilhem o relatório. Só o cenário OPA publica um segundo relatório. Em `opa-workflow.yaml`, a decisão do OPA chega como parâmetro a `governance-review`; o gerador usa `mode=policy`. Esse passo vem antes de `manual-approval`.
 
 ```yaml
 outputs:
@@ -82,9 +82,11 @@ printf '"%s"' "$DECISION" | jq -er --arg mode "$MODE" --arg stack "$STACK" --arg
   --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/policy-review.html
 ```
 
-O segundo artefato usa o nome policy-review, o arquivo /tmp/policy-review.html e a chave artifacts/aws-sg/{{workflow.uid}}/policy-review.html. Em Argo → nó → Artifacts, abra ambos e compare o fingerprint. Plan review mostra contagens e atributos selecionados; o log do plan contém o diff nativo. Policy review mostra a decisão agregada e a revisão da política. Se aparecer 403, confira a identidade de leitura do Argo Server e os prefixos do reader-permissions.json. Mantenha o HTML estático e teste no iframe autenticado.
+O segundo artefato usa o nome policy-review, o arquivo /tmp/policy-review.html e a chave artifacts/opa-aws/{{workflow.uid}}/policy-review.html. Em Argo → nó → Artifacts, abra ambos e compare o fingerprint. Plan review mostra contagens e atributos selecionados; o log do plan contém o diff nativo. Policy review mostra a decisão agregada e a revisão da política. Se aparecer 403, confira a identidade de leitura do Argo Server e os prefixos do reader-permissions.json. Mantenha o HTML estático e teste no iframe autenticado.
 
 ## 3. Monte o formulário do gate
+
+O formulário existe no lab manual e no lab OPA. O trecho abaixo vem de `opa-workflow.yaml`. No lab manual, revise apenas o Plan Review e o log completo.
 
 Em spec.templates, localize approval. suspend abre a espera. Cada parâmetro de input cria um campo no formulário Modify parameters. Decision usa enum para oferecer opções; Change-Ticket e Review-Comments aceitam texto. supplied expõe os valores enviados como outputs do mesmo nome. Os controles Resume e OK pertencem à interface do Argo.
 
@@ -125,6 +127,8 @@ outputs:
 ![Formulário real do SG]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
 
 ## 4. Passe a decisão para a pipeline
+
+O trecho abaixo vem de `opa-workflow.yaml`. No lab manual, a pausa depende de o plano ter mudanças, não de uma decisão OPA.
 
 Em pipeline.steps, o passo manual-approval chama esse template. O passo authorize recebe os três outputs em arguments.parameters. A expressão acessa nomes com hífen entre colchetes, usa get para campos opcionais e fornece valores seguros quando o gate foi pulado.
 

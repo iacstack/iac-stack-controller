@@ -83,40 +83,6 @@ data:
     else error("invalid report mode") end
 ---
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: iacstack-consumer-policy
-  namespace: argo-workflows
-immutable: true
-data:
-  policy.rego: |
-    package iacstack
-    import rego.v1
-
-    default decision := "Deny"
-    decision := "NoChanges" if {
-      input.operation == "apply"
-      input.plan_exit == 0
-      input.mode in {"auto", "manual"}
-    }
-    decision := "RequireApproval" if {
-      input.operation == "destroy"
-      input.mode in {"auto", "manual"}
-    }
-    decision := "RequireApproval" if {
-      input.operation == "apply"
-      input.plan_exit == 2
-      input.deletes == 0
-      input.mode == "manual"
-    }
-    decision := "AutoApply" if {
-      input.operation == "apply"
-      input.plan_exit == 2
-      input.deletes == 0
-      input.mode == "auto"
-    }
----
-apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: iacstack-aws-sg

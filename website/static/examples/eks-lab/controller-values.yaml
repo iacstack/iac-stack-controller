@@ -17,10 +17,24 @@ workflows:
     output:
       resolvedSource: resolved-source
       result: execution-result
-- name: governed-aws-sg
+- name: direct-aws-sg
   namespace: argo-workflows
   templateRef:
-    name: iacstack-governed-aws-sg
+    name: iacstack-direct-aws-sg
+  serviceAccountName: iacstack-aws-sg
+  contract:
+    authorization: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      authorization: authorization-request
+      result: execution-result
+- name: manual-aws-sg
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-manual-aws-sg
   serviceAccountName: iacstack-aws-sg
   contract:
     authorization: true

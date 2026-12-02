@@ -46,7 +46,8 @@ fetch_lab() {
   fi
 }
 fetch_lab quickstart controller-config.yaml workflow.yaml stack.yaml
-fetch_lab consumer workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml
+fetch_lab consumer workflow.yaml controller-values.yaml auto.yaml deny.yaml
+fetch_lab kind-lab controller-values.yaml manual-workflow.yaml manual.yaml
 
 workflow_bundle() {
   if [[ -s "$1/kustomization.yaml" ]]; then
@@ -68,9 +69,9 @@ if grep -Fq "iacstack-runner-opentofu:local" workflow-release.yaml; then echo "L
 kubectl apply -f workflow-release.yaml
 stack_json() { kubectl -n platform-system get iacstack "$1" -o json; }
 wait_result() {
-  local name="$1" result="$2" after="$3" reason="${4:-}" deadline=$((SECONDS+600))
+  local name="$1" result="$2" after="$3" reason="${4:-}" trigger="${5:-}" deadline=$((SECONDS+600))
   while (( SECONDS < deadline )); do
-    if stack_json "$name" | jq -e --arg result "$result" --arg reason "$reason" --argjson after "$after" '.status.execution | (.sequence // 0) > $after and .finishedAt != null and .result == $result and ($reason == "" or .reason == $reason)' >/dev/null; then
+    if stack_json "$name" | jq -e --arg result "$result" --arg reason "$reason" --arg trigger "$trigger" --argjson after "$after" '.status.execution | (.sequence // 0) > $after and .finishedAt != null and .result == $result and ($reason == "" or .reason == $reason) and ($trigger == "" or .trigger == $trigger)' >/dev/null; then
       echo "PASS $name -> $result $reason"; return 0
     fi
     sleep 4
@@ -106,20 +107,34 @@ kubectl -n platform-system patch iacstack hello-stack --type merge -p '{"spec":{
 wait_result hello-stack Ready "$first" Verified
 expect_message hello-stack "IaCStack reconciled"
 echo "PASS Getting started and Direct apply"
-# Use the documented published workflow rather than a development fixture.
-workflow_bundle consumer |
-  sed -E "s|ghcr.io/iacstack/iacstack-runner-opentofu:v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|g;s|name: IAC_ENGINE, value: tofu|name: IAC_ENGINE, value: $ENGINE|g;s|value: tofu|value: $ENGINE|g" > governed-release.yaml
+first="$(sequence hello-stack)"
+kubectl -n platform-system patch iacstack hello-stack --type merge \
+  -p '{"spec":{"reconciliation":{"driftCheckInterval":"30s"}}}'
+wait_result hello-stack Ready "$first"
+first="$(sequence hello-stack)"
+kubectl -n iacstack-quickstart patch cm hello-stack --type merge \
+  -p '{"data":{"message":"changed out of band"}}'
+expect_message hello-stack "changed out of band"
+wait_result hello-stack Ready "$first" Verified DriftCheck
+expect_message hello-stack "IaCStack reconciled"
+stack_json hello-stack | jq -e '.spec.inputs.message == "IaCStack reconciled"' >/dev/null
+echo "PASS Direct drift remediation"
+
+# Render the governed and the separate, policy-free manual WorkflowTemplate from the site.
+{ workflow_bundle consumer; printf '\n---\n'; cat kind-lab/manual-workflow.yaml; } |
+  sed -E "s|ghcr.io/iacstack/iacstack-runner-opentofu:v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|g;s|value: tofu|value: $ENGINE|g" > governed-release.yaml
 grep -Fq "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION" governed-release.yaml
 grep -Eq "(name: IAC_ENGINE, )?value: $ENGINE" governed-release.yaml
 if [[ "$ENGINE" == terraform ]] && grep -Fq "iacstack-runner-opentofu:" governed-release.yaml; then echo "Unexpected OpenTofu runner in Terraform test" >&2; exit 1; fi
 kubectl apply -f governed-release.yaml
-helm upgrade iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --values consumer/controller-values.yaml --wait --timeout 4m
-kubectl apply -f consumer/auto.yaml -f consumer/manual.yaml -f consumer/deny.yaml
+helm upgrade iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --values kind-lab/controller-values.yaml --wait --timeout 4m
+kubectl apply -f consumer/auto.yaml -f kind-lab/manual.yaml -f consumer/deny.yaml
 wait_result consumer-auto Ready 0 Verified
 expect_message consumer-auto "Hello from auto"
 wait_result consumer-deny ReconcileBlocked 0 ExecutionBlocked
 stack_json consumer-deny | jq -e '.status.result.reason == "PolicyDenied"' >/dev/null
 expect_absent consumer-deny
+stack_json consumer-manual | jq -e '.spec.workflowRef.name == "manual-lab"' >/dev/null
 approve consumer-manual Reject 0
 wait_result consumer-manual ReconcileBlocked 0 ExecutionBlocked
 stack_json consumer-manual | jq -e '.status.result.reason == "ApprovalRejected"' >/dev/null

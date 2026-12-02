@@ -8,10 +8,10 @@ Install Docker with Buildx, Kind, kubectl, Helm, Python 3, and PyYAML. From the 
 
 ```bash
 python3 -m pip install PyYAML
-python3 tests/e2e/run.py --engine tofu --scenario independent
+python3 tests/e2e/run.py --engine tofu --scenario quickstart
 ```
 
-The `quickstart` scenario installs the packaged chart, reconciles an input change after upgrade, rolls back, and checks that uninstall preserves the stack and its target. Run it with either engine. The harness creates an isolated Kind cluster, installs Argo Workflows and the controller, registers example workflows, and verifies ConfigMap creation and reconciliation. It removes the cluster and locally built test images after the run. Use `--engine terraform` for Terraform, or `--keep-cluster` to inspect the resulting resources. When keeping the cluster, use the printed kubeconfig, cluster name, and cleanup instructions from the [Kind suite guide](../tests/e2e/README.md).
+The `quickstart` scenario installs the packaged chart, reconciles an input change after upgrade, rolls back, and checks that uninstall preserves the stack and its target. Run it with either engine. The harness creates an isolated Kind cluster, installs Argo Workflows and the controller, registers the quickstart workflow, and verifies ConfigMap creation and reconciliation. It removes the cluster and locally built test images after the run. Use `--engine terraform` for Terraform, or `--keep-cluster` to inspect the resulting resources. When keeping the cluster, use the printed kubeconfig, cluster name, and cleanup instructions from the [Kind suite guide](../tests/e2e/README.md).
 
 ## Validate the Kustomize baseline with an existing Argo installation
 

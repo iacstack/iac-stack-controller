@@ -37,6 +37,8 @@ Esta é a ordem do [quickstart com Kind]({{< relref "/docs/getting-started/quick
    ```
 
    A stack escolhe o alias `direct`. O mapeamento de saída diz ao controller quais parâmetros globais do Argo carregam a fonte resolvida e o resultado da execução. Neste exemplo isolado não há autorização técnica nem aprovação humana.
+   Uma instalação pode registrar vários aliases na mesma lista `workflows`. Por exemplo, uma stack seleciona `direct` em `spec.workflowRef.name`, enquanto outra seleciona `governed`. Cada alias pode ter seu próprio template, ServiceAccount e contrato. Se a stack não indicar um alias, o controller usa o `defaultWorkflow` configurado. Veja os [três aliases no lab EKS]({{< relref "/docs/eks-labs" >}}).
+
 3. **Aplique o conjunto de manifests do workflow.** Ele contém o ServiceAccount do runner e suas permissões, o ConfigMap de scripts e o `WorkflowTemplate`. O ServiceAccount permite ao pod reportar os resultados das tarefas e acessar o destino e o backend de state. O template define a etapa inicial, recebe o JSON `intent`, escolhe a imagem do runner e chama o script montado `validate-plan-apply.sh`. Ele publica os arquivos gravados pelo runner nas duas saídas mapeadas. É aqui que você coloca seus scripts e ferramentas, não no controller.
 
 [Veja o exemplo completo de WorkflowTemplate e alias]({{< relref "/docs/tutorials/create-workflow" >}}) · [Execute o lab passo a passo]({{< relref "/docs/getting-started/quickstart" >}})

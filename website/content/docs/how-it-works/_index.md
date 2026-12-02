@@ -37,6 +37,8 @@ This is the setup order used by the [Kind quickstart]({{< relref "/docs/getting-
    ```
 
    The alias `direct` is what the stack selects. The output mapping tells the controller which global Argo parameters contain the resolved source and the functional result. This isolated example has no technical authorization or human approval.
+   One installation can register multiple aliases in the same `workflows` list. For example, one stack selects `direct` in `spec.workflowRef.name` and another selects `governed`. Each alias can have its own template, ServiceAccount, and contract. If a stack omits the alias, the controller uses the configured `defaultWorkflow`. See the [three aliases in the EKS labs]({{< relref "/docs/eks-labs" >}}).
+
 3. **Apply the workflow bundle.** It contains the runner's Kubernetes ServiceAccount and its permissions, the script ConfigMap and the `WorkflowTemplate`. The ServiceAccount lets the pod report task results and access the target and state backend. The template defines an entrypoint, accepts the JSON `intent`, sets the runner image and calls the mounted `validate-plan-apply.sh`. It exposes the files the runner writes as the two mapped outputs. Put your own scripts and tools here, not in the controller.
 
 [See the complete WorkflowTemplate and alias example]({{< relref "/docs/tutorials/create-workflow" >}}) · [Run the lab step by step]({{< relref "/docs/getting-started/quickstart" >}})

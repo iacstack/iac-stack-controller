@@ -13,36 +13,22 @@ Use um EKS que você já tem para testar Terraform na AWS. Comece pelo Security 
 ## 1. Confira os pré-requisitos
 
 - **EKS de sandbox já rodando**, com nós Linux/amd64. [Criação do cluster na AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).
-- **Bucket S3 privado**, na região do cluster, para state e artefatos do lab. [Criação do bucket na AWS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html).
+- **Bucket S3 privado** para state e artefatos do lab. [Criação do bucket na AWS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html).
 - **EKS Pod Identity** disponível no cluster. Você associa as funções dos pods no passo 3. [Configurar Pod Identity na AWS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
 
 Use Bash, curl, AWS CLI, kubectl, Helm e jq. Os labs criam recursos reais que podem gerar custos. Use só uma conta de sandbox e mantenha o state até terminar a [limpeza]({{< relref "/docs/eks-labs/cleanup" >}}).
 
-## 2. Use seu cluster e baixe os exemplos
+## 2. Baixe e prepare os exemplos
 
-Troque o nome do cluster e do bucket. O comando usa a região da sua sessão AWS; se ela não estiver configurada, defina `AWS_REGION` com a região do cluster. Confira a conta, o contexto e a VPC antes de continuar. Use o mesmo terminal até terminar o lab.
-
-```bash
-AWS_REGION=${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region)}}
-: "${AWS_REGION:?Set AWS_REGION to the region of your EKS cluster}"
-CLUSTER=your-existing-sandbox-cluster
-BUCKET=your-existing-private-lab-bucket
-
-aws eks update-kubeconfig --name "$CLUSTER" --region "$AWS_REGION" || exit 1
-kubectl config current-context
-ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
-VPC=$(aws eks describe-cluster --name "$CLUSTER" --region "$AWS_REGION" \
-  --query cluster.resourcesVpcConfig.vpcId --output text)
-printf 'Account: %s\nRegion: %s\nVPC: %s\nBucket: %s\n' "$ACCOUNT" "$AWS_REGION" "$VPC" "$BUCKET"
-```
-
-Em um diretório vazio, baixe os exemplos e preencha a configuração do lab:
+Selecione no kubectl o contexto do seu EKS criado pela AWS e use a sessão AWS da conta sandbox. Em um diretório vazio, baixe os exemplos, informe o nome do cluster e o bucket que você já criou:
 
 ```bash
 {{< lab-assets "eks-lab" >}}
 cd eks-lab
-bash render.sh "$AWS_REGION" "$ACCOUNT" "$VPC" "$BUCKET" || exit 1
+bash prepare.sh YOUR_CLUSTER_NAME YOUR_BUCKET_NAME || exit 1
 ```
+
+O script confirma o contexto com a AWS e gera `rendered/`. Confira o contexto, a conta, a VPC e o bucket que ele mostra antes de continuar. Rode os comandos dos labs no diretório `eks-lab`.
 
 ## 3. Prepare o Argo e o acesso dos pods
 
@@ -66,7 +52,9 @@ kubectl -n argo-workflows create role iacstack-quickstart-results \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-No namespace `argo-workflows`, [associe no EKS](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html) uma role por identidade necessária. Use os JSONs de exemplo em `rendered/` como ponto de partida. Em `pod-trust.json`, preencha o nome do cluster e da ServiceAccount. O controller não precisa de role da AWS.
+Crie as roles IAM na conta sandbox e use [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html) para associar cada role à ServiceAccount abaixo, no namespace `argo-workflows`. Use as políticas renderizadas como exemplos e preencha a relação de confiança em [`pod-trust.json`]({{< site-asset "examples/eks-lab/pod-trust.json" >}}).
+
+O alias em [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) liga o pedido da stack ao WorkflowTemplate (`templateRef.name`) e à ServiceAccount (`serviceAccountName`). O Argo usa essa conta no pod do runner, que recebe as permissões da role IAM. O controller não usa essas permissões.
 
 | Lab | ServiceAccount | Política de exemplo |
 | --- | --- | --- |
@@ -107,10 +95,12 @@ Entre em [https://localhost:2746](https://localhost:2746) com o token temporári
 
 [1. Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
 
-## Como ler os arquivos do lab
+## Onde editar {#como-ler-os-arquivos-do-lab}
 
-Comece com [`direct-stack.yaml`]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) (o pedido) e [`workflows/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}) (a ordem Validate → Plan → Apply). O YAML de [cada etapa]({{< site-asset "examples/eks-lab/workflows/steps/direct.yaml" >}}) chama o [script]({{< site-asset "examples/eks-lab/scripts/security-group/plan.sh" >}}) que o Kustomize monta no pod via ConfigMap. O Plan usa o log nativo.
+- **Pedido e entradas:** [`direct-stack.yaml`]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}), em `spec.inputs` e `spec.workflowRef.name`.
+- **Alias, identidade e outputs:** [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}). Preserve o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) ao editar os outputs.
+- **Workflow e etapas:** [`workflows/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}) define a sequência; [`workflows/steps/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/steps/direct.yaml" >}}) define a imagem do runner e chama [o script de plan]({{< site-asset "examples/eks-lab/scripts/security-group/plan.sh" >}}). Consulte o [guia de WorkflowTemplates do Argo](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/) para criar os seus.
 
-No manual, entra o [HTML do Plan Review]({{< site-asset "examples/eks-lab/reports/plan-review.html" >}}) e a pausa. No terceiro, entra a [política Rego]({{< site-asset "examples/eks-lab/policies/policy.rego" >}}) e um segundo HTML para a decisão. São escolhas do exemplo, separadas do [contrato do controller]({{< relref "/docs/reference/execution-contract" >}}).
+O lab manual acrescenta a pausa e o [HTML de revisão]({{< site-asset "examples/eks-lab/reports/plan-review.html" >}}). No lab OPA, a [política Rego]({{< site-asset "examples/eks-lab/policies/policy.rego" >}}) decide o que fazer. Veja [como funciona]({{< relref "/docs/how-it-works" >}}) para entender como essas peças se conectam.
 
 [Personalize o Argo]({{< relref "/docs/argo-customization" >}}) · [Diagnostique uma falha]({{< relref "/docs/operations/troubleshooting" >}}) · [Limpe o laboratório]({{< relref "/docs/eks-labs/cleanup" >}})

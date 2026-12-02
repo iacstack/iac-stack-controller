@@ -3,7 +3,7 @@ title: Encerrar o laboratório
 weight: 40
 ---
 
-As stacks usam deletionPolicy: Retain. Para remover recursos criados, mantenha cluster, runner, roles e state disponíveis enquanto o Terraform calcula o destroy. Confira o ID, conta e região de cada alvo.
+As stacks usam deletionPolicy: Retain. Para remover recursos criados, mantenha cluster, runner, roles e state disponíveis enquanto o Terraform calcula o destroy. Confira o ID e a conta AWS de cada alvo.
 
 Confirme o alvo antes de solicitar o destroy: no fluxo direto, ele pode ser aplicado sem pausa.
 

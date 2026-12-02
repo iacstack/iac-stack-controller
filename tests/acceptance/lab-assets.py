@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check published lab bundles without AWS, Docker, or a Kubernetes cluster."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -72,6 +73,69 @@ def check_reports():
         rc = subprocess.run(["bash", script, "--arg", "mode", mode, *args],
                             input=json.dumps(payload), text=True, capture_output=True).returncode
         assert rc != 0, mode
+
+def check_eks_prepare():
+    with TemporaryDirectory() as temp:
+        work = Path(temp)
+        lab = work / "eks-lab"
+        shutil.copytree(ROOT / "eks-lab", lab, ignore=shutil.ignore_patterns("rendered"))
+        rendered = lab / "rendered"
+        bin_dir = work / "bin"
+        bin_dir.mkdir()
+        stub_kubectl = bin_dir / "kubectl"
+        stub_kubectl.write_text("""#!/bin/bash
+set -eu
+case "$*" in
+  'config current-context')
+    printf 'example-context\n' ;;
+  "config view --minify -o jsonpath={.clusters[0].name}")
+    printf '%s' "$SELECTED_ARN" ;;
+  "config view --minify -o jsonpath={.clusters[0].cluster.server}")
+    printf '%s' "$SELECTED_ENDPOINT" ;;
+  *) exit 99 ;;
+esac
+""")
+        stub_aws = bin_dir / "aws"
+        stub_aws.write_text("""#!/bin/bash
+set -eu
+[[ "$1" == --region && "$2" == "$EXPECTED_REGION" ]]
+shift 2
+case "$1 $2" in
+  'sts get-caller-identity')
+    printf '%s\n' "$AWS_SESSION_ACCOUNT" ;;
+  'eks describe-cluster')
+    [[ "$3" == --name && "$4" == example ]]
+    printf '%s\t%s\t%s\n' "$CLUSTER_ARN" "$CLUSTER_VPC" "$CLUSTER_ENDPOINT" ;;
+  'ec2 describe-security-groups')
+    printf 'runner AWS CLI forwarded expected location\n' ;;
+  *) exit 99 ;;
+esac
+""")
+        for stub in (stub_kubectl, stub_aws):
+            stub.chmod(0o755)
+        account, region, vpc = "123456789012", "eu-west-1", "vpc-0123456789abcdef0"
+        arn, endpoint = f"arn:aws:eks:{region}:{account}:cluster/example", "https://example.eks.amazonaws.com"
+        env = {
+            **os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "SELECTED_ARN": arn, "SELECTED_ENDPOINT": endpoint + "/",
+            "AWS_SESSION_ACCOUNT": account, "CLUSTER_ARN": arn,
+            "CLUSTER_VPC": vpc, "CLUSTER_ENDPOINT": endpoint, "EXPECTED_REGION": region,
+        }
+        prepare = ["bash", lab / "prepare.sh", "example", "iacstack-docs-test"]
+        for changes in (
+            {"SELECTED_ARN": arn.replace("/example", "/other")},
+            {"AWS_SESSION_ACCOUNT": "987654321098"},
+            {"CLUSTER_ARN": arn.replace("/example", "/other")},
+            {"SELECTED_ENDPOINT": "https://other.eks.amazonaws.com"},
+        ):
+            result = subprocess.run(prepare, env={**env, **changes}, text=True, capture_output=True)
+            assert result.returncode == 2 and not rendered.exists(), (changes, result.stderr)
+        assert "Context: example-context" in command(*prepare, env=env)
+        for field, value in (("aws-account", account), ("vpc-id", vpc), ("aws-region", region)):
+            assert (rendered / field).read_text().strip() == value
+        assert "runner AWS CLI forwarded expected location" in command(
+            "bash", lab / "lab-aws.sh", "ec2", "describe-security-groups", env=env
+        )
 
 def main():
     check_workflows(bundle("quickstart"))
@@ -145,6 +209,7 @@ def main():
     assert "policy" not in steps(eks["iacstack-manual-aws-sg"])
     assert "policy" in steps(eks["iacstack-governed-opa-aws"])
     check_reports()
+    check_eks_prepare()
     print("Lab ConfigMaps, templates, scripts and optional HTML reports verified.")
 
 if __name__ == "__main__":

@@ -37,3 +37,17 @@ iac_path_integrate: Bring your pipeline
 iac_path_integrate_desc: Reuse scripts, modules, and state; wire your workflow to the execution contract.
 iac_path_operate: Operate and troubleshoot
 iac_path_operate_desc: Follow a stack, diagnose failures, and plan upgrades.
+iac_execution_title: From the stack request to the result
+iac_execution_intent: Declares what to run, the inputs, and the workflow alias.
+iac_execution_yaml_label: Example IaCStack spec fragment
+iac_execution_controller: Watches the stack, looks up its alias, and creates a Workflow from the registered template.
+iac_execution_workflow: Runs the recipe. Your WorkflowTemplate defines the stages, commands, pauses, and outputs.
+iac_execution_runner_heading: Runner pod
+iac_execution_runner: Uses the image and ServiceAccount chosen for the workflow to run the tools and report outputs.
+iac_execution_return_title: The result returns to IaCStack.status
+iac_execution_return: Argo exposes the runner’s outputs. The controller watches the Workflow and updates the stack’s status.
+iac_home_how: See how it works
+iac_execution_gate_title: Example with manual approval and technical authorization
+iac_execution_gate_review: Review and approve in Argo
+iac_execution_gate_authorization: Controller authorizes the current attempt
+iac_execution_gate_reject: Reject ends the run without Apply.

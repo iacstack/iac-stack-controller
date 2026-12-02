@@ -1,0 +1,43 @@
+<figure class="iac-execution" aria-labelledby="iac-execution-title">
+  <figcaption id="iac-execution-title">{{ T "iac_execution_title" }}</figcaption>
+  <ol class="iac-execution__steps" role="list">
+    <li class="iac-execution__step iac-execution__step--intent">
+      <div class="iac-execution__heading"><span aria-hidden="true">1</span><strong>IaCStack</strong></div>
+      <p>{{ T "iac_execution_intent" }}</p>
+      <pre aria-label="{{ T "iac_execution_yaml_label" }}"><code>spec:
+  workflowRef:
+    name: manual-aws-sg
+  inputs:
+    vpc_id: vpc-…</code></pre>
+    </li>
+    <li class="iac-execution__step iac-execution__step--controller">
+      <div class="iac-execution__heading"><span aria-hidden="true">2</span><strong>IaC Stack Controller</strong></div>
+      <p>{{ T "iac_execution_controller" }}</p>
+      <div class="iac-execution__tags"><code>alias → WorkflowTemplate</code></div>
+    </li>
+    <li class="iac-execution__step iac-execution__step--workflow">
+      <div class="iac-execution__heading"><span aria-hidden="true">3</span><strong>Argo Workflows</strong></div>
+      <p>{{ T "iac_execution_workflow" }}</p>
+      <div class="iac-execution__tags"><code>steps</code> <code>scripts</code> <code>outputs</code></div>
+    </li>
+    <li class="iac-execution__step iac-execution__step--runner">
+      <div class="iac-execution__heading"><span aria-hidden="true">4</span><strong>{{ T "iac_execution_runner_heading" }}</strong></div>
+      <p>{{ T "iac_execution_runner" }}</p>
+      <div class="iac-execution__tags"><code>Terraform / OpenTofu</code> <code>iacstack CLI</code></div>
+    </li>
+  </ol>
+  <div class="iac-execution__return">
+    <span class="iac-execution__return-icon" aria-hidden="true">↺</span>
+    <div><strong>{{ T "iac_execution_return_title" }}</strong><p>{{ T "iac_execution_return" }}</p></div>
+  </div>
+  <div class="iac-execution__gate">
+    <strong>{{ T "iac_execution_gate_title" }}</strong>
+    <ol role="list">
+      <li>Plan</li>
+      <li>{{ T "iac_execution_gate_review" }}</li>
+      <li>{{ T "iac_execution_gate_authorization" }}</li>
+      <li>Apply</li>
+    </ol>
+    <p>{{ T "iac_execution_gate_reject" }}</p>
+  </div>
+</figure>

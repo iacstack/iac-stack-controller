@@ -6,6 +6,15 @@ weight: 22
 
 An `IaCStack` is a Kubernetes API resource that describes infrastructure intent. The controller watches the declaration, determines when an execution can start, and tracks its result. Argo Workflows runs the selected pipeline.
 
+
+{{< execution-flow >}}
+
+A **WorkflowTemplate** is the reusable recipe. A **Workflow** is one run of that recipe in Argo. The pipeline is the recipe’s sequence of stages and the scripts and tools you choose. Add security checks, use your own runner image, or run without a pause.
+
+**When there is manual approval:** Plan saves the plan and Argo pauses. The workflow reports that it is waiting, and the controller updates the status. A person reviews and decides in Argo. Reject skips Apply. If they approve and the alias requires technical authorization, the pipeline requests it from the controller, which checks that this is still the current attempt. Before applying, the runner checks the saved plan and claims authorization. The reviewer accepts the change; the controller checks the attempt.
+
+[Find the corresponding EKS lab files]({{< relref "/docs/eks-labs" >}}) · [Create or adapt a workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Argo WorkflowTemplates documentation](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/)
+
 ## 1. Declare the stack
 
 This is the manifest used in [Get started]({{< relref "/docs/getting-started" >}}). It creates a ConfigMap with a small OpenTofu module.

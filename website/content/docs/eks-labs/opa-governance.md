@@ -67,9 +67,8 @@ Open the two HTML reports from the same attempt:
 2. Query the exact bucket in AWS. All four fields under `PublicAccessBlockConfiguration` should be `true`:
 
    ```bash
-   S3_SUFFIX=$(cat rendered/s3-suffix)
-   aws s3api get-public-access-block --region "$AWS_REGION" \
-     --bucket "iacstack-opa-s3-private-$ACCOUNT-$S3_SUFFIX"
+   bash lab-aws.sh s3api get-public-access-block \
+     --bucket "iacstack-opa-s3-private-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
    ```
 
 ## 5. Verify that OPA denies the public plan
@@ -85,8 +84,8 @@ kubectl -n platform-system get iacstack opa-s3-public -w
 
    ```bash
    kubectl -n platform-system get iacstack opa-s3-public -o json | jq '.status'
-   aws s3api head-bucket --region "$AWS_REGION" \
-     --bucket "iacstack-opa-s3-public-$ACCOUNT-$S3_SUFFIX"
+   bash lab-aws.sh s3api head-bucket \
+     --bucket "iacstack-opa-s3-public-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
    ```
 
 ## 6. Review and verify creation of the VPC
@@ -107,7 +106,7 @@ kubectl -n platform-system get iacstack opa-vpc -w
 3. Query the VPC in AWS. Expect one row with a `vpc-…` ID, the CIDR from the plan, and state `available`. The manifest schedules `DriftCheck` every two minutes after creation.
 
    ```bash
-   aws ec2 describe-vpcs --region "$AWS_REGION" \
+   bash lab-aws.sh ec2 describe-vpcs \
      --filters Name=tag:Name,Values=iacstack-opa-vpc Name=tag:Project,Values=iacstack-lab \
      --query 'Vpcs[].[VpcId,CidrBlock,State]' --output table
    ```

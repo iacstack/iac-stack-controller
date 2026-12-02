@@ -14,8 +14,8 @@ pageRef = '/docs'
 weight = 10
 
 [[languages.en.menu.main]]
-name = 'EKS quickstart'
-pageRef = '/docs/eks-labs'
+name = 'Labs'
+pageRef = '/docs/getting-started'
 weight = 15
 
 [[languages.en.menu.main]]
@@ -34,8 +34,8 @@ pageRef = '/docs'
 weight = 10
 
 [[languages.pt-br.menu.main]]
-name = 'Quickstart no EKS'
-pageRef = '/docs/eks-labs'
+name = 'Laboratórios'
+pageRef = '/docs/getting-started'
 weight = 15
 
 [[languages.pt-br.menu.main]]

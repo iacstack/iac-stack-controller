@@ -12,7 +12,7 @@ Os comandos usam a release alpha `v0.1.0-alpha.2` e seu chart OCI correspondente
 
 A instalação independe de distribuição e se aplica conceitualmente a ambientes Kubernetes gerenciados ou autogerenciados. Não exige comandos Kind nem credenciais AWS para instalar o controller. Use contexto sandbox autorizado, versões Kubernetes/Argo compatíveis, nodes Linux/amd64 disponíveis, acesso ao registry e permissões para CRDs, RBAC e workloads. O exemplo também precisa acessar a fonte Git e o registry de providers IaC.
 
-Use namespaces isolados e release separada se outro controller ou stack já controlar esses recursos. Para exemplos multi-step com PVC, providencie StorageClass apropriada. Para recursos cloud reais, configure identidade, backend e rede no workflow, não no controller. Veja [Exemplo de integração EKS]({{< relref "/docs/getting-started/eks" >}}).
+Use namespaces isolados e release separada se outro controller ou stack já controlar esses recursos. Para exemplos multi-step com PVC, providencie StorageClass apropriada. Para recursos cloud reais, configure identidade, backend e rede no workflow, não no controller. Veja [Preparação dos labs no EKS]({{< relref "/docs/eks-labs" >}}).
 
 ## 1. Confira a instalação do Argo
 

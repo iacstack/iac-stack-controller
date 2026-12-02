@@ -4,6 +4,8 @@ description: Execute workflows governados com artefatos da release, sem build de
 weight: 75
 ---
 
+Pra seguir um passo a passo local de apply direto, aprovação, OPA e drift, comece pelos [laboratórios com Kind]({{< relref "/docs/kind-labs" >}}). Esta página detalha o exemplo governado reutilizado nos exercícios.
+
 Conclua [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) no Kind ou [Instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) num cluster Kubernetes existente isolado com nodes Linux/amd64. Use o mesmo contexto, namespaces e arquivos baixados do quickstart. O quickstart fornece ServiceAccount, namespace alvo e permissões de backend. Este lab requer StorageClass dinâmica padrão, jq e acesso ao servidor Argo para aprovação. Usa a release v0.1.0-alpha.2; atualize todas as tags de runner juntas ao usar outra versão.
 
 ## Instale

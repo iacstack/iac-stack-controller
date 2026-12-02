@@ -4,7 +4,7 @@ description: Experimente a release publicada em um cluster Kubernetes local desc
 weight: 10
 ---
 
-Use Kind para um primeiro contato reproduzível, sem credenciais AWS nem builds locais. Kind executa nodes Kubernetes em containers. Você vai criar um cluster, seguir o guia Helm compartilhado, reconciliar um ConfigMap e remover o lab ao terminar.
+Use Kind para um primeiro contato reproduzível, sem credenciais AWS nem builds locais. Kind executa nodes Kubernetes em containers. Você vai criar um cluster e reconciliar um ConfigMap com aplicação direta. No mesmo cluster, teste aprovação manual, OPA e drift. Nenhuma etapa precisa de EKS ou de credenciais AWS.
 
 ## 1. Prepare o cluster local
 
@@ -16,15 +16,17 @@ kubectl config use-context kind-iacstack-quickstart
 kubectl get nodes
 ```
 
-## 2. Instale e execute a primeira stack
+## 2. Instale o controller e teste o apply direto
 
 Siga [Instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) no cluster que acabou de criar, a partir da etapa 1. As instruções instalam Argo Workflows se necessário, baixam chart e imagem da release publicada e criam um ConfigMap. Mantenha o shell e arquivos baixados para os próximos tutoriais.
 
 Resultado esperado: a IaCStack termina com sucesso, o Argo conclui o workflow e o ConfigMap contém `Hello from IaCStack`.
 
-## 3. Continue aprendendo
+O arquivo `stack.yaml` seleciona o alias `direct` em `controller-config.yaml`. Esse alias aponta para o WorkflowTemplate instalado a partir de `workflow-release.yaml`. O runner valida, planeja e aplica o ConfigMap no mesmo nó do Argo, sem etapa de aprovação nem OPA.
 
-Mantenha o cluster para executar [Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}), [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) ou [Crie seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}). O exemplo com PVC requer StorageClass dinâmica padrão.
+## 3. Teste aprovação, OPA e drift
+
+Mantenha o cluster e o diretório `quickstart`. Siga os [Laboratórios no Kind]({{< relref "/docs/kind-labs" >}}) para testar a aprovação manual, decisões do OPA e a correção de uma alteração feita diretamente no ConfigMap.
 
 ## 4. Limpe o laboratório
 

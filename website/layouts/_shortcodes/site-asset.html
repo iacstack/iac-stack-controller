@@ -1,1 +1,1 @@
-{{- .Get 0 | relURL -}}
+{{- if eq (.Get 1) "absolute" -}}{{- .Get 0 | absURL -}}{{- else -}}{{- .Get 0 | relURL -}}{{- end -}}

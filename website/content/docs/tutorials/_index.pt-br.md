@@ -4,7 +4,7 @@ description: Guias de integração, runners, revisão de segurança e custo.
 weight: 40
 ---
 
-**Primeira execução de Terraform na AWS:** [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}) → [1. Apply direto de Security Group]({{< relref "/docs/eks-labs/direct-apply" >}}) → [2. Apply com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}) → [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
+Primeira vez no produto? Siga [os labs no Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [os labs no EKS]({{< relref "/docs/eks-labs" >}}). Os guias abaixo são para quem quer adaptar ou integrar um workflow.
 
 ## Tutoriais extras
 
@@ -25,4 +25,4 @@ Laboratórios de análise do plano · [Checkov]({{< relref "/docs/tutorials/chec
 - [Migre uma pipeline GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}})
 - [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}})
 
-[Pré-requisitos no EKS]({{< relref "/docs/getting-started/eks" >}}) · [Suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}})
+[Suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}})

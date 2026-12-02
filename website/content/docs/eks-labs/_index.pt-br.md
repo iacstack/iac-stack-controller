@@ -13,10 +13,10 @@ Abra a pasta `website/static/examples/eks-lab/` no repositório. Siga uma solici
 
 | Abra | Procure | O que isso explica |
 |---|---|---|
-| [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/direct-stack.yaml) | `spec.workflowRef.name` | A stack pede o alias governed-aws-sg. Em inputs, policy_mode seleciona o caminho automático ou manual deste exemplo. |
-| [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/controller-values.yaml) | `workflows[].templateRef.name` | O registro do alias aponta para iacstack-governed-aws-sg no namespace argo-workflows e escolhe a ServiceAccount do executor. |
-| [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/sg-workflow.yaml) | `entrypoint: pipeline` | O WorkflowTemplate guarda a receita reutilizável. O template interno chamado pipeline lista os passos e suas condições. A implementação de cada passo está no mesmo arquivo, em spec.templates. |
-| [shared.yaml](https://github.com/iacstack/iac-stack-controller/blob/0dbdfae0acc243f0ad529969bdc6f04dfd564eb7/website/static/examples/eks-lab/shared.yaml) | `report.jq` | Os passos de revisão usam esse filtro para transformar o plano e a decisão em HTML. O arquivo também contém a política simplificada do SG. |
+| [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/direct-stack.yaml) | `spec.workflowRef.name` | A stack pede o alias governed-aws-sg. Em inputs, `vpc_id` vai para o módulo e `policy_mode` seleciona o caminho automático ou manual deste exemplo. |
+| [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/controller-values.yaml) | `workflows[].templateRef.name` | O registro do alias aponta para iacstack-governed-aws-sg no namespace argo-workflows e escolhe a ServiceAccount do executor. |
+| [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/sg-workflow.yaml) | `entrypoint: pipeline` | O WorkflowTemplate guarda a receita reutilizável. O template interno chamado pipeline lista os passos e suas condições. A implementação de cada passo está no mesmo arquivo, em spec.templates. |
+| [shared.yaml](https://github.com/iacstack/iac-stack-controller/blob/079d3162cea2e6d64825a4bb5f5f1cf67bf8522d/website/static/examples/eks-lab/shared.yaml) | `report.jq` | Os passos de revisão usam esse filtro para transformar o plano e a decisão em HTML. O arquivo também contém a política simplificada do SG. |
 
 Ao enviar uma IaCStack, o controller cria um **Workflow** para aquela tentativa. É esse objeto que você abre no Argo. Para entender por que um nó apareceu ou foi pulado, volte ao **WorkflowTemplate** e procure seu nome em `pipeline.steps`. Para encontrar a tentativa atual a partir da stack, leia `status.execution.workflow`.
 
@@ -41,8 +41,13 @@ Em um EKS dedicado com nodes Linux/amd64, siga [Integração com Amazon EKS]({{<
 
 Copie os arquivos para um diretório de trabalho. Escolha um bucket privado e exclusivo do lab, com versionamento, criptografia e bloqueio de acesso público. O mesmo bucket usa states/ para o state e lock e artifacts/ para o workspace privado e HTML. Crie-o se ainda não existir.
 
+A revisão padrão fixa os manifests usados neste guia com controller e runner na versão `0.1.0-alpha.2`. Para testar um PR antes do merge, defina `LAB_EXAMPLES_REF` com a branch dele (no PR #26, `docs/eks-guided-labs`). Comece em um diretório novo e pare se o checkout falhar.
+
 ```bash
-git clone https://github.com/iacstack/iac-stack-controller.git
+git clone --no-checkout https://github.com/iacstack/iac-stack-controller.git
+LAB_EXAMPLES_REF=${LAB_EXAMPLES_REF:-079d3162cea2e6d64825a4bb5f5f1cf67bf8522d}
+git -C iac-stack-controller fetch origin "$LAB_EXAMPLES_REF" &&
+  git -C iac-stack-controller checkout --detach FETCH_HEAD
 cp -R iac-stack-controller/website/static/examples/eks-lab ./eks-lab
 cd eks-lab
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)

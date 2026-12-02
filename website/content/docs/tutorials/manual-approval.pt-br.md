@@ -3,62 +3,57 @@ title: Workflow de aprovação manual
 weight: 20
 ---
 
-**Alternativa com a release:** [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) inclui aprovação humana e política OPA no cluster do quickstart, sem builds locais. O exercício abaixo usa o harness de desenvolvimento.
+Use o cluster isolado da [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}). Em [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}), execute apenas a seção de instalação. Ela baixa os manifestos e registra o alias governed-lab. É necessário ter uma StorageClass dinâmica padrão. Mantenha o mesmo contexto e diretório.
 
-Revise o plano salvo antes de alterar o alvo. O exercício usa o alias `iacstack` já instalado no Kind e um input que direciona o plano para aprovação humana. O desenho mostra esse caminho.
-
-![Revisão, aprovação ou rejeição e autorização antes do apply]({{< site-asset "diagrams/workflow-manual.pt-br.svg" >}})
-
-## 1. Envie um plano para revisão
-
-Preserve o cluster de [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}). Baixe [manual-review.yaml]({{< site-asset "examples/kind/manual-review.yaml" >}}) e aplique o manifesto.
+## 1. Encontre a tentativa em espera
 
 ```bash
-kubectl apply -f manual-review.yaml
-kubectl -n platform-system get iacstack manual-review -w
+kubectl apply -f consumer-manual.yaml
+kubectl -n platform-system get iacstack consumer-manual -w
 ```
 
-## 2. Inspecione o plano e o nó de aprovação
-
-Quando o workflow chegar ao nó de suspensão, consulte o resumo do plano e o identificador do nó. No Argo, o nó de plan também guarda o artefato detalhado para revisão.
+Quando a tentativa aguardar aprovação manual, encerre o watch. Consulte na stack o nome do workflow atual. Na primeira criação, o alvo ainda deve estar ausente.
 
 ```bash
-WORKFLOW=$(kubectl -n platform-system get iacstack manual-review \
-  -o jsonpath='{.status.execution.workflow}')
-kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
-  jq '.status.outputs.parameters // [] | map(select(.name == "plan-summary"))'
-kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
-  jq '.status.nodes | to_entries[] | select(.value.type == "Suspend" and .value.phase == "Running") | .key'
+WORKFLOW=$(kubectl -n platform-system get iacstack consumer-manual -o jsonpath='{.status.execution.workflow}')
+kubectl -n argo-workflows get workflow "$WORKFLOW"
+kubectl -n iacstack-quickstart get cm consumer-manual --ignore-not-found
 ```
 
-Confirme que o alvo ainda está ausente com `kubectl -n e2e-target get cm manual-review --ignore-not-found`.
+## 2. Revise e decida
 
-[Veja como abrir a UI e inspecionar o nó de plano]({{< relref "/docs/operations/argo-ui" >}})
+[Abrir a interface do Argo]({{< relref "/docs/operations/argo-ui" >}}). Selecione esse workflow, abra **plan → Logs → main** e confira o endereço do recurso, a ação e a mensagem proposta. Abra o nó **approval** em espera, selecione **Approve** e retome a execução. O template da release usa Reject como padrão e suspende por até 24 horas. O guia de exemplos para consumidores também mostra o comando equivalente na CLI.
 
-## 3. Decida e confira o resultado
+## 3. Confira a aprovação e rejeite uma atualização
 
-Preencha o ID do nó em execução e escolha `Approve` ou `Reject`. O comando abaixo executa a CLI dentro do servidor Argo deste laboratório descartável.
+Após a conclusão, confira o resultado Verified e o ConfigMap com a mensagem Hello from manual. Anote o UID e o valor.
 
 ```bash
-NODE_ID="paste-node-id-here"
-DECISION=Approve
-kubectl -n argo-workflows exec deployment/argo-workflows-server -- \
-  argo -n argo-workflows node set "$WORKFLOW" \
-  --node-field-selector "id=$NODE_ID,phase=Running" \
-  --output-parameter "approval=$DECISION" --phase Succeeded
+kubectl -n platform-system get iacstack consumer-manual -o json | jq '.status'
+kubectl -n iacstack-quickstart get cm consumer-manual --ignore-not-found \
+  -o custom-columns=UID:.metadata.uid,MESSAGE:.data.message
 ```
 
+Solicite uma atualização que possa rejeitar.
 
 ```bash
-kubectl -n platform-system get iacstack manual-review -o json | jq '.status'
-kubectl -n e2e-target get configmap manual-review --ignore-not-found
+kubectl -n platform-system patch iacstack consumer-manual --type merge \
+  -p '{"spec":{"inputs":{"message":"Review this update"}}}'
+kubectl -n platform-system get iacstack consumer-manual -w
 ```
 
-Se aprovar, o workflow solicita a autorização do controller, confirma o claim e aplica o plano revisado. Se rejeitar, o alvo permanece como estava e a stack registra a decisão. Para testar a outra escolha, envie um novo input e consulte o novo workflow e o novo ID do nó.
+No novo gate, repita a consulta do passo 1 para obter o novo workflow. Revise a atualização e selecione **Reject**. Repita as consultas de status e ConfigMap acima. O esperado é `Blocked / ApprovalRejected`, apply pulado e o UID e a mensagem originais.
 
-```bash
-kubectl -n platform-system patch iacstack manual-review --type=merge \
-  -p '{"spec":{"inputs":{"cidr":"10.83.0.0/16"}}}'
-```
+## O que o template do laboratório EKS acrescenta
 
-[Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) · [Workflow com governança OPA]({{< relref "/docs/tutorials/opa-governance" >}})
+A tentativa do SG aguardava no nó amarelo. Os relatórios de plano e governança já estavam disponíveis.
+
+![Grafo do SG com o gate em espera e os artefatos de revisão]({{< site-asset "images/tutorials/manual-sg-graph.png" >}})
+
+No laboratório, abra **plan-review** e **policy-review** nos artefatos do workflow antes de retomar **manual-approval**. Confira se os fingerprints correspondem e leia o diff completo em **Plan → Logs → main**. O exercício da release acima usa o log nativo do plan e um campo de aprovação.
+
+![Formulário de aprovação do Argo com decisão, ticket e comentário]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
+
+O perfil PROD do laboratório exigia ticket e comentário após a retomada. UAT aceitava ambos vazios. Na aprovação do SG, a EC2 confirmou a criação. Em outro teste, a rejeição de uma atualização preservou o alvo e a versão do state no S3. A conta compartilhada registrada pelo Argo identifica a credencial usada. A atribuição individual ainda precisa de validação.
+
+[Governança com OPA]({{< relref "/docs/tutorials/opa-governance" >}}) · [Limpeza e propriedade do state]({{< relref "/docs/operations/helm-lifecycle" >}})

@@ -3,62 +3,57 @@ title: Manual approval workflow
 weight: 20
 ---
 
-**Release-based alternative:** [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}) includes manual approval and OPA policy on the quickstart cluster without local image builds. The exercise below uses the development harness.
+Start in the isolated cluster from [Install with Helm]({{< relref "/docs/getting-started/helm" >}}). In [Consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}), complete only the installation section. It downloads the manifests, registers the governed-lab alias and requires a default dynamic StorageClass. Keep the same context and working directory.
 
-Review a saved plan before changing the target. This exercise uses the Kind lab's existing `iacstack` alias and selects an input that routes the plan to manual approval. The diagram shows that path.
-
-![Plan review, approval or rejection, and authorization before apply]({{< site-asset "diagrams/workflow-manual.en.svg" >}})
-
-## 1. Submit a plan for review
-
-Keep the cluster from [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}). Download [manual-review.yaml]({{< site-asset "examples/kind/manual-review.yaml" >}}) and apply it.
+## 1. Find the waiting attempt
 
 ```bash
-kubectl apply -f manual-review.yaml
-kubectl -n platform-system get iacstack manual-review -w
+kubectl apply -f consumer-manual.yaml
+kubectl -n platform-system get iacstack consumer-manual -w
 ```
 
-## 2. Inspect the plan and the running gate
-
-Once the workflow reaches its suspend node, retrieve the plan summary and node ID. In Argo, the plan node also holds the detailed plan review artifact.
+When the attempt is waiting for manual approval, stop the watch. Read the current workflow name from the stack. On the first creation the target should still be absent.
 
 ```bash
-WORKFLOW=$(kubectl -n platform-system get iacstack manual-review \
-  -o jsonpath='{.status.execution.workflow}')
-kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
-  jq '.status.outputs.parameters // [] | map(select(.name == "plan-summary"))'
-kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
-  jq '.status.nodes | to_entries[] | select(.value.type == "Suspend" and .value.phase == "Running") | .key'
+WORKFLOW=$(kubectl -n platform-system get iacstack consumer-manual -o jsonpath='{.status.execution.workflow}')
+kubectl -n argo-workflows get workflow "$WORKFLOW"
+kubectl -n iacstack-quickstart get cm consumer-manual --ignore-not-found
 ```
 
-Check that the target is still absent with `kubectl -n e2e-target get cm manual-review --ignore-not-found`.
+## 2. Review and decide
 
-[Open the UI and inspect the plan node]({{< relref "/docs/operations/argo-ui" >}})
+[Open the Argo UI]({{< relref "/docs/operations/argo-ui" >}}). Select that workflow, open **plan → Logs → main**, and confirm the resource address, action and proposed message. Open the running **approval** node, select **Approve** and resume. The release template defaults to Reject and suspends for up to 24 hours. The consumer guide also shows the equivalent CLI command.
 
-## 3. Decide and verify
+## 3. Verify approval, then reject an update
 
-Set the ID of the running node, then choose `Approve` or `Reject`. The CLI command below runs inside the Argo server in this disposable lab.
+After completion, expect Verified and a ConfigMap with the message Hello from manual. Record its UID and value.
 
 ```bash
-NODE_ID="paste-node-id-here"
-DECISION=Approve
-kubectl -n argo-workflows exec deployment/argo-workflows-server -- \
-  argo -n argo-workflows node set "$WORKFLOW" \
-  --node-field-selector "id=$NODE_ID,phase=Running" \
-  --output-parameter "approval=$DECISION" --phase Succeeded
+kubectl -n platform-system get iacstack consumer-manual -o json | jq '.status'
+kubectl -n iacstack-quickstart get cm consumer-manual --ignore-not-found \
+  -o custom-columns=UID:.metadata.uid,MESSAGE:.data.message
 ```
 
+Submit an update to reject.
 
 ```bash
-kubectl -n platform-system get iacstack manual-review -o json | jq '.status'
-kubectl -n e2e-target get configmap manual-review --ignore-not-found
+kubectl -n platform-system patch iacstack consumer-manual --type merge \
+  -p '{"spec":{"inputs":{"message":"Review this update"}}}'
+kubectl -n platform-system get iacstack consumer-manual -w
 ```
 
-On approval, the workflow requests and claims the controller grant before applying the reviewed plan. On rejection, the target stays unchanged and the stack reports the decision. To try the other choice, submit a new input and retrieve the new workflow and node ID.
+At the new gate, repeat step 1 to retrieve the new workflow name. Review this update and select **Reject**. Repeat the status and ConfigMap queries above. Expect `Blocked / ApprovalRejected`, a skipped apply, and the original UID and message.
 
-```bash
-kubectl -n platform-system patch iacstack manual-review --type=merge \
-  -p '{"spec":{"inputs":{"cidr":"10.83.0.0/16"}}}'
-```
+## What the enhanced EKS template adds
 
-[Execution contract]({{< relref "/docs/reference/execution-contract" >}}) · [OPA governance workflow]({{< relref "/docs/tutorials/opa-governance" >}})
+The SG attempt was waiting at the yellow approval node. The plan and governance reports were already available.
+
+![SG workflow graph with a waiting gate and review artifacts]({{< site-asset "images/tutorials/manual-sg-graph.png" >}})
+
+In the lab, open **plan-review** and **policy-review** in the workflow artifacts before resuming **manual-approval**. Match their plan fingerprints and read the complete diff in **Plan → Logs → main**. The release exercise above uses the native plan log and a single approval field.
+
+![Argo approval form with decision, change ticket and review comments]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
+
+The PROD lab profile required a ticket and comment after resume. UAT accepted both empty. In the approved SG run EC2 confirmed creation. In a separate rejected update the target and S3 state version were preserved. The shared reviewer account recorded in Argo identifies the credential used. Individual attribution remains unverified.
+
+[OPA governance]({{< relref "/docs/tutorials/opa-governance" >}}) · [Cleanup and state ownership]({{< relref "/docs/operations/helm-lifecycle" >}})

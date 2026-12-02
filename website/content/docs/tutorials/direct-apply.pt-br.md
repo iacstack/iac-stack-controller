@@ -27,4 +27,25 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
 ```
 
-O ConfigMap deve mostrar `IaCStack reconciled`. Para experimentar um gate, siga para o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}), ou para os [exemplos com a release]({{< relref "/docs/tutorials/consumer-examples" >}}), que reaproveitam este cluster sem builds locais.
+O valor esperado é `IaCStack reconciled`. Para solicitar outro plano com o mesmo ConfigMap desejado, altere um input auxiliar. O quickstart lê apenas `message` dos inputs. A nova intenção gera outro plan e o resultado esperado é `NoChanges`.
+
+```bash
+kubectl -n platform-system patch iacstack hello-stack --type merge \
+  -p '{"spec":{"inputs":{"review_run":"second-plan"}}}'
+kubectl -n platform-system get iacstack hello-stack -w
+```
+
+Após a nova tentativa terminar, confira o resultado e o alvo.
+
+```bash
+kubectl -n platform-system get iacstack hello-stack -o json | jq '.status'
+kubectl -n iacstack-quickstart get cm hello-stack -o jsonpath='{.data.message}'
+```
+
+## Exemplo no EKS
+
+O laboratório EKS usou outro template com uma política OPA simplificada configurada para apply automático. O plano propôs um Security Group, o gate manual foi pulado e a EC2 confirmou a criação após o resultado `Verified`. A imagem mostra o plano antes do apply.
+
+![Relatório do plano com um Security Group a criar]({{< site-asset "images/tutorials/direct-sg-plan.png" >}})
+
+[Apply com aprovação]({{< relref "/docs/tutorials/manual-approval" >}}) · [Limpeza e propriedade do state]({{< relref "/docs/operations/helm-lifecycle" >}})

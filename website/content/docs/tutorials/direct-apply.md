@@ -27,4 +27,25 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
 ```
 
-The ConfigMap should show `IaCStack reconciled`. To try a gate, continue with the [manual approval workflow]({{< relref "/docs/tutorials/manual-approval" >}}), or the [release-based consumer examples]({{< relref "/docs/tutorials/consumer-examples" >}}), which reuse this same cluster without local builds.
+Expect `IaCStack reconciled`. To request another plan with the same desired ConfigMap, change an unused input. The quickstart reads only `message` from inputs. This produces a new intent and the engine should return `NoChanges`.
+
+```bash
+kubectl -n platform-system patch iacstack hello-stack --type merge \
+  -p '{"spec":{"inputs":{"review_run":"second-plan"}}}'
+kubectl -n platform-system get iacstack hello-stack -w
+```
+
+After the new attempt finishes, check its result and the target.
+
+```bash
+kubectl -n platform-system get iacstack hello-stack -o json | jq '.status'
+kubectl -n iacstack-quickstart get cm hello-stack -o jsonpath='{.data.message}'
+```
+
+## EKS example
+
+The EKS lab used a separate template with a simplified OPA policy set to automatic apply. The plan proposed one security group, the manual gate was skipped and EC2 confirmed creation after the stack reported `Verified`. The image shows the plan before apply.
+
+![Plan review with one security group to create]({{< site-asset "images/tutorials/direct-sg-plan.png" >}})
+
+[Apply with approval]({{< relref "/docs/tutorials/manual-approval" >}}) · [Cleanup and state ownership]({{< relref "/docs/operations/helm-lifecycle" >}})

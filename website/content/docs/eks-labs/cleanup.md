@@ -3,7 +3,7 @@ title: Lab teardown
 weight: 40
 ---
 
-The stacks use deletionPolicy: Retain. To remove created resources, keep the cluster, runner, roles and state available while Terraform plans the destroy. Verify the ID, account and region of each target.
+The stacks use deletionPolicy: Retain. To remove created resources, keep the cluster, runner, roles and state available while Terraform plans the destroy. Verify the ID and AWS account of each target.
 
 Confirm the target first: the direct workflow can apply a destroy plan without pausing.
 

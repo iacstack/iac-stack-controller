@@ -67,8 +67,8 @@ Abra os dois relatórios HTML da mesma tentativa:
 2. Confira o bucket exato na AWS. Os quatro campos de `PublicAccessBlockConfiguration` devem ser `true`:
 
    ```bash
-   aws s3api get-public-access-block --region us-east-1 \
-     --bucket "iacstack-opa-s3-private-$ACCOUNT-use1"
+   bash lab-aws.sh s3api get-public-access-block \
+     --bucket "iacstack-opa-s3-private-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
    ```
 
 ## 5. Confira a negativa do plano público
@@ -84,8 +84,8 @@ kubectl -n platform-system get iacstack opa-s3-public -w
 
    ```bash
    kubectl -n platform-system get iacstack opa-s3-public -o json | jq '.status'
-   aws s3api head-bucket --region us-east-1 \
-     --bucket "iacstack-opa-s3-public-$ACCOUNT-use1"
+   bash lab-aws.sh s3api head-bucket \
+     --bucket "iacstack-opa-s3-public-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
    ```
 
 ## 6. Revise e confirme a criação da VPC
@@ -106,7 +106,7 @@ kubectl -n platform-system get iacstack opa-vpc -w
 3. Consulte a VPC na AWS. O esperado é uma linha com o ID `vpc-…`, o CIDR do plano e estado `available`. O manifesto agenda `DriftCheck` a cada dois minutos depois da criação.
 
    ```bash
-   aws ec2 describe-vpcs --region us-east-1 \
+   bash lab-aws.sh ec2 describe-vpcs \
      --filters Name=tag:Name,Values=iacstack-opa-vpc Name=tag:Project,Values=iacstack-lab \
      --query 'Vpcs[].[VpcId,CidrBlock,State]' --output table
    ```

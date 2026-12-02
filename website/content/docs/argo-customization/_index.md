@@ -1,6 +1,6 @@
 ---
 title: Customize Argo Workflows
-weight: 24
+weight: 31
 ---
 
 Start with a lab run and keep its workflow open in another tab. There are two places to configure. The **argo-workflows** chart values control the list view. The **WorkflowTemplate** defines run metadata, artifacts and approval parameters. The snippets below correspond to files in website/static/examples/eks-lab. [Prepare the EKS lab]({{< relref "/docs/eks-labs" >}}).

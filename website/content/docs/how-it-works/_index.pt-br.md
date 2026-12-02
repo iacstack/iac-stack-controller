@@ -1,10 +1,19 @@
 ---
 title: Como funciona
 description: Siga uma IaCStack da declaração à execução no Argo e à próxima reconciliação.
-weight: 30
+weight: 22
 ---
 
 Uma `IaCStack` é um recurso da API do Kubernetes que descreve a intenção de infraestrutura. O controller observa essa declaração, decide quando uma execução pode começar e acompanha seu resultado. O Argo Workflows executa a pipeline escolhida.
+
+
+{{< execution-flow >}}
+
+Um **WorkflowTemplate** é a receita reutilizável. Um **Workflow** é uma tentativa executada pelo Argo. A pipeline é a sequência de etapas da receita, com os scripts e ferramentas que você escolher. Você pode incluir testes de segurança, usar sua própria imagem ou não ter nenhuma pausa.
+
+**Quando tem aprovação manual:** o Plan salva o plano e o Argo pausa. O workflow avisa que está aguardando e o controller atualiza o status. Uma pessoa revisa e decide no Argo. Se rejeitar, não há Apply. Se aprovar e o alias exigir autorização técnica, a pipeline pede autorização ao controller, que verifica se a tentativa ainda é a atual. Antes de aplicar, o runner confere o plano salvo e confirma a autorização. São duas decisões diferentes: a pessoa aceita a mudança, o controller verifica a tentativa.
+
+[Veja onde mexer nos labs EKS]({{< relref "/docs/eks-labs" >}}) · [Crie ou adapte um workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Documentação de WorkflowTemplates do Argo](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/)
 
 ## 1. Declare a stack
 

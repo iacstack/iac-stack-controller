@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check published lab bundles without AWS, Docker, or a Kubernetes cluster."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -73,24 +74,117 @@ def check_reports():
                             input=json.dumps(payload), text=True, capture_output=True).returncode
         assert rc != 0, mode
 
+def check_eks_prepare():
+    with TemporaryDirectory() as temp:
+        work = Path(temp)
+        lab = work / "eks-lab"
+        shutil.copytree(ROOT / "eks-lab", lab, ignore=shutil.ignore_patterns("rendered"))
+        rendered = lab / "rendered"
+        bin_dir = work / "bin"
+        bin_dir.mkdir()
+        stub_kubectl = bin_dir / "kubectl"
+        stub_kubectl.write_text("""#!/bin/bash
+set -eu
+case "$*" in
+  'config current-context')
+    printf 'example-context\n' ;;
+  "config view --minify -o jsonpath={.clusters[0].name}")
+    printf '%s' "$SELECTED_ARN" ;;
+  "config view --minify -o jsonpath={.clusters[0].cluster.server}")
+    printf '%s' "$SELECTED_ENDPOINT" ;;
+  *) exit 99 ;;
+esac
+""")
+        stub_aws = bin_dir / "aws"
+        stub_aws.write_text("""#!/bin/bash
+set -eu
+[[ "$1" == --region && "$2" == "$EXPECTED_REGION" ]]
+shift 2
+case "$1 $2" in
+  'sts get-caller-identity')
+    printf '%s\n' "$AWS_SESSION_ACCOUNT" ;;
+  'eks describe-cluster')
+    [[ "$3" == --name && "$4" == example ]]
+    printf '%s\t%s\t%s\n' "$CLUSTER_ARN" "$CLUSTER_VPC" "$CLUSTER_ENDPOINT" ;;
+  'ec2 describe-security-groups')
+    printf 'runner AWS CLI forwarded expected location\n' ;;
+  *) exit 99 ;;
+esac
+""")
+        for stub in (stub_kubectl, stub_aws):
+            stub.chmod(0o755)
+        account, region, vpc = "123456789012", "eu-west-1", "vpc-0123456789abcdef0"
+        arn, endpoint = f"arn:aws:eks:{region}:{account}:cluster/example", "https://example.eks.amazonaws.com"
+        env = {
+            **os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "SELECTED_ARN": arn, "SELECTED_ENDPOINT": endpoint + "/",
+            "AWS_SESSION_ACCOUNT": account, "CLUSTER_ARN": arn,
+            "CLUSTER_VPC": vpc, "CLUSTER_ENDPOINT": endpoint, "EXPECTED_REGION": region,
+        }
+        prepare = ["bash", lab / "prepare.sh", "example", "iacstack-docs-test"]
+        for changes in (
+            {"SELECTED_ARN": arn.replace("/example", "/other")},
+            {"AWS_SESSION_ACCOUNT": "987654321098"},
+            {"CLUSTER_ARN": arn.replace("/example", "/other")},
+            {"SELECTED_ENDPOINT": "https://other.eks.amazonaws.com"},
+        ):
+            result = subprocess.run(prepare, env={**env, **changes}, text=True, capture_output=True)
+            assert result.returncode == 2 and not rendered.exists(), (changes, result.stderr)
+        assert "Context: example-context" in command(*prepare, env=env)
+        for field, value in (("aws-account", account), ("vpc-id", vpc), ("aws-region", region)):
+            assert (rendered / field).read_text().strip() == value
+        assert "runner AWS CLI forwarded expected location" in command(
+            "bash", lab / "lab-aws.sh", "ec2", "describe-security-groups", env=env
+        )
+
 def main():
     check_workflows(bundle("quickstart"))
     kind = check_workflows(bundle("consumer") + [yaml.safe_load((ROOT / "kind-lab/manual-workflow.yaml").read_text())])
     with TemporaryDirectory() as temp:
-        rendered = Path(temp) / "rendered"
-        shutil.copytree(ROOT / "eks-lab", rendered)
-        settings = {"LAB_ACCOUNT_ID": "123456789012", "LAB_STATE_BUCKET": "iacstack-docs-test",
-                    "LAB_VPC_ID": "vpc-0123456789abcdef0"}
-        for path in (*rendered.rglob("*.yaml"), *rendered.glob("*-permissions.json")):
-            text = path.read_text()
-            for key, value in settings.items():
-                text = text.replace(key, value)
-            path.write_text(text)
-        eks = check_workflows(bundle(rendered))
-        env = next(t for t in eks["iacstack-direct-aws-sg-steps"]["templates"]
-                   if t["name"] == "plan")["container"]["env"]
-        assert {"name": "LAB_EXPECTED_ACCOUNT", "value": settings["LAB_ACCOUNT_ID"]} in env
-        assert {"name": "LAB_BUCKET", "value": settings["LAB_STATE_BUCKET"]} in env
+        lab = Path(temp) / "eks-lab"
+        shutil.copytree(ROOT / "eks-lab", lab, ignore=shutil.ignore_patterns("rendered"))
+        rendered = lab / "rendered"
+        renderer = lab / "render.sh"
+        account, vpc, bucket = "123456789012", "vpc-0123456789abcdef0", "iacstack-docs-test"
+        for region in ("cn-north-1", "us-gov-west-1", "invalid/region"):
+            result = subprocess.run(["bash", renderer, region, account, vpc, bucket],
+                                    text=True, capture_output=True)
+            assert result.returncode == 2 and not rendered.exists(), (region, result.stderr)
+        for region, suffix in (("us-east-1", "use1"), ("eu-west-1", "eu-west-1")):
+            command("bash", renderer, region, account, vpc, bucket)
+            assert (rendered / "s3-suffix").read_text().strip() == suffix
+            docs = bundle(rendered)
+            eks = check_workflows(docs)
+            artifact_config = next(d for d in docs if d["metadata"]["name"] == "iacstack-lab-artifacts")
+            s3 = yaml.safe_load(artifact_config["data"]["s3"])["s3"]
+            assert s3["endpoint"] == f"s3.{region}.amazonaws.com"
+            assert s3["region"] == region and s3["bucket"] == bucket
+            for template_name, steps_to_check in (
+                ("iacstack-direct-aws-sg-steps", {"validate", "plan", "apply"}),
+                ("iacstack-manual-aws-sg-steps", {"validate", "plan", "apply"}),
+                ("iacstack-governed-opa-aws-steps", {"plan", "apply", "observe"}),
+            ):
+                recipes = {t["name"]: t for t in eks[template_name]["templates"]}
+                for step in steps_to_check:
+                    env = {e["name"]: e["value"] for e in recipes[step]["container"]["env"]}
+                    assert env["LAB_AWS_REGION"] == region
+                    if step != "observe":
+                        assert env["LAB_EXPECTED_ACCOUNT"] == account
+                        assert env["LAB_BUCKET"] == bucket
+                        if template_name == "iacstack-governed-opa-aws-steps":
+                            assert env["LAB_S3_SUFFIX"] == suffix
+                        else:
+                            assert env["LAB_EXPECTED_VPC"] == vpc
+            opa_permissions = (rendered / "opa-permissions.json").read_text()
+            sg_permissions = (rendered / "sg-permissions.json").read_text()
+            assert f"arn:aws:ec2:{region}:{account}:vpc/{vpc}" in sg_permissions
+            assert f"arn:aws:ec2:{region}:{account}:vpc/*" in opa_permissions
+            for visibility in ("public", "private"):
+                assert f"arn:aws:s3:::iacstack-opa-s3-{visibility}-{account}-{suffix}" in opa_permissions
+            for path in (*rendered.rglob("*.yaml"), *rendered.glob("*-permissions.json")):
+                assert all(marker not in path.read_text() for marker in (
+                    "LAB_ACCOUNT_ID", "LAB_STATE_BUCKET", "LAB_VPC_ID", "LAB_REGION", "LAB_BUCKET_SUFFIX"
+                )), path
     def steps(workflow):
         return [s["name"] for group in workflow["templates"][0]["steps"] for s in group]
     assert "policy" not in steps(kind["iacstack-kind-manual"])
@@ -115,6 +209,7 @@ def main():
     assert "policy" not in steps(eks["iacstack-manual-aws-sg"])
     assert "policy" in steps(eks["iacstack-governed-opa-aws"])
     check_reports()
+    check_eks_prepare()
     print("Lab ConfigMaps, templates, scripts and optional HTML reports verified.")
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 ---
 title: Arquitetura
 description: Entenda intenção, orquestração, execução e propriedade do state.
-weight: 35
+weight: 23
 ---
 
 A `IaCStack` é uma declaração persistente na API do Kubernetes. O IaC Stack Controller reconcilia esse recurso e delega cada execução a um WorkflowTemplate registrado no Argo. O mesmo cluster pode ter vários aliases com pipelines e permissões diferentes.

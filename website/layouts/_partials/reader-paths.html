@@ -1,0 +1,16 @@
+{{- /* Keep the same entry points on the home and documentation landing pages. */ -}}
+{{- $routes := slice
+  (dict "key" "try" "path" "/docs/labs")
+  (dict "key" "learn" "path" "/docs/concepts")
+  (dict "key" "integrate" "path" "/docs/tutorials/bring-your-own")
+  (dict "key" "operate" "path" "/docs/operations")
+-}}
+<div class="iac-card-grid iac-reader-paths">
+  {{ range $routes }}
+    {{ $page := site.GetPage .path }}
+    <a class="iac-doc-card" href="{{ $page.RelPermalink }}">
+      <span class="iac-doc-card__heading">{{ T (printf "iac_path_%s" .key) }} <span aria-hidden="true">→</span></span>
+      <span>{{ T (printf "iac_path_%s_desc" .key) }}</span>
+    </a>
+  {{ end }}
+</div>

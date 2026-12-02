@@ -88,8 +88,8 @@ Argo continues to **Terraform-Apply** without pausing. When there are no changes
 2. In the AWS session you used for setup, list security groups with the expected name in the lab VPC. The first column shows the new ID (starting with `sg-`):
 
    ```bash
-   aws ec2 describe-security-groups --region us-east-1 \
-     --filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=iacstack-lab-sg" \
+   bash lab-aws.sh ec2 describe-security-groups \
+     --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-sg" \
      --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
    ```
 
@@ -97,7 +97,7 @@ Argo continues to **Terraform-Apply** without pausing. When there are no changes
 
    ```bash
    read -r -p 'Security group ID returned by AWS: ' SG_ID
-   aws ec2 describe-security-groups --region us-east-1 --group-ids "$SG_ID" \
+   bash lab-aws.sh ec2 describe-security-groups --group-ids "$SG_ID" \
      --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
    ```
 

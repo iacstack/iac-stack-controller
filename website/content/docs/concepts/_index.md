@@ -4,6 +4,8 @@ description: Learn why to adopt the controller, how to reuse pipelines, and wher
 weight: 20
 ---
 
+[What is the product?]({{< relref "/docs/what-is-iacstack" >}}) · [Follow a run]({{< relref "/docs/how-it-works" >}}) · [See the responsibilities]({{< relref "/docs/architecture" >}})
+
 ## Why use IaC Stack Controller?
 
 Imagine a Terraform pipeline that applies a change successfully. The following week, someone changes the resource in the cloud console. Who notices the difference? Which version should take precedence? Can the correction run automatically, or should it go through the original approval process?
@@ -41,6 +43,8 @@ For example, a team can review a change from `instance_count: "2"` to `"3"` thro
 A GitOps agent looks for differences between Git and the Kubernetes object. A stack drift check compares the managed resource with the IaC configuration. The manifest can be in sync while a resource in AWS is still awaiting correction. For a quick trial, apply the manifest directly with `kubectl`.
 
 [OpenGitOps principles](https://opengitops.dev/) · [Architecture]({{< relref "/docs/architecture" >}})
+
+Want to try delivery from Git? [Sync a lab stack with Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}).
 
 ## Choosing an approach
 

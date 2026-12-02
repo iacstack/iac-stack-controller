@@ -1,7 +1,8 @@
 ---
 title: Primeiros passos
+linkTitle: Comece aqui
 description: Escolha o laboratório local no Kind ou a trilha de Terraform no EKS.
-weight: 10
+weight: 5
 ---
 
 ## Escolha por onde começar
@@ -14,3 +15,5 @@ weight: 10
 Se é a primeira vez que você usa o controller, comece com **Kind**. As trilhas são independentes: você não precisa concluir Kind para seguir no EKS.
 
 Já tem um Kubernetes e só quer instalar o controller? Use a [instalação com Helm]({{< relref "/docs/getting-started/helm" >}}). Kind e AWS são ambientes de exemplo, não dependências do produto.
+
+[Compare todos os laboratórios por cenário]({{< relref "/docs/labs" >}}) ou [entenda o papel do controller]({{< relref "/docs/concepts" >}}) antes de instalar.

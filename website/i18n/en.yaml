@@ -1,26 +1,53 @@
-iac_home_headline: Kubernetes API-first Infrastructure as Code orchestration.
-iac_home_summary: IaC Stack Controller is a Kubernetes Operator written in Go that introduces the IaCStack custom resource. Bring existing Terraform and OpenTofu pipelines into a declarative, extensible reconciliation lifecycle through the Kubernetes API. Your Argo workflows decide how changes are planned, reviewed, and applied.
+iac_home_headline: Bring Terraform to GitOps. Keep your pipeline.
+iac_home_summary: Declare an IaCStack in Kubernetes. The controller coordinates runs, retries, and drift checks. Your Argo workflow owns the plan, approvals, and apply with Terraform or OpenTofu.
 iac_start: Get started
 iac_tutorials: Explore workflows
-iac_explore: Explore the documentation
+iac_explore: What do you want to do?
 iac_reference: API and execution reference
-iac_flow_declare: Declare intent
-iac_flow_declare_desc: IaCStack
-iac_flow_reconcile: Reconcile the lifecycle
-iac_flow_reconcile_desc: IaC Stack Controller
+iac_flow_declare: Declare the stack
+iac_flow_declare_desc: IaCStack holds the module, inputs, and workflow alias.
+iac_flow_reconcile: Coordinate changes
+iac_flow_reconcile_desc: IaC Stack Controller starts and tracks attempts.
 iac_flow_execute: Run your pipeline
-iac_flow_execute_desc: Argo Workflows
+iac_flow_execute_desc: Argo Workflows runs your steps and reports the result.
 iac_search_empty: No matching pages.
 iac_search_error: Search is temporarily unavailable.
 iac_language: Language
 iac_product_name: IaC Stack Controller
 iac_what: What is IaC Stack Controller?
 iac_pillars: Three principles
-iac_pillar_adopt: Seamless Adoption
+iac_pillar_adopt: Keep what already works
 iac_pillar_adopt_desc: Adopt existing infrastructure, IaC modules, state and automation without rebuilding. Validate ownership and locking first.
-iac_pillar_workflow: Workflow Freedom
+iac_pillar_workflow: Define your own workflow
 iac_pillar_workflow_desc: Your workflows, your rules. Choose your images, stages, approvals and governance.
-iac_pillar_lifecycle: Declarative Lifecycle
+iac_pillar_lifecycle: Reconcile over time
 iac_pillar_lifecycle_desc: Use the Kubernetes API for reconciliation, dependencies, drift and execution status.
 iac_start_kind: Try it locally with Kind
 iac_start_eks: Explore the EKS labs
+iac_flow_sync: Deliver from Git
+iac_flow_sync_desc: Argo CD or Flux syncs your manifest to Kubernetes.
+iac_flow_label: From Git to Terraform execution
+iac_choose_lab: Explore the labs
+iac_home_scope: No AWS required for the Kind quickstart. The project is early alpha.
+iac_path_try: Run a lab
+iac_path_try_desc: Start locally in Kind without AWS, or run Terraform in an existing EKS sandbox.
+iac_path_learn: Understand the product
+iac_path_learn_desc: See what the controller adds to Terraform and where GitOps fits.
+iac_path_integrate: Bring your pipeline
+iac_path_integrate_desc: Reuse scripts, modules, and state; wire your workflow to the execution contract.
+iac_path_operate: Operate and troubleshoot
+iac_path_operate_desc: Follow a stack, diagnose failures, and plan upgrades.
+iac_execution_title: From the stack request to the result
+iac_execution_intent: Declares what to run, the inputs, and the workflow alias.
+iac_execution_yaml_label: Example IaCStack spec fragment
+iac_execution_controller: Watches the stack, looks up its alias, and creates a Workflow from the registered template.
+iac_execution_workflow: Runs the recipe. Your WorkflowTemplate defines the stages, commands, pauses, and outputs.
+iac_execution_runner_heading: Runner pod
+iac_execution_runner: Uses the image and ServiceAccount chosen for the workflow to run the tools and report outputs.
+iac_execution_return_title: The result returns to IaCStack.status
+iac_execution_return: Argo exposes the runner’s outputs. The controller watches the Workflow and updates the stack’s status.
+iac_home_how: See how it works
+iac_execution_gate_title: Example with manual approval and technical authorization
+iac_execution_gate_review: Review and approve in Argo
+iac_execution_gate_authorization: Controller authorizes the current attempt
+iac_execution_gate_reject: Reject ends the run without Apply.

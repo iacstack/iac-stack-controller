@@ -56,8 +56,8 @@ A imagem abaixo mostra o Plan Review completo, renderizado a partir do HTML orig
 Aguarde a pausa em **Manual-Approval**. Antes de decidir, consulte a AWS no terminal usado no setup. O retorno esperado é `[]`. Se o grupo já existir, pare e confira a conta, a VPC e as execuções anteriores do lab.
 
 ```bash
-aws ec2 describe-security-groups --region us-east-1 \
-  --filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=iacstack-lab-manual-sg" \
+bash lab-aws.sh ec2 describe-security-groups \
+  --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-manual-sg" \
   --query 'SecurityGroups[].[GroupId,GroupName]' --output json
 ```
 
@@ -65,8 +65,8 @@ Abra **Manual-Approval → Resume**, escolha **Reject** e confirme. Aguarde o t�
 
 ```bash
 kubectl -n platform-system get iacstack "$STACK" -o json | jq '.status'
-aws ec2 describe-security-groups --region us-east-1 \
-  --filters "Name=vpc-id,Values=$VPC" "Name=group-name,Values=iacstack-lab-manual-sg" \
+bash lab-aws.sh ec2 describe-security-groups \
+  --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-manual-sg" \
   --query 'SecurityGroups[].[GroupId,GroupName]' --output json
 ```
 
@@ -105,7 +105,7 @@ Copie o `GroupId` retornado pela AWS. Se quiser confirmar exatamente esse recurs
 
 ```bash
 read -r -p "ID do Security Group: " SG_ID
-aws ec2 describe-security-groups --region us-east-1 --group-ids "$SG_ID" \
+bash lab-aws.sh ec2 describe-security-groups --group-ids "$SG_ID" \
   --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
 ```
 

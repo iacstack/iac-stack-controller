@@ -15,12 +15,12 @@
     {
       "Effect": "Allow",
       "Action": "ec2:CreateSecurityGroup",
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/LAB_VPC_ID"
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:vpc/LAB_VPC_ID"
     },
     {
       "Effect": "Allow",
       "Action": "ec2:CreateSecurityGroup",
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:security-group/*",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:security-group/*",
       "Condition": {
         "StringEquals": {
           "aws:RequestTag/Project": "iacstack-lab",
@@ -31,7 +31,7 @@
     {
       "Effect": "Allow",
       "Action": "ec2:CreateTags",
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:security-group/*",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:security-group/*",
       "Condition": {
         "StringEquals": {
           "aws:RequestTag/Project": "iacstack-lab",
@@ -46,7 +46,7 @@
         "ec2:DeleteSecurityGroup",
         "ec2:RevokeSecurityGroupEgress"
       ],
-      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:security-group/*",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:security-group/*",
       "Condition": {
         "StringEquals": {
           "ec2:ResourceTag/Project": "iacstack-lab",

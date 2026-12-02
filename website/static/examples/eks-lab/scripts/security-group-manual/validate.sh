@@ -21,7 +21,7 @@ if [[ "$vpc_id" != "${LAB_EXPECTED_VPC}" ]]; then
   printf '%s\n' 'spec.inputs.vpc_id must match the sandbox VPC configured for this workflow.' >&2
   exit 1
 fi
-export TF_VAR_account_id=${LAB_EXPECTED_ACCOUNT} TF_VAR_region=us-east-1 TF_VAR_vpc_id="$vpc_id"
+export TF_VAR_account_id=${LAB_EXPECTED_ACCOUNT} TF_VAR_region="$LAB_AWS_REGION" TF_VAR_vpc_id="$vpc_id"
 if [[ -n "$pinned" ]]; then
   [[ "$pinned" =~ ^[0-9a-f]{40}$ ]]
   ref="$pinned"

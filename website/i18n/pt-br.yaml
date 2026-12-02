@@ -1,26 +1,53 @@
-iac_home_headline: Orquestração de Infrastructure as Code com Kubernetes API-first.
-iac_home_summary: O IaC Stack Controller é um Kubernetes Operator desenvolvido em Go que introduz o recurso customizado IaCStack. Traga suas pipelines Terraform e OpenTofu para um ciclo de reconciliação declarativo e extensível pela API Kubernetes. Seus workflows no Argo decidem como planejar, revisar e aplicar mudanças.
+iac_home_headline: Traga Terraform para GitOps sem reescrever sua pipeline.
+iac_home_summary: Declare uma IaCStack no Kubernetes. O controller coordena execuções, novas tentativas e checagens de drift. Seu workflow no Argo define o plano, as aprovações e o apply com Terraform ou OpenTofu.
 iac_start: Primeiros passos
 iac_tutorials: Explorar workflows
-iac_explore: Explore a documentação
+iac_explore: O que você quer fazer?
 iac_reference: Referência da API e de execução
-iac_flow_declare: Declare a intenção
-iac_flow_declare_desc: IaCStack
-iac_flow_reconcile: Reconcilie o ciclo de vida
-iac_flow_reconcile_desc: IaC Stack Controller
+iac_flow_declare: Declare a stack
+iac_flow_declare_desc: A IaCStack guarda o módulo, os inputs e o alias do workflow.
+iac_flow_reconcile: Coordene as mudanças
+iac_flow_reconcile_desc: O IaC Stack Controller inicia e acompanha as tentativas.
 iac_flow_execute: Execute sua pipeline
-iac_flow_execute_desc: Argo Workflows
+iac_flow_execute_desc: O Argo Workflows roda suas etapas e informa o resultado.
 iac_search_empty: Nenhuma página encontrada.
 iac_search_error: A busca está temporariamente indisponível.
 iac_language: Idioma
 iac_product_name: IaC Stack Controller
 iac_what: O que é o IaC Stack Controller?
 iac_pillars: Três princípios
-iac_pillar_adopt: Seamless Adoption
+iac_pillar_adopt: Preserve o que já funciona
 iac_pillar_adopt_desc: Adote infraestrutura, módulos IaC, state e automação existentes sem reconstruir. Valide propriedade e locking primeiro.
-iac_pillar_workflow: Workflow Freedom
+iac_pillar_workflow: Defina seu próprio workflow
 iac_pillar_workflow_desc: Seus workflows, suas regras. Escolha imagens, etapas, aprovações e governança.
-iac_pillar_lifecycle: Declarative Lifecycle
+iac_pillar_lifecycle: Reconcilie ao longo do tempo
 iac_pillar_lifecycle_desc: Use a API Kubernetes para reconciliação, dependências, drift e status de execução.
 iac_start_kind: Teste localmente com Kind
 iac_start_eks: Explore os labs no EKS
+iac_flow_sync: Entregue a partir do Git
+iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.
+iac_flow_label: Do Git à execução do Terraform
+iac_choose_lab: Explore os laboratórios
+iac_home_scope: O quickstart no Kind não precisa de AWS. O projeto está em alpha.
+iac_path_try: Rodar um laboratório
+iac_path_try_desc: Comece no Kind sem AWS ou teste Terraform em um EKS de sandbox que você já tem.
+iac_path_learn: Entender o produto
+iac_path_learn_desc: Veja o que o controller acrescenta ao Terraform e onde o GitOps entra.
+iac_path_integrate: Trazer sua pipeline
+iac_path_integrate_desc: Reaproveite scripts, módulos e state e conecte seu workflow pelo contrato de execução.
+iac_path_operate: Operar e diagnosticar
+iac_path_operate_desc: Acompanhe stacks, investigue falhas e planeje atualizações.
+iac_execution_title: Do pedido da stack ao resultado
+iac_execution_intent: Declara o que rodar, com quais inputs e qual alias de workflow usar.
+iac_execution_yaml_label: Trecho de exemplo da spec de uma IaCStack
+iac_execution_controller: Observa a stack, resolve o alias e cria um Workflow a partir do template cadastrado.
+iac_execution_workflow: Executa a receita. Seu WorkflowTemplate define etapas, comandos, pausas e saídas.
+iac_execution_runner_heading: Pod do runner
+iac_execution_runner: Usa a imagem e a ServiceAccount escolhidas para executar as ferramentas e publicar as saídas.
+iac_execution_return_title: O resultado volta para IaCStack.status
+iac_execution_return: O Argo expõe as saídas do runner. O controller observa o Workflow e atualiza o status da stack.
+iac_home_how: Veja como funciona
+iac_execution_gate_title: Exemplo com aprovação manual e autorização técnica
+iac_execution_gate_review: Revisa e aprova no Argo
+iac_execution_gate_authorization: Controller autoriza a tentativa atual
+iac_execution_gate_reject: Se a pessoa rejeitar, a execução termina sem Apply.

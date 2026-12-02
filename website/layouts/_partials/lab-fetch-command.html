@@ -1,0 +1,7 @@
+{{- $dir := . -}}
+{{- if not (in (slice "quickstart" "consumer" "kind-lab" "eks-lab") $dir) -}}
+  {{- errorf "unknown lab download directory %q" $dir -}}
+{{- end -}}
+{{- $body := printf "#!/usr/bin/env bash\nset -euo pipefail\nmkdir -p %q\n%s" $dir (partial "lab-downloads.html" $dir) -}}
+{{- $uri := (resources.FromString (printf "examples/download-%s.sh" $dir) $body).Permalink -}}
+{{- printf "curl -fsSL %q -o download-%s.sh && bash download-%s.sh || exit 1" $uri $dir $dir -}}

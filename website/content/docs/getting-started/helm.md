@@ -27,27 +27,13 @@ kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io
 If Argo is missing, install it in the selected sandbox cluster (do not run the Kind creation or context-selection commands):
 
 ```bash
-helm upgrade --install argo-workflows argo-workflows \
-  --repo https://argoproj.github.io/argo-helm --version 2.0.18 \
-  --namespace argo-workflows --create-namespace --wait --timeout 5m
-kubectl wait --for=condition=Established \
-  crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
+{{< quickstart-command "argo" >}}
 ```
 
 ## 2. Install the chart with the direct workflow values
 
 ```bash
-CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.1.0-alpha.2
-APP_VERSION=v0.1.0-alpha.2
-
-{{< lab-assets "quickstart" >}}
-cd quickstart
-
-helm upgrade --install iacstack-controller "$CHART" --version "$CHART_VERSION" \
-  --namespace platform-system --create-namespace --values controller-config.yaml \
-  --wait --timeout 4m
-kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
+{{< quickstart-command "controller" >}}
 ```
 
 For your own workflow, declare each alias in `workflows`, with its Argo namespace, template, ServiceAccount and [contract outputs]({{< relref "/docs/reference/execution-contract" >}}). Create the target namespaces first. The chart grants the controller access to the stack namespace and each configured workflow namespace. In a multi-workflow installation, `defaultWorkflow` selects the alias for stacks that omit `spec.workflowRef.name`.
@@ -55,23 +41,26 @@ For your own workflow, declare each alias in `workflows`, with its Argo namespac
 ## 3. Run the direct workflow
 
 ```bash
-kubectl kustomize . > workflow-bundle.yaml &&
-  sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" \
-    workflow-bundle.yaml > workflow-release.yaml || exit 1
-# For Terraform instead, before applying:
-# sed -i.bak "s|iacstack-runner-opentofu:$APP_VERSION|iacstack-runner-terraform:$APP_VERSION|;s|value: tofu|value: terraform|" workflow-release.yaml
-kubectl apply -f workflow-release.yaml
-kubectl apply -f stack.yaml
-kubectl -n platform-system get iacstack hello-stack -w
+{{< quickstart-command "prepare" >}}
 ```
 
-After the stack is ready, stop the watch and check the target.
+OpenTofu is the default. If you prefer Terraform, run this command before applying:
 
 ```bash
-kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}'
+{{< quickstart-command "terraform" >}}
 ```
 
-The output should be `Hello from IaCStack`. For Terraform, set the workflow image to `ghcr.io/iacstack/iacstack-runner-terraform:$APP_VERSION` and `IAC_ENGINE` to `terraform` in the workflow file before applying it.
+```bash
+{{< quickstart-command "run" >}}
+```
+
+Once the stack is ready, check the Workflow and the target.
+
+```bash
+{{< quickstart-command "first" >}}
+```
+
+The output should be `Hello from IaCStack`.
 
 The example automatically applies changes in its lab namespace. If you created a Kind cluster, return to [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}) for cleanup. In an existing cluster, follow the [upgrade and uninstall guide]({{< relref "/docs/operations/helm-lifecycle" >}}) and remove only resources you own.
 

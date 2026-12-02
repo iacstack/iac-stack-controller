@@ -1,6 +1,6 @@
 ---
 title: Personalizar o Argo Workflows
-weight: 24
+weight: 31
 ---
 
 Comece com uma execução do laboratório e mantenha seu workflow aberto em outra aba. Há dois lugares para configurar: os values do chart **argo-workflows** controlam a listagem; o **WorkflowTemplate** define os metadados de cada execução, os artefatos e os parâmetros da aprovação. Os exemplos abaixo correspondem aos arquivos em website/static/examples/eks-lab. [Preparar o laboratório EKS]({{< relref "/docs/eks-labs" >}}).

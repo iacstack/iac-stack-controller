@@ -27,9 +27,6 @@ spec:
   - name: sg-root
     configMap:
       name: iacstack-lab-sg-root
-  - name: report-scripts
-    configMap:
-      name: iacstack-lab-reports
   arguments:
     parameters:
     - name: intent

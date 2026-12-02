@@ -73,21 +73,12 @@ spec:
         value: '{{workflow.name}}'
       - name: IAC_ENGINE
         value: terraform
-      - name: ENVIRONMENT
-        value: SANDBOX
-      - name: ENGINE_LABEL
-        value: Terraform
-      - name: WORKFLOW_UID
-        value: '{{workflow.uid}}'
       volumeMounts:
       - name: lab-scripts
         mountPath: /lab/scripts
         readOnly: true
       - name: workspace
         mountPath: /workspace
-      - name: report-scripts
-        mountPath: /review
-        readOnly: true
       args: ["/lab/scripts/plan.sh"]
     outputs:
       artifacts:
@@ -95,12 +86,6 @@ spec:
         path: /workspace
         s3:
           key: artifacts/aws-sg/{{workflow.uid}}/workspace.tgz
-      - name: plan-review
-        path: /tmp/plan-review.html
-        archive:
-          none: {}
-        s3:
-          key: artifacts/aws-sg/{{workflow.uid}}/plan-review.html
       parameters:
       - name: resolved-source
         globalName: resolved-source

@@ -40,18 +40,6 @@ case "$status" in
   2) printf '\n\033[1;33m=== Plan concluído: alterações propostas ===\033[0m\n' ;;
   *) printf '\n\033[1;31m=== Plan falhou (exit %s) ===\033[0m\n' "$status" >&2; exit "$status" ;;
 esac
-MODE=plan
-STACK=$stack
-OPERATION=$operation
-REVISION=$revision
-VERSION=$("$IAC_ENGINE" version -json | jq -er .terraform_version)
-FINGERPRINT=$(sha256sum /workspace/change.plan | cut -d ' ' -f1)
-printf '%s\n' "$stack" > /tmp/stack
-printf '%s\n' "$FINGERPRINT" > /tmp/fingerprint
-"$IAC_ENGINE" show -json /workspace/change.plan | bash /review/render-report.sh --arg mode "$MODE" --arg stack "$STACK" --arg environment "$ENVIRONMENT" --arg engine "$ENGINE_LABEL" \
-  --arg version "$VERSION" --arg operation "$OPERATION" --arg execution "$WORKFLOW_UID" --arg revision "$REVISION" \
-  --arg workflow "$WORKFLOW" --arg generated "$(date -u +%FT%TZ)" --arg fingerprint "$FINGERPRINT" \
-  --arg policy_revision "${POLICY_REVISION:-}" > /tmp/plan-review.html
 token > /tmp/plan-token
 rm -rf .terraform
 : > /tmp/authorization-request

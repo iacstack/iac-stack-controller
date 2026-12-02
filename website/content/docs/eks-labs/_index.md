@@ -11,6 +11,8 @@ You will create a security group with Terraform and follow the run in Argo. An *
 
 Each scenario needs only the setup on this page. Run them in order to compare the flows, or jump to the one you want to try. The runner and controller versions stay the same; each stack picks a different recipe.
 
+**What each lab adds:** Direct runs Validate → Plan → Apply and shows the plan in the log. Manual adds an HTML Plan Review and pauses for a decision. The third keeps Plan Review, adds OPA, and shows the decision in a second HTML report.
+
 > If you previously ran the lab with the `governed-aws-sg` alias, clean up those stacks with the previous manifests before replacing the aliases. These steps assume a fresh lab.
 
 ## 1. Prepare the AWS sandbox
@@ -27,7 +29,7 @@ The controller, CRD, and execution contract are the same as on Kubernetes. Only 
 | --- | --- | --- |
 | `iacstack-aws-sg` | `rendered/sg-permissions.json` | Runner for both security group labs. Accesses the EC2 resources and SG state and artifact prefixes. |
 | `iacstack-opa-aws` | `rendered/opa-permissions.json` | Runner for the OPA lab. Accesses the S3/VPC resources and its state and artifact prefixes. |
-| ServiceAccount of the `argo-workflows-server` deployment | `rendered/reader-permissions.json` | Reads the HTML reports. It does not need access to state or the runner workspace. |
+| ServiceAccount of the `argo-workflows-server` deployment | `rendered/reader-permissions.json` | Reads the HTML reports, only needed for the manual and OPA labs. It does not need access to state or the runner workspace. |
 
 Human reviewers use Argo review RBAC, not a runner's AWS identity. The manifests grant each runner Kubernetes permissions to publish results and claim execution for its named stacks. The controller does not need any of these IAM roles. The policies are scoped examples; validate them in your sandbox before applying changes.
 
@@ -88,7 +90,7 @@ kubectl -n argo-workflows get deployment argo-workflows-server \
 
 Both runners use the `iacstack-quickstart-results` Role to publish task results in Argo.
 
-Complete the three Pod Identity associations from step 1 now. Verify the listed namespace and ServiceAccounts before continuing:
+Set up the Pod Identity associations for the scenario you want to run. The direct lab needs only `iacstack-aws-sg`. The manual lab also needs the report reader, and the OPA lab needs `iacstack-opa-aws` and the report reader. Verify the namespace and ServiceAccounts before continuing:
 
 ```bash
 aws eks list-pod-identity-associations --cluster-name "$CLUSTER" --region "$AWS_REGION" \
@@ -157,16 +159,16 @@ Start with one scenario. You don't need to read the implementation of every step
 | [reports/plan-review.html]({{< site-asset "examples/eks-lab/reports/plan-review.html" >}}) | What the Plan Review looks like. The shell renderer fills it with selected, redacted fields. |
 | [policies/policy.rego]({{< site-asset "examples/eks-lab/policies/policy.rego" >}}) | What OPA decides. Only the third recipe runs it and publishes [opa-decision.html]({{< site-asset "examples/eks-lab/reports/opa-decision.html" >}}). |
 
-**Follow the Plan node:**
+**Follow the direct Plan node:**
 
 ```text
 kubectl apply -k rendered
-  → kustomization.yaml packages scripts, HTML, Terraform and Rego into ConfigMaps
+  → kustomization.yaml packages scripts and Terraform files into ConfigMaps (HTML and Rego are separate)
   → the Argo pod mounts the files it needs, read-only
   → the Plan node runs bash /lab/scripts/plan.sh
-  → render-report.sh fills plan-review.html; Argo publishes the artifact
+  → Terraform writes the plan to its log and saves it for Apply
 ```
 
 Kustomize generates a new ConfigMap name when a file changes and updates the WorkflowTemplate references. Let active lab attempts finish before changing recipes. After editing the copy under `rendered/`, reapply it and run a new attempt to see the difference. To find the run in Argo, read `status.execution.workflow` on the IaCStack.
 
-**What you can leave out of your own workflow:** The controller needs the [execution contract]({{< relref "/docs/reference/execution-contract" >}}) configured for your alias. It does not need HTML reports, Rego or an Argo approval form. Use the native Plan log if you don't need a report; these labs render a custom HTML artifact to make reviews easier to scan. Use OPA only when you want rules to choose between applying, pausing and blocking. If an alias is configured to require controller authorization, keep its authorization request and claim even in a pipeline without human review.
+**What you can leave out of your own workflow:** The controller needs the [execution contract]({{< relref "/docs/reference/execution-contract" >}}) configured for your alias. It does not need HTML reports, Rego or an Argo approval form. Use the native Plan log if you don't need a report; the manual and OPA labs add custom HTML to make reviews easier to scan. Use OPA only when you want rules to choose between applying, pausing and blocking. If an alias is configured to require controller authorization, keep its authorization request and claim even in a pipeline without human review.

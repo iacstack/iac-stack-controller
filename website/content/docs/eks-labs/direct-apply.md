@@ -22,7 +22,7 @@ cat rendered/direct-stack.yaml
 
 **Request:** [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) · **Alias registration:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Full pipeline:** [direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}).
 
-In the `WorkflowTemplate` named `iacstack-direct-aws-sg`, `entrypoint: pipeline` calls **Validate → Plan → Apply**. Validate checks the Terraform configuration; Plan saves the proposed changes and generates the HTML; Apply runs the saved plan if there are changes. There is no OPA, policy decision, or approval pause.
+In the `WorkflowTemplate` named `iacstack-direct-aws-sg`, `entrypoint: pipeline` calls **Validate → Plan → Apply**. Validate checks the Terraform configuration; Plan writes the proposed changes to the log and saves the plan for Apply. If there are changes, Argo goes straight to Apply. There is no HTML report, OPA, or approval pause.
 
 Plan and Apply still use the controller’s execution authorization to bind the run to the saved plan. This happens automatically without a human decision. The runner publishes `execution-result`, which the controller reads to update the stack.
 
@@ -73,11 +73,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Read the plan in Argo
 
-In the graph, open **Terraform-Plan → Artifacts → plan-review**. On the first run, look for one creation and confirm the security group's resource address. The HTML report shows selected attributes; open **Logs → main** on the same node for the full diff.
-
-The image below shows the full Plan Review rendered from the original HTML of an earlier EKS lab run. That run used the older workflow; follow the stages above for the current lab.
-
-![Full Plan Review with its header, stack metadata, change counts, and resource details]({{< site-asset "images/tutorials/direct-sg-plan-full.png" >}})
+In the graph, open **Terraform-Plan → Logs → main**. On the first run, look for `Plan: 1 to add, 0 to change, 0 to destroy.` and confirm that the proposed resource is a security group in the lab VPC. This scenario uses only the native Terraform log. The manual approval lab introduces the HTML report.
 
 Argo continues to **Terraform-Apply** without pausing. When there are no changes, the stack reports `NoChanges` and Apply is skipped.
 

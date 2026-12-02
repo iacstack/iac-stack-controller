@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-Create an approval-gated security group in the lab VPC. You can run this scenario right after setup; the direct lab is not a prerequisite. This time Terraform prepares the plan and waits for your decision in Argo before creating the resource.
+Create an approval-gated security group in the lab VPC. You can run this scenario right after setup; the direct lab is not a prerequisite. Compared with direct apply, this scenario adds an HTML Plan Review and waits for your decision in Argo before creating the resource. It does not use OPA.
 
 ## 1. Check EKS and the workflow
 

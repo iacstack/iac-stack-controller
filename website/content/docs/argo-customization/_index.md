@@ -48,7 +48,7 @@ Use the same selector in the Argo Labels filter. Filtering by iacstack.io/stack-
 
 ## 2. Publish plan and policy reviews
 
-HTML reports are optional. The controller does not consume them; reviewers can use the native Plan log instead. In the EKS lab, open `scripts/security-group/plan.sh`. It computes the SHA-256 of the saved plan and passes JSON and metadata to `reports/render-report.sh`. Kustomize packages `reports/` in a ConfigMap that Argo mounts at `/review`. The jq filter selects and masks fields, escapes text and fills `plan-review.html`. Keep the binary plan private.
+HTML reports are optional. The controller does not consume them; reviewers can use the native Plan log instead. In the EKS lab, open `scripts/security-group-manual/plan.sh`. It computes the SHA-256 of the saved plan and passes JSON and metadata to `reports/render-report.sh`. Kustomize packages `reports/` in a ConfigMap that Argo mounts at `/review`. The jq filter selects and masks fields, escapes text and fills `plan-review.html`. Keep the binary plan private.
 
 ```bash
 MODE=plan

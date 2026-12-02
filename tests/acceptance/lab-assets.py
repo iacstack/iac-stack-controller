@@ -95,6 +95,22 @@ def main():
         return [s["name"] for group in workflow["templates"][0]["steps"] for s in group]
     assert "policy" not in steps(kind["iacstack-kind-manual"])
     assert steps(eks["iacstack-direct-aws-sg"]) == ["validate", "plan", "apply"]
+    direct = eks["iacstack-direct-aws-sg"]
+    direct_steps = eks["iacstack-direct-aws-sg-steps"]["templates"]
+    assert [t["name"] for t in direct_steps] == ["validate", "plan", "apply"]
+    assert all(not v["name"].startswith(("report", "policy")) for v in direct["volumes"])
+    plan = next(t for t in direct_steps if t["name"] == "plan")
+    assert {a["name"] for a in plan["outputs"]["artifacts"]} == {"workspace"}
+    assert all(m["mountPath"] != "/review" for m in plan["container"]["volumeMounts"])
+    plan_script = (ROOT / "eks-lab/scripts/security-group/plan.sh").read_text()
+    assert "render-report" not in plan_script and "plan-review" not in plan_script
+    for workflow, expected in (
+        ("iacstack-manual-aws-sg-steps", {"plan-review"}),
+        ("iacstack-governed-opa-aws-steps", {"plan-review", "policy-review"}),
+    ):
+        artifacts = {a["name"] for t in eks[workflow]["templates"]
+                     for a in t.get("outputs", {}).get("artifacts", [])}
+        assert expected <= artifacts, workflow
     assert "manual-approval" in steps(eks["iacstack-manual-aws-sg"])
     assert "policy" not in steps(eks["iacstack-manual-aws-sg"])
     assert "policy" in steps(eks["iacstack-governed-opa-aws"])

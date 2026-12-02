@@ -11,6 +11,8 @@ Você vai criar um Security Group com Terraform e acompanhar a execução no Arg
 
 Cada cenário depende apenas da preparação desta página. Faça os três na ordem para comparar os fluxos ou vá direto ao cenário que quer testar. A imagem de runner e a versão do controller são as mesmas; muda a receita selecionada pela stack.
 
+**O que muda de um lab para o outro:** direto é Validate → Plan → Apply, com o plano no log. Manual acrescenta o Plan Review em HTML e a pausa para decidir. O terceiro mantém o Plan Review, acrescenta OPA e mostra a decisão em um segundo HTML.
+
 > Se você já executou uma versão anterior com o alias `governed-aws-sg`, encerre aquelas stacks com os manifests da versão anterior antes de substituir os aliases. O roteiro abaixo parte de um lab novo.
 
 ## 1. Prepare o sandbox na AWS
@@ -27,7 +29,7 @@ O controller, o CRD e o contrato de execução são os mesmos do Kubernetes. Só
 | --- | --- | --- |
 | `iacstack-aws-sg` | `rendered/sg-permissions.json` | Runner dos labs de Security Group direto e manual. Acessa os recursos EC2 e os prefixos de state e artefatos de SG. |
 | `iacstack-opa-aws` | `rendered/opa-permissions.json` | Runner do lab de OPA. Acessa os recursos AWS do cenário S3/VPC e seus prefixos de state e artefatos. |
-| ServiceAccount do deployment `argo-workflows-server` | `rendered/reader-permissions.json` | Leitor dos relatórios HTML. Não precisa ler o state nem o workspace do runner. |
+| ServiceAccount do deployment `argo-workflows-server` | `rendered/reader-permissions.json` | Leitor dos relatórios HTML, apenas nos labs manual e OPA. Não precisa ler o state nem o workspace do runner. |
 
 A conta humana usa o RBAC de revisão do Argo, não a identidade AWS de um runner. Os manifests concedem aos runners permissões Kubernetes para publicar resultados e obter o claim de execução nas stacks previstas. O controller não deve receber nenhuma dessas funções IAM. As políticas são exemplos com escopo restrito; valide-as na sua conta antes de aplicar mudanças.
 
@@ -88,7 +90,7 @@ kubectl -n argo-workflows get deployment argo-workflows-server \
 
 Os dois runners usam a Role `iacstack-quickstart-results` para publicar resultados de tarefas no Argo.
 
-Conclua agora as três associações de Pod Identity do passo 1 e verifique o namespace e as ServiceAccounts exibidos antes de continuar:
+Configure as associações de Pod Identity para o cenário que você vai executar. O direto precisa só de `iacstack-aws-sg`. O manual também precisa do leitor de relatórios, e o lab OPA precisa de `iacstack-opa-aws` e do leitor de relatórios. Confira o namespace e as ServiceAccounts antes de continuar:
 
 ```bash
 aws eks list-pod-identity-associations --cluster-name "$CLUSTER" --region "$AWS_REGION" \
@@ -157,16 +159,16 @@ Comece por um cenário. Não precisa ler a implementação de todos os passos.
 | [reports/plan-review.html]({{< site-asset "examples/eks-lab/reports/plan-review.html" >}}) | A aparência do Plan Review. O script preenche o template com campos selecionados e mascarados. |
 | [policies/policy.rego]({{< site-asset "examples/eks-lab/policies/policy.rego" >}}) | A regra de decisão do OPA. Só o terceiro cenário roda a regra e publica [opa-decision.html]({{< site-asset "examples/eks-lab/reports/opa-decision.html" >}}). |
 
-**Siga o nó Plan:**
+**Siga o nó Plan do cenário direto:**
 
 ```text
 kubectl apply -k rendered
-  → kustomization.yaml empacota scripts, HTML, Terraform e Rego em ConfigMaps
+  → kustomization.yaml empacota scripts e arquivos Terraform em ConfigMaps (HTML e Rego ficam à parte)
   → o pod do Argo monta os arquivos que precisa, só para leitura
   → o nó Plan roda bash /lab/scripts/plan.sh
-  → render-report.sh preenche plan-review.html; o Argo publica o artefato
+  → Terraform mostra o plano no log e salva o arquivo para o Apply
 ```
 
 O Kustomize gera um nome novo para o ConfigMap quando um arquivo muda e atualiza as referências nos WorkflowTemplates. Deixe as execuções do lab terminarem antes de mudar os workflows. Depois de editar a cópia em `rendered/`, reaplique e rode uma nova tentativa para ver a diferença. Para encontrar a execução no Argo, leia `status.execution.workflow` no IaCStack.
 
-**O que pode ficar de fora do seu workflow:** o controller precisa do [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) configurado para o alias. HTML, Rego e formulário do Argo são escolhas do exemplo. O log nativo do Plan basta se você não precisa de relatório; aqui o HTML facilita a leitura. Use OPA só se quiser que regras decidam entre aplicar, pausar e bloquear. Se o alias exige autorização do controller, mantenha o pedido e o claim de autorização mesmo sem revisão humana.
+**O que pode ficar de fora do seu workflow:** o controller precisa do [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) configurado para o alias. HTML, Rego e formulário do Argo são escolhas do exemplo. O log nativo do Plan basta se você não precisa de relatório; os labs manual e OPA acrescentam HTML para facilitar a leitura. Use OPA só se quiser que regras decidam entre aplicar, pausar e bloquear. Se o alias exige autorização do controller, mantenha o pedido e o claim de autorização mesmo sem revisão humana.

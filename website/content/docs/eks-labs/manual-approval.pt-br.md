@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-Crie um Security Group na VPC do laboratório. Você pode executar este cenário logo após o setup, sem executar o lab direto. Desta vez o Terraform prepara o plano e espera você decidir no Argo antes de criar o recurso.
+Crie um Security Group na VPC do laboratório. Você pode executar este cenário logo após o setup, sem executar o lab direto. Em relação ao apply direto, este cenário acrescenta o Plan Review em HTML e uma pausa no Argo para você decidir antes de criar o recurso. Não usa OPA.
 
 ## 1. Confira o EKS e o workflow
 

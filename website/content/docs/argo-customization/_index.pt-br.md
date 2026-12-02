@@ -48,7 +48,7 @@ Na lista do Argo, use o mesmo seletor em Labels. O filtro por iacstack.io/stack-
 
 ## 2. Publique o plan review e o policy review
 
-Os relatórios HTML são opcionais. O controller não lê esses arquivos; quem revisa pode usar o log nativo do Plan. No lab EKS, abra `scripts/security-group/plan.sh`. O script calcula o SHA-256 do plano salvo e passa o JSON e os metadados a `reports/render-report.sh`. O Kustomize empacota `reports/` num ConfigMap que o Argo monta em `/review`. O filtro jq seleciona e mascara campos, escapa o texto e preenche `plan-review.html`. Mantenha o plano binário privado.
+Os relatórios HTML são opcionais. O controller não lê esses arquivos; quem revisa pode usar o log nativo do Plan. No lab EKS, abra `scripts/security-group-manual/plan.sh`. O script calcula o SHA-256 do plano salvo e passa o JSON e os metadados a `reports/render-report.sh`. O Kustomize empacota `reports/` num ConfigMap que o Argo monta em `/review`. O filtro jq seleciona e mascara campos, escapa o texto e preenche `plan-review.html`. Mantenha o plano binário privado.
 
 ```bash
 MODE=plan

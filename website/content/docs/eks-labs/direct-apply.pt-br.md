@@ -22,7 +22,7 @@ cat rendered/direct-stack.yaml
 
 **Pedido:** [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) · **Registro do alias:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Pipeline completa:** [direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}).
 
-Abra o `WorkflowTemplate` chamado `iacstack-direct-aws-sg`. O `entrypoint: pipeline` chama **Validate → Plan → Apply**. Validate verifica a configuração Terraform; Plan salva a proposta e gera o HTML; Apply usa o plano salvo se houver alterações. Não há OPA, escolha de política nem pausa para aprovação.
+Abra o `WorkflowTemplate` chamado `iacstack-direct-aws-sg`. O `entrypoint: pipeline` chama **Validate → Plan → Apply**. Validate verifica a configuração Terraform; Plan mostra a proposta no log e salva o plano para o Apply. Se houver mudanças, o Argo segue direto para Apply. Não tem relatório HTML, OPA nem pausa para aprovação.
 
 Plan e Apply ainda usam a autorização técnica do controller para vincular a execução ao plano salvo. Isso acontece automaticamente e não pede decisão humana. O runner registra o resultado em `execution-result`, a saída que o controller lê para atualizar a stack.
 
@@ -73,11 +73,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Leia o plano no Argo
 
-No grafo, abra **Terraform-Plan → Artifacts → plan-review**. Na primeira execução, procure uma criação e confirme o endereço do Security Group. O relatório HTML apresenta atributos selecionados; para conferir o diff inteiro, abra **Logs → main** no mesmo nó.
-
-A imagem a seguir mostra o Plan Review completo, renderizado a partir do HTML original de uma execução anterior no EKS. Aquela execução usava a versão anterior do workflow; siga as etapas acima para o lab atual.
-
-![Plan Review completo: cabeçalho, dados da stack, contagens e detalhes do recurso]({{< site-asset "images/tutorials/direct-sg-plan-full.png" >}})
+No grafo, abra **Terraform-Plan → Logs → main**. Na primeira execução, procure `Plan: 1 to add, 0 to change, 0 to destroy.` e confirme que o recurso proposto é um Security Group na VPC do lab. Este cenário usa só o log nativo do Terraform. O relatório HTML entra no lab de aprovação manual.
 
 O Argo segue para **Terraform-Apply** sem pausa. Se o plano não tiver mudanças, a stack informa `NoChanges` e o Apply não roda.
 

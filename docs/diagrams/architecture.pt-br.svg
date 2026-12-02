@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="704" viewBox="0 0 920 704" role="img" aria-labelledby="title desc">
+<title id="title">Arquitetura do IaC Stack Controller</title>
+<desc id="desc">A API do Kubernetes guarda a intenção e o status da IaCStack. O controller seleciona o alias e usa o adapter Argo para enviar a intenção e ler os sinais da execução. O Argo inicia o workflow e o runner do time. Terraform ou OpenTofu gerencia a infraestrutura e usa o backend de state configurado.</desc>
+<defs>
+<marker id="forward" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#486F9B"/></marker>
+<marker id="return" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#287567"/></marker>
+</defs>
+<rect x="1" y="1" width="918" height="702" rx="20" fill="#F3F7FC" stroke="#D5E2F1" stroke-width="2"/>
+<g font-family="DejaVu Sans, Arial, sans-serif">
+<text x="28" y="43" font-size="28" font-weight="700" fill="#173354">Arquitetura do IaC Stack Controller</text>
+<text x="28" y="67" font-size="16" fill="#3D5570">Quem controla a intenção, a execução e o state</text>
+<text x="28" y="114" font-size="13" font-weight="700" letter-spacing=".7" fill="#35628E">01  INTENÇÃO</text>
+<rect x="220" y="91" width="480" height="72" rx="13" fill="#FFFFFF" stroke="#C9DAED"/>
+<text x="243" y="121" font-size="25" font-weight="700" fill="#173354">API do Kubernetes</text>
+<text x="243" y="144" font-size="15" fill="#3D5570">Spec e status da IaCStack · GitOps ou clientes da API</text>
+<text x="28" y="243" font-size="13" font-weight="700" letter-spacing=".7" fill="#35628E">02  CICLO DE VIDA</text>
+<rect x="220" y="220" width="480" height="72" rx="13" fill="#18395E" stroke="#18395E"/>
+<text x="243" y="250" font-size="25" font-weight="700" fill="#FFFFFF">IaC Stack Controller</text>
+<text x="243" y="273" font-size="15" fill="#D7E8FA">Reconciliação · alias · retries e checagens de drift</text>
+<text x="28" y="409" font-size="13" font-weight="700" letter-spacing=".7" fill="#35628E">03  ORQUESTRAÇÃO</text>
+<rect x="220" y="386" width="480" height="72" rx="13" fill="#FFFFFF" stroke="#C9DAED"/>
+<text x="243" y="416" font-size="25" font-weight="700" fill="#173354">Argo Workflows</text>
+<text x="243" y="439" font-size="15" fill="#3D5570">Executa o WorkflowTemplate escolhido como um Workflow</text>
+<text x="28" y="529" font-size="13" font-weight="700" letter-spacing=".7" fill="#35628E">04  EXECUÇÃO</text>
+<rect x="220" y="506" width="480" height="72" rx="13" fill="#FFFFFF" stroke="#C9DAED"/>
+<text x="243" y="536" font-size="25" font-weight="700" fill="#173354">Workflow e runner</text>
+<text x="243" y="559" font-size="15" fill="#3D5570">Pipeline do time · ServiceAccount · Terraform / OpenTofu</text>
+<path d="M333 164V216" fill="none" stroke="#486F9B" stroke-width="2.5"  marker-end="url(#forward)"/><text x="319" y="196" font-size="15" font-weight="600" fill="#355F8D" text-anchor="end">Observa o spec</text>
+<path d="M589 219V167" fill="none" stroke="#287567" stroke-width="2.5" stroke-dasharray="6 4"  marker-end="url(#return)"/><text x="603" y="196" font-size="15" font-weight="600" fill="#23665A" >Atualiza o status</text>
+<path d="M333 293V322" fill="none" stroke="#486F9B" stroke-width="2.5"  marker-end="url(#forward)"/><path d="M333 352V382" fill="none" stroke="#486F9B" stroke-width="2.5"  marker-end="url(#forward)"/><text x="319" y="372" font-size="15" font-weight="600" fill="#355F8D" text-anchor="end">Envia a intenção</text>
+<path d="M589 385V353" fill="none" stroke="#287567" stroke-width="2.5" stroke-dasharray="6 4"  marker-end="url(#return)"/><path d="M589 323V296" fill="none" stroke="#287567" stroke-width="2.5" stroke-dasharray="6 4"  marker-end="url(#return)"/><text x="603" y="372" font-size="15" font-weight="600" fill="#23665A" >Lê outputs do workflow</text>
+<rect x="275" y="323" width="370" height="29" rx="13" fill="#E3EDF9" stroke="#C1D6EB"/>
+<text x="460" y="343" text-anchor="middle" font-size="15" font-weight="700" fill="#29567F">Adapter Argo · contrato de execução</text>
+<path d="M460 459V502" fill="none" stroke="#486F9B" stroke-width="2.5"  marker-end="url(#forward)"/><text x="446" y="487" font-size="15" font-weight="600" fill="#355F8D" text-anchor="end">Inicia os Pods</text>
+<path d="M337 579V617" fill="none" stroke="#486F9B" stroke-width="2.5"  marker-end="url(#forward)"/><path d="M583 579V617" fill="none" stroke="#486F9B" stroke-width="2.5"  marker-end="url(#forward)"/>
+<rect x="220" y="621" width="234" height="57" rx="13" fill="#E9F5EF" stroke="#BADACC"/><text x="232" y="645" font-size="16" font-weight="700" fill="#173354">Infraestrutura</text><text x="232" y="664" font-size="12" fill="#3D5570">Recursos alterados pelos providers</text>
+<rect x="466" y="621" width="234" height="57" rx="13" fill="#FFFFFF" stroke="#C9DAED"/><text x="478" y="645" font-size="16" font-weight="700" fill="#173354">Backend de state</text><text x="478" y="664" font-size="12" fill="#3D5570">State e lock, quando suportado</text>
+</g></svg>

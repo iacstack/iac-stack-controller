@@ -1,47 +1,33 @@
 # Workflow examples
 
-A single controller can coordinate workflows with different execution and governance rules. Register a WorkflowTemplate and ServiceAccount with the controller, then select its alias with `spec.workflowRef.name` in your `IaCStack`. The aliases below are the tutorial names. These walkthroughs describe their intended behavior. The runnable tutorial manifests are planned. The [development quickstart](getting-started.md#try-the-source-checkout) includes the existing Kind harness for direct and governed test cases.
+One controller can coordinate multiple Argo WorkflowTemplates. Select a registered alias for each stack using `spec.workflowRef.name`. These labs include runnable manifests.
+
+| Scenario | What you'll see | Kind | EKS |
+| --- | --- | --- | --- |
+| Direct apply | Validate, plan, and apply without an approval or policy gate. | [Quickstart](https://iacstack.io/docs/getting-started/quickstart/) | [Direct apply](https://iacstack.io/docs/eks-labs/direct-apply/) |
+| Manual approval | Pause after plan so a reviewer can approve or reject. No OPA. | [Manual approval](https://iacstack.io/docs/kind-labs/#1-manual-approval) | [Manual approval](https://iacstack.io/docs/eks-labs/manual-approval/) |
+| OPA governance | Evaluate the plan against a Rego policy and act on the decision. | [OPA governance](https://iacstack.io/docs/kind-labs/#2-opa-governance) | [OPA governance](https://iacstack.io/docs/eks-labs/opa-governance/) |
 
 ## 1. Direct apply
 
-1. Register the `direct` workflow for a disposable namespace with controller authorization disabled.
-2. Create a stack that points to a small module, such as a ConfigMap. Watch validate, plan, and apply in Argo.
-3. Change a stack input. Check the new execution, the stack result, and the updated ConfigMap.
-
-This is the first tutorial. The workflow maintains state between runs and uses the same declared stack for subsequent reconciliations.
+The workflow validates, plans, and applies with no policy decision or human approval. The [quickstart bundle](../website/static/examples/quickstart/) contains the stack, alias values, and workflow files. The [Kind drift exercise](https://iacstack.io/docs/kind-labs/#3-change-a-configmap-outside-the-workflow) shows what happens when you edit the managed ConfigMap outside the workflow.
 
 ## 2. Manual approval
 
-1. Register `manual-approval` with controller authorization enabled and submit a change.
-2. Wait for Argo to pause after plan. Open the plan summary and choose **Approve** or **Reject**.
-3. Verify that an approved attempt obtains and claims authorization before applying the reviewed plan. A rejected attempt reports its outcome and preserves the target.
-
-Human approval decides whether the change is acceptable. Controller authorization confirms that the attempt can still apply the current intent.
+The [Kind manual template](../website/static/examples/kind-lab/manual-workflow.yaml) pauses after plan without running OPA. The reviewer accepts or rejects the change. If technical authorization is configured, the workflow also must obtain and claim authorization for the active attempt before apply. Human approval and controller authorization are separate.
 
 ## 3. OPA governance
 
-1. Register `opa-governed` and run validate, plan, and policy evaluation.
-2. Exercise one change for each policy decision. `AutoApply` proceeds to authorization and apply, `ManualApproval` pauses for a reviewer, and `Reject` blocks the attempt.
-3. Change a managed ConfigMap outside the stack. Observe a scheduled drift check under a policy that allows automatic remediation. Repeat using a policy that requires approval, and check that the target changes back only after approval.
+The workflow evaluates a plan with Rego. Depending on the policy and template, it can apply automatically, pause for a reviewer, or block the change. The [Kind governance bundle](../website/static/examples/consumer/) demonstrates allow and deny. The [EKS lab](https://iacstack.io/docs/eks-labs/opa-governance/) shows the plan and policy reports separately.
 
 ![Governed execution example](diagrams/execute-selected-workflow.svg)
 
-The workflow publishes the resolved source and target binding before requesting authorization. For eligible attempts, the controller grants authorization and the workflow claims it before applying. The controller records the result and the workflow owns the policy decision.
+## Additional plan-only examples
 
-## 4. Checkov security review
-
-1. Run validate and plan, then scan the resulting plan with Checkov.
-2. Publish a summary for the approval step and keep the full report as an artifact. Try an informational policy first, then a blocking policy using selected checks or severity where supported.
-3. Verify that a blocked plan leaves the target unchanged. In the informational path, review the findings, approve, and obtain controller authorization before apply.
-
-## 5. Infracost review
-
-1. Run validate and plan using a fixture with resources for which Infracost can estimate prices.
-2. Publish the monthly estimate and delta, plus the assumptions and coverage limitations. Link the detailed report from the workflow.
-3. Review the estimate against the same plan. Use a plan-only variant to explore the cost report without provisioning. When demonstrating apply, approve the reviewed plan and obtain controller authorization first.
+The [acceptance suite](../tests/acceptance/README.md) retains Checkov security analysis and Infracost estimates. They illustrate optional stages, not additional end-to-end apply labs.
 
 ## Bring your own workflow
 
-Start from a template your platform team owns and choose the runner image, IaC tool, policy and approval steps appropriate to your environment. Configure the registered alias and use the execution CLI or the contract directly to publish the resolved source, progress, and result. Keep plans and state in protected storage and apply the same plan that reviewers approved.
+Choose your runner, scripts, and optional gates in a team-owned template. Register the alias and use the execution CLI or the contract directly to publish the resolved source and result. Protect plans and state, and apply the same plan the reviewer approved.
 
-[Execution CLI design](design/execution-cli.md) · [Architecture](architecture.md) · [Concepts](concepts.md)
+[Create or adapt a workflow](https://iacstack.io/docs/tutorials/create-workflow/) · [Execution contract](iacstack-execution-contract.md) · [Architecture](architecture.md) · [Concepts](concepts.md) · [Source checkout tests](development-quickstart.md)

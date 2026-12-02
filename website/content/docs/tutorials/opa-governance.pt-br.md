@@ -3,39 +3,47 @@ title: Workflow com governança OPA
 weight: 30
 ---
 
-**Alternativa com a release:** [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) inclui aprovação humana e política OPA no cluster do quickstart, sem builds locais. O exercício abaixo usa o harness de desenvolvimento.
+Use o cluster isolado da [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}). Em [Exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}), execute apenas a seção de instalação. Ela baixa os manifestos e registra o alias governed-lab. É necessário ter uma StorageClass dinâmica padrão. Mantenha o mesmo contexto e diretório.
 
-Use política para decidir o que acontece depois do plan. O controller coordena a tentativa. O workflow avalia o OPA, pausa para revisão quando necessário e obtém autorização antes do apply.
+Se você já concluiu o tutorial manual, reuse a evidência daquela decisão e execute apenas os manifestos auto e deny abaixo. Uma stack já reconciliada pode retornar NoChanges.
 
-![Decisão do OPA e execução]({{< site-asset "diagrams/execute-selected-workflow.svg" >}})
+## Execute as três decisões da política
 
-## 1. Execute o cenário governado
-
-Instale os pré-requisitos de [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) e execute o cenário a partir da raiz do repositório.
+Use stacks consumer novas para observar os resultados de primeira criação. A política da release lê o modo, o código de saída do plan, a operação e a contagem de exclusões.
 
 ```bash
-python tests/e2e/run.py --engine tofu --scenario governed --keep-cluster
+kubectl apply -f consumer-auto.yaml -f consumer-manual.yaml -f consumer-deny.yaml
+kubectl -n platform-system get iacstack -w
 ```
 
-O harness cria um novo cluster Kind, verifica cada resultado e imprime o kubeconfig. Use `--engine terraform` para repetir com Terraform.
+| Stack | Decisão | Alvo esperado |
+|---|---|---|
+| consumer-auto | AutoApply | ConfigMap criado após autorização e claim. |
+| consumer-manual | RequireApproval | Aguarda no gate. Siga [Apply com aprovação]({{< relref "/docs/tutorials/manual-approval" >}}). |
+| consumer-deny | Deny | Blocked / PolicyDenied. Apply pulado e alvo ausente. |
 
-## 2. Compare as decisões de política
-
-| Input ou evento | Decisão no lab | Resultado no alvo |
-| --- | --- | --- |
-| Criar com o baseline `10.81.0.0/16` | `AutoApply` | O ConfigMap é criado depois do claim. |
-| Alterar para `10.82.0.0/16` | `RequireApproval` | O alvo preserva o valor anterior enquanto aguarda revisão. |
-| Solicitar `192.168.0.0/16` | `Deny` | A tentativa reporta `PolicyDenied` e preserva o alvo. |
-
-## 3. Observe dois tipos de correção de drift
-
-O harness edita o ConfigMap fora da stack e aguarda a checagem agendada. Para o input de baseline, a política permite correção automática. Para o input que passou por revisão, a política aguarda aprovação humana antes de restaurar o valor declarado. Inspecione os workflows correspondentes e o status da stack.
+Quando a tentativa negada terminar, compare a fase do workflow, o resultado da stack e o alvo, nessa ordem.
 
 ```bash
-kubectl -n platform-system get iacstack opa -o yaml
-kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=opa
-kubectl -n e2e-target get configmap opa \
-  -o jsonpath='{.data.network\.json}'
+WF=$(kubectl -n platform-system get iacstack consumer-deny -o jsonpath='{.status.execution.workflow}')
+kubectl -n argo-workflows get workflow "$WF" -o jsonpath='{.status.phase}{"\n"}'
+kubectl -n platform-system get iacstack consumer-deny -o json | jq '.status'
+kubectl -n iacstack-quickstart get cm consumer-deny --ignore-not-found
+kubectl -n iacstack-quickstart get cm consumer-auto
 ```
 
-Para decidir uma aprovação manualmente, use o [workflow de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}). Siga a limpeza do Kind em [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
+## O que o OPA decidiu nos planos reais da AWS
+
+O template EKS avaliou mudanças de recursos AWS. A tabela traz os resultados registrados no laboratório. Os comandos acima atuam sobre ConfigMaps.
+
+| Plano | Decisão | Verificação |
+|---|---|---|
+| S3 privado | AutoApply | Verified. Os quatro bloqueios de acesso público habilitados. |
+| S3 público | Deny | Argo Succeeded. IaCStack Blocked / PolicyDenied. Apply pulado. HeadBucket retornou 404. |
+| VPC | RequireApproval | Verified / ManualApproval. A EC2 confirmou a VPC após a aprovação. |
+
+![Relatório de governança mostrando a decisão Deny]({{< site-asset "images/tutorials/opa-s3-deny.png" >}})
+
+Um workflow pode terminar com sucesso ao cumprir uma negativa. Consulte o resultado da stack para saber se a mudança foi aplicada. Em verificações DriftCheck posteriores, a tag Name da VPC foi restaurada automaticamente e o DNS hostnames foi restaurado após aprovação.
+
+[Suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) · [Limpeza e propriedade do state]({{< relref "/docs/operations/helm-lifecycle" >}})

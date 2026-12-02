@@ -22,6 +22,8 @@ helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
   --namespace platform-system --values consumer-controller-values.yaml --wait --timeout 4m
 ```
 
+If the plan pod stays Pending, inspect the PVC with `kubectl -n argo-workflows get pvc` and check scheduling events. An EKS cluster without default dynamic provisioning stopped here. The EKS lab variant used S3 for state and inter-pod artifacts. If you rename a stack, also update resourceNames on the claim Role for iacstacks/status.
+
 Files: [workflow.yaml]({{< site-asset "examples/consumer/workflow.yaml" >}}) · [controller-values.yaml]({{< site-asset "examples/consumer/controller-values.yaml" >}}) · [auto.yaml]({{< site-asset "examples/consumer/auto.yaml" >}}) · [manual.yaml]({{< site-asset "examples/consumer/manual.yaml" >}}) · [deny.yaml]({{< site-asset "examples/consumer/deny.yaml" >}}).
 
 ## Run three outcomes

@@ -75,7 +75,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 In the graph, open **Terraform-Plan → Artifacts → plan-review**. On the first run, look for one creation and confirm the security group's resource address. The HTML report shows selected attributes; open **Logs → main** on the same node for the full diff.
 
-The image below renders the project’s report template with illustrative inputs. It is not an EKS run capture.
+The image below shows the full Plan Review rendered from the original HTML of an earlier EKS lab run. That run used the older workflow; follow the stages above for the current lab.
 
 ![Full Plan Review with its header, stack metadata, change counts, and resource details]({{< site-asset "images/tutorials/direct-sg-plan-full.png" >}})
 

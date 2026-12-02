@@ -75,7 +75,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 No grafo, abra **Terraform-Plan → Artifacts → plan-review**. Na primeira execução, procure uma criação e confirme o endereço do Security Group. O relatório HTML apresenta atributos selecionados; para conferir o diff inteiro, abra **Logs → main** no mesmo nó.
 
-A imagem a seguir foi renderizada com o template de relatório do projeto e dados ilustrativos. Não é uma captura de execução no EKS.
+A imagem a seguir mostra o Plan Review completo, renderizado a partir do HTML original de uma execução anterior no EKS. Aquela execução usava a versão anterior do workflow; siga as etapas acima para o lab atual.
 
 ![Plan Review completo: cabeçalho, dados da stack, contagens e detalhes do recurso]({{< site-asset "images/tutorials/direct-sg-plan-full.png" >}})
 

@@ -47,7 +47,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 In the graph, open **Terraform-Plan → Artifacts → plan-review** and check the proposed creation. Open **Logs → main** on the same node for the full diff. Use the **Manual-Approval** form to make your decision after reviewing the plan.
 
-The image below renders the project’s report template with illustrative inputs. It is not an EKS run capture.
+The image below shows the full Plan Review rendered from the original HTML of an earlier EKS lab run. Use the steps in this guide for the current approval flow.
 
 ![Example of the full Plan Review for the manual workflow]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
 

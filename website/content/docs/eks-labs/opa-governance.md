@@ -44,7 +44,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Read the Plan Review and OPA Decision
 
-The two images below render the project’s report template with illustrative inputs. They are not EKS run captures.
+The two screenshots below come from the same EKS lab run for the public-bucket case. Their plan fingerprints match.
 
 Open the two HTML reports from the same attempt:
 

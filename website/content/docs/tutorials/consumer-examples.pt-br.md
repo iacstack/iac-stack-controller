@@ -12,16 +12,13 @@ Conclua [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}})
 Drene tentativas ativas antes. O values substitui a lista de integrações e mantém o alias direto original, não aliases adicionados depois.
 
 ```bash
-BASE=https://iacstack.io/examples/consumer
-for file in workflow.yaml controller-values.yaml auto.yaml manual.yaml deny.yaml; do
-  curl -fsSL "$BASE/$file" -o "consumer-$file"
-done
+{{< lab-assets "consumer" >}}
 kubectl config current-context
 # Confirm this is your intended isolated sandbox context before applying.
 kubectl get storageclass
-kubectl apply -f consumer-workflow.yaml
+kubectl apply -k consumer
 helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
-  --namespace platform-system --values consumer-controller-values.yaml --wait --timeout 4m
+  --namespace platform-system --values consumer/controller-values.yaml --wait --timeout 4m
 ```
 
 Se o pod de plan ficar em Pending, consulte o PVC com `kubectl -n argo-workflows get pvc` e os eventos de agendamento. Um EKS sem provisionamento dinâmico padrão parou nesse ponto. A variante do laboratório EKS usou S3 para o state e os artefatos entre pods. Se renomear as stacks, ajuste também os resourceNames da Role de claim em iacstacks/status.
@@ -31,9 +28,9 @@ Arquivos: [workflow.yaml]({{< site-asset "examples/consumer/workflow.yaml" >}}) 
 ## Execute três resultados
 
 ```bash
-kubectl apply -f consumer-auto.yaml
-kubectl apply -f consumer-manual.yaml
-kubectl apply -f consumer-deny.yaml
+kubectl apply -f consumer/auto.yaml
+kubectl apply -f consumer/manual.yaml
+kubectl apply -f consumer/deny.yaml
 kubectl -n platform-system get iacstack -w
 ```
 

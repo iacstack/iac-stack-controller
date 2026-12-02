@@ -1,0 +1,64 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- shared.yaml
+- reviewer-rbac.yaml
+- runner-rbac.yaml
+- workflows/direct.yaml
+- workflows/manual.yaml
+- workflows/opa.yaml
+- workflows/steps/direct.yaml
+- workflows/steps/manual.yaml
+- workflows/steps/opa.yaml
+configurations:
+- kustomize-argo.yaml
+generatorOptions:
+  immutable: true
+configMapGenerator:
+- name: iacstack-lab-sg-scripts
+  namespace: argo-workflows
+  files:
+  - scripts/security-group/apply.sh
+  - scripts/security-group/plan.sh
+  - scripts/security-group/validate.sh
+- name: iacstack-lab-sg-manual-scripts
+  namespace: argo-workflows
+  files:
+  - scripts/security-group-manual/apply.sh
+  - scripts/security-group-manual/authorize.sh
+  - scripts/security-group-manual/plan.sh
+  - scripts/security-group-manual/validate.sh
+- name: iacstack-lab-opa-scripts
+  namespace: argo-workflows
+  files:
+  - scripts/governed/apply.sh
+  - scripts/governed/authorize.sh
+  - scripts/governed/governance-review.sh
+  - scripts/governed/observe.sh
+  - scripts/governed/plan.sh
+  - scripts/governed/progress.sh
+- name: iacstack-lab-sg-root
+  namespace: argo-workflows
+  files:
+  - terraform/security-group/main.tf
+- name: iacstack-lab-opa-roots
+  namespace: argo-workflows
+  files:
+  - terraform/governed/s3.tf
+  - terraform/governed/vpc.tf
+- name: iacstack-lab-opa-rules
+  namespace: argo-workflows
+  files:
+  - policies/policy.rego
+- name: iacstack-lab-reports
+  namespace: argo-workflows
+  files:
+  - reports/layout.html
+  - reports/metadata-item.html
+  - reports/opa-decision.html
+  - reports/plan-no-changes.html
+  - reports/plan-resource.html
+  - reports/plan-review.html
+  - reports/render-report.sh
+  - reports/report.css
+  - reports/report.jq

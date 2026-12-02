@@ -14,7 +14,7 @@ Argo Workflows é o motor de execução. O controller entrega a intenção da st
 | `Workflow` | Uma execução dessa pipeline. É o recurso que você inspeciona no Argo para acompanhar etapas, aprovações, outputs e falhas. |
 | Alias | O nome registrado que a stack escolhe com `spec.workflowRef.name`. A configuração do controller associa esse nome ao template, namespace, ServiceAccount e contrato de execução. |
 
-O exemplo abaixo mostra o ponto de entrada e a passagem da intenção no template de aplicação direta. O YAML completo contém o script do runner e as permissões do laboratório.
+O exemplo abaixo mostra o ponto de entrada e a passagem da intenção no template de aplicação direta. O YAML declara o runner e as permissões do laboratório. O script do runner fica em um arquivo separado.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -30,7 +30,7 @@ spec:
       - name: intent
 ```
 
-O parâmetro `intent` carrega a solicitação da stack. O runner lê a intenção com `iacstack intent read`, resolve a revisão Git e o vínculo com o state e reporta o resultado. O template disponibiliza esses outputs ao adapter para o controller registrar o desfecho. O fixture disponível para download usa uma tag local do runner; o [quickstart com Helm]({{< relref "/docs/getting-started" >}}) substitui essa referência pela imagem versionada no GHCR. [Manifesto completo do workflow]({{< site-asset "examples/quickstart/workflow.yaml" >}})
+O parâmetro `intent` carrega a solicitação da stack. O runner lê a intenção com `iacstack intent read`, resolve a revisão Git e o vínculo com o state e reporta o resultado. O template disponibiliza esses outputs ao adapter para o controller registrar o desfecho. O fixture disponível para download usa uma tag local do runner; o [quickstart com Helm]({{< relref "/docs/getting-started" >}}) substitui essa referência pela imagem versionada no GHCR. [Manifesto completo do workflow]({{< site-asset "examples/quickstart/workflow.yaml" >}}) · [script do nó direto]({{< site-asset "examples/quickstart/scripts/validate-plan-apply.sh" >}})
 
 ## Configure sua própria pipeline
 

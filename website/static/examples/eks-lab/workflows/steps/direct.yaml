@@ -1,0 +1,155 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-direct-aws-sg-steps
+  namespace: argo-workflows
+spec:
+  templates:
+  - name: validate
+    activeDeadlineSeconds: '900'
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-sg-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: LAB_EXPECTED_VPC
+        value: "LAB_VPC_ID"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      - name: sg-root
+        mountPath: /sg-root
+        readOnly: true
+      args: ["/lab/scripts/validate.sh"]
+    outputs:
+      artifacts:
+      - name: validated-source
+        path: /workspace/source
+        s3:
+          key: artifacts/aws-sg/{{workflow.uid}}/validated-source.tgz
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Validate
+  - name: plan
+    activeDeadlineSeconds: '900'
+    inputs:
+      artifacts:
+      - name: validated-source
+        path: /tmp/validated-source
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-sg-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: LAB_EXPECTED_VPC
+        value: "LAB_VPC_ID"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      args: ["/lab/scripts/plan.sh"]
+    outputs:
+      artifacts:
+      - name: workspace
+        path: /workspace
+        s3:
+          key: artifacts/aws-sg/{{workflow.uid}}/workspace.tgz
+      parameters:
+      - name: resolved-source
+        globalName: resolved-source
+        valueFrom:
+          path: /tmp/resolved-source
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      - name: plan-action
+        valueFrom:
+          path: /tmp/plan-action
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Plan
+  - name: apply
+    activeDeadlineSeconds: '900'
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: workspace
+        path: /tmp/s3-workspace
+    volumes:
+    - name: lab-scripts
+      configMap:
+        name: iacstack-lab-sg-scripts
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      command:
+      - bash
+      env:
+      - name: LAB_EXPECTED_ACCOUNT
+        value: "LAB_ACCOUNT_ID"
+      - name: LAB_BUCKET
+        value: "LAB_STATE_BUCKET"
+      - name: LAB_EXPECTED_VPC
+        value: "LAB_VPC_ID"
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IAC_ENGINE
+        value: terraform
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      args: ["/lab/scripts/apply.sh"]
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    annotations:
+      workflows.argoproj.io/display-name: Terraform-Apply

@@ -19,7 +19,7 @@ kubectl -n argo-workflows get workflowtemplate my-direct
 Abra `my-workflow.yaml`. No template direto, o runner é selecionado por step:
 
 ```yaml
-script:
+container:
   image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
   imagePullPolicy: IfNotPresent
   command: [bash]

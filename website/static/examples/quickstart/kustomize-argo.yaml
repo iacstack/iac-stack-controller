@@ -1,0 +1,9 @@
+# Rewrite ConfigMap references inside Argo's custom resource.
+nameReference:
+- kind: ConfigMap
+  version: v1
+  fieldSpecs:
+  - kind: WorkflowTemplate
+    path: spec/volumes/configMap/name
+  - kind: WorkflowTemplate
+    path: spec/templates/volumes/configMap/name

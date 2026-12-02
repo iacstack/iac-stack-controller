@@ -20,15 +20,15 @@ cat rendered/direct-stack.yaml
 
 ### Onde está a pipeline deste cenário?
 
-**Pedido:** [direct-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/direct-stack.yaml) · **Registro do alias:** [controller-values.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/controller-values.yaml#L21) · **Pipeline completa:** [sg-workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/1729f6a599716be7c7cdb3b60d032745f420677d/website/static/examples/eks-lab/sg-workflow.yaml).
+**Pedido:** [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) · **Registro do alias:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Pipeline completa:** [direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}).
 
-Abra o `WorkflowTemplate` chamado `iacstack-direct-aws-sg`. O `entrypoint: pipeline` chama **Validate → Plan → Apply**. Validate verifica a configuração Terraform; Plan salva a proposta e gera o HTML; Apply usa o plano salvo se houver alterações. Não há OPA, escolha de política nem pausa para aprovação.
+Abra o `WorkflowTemplate` chamado `iacstack-direct-aws-sg`. O `entrypoint: pipeline` chama **Validate → Plan → Apply**. Validate verifica a configuração Terraform; Plan mostra a proposta no log e salva o plano para o Apply. Se houver mudanças, o Argo segue direto para Apply. Não tem relatório HTML, OPA nem pausa para aprovação.
 
 Plan e Apply ainda usam a autorização técnica do controller para vincular a execução ao plano salvo. Isso acontece automaticamente e não pede decisão humana. O runner registra o resultado em `execution-result`, a saída que o controller lê para atualizar a stack.
 
 ### Siga a intenção até o Terraform
 
-Em `rendered/direct-stack.yaml`, `sourceRef` declara repositório, caminho e revisão; neste exemplo, `version: v4.13.0` seleciona uma tag. `workflowRef.name` escolhe um workflow registrado. `inputs` é um mapa que o workflow interpreta. Em `sg-workflow.yaml`, procure `iacstack intent read` no passo `plan`: é ali que o runner lê a intenção.
+Em `rendered/direct-stack.yaml`, `sourceRef` declara repositório, caminho e revisão; neste exemplo, `version: v4.13.0` seleciona uma tag. `workflowRef.name` escolhe um workflow registrado. `inputs` é um mapa que o workflow interpreta. Siga o passo `plan` de `workflows/direct.yaml` até `scripts/security-group/plan.sh` e procure `iacstack intent read`: é ali que o runner lê a intenção.
 
 Usamos o módulo comunitário `terraform-aws-modules/security-group/aws` e o provider `hashicorp/aws`, da HashiCorp. No CR, `spec.inputs.vpc_id` é o valor que o módulo recebe. Este é o manifesto após a renderização, com um ID ilustrativo:
 
@@ -51,7 +51,7 @@ spec:
     deletionPolicy: Retain
 ```
 
-No passo `plan` de `sg-workflow.yaml`, o runner lê `.intent.inputs.vpc_id`, confere se é a VPC permitida na sandbox e exporta `TF_VAR_vpc_id`. A raiz Terraform no mesmo YAML passa `var.vpc_id` ao módulo. O controller encaminha os inputs; o workflow define como eles viram variáveis do Terraform.
+No passo `plan` do workflow direto, o runner lê `.intent.inputs.vpc_id`, confere se é a VPC permitida na sandbox e exporta `TF_VAR_vpc_id`. A raiz Terraform em `terraform/security-group/main.tf` passa `var.vpc_id` ao módulo. O controller encaminha os inputs; o workflow define como eles viram variáveis do Terraform.
 
 Para usar seu próprio módulo, aponte `sourceRef` para seu repositório, caminho e revisão e selecione um WorkflowTemplate que o aceite. Esse workflow pode mapear seus `spec.inputs` para variáveis do Terraform e usar seu runner, backend e permissões. O template do lab confere de propósito o repositório, o caminho e os nomes das stacks, então não basta trocar só o `sourceRef` nesse template. Veja [Traga sua própria pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}) para adaptar o exemplo.
 
@@ -73,11 +73,7 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Leia o plano no Argo
 
-No grafo, abra **Terraform-Plan → Artifacts → plan-review**. Na primeira execução, procure uma criação e confirme o endereço do Security Group. O relatório HTML apresenta atributos selecionados; para conferir o diff inteiro, abra **Logs → main** no mesmo nó.
-
-A imagem a seguir mostra o Plan Review completo, renderizado a partir do HTML original de uma execução anterior no EKS. Aquela execução usava a versão anterior do workflow; siga as etapas acima para o lab atual.
-
-![Plan Review completo: cabeçalho, dados da stack, contagens e detalhes do recurso]({{< site-asset "images/tutorials/direct-sg-plan-full.png" >}})
+No grafo, abra **Terraform-Plan → Logs → main**. Na primeira execução, procure `Plan: 1 to add, 0 to change, 0 to destroy.` e confirme que o recurso proposto é um Security Group na VPC do lab. Este cenário usa só o log nativo do Terraform. O relatório HTML entra no lab de aprovação manual.
 
 O Argo segue para **Terraform-Apply** sem pausa. Se o plano não tiver mudanças, a stack informa `NoChanges` e o Apply não roda.
 

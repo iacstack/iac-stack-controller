@@ -19,6 +19,18 @@ on:
 permissions:
   contents: read
 jobs:
+  lab-bundles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate Kustomize bundles and optional HTML
+        run: |
+          python -m pip install 'PyYAML==6.0.3'
+          python tests/acceptance/lab-assets.py
   checkov:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -1,0 +1,86 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-manual-aws-sg
+  namespace: argo-workflows
+spec:
+  serviceAccountName: iacstack-aws-sg
+  entrypoint: pipeline
+  workflowMetadata:
+    labels:
+      experience.iacstack.io/environment: PROD
+      experience.iacstack.io/engine: Terraform
+    labelsFrom:
+      experience.iacstack.io/operation:
+        expression: "jsonpath(workflow.parameters.intent, '$.intent.operation')"
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  artifactRepositoryRef:
+    configMap: iacstack-lab-artifacts
+    key: s3
+  volumes:
+  - name: workspace
+    emptyDir: {}
+  - name: sg-root
+    configMap:
+      name: iacstack-lab-sg-root
+  - name: report-scripts
+    configMap:
+      name: iacstack-lab-reports
+  arguments:
+    parameters:
+    - name: intent
+  templates:
+  - name: pipeline
+    steps:
+    - - name: validate
+        templateRef:
+          name: iacstack-manual-aws-sg-steps
+          template: validate
+    - - name: plan
+        templateRef:
+          name: iacstack-manual-aws-sg-steps
+          template: plan
+        arguments:
+          artifacts:
+          - name: validated-source
+            from: '{{steps.validate.outputs.artifacts.validated-source}}'
+    - - name: manual-approval
+        templateRef:
+          name: iacstack-manual-aws-sg-steps
+          template: approval
+        when: '{{steps.plan.outputs.parameters.plan-action}} == apply'
+    - - name: authorize
+        templateRef:
+          name: iacstack-manual-aws-sg-steps
+          template: authorize
+        when: '{{steps.plan.outputs.parameters.plan-action}} == apply'
+        arguments:
+          parameters:
+          - name: token
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+          - name: approval
+            value: '{{=get(steps["manual-approval"].outputs.parameters, "Decision") ?? "Reject"}}'
+          - name: change-ticket
+            value: '{{=get(steps["manual-approval"].outputs.parameters, "Change-Ticket") ?? ""}}'
+          - name: review-comments
+            value: '{{=get(steps["manual-approval"].outputs.parameters, "Review-Comments") ?? ""}}'
+          - name: stack
+            value: '{{steps.plan.outputs.parameters.stack}}'
+          - name: fingerprint
+            value: '{{steps.plan.outputs.parameters.fingerprint}}'
+    - - name: apply
+        templateRef:
+          name: iacstack-manual-aws-sg-steps
+          template: apply
+        when: '{{=(steps.plan.outputs.parameters["plan-action"] == "apply" ? (get(steps.authorize.outputs.parameters, "apply-request") ?? "none") : "none") != "none"}}'
+        arguments:
+          parameters:
+          - name: token
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+          artifacts:
+          - name: workspace
+            from: '{{steps.plan.outputs.artifacts.workspace}}'

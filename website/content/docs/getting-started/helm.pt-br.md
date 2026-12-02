@@ -41,9 +41,8 @@ CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
 CHART_VERSION=0.1.0-alpha.2
 APP_VERSION=v0.1.0-alpha.2
 
-mkdir -p quickstart
+{{< lab-assets "quickstart" >}}
 cd quickstart
-{{< quickstart-assets "controller-config.yaml,workflow.yaml,stack.yaml" >}}
 
 helm upgrade --install iacstack-controller "$CHART" --version "$CHART_VERSION" \
   --namespace platform-system --create-namespace --values controller-config.yaml \
@@ -56,7 +55,9 @@ Para usar seu próprio workflow, declare cada alias em `workflows` com namespace
 ## 3. Rode o workflow direto
 
 ```bash
-sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" workflow.yaml > workflow-release.yaml
+kubectl kustomize . > workflow-bundle.yaml &&
+  sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" \
+    workflow-bundle.yaml > workflow-release.yaml || exit 1
 # Para Terraform, antes de aplicar:
 # sed -i.bak "s|iacstack-runner-opentofu:$APP_VERSION|iacstack-runner-terraform:$APP_VERSION|;s|value: tofu|value: terraform|" workflow-release.yaml
 kubectl apply -f workflow-release.yaml

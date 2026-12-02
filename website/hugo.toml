@@ -14,6 +14,11 @@ pageRef = '/docs'
 weight = 10
 
 [[languages.en.menu.main]]
+name = 'EKS quickstart'
+pageRef = '/docs/eks-labs'
+weight = 15
+
+[[languages.en.menu.main]]
 name = 'GitHub'
 url = 'https://github.com/iacstack/iac-stack-controller'
 weight = 20
@@ -27,6 +32,11 @@ weight = 2
 name = 'Documentação'
 pageRef = '/docs'
 weight = 10
+
+[[languages.pt-br.menu.main]]
+name = 'Quickstart no EKS'
+pageRef = '/docs/eks-labs'
+weight = 15
 
 [[languages.pt-br.menu.main]]
 name = 'GitHub'

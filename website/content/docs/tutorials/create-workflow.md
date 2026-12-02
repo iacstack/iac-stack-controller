@@ -106,6 +106,6 @@ Expect the message `Hello from IaCStack` and a successful stack condition. Chang
 
 The full direct template contains source validation, revision resolution, backend setup, plan, apply and verification. Keep these guarantees when extracting commands into your own scripts. Split into steps or a DAG when needed; pass the saved plan and required workspace as protected artifacts or through an appropriate PVC. Use output parameters only for the small contract signals.
 
-To add approval, use a suspend step and the authorization-enabled configuration described in [the execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) and the [manual approval tutorial]({{< relref "/docs/tutorials/manual-approval" >}}). Do not simply enable authorization on a template that does not publish a request and claim a grant.
+To add approval, use a suspend step and the authorization-enabled configuration described in [the execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) and the [manual approval tutorial]({{< relref "/docs/eks-labs/manual-approval" >}}). Do not simply enable authorization on a template that does not publish a request and claim a grant.
 
 Next: [build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}), then [bring your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}). Delete the cluster only if you created it for the Kind quickstart; otherwise follow the scoped Helm lifecycle guide.

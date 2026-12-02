@@ -1,0 +1,49 @@
+controller:
+  stackNamespace: platform-system
+  workers: 4
+  leaderElection: true
+defaultWorkflow: direct
+workflows:
+- name: direct
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-quickstart-direct
+  serviceAccountName: iacstack-quickstart
+  contract:
+    authorization: false
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      result: execution-result
+- name: governed-aws-sg
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-governed-aws-sg
+  serviceAccountName: iacstack-aws-sg
+  contract:
+    authorization: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      state: execution-state
+      authorization: authorization-request
+      result: execution-result
+- name: governed-opa-aws
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-governed-opa-aws
+  serviceAccountName: iacstack-opa-aws
+  contract:
+    authorization: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      state: execution-state
+      authorization: authorization-request
+      result: execution-result

@@ -1,0 +1,171 @@
+---
+title: Personalizar o Argo Workflows
+weight: 24
+---
+
+Comece com uma execução do laboratório e mantenha seu workflow aberto em outra aba. Há dois lugares para configurar: os values do chart **argo-workflows** controlam a listagem; o **WorkflowTemplate** define os metadados de cada execução, os artefatos e os parâmetros da aprovação. Os exemplos abaixo correspondem aos arquivos em website/static/examples/eks-lab. [Preparar o laboratório EKS]({{< relref "/docs/eks-labs" >}}).
+
+## 1. Exiba a stack e filtre a lista
+
+Em argo-values.yaml, adicione uma coluna baseada na label que o controller já publica. No ensaio, quatro colunas quebraram linhas e workflows antigos apareciam com unknown. Uma coluna preservou espaço para o nome do workflow.
+
+```yaml
+controller:
+  columns:
+  - name: Stack
+    type: label
+    key: iacstack.io/stack-name
+```
+
+
+```bash
+helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
+  --version 2.0.18 -n argo-workflows --reuse-values -f argo-values.yaml --wait
+```
+
+Para filtrar por ambiente, engine e operação, confira ou edite este bloco em spec.workflowMetadata do WorkflowTemplate em rendered/sg-workflow.yaml. As labels serão gravadas nas novas execuções. Ajuste o ambiente ao perfil do template. No lab PROD é o nome do perfil de aprovação.
+
+```yaml
+spec:
+  workflowMetadata:
+    labels:
+      experience.iacstack.io/environment: PROD
+      experience.iacstack.io/engine: Terraform
+    labelsFrom:
+      experience.iacstack.io/operation:
+        expression: "jsonpath(workflow.parameters.intent, '$.intent.operation')"
+```
+
+
+```bash
+kubectl apply --dry-run=server -f rendered/sg-workflow.yaml
+kubectl apply -f rendered/sg-workflow.yaml
+# After submitting a new stack attempt:
+kubectl -n argo-workflows get workflows -l 'experience.iacstack.io/environment=PROD,experience.iacstack.io/engine=Terraform' --show-labels
+```
+
+Na lista do Argo, use o mesmo seletor em Labels. O filtro por iacstack.io/stack-name localiza todas as tentativas de uma stack. Compare o nome com status.execution.workflow antes de tomar uma decisão.
+
+## 2. Publique o plan review e o policy review
+
+Abra o template plan em sg-workflow.yaml. O Terraform salva change.plan. O script calcula o SHA-256 do binário e executa o comando abaixo com os metadados da tentativa. O ConfigMap de shared.yaml monta report.jq em /review. No modo plan, o filtro projeta atributos, mascara campos e escapa o HTML. Preserve o plano binário privado.
+
+```bash
+MODE=plan
+FINGERPRINT=$(sha256sum /workspace/change.plan | cut -d ' ' -f1)
+"$IAC_ENGINE" show -json /workspace/change.plan | jq -er --arg mode "$MODE" --arg stack "$STACK" --arg environment "$ENVIRONMENT" --arg engine "$ENGINE_LABEL" \
+  --arg version "$VERSION" --arg operation "$OPERATION" --arg execution "$WORKFLOW_UID" --arg revision "$REVISION" \
+  --arg workflow "$WORKFLOW" --arg generated "$(date -u +%FT%TZ)" --arg fingerprint "$FINGERPRINT" \
+  --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/plan-review.html
+```
+
+Em outputs.artifacts do produtor, publique o arquivo sem compressão. A chave inclui o UID para que duas tentativas não compartilhem o relatório. No template governance-review, a decisão do OPA chega como parâmetro e o mesmo gerador usa mode=policy. O passo vem antes de manual-approval.
+
+```yaml
+outputs:
+  artifacts:
+  - name: plan-review
+    path: /tmp/plan-review.html
+    archive:
+      none: {}
+    s3:
+      key: artifacts/aws-sg/{{workflow.uid}}/plan-review.html
+```
+
+
+```bash
+set -euo pipefail
+MODE=policy
+printf '"%s"' "$DECISION" | jq -er --arg mode "$MODE" --arg stack "$STACK" --arg environment "$ENVIRONMENT" --arg engine "$ENGINE_LABEL" \
+  --arg version "$VERSION" --arg operation "$OPERATION" --arg execution "$WORKFLOW_UID" --arg revision "$REVISION" \
+  --arg workflow "$WORKFLOW" --arg generated "$(date -u +%FT%TZ)" --arg fingerprint "$FINGERPRINT" \
+  --arg policy_revision "${POLICY_REVISION:-}" -f /review/report.jq > /tmp/policy-review.html
+```
+
+O segundo artefato usa o nome policy-review, o arquivo /tmp/policy-review.html e a chave artifacts/aws-sg/{{workflow.uid}}/policy-review.html. Em Argo → nó → Artifacts, abra ambos e compare o fingerprint. Plan review mostra contagens e atributos selecionados; o log do plan contém o diff nativo. Policy review mostra a decisão agregada e a revisão da política. Se aparecer 403, confira a identidade de leitura do Argo Server e os prefixos do reader-permissions.json. Mantenha o HTML estático e teste no iframe autenticado.
+
+## 3. Monte o formulário do gate
+
+Em spec.templates, localize approval. suspend abre a espera. Cada parâmetro de input cria um campo no formulário Modify parameters. Decision usa enum para oferecer opções; Change-Ticket e Review-Comments aceitam texto. supplied expõe os valores enviados como outputs do mesmo nome. Os controles Resume e OK pertencem à interface do Argo.
+
+```yaml
+name: approval
+suspend:
+  duration: 24h
+inputs:
+  parameters:
+  - name: Decision
+    default: Reject
+    enum:
+    - Reject
+    - Approve
+    description: Review both reports and the full plan log. Approve requests authorization; Reject blocks apply. The recorded identity depends on the login method.
+  - name: Change-Ticket
+    default: ''
+    description: 'PROD: required. Enter your change ticket identifier, for example CHG0001234. Maximum 64 characters.'
+  - name: Review-Comments
+    default: ''
+    description: 'PROD: required. Explain the review in up to 1000 characters. Do not enter secrets.'
+outputs:
+  parameters:
+  - name: Decision
+    valueFrom:
+      supplied: {}
+      default: Reject
+  - name: Change-Ticket
+    valueFrom:
+      supplied: {}
+      default: ''
+  - name: Review-Comments
+    valueFrom:
+      supplied: {}
+      default: ''
+```
+
+![Formulário real do SG]({{< site-asset "images/tutorials/manual-sg-gate.png" >}})
+
+## 4. Passe a decisão para a pipeline
+
+Em pipeline.steps, o passo manual-approval chama esse template. O passo authorize recebe os três outputs em arguments.parameters. A expressão acessa nomes com hífen entre colchetes, usa get para campos opcionais e fornece valores seguros quando o gate foi pulado.
+
+```yaml
+name: authorize
+template: authorize
+arguments:
+  parameters:
+  - name: approval
+    value: '{{=steps.policy.outputs.result == ''RequireApproval'' ? (get(steps[''manual-approval''].outputs.parameters, ''Decision'') ?? ''Reject'') : ''Reject''}}'
+  - name: change-ticket
+    value: '{{=steps.policy.outputs.result == ''RequireApproval'' ? (get(steps[''manual-approval''].outputs.parameters, ''Change-Ticket'') ?? '''') : ''''}}'
+  - name: review-comments
+    value: '{{=steps.policy.outputs.result == ''RequireApproval'' ? (get(steps[''manual-approval''].outputs.parameters, ''Review-Comments'') ?? '''') : ''''}}'
+```
+
+Trecho do template de destino: declare as entradas e associe-as a variáveis de ambiente do script. No shell, leia os valores entre aspas. O template completo também recebe decision, token, stack e fingerprint.
+
+```yaml
+name: authorize
+inputs:
+  parameters:
+  - name: approval
+  - name: change-ticket
+  - name: review-comments
+script:
+  env:
+  - name: APPROVAL
+    value: '{{inputs.parameters.approval}}'
+  - name: CHANGE_TICKET
+    value: '{{inputs.parameters.change-ticket}}'
+  - name: REVIEW_COMMENTS
+    value: '{{inputs.parameters.review-comments}}'
+```
+
+
+```bash
+jq -n --arg decision "$APPROVAL" --arg ticket "$CHANGE_TICKET" --arg comment "$REVIEW_COMMENTS" \
+  '{decision:$decision, changeTicket:$ticket, reviewComments:$comment}'
+```
+
+A validação real em authorize ocorre após Resume. Reject gera Blocked/ApprovalRejected. No perfil PROD, Approve sem ticket ou comentário gera Blocked/InvalidApprovalParameters. Os limites são 64 e 1000 caracteres. Depois da validação, a pipeline solicita autorização para o plano; o apply confere o fingerprint e obtém o claim. O registro de auditoria inclui tentativa, ticket e fingerprint. Um comentário ou uma credencial compartilhada não identifica uma pessoa.
+
+**Para acrescentar outro campo**, por exemplo Cost-Center, adicione input e output supplied no gate, encaminhe o output em arguments.parameters, declare a entrada em authorize e associe-a a COST_CENTER. Defina ali a regra de validação e inclua o valor no JSON de auditoria se necessário. Teste uma nova tentativa com valor, outra sem valor e uma execução automática que pula o gate.

@@ -38,6 +38,6 @@ The operator registers pipelines as integrations. A stack selects one through `s
 
 Imagine a stack that declares three instances. The first execution plans and creates all three. If someone removes one outside IaC, a subsequent check can detect the difference. A governed workflow can restore the instance automatically or pause to let the team review the corrective plan.
 
-[Get started]({{< relref "/docs/getting-started" >}}) · [How it works]({{< relref "/docs/how-it-works" >}}) · [Drift with OPA]({{< relref "/docs/tutorials/opa-governance" >}})
+[Get started]({{< relref "/docs/getting-started" >}}) · [How it works]({{< relref "/docs/how-it-works" >}}) · [Drift with OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) and [Platform Engineering integration]({{< relref "/docs/concepts/platform-engineering" >}}) to see how this interface fits GitOps, Backstage and internal developer platforms.

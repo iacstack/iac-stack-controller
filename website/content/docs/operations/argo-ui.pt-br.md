@@ -114,4 +114,4 @@ outputs:
 
 Mantenha planos completos e relatórios com dados sensíveis em armazenamento com acesso e retenção controlados. Para consultar logs depois da remoção dos Pods, configure coleta centralizada ou arquivamento de logs no Argo com um repositório de artefatos. O Workflow Archive preserva o status da execução. [Artefatos](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/) · [Workflow Archive](https://argo-workflows.readthedocs.io/en/latest/workflow-archive/) · [Arquivamento de logs](https://argo-workflows.readthedocs.io/en/latest/configure-archive-logs/)
 
-[Tutorial de aprovação manual]({{< relref "/docs/tutorials/manual-approval" >}}) · [Observabilidade]({{< relref "/docs/operations/observability" >}})
+[Tutorial de aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [Observabilidade]({{< relref "/docs/operations/observability" >}})

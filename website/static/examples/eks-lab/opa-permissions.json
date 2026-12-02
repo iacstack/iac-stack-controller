@@ -1,0 +1,137 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs",
+        "ec2:DescribeVpcAttribute",
+        "ec2:DescribeFlowLogs",
+        "ec2:DescribeTags"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:CreateVpc",
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "iacstack-lab",
+          "aws:RequestTag/Purpose": "opa-aws"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:CreateAction": "CreateVpc",
+          "aws:RequestTag/Project": "iacstack-lab",
+          "aws:RequestTag/Purpose": "opa-aws"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:CreateTags",
+        "ec2:DeleteTags"
+      ],
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:ResourceTag/Project": "iacstack-lab",
+          "ec2:ResourceTag/Purpose": "opa-aws"
+        },
+        "ForAllValues:StringEquals": {
+          "aws:TagKeys": [
+            "Name"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:ModifyVpcAttribute",
+        "ec2:DeleteVpc"
+      ],
+      "Resource": "arn:aws:ec2:us-east-1:LAB_ACCOUNT_ID:vpc/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:ResourceTag/Project": "iacstack-lab",
+          "ec2:ResourceTag/Purpose": "opa-aws"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetBucket*",
+        "s3:ListBucket",
+        "s3:GetAccelerateConfiguration",
+        "s3:GetEncryptionConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:GetReplicationConfiguration"
+      ],
+      "Resource": [
+        "arn:aws:s3:::iacstack-opa-s3-public-LAB_ACCOUNT_ID-use1",
+        "arn:aws:s3:::iacstack-opa-s3-private-LAB_ACCOUNT_ID-use1"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:DeleteBucket",
+        "s3:PutBucketTagging",
+        "s3:PutBucketPublicAccessBlock"
+      ],
+      "Resource": [
+        "arn:aws:s3:::iacstack-opa-s3-private-LAB_ACCOUNT_ID-use1"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "states/opa-*",
+            "artifacts/opa-aws/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-s3-public/terraform.tfstate",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-s3-private/terraform.tfstate",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-vpc/terraform.tfstate",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-s3-public/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-s3-private/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-vpc/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/opa-aws/*"
+      ]
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:DeleteObject",
+      "Resource": [
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-s3-public/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-s3-private/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/states/opa-vpc/terraform.tfstate.tflock",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/opa-aws/*"
+      ]
+    }
+  ]
+}

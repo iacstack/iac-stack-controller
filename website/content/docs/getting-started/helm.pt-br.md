@@ -30,6 +30,8 @@ Se faltar Argo, instale-o no cluster sandbox selecionado (não execute criação
 {{< quickstart-command "argo" >}}
 ```
 
+O comando instala o [Argo Workflows v4.1.7](https://github.com/argoproj/argo-workflows/releases/tag/v4.1.7) com o chart Helm `2.0.20`.
+
 ## 2. Instale o chart com os valores do workflow direto
 
 ```bash
@@ -64,4 +66,4 @@ A saída deve ser `Hello from IaCStack`.
 
 O exemplo aplica automaticamente no namespace de laboratório. Se criou um cluster Kind, retorne ao [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) para limpeza. Num cluster existente, consulte o [guia de atualização e desinstalação]({{< relref "/docs/operations/helm-lifecycle" >}}) e remova somente recursos de sua propriedade.
 
-Continue com os [exemplos para consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) no mesmo contexto sandbox autorizado; não exclua um cluster Kubernetes existente para limpar o lab.
+Continue com os [guias de workflow]({{< relref "/docs/tutorials" >}}) no mesmo contexto sandbox autorizado; não exclua um cluster Kubernetes existente para limpar o lab.

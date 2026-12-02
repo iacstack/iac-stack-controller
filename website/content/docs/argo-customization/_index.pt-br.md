@@ -5,6 +5,8 @@ weight: 31
 
 Comece com uma execução do laboratório e mantenha seu workflow aberto em outra aba. Há dois lugares para configurar: os values do chart **argo-workflows** controlam a listagem; o **WorkflowTemplate** define os metadados de cada execução, os artefatos e os parâmetros da aprovação. Os exemplos abaixo correspondem aos arquivos em website/static/examples/eks-lab. [Preparar o laboratório EKS]({{< relref "/docs/eks-labs" >}}).
 
+[Referência oficial de WorkflowTemplate](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/) e [variáveis do Argo](https://argo-workflows.readthedocs.io/en/latest/variables/).
+
 ## 1. Exiba a stack e filtre a lista
 
 Em argo-values.yaml, adicione uma coluna baseada na label que o controller já publica. No ensaio, quatro colunas quebraram linhas e workflows antigos apareciam com unknown. Uma coluna preservou espaço para o nome do workflow.
@@ -20,7 +22,7 @@ controller:
 
 ```bash
 helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
-  --version 2.0.18 -n argo-workflows --reuse-values -f argo-values.yaml --wait
+  --version 2.0.20 -n argo-workflows --reuse-values -f argo-values.yaml --wait
 ```
 
 Para filtrar por ambiente, engine e operação, confira ou edite este bloco em spec.workflowMetadata do WorkflowTemplate escolhido em `rendered/workflows/direct.yaml` ou `rendered/workflows/manual.yaml` (direto ou manual). As labels serão gravadas nas novas execuções. Ajuste o ambiente ao perfil do template. O template direto de SG usa SANDBOX. O template manual usa PROD para demonstrar campos de aprovação obrigatórios. O rótulo do exemplo não indica uma conta de produção.
@@ -47,6 +49,8 @@ kubectl -n argo-workflows get workflows -l 'experience.iacstack.io/environment=P
 Na lista do Argo, use o mesmo seletor em Labels. O filtro por iacstack.io/stack-name localiza todas as tentativas de uma stack. Compare o nome com status.execution.workflow antes de tomar uma decisão.
 
 ## 2. Publique o plan review e o policy review
+
+Para mudar o relatório, siga a cadeia do exemplo: **placeholders no HTML → renderer da pipeline → artefato de saída → visualizador do Argo**. Por exemplo, `@CREATE@` em `reports/plan-review.html` recebe a contagem calculada pelo `reports/report.jq`, chamado pelo `reports/render-report.sh`. O passo grava `/tmp/plan-review.html`; o Argo envia o arquivo para o repositório de artefatos (S3 no lab) e o Argo Server o disponibiliza na interface. Veja [artefatos no Argo](https://argo-workflows.readthedocs.io/en/latest/walk-through/artifacts/) e [configuração do repositório](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/).
 
 Os relatórios HTML são opcionais. O controller não lê esses arquivos; quem revisa pode usar o log nativo do Plan. No lab EKS, abra `scripts/security-group-manual/plan.sh`. O script calcula o SHA-256 do plano salvo e passa o JSON e os metadados a `reports/render-report.sh`. O Kustomize empacota `reports/` num ConfigMap que o Argo monta em `/review`. O filtro jq seleciona e mascara campos, escapa o texto e preenche `plan-review.html`. Mantenha o plano binário privado.
 
@@ -85,6 +89,8 @@ printf '"%s"' "$DECISION" | bash /review/render-report.sh --arg mode "$MODE" --a
 O segundo artefato usa o nome policy-review, o arquivo /tmp/policy-review.html e a chave artifacts/opa-aws/{{workflow.uid}}/policy-review.html. Em Argo → nó → Artifacts, abra ambos e compare o fingerprint. Plan review mostra contagens e atributos selecionados; o log do plan contém o diff nativo. Policy review mostra a decisão agregada e a revisão da política. Se aparecer 403, confira a identidade de leitura do Argo Server e os prefixos do reader-permissions.json. Mantenha o HTML estático e teste no iframe autenticado.
 
 ## 3. Monte o formulário do gate
+
+[Parâmetros interativos no Argo](https://argo-workflows.readthedocs.io/en/latest/intermediate-inputs/).
 
 O formulário existe no lab manual e no lab OPA. O trecho abaixo vem de `workflows/steps/opa.yaml`. No lab manual, revise apenas o Plan Review e o log completo.
 
@@ -173,5 +179,9 @@ jq -n --arg decision "$APPROVAL" --arg ticket "$CHANGE_TICKET" --arg comment "$R
 ```
 
 A validação real em authorize ocorre após Resume. Reject gera Blocked/ApprovalRejected. No perfil PROD, Approve sem ticket ou comentário gera Blocked/InvalidApprovalParameters. Os limites são 64 e 1000 caracteres. Depois da validação, a pipeline solicita autorização para o plano; o apply confere o fingerprint e obtém o claim. O registro de auditoria inclui tentativa, ticket e fingerprint. Um comentário ou uma credencial compartilhada não identifica uma pessoa.
+
+**Opcional: valide o chamado no ITSM.** O lab valida presença e comprimento do campo; não consulta um ITSM. Para integrar o seu, passe o output `Change-Ticket` do formulário ao parâmetro `change-ticket` e leia `CHANGE_TICKET` no passo de validação. No caminho de aprovação humana, consulte o ITSM com uma identidade própria do workflow. Confira se o chamado está aprovado e se cobre o ambiente, o alvo e a janela da mudança. Se estiver inválido, ou se a consulta falhar, bloqueie a execução; não solicite autorização nem execute o apply. Não use um ticket vazio no caminho automático: defina explicitamente se a política da sua organização permite pular essa checagem.
+
+A aprovação **humana** no Argo registra a decisão do revisor. A **autorização do controller** é o controle de execução do plano: após as checagens, a pipeline solicita autorização e faz o claim antes de aplicar. Um `Approve` no formulário, sozinho, não autoriza o apply.
 
 **Para acrescentar outro campo**, por exemplo Cost-Center, adicione input e output supplied no gate, encaminhe o output em arguments.parameters, declare a entrada em authorize e associe-a a COST_CENTER. Defina ali a regra de validação e inclua o valor no JSON de auditoria se necessário. Teste uma nova tentativa com valor, outra sem valor e uma execução automática que pula o gate.

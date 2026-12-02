@@ -31,20 +31,27 @@ jobs:
 | Role OIDC | Workload identity do cluster |
 | exit do job | Status Argo mais resultado funcional |
 
+### Coloque o script de plan no runner
+
+Neste trecho, `command: [bash]` escolhe o interpretador. `source` é o trecho Bash que o Argo passa a esse interpretador: ele chama o `plan.sh` que você já usa na sua pipeline.
+
 ```yaml
-# Argo template fragment
 script:
   image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
   command: [bash]
   env:
     - {name: INTENT, value: "{{workflow.parameters.intent}}"}
     - {name: WORKFLOW, value: "{{workflow.name}}"}
+  volumeMounts:
+    - {name: automation, mountPath: /opt/automation, readOnly: true}
   source: |
     set -euo pipefail
-    iacstack intent get sourceRef.repository
-    # Resolve validated source and target, run existing plan script.
-    # Publish resolved-source and functional result via CLI.
+    exec bash /opt/automation/plan.sh
 ```
+
+A imagem define as ferramentas disponíveis, como Terraform e a CLI `iacstack`. O trecho pressupõe um volume `automation` no WorkflowTemplate, por exemplo, um ConfigMap com a chave `plan.sh`. O mount disponibiliza esse arquivo em `/opt/automation/plan.sh`. Se o script já estiver nesse caminho dentro da sua imagem, use essa imagem e remova o mount.
+
+O `spec.sourceRef` da IaCStack aponta para **outro local**: repositório, caminho e versão do código Terraform. O `plan.sh` lê essa intenção com a CLI `iacstack`, prepara o código e roda o plan. Mudar `sourceRef` não muda de onde o pod carrega `plan.sh`.
 
 São trechos, não workflows completos executáveis. Para pipeline completa concreta, use [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}}) e manifesto para download. Adapte fonte, backend, inputs e identidade. Preserve plano salvo com [workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}); integre CLI usando [runners personalizados]({{< relref "/docs/tutorials/custom-runner" >}}). Revisão plan-only não pode reportar Verified para mudanças não aplicadas.
 

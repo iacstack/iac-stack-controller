@@ -56,7 +56,7 @@ workflow_bundle() {
   fi
 }
 kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG"
-helm upgrade --install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm --version 2.0.18 --namespace argo-workflows --create-namespace --wait --timeout 5m
+helm upgrade --install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm --version 2.0.20 --namespace argo-workflows --create-namespace --wait --timeout 5m
 kubectl wait --for=condition=Established crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
 helm upgrade --install iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --create-namespace --values quickstart/controller-config.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s

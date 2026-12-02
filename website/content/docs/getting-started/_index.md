@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-linkTitle: Start here
+linkTitle: Getting Started
 description: Choose a local Kind lab or the Terraform labs on EKS.
 weight: 5
 ---

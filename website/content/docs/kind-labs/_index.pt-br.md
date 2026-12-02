@@ -3,7 +3,12 @@ title: Laboratórios no Kind
 linkTitle: Labs no Kind
 description: Crie ConfigMaps com aprovação, compare decisões do OPA e corrija drift em um cluster Kind local.
 weight: 11
+toc_hide: true
+hide_summary: true
 ---
+
+[Todos os laboratórios]({{< relref "/docs/labs" >}})
+
 
 Faça estes exercícios no cluster descartável do [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}), onde o primeiro apply direto cria o ConfigMap `hello-stack`. Os recursos e o state ficam no Kubernetes. Não precisa de conta AWS, credenciais, bucket S3 nem EKS.
 

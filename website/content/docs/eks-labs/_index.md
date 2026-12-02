@@ -4,7 +4,13 @@ linkTitle: EKS labs
 description: Prepare an isolated EKS cluster and run three Terraform scenarios against AWS.
 weight: 12
 aliases: ["/docs/getting-started/eks/"]
+toc_hide: true
+hide_summary: true
 ---
+
+[All hands-on labs]({{< relref "/docs/labs" >}})
+
+## What you will try
 
 Use an existing EKS cluster to try Terraform on AWS. Start with a direct security group apply, then see what approval and OPA add. Each scenario can run on its own.
 
@@ -36,7 +42,7 @@ If Argo Workflows already watches `argo-workflows`, skip its installation:
 
 ```bash
 helm upgrade --install argo-workflows argo-workflows \
-  --repo https://argoproj.github.io/argo-helm --version 2.0.18 \
+  --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
   --namespace argo-workflows --create-namespace --wait --timeout 5m
 ```
 
@@ -85,7 +91,7 @@ If you already have access to the Argo UI, reuse it. For a dedicated lab install
 
 ```bash
 helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
-  --version 2.0.18 -n argo-workflows --reuse-values -f rendered/argo-values.yaml \
+  --version 2.0.20 -n argo-workflows --reuse-values -f rendered/argo-values.yaml \
   --set server.secure=true --set 'server.authModes[0]=client' --wait
 kubectl -n argo-workflows create token iacstack-reviewer --duration=1h
 kubectl -n argo-workflows port-forward svc/argo-workflows-server 2746:2746

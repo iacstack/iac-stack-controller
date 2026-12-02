@@ -2,7 +2,12 @@
 title: Kind labs
 description: Create ConfigMaps with approval, compare OPA decisions and recover from drift in a local Kind cluster.
 weight: 11
+toc_hide: true
+hide_summary: true
 ---
+
+[All hands-on labs]({{< relref "/docs/labs" >}})
+
 
 Run these exercises in the disposable cluster from [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}), where the first direct apply creates the `hello-stack` ConfigMap. All resources and IaC state stay in Kubernetes. No AWS account, credentials, S3 bucket or EKS cluster is needed.
 

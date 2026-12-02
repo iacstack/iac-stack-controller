@@ -1,32 +1,43 @@
 ---
 title: O que é o IaC Stack Controller?
-linkTitle: O que é o IaC Stack?
+linkTitle: O que é o IaC Stack Controller?
 description: Entenda os componentes do produto e os fluxos de criação, detecção e correção de drift.
-weight: 21
+weight: 1
 ---
 
-O **IaC Stack Controller acompanha a infraestrutura que você declara no Kubernetes**, mesmo depois que o Terraform termina. Na `IaCStack`, você informa o código, os inputs e o workflow que vai rodar. O controller observa essa declaração e coordena uma nova execução quando ela muda ou chega a hora de checar drift.
+Uma pipeline de Terraform ou OpenTofu consegue criar infraestrutura. O desafio de Platform Engineering é oferecer uma forma comum de pedir mudanças e acompanhar o resultado, sem que cada time precise montar e operar sua própria pipeline. E o apply, por si só, não acompanha se a infraestrutura continua igual ao que foi pedido.
+
+O IaC Stack Controller liga essas duas partes. Uma `IaCStack` registra no Kubernetes a infraestrutura desejada e mostra ali o resultado. Quando a declaração muda ou chega a hora de uma checagem de drift, o controller dispara o workflow registrado para aquela stack.
 
 ## Por que usar?
 
-Uma pipeline de CI tradicional termina após o apply. O IaC Stack Controller acrescenta uma declaração persistente no Kubernetes e um ciclo de reconciliação ao redor dessa automação. Você mantém código IaC, backend e regras de execução, podendo escolher um workflow diferente por stack. O produto não substitui Terraform, não é um backend de state, um provider de nuvem nem uma pipeline fixa de plan/apply. A integração de execução atual é Argo Workflows; workflows do GitHub Actions precisam ser adaptados, não cadastrados diretamente.
+O time de plataforma mantém os módulos, o backend de state e as regras de execução. Quem pede infraestrutura informa os inputs e escolhe um workflow cadastrado, sem recriar essa automação. O workflow pode aplicar direto, esperar revisão ou consultar uma política. Se uma checagem de drift encontrar uma mudança feita por fora, o workflow define se vai reportar, pedir aprovação ou corrigir a diferença.
 
-O operador de plataforma instala o controller e registra templates confiáveis. O autor do workflow cria o runner e a pipeline. O consumidor seleciona um alias e fornece inputs sem reconstruir essa automação.
+O controller não substitui Terraform, OpenTofu nem seu backend de state. Ele usa o Argo Workflows para rodar a pipeline registrada. Se você usa GitHub Actions, pode reaproveitar os scripts e as ferramentas, mas precisa adaptar o workflow.
 
 ## Os componentes principais
 
 O Kubernetes aprende o tipo `IaCStack` por meio de uma CustomResourceDefinition, ou CRD. Cada stack é uma instância desse tipo.
-
-![Arquitetura do IaC Stack Controller, da API do Kubernetes até a execução com Argo Workflows e Terraform ou OpenTofu]({{< site-asset "diagrams/architecture.svg" >}})
 
 | Componente | O que faz |
 | --- | --- |
 | **CRD `IaCStack`** | Adiciona à API do Kubernetes um tipo para declarar a fonte, os inputs, o workflow e as regras de ciclo de vida da stack. Você acompanha o resultado no status desse recurso. |
 | **Controller em Go** | Observa as stacks, avalia dependências e suspensão, agenda execuções e checagens de drift e registra os resultados. |
 | **Argo Workflows** | É o motor de workflow. Executa a pipeline escolhida, coordena os passos, os Pods e as aprovações configuradas pela equipe. |
+| **Runner** | É o container que executa os scripts e ferramentas escolhidos no workflow. |
 | **Sua pipeline** | Define como resolver a fonte e o backend, gerar o plano, avaliar política, pedir aprovação e aplicar com Terraform ou OpenTofu. |
 
 O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas com `spec.workflowRef.name`. Você pode usar um workflow de exemplo ou registrar uma pipeline própria com as imagens, etapas e controles da sua equipe. [Configuração de workflows no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Responsabilidades por componente]({{< relref "/docs/architecture" >}})
+
+## Como funciona {#how-it-works}
+
+{{< execution-flow >}}
+
+O controller recebe a intenção e inicia uma execução no Argo a partir do `WorkflowTemplate` registrado. O template define a ordem das etapas, a imagem do runner e os scripts. A pipeline lê a intenção e publica o resultado; o controller acompanha o Workflow e atualiza o status da stack. Se houver aprovação manual, o Argo pausa para a pessoa decidir. A autorização técnica do controller, quando habilitada, é uma verificação separada da tentativa antes do apply.
+
+O binário em Go `iacstack` ajuda a pipeline a ler a intenção e produzir o resultado no formato esperado pelo controller. Você pode trocar a imagem, as ferramentas e as etapas. O contrato é o que mantém essa integração funcionando.
+
+[Acompanhe uma execução em detalhe]({{< relref "/docs/how-it-works" >}}) · [Workflow no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Contrato e CLI]({{< relref "/docs/reference/execution-contract" >}})
 
 ## Três fluxos no dia a dia
 
@@ -38,6 +49,6 @@ O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas
 
 Imagine uma stack declarando três instâncias. Na criação, a pipeline calcula o plano e cria as três. Se alguém remover uma delas fora do IaC, a próxima checagem pode detectar a diferença. Um workflow governado pode restaurar a instância automaticamente ou pausar para que a equipe revise o plano de correção.
 
-[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Como funciona]({{< relref "/docs/how-it-works" >}}) · [Experimente no Kind]({{< relref "/docs/getting-started/quickstart" >}})
+[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Experimente no Kind]({{< relref "/docs/getting-started/quickstart" >}})
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) e [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) para entender como essa interface se encaixa em GitOps, Backstage e plataformas internas.

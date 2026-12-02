@@ -6,9 +6,7 @@
 
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Early alpha](https://img.shields.io/badge/status-early%20alpha-orange.svg)](CHANGELOG.md)
 
-**Adopt. Don't rebuild.**
-
-Bring your existing infrastructure, IaC code, and automation into a declarative Kubernetes lifecycle.
+**Kubernetes reconciliation for your Terraform and OpenTofu workflows.**
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
@@ -24,9 +22,9 @@ Bring your existing infrastructure, IaC code, and automation into a declarative 
 
 ## What is IaC Stack Controller?
 
-IaC Stack Controller is a Kubernetes Operator written in Go for Kubernetes API-first Infrastructure as Code orchestration. It introduces the `IaCStack` custom resource to bring existing Terraform and OpenTofu pipelines into a declarative, extensible reconciliation lifecycle. It coordinates when a stack runs and tracks the result. Argo Workflows orchestrates the selected pipeline, where your team defines how to plan, review, and apply the change.
+A Terraform or OpenTofu run can apply a change. It doesn't, on its own, keep track of whether infrastructure still matches what a team requested. IaC Stack Controller gives platform teams a common Kubernetes API for infrastructure requests and adds reconciliation around their existing automation.
 
-Teams can keep their modules, state, and automation while adding reconciliation and lifecycle controls through the Kubernetes API. The distinguishing choice is workflow ownership: adapt execution to your enterprise's policies and processes instead of replacing them. [Concepts and adoption](docs/concepts.md) · [Compare execution models](https://iacstack.io/docs/concepts/choosing-a-controller/)
+An `IaCStack` declares what should exist and shows the result. The controller coordinates executions when the declaration changes or a drift check is due. Argo Workflows runs the registered pipeline. Your team keeps its modules, state backend, and control over how changes are planned, reviewed, and applied. [Concepts and adoption](docs/concepts.md) · [Compare execution models](https://iacstack.io/docs/concepts/choosing-a-controller/)
 
 ## How it works
 

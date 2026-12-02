@@ -1,19 +1,47 @@
 ---
 title: How it works
-description: Follow an IaCStack from declaration to execution in Argo and its next reconciliation.
+description: Set up the controller and workflow, then follow an IaCStack from intent to result.
 weight: 22
+toc_hide: true
+hide_summary: true
 ---
 
 An `IaCStack` is a Kubernetes API resource that describes infrastructure intent. The controller watches the declaration, determines when an execution can start, and tracks its result. Argo Workflows runs the selected pipeline.
-
 
 {{< execution-flow >}}
 
 A **WorkflowTemplate** is the reusable recipe. A **Workflow** is one run of that recipe in Argo. The pipeline is the recipe’s sequence of stages and the scripts and tools you choose. Add security checks, use your own runner image, or run without a pause.
 
-**When there is manual approval:** Plan saves the plan and Argo pauses. The workflow reports that it is waiting, and the controller updates the status. A person reviews and decides in Argo. Reject skips Apply. If they approve and the alias requires technical authorization, the pipeline requests it from the controller, which checks that this is still the current attempt. Before applying, the runner checks the saved plan and claims authorization. The reviewer accepts the change; the controller checks the attempt.
+## Before the first run
 
-[Find the corresponding EKS lab files]({{< relref "/docs/eks-labs" >}}) · [Create or adapt a workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Argo WorkflowTemplates documentation](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/)
+This is the setup order used by the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}). You can prepare the runner and its template earlier. The prerequisite is that the controller, alias, template, and runner identity are all in place **before** you apply the first stack.
+
+1. **Have Kubernetes and Argo Workflows running.** Argo must watch the namespace that will receive the Workflows. In the lab it is `argo-workflows`. GitOps delivery is optional; there is no Argo CD or cloud prerequisite for this lab.
+2. **Install IaC Stack Controller and register the alias.** Its [Helm chart]({{< relref "/docs/getting-started/helm" >}}) installs the controller, the `IaCStack` CRD and its permissions. In the values, a workflow registration ties an alias to an Argo namespace, template, runner identity, and parameter mapping. Here is the registration from the direct lab:
+
+   ```yaml
+   workflows:
+     - name: direct
+       namespace: argo-workflows
+       templateRef:
+         name: iacstack-quickstart-direct
+       serviceAccountName: iacstack-quickstart
+       contract:
+         authorization: false
+       parameters:
+         input:
+           intent: intent
+         output:
+           resolvedSource: resolved-source
+           result: execution-result
+   ```
+
+   The alias `direct` is what the stack selects. The output mapping tells the controller which global Argo parameters contain the resolved source and the functional result. This isolated example has no technical authorization or human approval.
+   One installation can register multiple aliases in the same `workflows` list. For example, one stack selects `direct` in `spec.workflowRef.name` and another selects `governed`. Each alias can have its own template, ServiceAccount, and contract. If a stack omits the alias, the controller uses the configured `defaultWorkflow`. See the [three aliases in the EKS labs]({{< relref "/docs/eks-labs" >}}).
+
+3. **Apply the workflow bundle.** It contains the runner's Kubernetes ServiceAccount and its permissions, the script ConfigMap and the `WorkflowTemplate`. The ServiceAccount lets the pod report task results and access the target and state backend. The template defines an entrypoint, accepts the JSON `intent`, sets the runner image and calls the mounted `validate-plan-apply.sh`. It exposes the files the runner writes as the two mapped outputs. Put your own scripts and tools here, not in the controller.
+
+[See the complete WorkflowTemplate and alias example]({{< relref "/docs/tutorials/create-workflow" >}}) · [Run the lab step by step]({{< relref "/docs/getting-started/quickstart" >}})
 
 ## 1. Declare the stack
 
@@ -32,11 +60,12 @@ The same manifest can be applied with `kubectl` or delivered through GitOps. [AP
 
 ## 2. From declaration to workflow
 
-When intent changes, the controller checks the alias, dependencies and suspension. When the stack is eligible, it submits the intent to the registered workflow in Argo. The workflow uses a ServiceAccount with access to the target and state backend.
+1. **The controller sees the stack.** It checks whether the stack is eligible, including the alias, dependencies and suspension. It creates an attempt and submits a Workflow in Argo from the registered template, with the stack's operation, source, inputs and attempt identity in `intent`.
+2. **Argo creates the pod.** It runs the configured image and script as the runner's ServiceAccount. In the direct lab, the script uses `iacstack intent read` to validate and read the intent, resolves the module to a commit, and runs OpenTofu validate, plan and apply when there is a change.
+3. **The result comes back through Argo.** The runner uses the Go CLI `iacstack` to write the contract files. Argo publishes them as `resolved-source` and `execution-result`; the controller watches the Workflow and updates the stack's status. The CLI is a ready-made way to speak the contract; you can use a different runner or implement the same contract yourself.
+4. **Optional gates live in the workflow.** A manual flow saves the plan and waits for a person to accept or reject it. OPA can add a policy decision. If technical authorization is enabled, the workflow requests an authorization for the current attempt and claims it before apply. The reviewer approves the change; the controller authorizes the attempt. A rejected plan never reaches apply.
 
-In the direct example, the runner resolves the commit, validates the module, plans and applies if there are changes. A governed workflow can also run OPA and request human approval. When the authorization contract is enabled, the workflow requests a controller grant for the current attempt and records its claim before apply. Authorization and human approval are distinct steps.
-
-[Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
+[Execution contract]({{< relref "/docs/reference/execution-contract" >}}) · [CLI reference]({{< relref "/docs/reference/execution-cli" >}}) · [Argo integration]({{< relref "/docs/how-it-works/argo-workflows" >}})
 
 ## 3. Follow the result
 

@@ -31,20 +31,27 @@ jobs:
 | OIDC role | Cluster workload identity |
 | job exit | Argo status plus functional result |
 
+### Put the plan script in the runner
+
+In this fragment, `command: [bash]` selects the interpreter. `source` is the Bash code Argo passes to that interpreter: it calls the `plan.sh` you already use in your pipeline.
+
 ```yaml
-# Argo template fragment
 script:
   image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
   command: [bash]
   env:
     - {name: INTENT, value: "{{workflow.parameters.intent}}"}
     - {name: WORKFLOW, value: "{{workflow.name}}"}
+  volumeMounts:
+    - {name: automation, mountPath: /opt/automation, readOnly: true}
   source: |
     set -euo pipefail
-    iacstack intent get sourceRef.repository
-    # Resolve validated source and target, run existing plan script.
-    # Publish resolved-source and functional result via CLI.
+    exec bash /opt/automation/plan.sh
 ```
+
+The image supplies the tools, such as Terraform and the `iacstack` CLI. The fragment assumes an `automation` volume in the WorkflowTemplate, for example a ConfigMap with the key `plan.sh`. The mount exposes that file at `/opt/automation/plan.sh`. If your image already ships the script at that path, use that image and remove the mount.
+
+The IaCStack's `spec.sourceRef` points to **a different location**: the repository, path, and version of the Terraform code. `plan.sh` reads that intent with the `iacstack` CLI, prepares the code, and runs the plan. Changing `sourceRef` does not change where the pod loads `plan.sh`.
 
 These snippets are fragments, not complete runnable workflows. For a concrete complete pipeline, use [Build a pipeline from scratch]({{< relref "/docs/tutorials/build-pipeline" >}}) and its downloadable manifest. Adapt source, backend, input mapping and identity. Preserve the saved plan through [workspace and artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}); integrate the CLI using [custom runners]({{< relref "/docs/tutorials/custom-runner" >}}). A plan-only review must not claim Verified for unapplied changes.
 

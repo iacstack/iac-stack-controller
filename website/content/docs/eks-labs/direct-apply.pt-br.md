@@ -4,6 +4,8 @@ weight: 10
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
+## O que você vai testar
+
 Crie um Security Group vazio na VPC do laboratório. Você verá o Terraform propor um recurso e o Argo seguir automaticamente até o apply.
 
 ## 1. Confira o EKS e o workflow

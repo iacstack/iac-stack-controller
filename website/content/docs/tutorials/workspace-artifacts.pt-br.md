@@ -13,7 +13,7 @@ Um novo Pod Argo não herda arquivos nem ambiente do anterior. O controller tran
 | Artifacts Argo / S3 | Transporte entre Pods e evidências retidas; configure repository e identidade |
 | Storage externo existente | Workflow controla download, verificação e acesso |
 
-O [lab de consumidores]({{< relref "/docs/tutorials/consumer-examples" >}}) usa PVC em /workspace e volumeClaimGC. State IaC continua no backend Kubernetes. Para EKS, a referência recomendada é artifacts em S3 e backend de state S3 separado, não PVC compartilhado. Veja [Preparação dos labs no EKS]({{< relref "/docs/eks-labs" >}}).
+O [template de pipeline do exemplo]({{< site-asset "examples/consumer/workflow.yaml" >}}) usa PVC em /workspace e volumeClaimGC. State IaC continua no backend Kubernetes. Para EKS, a referência recomendada é artifacts em S3 e backend de state S3 separado, não PVC compartilhado. Veja [Preparação dos labs no EKS]({{< relref "/docs/eks-labs" >}}).
 
 ```yaml
 volumeClaimTemplates:

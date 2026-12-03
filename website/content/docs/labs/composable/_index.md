@@ -115,9 +115,54 @@ message to a different value, inspect the new Plan, and approve that execution.
 The Apply step verifies and uses the saved plan, not a new one. When done, delete
 the disposable cluster as in the Kind quickstart.
 
-## Find the stage scripts
+## What each file does
 
-The lab’s [`scripts/` directory](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) has one entry point per step: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh`, and `checkov.py`. Shared helpers live in `scripts/helpers/`, separate from the stage logic. Update the script for the step you are working on instead of editing one file for the entire pipeline.
+These files live in [`examples/composable-pipeline/`](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline). Edit the stage you need without changing unrelated stages.
+
+| File | Responsibility |
+| --- | --- |
+| `recipes.yaml` | Defines the five stage combinations and the OPA profiles each recipe uses. |
+| `render.py` | Generates the Argo templates, controller aliases, and stack manifests. It also selects the state backend. |
+| `scripts/validate.sh` | Fetches the exact commit, prepares the module directory, and validates the HCL without opening remote state. |
+| `scripts/plan.sh` | Initializes the backend, saves the binary plan, and produces review artifacts or OPA input when enabled. |
+| `scripts/checkov.py` | Scans the module HCL and returns a pass or block result. |
+| `scripts/opa.sh` | Evaluates the plan with the selected profiles and returns a policy decision. |
+| `scripts/route.sh` | Combines Plan, Checkov, and OPA results to proceed, request approval, block, or stop with no changes. |
+| `scripts/approval-request.sh` | In managed approval mode, identifies the plan awaiting review, its deadline, and required fields. The Argo suspend step is generated separately; it is not a script. |
+| `scripts/authorize.sh` | Keeps Apply from running on a block, rejection, or empty plan. It also requests execution authorization from the controller when the recipe requires it. |
+| `scripts/apply.sh` | Checks the plan identity, claims authorization when required, applies the saved file, and verifies the result. |
+| `scripts/helpers/execution-context.sh` | Loads and validates the execution intent, commit, and target. It provides the function that identifies the plan together with that context. |
+| `scripts/helpers/backend.sh` | Prepares the module and initializes the chosen Kubernetes or S3 backend. |
+| `scripts/helpers/auth.sh` | Uses the runner identity or assumes the configured AWS roles without passing credentials as artifacts. |
+| `policy/profiles.json` and `policy/*.rego` | Define the optional profiles and rules that evaluate changes in the plan. |
+| `kubectl-iacstack` | Optional terminal client for fetching review evidence and submitting a decision. It does not run inside the pipeline. |
+| `tests/verify.py` | Tests the rendered manifests, script layout, and local security and authorization contract. |
+
+## How the files fit together
+
+```text
+recipes.yaml → render.py → Argo WorkflowTemplate
+
+validate.sh
+  ↓
+plan.sh
+  ↓
+Checkov → OPA (optional stages)
+  ↓
+route.sh
+  ↓
+human approval if required
+  ↓
+authorize.sh
+  ↓
+apply.sh if allowed
+```
+
+**Plan** saves the binary in the execution workspace and records its identity.
+**Checkov** scans code; **OPA** evaluates changes in the plan. If the recipe
+requires review, the workflow pauses before authorization. **Apply** checks the
+plan identity and uses the saved binary without generating a fresh plan to
+apply. Blocked, rejected, and no-change runs do not start Apply.
 
 ## Add only the parts you need
 

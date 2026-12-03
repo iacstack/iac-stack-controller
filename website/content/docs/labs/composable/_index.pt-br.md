@@ -116,9 +116,54 @@ revise o novo Plan e aprove aquela execução. O Apply verifica e usa o plano
 salvo, sem gerar outro plano pra aplicar. No fim, exclua o cluster descartável
 como no quickstart de Kind.
 
-## Encontre os scripts das etapas
+## O que cada arquivo faz
 
-A [pasta `scripts/` do lab](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) tem um arquivo por etapa: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh` e `checkov.py`. Os helpers compartilhados ficam em `scripts/helpers/`, separados da lógica de cada etapa. Pra alterar uma etapa, edite só o script correspondente, sem mexer nas outras.
+Os arquivos abaixo ficam em [`examples/composable-pipeline/`](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline). Edite a etapa que quer mudar sem precisar alterar as outras.
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `recipes.yaml` | Define as cinco combinações de etapas e os profiles OPA usados por cada receita. |
+| `render.py` | Gera os templates do Argo, os aliases do controller e os manifests das stacks. Também seleciona o backend do state. |
+| `scripts/validate.sh` | Baixa o commit exato, prepara o diretório do módulo e valida o HCL sem abrir o state remoto. |
+| `scripts/plan.sh` | Inicializa o backend, salva o plano binário e gera os artefatos de revisão ou a entrada do OPA quando habilitados. |
+| `scripts/checkov.py` | Escaneia o HCL do módulo e retorna se a checagem passou ou bloqueou. |
+| `scripts/opa.sh` | Avalia o plano com os profiles selecionados e devolve a decisão da política. |
+| `scripts/route.sh` | Combina o resultado do Plan, do Checkov e do OPA para seguir, pedir aprovação, bloquear ou encerrar sem mudanças. |
+| `scripts/approval-request.sh` | No modo de aprovação gerenciada, anuncia qual plano aguarda decisão, com prazo e os campos exigidos. O passo de pausa é gerado pelo Argo; não é outro script. |
+| `scripts/authorize.sh` | Não libera o Apply se houver bloqueio, rejeição ou nenhuma mudança. Quando a receita exige, também pede autorização de execução ao controller. |
+| `scripts/apply.sh` | Confere a identidade do plano, obtém autorização quando exigida, aplica o arquivo salvo e verifica o resultado. |
+| `scripts/helpers/execution-context.sh` | Carrega e valida a intenção, o commit e o destino. Fornece a função que identifica o plano junto com esse contexto. |
+| `scripts/helpers/backend.sh` | Prepara o módulo e inicializa o backend escolhido: Kubernetes ou S3. |
+| `scripts/helpers/auth.sh` | Usa a identidade do runner ou assume as roles AWS configuradas, sem passar credenciais por artefatos. |
+| `policy/profiles.json` e `policy/*.rego` | Definem os profiles opcionais e as regras que avaliam as mudanças do plano. |
+| `kubectl-iacstack` | Cliente opcional pra baixar a evidência e enviar uma decisão pelo terminal. Não roda dentro da pipeline. |
+| `tests/verify.py` | Testa os manifests gerados, os caminhos dos scripts e o contrato local de segurança e autorização. |
+
+## Como os arquivos se conectam
+
+```text
+recipes.yaml → render.py → WorkflowTemplate do Argo
+
+validate.sh
+  ↓
+plan.sh
+  ↓
+Checkov → OPA (etapas opcionais)
+  ↓
+route.sh
+  ↓
+aprovação humana, se exigida
+  ↓
+authorize.sh
+  ↓
+apply.sh, se liberado
+```
+
+O **Plan** salva o binário no workspace da execução e gera a identificação do
+plano. O **Checkov** lê o código; o **OPA** usa as mudanças do plano. Se a receita
+pedir revisão, o workflow pausa antes da autorização. O **Apply** confere a
+identificação e usa o binário já salvo, sem gerar um plano novo pra aplicar.
+Bloqueio, rejeição ou ausência de mudanças não disparam Apply.
 
 ## Use só as peças que você quiser
 

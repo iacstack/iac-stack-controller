@@ -24,6 +24,8 @@ argo lint --offline --kinds=workflowtemplates /tmp/iacstack-compose/workflows.ya
 Only the examples in this directory are changed. The official pipeline, released
 images, controller API, and Helm chart are not modified.
 
+See the per-file responsibilities and execution flow in the preview docs: [English](../../website/content/docs/labs/composable/_index.md) · [Português](../../website/content/docs/labs/composable/_index.pt-br.md).
+
 ## Optional S3 state backend
 
 All five recipes default to Kubernetes state. Select S3 with the same renderer:

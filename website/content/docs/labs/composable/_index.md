@@ -53,7 +53,9 @@ Access and versioning enabled on the bucket. The renderer does not create a buck
 or migrate existing stacks between Kubernetes and S3. Do not repoint an existing
 stack or reuse its state prefix for an unrelated deployment.
 
-Follow the setup above, but replace the render command with this one. Substitute
+For S3, use the controller, CRDs, and runner from the same development checkout.
+The [Kind CI setup](https://github.com/iacstack/iac-stack-controller/blob/624897c53f0da337cccfec90f159e7deef197f7d/tests/e2e/run.py#L296-L315) uses the checked-out chart and local controller image. The alpha.2 chart in the basic setup above was not tested with this S3 option.
+Once the development controller is installed, render with the command below. Substitute
 the bucket name, the bucket's AWS Region, and your chosen prefix before applying
 the generated manifests or registering the aliases.
 
@@ -183,7 +185,7 @@ artifacts. Preserve access controls on both the volume and any report storage.
 
 ## What has been validated
 
-- **Kind:** Terraform and OpenTofu passed the five recipes, HTML artifact retrieval after the Plan Pod was removed, managed approval, and S3 state against a local S3-compatible test service.
+- **Kind, Terraform and OpenTofu:** the five recipes ran in the managed-approval suite, and the HTML was retrieved after the Plan Pod was removed. All five recipes were rendered with S3 settings. The separate S3 execution test ran the direct and Checkov + OPA recipes against a local S3-compatible service.
 - **Still to validate on EKS:** the real runner identity, state and locking in AWS, the Argo artifact repository, and Apply with the reviewed plan. A Kind pass does not validate AWS permissions.
 
 [Kind feature tests](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050678) · [Lifecycle regression](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050734)

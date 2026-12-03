@@ -53,7 +53,9 @@ o bloqueio de acesso público e o versionamento ativados no bucket. O gerador n�
 state e não migra stacks existentes entre Kubernetes e S3. Não troque o backend
 de uma stack existente nem reutilize o prefixo dela pra outra instalação.
 
-Siga o preparo acima, mas troque o comando que gera os manifests por este.
+Para S3, use o controller, os CRDs e o runner da mesma revisão de desenvolvimento.
+O [preparo do CI em Kind](https://github.com/iacstack/iac-stack-controller/blob/624897c53f0da337cccfec90f159e7deef197f7d/tests/e2e/run.py#L296-L315) usa o chart do checkout e a imagem local do controller. O chart alpha.2 do preparo básico acima não foi testado com essa opção de S3.
+Depois de instalar o controller de desenvolvimento, gere os manifests com o comando abaixo.
 Substitua o nome do bucket, a região AWS dele e o prefixo antes de aplicar os
 manifests ou registrar os aliases.
 
@@ -185,7 +187,7 @@ relatórios.
 
 ## O que já foi homologado
 
-- **Kind:** Terraform e OpenTofu passaram pelas cinco receitas, pela leitura do HTML após a remoção do Pod do Plan, pela aprovação gerenciada e pelo state S3 usando um serviço compatível local.
+- **Kind, Terraform e OpenTofu:** as cinco receitas rodaram na suíte de aprovação gerenciada, e o HTML ficou acessível após a remoção do Pod do Plan. As cinco receitas foram geradas com S3. O teste separado de execução com state S3 rodou as receitas direta e Checkov + OPA contra um serviço compatível local.
 - **Ainda falta no EKS:** validar a identidade real do runner, o state e o lock na AWS, o repositório de artefatos do Argo e o Apply com o plano revisado. O Kind não valida permissões reais da AWS.
 
 [Testes da funcionalidade no Kind](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050678) · [Regressão do ciclo de vida](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050734)

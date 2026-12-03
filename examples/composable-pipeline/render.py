@@ -144,7 +144,7 @@ def workflow_blocks(opts, policy_keys):
     out["opa"] = {
         "name": "opa", "activeDeadlineSeconds": 60,
         "container": {
-            "image": OPA, "command": ["/busybox/sh"], "args": ["/lab/scripts/opa.sh", *policy_args],
+            "image": OPA, "command": ["/bin/sh"], "args": ["/lab/scripts/opa.sh", *policy_args],
             "volumeMounts": [mount("lab-scripts", "/lab/scripts", True), mount("policy", "/policy", True),
                              mount("workspace", "/workspace", True)],
         },

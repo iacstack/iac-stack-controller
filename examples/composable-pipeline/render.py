@@ -71,7 +71,10 @@ def step(name, ref=None, arguments=None, when=None):
     return [s]
 
 
-def workflow_blocks(opts):
+def workflow_blocks(opts, policy_keys):
+    # OPA recursively follows ConfigMap projection symlinks when passed the
+    # directory. Read each projected file exactly once.
+    policy_args = [arg for name in sorted(policy_keys) for arg in ("--data", f"/policy/{name}")]
     out = {}
     runtime_env = {
         "INTENT": "{{workflow.parameters.intent}}",
@@ -142,7 +145,7 @@ def workflow_blocks(opts):
         "name": "opa", "activeDeadlineSeconds": 60,
         "container": {
             "image": OPA, "command": ["/opa"],
-            "args": ["eval", "--fail", "--strict-builtin-errors", "--format=raw", "--data", "/policy",
+            "args": ["eval", "--fail", "--strict-builtin-errors", "--format=raw", *policy_args,
                      "--input", "/workspace/policy-input.json", "data.iacstack.engine.gate"],
             "volumeMounts": [mount("policy", "/policy", True), mount("workspace", "/workspace", True)],
         },
@@ -167,7 +170,7 @@ def render(opts):
     # Different renderer inputs do not overwrite the block library used by an active run.
     blocks_name = "iacstack-compose-blocks-" + hashlib.sha256(repr(variant).encode()).hexdigest()[:14]
     blocks = resource("argoproj.io/v1alpha1", "WorkflowTemplate", blocks_name,
-                      spec={"templates": workflow_blocks(opts)})
+                      spec={"templates": workflow_blocks(opts, policy["data"])})
     workflows, aliases, stacks, claims = [], [], [], []
     for name, recipe in recipes.items():
         if not isinstance(name, str) or not re.fullmatch("[a-z][a-z0-9-]{0,29}", name):

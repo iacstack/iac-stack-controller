@@ -164,9 +164,10 @@ class Lab:
         self.artifacts_image = f"iacstack-artifacts:{self.cluster}"
         self.engine_target = ENGINE_TARGETS[args.engine]
         self.images = [self.controller_image, self.runner_image, self.artifacts_image]
-        self.managed = args.scenario is not None and "managed-approval" in args.scenario
+        self.managed = not args.scenario or "managed-approval" in args.scenario
+        self.html_report = not args.scenario or "html-report" in args.scenario
         self.quickstart_image = None
-        if not args.scenario or "quickstart" in args.scenario or self.managed:
+        if not args.scenario or "quickstart" in args.scenario or self.managed or self.html_report:
             self.quickstart_image = f"iacstack-runner-{self.engine_target}:{self.cluster}"
             self.images.append(self.quickstart_image)
         self.images_built = False
@@ -235,7 +236,7 @@ class Lab:
             chart = Path(chart_dir) / f"{ARGO_CHART}.tgz"
             download_argo_chart(chart)
             extra = []
-            if self.managed:
+            if self.managed or self.html_report:
                 sdk = [{"name": "AWS_ACCESS_KEY_ID", "value": "iacstack-local"},
                        {"name": "AWS_SECRET_ACCESS_KEY", "value": "iacstack-local-artifacts"},
                        {"name": "AWS_REGION", "value": "us-east-1"}]
@@ -303,6 +304,8 @@ class Lab:
             config["workflows"].extend(integration["workflows"])
             if self.managed:
                 self.setup_managed(config)
+            if self.html_report:
+                self.setup_html_report(config)
             config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
             (self.diagnostics / "controller-values.yaml").write_text(yaml.safe_dump(config))
             command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)
@@ -318,10 +321,12 @@ class Lab:
                                         {"controller-config.yaml": yaml.safe_dump(config)}))
         self.kubectl("-n", STACKS, "rollout", "status", "deployment/iacstack-controller", "--timeout=240s")
 
-    def setup_managed(self, config):
+    def setup_artifact_repository(self):
         location = {"s3": {"bucket": "iacstack-artifacts", "endpoint": "artifact-store.argo-workflows.svc.cluster.local:9000",
                            "insecure": True, "useSDKCreds": True}}
         self.apply(configmap("iacstack-managed-artifacts", WORKFLOWS, {"s3": yaml.safe_dump(location)}))
+    def setup_managed(self, config):
+        self.setup_artifact_repository()
         renderer = ROOT / "examples/composable-pipeline/render.py"
         for variant in ("managed", "expiry"):
             dest = self.diagnostics / variant
@@ -344,6 +349,24 @@ class Lab:
                         obj["roleRef"]["name"] += "-expiry"
             self.apply(*docs)
             config["workflows"].extend(yaml.safe_load((dest / "controller-values.yaml").read_text())["workflows"])
+
+    def setup_html_report(self, config):
+        self.setup_artifact_repository()
+        renderer = ROOT / "examples/composable-pipeline/render.py"
+        for recipe, report in (("html-report", True), ("no-html-report", False)):
+            dest = self.diagnostics / recipe
+            recipes = self.diagnostics / f"{recipe}-recipe.yaml"
+            recipes.write_text(f"{recipe}: {{steps: [validate, plan, apply]}}\n")
+            extra = ["--report"] if report else []
+            command(sys.executable, renderer, "--out", dest, "--recipes", recipes,
+                    "--engine", self.args.engine, "--runner-image", self.quickstart_image, *extra)
+            docs = list(yaml.safe_load_all((dest / "workflows.yaml").read_text()))
+            if report:
+                template = next(obj for obj in docs if obj["kind"] == "WorkflowTemplate" and obj["spec"].get("entrypoint"))
+                template["spec"]["artifactRepositoryRef"] = {"configMap": "iacstack-managed-artifacts", "key": "s3"}
+            self.apply(*docs)
+            values = yaml.safe_load((dest / "controller-values.yaml").read_text())
+            config["workflows"].extend(values["workflows"])
 
     def artifact_command(self, subcommand, *args):
         return self.kubectl("-n", WORKFLOWS, "exec", "deployment/fixture-git", "--",
@@ -1057,7 +1080,76 @@ def managed_approval(lab):
     require(not lab.get("iacstack-quickstart", "cm", expire, missing=True), "expired plan was applied")
 
 
+def html_report(lab):
+    """Verify optional HTML on a real workflow and retrieve it without a Plan pod."""
+    marker = f"html-plan-private-test-value-{uuid.uuid4().hex}"
+    for recipe, enabled in (("html-report", True), ("no-html-report", False)):
+        name = f"compose-{recipe}"
+        obj = yaml.safe_load((lab.diagnostics / recipe / f"{name}.yaml").read_text())
+        obj["spec"]["inputs"]["message"] = marker
+        lab.apply(obj)
+        lab.wait(f"{name} applied", lambda: lab.execution(name).get("finishedAt"))
+        attempt = lab.execution(name)
+        require(attempt.get("result") == "Ready" and attempt.get("reason") == "Verified",
+                f"{name} did not apply: {attempt.get('result')}, {attempt.get('reason')}")
+        cm = lab.get("iacstack-quickstart", "cm", name)
+        require(cm.get("data", {}).get("message") == marker, "test value was not really applied")
+
+        workflow = lab.active_workflow(name)
+        nodes = workflow["status"]["nodes"]
+        plan_nodes = [(ident, node) for ident, node in nodes.items()
+                      if node.get("type") == "Pod" and node.get("displayName") == "plan"]
+        require(len(plan_nodes) == 1, f"expected exactly one Plan pod node for {name}")
+        node_id, node = plan_nodes[0]
+        artifacts = [item for item in node.get("outputs", {}).get("artifacts", []) if item["name"] == "plan-review"]
+        require(len(artifacts) == int(enabled), f"unexpected HTML artifact declaration for {name}")
+        if not enabled:
+            continue
+        pods = lab.get(WORKFLOWS, "pods", selector=f"workflows.argoproj.io/workflow={workflow['metadata']['name']}")["items"]
+        pod = next(p["metadata"]["name"] for p in pods
+                   if p["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == node_id)
+        lab.kubectl("-n", WORKFLOWS, "delete", "pod", pod, "--wait=true")
+        require(not lab.get(WORKFLOWS, "pod", pod, missing=True), "Plan pod was not deleted")
+
+        identity = "html-report-reader"
+        lab.kubectl("-n", STACKS, "create", "serviceaccount", identity)
+        lab.apply({"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role",
+                   "metadata": {"name": identity, "namespace": WORKFLOWS},
+                   "rules": [{"apiGroups": ["argoproj.io"], "resources": ["workflows"], "verbs": ["get"]},
+                             {"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get"],
+                              "resourceNames": ["iacstack-managed-artifacts"]}]},
+                  {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+                   "metadata": {"name": identity, "namespace": WORKFLOWS},
+                   "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": identity},
+                   "subjects": [{"kind": "ServiceAccount", "name": identity, "namespace": STACKS}]})
+        token = lab.kubectl("-n", STACKS, "create", "token", identity, "--duration=10m").stdout.strip()
+        with subprocess.Popen(["kubectl", "--kubeconfig", str(lab.kubeconfig), "-n", WORKFLOWS,
+                               "port-forward", "service/argo-workflows-server", ":2746"],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as forward:
+            try:
+                require(select.select([forward.stdout], [], [], 20)[0], "Argo port-forward did not become ready")
+                port = re.search(r"127\.0\.0\.1:(\d+)", forward.stdout.readline())
+                require(port, "Argo port-forward has no localhost address")
+                endpoint = (f"https://127.0.0.1:{port[1]}/artifact-files/{WORKFLOWS}/workflows/"
+                            f"{workflow['metadata']['name']}/{node_id}/outputs/plan-review")
+                result = subprocess.run(["curl", "-kfsS", "--max-time", "20", "-H", "@-", endpoint],
+                                        input=f"Authorization: Bearer {token}\n", text=True,
+                                        capture_output=True, timeout=25)
+                require(result.returncode == 0, f"could not download the HTML artifact: {result.stderr}")
+                body = result.stdout
+                require(body.lower().lstrip().startswith("<!doctype html>") and "</html>" in body,
+                        "the artifact is not a standalone HTML document")
+                require("<h1>Plan review</h1>" in body and "<span>1 create</span>" in body
+                        and "<code>kubernetes_config_map_v1.example</code>" in body,
+                        "the HTML does not summarize the planned ConfigMap creation")
+                require(marker not in body, "raw plan value leaked into the HTML artifact")
+            finally:
+                forward.terminate()
+                forward.wait(timeout=10)
+
+
 SCENARIOS = {
+    "html-report": html_report,
     "managed-approval": managed_approval,
     "quickstart": quickstart,
     "governed": governed,

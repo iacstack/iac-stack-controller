@@ -166,8 +166,9 @@ class Lab:
         self.images = [self.controller_image, self.runner_image, self.artifacts_image]
         self.managed = not args.scenario or "managed-approval" in args.scenario
         self.html_report = not args.scenario or "html-report" in args.scenario
+        self.s3_state = not args.scenario or "s3-state" in args.scenario
         self.quickstart_image = None
-        if not args.scenario or "quickstart" in args.scenario or self.managed or self.html_report:
+        if not args.scenario or "quickstart" in args.scenario or self.managed or self.html_report or self.s3_state:
             self.quickstart_image = f"iacstack-runner-{self.engine_target}:{self.cluster}"
             self.images.append(self.quickstart_image)
         self.images_built = False
@@ -306,6 +307,8 @@ class Lab:
                 self.setup_managed(config)
             if self.html_report:
                 self.setup_html_report(config)
+            if self.s3_state:
+                self.setup_s3_state(config)
             config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
             (self.diagnostics / "controller-values.yaml").write_text(yaml.safe_dump(config))
             command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)
@@ -367,6 +370,41 @@ class Lab:
             self.apply(*docs)
             values = yaml.safe_load((dest / "controller-values.yaml").read_text())
             config["workflows"].extend(values["workflows"])
+
+    def setup_s3_state(self, config):
+        # Only this lab uses Moto for state; Argo's review artifacts use the other bucket.
+        self.artifact_command("create-bucket", "--bucket", "iacstack-state-e2e")
+        self.artifact_command("put-bucket-versioning", "--bucket", "iacstack-state-e2e",
+                              "--versioning-configuration", "Status=Enabled")
+        dest = self.diagnostics / "s3-state"
+        recipes = self.diagnostics / "s3-state-recipes.yaml"
+        recipes.write_text("s3-direct: {steps: [validate, plan, apply]}\n"
+                           "s3-governed: {steps: [validate, plan, checkov, opa, apply], profiles: [baseline, kind]}\n")
+        renderer = ROOT / "examples/composable-pipeline/render.py"
+        command(sys.executable, renderer, "--out", dest, "--recipes", recipes, "--engine", self.args.engine,
+                "--runner-image", self.quickstart_image, "--backend", "s3",
+                "--s3-bucket", "iacstack-state-e2e", "--s3-region", "us-east-1", "--s3-prefix", "kind/e2e")
+        docs = list(yaml.safe_load_all((dest / "workflows.yaml").read_text()))
+        library = next(d for d in docs if d["metadata"]["name"].startswith("iacstack-compose-blocks-"))
+        # Point the test SDK at Moto and use only disposable credentials.
+        for template in library["spec"]["templates"]:
+            if template["name"] not in ("plan", "apply"):
+                continue
+            env = template["container"].setdefault("env", [])
+            env.extend({"name": key, "value": value} for key, value in {
+                "AWS_ACCESS_KEY_ID": "iacstack-local",
+                "AWS_SECRET_ACCESS_KEY": "iacstack-local-artifacts",
+                "AWS_ENDPOINT_URL_S3": S3_ENDPOINT,
+                "AWS_ENDPOINT_URL_STS": S3_ENDPOINT,
+                "AWS_ENDPOINT_URL_IAM": S3_ENDPOINT,
+                "AWS_EC2_METADATA_DISABLED": "true",
+                "TF_CLI_ARGS_init": "-backend-config=use_path_style=true "
+                                    "-backend-config=skip_credentials_validation=true "
+                                    "-backend-config=skip_requesting_account_id=true "
+                                    "-backend-config=skip_metadata_api_check=true",
+            }.items())
+        self.apply(*docs)
+        config["workflows"].extend(yaml.safe_load((dest / "controller-values.yaml").read_text())["workflows"])
 
     def artifact_command(self, subcommand, *args):
         return self.kubectl("-n", WORKFLOWS, "exec", "deployment/fixture-git", "--",
@@ -1148,7 +1186,53 @@ def html_report(lab):
                 forward.wait(timeout=10)
 
 
+def s3_state(lab):
+    """Exercise a direct and a governed recipe against real S3 API requests in Moto."""
+    bucket = "iacstack-state-e2e"
+    names = ("compose-s3-direct", "compose-s3-governed")
+
+    def await_apply(name, previous=0):
+        def probe():
+            run = lab.execution(name)
+            if run.get("sequence", 0) <= previous or not run.get("finishedAt"):
+                return None
+            require(run.get("result") == "Ready" and run.get("reason") == "Verified",
+                    f"{name} did not apply: {run.get('result')}, {run.get('reason')}")
+            return run
+        return lab.wait(f"S3 state apply for {name}", probe)
+
+    for name in names:
+        obj = yaml.safe_load((lab.diagnostics / "s3-state" / f"{name}.yaml").read_text())
+        lab.apply(obj)
+    for name in names:
+        await_apply(name)
+        require(lab.get("iacstack-quickstart", "cm", name), f"missing resource for {name}")
+
+    def state_version(name):
+        obj = json.loads(lab.artifact_command("head-object", "--bucket", bucket,
+                                              "--key", f"kind/e2e/{name}/terraform.tfstate"))
+        require(obj.get("ServerSideEncryption") == "AES256", f"unencrypted state for {name}")
+        require(obj.get("VersionId"), f"state version missing for {name}")
+        return obj["VersionId"]
+
+    versions = {name: state_version(name) for name in names}
+    target = names[0]
+    previous = lab.execution(target)["sequence"]
+    message = "updated-s3-state"
+    lab.patch(target, inputs={"message": message})
+    await_apply(target, previous)
+    require(lab.get("iacstack-quickstart", "cm", target)["data"]["message"] == message,
+            "second apply did not update the resource managed by the saved state")
+    require(state_version(target) != versions[target], "second apply did not update its S3 state")
+    require(state_version(names[1]) == versions[names[1]], "one stack overwrote another stack's S3 state")
+    objects = json.loads(lab.artifact_command("list-objects-v2", "--bucket", bucket, "--prefix", "kind/e2e/"))
+    require({e["Key"] for e in objects.get("Contents", [])} ==
+            {f"kind/e2e/{name}/terraform.tfstate" for name in names},
+            "unexpected state key or leftover lock")
+
+
 SCENARIOS = {
+    "s3-state": s3_state,
     "html-report": html_report,
     "managed-approval": managed_approval,
     "quickstart": quickstart,

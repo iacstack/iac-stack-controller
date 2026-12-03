@@ -80,7 +80,11 @@ def workflow_blocks(opts, policy_keys):
         "INTENT": "{{workflow.parameters.intent}}",
         "WORKFLOW": "{{workflow.name}}",
         "IAC_ENGINE": opts.engine,
+        "IACSTACK_BACKEND": opts.backend,
     }
+    if opts.backend == "s3":
+        runtime_env.update(IACSTACK_S3_BUCKET=opts.s3_bucket, IACSTACK_S3_REGION=opts.s3_region,
+                           IACSTACK_S3_PREFIX=opts.s3_prefix)
     auth_env = {"ASSUME_ROLE_FIRST": opts.first_role, "ASSUME_ROLE_SECOND": opts.second_role}
 
     def make(name, inputs, env, outputs, workspace=False):
@@ -172,6 +176,7 @@ def render(opts):
     variant = (
         opts.runner_image, opts.engine, opts.report, opts.managed_approval, opts.approval_seconds, opts.require_change_ticket, opts.first_role, opts.second_role,
         scripts["metadata"]["name"], script_items, policy["metadata"]["name"],
+        opts.backend, opts.s3_bucket, opts.s3_region, opts.s3_prefix,
     )
     # Different renderer inputs do not overwrite the block library used by an active run.
     blocks_name = "iacstack-compose-blocks-" + hashlib.sha256(repr(variant).encode()).hexdigest()[:14]
@@ -304,11 +309,23 @@ def main():
                    help="Publish plan.txt and enable Kubernetes approval for manual and OPA gates (requires artifact storage)")
     p.add_argument("--approval-seconds", type=int, default=86400)
     p.add_argument("--require-change-ticket", action="store_true")
+    p.add_argument("--backend", choices=("kubernetes", "s3"), default="kubernetes")
+    p.add_argument("--s3-bucket", default="")
+    p.add_argument("--s3-region", default="")
+    p.add_argument("--s3-prefix", default="")
     p.add_argument("--first-role", default="")
     p.add_argument("--second-role", default="")
     args = p.parse_args()
     if not re.fullmatch("[0-9a-f]{40}", args.source_revision):
         p.error("source revision must be a full commit SHA")
+    if args.backend == "s3":
+        segment = r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}"
+        if (not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", args.s3_bucket)
+                or len(args.s3_region) > 32 or not re.fullmatch(r"[a-z]{2}(-[a-z0-9]+)+-[0-9]+", args.s3_region)
+                or len(args.s3_prefix) > 180 or not re.fullmatch(rf"{segment}(/{segment})*", args.s3_prefix)):
+            p.error("S3 requires a DNS-safe --s3-bucket (no periods), --s3-region, and --s3-prefix")
+    elif any((args.s3_bucket, args.s3_region, args.s3_prefix)):
+        p.error("S3 fields require --backend s3")
     arn = r"arn:aws(-[a-z]+)*:iam::[0-9]{12}:role/[a-zA-Z0-9+=,.@_/-]+"
     if (args.second_role and not args.first_role
             or any(v and not re.fullmatch(arn, v) for v in [args.first_role, args.second_role])):

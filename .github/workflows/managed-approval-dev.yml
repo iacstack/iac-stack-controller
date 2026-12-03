@@ -37,12 +37,12 @@ jobs:
           "$RUNNER_TEMP/iacstack-venv/bin/pip" install PyYAML
       - name: Verify composable pipeline renderer
         run: '"$RUNNER_TEMP/iacstack-venv/bin/python" examples/composable-pipeline/tests/verify.py'
-      - name: Test approvals and HTML artifact lifecycle
+      - name: Test approvals, HTML artifacts and S3 state
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
           "$RUNNER_TEMP/iacstack-venv/bin/python" -u tests/e2e/run.py \
-            --scenario managed-approval --scenario html-report --engine "$ENGINE" --timeout 420 \
+            --scenario managed-approval --scenario html-report --scenario s3-state --engine "$ENGINE" --timeout 420 \
             --diagnostics "$RUNNER_TEMP/iacstack-managed"
       - name: Retain disposable Kind diagnostics
         if: always()

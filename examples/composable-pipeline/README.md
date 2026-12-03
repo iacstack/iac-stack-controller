@@ -24,6 +24,26 @@ argo lint --offline --kinds=workflowtemplates /tmp/iacstack-compose/workflows.ya
 Only the examples in this directory are changed. The official pipeline, released
 images, controller API, and Helm chart are not modified.
 
+## Optional S3 state backend
+
+All five recipes default to Kubernetes state. Select S3 with the same renderer:
+
+```bash
+python render.py --out /tmp/iacstack-compose-s3 \
+  --backend s3 --s3-bucket your-existing-bucket --s3-region us-east-1 \
+  --s3-prefix labs/isolated-cluster
+```
+
+Use a separate prefix for each cluster and environment. Each stack uses
+`<prefix>/<stack>/terraform.tfstate`. State objects are encrypted and native
+S3 lockfiles (`terraform.tfstate.tflock`) are enabled. Enable bucket versioning
+and restrict the runner's permissions to its state and lockfile scope.
+The Pod's AWS identity supplies credentials; for explicit role chaining, use a
+runner that includes the AWS CLI. No bucket is provisioned by the renderer.
+S3 state is independent of Argo's report/review artifact repository. An existing
+stack cannot switch bindings; use fresh lab stacks and do not target a resource
+already managed by another state. The lab workload is still a Kubernetes ConfigMap.
+
 ## Optional managed approval
 
 On this development branch, render with `--managed-approval` to use the Kubernetes decision flow for Manual Approval and for OPA's RequireApproval route. Argo publishes and serves the review artifact using your configured storage; the controller does not read or store it. See the [terminal guide](../../docs/managed-approval.md) for the contract, prerequisites and commands.

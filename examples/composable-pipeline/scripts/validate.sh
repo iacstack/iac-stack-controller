@@ -9,7 +9,8 @@ git init -q "$source_dir"
 git -C "$source_dir" fetch -q --depth=1 "$repository" "$reference"
 git -C "$source_dir" checkout -q --detach FETCH_HEAD
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$reference" ]]
-cd "$source_dir/$module"
+prepare_module
+cd "$work_module_dir"
 # Check formatting and configuration without opening the remote state.
 "$IAC_ENGINE" fmt -check -recursive
 "$IAC_ENGINE" init -backend=false -input=false

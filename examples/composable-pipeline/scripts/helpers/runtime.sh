@@ -13,13 +13,17 @@ reference="$(jq -er '.pinnedReference // .intent.sourceRef.version' <<<"$intent"
 [[ "$stack" =~ ^compose-[a-z][a-z0-9-]{0,29}$ ]]
 [[ "$operation" == apply || "$operation" == destroy ]]
 [[ "$IAC_ENGINE" == tofu || "$IAC_ENGINE" == terraform ]]
-binding="kind:iacstack-quickstart/$stack"
+source "$(dirname -- "${BASH_SOURCE[0]}")/backend.sh"
+source_dir=/workspace/source
+configure_backend
 existing="$(jq -r '.binding // empty' <<<"$intent")"
-[[ -z "$existing" || "$binding" == "$existing" ]]
+if [[ -n "$existing" && "$binding" != "$existing" ]]; then
+  echo "State binding differs from the existing stack; automatic migration is not supported" >&2
+  exit 2
+fi
 # Set the module inputs and paths shared by the stages.
 export TF_VAR_stack_name="$stack"
 export TF_VAR_message="$(jq -er '.intent.inputs.message' <<<"$intent")"
-source_dir=/workspace/source
 plan=/workspace/change.plan
 plan_args=()
 if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi

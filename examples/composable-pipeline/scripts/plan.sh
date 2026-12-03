@@ -7,10 +7,10 @@ source "$script_dir/helpers/auth.sh"
 
 # Reuse the same checked-out commit and open this stack’s state backend.
 authenticate
-cd "$source_dir/$module"
+cd "$work_module_dir"
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$reference" ]]
 iacstack resolve --reference "$reference" --binding "$binding"
-"$IAC_ENGINE" init -input=false "-backend-config=secret_suffix=$stack"
+init_backend
 # Save one binary plan. Exit 0 means no changes; 2 means changes found.
 status=0
 "$IAC_ENGINE" plan -input=false -detailed-exitcode -out="$plan" "${plan_args[@]}" || status=$?

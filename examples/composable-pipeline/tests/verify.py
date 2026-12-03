@@ -86,6 +86,55 @@ class ReferenceTests(unittest.TestCase):
                                     for m in stage["container"]["volumeMounts"]))
             self.assertEqual(expected, {})
 
+    def test_all_recipes_can_select_isolated_s3_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            default = self.generate(out)
+            flags = ("--backend", "s3", "--s3-bucket", "platform-state", "--s3-region", "us-east-1",
+                     "--s3-prefix", "labs/isolated-cluster")
+            s3 = self.generate(out, *flags)
+            block = lambda docs: next(d for d in docs if d["metadata"]["name"].startswith("iacstack-compose-blocks-"))
+            self.assertNotEqual(block(default)["metadata"]["name"], block(s3)["metadata"]["name"])
+            workflows = [d for d in s3 if d["kind"] == "WorkflowTemplate" and d["spec"].get("entrypoint")]
+            self.assertEqual(len(workflows), 5)
+            self.assertTrue(all(t["templateRef"]["name"] == block(s3)["metadata"]["name"]
+                                for w in workflows for t in w["spec"]["templates"][0]["steps"][0]))
+            stages = {t["name"]: t for t in block(s3)["spec"]["templates"]}
+            for stage in ("validate", "plan", "apply"):
+                env = {e["name"]: e["value"] for e in stages[stage]["container"]["env"]}
+                self.assertEqual([env[k] for k in ("IACSTACK_BACKEND", "IACSTACK_S3_BUCKET", "IACSTACK_S3_REGION",
+                                                  "IACSTACK_S3_PREFIX")],
+                                 ["s3", "platform-state", "us-east-1", "labs/isolated-cluster"])
+                self.assertNotIn("AWS_SECRET_ACCESS_KEY", env)
+            for disallowed in (("--backend", "s3"), ("--s3-bucket", "platform-state"),
+                               (*flags[:-1], "labs/../cluster")):
+                result = subprocess.run([sys.executable, str(ROOT / "render.py"), "--out", str(out), *disallowed],
+                                        capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+
+    def test_s3_backend_binding_and_init_contract(self):
+        script = r"""
+source "$1"
+stack=compose-manual
+source_dir=/mock
+module=module
+IAC_ENGINE=terraform
+terraform() { printf '%s\\n' "$@"; }
+configure_backend
+printf '%s\\n' "$binding"
+init_backend
+"""
+        result = subprocess.run(["bash", "-euc", script, "_", ROOT / "scripts/helpers/backend.sh"],
+                                env=os.environ | {"IACSTACK_BACKEND": "s3", "IACSTACK_S3_BUCKET": "platform-state",
+                                                  "IACSTACK_S3_REGION": "us-east-1", "IACSTACK_S3_PREFIX": "labs/team"},
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout.splitlines(), [
+            "s3://platform-state/labs/team/compose-manual/terraform.tfstate?region=us-east-1",
+            "init", "-input=false", "-backend-config=bucket=platform-state", "-backend-config=region=us-east-1",
+            "-backend-config=key=labs/team/compose-manual/terraform.tfstate", "-backend-config=encrypt=true",
+            "-backend-config=use_lockfile=true",
+        ])
+
     def test_second_role_requires_first(self):
         o = subprocess.run([sys.executable, str(ROOT / "render.py"), "--out", "/unused",
                             "--second-role", "arn:aws:iam::000000000001:role/test"], capture_output=True)
@@ -136,7 +185,7 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionTo
             scripts.mkdir()
             paths = {"/workspace": str(w), "/tmp/": str(temp) + "/"}
             (scripts / "helpers").mkdir()
-            for filename in ("helpers/runtime.sh", "helpers/auth.sh", "route.sh", "authorize.sh", "apply.sh"):
+            for filename in ("helpers/runtime.sh", "helpers/backend.sh", "helpers/auth.sh", "route.sh", "authorize.sh", "apply.sh"):
                 (scripts / filename).write_text(re.sub(
                     r"/workspace|/tmp/", lambda m: paths[m.group()], (ROOT / "scripts" / filename).read_text()))
             revision = "a" * 40

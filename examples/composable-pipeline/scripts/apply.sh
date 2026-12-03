@@ -7,7 +7,7 @@ source "$script_dir/helpers/auth.sh"
 
 # Get fresh credentials and verify the reviewed plan still matches this run.
 authenticate
-cd "$source_dir/$module"
+cd "$work_module_dir"
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$reference" ]]
 [[ "$(plan_token)" == "$TOKEN" ]]
 # Claim permission to apply, if required, before changing anything.

@@ -39,6 +39,48 @@ only**. It keeps the existing controller release and registers the five test ali
 To use Terraform, build/load the `runner-terraform` target and render with
 `--engine terraform --runner-image iacstack-runner-terraform:compose-dev`.
 
+## Use S3 for remote state
+
+All five recipes can use the same S3 backend option. Choose it when rendering
+your workflow manifests. The default remains Kubernetes, so the local Kind
+quickstart still works without an AWS account.
+
+For S3, use a fresh lab and a **private bucket that already exists**. Use a
+dedicated prefix for each lab or environment; the renderer gives each stack its
+own state object at `<prefix>/<stack>/terraform.tfstate`. The backend enables
+server-side encryption and uses `<key>.tflock` for locking. Keep S3 Block Public
+Access and versioning enabled on the bucket. The renderer does not create a bucket, copy state,
+or migrate existing stacks between Kubernetes and S3. Do not repoint an existing
+stack or reuse its state prefix for an unrelated deployment.
+
+Follow the setup above, but replace the render command with this one. Substitute
+the bucket name, the bucket's AWS Region, and your chosen prefix before applying
+the generated manifests or registering the aliases.
+
+```bash
+/tmp/iacstack-compose-venv/bin/python examples/composable-pipeline/render.py \
+  --out /tmp/iacstack-compose \
+  --backend s3 \
+  --s3-bucket my-private-state-bucket \
+  --s3-region us-east-1 \
+  --s3-prefix labs/composable
+```
+
+The examples still manage Kubernetes ConfigMaps. The AWS identity is for reading
+and writing state, not for provisioning AWS resources. Associate the AWS identity
+with the runner's ServiceAccount, `argo-workflows/iacstack-quickstart`, for
+example using EKS Pod Identity or IRSA. Scope the role to listing the bucket at
+the selected prefix, reading and writing the state file, and reading, writing
+and deleting its `.tflock` file. If the bucket uses a customer-managed KMS key, grant the required KMS access as well.
+For cross-account access, the runner can use `--first-role` and optionally
+`--second-role`; that path requires a runner image with AWS CLI and IAM trust
+for each hop. Do not pass AWS access keys in stack inputs, manifests, or outputs.
+
+**Remote state and Argo artifacts are independent.** These flags configure only
+where Terraform or OpenTofu stores state. They do not set up an Argo artifact
+repository. Review HTML and managed-approval artifacts still require storage
+configured separately in Argo.
+
 ## Run the five recipes
 
 Apply one of the generated manifests at a time. Watch the Argo workflow and the

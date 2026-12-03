@@ -39,6 +39,49 @@ lab**. Mantém a release atual do controller e cadastra os cinco aliases de test
 Pra usar Terraform, construa e carregue o target `runner-terraform` e gere os
 manifests com `--engine terraform --runner-image iacstack-runner-terraform:compose-dev`.
 
+## Use S3 para guardar o state
+
+As cinco receitas aceitam a mesma opção de backend S3. Escolha na hora de gerar
+os manifests dos workflows. O padrão continua sendo Kubernetes, então o
+quickstart de Kind segue funcionando sem conta AWS.
+
+Pra usar S3, comece com um lab novo e um **bucket privado que já existe**. Use um
+prefixo separado por lab ou ambiente. O gerador coloca o state de cada stack em
+`<prefixo>/<stack>/terraform.tfstate`. O backend usa criptografia no servidor
+e o arquivo `<chave>.tflock` pra travar o state durante a execução. Mantenha
+o bloqueio de acesso público e o versionamento ativados no bucket. O gerador não cria bucket, não copia
+state e não migra stacks existentes entre Kubernetes e S3. Não troque o backend
+de uma stack existente nem reutilize o prefixo dela pra outra instalação.
+
+Siga o preparo acima, mas troque o comando que gera os manifests por este.
+Substitua o nome do bucket, a região AWS dele e o prefixo antes de aplicar os
+manifests ou registrar os aliases.
+
+```bash
+/tmp/iacstack-compose-venv/bin/python examples/composable-pipeline/render.py \
+  --out /tmp/iacstack-compose \
+  --backend s3 \
+  --s3-bucket meu-bucket-privado-de-state \
+  --s3-region us-east-1 \
+  --s3-prefix labs/composable
+```
+
+Os exemplos continuam gerenciando ConfigMaps no Kubernetes. A identidade AWS
+serve pra ler e gravar o state, não pra provisionar infraestrutura na AWS.
+Associe a identidade à ServiceAccount do runner, `argo-workflows/iacstack-quickstart`,
+por exemplo com EKS Pod Identity ou IRSA. Limite a role à listagem do bucket no
+prefixo escolhido, à leitura e gravação do state e à leitura, gravação e
+exclusão do arquivo `.tflock`. Se o bucket usar uma chave KMS gerenciada pelo cliente, dê também as permissões necessárias
+nessa chave. Pra acesso entre contas, o runner pode usar `--first-role` e,
+opcionalmente, `--second-role`. Nesse caso, use uma imagem do runner com a AWS
+CLI e configure a relação de confiança de cada role. Não passe chaves AWS em
+inputs da stack, manifests ou saídas.
+
+**O state remoto e os artefatos do Argo são independentes.** Essas opções só
+configuram onde Terraform ou OpenTofu guarda o state. O HTML de revisão e os
+artefatos da aprovação gerenciada continuam dependendo de um repositório de
+artefatos configurado à parte no Argo.
+
 ## Rode as cinco receitas
 
 Aplique um manifesto gerado de cada vez. Acompanhe o workflow no Argo e o

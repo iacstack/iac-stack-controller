@@ -1,0 +1,44 @@
+name: IaCStack managed approval in Kind
+on:
+  push:
+    branches: [dev/v0.1.0-alpha.3]
+    paths:
+      - '.github/workflows/managed-approval-dev.yml'
+      - 'internal/**'
+      - 'examples/composable-pipeline/**'
+      - 'charts/**'
+      - 'config/**'
+      - 'tests/e2e/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [tofu, terraform]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Unit tests
+        run: go test ./...
+      - name: Install Kind and Python dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/iacstack-venv"
+          "$RUNNER_TEMP/iacstack-venv/bin/pip" install PyYAML
+      - name: Test approvals and artifact access
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          "$RUNNER_TEMP/iacstack-venv/bin/python" -u tests/e2e/run.py \
+            --scenario managed-approval --engine "$ENGINE" --timeout 420 \
+            --diagnostics "$RUNNER_TEMP/iacstack-managed"

@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Optional sample kubectl plugin. Install it in PATH beside iacstack.
+set -euo pipefail
+action="${1:?use plan|approve|reject STACK NAMESPACE [--plan-id ID] [--field key=value]}"
+stack="${2:?stack name required}"
+namespace="${3:?stack namespace required}"
+shift 3
+snapshot="$(kubectl -n "$namespace" get iacstack "$stack" -o json)"
+case "$action" in
+  plan)
+    [[ $# == 0 ]]
+    endpoint="${IACSTACK_ARGO_URL:?set the trusted HTTPS URL of your Argo Server}"
+    [[ "$endpoint" == https://* ]]
+    user_token="${IACSTACK_ARGO_TOKEN:?set a short-lived token for your own Kubernetes identity}"
+    # Reject header injection. Do not put the bearer token into curl's argv.
+    [[ "$user_token" =~ ^[A-Za-z0-9._~-]+$ ]]
+    path="$(iacstack approval plan-path <<<"$snapshot")"
+    printf 'Authorization: Bearer %s\n' "$user_token" |
+      curl -fsS --proto '=https' -H @- "${endpoint%/}$path"
+    ;;
+  approve|reject)
+    verdict=Approve
+    if [[ "$action" == reject ]]; then verdict=Reject; fi
+    iacstack approval decide "$@" --decision "$verdict" <<<"$snapshot" | kubectl create -f -
+    ;;
+  *) printf 'Unknown action: %s\n' "$action" >&2; exit 2 ;;
+esac

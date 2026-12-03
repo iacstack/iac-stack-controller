@@ -1,0 +1,56 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: iacstackapprovals.iacstack.io
+spec:
+  group: iacstack.io
+  scope: Namespaced
+  names:
+    kind: IaCStackApproval
+    plural: iacstackapprovals
+    singular: iacstackapproval
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [stack, stackUID, workflowUID, nodeID, planID, decision]
+              x-kubernetes-validations:
+                - rule: self == oldSelf
+                  message: Approval decisions are immutable.
+              properties:
+                stack:
+                  type: string
+                  minLength: 1
+                  maxLength: 253
+                stackUID:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                workflowUID:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                nodeID:
+                  type: string
+                  minLength: 1
+                  maxLength: 253
+                planID:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                decision:
+                  type: string
+                  enum: [Approve, Reject]
+                fields:
+                  type: object
+                  maxProperties: 6
+                  additionalProperties:
+                    type: string
+                    minLength: 1
+                    maxLength: 160

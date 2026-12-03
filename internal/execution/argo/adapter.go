@@ -127,6 +127,11 @@ func (a *Adapter) Get(ctx context.Context, req execution.Request) (*execution.Ru
 		a.logger(ctx, req).V(1).Info("execution contract invalid", "event", "execution.contract.invalid", "reason", reason, "output", output)
 	})
 	run.UID = string(w.GetUID())
+	gate, expected, gateErr := approvalGate(w, a.Config.Parameters.Output.ApprovalRequest, req)
+	run.Approval, run.ApprovalExpected = gate, expected
+	if gateErr != nil {
+		run.ContractError = true
+	}
 	return run, nil
 }
 

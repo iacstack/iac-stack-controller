@@ -1,0 +1,119 @@
+package controller
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
+	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+func ApprovalObject() *unstructured.Unstructured {
+	o := &unstructured.Unstructured{}
+	o.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackApproval"))
+	return o
+}
+
+// reconcileApproval only runs for a current, valid execution. Reservation and
+// technical authorization use the same Stack resourceVersion boundary.
+func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.Unstructured, run M,
+	engine execengine.Engine, req execengine.Request, w *execengine.Run) (bool, ctrl.Result, error) {
+	gate := w.Approval
+	now := r.clock()
+	if w.ApprovalExpected {
+		run["approvalExpected"] = true
+	}
+	if gate == nil {
+		return false, ctrl.Result{}, nil
+	}
+	public, err := runtime.DefaultUnstructuredConverter.ToUnstructured(gate)
+	if err != nil {
+		return true, ctrl.Result{}, err
+	}
+	name := gate.RecordName(req.Intent.UID)
+	public["recordName"] = name
+	run["approval"] = public
+	if !gate.Pending {
+		switch {
+		case matchesApproval(run, gate, gate.Delivered):
+			run["approvalState"] = "Delivered"
+		case !now.Before(gate.ExpiresAt):
+			run["approvalState"] = "Expired"
+		default:
+			run["approvalState"] = "Closed"
+		}
+		return false, ctrl.Result{}, nil
+	}
+	if !now.Before(gate.ExpiresAt) {
+		run["approvalState"] = "Expired"
+		return false, ctrl.Result{}, nil // The native gate defaults to Reject.
+	}
+
+	readAgain := ctrl.Result{RequeueAfter: min(gate.ExpiresAt.Sub(now), 3*time.Second)}
+	if readAgain.RequeueAfter <= 0 {
+		readAgain.RequeueAfter = time.Second
+	}
+	wait := func(reason, message string) (bool, ctrl.Result, error) {
+		return true, readAgain, r.report(ctx, stack, "ExecutionWaiting", reason, message, M{"execution": run})
+	}
+	run["phase"] = string(execengine.Waiting)
+	delete(run, "authorization")
+	record := ApprovalObject()
+	err = r.Reader.Get(ctx, client.ObjectKey{Namespace: stack.GetNamespace(), Name: name}, record)
+	if apierrors.IsNotFound(err) {
+		run["approvalState"] = "Pending"
+		return wait("Waiting", "Human decision required for the recorded plan.")
+	}
+	if err != nil {
+		return true, ctrl.Result{}, err
+	}
+
+	var d execengine.ApprovalDecision
+	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj(record.Object["spec"]), &d); err != nil ||
+		!d.ValidFor(*gate, req) || record.GetUID() == "" {
+		run["approvalState"] = "InvalidDecision"
+		return wait("Waiting", "Decision does not match the pending gate or required fields.")
+	}
+	accepted := obj(run["acceptedApproval"])
+	if len(accepted) == 0 {
+		run["acceptedApproval"] = M{"recordUID": string(record.GetUID()), "recordName": name, "planID": d.PlanID,
+			"nodeID": d.NodeID, "workflowUID": d.WorkflowUID, "decision": d.Decision}
+		run["approvalState"] = "Accepted"
+		return wait("Waiting", "Decision recorded. Delivering it to the workflow.")
+	}
+	if !matchesApproval(run, gate, d.Decision) || accepted["recordUID"] != string(record.GetUID()) {
+		run["approvalState"] = "DecisionChanged"
+		return wait("Waiting", "The original decision was replaced. A new plan is required.")
+	}
+	adapter, ok := engine.(execengine.ApprovalEngine)
+	if !ok {
+		return true, ctrl.Result{}, fmt.Errorf("configured integration cannot deliver approval")
+	}
+	// Reconciliation rechecks the stack's current intent before entering this
+	// method. Delivery rechecks the Workflow and uses atomic patch tests. If a
+	// stack change races with delivery, the existing technical claim still
+	// rejects a stale generation before Apply.
+	err = adapter.DeliverApproval(ctx, req, *gate, d, now)
+	return true, readAgain, err
+}
+
+func matchesApproval(run M, gate *execengine.ApprovalGate, decision string) bool {
+	a := obj(run["acceptedApproval"])
+	return gate != nil && a["workflowUID"] == gate.WorkflowUID && a["nodeID"] == gate.NodeID &&
+		a["planID"] == gate.PlanID && a["decision"] == decision
+}
+
+func canAuthorizeApproval(run M, w *execengine.Run) bool {
+	if !w.ApprovalExpected && !yes(run["approvalExpected"]) {
+		return true
+	}
+	return matchesApproval(run, w.Approval, "Approve") && !w.Approval.Pending &&
+		w.Approval.Delivered == "Approve" && !w.Approval.DeliveredAt.IsZero() &&
+		w.Approval.DeliveredAt.Before(w.Approval.ExpiresAt) && w.Approval.PlanID == w.Authorization
+}

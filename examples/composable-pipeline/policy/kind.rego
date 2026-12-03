@@ -18,8 +18,16 @@ unsafe if {
 	object.get(c.change.after, ["data", "message"], "") == "deny-me"
 }
 
+requires_review if {
+	some c in changes
+	is_object(c.change.after)
+	object.get(c.change.after, ["data", "message"], "") == "review-me"
+}
+
 result := {"decision": "Deny", "covered": []} if {
 	unsafe
+} else := {"decision": "RequireApproval", "covered": [c.address | some c in changes]} if {
+	requires_review
 } else := {"decision": "AutoApply", "covered": [c.address | some c in changes]} if {
 	count(changes) > 0
 }

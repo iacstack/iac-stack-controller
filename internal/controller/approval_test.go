@@ -1,0 +1,115 @@
+package controller
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
+	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+func TestManagedApprovalResumesOnlyExactGate(t *testing.T) {
+	r, _ := fixture(t)
+	a := r.Engines[r.DefaultWorkflow].(*argo.Adapter)
+	a.Config.Parameters.Output.ApprovalRequest = "approval-request"
+	tick(t, r, 4)
+	ctx := context.Background()
+	w := current(t, r)
+	// The fake client does not allocate UIDs or support arbitrary status
+	// patches on resources explicitly configured with a status subresource.
+	// Argo's Workflow CRD uses a regular update/patch for workflow status.
+	raw := w.DeepCopy()
+	if err := r.Delete(ctx, w); err != nil {
+		t.Fatal(err)
+	}
+	raw.SetResourceVersion("")
+	raw.SetUID("workflow-uid")
+	run := getRun(t, r)
+	token := strings.Repeat("a", 64)
+	req, err := requestFor(run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate := execengine.ApprovalRequest{Identity: req.Identity, PlanID: token, Artifact: "review", ExpiresAt: fixed.Add(time.Hour), Required: []string{"chg"}}
+	rawGate, _ := json.Marshal(gate)
+	src, _ := json.Marshal(execengine.ResolvedSource{Identity: req.Identity, Resolution: execengine.Resolution{Reference: "immutable", Binding: "target"}})
+	state, _ := json.Marshal(execengine.Progress{Identity: req.Identity, Phase: execengine.Waiting})
+	raw.Object["status"] = M{"phase": "Running", "outputs": M{"parameters": []any{
+		M{"name": a.Config.Parameters.Output.ResolvedSource, "value": string(src)},
+		M{"name": a.Config.Parameters.Output.State, "value": string(state)},
+		M{"name": "approval-request", "value": string(rawGate)},
+	}}, "nodes": M{
+		"plan-42": M{"type": "Pod", "phase": "Succeeded", "outputs": M{"artifacts": []any{M{"name": "review"}}}},
+		"gate-42": M{"type": "Suspend", "phase": "Running", "inputs": M{"parameters": []any{M{"name": execengine.ApprovalParameter, "value": string(rawGate)}}},
+			"outputs": M{"parameters": []any{M{"name": "approval", "valueFrom": M{"supplied": M{}}}, M{"name": "chg", "valueFrom": M{"supplied": M{}}}}}},
+		"other": M{"type": "Suspend", "phase": "Running"},
+	}}
+	status := raw.Object["status"]
+	if err := r.Create(ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	raw.Object["status"] = status
+	if err := r.Status().Update(ctx, raw); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, r, 1)
+	observed := getRun(t, r)
+	approval := obj(observed["approval"])
+	if approval["nodeID"] != "gate-42" || approval["artifactNodeID"] != "plan-42" || observed["approvalState"] != "Pending" {
+		t.Fatal(observed)
+	}
+	app := ApprovalObject()
+	app.SetName(str(approval["recordName"]))
+	app.SetNamespace(r.StackNamespace)
+	app.SetUID("approval-uid")
+	app.Object["spec"] = M{"stack": name, "stackUID": req.Intent.UID, "workflowUID": "workflow-uid", "nodeID": "gate-42",
+		"planID": strings.Repeat("b", 64), "decision": "Approve", "fields": M{"chg": "CHG001"}}
+	if err := r.Create(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, r, 1)
+	if getRun(t, r)["approvalState"] != "InvalidDecision" {
+		t.Fatal(getRun(t, r))
+	}
+	if err := r.Delete(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	app.SetResourceVersion("")
+	app.SetUID("valid-approval-uid")
+	obj(app.Object["spec"])["planID"] = token
+	if err := r.Create(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, r, 1)
+	if getRun(t, r)["approvalState"] != "Accepted" || getRun(t, r)["authorization"] != nil {
+		t.Fatal(getRun(t, r))
+	}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(raw), raw); err != nil {
+		t.Fatal(err)
+	}
+	if obj(obj(obj(raw.Object["status"])["nodes"])["other"])["phase"] != "Running" {
+		t.Fatal("unrelated gate changed")
+	}
+}
+
+func TestApprovalGrantRejectsResumeWithoutDecisionAndExpiredDelivery(t *testing.T) {
+	id := strings.Repeat("a", 64)
+	g := &execengine.ApprovalGate{ApprovalRequest: execengine.ApprovalRequest{PlanID: id, ExpiresAt: fixed.Add(time.Minute)},
+		WorkflowUID: "uid", NodeID: "node", Delivered: "Approve", DeliveredAt: fixed, Pending: false}
+	w := &execengine.Run{ApprovalExpected: true, Approval: g, Authorization: id}
+	if canAuthorizeApproval(M{}, w) {
+		t.Fatal("native resume bypassed the managed gate")
+	}
+	run := M{"acceptedApproval": M{"workflowUID": "uid", "nodeID": "node", "decision": "Approve", "planID": id}}
+	if !canAuthorizeApproval(run, w) {
+		t.Fatal("valid approval was rejected")
+	}
+	g.DeliveredAt = g.ExpiresAt
+	if canAuthorizeApproval(run, w) {
+		t.Fatal("expired delivery granted technical authorization")
+	}
+}

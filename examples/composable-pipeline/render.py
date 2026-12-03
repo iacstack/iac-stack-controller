@@ -101,11 +101,18 @@ def workflow_blocks(opts):
     make("validate", [], {}, [], True)
     make("plan", ["policy-enabled", "profiles"], auth_env | {
         "REPORT_ENABLED": str(opts.report).lower(),
+        "PUBLISH_REVIEW": str(opts.managed_approval).lower(),
         "POLICY_ENABLED": "{{inputs.parameters.policy-enabled}}",
         "POLICY_PROFILES": "{{inputs.parameters.profiles}}",
     }, [binding, output("plan-exit", "/tmp/plan-exit"), output("plan-token", "/tmp/plan-token")], True)
     if opts.report:
-        out["plan"]["outputs"]["artifacts"] = [{"name": "plan-review", "path": "/tmp/plan.html", "archive": {"none": {}}}]
+        out["plan"]["outputs"].setdefault("artifacts", []).append(
+            {"name": "plan-review", "path": "/tmp/plan.html", "archive": {"none": {}}})
+    if opts.managed_approval:
+        out["plan"]["outputs"].setdefault("artifacts", []).append(
+            {"name": "plan-review-text", "path": "/tmp/plan.txt", "archive": {"none": {}}})
+        make("approval-request", ["plan-id"], {"PLAN_ID": "{{inputs.parameters.plan-id}}", "APPROVAL_TTL": f"{opts.approval_seconds}s", "REQUIRE_CHG": str(opts.require_change_ticket).lower()},
+             [output("approval-envelope", "/tmp/iacstack-approval-request", "approval-request")])
     make("route", ["plan-exit", "security", "policy", "manual"], {
         "PLAN_EXIT": "{{inputs.parameters.plan-exit}}",
         "SECURITY_DECISION": "{{inputs.parameters.security}}",
@@ -154,7 +161,7 @@ def render(opts):
         ROOT / "policy/profiles.json",
     ])
     variant = (
-        opts.runner_image, opts.engine, opts.report, opts.first_role, opts.second_role,
+        opts.runner_image, opts.engine, opts.report, opts.managed_approval, opts.approval_seconds, opts.require_change_ticket, opts.first_role, opts.second_role,
         scripts["metadata"]["name"], policy["metadata"]["name"],
     )
     # Different renderer inputs do not overwrite the block library used by an active run.
@@ -194,7 +201,16 @@ def render(opts):
         approval_value = "Reject"
         local_templates = []
         if manual or governed:
-            pipeline.append(step("approval", when="{{steps.route.outputs.parameters.decision}} == RequireApproval"))
+            approval_when = "{{steps.route.outputs.parameters.decision}} == RequireApproval"
+            if opts.managed_approval:
+                pipeline.append(step("approval-request", blocks_name, {
+                    "plan-id": "{{steps.plan.outputs.parameters.plan-token}}",
+                }, approval_when))
+                pipeline.append(step("approval", arguments={
+                    "iacstack-approval-request": "{{steps.approval-request.outputs.parameters.approval-envelope}}",
+                }, when=approval_when))
+            else:
+                pipeline.append(step("approval", when=approval_when))
             approval_value = "{{=steps.route.outputs.parameters.decision == 'RequireApproval' ? steps.approval.outputs.parameters.approval : 'Reject'}}"
             local_templates.append({
                 "name": "approval", "suspend": {"duration": "24h"},
@@ -202,6 +218,15 @@ def render(opts):
                                             "default": "Reject", "description": "Review the saved plan before approving."}]},
                 "outputs": {"parameters": [{"name": "approval", "valueFrom": {"supplied": {}, "default": "Reject"}}]},
             })
+            if opts.managed_approval:
+                local_templates[-1]["suspend"]["duration"] = f"{opts.approval_seconds}s"
+                local_templates[-1]["inputs"]["parameters"].append(
+                    {"name": "iacstack-approval-request"})
+                if opts.require_change_ticket:
+                    local_templates[-1]["inputs"]["parameters"].append(
+                        {"name": "chg", "default": "", "description": "Change ticket"})
+                    local_templates[-1]["outputs"]["parameters"].append(
+                        {"name": "chg", "valueFrom": {"supplied": {}, "default": ""}})
         pipeline.append(step("authorize", blocks_name, {
             "decision": "{{steps.route.outputs.parameters.decision}}", "approval": approval_value,
             "token": "{{steps.plan.outputs.parameters.plan-token}}", "authorization": auth,
@@ -226,6 +251,8 @@ def render(opts):
         if authorization:
             claims.append(stack)
             params["authorization"] = "authorization-request"
+        if opts.managed_approval and (manual or governed):
+            params["approvalRequest"] = "approval-request"
         aliases.append({
             "name": stack, "namespace": NS, "templateRef": {"name": f"iacstack-{stack}"},
             "serviceAccountName": SA, "contract": {"authorization": authorization},
@@ -264,6 +291,10 @@ def main():
     p.add_argument("--source-revision", default=REVISION)
     p.add_argument("--report", action="store_true",
                    help="Publish plan.html (requires the development CLI and an Argo artifact repository)")
+    p.add_argument("--managed-approval", action="store_true",
+                   help="Publish plan.txt and enable Kubernetes approval for manual and OPA gates (requires artifact storage)")
+    p.add_argument("--approval-seconds", type=int, default=86400)
+    p.add_argument("--require-change-ticket", action="store_true")
     p.add_argument("--first-role", default="")
     p.add_argument("--second-role", default="")
     args = p.parse_args()

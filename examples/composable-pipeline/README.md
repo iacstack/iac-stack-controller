@@ -23,3 +23,7 @@ argo lint --offline --kinds=workflowtemplates /tmp/iacstack-compose/workflows.ya
 
 Only the examples in this directory are changed. The official pipeline, released
 images, controller API, and Helm chart are not modified.
+
+## Optional managed approval
+
+On this development branch, render with `--managed-approval` to use the Kubernetes decision flow for Manual Approval and for OPA's RequireApproval route. Argo publishes and serves the review artifact using your configured storage; the controller does not read or store it. See the [terminal guide](../../docs/managed-approval.md) for the contract, prerequisites and commands.

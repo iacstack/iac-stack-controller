@@ -14,10 +14,11 @@ type InputParameters struct {
 	Intent string `json:"intent"`
 }
 type OutputParameters struct {
-	State          string `json:"state"`
-	Authorization  string `json:"authorization"`
-	Result         string `json:"result"`
-	ResolvedSource string `json:"resolvedSource"`
+	State           string `json:"state"`
+	Authorization   string `json:"authorization"`
+	Result          string `json:"result"`
+	ResolvedSource  string `json:"resolvedSource"`
+	ApprovalRequest string `json:"approvalRequest,omitempty"`
 }
 type Parameters struct {
 	Input  InputParameters  `json:"input"`
@@ -82,6 +83,12 @@ func (w WorkflowConfig) Validate() error {
 	if p.State != "" {
 		outputs = append(outputs, p.State)
 	}
+	if p.ApprovalRequest != "" {
+		if !w.RequiresAuthorization() || p.State == "" {
+			return fmt.Errorf("approvalRequest requires state and technical authorization")
+		}
+		outputs = append(outputs, p.ApprovalRequest)
+	}
 	if w.RequiresAuthorization() || p.Authorization != "" {
 		outputs = append(outputs, p.Authorization)
 	}
@@ -94,6 +101,9 @@ func (w WorkflowConfig) Snapshot() execution.Data {
 		"intent": w.Parameters.Input.Intent, "state": w.Parameters.Output.State,
 		"authorization": w.Parameters.Output.Authorization, "result": w.Parameters.Output.Result,
 		"resolvedSource": w.Parameters.Output.ResolvedSource,
+	}
+	if w.Parameters.Output.ApprovalRequest != "" {
+		snapshot["approvalRequest"] = w.Parameters.Output.ApprovalRequest
 	}
 	if !w.RequiresAuthorization() {
 		snapshot["authorizationRequired"] = false

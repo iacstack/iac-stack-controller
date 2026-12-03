@@ -54,6 +54,10 @@ case "$stage" in
     [[ "$status" == 0 || "$status" == 2 ]]
     printf '%s\n' "$status" > /tmp/plan-exit
     plan_token > /tmp/plan-token
+    if [[ "${PUBLISH_REVIEW:-false}" == true ]]; then
+      umask 077
+      "$IAC_ENGINE" show -no-color "$plan" > /tmp/plan.txt
+    fi
     if [[ "${REPORT_ENABLED:-false}" == true ]]; then
       "$IAC_ENGINE" show -json "$plan" | iacstack report plan --output /tmp/plan.html
     fi
@@ -66,6 +70,11 @@ case "$stage" in
         else error("unsupported or errored plan") end
       ' > /workspace/policy-input.json
     fi
+    ;;
+  approval-request)
+    fields=()
+    if [[ "${REQUIRE_CHG:-false}" == true ]]; then fields+=(--require chg); fi
+    iacstack approval request --plan-id "$PLAN_ID" --artifact plan-review-text --ttl "$APPROVAL_TTL" "${fields[@]}"
     ;;
   route)
     # Workflow decisions use only server-controlled template parameters and fixed tool outcomes.

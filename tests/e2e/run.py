@@ -945,6 +945,37 @@ def managed_approval(lab):
     def as_user(who):
         return f"--as=system:serviceaccount:{STACKS}:{who}"
 
+    def explain(name):
+        stack = lab.stack(name) or {}
+        workflow = lab.active_workflow(name) or {}
+        print("Managed test diagnostics:", name, lab.reason(name), lab.execution(name).get("reason"), flush=True)
+        nodes = workflow.get("status", {}).get("nodes", {})
+        for ident, node in nodes.items():
+            print("node", ident, node.get("displayName"), node.get("phase"), node.get("message", ""), flush=True)
+        if stack.get("status", {}).get("result"):
+            print("result", stack["status"]["result"], flush=True)
+        for pod in lab.get(WORKFLOWS, "pods", selector=f"workflows.argoproj.io/workflow={workflow.get('metadata', {}).get('name', 'missing')}")["items"]:
+            node_id = pod["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id")
+            if nodes.get(node_id, {}).get("phase") in ("Failed", "Error") or pod.get("status", {}).get("phase") == "Failed":
+                for container in ("main", "wait"):
+                    log = lab.kubectl("-n", WORKFLOWS, "logs", pod["metadata"]["name"], "-c", container, "--tail=20", check=False)
+                    print(container, log.stdout or log.stderr, flush=True)
+
+    def expect(name, phase, reason=None):
+        def probe():
+            attempt = lab.execution(name)
+            if not attempt.get("finishedAt"):
+                return None
+            if attempt.get("result") != phase or (reason and attempt.get("reason") != reason):
+                explain(name)
+                raise AssertionError(f"{name} ended in {attempt.get('result')}, expected {phase}")
+            return attempt
+        try:
+            return lab.wait(f"{name} -> {phase}", probe)
+        except AssertionError:
+            explain(name)
+            raise
+
     def start(recipe, message=None, variant="managed"):
         obj = yaml.safe_load((lab.diagnostics / variant / f"compose-{recipe}.yaml").read_text())
         if message:
@@ -1007,21 +1038,21 @@ def managed_approval(lab):
         forward.terminate()
         forward.wait(timeout=10)
     lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(name, gate, "Approve")))
-    lab.terminal(name, "Ready", reason="Verified")
+    expect(name, "Ready", reason="Verified")
     require(lab.get("iacstack-quickstart", "cm", name), "approved plan did not apply")
 
     names = [start(recipe) for recipe in ("direct", "checkov", "combined")]
     for direct in names:
-        lab.terminal(direct, "Ready", reason="Verified")
+        expect(direct, "Ready", reason="Verified")
         require(not lab.execution(direct).get("approval"), "unnecessary human gate")
     opa = start("opa", "review-me")
     opa_gate = wait_gate(opa)["approval"]
     lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(opa, opa_gate, "Reject")))
-    lab.terminal(opa, "ReconcileBlocked")
+    expect(opa, "ReconcileBlocked")
     require(not lab.get("iacstack-quickstart", "cm", opa, missing=True), "rejected plan was applied")
     expire = start("expire", variant="expiry")
     expired_gate = wait_gate(expire)["approval"]
-    lab.terminal(expire, "ReconcileBlocked")
+    expect(expire, "ReconcileBlocked")
     lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(expire, expired_gate, "Approve")))
     require(not lab.get("iacstack-quickstart", "cm", expire, missing=True), "expired plan was applied")
 

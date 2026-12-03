@@ -35,6 +35,8 @@ jobs:
           echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
           python3 -m venv "$RUNNER_TEMP/iacstack-venv"
           "$RUNNER_TEMP/iacstack-venv/bin/pip" install PyYAML
+      - name: Verify composable pipeline renderer
+        run: '"$RUNNER_TEMP/iacstack-venv/bin/python" examples/composable-pipeline/tests/verify.py'
       - name: Test approvals and HTML artifact lifecycle
         env:
           ENGINE: ${{ matrix.engine }}

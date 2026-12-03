@@ -14,7 +14,7 @@ SA = "iacstack-quickstart"
 REPOSITORY = "https://github.com/iacstack/iac-stack-controller.git"
 MODULE = "website/static/examples/quickstart/module"
 REVISION = "c562e6e2cdb1aae8c8a58fe86191f2dfd5f709ef"
-OPA = "openpolicyagent/opa:1.11.0-static"
+OPA = "openpolicyagent/opa:1.11.0-static-debug"
 SCANNER = "bridgecrew/checkov:3.3.17"
 
 
@@ -89,7 +89,7 @@ def workflow_blocks(opts, policy_keys):
             item["inputs"] = {"parameters": [{"name": key} for key in inputs]}
         item["container"] = {
             "image": opts.runner_image, "imagePullPolicy": "IfNotPresent",
-            "command": ["bash"], "args": ["/lab/scripts/stages.sh", name],
+            "command": ["bash"], "args": [f"/lab/scripts/{name}.sh"],
             "env": [parameter(k, v) for k, v in (runtime_env | env).items()],
             "volumeMounts": [mount("lab-scripts", "/lab/scripts", True)]
             + ([mount("workspace", "/workspace")] if workspace else []),
@@ -144,10 +144,9 @@ def workflow_blocks(opts, policy_keys):
     out["opa"] = {
         "name": "opa", "activeDeadlineSeconds": 60,
         "container": {
-            "image": OPA, "command": ["/opa"],
-            "args": ["eval", "--fail", "--strict-builtin-errors", "--format=raw", *policy_args,
-                     "--input", "/workspace/policy-input.json", "data.iacstack.engine.gate"],
-            "volumeMounts": [mount("policy", "/policy", True), mount("workspace", "/workspace", True)],
+            "image": OPA, "command": ["/busybox/sh"], "args": ["/lab/scripts/opa.sh", *policy_args],
+            "volumeMounts": [mount("lab-scripts", "/lab/scripts", True), mount("policy", "/policy", True),
+                             mount("workspace", "/workspace", True)],
         },
     }
     return list(out.values())

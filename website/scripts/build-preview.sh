@@ -38,3 +38,16 @@ printf '/*\n  X-Robots-Tag: noindex, nofollow\n' >> public/_headers
 test -s public/docs/index.html
 test -s public/pt-br/docs/index.html
 grep -Fq "$preview_url" public/sitemap.xml
+
+# Check both localized demo pages and their published assets. The GIF is
+# intentionally identical to the one displayed in the repository README.
+grep -Fq '#reconciliation-demo' public/index.html
+grep -Fq '#reconciliation-demo' public/pt-br/index.html
+grep -Fq '/media/ec2-reconciliation.en.mp4' public/docs/how-it-works/index.html
+grep -Fq '/media/ec2-reconciliation.pt-br.mp4' public/pt-br/docs/how-it-works/index.html
+for demo in public/docs/how-it-works/index.html public/pt-br/docs/how-it-works/index.html; do
+  grep -Fq '/media/ec2-reconciliation.gif' "$demo"
+done
+test -s public/media/ec2-reconciliation.en.mp4
+test -s public/media/ec2-reconciliation.pt-br.mp4
+cmp ../docs/media/ec2-reconciliation.gif public/media/ec2-reconciliation.gif

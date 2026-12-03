@@ -73,6 +73,10 @@ revise o novo Plan e aprove aquela execução. O Apply verifica e usa o plano
 salvo, sem gerar outro plano pra aplicar. No fim, exclua o cluster descartável
 como no quickstart de Kind.
 
+## Encontre os scripts das etapas
+
+A [pasta `scripts/` do lab](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) tem um arquivo por etapa: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh` e `checkov.py`. Os helpers compartilhados ficam separados da lógica de cada etapa. Pra alterar uma etapa, edite só o script correspondente, sem mexer nas outras.
+
 ## Use só as peças que você quiser
 
 - **Pipeline:** abra o [recipes.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/v0.1.0-alpha.3/examples/composable-pipeline/recipes.yaml). Reaproveite os templates do Argo, copie uma receita ou substitua qualquer bloco. Os passos auxiliares preservam o contrato de execução.

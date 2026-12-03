@@ -1,0 +1,29 @@
+# Shared intent validation, workspace paths, and the saved-plan identity.
+intent="$(iacstack intent read)"
+stack="$(jq -er '.intent.stack' <<<"$intent")"
+operation="$(jq -er '.intent.operation' <<<"$intent")"
+intent_hash="$(jq -er '.intentHash' <<<"$intent")"
+repository="$(jq -er '.intent.sourceRef.repository' <<<"$intent")"
+module="$(jq -er '.intent.sourceRef.path' <<<"$intent")"
+reference="$(jq -er '.pinnedReference // .intent.sourceRef.version' <<<"$intent")"
+# This lab deliberately allowlists the source and uses the existing isolated Kind namespace.
+[[ "$repository" == https://github.com/iacstack/iac-stack-controller.git ]]
+[[ "$module" == website/static/examples/quickstart/module ]]
+[[ "$reference" =~ ^[0-9a-f]{40}$ ]]
+[[ "$stack" =~ ^compose-[a-z][a-z0-9-]{0,29}$ ]]
+[[ "$operation" == apply || "$operation" == destroy ]]
+[[ "$IAC_ENGINE" == tofu || "$IAC_ENGINE" == terraform ]]
+binding="kind:iacstack-quickstart/$stack"
+existing="$(jq -r '.binding // empty' <<<"$intent")"
+[[ -z "$existing" || "$binding" == "$existing" ]]
+export TF_VAR_stack_name="$stack"
+export TF_VAR_message="$(jq -er '.intent.inputs.message' <<<"$intent")"
+source_dir=/workspace/source
+plan=/workspace/change.plan
+plan_args=()
+if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
+
+plan_token() {
+  printf '%s\n' "$(sha256sum "$plan" | cut -d ' ' -f1)" "$reference" "$binding" "$intent_hash" "$IAC_ENGINE" |
+    sha256sum | cut -d ' ' -f1
+}

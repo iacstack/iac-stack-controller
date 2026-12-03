@@ -57,6 +57,24 @@ class ReferenceTests(unittest.TestCase):
                 {"name": "plan-review", "path": "/tmp/plan.html", "archive": {"none": {}}}
             ])
 
+    def test_each_stage_has_its_own_entrypoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            docs = self.generate(Path(directory), "--managed-approval")
+            bundle = next(d for d in docs if d["metadata"]["name"].startswith("iacstack-compose-scripts-"))
+            block = next(d for d in docs if d["metadata"]["name"].startswith("iacstack-compose-blocks-"))
+            expected = {stage: f"{stage}.sh" for stage in
+                        ("validate", "plan", "apply", "opa", "route", "authorize", "approval-request")}
+            expected["checkov"] = "checkov.py"
+            self.assertNotIn("stages.sh", bundle["data"])
+            for stage in block["spec"]["templates"]:
+                name = stage["name"]
+                filename = expected.pop(name)
+                self.assertIn(filename, bundle["data"])
+                self.assertEqual(stage["container"]["args"][0], f"/lab/scripts/{filename}")
+                self.assertTrue(any(m["mountPath"] == "/lab/scripts" and m["readOnly"]
+                                    for m in stage["container"]["volumeMounts"]))
+            self.assertEqual(expected, {})
+
     def test_second_role_requires_first(self):
         o = subprocess.run([sys.executable, str(ROOT / "render.py"), "--out", "/unused",
                             "--second-role", "arn:aws:iam::000000000001:role/test"], capture_output=True)
@@ -103,10 +121,12 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionTo
             (src / module).mkdir(parents=True)
             plan = w / "change.plan"
             plan.write_bytes(b"reviewed plan")
-            script = temp / "stages.sh"
-            paths = {"/lab/scripts": str(ROOT / "scripts"), "/workspace": str(w), "/tmp/": str(temp) + "/"}
-            script.write_text(re.sub(r"/lab/scripts|/workspace|/tmp/",
-                                     lambda m: paths[m.group()], (ROOT / "scripts/stages.sh").read_text()))
+            scripts = temp / "scripts"
+            scripts.mkdir()
+            paths = {"/workspace": str(w), "/tmp/": str(temp) + "/"}
+            for filename in ("runtime.sh", "auth.sh", "route.sh", "authorize.sh", "apply.sh"):
+                (scripts / filename).write_text(re.sub(
+                    r"/workspace|/tmp/", lambda m: paths[m.group()], (ROOT / "scripts" / filename).read_text()))
             revision = "a" * 40
             intent_hash = "b" * 64
             fixture = {
@@ -133,10 +153,10 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionTo
                 "TRACE": str(trace), "REVISION": revision, "ASSUME_ROLE_FIRST": "", "ASSUME_ROLE_SECOND": "",
                 "PLAN_EXIT": "2", "SECURITY_DECISION": "Block", "POLICY_DECISION": "AutoApply", "MANUAL": "false",
             }
-            subprocess.run(["bash", script, "route"], check=True, env=env)
+            subprocess.run(["bash", scripts / "route.sh"], check=True, env=env)
             self.assertEqual((temp / "decision").read_text().strip(), "Deny")
             env |= {"DECISION": "Deny", "APPROVAL": "Reject", "TOKEN": "unused", "AUTHORIZATION_ENABLED": "true"}
-            subprocess.run(["bash", script, "authorize"], check=True, env=env)
+            subprocess.run(["bash", scripts / "authorize.sh"], check=True, env=env)
             self.assertEqual((temp / "apply-request").read_text().strip(), "none")
             self.assertNotIn("authorization request", trace.read_text())
             use = [sha256(plan.read_bytes()).hexdigest(), revision, "kind:iacstack-quickstart/compose-direct",
@@ -144,12 +164,12 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionTo
             token = sha256(("\n".join(use) + "\n").encode()).hexdigest()
             env["TOKEN"] = token
             plan.write_bytes(b"modified after approval")
-            blocked = subprocess.run(["bash", script, "apply"], env=env, capture_output=True)
+            blocked = subprocess.run(["bash", scripts / "apply.sh"], env=env, capture_output=True)
             self.assertNotEqual(blocked.returncode, 0)
             self.assertNotIn("terraform apply", trace.read_text())
             self.assertNotIn("authorization claim", trace.read_text())
             plan.write_bytes(b"reviewed plan")
-            subprocess.run(["bash", script, "apply"], check=True, env=env)
+            subprocess.run(["bash", scripts / "apply.sh"], check=True, env=env)
             accepted = trace.read_text()
             self.assertLess(accepted.index("authorization claim"), accepted.index("terraform apply"))
             self.assertIn(str(plan), accepted)

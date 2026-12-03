@@ -73,6 +73,10 @@ message to a different value, inspect the new Plan, and approve that execution.
 The Apply step verifies and uses the saved plan, not a new one. When done, delete
 the disposable cluster as in the Kind quickstart.
 
+## Find the stage scripts
+
+The lab’s [`scripts/` directory](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) has one entry point per step: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh`, and `checkov.py`. Shared helpers are kept separate from the stage logic. Update the script for the step you are working on instead of editing one file for the entire pipeline.
+
 ## Add only the parts you need
 
 - **Pipeline:** start from [recipes.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/v0.1.0-alpha.3/examples/composable-pipeline/recipes.yaml). Reuse the Argo templates, copy one recipe, or swap any block. Routing and authorization glue preserve the existing execution contract.

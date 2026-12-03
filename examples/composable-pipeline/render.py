@@ -157,14 +157,21 @@ def render(opts):
     catalog = json.loads((ROOT / "policy/profiles.json").read_text())["iacstack_profiles"]
     if not isinstance(recipes, dict) or not recipes:
         raise ValueError("Expected a nonempty map of recipes")
-    scripts = config("iacstack-compose-scripts", [p for p in (ROOT / "scripts").iterdir() if p.suffix in (".sh", ".py")])
+    scripts_root = ROOT / "scripts"
+    script_paths = sorted(p for p in scripts_root.rglob("*")
+                          if p.is_file() and p.suffix in (".sh", ".py"))
+    if len({p.name for p in script_paths}) != len(script_paths):
+        raise ValueError("Script filenames must be unique across the ConfigMap")
+    scripts = config("iacstack-compose-scripts", script_paths)
+    # ConfigMap keys cannot contain slashes; the volume projection restores folders.
+    script_items = [{"key": p.name, "path": p.relative_to(scripts_root).as_posix()} for p in script_paths]
     policy = config("iacstack-compose-policy", [
         *[p for p in (ROOT / "policy").glob("*.rego") if not p.name.endswith("_test.rego")],
         ROOT / "policy/profiles.json",
     ])
     variant = (
         opts.runner_image, opts.engine, opts.report, opts.managed_approval, opts.approval_seconds, opts.require_change_ticket, opts.first_role, opts.second_role,
-        scripts["metadata"]["name"], policy["metadata"]["name"],
+        scripts["metadata"]["name"], script_items, policy["metadata"]["name"],
     )
     # Different renderer inputs do not overwrite the block library used by an active run.
     blocks_name = "iacstack-compose-blocks-" + hashlib.sha256(repr(variant).encode()).hexdigest()[:14]
@@ -244,7 +251,7 @@ def render(opts):
             "volumeClaimTemplates": [{"metadata": {"name": "workspace"}, "spec": {
                 "accessModes": ["ReadWriteOnce"], "resources": {"requests": {"storage": "1Gi"}},
             }}],
-            "volumes": [{"name": "lab-scripts", "configMap": {"name": scripts["metadata"]["name"]}},
+            "volumes": [{"name": "lab-scripts", "configMap": {"name": scripts["metadata"]["name"], "items": script_items}},
                         {"name": "policy", "configMap": {"name": policy["metadata"]["name"]}}],
             "templates": [{"name": "pipeline", "steps": pipeline}, *local_templates],
         }

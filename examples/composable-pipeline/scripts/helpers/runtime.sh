@@ -16,6 +16,7 @@ reference="$(jq -er '.pinnedReference // .intent.sourceRef.version' <<<"$intent"
 binding="kind:iacstack-quickstart/$stack"
 existing="$(jq -r '.binding // empty' <<<"$intent")"
 [[ -z "$existing" || "$binding" == "$existing" ]]
+# Set the module inputs and paths shared by the stages.
 export TF_VAR_stack_name="$stack"
 export TF_VAR_message="$(jq -er '.intent.inputs.message' <<<"$intent")"
 source_dir=/workspace/source
@@ -23,6 +24,7 @@ plan=/workspace/change.plan
 plan_args=()
 if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
 
+# Bind review and authorization to the exact plan, source, target and engine.
 plan_token() {
   printf '%s\n' "$(sha256sum "$plan" | cut -d ' ' -f1)" "$reference" "$binding" "$intent_hash" "$IAC_ENGINE" |
     sha256sum | cut -d ' ' -f1

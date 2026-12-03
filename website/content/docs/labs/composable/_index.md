@@ -75,7 +75,7 @@ the disposable cluster as in the Kind quickstart.
 
 ## Find the stage scripts
 
-The lab’s [`scripts/` directory](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) has one entry point per step: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh`, and `checkov.py`. Shared helpers are kept separate from the stage logic. Update the script for the step you are working on instead of editing one file for the entire pipeline.
+The lab’s [`scripts/` directory](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) has one entry point per step: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh`, and `checkov.py`. Shared helpers live in `scripts/helpers/`, separate from the stage logic. Update the script for the step you are working on instead of editing one file for the entire pipeline.
 
 ## Add only the parts you need
 

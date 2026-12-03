@@ -75,7 +75,7 @@ como no quickstart de Kind.
 
 ## Encontre os scripts das etapas
 
-A [pasta `scripts/` do lab](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) tem um arquivo por etapa: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh` e `checkov.py`. Os helpers compartilhados ficam separados da lógica de cada etapa. Pra alterar uma etapa, edite só o script correspondente, sem mexer nas outras.
+A [pasta `scripts/` do lab](https://github.com/iacstack/iac-stack-controller/tree/dev/v0.1.0-alpha.3/examples/composable-pipeline/scripts) tem um arquivo por etapa: `validate.sh`, `plan.sh`, `apply.sh`, `opa.sh` e `checkov.py`. Os helpers compartilhados ficam em `scripts/helpers/`, separados da lógica de cada etapa. Pra alterar uma etapa, edite só o script correspondente, sem mexer nas outras.
 
 ## Use só as peças que você quiser
 

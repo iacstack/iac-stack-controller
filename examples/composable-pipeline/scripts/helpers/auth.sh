@@ -4,6 +4,7 @@ authenticate() {
   [[ -n "$first" || -z "$second" ]] || { echo "Role 2 requires role 1" >&2; return 2; }
   [[ -n "$first" ]] || return 0
   [[ $- != *x* ]] || { set +x; enabled=1; }
+# Assume the roles in order; the first session is used to assume the second.
   for arn in "$first" "$second"; do
     [[ -n "$arn" ]] || continue
     [[ "$arn" =~ ^arn:aws(-[a-z]+)*:iam::[0-9]{12}:role/[a-zA-Z0-9+=,.@_/-]+$ ]] || return 2

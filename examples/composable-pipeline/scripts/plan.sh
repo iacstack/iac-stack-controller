@@ -2,19 +2,22 @@
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
-source "$script_dir/runtime.sh"
-source "$script_dir/auth.sh"
+source "$script_dir/helpers/runtime.sh"
+source "$script_dir/helpers/auth.sh"
 
+# Reuse the same checked-out commit and open this stack’s state backend.
 authenticate
 cd "$source_dir/$module"
 [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$reference" ]]
 iacstack resolve --reference "$reference" --binding "$binding"
 "$IAC_ENGINE" init -input=false "-backend-config=secret_suffix=$stack"
+# Save one binary plan. Exit 0 means no changes; 2 means changes found.
 status=0
 "$IAC_ENGINE" plan -input=false -detailed-exitcode -out="$plan" "${plan_args[@]}" || status=$?
 [[ "$status" == 0 || "$status" == 2 ]]
 printf '%s\n' "$status" > /tmp/plan-exit
 plan_token > /tmp/plan-token
+# Publish only the review formats enabled by the workflow.
 if [[ "${PUBLISH_REVIEW:-false}" == true ]]; then
   umask 077
   "$IAC_ENGINE" show -no-color "$plan" > /tmp/plan.txt
@@ -22,6 +25,7 @@ fi
 if [[ "${REPORT_ENABLED:-false}" == true ]]; then
   "$IAC_ENGINE" show -json "$plan" | iacstack report plan --output /tmp/plan.html
 fi
+# Pass only managed changes to OPA and group them by resource type.
 if [[ "${POLICY_ENABLED:-false}" == true ]]; then
   "$IAC_ENGINE" show -json "$plan" | jq -ce --arg op "$operation" --argjson code "$status" --argjson profiles "$POLICY_PROFILES" '
     if ((.format_version // "") | test("^1\\.[0-9]+$")) and (.errored != true) then

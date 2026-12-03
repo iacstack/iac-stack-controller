@@ -66,6 +66,17 @@ class ReferenceTests(unittest.TestCase):
                         ("validate", "plan", "apply", "opa", "route", "authorize", "approval-request")}
             expected["checkov"] = "checkov.py"
             self.assertNotIn("stages.sh", bundle["data"])
+            workflows = [d for d in docs if d["metadata"]["name"].startswith("iacstack-compose-")
+                         and d["kind"] == "WorkflowTemplate" and d is not block]
+            self.assertEqual(len(workflows), 5)
+            for workflow in workflows:
+                volume = next(v for v in workflow["spec"]["volumes"] if v["name"] == "lab-scripts")
+                items = {i["key"]: i["path"] for i in volume["configMap"]["items"]}
+                self.assertEqual(set(items), set(bundle["data"]))
+                self.assertEqual(items["auth.sh"], "helpers/auth.sh")
+                self.assertEqual(items["runtime.sh"], "helpers/runtime.sh")
+                for filename in expected.values():
+                    self.assertEqual(items[filename], filename)
             for stage in block["spec"]["templates"]:
                 name = stage["name"]
                 filename = expected.pop(name)
@@ -100,14 +111,14 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionTo
             env.pop("AWS_SECRET_ACCESS_KEY", None)
             env.pop("AWS_SESSION_TOKEN", None)
             no_aws = 'source "$1"; authenticate; test -z "${AWS_ACCESS_KEY_ID:-}"'
-            subprocess.run(["bash", "-euc", no_aws, "_", str(ROOT / "scripts/auth.sh")], env=env, check=True)
+            subprocess.run(["bash", "-euc", no_aws, "_", str(ROOT / "scripts/helpers/auth.sh")], env=env, check=True)
             self.assertFalse(Path(env["TRACE"]).exists())
             first = "arn:aws:iam::000000000001:role/first"
             second = "arn:aws:iam::000000000002:role/second"
             for chain, expected in [("", "FirstSession"), (second, "SecondSession")]:
                 e = env | {"ASSUME_ROLE_FIRST": first, "ASSUME_ROLE_SECOND": chain, "EXPECTED": expected}
                 r = subprocess.run(["bash", "-euc", 'source "$1"; authenticate; test "$AWS_ACCESS_KEY_ID" = "$EXPECTED"',
-                                    "_", str(ROOT / "scripts/auth.sh")], env=e, check=True, capture_output=True)
+                                    "_", str(ROOT / "scripts/helpers/auth.sh")], env=e, check=True, capture_output=True)
                 self.assertNotIn(b"secret", r.stdout + r.stderr)
             self.assertEqual(Path(env["TRACE"]).read_text().splitlines(),
                              [f"{first} runner", f"{first} runner", f"{second} FirstSession"])
@@ -124,7 +135,8 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionTo
             scripts = temp / "scripts"
             scripts.mkdir()
             paths = {"/workspace": str(w), "/tmp/": str(temp) + "/"}
-            for filename in ("runtime.sh", "auth.sh", "route.sh", "authorize.sh", "apply.sh"):
+            (scripts / "helpers").mkdir()
+            for filename in ("helpers/runtime.sh", "helpers/auth.sh", "route.sh", "authorize.sh", "apply.sh"):
                 (scripts / filename).write_text(re.sub(
                     r"/workspace|/tmp/", lambda m: paths[m.group()], (ROOT / "scripts" / filename).read_text()))
             revision = "a" * 40

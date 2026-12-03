@@ -5,7 +5,12 @@ weight: 7
 draft: true
 ---
 
-**Prévia de desenvolvimento.** Este fluxo é opcional e ainda não está no chart publicado. Compile controller e runner da mesma revisão de desenvolvimento, instale os CRDs dessa revisão e gere o [lab componível]({{< relref "/docs/labs/composable" >}}) com `--managed-approval`. Use `--require-change-ticket` para exigir CHG. Configure um repositório privado de artefatos no Argo e retenha o arquivo de revisão por mais tempo que o prazo da aprovação. O backend S3 de state é independente desse repositório.
+**Prévia de desenvolvimento.** Instale controller, runner e CRDs da mesma revisão, conforme o [lab componível]({{< relref "/docs/labs/composable" >}}). A aprovação nativa é o padrão. Para habilitar a aprovação pelo terminal, edite o `manual/workflow.yaml`:
+
+1. Em `spec.arguments.parameters`, troque `approval-mode` para `managed`. Ajuste `approval-ttl` se quiser um prazo menor no lab.
+2. Em `plan.container.env`, troque `PUBLISH_REVIEW` para `"true"`. Em `plan.outputs.artifacts`, declare `{name: plan-review-text, path: /tmp/plan.txt, archive: {none: {}}}`.
+3. Para exigir CHG, ajuste `require-chg` para `"true"` e adicione `chg` aos inputs e outputs do `approval`, seguindo o [exemplo do contrato no GitHub](https://github.com/iacstack/iac-stack-controller/blob/dev/v0.1.0-alpha.3/docs/managed-approval.md#try-it). Omitir CHG é o padrão.
+4. Configure um repositório privado de artefatos do Argo, retenha a evidência além do prazo de aprovação e reaplique o lab com `kubectl apply -k examples/composable-pipeline`. O backend S3 de state é independente desse repositório.
 
 ## 1. Encontre a execução pendente
 

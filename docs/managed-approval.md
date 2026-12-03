@@ -11,7 +11,22 @@ This is opt-in for the next alpha. It is not a feature of the current published 
 
 ## Try it
 
-Build the controller and runner from the same development revision. Render the five reference recipes using `examples/composable-pipeline/render.py --managed-approval --out ./generated`. Add `--require-change-ticket` to require a `chg` field, and use `--approval-seconds` to shorten the lab timeout if needed. Configure the Argo artifact repository for the templates before running; the application does not provision the storage. Install the development CRDs and controller with the generated values. Upgrading a Helm release does not upgrade its CRDs by itself.
+Use the controller, runner, and CRDs from the same development revision. Start with the explicit [manual WorkflowTemplate](../examples/composable-pipeline/manual/workflow.yaml). The OPA and combined labs can use the same optional gate. In the selected workflow:
+
+1. Set the workflow argument `approval-mode` to `managed`. Set `approval-ttl` if you want a shorter timeout for a test. The manifest already maps the request to the precise Suspend node.
+2. In the `plan` template, set `PUBLISH_REVIEW` to `"true"`. Declare the saved text file as an output alongside `outputs.parameters`:
+
+   ```yaml
+   artifacts:
+     - name: plan-review-text
+       path: /tmp/plan.txt
+       archive: {none: {}}
+   ```
+
+3. If a change ticket is required, set `require-chg` to `"true"` and add `{name: chg, default: ""}` to the `approval` template's inputs and `{name: chg, valueFrom: {supplied: {}, default: ""}}` to its outputs. Leave both off when CHG is optional; undeclared decision fields are rejected.
+4. Configure the private Argo artifact repository and run `kubectl apply -k examples/composable-pipeline`. The application does not provision storage. Use the checked-in `controller-values.yaml`; its managed-capable aliases map the global request. Apply updated CRDs separately when upgrading Helm.
+
+The native mode remains the default. Argo's `resume` is not approval for a managed gate.
 
 Give reviewers permission to read relevant stacks and Workflows (Argo Server in client auth mode), and grant only decision-makers `create` on `iacstackapprovals.iacstack.io` in the stack namespace. This implementation scopes decision authority by namespace; use separate namespaces for different approval groups. Do not give approvers write permission on Workflows, decisions, or stack status. Enable Kubernetes API audit logging on decision creates if actor attribution is required. An approver cannot supply a trusted `approvedBy` field. Record lifecycle is platform-owned; invalid deterministic records can be removed by a platform administrator before a valid decision is accepted.
 

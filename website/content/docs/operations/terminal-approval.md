@@ -5,7 +5,12 @@ weight: 7
 draft: true
 ---
 
-**Development preview.** This flow is opt-in and is not part of the published chart. Build the controller and runner from the same development revision, install its CRDs, and render the [composable lab]({{< relref "/docs/labs/composable" >}}) with `--managed-approval`. Use `--require-change-ticket` to require a CHG. Configure a private Argo artifact repository and keep the review file past the approval deadline. The S3 state backend is independent of that repository.
+**Development preview.** Install the controller, runner, and CRDs from the same revision as described in the [composable lab]({{< relref "/docs/labs/composable" >}}). Native Argo approval is the default. To enable approval from the terminal, edit `manual/workflow.yaml`:
+
+1. In `spec.arguments.parameters`, set `approval-mode` to `managed`. Adjust `approval-ttl` for a shorter lab window if needed.
+2. In `plan.container.env`, set `PUBLISH_REVIEW` to `"true"`. Add `{name: plan-review-text, path: /tmp/plan.txt, archive: {none: {}}}` under `plan.outputs.artifacts`.
+3. To require a ticket, set `require-chg` to `"true"` and add `chg` to the `approval` inputs and outputs following the [contract example in GitHub](https://github.com/iacstack/iac-stack-controller/blob/dev/v0.1.0-alpha.3/docs/managed-approval.md#try-it). Omit it otherwise.
+4. Configure a private Argo artifact repository, retain the evidence past the approval deadline, and reapply the lab with `kubectl apply -k examples/composable-pipeline`. The S3 state backend is independent of that repository.
 
 ## 1. Find the pending run
 

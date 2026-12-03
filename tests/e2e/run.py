@@ -328,89 +328,109 @@ class Lab:
         location = {"s3": {"bucket": "iacstack-artifacts", "endpoint": "artifact-store.argo-workflows.svc.cluster.local:9000",
                            "insecure": True, "useSDKCreds": True}}
         self.apply(configmap("iacstack-managed-artifacts", WORKFLOWS, {"s3": yaml.safe_dump(location)}))
+    def explicit_fixture(self, config, source, fixture, diagnostic, *, managed=False, report=False, ttl="24h", s3=False):
+        # Load the actual lab YAML. Test overrides select an engine, a local image,
+        # and disposable artifact/state endpoints; they do not compose the flow.
+        root = ROOT / "examples/composable-pipeline"
+        bundle = list(yaml.safe_load_all(self.kubectl("kustomize", root).stdout))
+        configs = [obj for obj in bundle if obj["kind"] == "ConfigMap"]
+        self.apply(*configs)
+        names = f"compose-{source}", f"compose-{fixture}"
+        workflow = next(d for d in bundle if d["kind"] == "WorkflowTemplate"
+                        and d["metadata"]["name"] == f"iacstack-{names[0]}")
+        workflow["metadata"]["name"] = f"iacstack-{names[1]}"
+        spec = workflow["spec"]
+        options = {p["name"]: p for p in spec["arguments"]["parameters"]}
+        options["runner-image"]["value"] = self.quickstart_image
+        templates = {t["name"]: t for t in spec["templates"]}
+        for template in templates.values():
+            container = template.get("container", {})
+            if container.get("envFrom"):
+                container["env"].append({"name": "IAC_ENGINE", "value": self.args.engine})
+        def publish(name, path, flag):
+            plan = templates["plan"]
+            next(v for v in plan["container"]["env"] if v["name"] == flag)["value"] = "true"
+            plan["outputs"].setdefault("artifacts", []).append(
+                {"name": name, "path": path, "archive": {"none": {}}})
+            spec["artifactRepositoryRef"] = {"configMap": "iacstack-managed-artifacts", "key": "s3"}
+        if report:
+            publish("plan-review", "/tmp/plan.html", "REPORT_ENABLED")
+        if managed and "approval-mode" in options:
+            options["approval-mode"]["value"] = "managed"
+            options["approval-ttl"]["value"] = ttl
+            options["require-chg"]["value"] = "true"
+            gate = templates["approval"]
+            gate["inputs"]["parameters"].append({"name": "chg", "default": ""})
+            gate["outputs"]["parameters"].append({"name": "chg", "valueFrom": {"supplied": {}, "default": ""}})
+            publish("plan-review-text", "/tmp/plan.txt", "PUBLISH_REVIEW")
+        if s3:
+            for stage in ("validate", "plan", "apply", "approval-request"):
+                if stage not in templates:
+                    continue
+                env = templates[stage]["container"]["env"]
+                env.extend({"name": k, "value": v} for k, v in {
+                    "IACSTACK_BACKEND": "s3",
+                    "IACSTACK_S3_BUCKET": "iacstack-state-e2e",
+                    "IACSTACK_S3_REGION": "us-east-1",
+                    "IACSTACK_S3_PREFIX": "kind/e2e",
+                }.items())
+                if stage not in ("plan", "apply"):
+                    continue
+                # Point the test SDK at Moto and use only disposable credentials.
+                env.extend({"name": k, "value": v} for k, v in {
+                    "AWS_ACCESS_KEY_ID": "iacstack-local",
+                    "AWS_SECRET_ACCESS_KEY": "iacstack-local-artifacts",
+                    "AWS_ENDPOINT_URL_S3": S3_ENDPOINT,
+                    "AWS_ENDPOINT_URL_STS": S3_ENDPOINT,
+                    "AWS_ENDPOINT_URL_IAM": S3_ENDPOINT,
+                    "AWS_EC2_METADATA_DISABLED": "true",
+                    "TF_CLI_ARGS_init": "-backend-config=use_path_style=true "
+                                        "-backend-config=skip_credentials_validation=true "
+                                        "-backend-config=skip_requesting_account_id=true "
+                                        "-backend-config=skip_metadata_api_check=true",
+                }.items())
+        values = yaml.safe_load((root / "controller-values.yaml").read_text())
+        alias = next(w for w in values["workflows"] if w["name"] == names[0])
+        alias.update(name=names[1], templateRef={"name": workflow["metadata"]["name"]})
+        config["workflows"].append(alias)
+        if alias["contract"]["authorization"]:
+            # Scope each fixture to its own stack; never replace another Role.
+            claim_objects = [obj for obj in bundle if obj["kind"] in ("Role", "RoleBinding")]
+            for obj in claim_objects:
+                obj["metadata"]["name"] += f"-{fixture}"
+                if obj["kind"] == "RoleBinding":
+                    obj["roleRef"]["name"] = obj["metadata"]["name"]
+                else:
+                    for rule in obj["rules"]:
+                        rule["resourceNames"] = [names[1]]
+            self.apply(*claim_objects)
+        self.apply(workflow)
+        stack = yaml.safe_load((root / source / "stack.yaml").read_text())
+        stack["metadata"]["name"] = names[1]
+        stack["spec"]["workflowRef"]["name"] = names[1]
+        dest = self.diagnostics / diagnostic
+        dest.mkdir(exist_ok=True)
+        (dest / f"{names[1]}.yaml").write_text(yaml.safe_dump(stack))
+
     def setup_managed(self, config):
         self.setup_artifact_repository()
-        renderer = ROOT / "examples/composable-pipeline/render.py"
-        for variant in ("managed", "expiry"):
-            dest = self.diagnostics / variant
-            extra = []
-            if variant == "expiry":
-                recipe = self.diagnostics / "expire-recipe.yaml"
-                recipe.write_text("expire: {steps: [validate, plan, approval, apply]}\n")
-                extra = ["--recipes", recipe, "--approval-seconds", "15"]
-            command(sys.executable, renderer, "--managed-approval", "--require-change-ticket", "--out", dest,
-                    "--engine", self.args.engine, "--runner-image", self.quickstart_image, *extra)
-            docs = list(yaml.safe_load_all((dest / "workflows.yaml").read_text()))
-            for obj in docs:
-                if obj["kind"] == "WorkflowTemplate" and obj["spec"].get("entrypoint"):
-                    obj["spec"]["artifactRepositoryRef"] = {"configMap": "iacstack-managed-artifacts", "key": "s3"}
-                # Keep both fixtures' controller claims, rather than replacing
-                # the original Role with the second render's resourceNames.
-                if variant == "expiry" and obj["kind"] in ("Role", "RoleBinding"):
-                    obj["metadata"]["name"] += "-expiry"
-                    if obj["kind"] == "RoleBinding":
-                        obj["roleRef"]["name"] += "-expiry"
-            self.apply(*docs)
-            config["workflows"].extend(yaml.safe_load((dest / "controller-values.yaml").read_text())["workflows"])
+        for lab in ("direct", "manual", "opa", "checkov", "combined"):
+            self.explicit_fixture(config, lab, lab, "managed", managed=True)
+        self.explicit_fixture(config, "manual", "expire", "expiry", managed=True, ttl="15s")
+        self.explicit_fixture(config, "manual", "native", "managed")
 
     def setup_html_report(self, config):
         self.setup_artifact_repository()
-        renderer = ROOT / "examples/composable-pipeline/render.py"
-        for recipe, report in (("html-report", True), ("no-html-report", False)):
-            dest = self.diagnostics / recipe
-            recipes = self.diagnostics / f"{recipe}-recipe.yaml"
-            recipes.write_text(f"{recipe}: {{steps: [validate, plan, apply]}}\n")
-            extra = ["--report"] if report else []
-            command(sys.executable, renderer, "--out", dest, "--recipes", recipes,
-                    "--engine", self.args.engine, "--runner-image", self.quickstart_image, *extra)
-            docs = list(yaml.safe_load_all((dest / "workflows.yaml").read_text()))
-            if report:
-                template = next(obj for obj in docs if obj["kind"] == "WorkflowTemplate" and obj["spec"].get("entrypoint"))
-                template["spec"]["artifactRepositoryRef"] = {"configMap": "iacstack-managed-artifacts", "key": "s3"}
-            self.apply(*docs)
-            values = yaml.safe_load((dest / "controller-values.yaml").read_text())
-            config["workflows"].extend(values["workflows"])
+        self.explicit_fixture(config, "direct", "html-report", "html-report", report=True)
+        self.explicit_fixture(config, "direct", "no-html-report", "no-html-report")
 
     def setup_s3_state(self, config):
-        # Only this lab uses Moto for state; Argo's review artifacts use the other bucket.
+        # Moto state storage is separate from Argo review artifacts.
         self.artifact_command("create-bucket", "--bucket", "iacstack-state-e2e")
         self.artifact_command("put-bucket-versioning", "--bucket", "iacstack-state-e2e",
                               "--versioning-configuration", "Status=Enabled")
-        dest = self.diagnostics / "s3-state"
-        recipes = self.diagnostics / "s3-state-recipes.yaml"
-        recipes.write_text("s3-direct: {steps: [validate, plan, apply]}\n"
-                           "s3-governed: {steps: [validate, plan, checkov, opa, apply], profiles: [baseline, kind]}\n")
-        renderer = ROOT / "examples/composable-pipeline/render.py"
-        command(sys.executable, renderer, "--out", dest, "--recipes", recipes, "--engine", self.args.engine,
-                "--runner-image", self.quickstart_image, "--backend", "s3",
-                "--s3-bucket", "iacstack-state-e2e", "--s3-region", "us-east-1", "--s3-prefix", "kind/e2e")
-        docs = list(yaml.safe_load_all((dest / "workflows.yaml").read_text()))
-        library = next(d for d in docs if d["metadata"]["name"].startswith("iacstack-compose-blocks-"))
-        # Point the test SDK at Moto and use only disposable credentials.
-        for template in library["spec"]["templates"]:
-            if template["name"] not in ("plan", "apply"):
-                continue
-            env = template["container"].setdefault("env", [])
-            env.extend({"name": key, "value": value} for key, value in {
-                "AWS_ACCESS_KEY_ID": "iacstack-local",
-                "AWS_SECRET_ACCESS_KEY": "iacstack-local-artifacts",
-                "AWS_ENDPOINT_URL_S3": S3_ENDPOINT,
-                "AWS_ENDPOINT_URL_STS": S3_ENDPOINT,
-                "AWS_ENDPOINT_URL_IAM": S3_ENDPOINT,
-                "AWS_EC2_METADATA_DISABLED": "true",
-                "TF_CLI_ARGS_init": "-backend-config=use_path_style=true "
-                                    "-backend-config=skip_credentials_validation=true "
-                                    "-backend-config=skip_requesting_account_id=true "
-                                    "-backend-config=skip_metadata_api_check=true",
-            }.items())
-        # Keep this fixture's claim scope separate from the managed-approval fixture.
-        for doc in docs:
-            if doc["kind"] in ("Role", "RoleBinding"):
-                doc["metadata"]["name"] += "-s3-state"
-                if doc["kind"] == "RoleBinding":
-                    doc["roleRef"]["name"] += "-s3-state"
-        self.apply(*docs)
-        config["workflows"].extend(yaml.safe_load((dest / "controller-values.yaml").read_text())["workflows"])
+        self.explicit_fixture(config, "direct", "s3-direct", "s3-state", s3=True)
+        self.explicit_fixture(config, "combined", "s3-governed", "s3-state", s3=True)
 
     def artifact_command(self, subcommand, *args):
         return self.kubectl("-n", WORKFLOWS, "exec", "deployment/fixture-git", "--",
@@ -1117,6 +1137,25 @@ def managed_approval(lab):
     lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(opa, opa_gate, "Reject")))
     expect(opa, "ReconcileBlocked")
     require(not lab.get("iacstack-quickstart", "cm", opa, missing=True), "rejected plan was applied")
+    # OPA denial must not open a gate or replace an already applied ConfigMap.
+    combo = "compose-combined"
+    first = lab.execution(combo)["sequence"]
+    lab.patch(combo, inputs={"message": "deny-me"})
+    lab.terminal(combo, "ReconcileBlocked", after=first)
+    require(not lab.execution(combo).get("approval"), "OPA denial opened a gate")
+    require(lab.get("iacstack-quickstart", "cm", combo)["data"]["message"] != "deny-me",
+            "OPA denied change was applied")
+    # The unmodified lab uses native Argo approval. Exercise both decisions.
+    native = start("native")
+    previous = lab.wait("native gate", lambda: lab.gate(native))
+    lab.approval(previous, "Reject")
+    denied = expect(native, "ReconcileBlocked")
+    require(not lab.get("iacstack-quickstart", "cm", native, missing=True), "native reject changed the target")
+    lab.patch(native, inputs={"message": "native approved"})
+    gate = lab.wait("new native gate", lambda: (g := lab.gate(native)) and g[0] != previous[0] and g)
+    require(not lab.execution(native).get("approval"), "native gate became managed")
+    lab.approval(gate, "Approve")
+    lab.terminal(native, "Ready", after=denied["sequence"], reason="Verified")
     expire = start("expire", variant="expiry")
     expired_gate = wait_gate(expire)["approval"]
     expect(expire, "ReconcileBlocked")

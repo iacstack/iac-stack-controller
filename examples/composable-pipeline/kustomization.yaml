@@ -1,0 +1,44 @@
+# Only package files into ConfigMaps; WorkflowTemplates above define all steps.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- claim-rbac.yaml
+- direct/workflow.yaml
+- manual/workflow.yaml
+- opa/workflow.yaml
+- checkov/workflow.yaml
+- combined/workflow.yaml
+configurations:
+- configmap-references.yaml
+generatorOptions:
+  immutable: true
+configMapGenerator:
+- name: iacstack-compose-scripts
+  namespace: argo-workflows
+  files:
+  - scripts/apply.sh
+  - scripts/approval-request.sh
+  - scripts/authorize.sh
+  - scripts/checkov.py
+  - scripts/helpers/auth.sh
+  - scripts/helpers/backend.sh
+  - scripts/helpers/execution-context.sh
+  - scripts/opa.sh
+  - scripts/plan.sh
+  - scripts/validate.sh
+- name: iacstack-compose-policy
+  namespace: argo-workflows
+  files:
+  - policy/common.rego
+  - policy/compute.rego
+  - policy/database.rego
+  - policy/engine.rego
+  - policy/kind.rego
+  - policy/network.rego
+  - policy/pci.rego
+  - policy/profiles.json
+  - policy/storage.rego
+- name: iacstack-compose-settings
+  namespace: argo-workflows
+  envs:
+  - settings.env

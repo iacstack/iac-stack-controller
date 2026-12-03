@@ -1,0 +1,11 @@
+# Let Kustomize pin each raw WorkflowTemplate to immutable ConfigMap revisions.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - group: argoproj.io
+        kind: WorkflowTemplate
+        path: spec/volumes/configMap/name
+      - group: argoproj.io
+        kind: WorkflowTemplate
+        path: spec/templates/container/envFrom/configMapRef/name

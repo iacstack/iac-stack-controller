@@ -3,6 +3,15 @@
 
 set -euo pipefail
 umask 077
+# A typo must not silently switch a managed workflow to native approval.
+case "${APPROVAL_MODE:-native}" in
+  native) ;;
+  managed)
+    [[ "${PUBLISH_REVIEW:-false}" == true ]] ||
+      { echo "Managed approval requires a saved review artifact" >&2; exit 2; }
+    ;;
+  *) echo "Unknown approval mode" >&2; exit 2 ;;
+esac
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
 source "$script_dir/helpers/execution-context.sh"
 source "$script_dir/helpers/auth.sh"

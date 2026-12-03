@@ -403,6 +403,12 @@ class Lab:
                                     "-backend-config=skip_requesting_account_id=true "
                                     "-backend-config=skip_metadata_api_check=true",
             }.items())
+        # Keep this fixture's claim scope separate from the managed-approval fixture.
+        for doc in docs:
+            if doc["kind"] in ("Role", "RoleBinding"):
+                doc["metadata"]["name"] += "-s3-state"
+                if doc["kind"] == "RoleBinding":
+                    doc["roleRef"]["name"] += "-s3-state"
         self.apply(*docs)
         config["workflows"].extend(yaml.safe_load((dest / "controller-values.yaml").read_text())["workflows"])
 
@@ -1196,8 +1202,12 @@ def s3_state(lab):
             run = lab.execution(name)
             if run.get("sequence", 0) <= previous or not run.get("finishedAt"):
                 return None
-            require(run.get("result") == "Ready" and run.get("reason") == "Verified",
-                    f"{name} did not apply: {run.get('result')}, {run.get('reason')}")
+            if run.get("result") != "Ready" or run.get("reason") != "Verified":
+                workflow = lab.active_workflow(name) or {}
+                nodes = workflow.get("status", {}).get("nodes", {})
+                failed = [(node.get("displayName"), node.get("message")) for node in nodes.values()
+                          if node.get("phase") in ("Error", "Failed")]
+                raise AssertionError(f"{name} did not apply: {run.get('result')}, {run.get('reason')}, {failed}")
             return run
         return lab.wait(f"S3 state apply for {name}", probe)
 

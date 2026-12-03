@@ -129,7 +129,7 @@ init_backend
                                                   "IACSTACK_S3_REGION": "us-east-1", "IACSTACK_S3_PREFIX": "labs/team"},
                                 capture_output=True, text=True, check=True)
         self.assertEqual(result.stdout.splitlines(), [
-            "s3://platform-state/labs/team/compose-manual/terraform.tfstate?region=us-east-1",
+            "s3:us-east-1:platform-state:" + sha256(b"labs/team/compose-manual/terraform.tfstate").hexdigest(),
             "init", "-input=false", "-backend-config=bucket=platform-state", "-backend-config=region=us-east-1",
             "-backend-config=key=labs/team/compose-manual/terraform.tfstate", "-backend-config=encrypt=true",
             "-backend-config=use_lockfile=true",

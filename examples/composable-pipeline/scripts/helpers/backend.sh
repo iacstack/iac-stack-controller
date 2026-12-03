@@ -13,7 +13,11 @@ configure_backend() {
       [[ "$region" =~ ^[a-z]{2}(-[a-z0-9]+)+-[0-9]+$ && "${#region}" -le 32 ]]
       [[ "$prefix" =~ ^$segment(/$segment)*$ && "${#prefix}" -le 180 ]]
       state_key="$prefix/$stack/terraform.tfstate"
-      binding="s3://$bucket/$state_key?region=$region"
+      # Keep the identity within the controller's opaque-value contract.
+      # Hash only the exact key; region and bucket stay visible for diagnosis.
+      local key_digest
+      key_digest="$(printf '%s' "$state_key" | sha256sum | cut -d ' ' -f1)"
+      binding="s3:$region:$bucket:$key_digest"
       # Work in a disposable copy so the pinned checkout stays untouched.
       work_module_dir=/workspace/s3-module
       ;;

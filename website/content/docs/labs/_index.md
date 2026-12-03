@@ -21,3 +21,5 @@ Pick an environment first, then choose what to observe. The two tracks are indep
 | Reconcile a change made outside the pipeline | [Change a ConfigMap and watch it recover]({{< relref "/docs/kind-labs" >}}#3-change-a-configmap-outside-the-workflow) | [Observe a governed drift check]({{< relref "/docs/eks-labs/opa-governance" >}}) |
 
 Once you have a local run, [add a step to your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}) or [deliver the stack from Git]({{< relref "/docs/tutorials/sync-from-git" >}}). These are optional extensions, not prerequisites.
+
+{{< alpha-guide "labs/composable" >}}

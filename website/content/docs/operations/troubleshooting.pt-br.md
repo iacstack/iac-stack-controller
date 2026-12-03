@@ -93,6 +93,8 @@ kubectl -n "$WORKFLOW_NS" logs "$POD" -c "$CONTAINER" --timestamps
 
 Se o container reiniciou, use `--previous`. Se não aparecer Pod, confira se ele já foi removido ou se o nó escolhido não cria Pod. Consulte logs arquivados apenas se o seu Argo estiver configurado pra guardá-los. Esse fluxo só precisa de acesso de leitura a IaCStacks, Workflows, Pods e `pods/log` nos respectivos namespaces. Não precisa editar Workflows. Os logs e relatórios HTML não são copiados pro status da stack.
 
+{{< alpha-guide "operations/terminal-approval" >}}
+
 ## 4. Correlacione os logs do controller
 
 A `IaCStack` é um recurso da API Kubernetes. Procure as decisões de reconciliação nos logs do Deployment do controller e a execução do Terraform ou OpenTofu nos Pods da pipeline.

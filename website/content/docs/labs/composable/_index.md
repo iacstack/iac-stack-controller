@@ -164,6 +164,10 @@ requires review, the workflow pauses before authorization. **Apply** checks the
 plan identity and uses the saved binary without generating a fresh plan to
 apply. Blocked, rejected, and no-change runs do not start Apply.
 
+## Operate from the terminal
+
+The manual lab above uses Argo’s native pause. To try approval through Kubernetes, use development builds of the controller and runner. The published chart used above does not support this mode. See [terminal approval step by step]({{< relref "/docs/operations/terminal-approval" >}}).
+
 ## Add only the parts you need
 
 - **Pipeline:** start from [recipes.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/v0.1.0-alpha.3/examples/composable-pipeline/recipes.yaml). Reuse the Argo templates, copy one recipe, or swap any block. Routing and authorization glue preserve the existing execution contract.
@@ -176,3 +180,10 @@ apply. Blocked, rejected, and no-change runs do not start Apply.
 
 The saved plan and policy input stay on the per-workflow volume, not in review
 artifacts. Preserve access controls on both the volume and any report storage.
+
+## What has been validated
+
+- **Kind:** Terraform and OpenTofu passed the five recipes, HTML artifact retrieval after the Plan Pod was removed, managed approval, and S3 state against a local S3-compatible test service.
+- **Still to validate on EKS:** the real runner identity, state and locking in AWS, the Argo artifact repository, and Apply with the reviewed plan. A Kind pass does not validate AWS permissions.
+
+[Kind feature tests](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050678) · [Lifecycle regression](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050734)

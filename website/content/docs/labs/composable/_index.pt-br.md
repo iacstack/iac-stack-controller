@@ -165,6 +165,10 @@ pedir revisão, o workflow pausa antes da autorização. O **Apply** confere a
 identificação e usa o binário já salvo, sem gerar um plano novo pra aplicar.
 Bloqueio, rejeição ou ausência de mudanças não disparam Apply.
 
+## Opere pelo terminal
+
+O lab manual acima usa a pausa nativa do Argo. Para testar aprovação pelo Kubernetes, use builds de desenvolvimento do controller e do runner. O chart publicado usado no preparo acima não oferece esse modo. Veja o [passo a passo da aprovação pelo terminal]({{< relref "/docs/operations/terminal-approval" >}}).
+
 ## Use só as peças que você quiser
 
 - **Pipeline:** abra o [recipes.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/v0.1.0-alpha.3/examples/composable-pipeline/recipes.yaml). Reaproveite os templates do Argo, copie uma receita ou substitua qualquer bloco. Os passos auxiliares preservam o contrato de execução.
@@ -178,3 +182,10 @@ Bloqueio, rejeição ou ausência de mudanças não disparam Apply.
 O plano salvo e a entrada do OPA ficam no volume exclusivo da execução, não nos
 artefatos de revisão. Restrinja o acesso a esse volume e ao armazenamento dos
 relatórios.
+
+## O que já foi homologado
+
+- **Kind:** Terraform e OpenTofu passaram pelas cinco receitas, pela leitura do HTML após a remoção do Pod do Plan, pela aprovação gerenciada e pelo state S3 usando um serviço compatível local.
+- **Ainda falta no EKS:** validar a identidade real do runner, o state e o lock na AWS, o repositório de artefatos do Argo e o Apply com o plano revisado. O Kind não valida permissões reais da AWS.
+
+[Testes da funcionalidade no Kind](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050678) · [Regressão do ciclo de vida](https://github.com/iacstack/iac-stack-controller/actions/runs/47176050734)

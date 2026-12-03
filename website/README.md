@@ -63,8 +63,11 @@ change the domain or publishing workflow on the official GitHub Pages site.
    | Build variables in Production | `HUGO_VERSION=0.160.1`, `GO_VERSION=1.24.3`, `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1` |
 
 3. Deploy and open the project's assigned `*.pages.dev` URL. Check
-   `/docs/labs/composable/` and `/pt-br/docs/labs/composable/`. The pages are Hugo
-   drafts: the development build includes them, but the normal public build does not.
+   `/docs/labs/composable/` and `/docs/operations/terminal-approval/`, or their
+   `/pt-br/` equivalents. The development build includes these Hugo drafts;
+   the normal public build does not. On each language’s homepage, check the
+   reconciliation MP4 and GIF fallback. The How it works article links to that
+   same demo rather than loading it again.
 4. Only after checking the Pages URL, optionally add `preview.iacstack.io` in the
    project's **Custom domains**. When the domain is active, set
    `IACSTACK_PREVIEW_URL=https://preview.iacstack.io` in that project's build

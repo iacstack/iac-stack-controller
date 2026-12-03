@@ -81,7 +81,7 @@ kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.status.execut
 kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 ```
 
-A `Ready` result indicates a completed execution for that intent. Its reason distinguishes `Verified`, when the workflow applied and verified a change, from `NoChanges`, when the plan confirmed the existing state. If the workflow is suspended for approval, open that node in Argo to review the plan. If an attempt fails or is blocked, compare the stack condition with the workflow result and logs.
+A `Ready` result indicates a completed execution for that intent. Its reason distinguishes `Verified`, when the workflow applied and verified a change, from `NoChanges`, when the plan confirmed the existing state. For native manual approval, open the corresponding node in Argo to review the plan. If an attempt fails or is blocked, compare the stack condition with the workflow result and logs.
 
 ## 4. Reconcile after the first execution
 

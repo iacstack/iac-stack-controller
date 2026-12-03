@@ -12,6 +12,8 @@ Use esta seção para inspecionar uma execução, investigar uma falha ou integr
 - [Segurança das releases]({{< relref "/docs/operations/release-security" >}}) explica os scans, gates e exceções upstream.
 - [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) fornece um ambiente descartável com workflows de exemplo.
 
+{{< alpha-guide "operations/terminal-approval" >}}
+
 ## Ciclo de vida e state
 
 Use suspensão para pausar novas reconciliações. `Retain` preserva os recursos na exclusão da stack. `Destroy` solicita teardown ao workflow. Faça backup do state, valide o alvo e revise o plano de destruição antes de aprovar. Se outro processo controla o backend, conclua a transferência antes de habilitar escritas.

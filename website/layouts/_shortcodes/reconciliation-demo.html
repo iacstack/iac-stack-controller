@@ -1,1 +1,7 @@
-{{ partial "iac-reconciliation-demo.html" (dict "pt" (eq (.Get 0) "pt-br") "autoplay" true) }}
+{{- $pt := eq site.Language.Lang "pt-br" -}}
+<p id="reconciliation-demo">
+  <a href="{{ site.Home.RelPermalink }}#reconciliation-demo">
+    {{ if $pt }}Assista à demonstração na página inicial{{ else }}Watch the demo on the homepage{{ end }}
+  </a>.
+  {{ if $pt }}O player e a opção em GIF estão no mesmo lugar.{{ else }}The video player and GIF are in the same section.{{ end }}
+</p>

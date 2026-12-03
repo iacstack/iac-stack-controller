@@ -21,3 +21,5 @@ Escolha primeiro o ambiente e depois o que quer observar. As duas trilhas são i
 | Corrigir uma mudança fora da pipeline | [Alterar um ConfigMap e ver a correção]({{< relref "/docs/kind-labs" >}}#3-altere-um-configmap-fora-do-workflow) | [Observar drift com governança]({{< relref "/docs/eks-labs/opa-governance" >}}) |
 
 Depois de uma execução local, você pode [acrescentar uma etapa ao seu workflow]({{< relref "/docs/tutorials/create-workflow" >}}) ou [entregar a stack a partir do Git]({{< relref "/docs/tutorials/sync-from-git" >}}). São extensões opcionais, não pré-requisitos.
+
+{{< alpha-guide "labs/composable" >}}

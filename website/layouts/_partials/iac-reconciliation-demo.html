@@ -28,21 +28,5 @@
     const gif = figure.querySelector("details");
     if (!player) return;
     if (gif) gif.addEventListener("toggle", () => { if (gif.open) player.pause(); });
-    {{ if .autoplay }}
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const play = () => {
-      if (gif && gif.open) return;
-      player.muted = true;
-      player.play().catch(() => {});
-    };
-    if (!("IntersectionObserver" in window)) { play(); return; }
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        observer.disconnect();
-        play();
-      }
-    }, { threshold: 0.25 });
-    observer.observe(player);
-    {{ end }}
   })();
 </script>

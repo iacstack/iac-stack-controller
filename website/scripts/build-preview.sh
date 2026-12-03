@@ -39,25 +39,36 @@ test -s public/docs/index.html
 test -s public/pt-br/docs/index.html
 grep -Fq "$preview_url" public/sitemap.xml
 
-# Check both localized demo pages and their published assets. The GIF is
-# intentionally identical to the one displayed in the repository README.
-grep -Fq '#reconciliation-demo' public/index.html
-grep -Fq '#reconciliation-demo' public/pt-br/index.html
-grep -Fq '/media/ec2-reconciliation.en.mp4' public/docs/how-it-works/index.html
-grep -Fq '/media/ec2-reconciliation.pt-br.mp4' public/pt-br/docs/how-it-works/index.html
-for demo in public/docs/how-it-works/index.html public/pt-br/docs/how-it-works/index.html; do
-  grep -Fq '/media/ec2-reconciliation.gif' "$demo"
-done
-# The homepage must render a player, not just link to the demo article.
+# The homepage is the only page that embeds the demo in each language.
 for lang in en pt-br; do
   root=public
   if [[ "$lang" == pt-br ]]; then root=public/pt-br; fi
-  grep -Fq '<video' "$root/index.html"
-  grep -Fq "/media/ec2-reconciliation.$lang.mp4" "$root/index.html"
-  grep -Fq "/media/ec2-reconciliation.$lang.webp" "$root/index.html"
-  grep -Fq "/media/ec2-reconciliation.$lang.webp" "$root/docs/how-it-works/index.html"
-  test -s "public/media/ec2-reconciliation.$lang.webp"
+  home="$root/index.html"
+  article="$root/docs/how-it-works/index.html"
+  test "$(grep -o '<video' "$home" | wc -l)" -eq 1
+  test "$(grep -o '/media/ec2-reconciliation.gif' "$home" | wc -l)" -eq 1
+  grep -Fq "#reconciliation-demo" "$article"
+  if grep -Eq '<video|/media/ec2-reconciliation.gif' "$article"; then
+    echo 'The article should link to the demo, not embed it again.' >&2
+    exit 1
+  fi
+  for format in mp4 webp; do
+    grep -Fq "/media/ec2-reconciliation.$lang.$format" "$home"
+    test -s "public/media/ec2-reconciliation.$lang.$format"
+  done
+  if (( ${#args[@]} )); then
+    test -s "$root/docs/labs/composable/index.html"
+    test -s "$root/docs/operations/terminal-approval/index.html"
+    grep -Fq '/docs/operations/terminal-approval/' "$root/docs/operations/index.html"
+    grep -Fq '/docs/labs/composable/' "$root/docs/labs/index.html"
+  else
+    test ! -e "$root/docs/operations/terminal-approval/index.html"
+    test ! -e "$root/docs/labs/composable/index.html"
+    if grep -Fq '/docs/operations/terminal-approval/' "$root/docs/operations/index.html" ||
+       grep -Fq '/docs/labs/composable/' "$root/docs/labs/index.html"; then
+      echo 'An unreleased guide is linked from the stable docs.' >&2
+      exit 1
+    fi
+  fi
 done
-test -s public/media/ec2-reconciliation.en.mp4
-test -s public/media/ec2-reconciliation.pt-br.mp4
 cmp ../docs/media/ec2-reconciliation.gif public/media/ec2-reconciliation.gif

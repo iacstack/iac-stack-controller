@@ -119,9 +119,9 @@ stack=compose-manual
 source_dir=/mock
 module=module
 IAC_ENGINE=terraform
-terraform() { printf '%s\\n' "$@"; }
+terraform() { printf '%s\n' "$@"; }
 configure_backend
-printf '%s\\n' "$binding"
+printf '%s\n' "$binding"
 init_backend
 """
         result = subprocess.run(["bash", "-euc", script, "_", ROOT / "scripts/helpers/backend.sh"],

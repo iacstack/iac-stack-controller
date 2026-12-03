@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -32,8 +33,12 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 	if gate == nil {
 		return false, ctrl.Result{}, nil
 	}
-	public, err := runtime.DefaultUnstructuredConverter.ToUnstructured(gate)
+	wire, err := json.Marshal(gate)
 	if err != nil {
+		return true, ctrl.Result{}, err
+	}
+	var public M
+	if err := json.Unmarshal(wire, &public); err != nil {
 		return true, ctrl.Result{}, err
 	}
 	name := gate.RecordName(req.Intent.UID)

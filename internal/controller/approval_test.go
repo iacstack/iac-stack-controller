@@ -59,7 +59,7 @@ func TestManagedApprovalResumesOnlyExactGate(t *testing.T) {
 	tick(t, r, 1)
 	observed := getRun(t, r)
 	approval := obj(observed["approval"])
-	if approval["nodeID"] != "gate-42" || approval["artifactNodeID"] != "plan-42" || observed["approvalState"] != "Pending" {
+	if approval["planID"] != token || approval["workflow"] != req.Workflow || approval["nodeID"] != "gate-42" || approval["artifactNodeID"] != "plan-42" || observed["approvalState"] != "Pending" {
 		t.Fatal(observed)
 	}
 	app := ApprovalObject()

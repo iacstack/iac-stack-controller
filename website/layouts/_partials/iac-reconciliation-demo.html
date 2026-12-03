@@ -1,0 +1,48 @@
+{{- $pt := .pt -}}
+{{- $file := cond $pt "media/ec2-reconciliation.pt-br.mp4" "media/ec2-reconciliation.en.mp4" | relURL -}}
+{{- $gif := "media/ec2-reconciliation.gif" | relURL -}}
+{{- $poster := cond $pt "media/ec2-reconciliation.pt-br.webp" "media/ec2-reconciliation.en.webp" | relURL -}}
+{{- $label := cond $pt "Da intenção à EC2, em 38 segundos" "From intent to EC2 in 38 seconds" -}}
+<figure id="reconciliation-demo">
+  <video controls loop muted playsinline preload="none" poster="{{ $poster }}" width="720" height="720"
+    style="display:block;width:100%;max-width:480px;height:auto" aria-label="{{ $label }}">
+    <source src="{{ $file }}" type="video/mp4">
+  </video>
+  <figcaption>
+    {{ if $pt -}}
+    Exemplo animado, sem áudio. Uma tag muda na AWS sem mudar o YAML. Na checagem de drift, o workflow pode corrigir a diferença ou exigir aprovação. <a href="{{ $file }}">Abrir ou baixar o MP4</a>.
+    {{- else -}}
+    Silent animated example. An AWS tag changes while the YAML stays the same. On a drift check, the workflow can correct the difference or require approval. <a href="{{ $file }}">Open or download the MP4</a>.
+    {{- end }}
+  </figcaption>
+  <details class="iac-reconciliation-gif">
+    <summary>{{ if $pt }}Ver a animação em GIF{{ else }}View the animated GIF{{ end }}</summary>
+    <img src="{{ $gif }}" loading="lazy" width="600" height="600" style="display:block;max-width:100%;height:auto"
+      alt="{{ if $pt }}Demonstração da criação de uma EC2 e da reconciliação após uma alteração fora da pipeline.{{ else }}Demo of EC2 provisioning and reconciliation after an out-of-band change.{{ end }}">
+  </details>
+</figure>
+<script>
+  (() => {
+    const figure = document.currentScript.previousElementSibling;
+    const player = figure.querySelector("video");
+    const gif = figure.querySelector("details");
+    if (!player) return;
+    if (gif) gif.addEventListener("toggle", () => { if (gif.open) player.pause(); });
+    {{ if .autoplay }}
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const play = () => {
+      if (gif && gif.open) return;
+      player.muted = true;
+      player.play().catch(() => {});
+    };
+    if (!("IntersectionObserver" in window)) { play(); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        play();
+      }
+    }, { threshold: 0.25 });
+    observer.observe(player);
+    {{ end }}
+  })();
+</script>

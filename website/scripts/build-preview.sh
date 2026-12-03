@@ -48,6 +48,16 @@ grep -Fq '/media/ec2-reconciliation.pt-br.mp4' public/pt-br/docs/how-it-works/in
 for demo in public/docs/how-it-works/index.html public/pt-br/docs/how-it-works/index.html; do
   grep -Fq '/media/ec2-reconciliation.gif' "$demo"
 done
+# The homepage must render a player, not just link to the demo article.
+for lang in en pt-br; do
+  root=public
+  if [[ "$lang" == pt-br ]]; then root=public/pt-br; fi
+  grep -Fq '<video' "$root/index.html"
+  grep -Fq "/media/ec2-reconciliation.$lang.mp4" "$root/index.html"
+  grep -Fq "/media/ec2-reconciliation.$lang.webp" "$root/index.html"
+  grep -Fq "/media/ec2-reconciliation.$lang.webp" "$root/docs/how-it-works/index.html"
+  test -s "public/media/ec2-reconciliation.$lang.webp"
+done
 test -s public/media/ec2-reconciliation.en.mp4
 test -s public/media/ec2-reconciliation.pt-br.mp4
 cmp ../docs/media/ec2-reconciliation.gif public/media/ec2-reconciliation.gif

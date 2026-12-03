@@ -123,9 +123,11 @@ func (a *Adapter) Get(ctx context.Context, req execution.Request) (*execution.Ru
 		a.logger(ctx, req).V(1).Info("workflow identity invalid", "event", "execution.identity.invalid")
 		return &execution.Run{}, nil
 	}
-	return observeWithDiagnostic(w, a.Config.Parameters.Output, req, a.Config.RequiresAuthorization(), func(reason, output string) {
+	run := observeWithDiagnostic(w, a.Config.Parameters.Output, req, a.Config.RequiresAuthorization(), func(reason, output string) {
 		a.logger(ctx, req).V(1).Info("execution contract invalid", "event", "execution.contract.invalid", "reason", reason, "output", output)
-	}), nil
+	})
+	run.UID = string(w.GetUID())
+	return run, nil
 }
 
 func (a *Adapter) Cancel(ctx context.Context, req execution.Request) error {

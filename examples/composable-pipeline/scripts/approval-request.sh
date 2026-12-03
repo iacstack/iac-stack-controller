@@ -4,7 +4,7 @@
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
-source "$script_dir/helpers/runtime.sh"
+source "$script_dir/helpers/execution-context.sh"
 
 # Use the saved plan for review; require a change ticket only if configured.
 fields=()

@@ -4,7 +4,7 @@
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
-source "$script_dir/helpers/runtime.sh"
+source "$script_dir/helpers/execution-context.sh"
 source "$script_dir/helpers/auth.sh"
 
 # Reuse the same checked-out commit and open this stack’s state backend.

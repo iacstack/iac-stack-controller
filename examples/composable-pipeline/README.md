@@ -8,7 +8,7 @@ website without changing GitHub Pages, see
 [Preview the next alpha without opening a PR](../../website/README.md#preview-the-next-alpha-without-opening-a-pr).
 
 - `recipes.yaml` orders the shared Argo templates and pins policy profiles in the workflow, never in an IaCStack input.
-- `scripts/` has one entry point per stage (`validate.sh`, `plan.sh`, `apply.sh`, `opa.sh`, and `checkov.py`), plus separate approval and routing steps. Shared helpers live in `scripts/helpers/`: `runtime.sh` reads and validates the execution intent, and `auth.sh` handles optional AWS role chaining.
+- `scripts/` has one entry point per stage (`validate.sh`, `plan.sh`, `apply.sh`, `opa.sh`, and `checkov.py`), plus separate approval and routing steps. Shared helpers live in `scripts/helpers/`: `execution-context.sh` reads and validates the execution intent, and `auth.sh` handles optional AWS role chaining.
 - `policy/` contains Rego modules, its profile catalog, aggregation, and tests.
 - `render.py` renders values, templates, immutable ConfigMaps, and one stack per recipe. It does not apply resources.
 - `tests/verify.py` checks the rendered recipes and uses a fake AWS CLI to test zero, one, and two STS role hops.

@@ -4,7 +4,7 @@
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
-source "$script_dir/helpers/runtime.sh"
+source "$script_dir/helpers/execution-context.sh"
 
 # Check out the exact commit approved for this run.
 git init -q "$source_dir"

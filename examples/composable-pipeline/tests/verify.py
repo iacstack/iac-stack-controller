@@ -74,7 +74,7 @@ class ReferenceTests(unittest.TestCase):
                 items = {i["key"]: i["path"] for i in volume["configMap"]["items"]}
                 self.assertEqual(set(items), set(bundle["data"]))
                 self.assertEqual(items["auth.sh"], "helpers/auth.sh")
-                self.assertEqual(items["runtime.sh"], "helpers/runtime.sh")
+                self.assertEqual(items["execution-context.sh"], "helpers/execution-context.sh")
                 for filename in expected.values():
                     self.assertEqual(items[filename], filename)
             for stage in block["spec"]["templates"]:
@@ -185,7 +185,7 @@ printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionTo
             scripts.mkdir()
             paths = {"/workspace": str(w), "/tmp/": str(temp) + "/"}
             (scripts / "helpers").mkdir()
-            for filename in ("helpers/runtime.sh", "helpers/backend.sh", "helpers/auth.sh", "route.sh", "authorize.sh", "apply.sh"):
+            for filename in ("helpers/execution-context.sh", "helpers/backend.sh", "helpers/auth.sh", "route.sh", "authorize.sh", "apply.sh"):
                 (scripts / filename).write_text(re.sub(
                     r"/workspace|/tmp/", lambda m: paths[m.group()], (ROOT / "scripts" / filename).read_text()))
             revision = "a" * 40

@@ -4,7 +4,7 @@
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"
-source "$script_dir/helpers/runtime.sh"
+source "$script_dir/helpers/execution-context.sh"
 
 # Workflow decisions use only server-controlled template parameters and fixed tool outcomes.
 case "$SECURITY_DECISION" in Pass|Block) ;; *) exit 2 ;; esac

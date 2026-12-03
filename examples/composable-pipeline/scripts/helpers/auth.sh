@@ -1,3 +1,4 @@
+# Provides AWS authentication for Plan and Apply, with optional role chaining.
 # Source this in the Plan/Apply pod, never pass credentials as workflow outputs.
 authenticate() {
   local first="${ASSUME_ROLE_FIRST:-}" second="${ASSUME_ROLE_SECOND:-}" arn session response key secret token enabled=0

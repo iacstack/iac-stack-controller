@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Creates one saved plan and produces any review artifacts enabled by the workflow.
+
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"

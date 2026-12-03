@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Publishes a human approval request tied to the exact saved plan.
+
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"

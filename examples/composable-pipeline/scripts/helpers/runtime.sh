@@ -1,3 +1,4 @@
+# Loads execution inputs, validates the target and identifies the saved plan.
 # Shared intent validation, workspace paths, and the saved-plan identity.
 intent="$(iacstack intent read)"
 stack="$(jq -er '.intent.stack' <<<"$intent")"

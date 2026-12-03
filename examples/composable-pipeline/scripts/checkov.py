@@ -1,4 +1,5 @@
-"""Scan HCL without publishing scanner output or Terraform plan JSON."""
+"""Scans the Terraform module with Checkov and returns a pass or block decision."""
+
 import json
 import subprocess
 

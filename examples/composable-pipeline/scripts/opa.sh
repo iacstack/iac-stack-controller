@@ -1,4 +1,6 @@
 #!/bin/sh
+# Evaluates the configured OPA profiles and returns a policy decision to Argo.
+
 set -eu
 
 # Only the explicitly projected files are loaded; recursive loading through

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Stops blocked runs and authorizes eligible plans before Apply.
+
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"

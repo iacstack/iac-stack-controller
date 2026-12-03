@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Combines the plan, scanner and policy results to choose the next workflow step.
+
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"

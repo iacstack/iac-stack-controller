@@ -1,3 +1,4 @@
+# Selects Kubernetes or S3 state, then prepares and initializes the module.
 # Backend selection is owned by the workflow, not by stack inputs.
 configure_backend() {
   case "${IACSTACK_BACKEND:-kubernetes}" in

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Checks out the pinned module and validates its Terraform/OpenTofu configuration.
+
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"

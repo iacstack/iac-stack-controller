@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Applies the exact saved plan authorized for this run and verifies the result.
+
 set -euo pipefail
 umask 077
 script_dir="$(dirname -- "${BASH_SOURCE[0]}")"

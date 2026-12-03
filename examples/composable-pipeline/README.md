@@ -1,0 +1,25 @@
+# Composable pipeline reference (development)
+
+Optional examples, not a controller feature or a prerequisite. See the
+[English lab guide](../../website/content/docs/labs/composable/_index.md) or
+[guia em português](../../website/content/docs/labs/composable/_index.pt-br.md)
+for setup, walkthroughs, and what is safe to publish. To review the development
+website without changing GitHub Pages, see
+[Preview the next alpha without opening a PR](../../website/README.md#preview-the-next-alpha-without-opening-a-pr).
+
+- `recipes.yaml` orders the shared Argo templates and pins policy profiles in the workflow, never in an IaCStack input.
+- `scripts/` contains reusable shell stages and the scanner wrapper.
+- `policy/` contains Rego modules, its profile catalog, aggregation, and tests.
+- `render.py` renders values, templates, immutable ConfigMaps, and one stack per recipe. It does not apply resources.
+- `tests/verify.py` checks the rendered recipes and uses a fake AWS CLI to test zero, one, and two STS role hops.
+
+```bash
+python tests/verify.py
+opa check --strict policy
+opa test --fail-on-empty policy
+python render.py --out /tmp/iacstack-compose
+argo lint --offline --kinds=workflowtemplates /tmp/iacstack-compose/workflows.yaml
+```
+
+Only the examples in this directory are changed. The official pipeline, released
+images, controller API, and Helm chart are not modified.

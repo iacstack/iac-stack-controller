@@ -4,7 +4,7 @@ In the same runner that creates the saved plan, use the same engine to show it.
 This does not change the controller, the plan log, or the file used by apply.
 
 ```bash
-set -o pipefail
+set -euo pipefail
 terraform plan -out=tfplan
 terraform show -json tfplan | iacstack report plan --output plan.html
 ```

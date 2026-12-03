@@ -1,0 +1,2 @@
+{{- $report := resources.Get "demo/plan-review.html" -}}
+<a href="{{ $report.RelPermalink }}">{{ if eq .Page.Language.Lang "pt-br" }}Abra um exemplo do HTML{{ else }}Open an example HTML report{{ end }}</a>

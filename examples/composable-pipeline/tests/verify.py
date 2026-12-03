@@ -1,0 +1,159 @@
+"""Offline tests for the renderer, role helper, and fail-closed routing."""
+import json
+from hashlib import sha256
+import os
+import re
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReferenceTests(unittest.TestCase):
+    def generate(self, out, *args):
+        subprocess.run([sys.executable, str(ROOT / "render.py"), "--out", str(out), *args], check=True)
+        return list(yaml.safe_load_all((out / "workflows.yaml").read_text()))
+
+    def test_reference_recipes_and_isolation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            docs = self.generate(out)
+            names = ["direct", "manual", "opa", "checkov", "combined"]
+            values = yaml.safe_load((out / "controller-values.yaml").read_text())
+            self.assertEqual([w["name"] for w in values["workflows"]], [f"compose-{name}" for name in names])
+            self.assertEqual([w["contract"]["authorization"] for w in values["workflows"]],
+                             [False, True, True, True, True])
+            checkov_roles = next(d for d in docs if d["kind"] == "Role")
+            self.assertNotIn("compose-direct", checkov_roles["rules"][1]["resourceNames"])
+            self.assertTrue(all(cm["immutable"] for cm in docs if cm["kind"] == "ConfigMap"))
+            by_name = {d["metadata"]["name"]: d for d in docs if d["kind"] == "WorkflowTemplate"}
+            validation = {}
+            for name in names:
+                wf = by_name[f"iacstack-compose-{name}"]
+                seq = [node[0] for node in wf["spec"]["templates"][0]["steps"]]
+                validation[name] = [s["name"] for s in seq if s["name"] not in {"route", "authorize"}]
+                self.assertEqual(wf["spec"]["volumeClaimGC"]["strategy"], "OnWorkflowCompletion")
+                self.assertNotIn("artifacts", json.dumps(wf))
+                stack = yaml.safe_load((out / f"compose-{name}.yaml").read_text())
+                self.assertEqual(set(stack["spec"]["inputs"]), {"message"})
+                self.assertEqual(stack["spec"]["workflowRef"]["name"], f"compose-{name}")
+                self.assertNotIn("policyProfiles", json.dumps(stack))
+            self.assertEqual(validation["direct"], ["validate", "plan", "apply"])
+            self.assertEqual(validation["manual"], ["validate", "plan", "approval", "apply"])
+            for name, security in [("opa", ["opa"]), ("checkov", ["checkov"]), ("combined", ["checkov", "opa"])]:
+                self.assertEqual([s for s in validation[name] if s != "approval"],
+                                 ["validate", "plan", *security, "apply"])
+            baseline = next(n for n in by_name if n.startswith("iacstack-compose-blocks-"))
+            report_docs = self.generate(out, "--report", "--engine", "terraform", "--runner-image", "runner:test")
+            block = next(d for d in report_docs if d["metadata"]["name"].startswith("iacstack-compose-blocks-"))
+            self.assertNotEqual(block["metadata"]["name"], baseline)
+            plan = next(t for t in block["spec"]["templates"] if t["name"] == "plan")
+            self.assertEqual(plan["outputs"]["artifacts"], [
+                {"name": "plan-review", "path": "/tmp/plan.html", "archive": {"none": {}}}
+            ])
+
+    def test_second_role_requires_first(self):
+        o = subprocess.run([sys.executable, str(ROOT / "render.py"), "--out", "/unused",
+                            "--second-role", "arn:aws:iam::000000000001:role/test"], capture_output=True)
+        self.assertNotEqual(o.returncode, 0)
+
+    def test_role_chaining_is_process_local_and_ordered(self):
+        with tempfile.TemporaryDirectory() as d:
+            fake = Path(d) / "aws"
+            fake.write_text("""#!/usr/bin/env bash
+set -eu
+printf '%s %s\n' "$4" "${AWS_ACCESS_KEY_ID:-runner}" >> "$TRACE"
+case "$4" in
+ */first) id=FirstSession ;;
+ */second) id=SecondSession ;;
+ *) exit 2 ;;
+esac
+printf '{"Credentials":{"AccessKeyId":"%s","SecretAccessKey":"secret","SessionToken":"token"}}' "$id"
+""")
+            fake.chmod(0o700)
+            env = os.environ | {"PATH": f"{d}:{os.environ['PATH']}", "WORKFLOW": "test",
+                                "TRACE": str(Path(d) / "trace")}
+            env.pop("AWS_ACCESS_KEY_ID", None)
+            env.pop("AWS_SECRET_ACCESS_KEY", None)
+            env.pop("AWS_SESSION_TOKEN", None)
+            no_aws = 'source "$1"; authenticate; test -z "${AWS_ACCESS_KEY_ID:-}"'
+            subprocess.run(["bash", "-euc", no_aws, "_", str(ROOT / "scripts/auth.sh")], env=env, check=True)
+            self.assertFalse(Path(env["TRACE"]).exists())
+            first = "arn:aws:iam::000000000001:role/first"
+            second = "arn:aws:iam::000000000002:role/second"
+            for chain, expected in [("", "FirstSession"), (second, "SecondSession")]:
+                e = env | {"ASSUME_ROLE_FIRST": first, "ASSUME_ROLE_SECOND": chain, "EXPECTED": expected}
+                r = subprocess.run(["bash", "-euc", 'source "$1"; authenticate; test "$AWS_ACCESS_KEY_ID" = "$EXPECTED"',
+                                    "_", str(ROOT / "scripts/auth.sh")], env=e, check=True, capture_output=True)
+                self.assertNotIn(b"secret", r.stdout + r.stderr)
+            self.assertEqual(Path(env["TRACE"]).read_text().splitlines(),
+                             [f"{first} runner", f"{first} runner", f"{second} FirstSession"])
+
+    def test_blocked_and_stale_plans_do_not_reach_apply(self):
+        with tempfile.TemporaryDirectory() as d:
+            temp = Path(d)
+            w = temp / "work"
+            src = w / "source"
+            module = "website/static/examples/quickstart/module"
+            (src / module).mkdir(parents=True)
+            plan = w / "change.plan"
+            plan.write_bytes(b"reviewed plan")
+            script = temp / "stages.sh"
+            paths = {"/lab/scripts": str(ROOT / "scripts"), "/workspace": str(w), "/tmp/": str(temp) + "/"}
+            script.write_text(re.sub(r"/lab/scripts|/workspace|/tmp/",
+                                     lambda m: paths[m.group()], (ROOT / "scripts/stages.sh").read_text()))
+            revision = "a" * 40
+            intent_hash = "b" * 64
+            fixture = {
+                "intentHash": intent_hash,
+                "intent": {"stack": "compose-direct", "operation": "apply",
+                           "sourceRef": {"repository": "https://github.com/iacstack/iac-stack-controller.git",
+                                         "path": module, "version": revision},
+                           "inputs": {"message": "hello"}},
+            }
+            (temp / "intent").write_text(json.dumps(fixture))
+            commands = {
+                "iacstack": 'if [[ "$*" == "intent read" ]]; then cat "$MOCK_INTENT"; else echo "iacstack $*" >> "$TRACE"; fi',
+                "git": 'printf "%s\n" "$REVISION"',
+                "terraform": 'echo "terraform $*" >> "$TRACE"',
+            }
+            for name, body in commands.items():
+                f = temp / name
+                f.write_text("#!/usr/bin/env bash\nset -euo pipefail\n" + body + "\n")
+                f.chmod(0o700)
+            trace = temp / "trace"
+            env = os.environ | {
+                "PATH": f"{temp}:{os.environ['PATH']}", "IAC_ENGINE": "terraform",
+                "WORKFLOW": "mock", "MOCK_INTENT": str(temp / "intent"),
+                "TRACE": str(trace), "REVISION": revision, "ASSUME_ROLE_FIRST": "", "ASSUME_ROLE_SECOND": "",
+                "PLAN_EXIT": "2", "SECURITY_DECISION": "Block", "POLICY_DECISION": "AutoApply", "MANUAL": "false",
+            }
+            subprocess.run(["bash", script, "route"], check=True, env=env)
+            self.assertEqual((temp / "decision").read_text().strip(), "Deny")
+            env |= {"DECISION": "Deny", "APPROVAL": "Reject", "TOKEN": "unused", "AUTHORIZATION_ENABLED": "true"}
+            subprocess.run(["bash", script, "authorize"], check=True, env=env)
+            self.assertEqual((temp / "apply-request").read_text().strip(), "none")
+            self.assertNotIn("authorization request", trace.read_text())
+            use = [sha256(plan.read_bytes()).hexdigest(), revision, "kind:iacstack-quickstart/compose-direct",
+                   intent_hash, "terraform"]
+            token = sha256(("\n".join(use) + "\n").encode()).hexdigest()
+            env["TOKEN"] = token
+            plan.write_bytes(b"modified after approval")
+            blocked = subprocess.run(["bash", script, "apply"], env=env, capture_output=True)
+            self.assertNotEqual(blocked.returncode, 0)
+            self.assertNotIn("terraform apply", trace.read_text())
+            self.assertNotIn("authorization claim", trace.read_text())
+            plan.write_bytes(b"reviewed plan")
+            subprocess.run(["bash", script, "apply"], check=True, env=env)
+            accepted = trace.read_text()
+            self.assertLess(accepted.index("authorization claim"), accepted.index("terraform apply"))
+            self.assertIn(str(plan), accepted)
+
+
+if __name__ == "__main__":
+    unittest.main()

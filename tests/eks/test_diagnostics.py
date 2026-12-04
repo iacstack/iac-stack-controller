@@ -1,6 +1,6 @@
 import json
 import unittest
-from diagnostics import summarize, summarize_suite, summarize_workload
+from diagnostics import summarize, summarize_pods, summarize_suite, summarize_workload
 
 
 class DiagnosticsTest(unittest.TestCase):
@@ -48,6 +48,15 @@ class DiagnosticsTest(unittest.TestCase):
         row = summarize(self.event(reason))[0]
         self.assertIn(f"`iam:GetRole` denied for `{resource}`", row)
         self.assertNotIn("private metadata", row)
+
+    def test_pod_report_keeps_provider_and_claim_details_private(self):
+        result = summarize_pods("Error deleting Security Group: DeleteSecurityGroup / private token\n"
+                                "AccessDenied: secret-value\nprazo para obter o claim expirou")
+        self.assertEqual(len(result), 4)
+        self.assertIn("- The AWS provider failed to delete the security group.", result)
+        self.assertIn("- The IaCStack CLI authorization claim timed out.", result)
+        self.assertNotIn("private", "\n".join(result))
+        self.assertNotIn("secret-value", "\n".join(result))
 
     def test_suite_reports_only_allowlisted_labels(self):
         result = summarize_suite(

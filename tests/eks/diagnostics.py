@@ -71,6 +71,36 @@ SUITE_FAILURES = (
 AWS_CODES = ("AccessDenied", "UnauthorizedOperation", "NoSuchKey", "InvalidClientTokenId")
 
 
+POD_FAILURES = (
+    ("Error acquiring the state lock", "The IaC engine could not acquire the state lock."),
+    ("Error releasing the state lock", "The IaC engine could not release the state lock."),
+    ("Saved plan is stale", "The saved plan was rejected because the state changed."),
+    ("Saved plan does not match the given state", "The saved plan did not match the current state."),
+    ("Inconsistent dependency lock file", "The provider dependency lock file differed from the saved plan."),
+    ("Failed to load plugin schemas", "The IaC engine could not load a provider schema."),
+    ("Error deleting Security Group", "The AWS provider failed to delete the security group."),
+    ("DependencyViolation", "AWS reported an EC2 dependency violation."),
+    ("UnauthorizedOperation", "AWS reported UnauthorizedOperation."),
+    ("AccessDenied", "AWS reported AccessDenied."),
+    ("DeleteSecurityGroup", "The pod log references the EC2 DeleteSecurityGroup operation."),
+    ("claim rejeitado pela intenção vigente", "The IaCStack CLI rejected the authorization claim."),
+    ("prazo para obter o claim expirou", "The IaCStack CLI authorization claim timed out."),
+    ("não foi possível confirmar o claim", "The IaCStack CLI could not confirm its authorization claim."),
+    ("Destroy complete!", "The IaC engine reported destroy complete."),
+    ("No changes. No objects need to be destroyed.", "The destroy verification plan had no remaining objects."),
+    ("NoCredentialProviders", "The provider did not find AWS credentials."),
+    ("Failed to load artifact", "Argo failed to load an artifact."),
+    ("NoSuchKey", "An expected S3 object was not found."),
+    ("failed to open the state file", "The IaC engine failed to open the state file."),
+)
+
+
+def summarize_pods(log):
+    # Publish only fixed diagnostic phrases; never copy pod stdout/stderr to the public summary.
+    findings = [f"- {label}" for token, label in POD_FAILURES if token.casefold() in log.casefold()]
+    return findings or ["- Failed pod logs were found, but no known failure signature matched."]
+
+
 def summarize_suite(log):
     findings = [label for needle, label in SUITE_FAILURES if needle in log]
     findings += [f"AWS error code: `{code}`" for code in AWS_CODES
@@ -132,6 +162,8 @@ if __name__ == "__main__":
         mode = sys.argv[2] if len(sys.argv) > 2 else "cloudformation"
         if mode == "suite":
             messages = summarize_suite(src.read())
+        elif mode == "pods":
+            messages = summarize_pods(src.read())
         elif mode == "status":
             messages = summarize_workload(json.load(src))
         else:

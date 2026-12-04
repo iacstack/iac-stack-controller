@@ -134,8 +134,8 @@ jobs:
         if: inputs.operation != 'diagnose'
         run: |
           umask 077
-          # Never print cloud details, Terraform plans, or raw diagnostics to a public runner log.
-          bash tests/eks/session.sh >"$EKS_TEST_OUTPUT_DIR/session.log" 2>&1
+          # FD 3 is only for structured status. Keep command output and error details private.
+          EKS_PROGRESS_FD=3 bash tests/eks/session.sh 3>&1 >"$EKS_TEST_OUTPUT_DIR/session.log" 2>&1
       - name: Store private diagnostics and publish a sanitized status
         if: always() && steps.session_run.outcome != 'skipped' && steps.session_run.outcome != ''
         env:

@@ -102,3 +102,7 @@ role OIDC com uma permissão de sessão reduzida a ler um único arquivo
 faz provisionamento nem escreve na AWS. O resumo mostra o recurso, a fase
 e, para falhas IAM reconhecidas, a ação e a role de laboratório ou de serviço.
 O motivo bruto e identificadores não autorizados não vão para o GitHub.
+
+### Follow a run in GitHub Actions
+
+Open **Execute requested session operation** to see `[eks]` progress while the job runs. Cluster operations show stage, duration and exit status. Test commands show their operation, scenario, elapsed time and exit code. A nonzero probe can be expected (`PROBE_NONZERO`); the scenario record is the verdict. Repeated successful Kubernetes polling is suppressed; workflow phase changes still appear. The failure summary includes recognized AWS/Argo error details. Raw command output, pod logs and state remain private; GitHub never gets raw CLI arguments, credentials or plan contents through the progress stream.

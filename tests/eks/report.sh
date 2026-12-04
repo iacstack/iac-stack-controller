@@ -16,6 +16,18 @@ if [[ "$OUTCOME" == failure && -s "$EKS_TEST_OUTPUT_DIR/cfn-events.json" ]]; the
   python3 tests/eks/diagnostics.py "$EKS_TEST_OUTPUT_DIR/cfn-events.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || :
   printf '\n' >> "$GITHUB_STEP_SUMMARY"
 fi
+if [[ "$EKS_OPERATION" == test && "$OUTCOME" == failure ]]; then
+  for engine in terraform tofu; do
+    for evidence in suite.log diagnostics.json failed-pods.log; do
+      file="$EKS_TEST_OUTPUT_DIR/$engine/$evidence"
+      [[ -s "$file" ]] || continue
+      case "$evidence" in suite.log) mode=suite;; diagnostics.json) mode=status;; failed-pods.log) mode=pods;; esac
+      printf '\n#### %s: %s\n\n' "$engine" "$mode" >> "$GITHUB_STEP_SUMMARY"
+      python3 tests/eks/diagnostics.py "$file" "$mode" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || :
+      printf '\n' >> "$GITHUB_STEP_SUMMARY"
+    done
+  done
+fi
 prefix="s3://${EKS_LAB_BUCKET}/iacstack-eks-e2e/${EKS_SESSION_ID}/evidence/${EKS_TEST_RUN_ID}"
 for name in session.log cfn.json cfn-events.json session.json terraform/suite.log tofu/suite.log terraform/controller.log tofu/controller.log terraform/diagnostics.json tofu/diagnostics.json terraform/failed-pods.log tofu/failed-pods.log; do
   [[ -f "$EKS_TEST_OUTPUT_DIR/$name" ]] || continue

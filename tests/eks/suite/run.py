@@ -52,8 +52,65 @@ def require(condition, message):
         raise AssertionError(message)
 
 
+PROGRESS_CONTEXT = ("lab", "setup")
+KUBE_COMMANDS = frozenset(("get", "apply", "create", "patch", "delete", "wait", "logs",
+                           "auth", "rollout", "scale", "config", "kustomize", "annotate"))
+AWS_COMMANDS = {
+    "sts": ("get-caller-identity",),
+    "eks": ("describe-cluster", "create-pod-identity-association", "delete-pod-identity-association"),
+    "s3api": ("head-object", "list-objects-v2"),
+    "ec2": ("describe-security-groups", "delete-security-group"),
+}
+RUN_PHASES = frozenset(("Pending", "Running", "Waiting", "Applying", "AuthorizationRequested",
+                       "Succeeded", "Failed", "Error", "Cancelled", "Rejected", "Ready",
+                       "Destroyed", "ReconcileBlocked"))
+
+
+def progress(message):
+    # This descriptor is reserved by the workflow for allowlisted status only.
+    # Never attach CLI args, Pod text, configuration or credentials.
+    if os.getenv("EKS_PROGRESS_FD") == "3":
+        try:
+            os.write(3, f"[eks] engine={PROGRESS_CONTEXT[0]} case={PROGRESS_CONTEXT[1]} {message}\n".encode())
+        except OSError:
+            pass  # Missing/broken progress stream must not change test semantics.
+
+
+def command_label(args):
+    tool = Path(args[0]).name
+    rest = list(args[1:])
+    if tool == "kubectl":
+        if rest[:1] == ["-n"]:
+            rest = rest[2:]
+        if rest and rest[0].startswith("--as="):
+            rest = rest[1:]
+        return f"kubectl {rest[0]}" if rest and rest[0] in KUBE_COMMANDS else "kubectl"
+    if tool == "aws":
+        if rest[:1] == ["--region"]:
+            rest = rest[2:]
+        if len(rest) >= 2 and rest[1] in AWS_COMMANDS.get(rest[0], ()):
+            return f"aws {rest[0]} {rest[1]}"
+        return "aws"
+    if tool == "helm":
+        return f"helm {rest[0]}" if rest and rest[0] in ("upgrade", "uninstall") else "helm"
+    return {"curl": "review-artifact request", "python3": "verify adoption workflow"}.get(tool, "external command")
+
+
 def command(*args, data=None, check=True, timeout=180):
-    p = subprocess.run(args, input=data, text=True, capture_output=True, timeout=timeout)
+    name = command_label(args)
+    visible = name != "kubectl get"  # Successful polling can run hundreds of times.
+    started = time.monotonic()
+    if visible:
+        progress(f"command={name!r} status=START")
+    try:
+        p = subprocess.run(args, input=data, text=True, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        status = "TIMEOUT" if isinstance(exc, subprocess.TimeoutExpired) else "START_ERROR"
+        progress(f"command={name!r} status={status} elapsed_s={time.monotonic()-started:.2f}")
+        raise
+    if visible or p.returncode:
+        status = "PASS" if not p.returncode else ("FAIL" if check else "PROBE_NONZERO")
+        progress(f"command={name!r} status={status} elapsed_s={time.monotonic()-started:.2f} exit={p.returncode}")
     if check and p.returncode:
         # The caller redirects all output to the private directory.
         raise RuntimeError(f"{args[0]} exited {p.returncode}: {p.stdout}\n{p.stderr}")
@@ -99,6 +156,7 @@ class Lab:
         self.namespace_created = False
         self.release = False
         self.names = []
+        self.reported_phase = {}
         require(re.fullmatch(r"iacstack-e2e-[0-9]+-[0-9]+-(tofu|terraform)", self.ns), "Unsafe test namespace")
         require(len(self.ns) <= 63 and re.fullmatch(r"[a-z][a-z0-9-]{3,23}", self.session), "Invalid lab session")
         require(self.prefix == f"iacstack-eks-e2e/{self.session}", "Invalid lab prefix")
@@ -126,7 +184,19 @@ class Lab:
         if missing:
             args.append("--ignore-not-found")
         result = self.k(*args).stdout
-        return json.loads(result) if result.strip() else None
+        obj = json.loads(result) if result.strip() else None
+        if resource == "iacstack" and obj is not None:
+            run = obj.get("status", {}).get("execution", {})
+            op = run.get("intent", {}).get("operation")
+            phase = run.get("phase")
+            approval = run.get("approvalState")
+            signature = (op, phase, approval)
+            if op in ("apply", "destroy") and signature != self.reported_phase.get(name):
+                self.reported_phase[name] = signature
+                safe_phase = phase if phase in RUN_PHASES else "other"
+                safe_approval = approval if approval in ("Pending", "Approved", "Rejected", "Expired") else "none"
+                progress(f"operation={op} phase={safe_phase} approval={safe_approval}")
+        return obj
 
     def bind(self, name, subjects, rules):
         self.apply(
@@ -653,6 +723,7 @@ class Lab:
 
 
 def main():
+    global PROGRESS_CONTEXT
     suite = os.environ["EKS_TEST_SUITE"]
     engine = os.environ["EKS_TEST_ENGINE"]
     require(engine in ("terraform", "tofu") and suite in CASES, "Unsupported homologation request")
@@ -661,10 +732,17 @@ def main():
     records = {case: "NOT_RUN" for case in selected}
     records["cleanup"] = "NOT_RUN"
     lab = None
+    PROGRESS_CONTEXT = (engine, "setup")
+    started = time.monotonic()
+    progress("status=START")
     try:
         lab = Lab()
         lab.setup()
+        progress(f"status=PASS elapsed_s={time.monotonic()-started:.2f}")
         for case in selected:
+            PROGRESS_CONTEXT = (engine, case)
+            started = time.monotonic()
+            progress("status=START")
             try:
                 if case in NAMES:
                     lab.pipeline(case)
@@ -672,13 +750,24 @@ def main():
                     getattr(lab, case.replace("-", "_"))()
             except Exception:
                 records[case] = "FAIL"
+                progress(f"status=FAIL elapsed_s={time.monotonic()-started:.2f}")
                 traceback.print_exc()
                 break # Fail closed; do not use a compromised test namespace for later tests.
             else:
                 records[case] = "PASS"
+                progress(f"status=PASS elapsed_s={time.monotonic()-started:.2f}")
     except Exception:
+        progress(f"status=FAIL elapsed_s={time.monotonic()-started:.2f}")
         traceback.print_exc()
     finally:
+        for case in selected:
+            if records[case] == "NOT_RUN":
+                PROGRESS_CONTEXT = (engine, case)
+                progress("status=NOT_RUN reason=earlier-stage-failed")
+        PROGRESS_CONTEXT = (engine, "cleanup")
+        started = time.monotonic()
+        if lab and lab.namespace_created:
+            progress("status=START")
         if lab:
             try:
                 lab.diagnostics()
@@ -692,6 +781,10 @@ def main():
             else:
                 if lab.namespace_created:
                     records["cleanup"] = "PASS"
+        if records["cleanup"] == "NOT_RUN":
+            progress("status=NOT_RUN reason=no-test-namespace")
+        else:
+            progress(f"status={records['cleanup']} elapsed_s={time.monotonic()-started:.2f}")
         with result_path.open("a") as f:
             for case, status in records.items():
                 print(f"{engine}-{case}\t{status}", file=f)

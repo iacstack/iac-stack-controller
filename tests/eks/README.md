@@ -92,3 +92,13 @@ o cenário registra o que passou, o que precisou ser adaptado e o que não foi
 portado. A suíte deve falhar se faltar um caso obrigatório. Um teste offline não
 equivale a homologação da AWS. Para liberar a alpha, exija a bateria completa
 dos dois motores no mesmo commit candidato e confirme `down`.
+
+### Diagnóstico de uma tentativa já encerrada
+
+Na branch de homologação, execute a operação `diagnose` com o mesmo
+`session` e `evidence_run` no formato `run-id-attempt`. O job assume a mesma
+role OIDC com uma permissão de sessão reduzida a ler um único arquivo
+`cfn-events.json` no bucket privado. Não precisa de um cluster vivo e não
+faz provisionamento nem escreve na AWS. O resumo mostra o recurso, a fase
+e, para falhas IAM reconhecidas, a ação e a role de laboratório ou de serviço.
+O motivo bruto e identificadores não autorizados não vão para o GitHub.

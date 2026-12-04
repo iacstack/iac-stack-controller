@@ -13,24 +13,7 @@ if [[ -f "$EKS_PUBLIC_RESULTS" ]]; then
   done < "$EKS_PUBLIC_RESULTS"
 fi
 if [[ "$OUTCOME" == failure && -s "$EKS_TEST_OUTPUT_DIR/cfn-events.json" ]]; then
-  # Emit static labels only; resource reasons may contain sensitive AWS details.
-  jq -r '
-    [.StackEvents[]? | select(.ResourceStatus == "CREATE_FAILED")
-      | (.ResourceStatusReason // "") as $reason
-      | select(($reason | test("resource creation cancell?ed"; "i")) | not)
-      | (if .ResourceType == "AWS::EKS::Nodegroup" then "EKS node group"
-         elif .ResourceType == "AWS::EKS::Cluster" then "EKS cluster"
-         else "CloudFormation resource" end) as $component
-      | (if $reason | contains("iam:GetRole") then
-           if $reason | contains("role iacstack-e2e-eks-cluster") then "iam:GetRole denied for the lab cluster role"
-           elif $reason | contains("role iacstack-e2e-eks-node") then "iam:GetRole denied for the lab node role"
-           else "iam:GetRole denied" end
-         elif $reason | contains("iam:PassRole") then "iam:PassRole denied"
-         elif $reason | contains("not allowed in publicAccessCidrs") then "EKS rejected the API endpoint CIDR"
-         elif $reason | test("AccessDenied|not authorized"; "i") then "AWS authorization denied; see private evidence"
-         else "creation failed; see private evidence" end) as $category
-      | "- " + $component + ": " + $category] | unique[]
-  ' "$EKS_TEST_OUTPUT_DIR/cfn-events.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || :
+  python3 tests/eks/diagnostics.py "$EKS_TEST_OUTPUT_DIR/cfn-events.json" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || :
   printf '\n' >> "$GITHUB_STEP_SUMMARY"
 fi
 prefix="s3://${EKS_LAB_BUCKET}/iacstack-eks-e2e/${EKS_SESSION_ID}/evidence/${EKS_TEST_RUN_ID}"

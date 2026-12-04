@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Create, reuse or delete the same EKS session
+        description: Create, reuse, diagnose or delete the same EKS session
         type: choice
-        options: [up, test, down]
+        options: [up, test, down, diagnose]
         required: true
       session:
         description: Unique lowercase session ID (for example alpha3-01)
@@ -21,6 +21,9 @@ on:
         type: choice
         options: [both, terraform, tofu]
         default: both
+      evidence_run:
+        description: For diagnose only, GitHub run ID and attempt, e.g. 47332809208-1
+        type: string
       confirm_destroy:
         description: For down only, enter exact name iacstack-e2e-<session>
         type: string
@@ -60,6 +63,7 @@ jobs:
       EKS_SESSION_ID: ${{ inputs.session }}
       EKS_TEST_SUITE: ${{ inputs.suite }}
       EKS_TEST_ENGINE: ${{ inputs.engine }}
+      EKS_EVIDENCE_RUN: ${{ inputs.evidence_run }}
       EKS_DESTROY_CONFIRM: ${{ inputs.confirm_destroy }}
       EKS_TEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       AWS_PAGER: ''
@@ -74,7 +78,10 @@ jobs:
           [[ "$TRIGGERING_ACTOR" == "$GITHUB_ACTOR" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
           [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ && "$EKS_SESSION_ID" =~ ^[a-z][a-z0-9-]{3,23}$ ]]
           [[ "$EKS_LAB_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
-          [[ "$EKS_OPERATION" =~ ^(up|test|down)$ ]]
+          [[ "$EKS_OPERATION" =~ ^(up|test|down|diagnose)$ ]]
+          if [[ "$EKS_OPERATION" == diagnose ]]; then
+            [[ "$EKS_EVIDENCE_RUN" =~ ^[0-9]{8,20}-[1-9][0-9]{0,2}$ ]]
+          fi
           for value in "$AWS_ACCOUNT_ID" "$AWS_ROLE_ARN" "$EKS_LAB_BUCKET" "$EKS_CLUSTER_ROLE_ARN" "$EKS_NODE_ROLE_ARN" "$EKS_RUNNER_ROLE_ARN" "$EKS_ARTIFACT_ROLE_ARN"; do
             [[ -n "$value" ]]
             echo "::add-mask::$value"
@@ -85,6 +92,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Assume the lab role with short-lived OIDC credentials
+        if: inputs.operation != 'diagnose'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
         with:
           role-to-assume: ${{ vars.AWS_ROLE_ARN }}
@@ -93,6 +101,22 @@ jobs:
           role-session-name: eks-e2e-${{ github.run_id }}
           role-duration-seconds: 7200
           mask-aws-account-id: true
+      - name: Assume the lab role for evidence reads only
+        if: inputs.operation == 'diagnose'
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+          role-session-name: eks-e2e-${{ github.run_id }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          inline-session-policy: >-
+            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject",
+            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/cfn-events.json"}]}
+      - name: Diagnose a previous run from private evidence
+        if: inputs.operation == 'diagnose'
+        run: bash tests/eks/diagnose.sh
       - name: Prepare test dependencies
         if: inputs.operation == 'test'
         run: |
@@ -101,6 +125,7 @@ jobs:
           echo "$RUNNER_TEMP/eks-venv/bin" >> "$GITHUB_PATH"
       - id: session_run
         name: Execute requested session operation
+        if: inputs.operation != 'diagnose'
         run: |
           umask 077
           # Never print cloud details, Terraform plans, or raw diagnostics to a public runner log.

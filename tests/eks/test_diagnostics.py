@@ -1,0 +1,28 @@
+import unittest
+from diagnostics import summarize
+
+
+class DiagnosticsTest(unittest.TestCase):
+    def event(self, reason, status="CREATE_FAILED"):
+        return {"StackEvents": [{"ResourceType": "AWS::EKS::Nodegroup",
+                                 "ResourceStatus": status, "ResourceStatusReason": reason}]}
+
+    def test_precise_known_eks_service_role_without_raw_text(self):
+        rows = summarize(self.event(
+            "User: private is not authorized to perform: iam:GetRole on resource: "
+            "arn:aws:iam::123456789012:role/aws-service-role/eks-nodegroup.amazonaws.com/"
+            "AWSServiceRoleForAmazonEKSNodegroup because no identity policy allows it. SECRET_PAYLOAD"))
+        self.assertIn("AWSServiceRoleForAmazonEKSNodegroup", rows[0])
+        self.assertNotIn("123456789012", rows[0])
+        self.assertNotIn("SECRET_PAYLOAD", rows[0])
+
+    def test_exact_lab_role_or_unknown_marker(self):
+        self.assertIn("iacstack-e2e-eks-cluster", summarize(self.event(
+            "not authorized to perform: iam:GetRole on resource: role iacstack-e2e-eks-cluster because"))[0])
+        unknown = summarize(self.event("not authorized: iam:GetRole on resource: role iacstack-e2e-eks-cluster-private"))
+        self.assertIn("not on the public allowlist", unknown[0])
+        self.assertNotIn("cluster-private", unknown[0])
+
+    def test_cancelled_and_known_service_status(self):
+        self.assertEqual(summarize(self.event("Resource creation cancelled")), [])
+        self.assertIn("instances did not join", summarize(self.event("ErrorCode: NodeCreationFailure"))[0])

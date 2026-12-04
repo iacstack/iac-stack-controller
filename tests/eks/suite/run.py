@@ -519,7 +519,17 @@ class Lab:
         self.k("delete", "iacstack", name, "--wait=false")
         destroy = self.gate(name, after=stable["sequence"])
         self.submit(name, destroy)
-        wait(lambda: not self.get("iacstack", name, missing=True), "IaCStack destroy did not finish")
+        def deleted():
+            current = self.get("iacstack", name, missing=True)
+            if current is None:
+                return True
+            run = current.get("status", {}).get("execution", {})
+            if run.get("sequence", 0) >= destroy["sequence"] and run.get("finishedAt"):
+                require(run.get("result") == "Destroyed",
+                        f"IaCStack destroy did not finish: {run.get('result')}, {run.get('reason')}")
+            return False
+
+        wait(deleted, "IaCStack destroy did not finish")
         require(not self.security_groups(name), "IaCStack destroy left an AWS security group")
         self.no_lock(name)
 
@@ -548,6 +558,26 @@ class Lab:
         (self.output / "diagnostics.json").write_text(json.dumps(records))
         logs = self.k("logs", "-l", "app=iacstack-controller", "--tail=300", check=False)
         (self.output / "controller.log").write_text(logs.stdout + logs.stderr)
+        self.failed_pod_logs(records.get("pods", {}).get("items", []))
+
+    def failed_pod_logs(self, pods):
+        # Read only failed workload Pods in this run's private test namespace.
+        failed = [pod for pod in pods if pod.get("status", {}).get("phase") == "Failed"
+                  and pod.get("metadata", {}).get("labels", {}).get("workflows.argoproj.io/workflow")]
+        failed.sort(key=lambda pod: pod["metadata"].get("creationTimestamp", ""), reverse=True)
+        if not failed:
+            return
+        with (self.output / "failed-pods.log").open("w") as report:
+            for pod in failed[:8]:
+                name = pod["metadata"]["name"]
+                try:
+                    p = self.k("logs", name, "--all-containers=true", "--prefix=true",
+                               "--tail=150", "--limit-bytes=65536", check=False, timeout=15)
+                except subprocess.TimeoutExpired:
+                    report.write(f"\n--- {name}: log collection timed out ---\n")
+                    continue
+                report.write(f"\n--- {name} ---\n")
+                report.write(p.stdout + p.stderr)
 
     def close(self):
         if not self.namespace_created:

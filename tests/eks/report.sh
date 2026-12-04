@@ -17,7 +17,7 @@ if [[ "$OUTCOME" == failure && -s "$EKS_TEST_OUTPUT_DIR/cfn-events.json" ]]; the
   printf '\n' >> "$GITHUB_STEP_SUMMARY"
 fi
 prefix="s3://${EKS_LAB_BUCKET}/iacstack-eks-e2e/${EKS_SESSION_ID}/evidence/${EKS_TEST_RUN_ID}"
-for name in session.log cfn.json cfn-events.json session.json terraform/suite.log tofu/suite.log terraform/controller.log tofu/controller.log terraform/diagnostics.json tofu/diagnostics.json; do
+for name in session.log cfn.json cfn-events.json session.json terraform/suite.log tofu/suite.log terraform/controller.log tofu/controller.log terraform/diagnostics.json tofu/diagnostics.json terraform/failed-pods.log tofu/failed-pods.log; do
   [[ -f "$EKS_TEST_OUTPUT_DIR/$name" ]] || continue
   if ! aws s3 cp "$EKS_TEST_OUTPUT_DIR/$name" "$prefix/$name" --only-show-errors > /dev/null 2>&1; then
     echo 'Private diagnostics upload failed.' >&2

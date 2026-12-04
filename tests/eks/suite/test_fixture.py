@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -56,6 +56,34 @@ class TestFixture(unittest.TestCase):
                     {"EKS_TEST_RUN_ID": "../main"}):
             with patch.dict(os.environ, SETTINGS | bad), self.assertRaises(AssertionError):
                 Lab()
+
+    def test_collects_failed_workflow_pod_logs_only(self):
+        def pod(name, phase, workflow=None):
+            labels = {"workflows.argoproj.io/workflow": workflow} if workflow else {}
+            return {"metadata": {"name": name, "labels": labels}, "status": {"phase": phase}}
+
+        lab = self.prepare_lab()
+        lab.k = Mock(return_value=subprocess.CompletedProcess([], 0, "private-message", ""))
+        with tempfile.TemporaryDirectory() as temp:
+            lab.output = Path(temp)
+            lab.failed_pod_logs([pod("ok", "Succeeded", "workflow"),
+                                 pod("unrelated", "Failed"), pod("failed", "Failed", "workflow")])
+            self.assertIn("private-message", (lab.output / "failed-pods.log").read_text())
+        lab.k.assert_called_once()
+        self.assertEqual(lab.k.call_args.args[:2], ("logs", "failed"))
+
+    def test_destroy_fails_on_terminal_result_instead_of_waiting_until_timeout(self):
+        lab = self.prepare_lab()
+        for method in ("new", "submit", "state", "no_lock", "patch", "k"):
+            setattr(lab, method, Mock())
+        lab.gate = Mock(side_effect=[{"sequence": 1}, {"sequence": 2}])
+        lab.done = Mock(return_value={"sequence": 1})
+        lab.security_groups = Mock(side_effect=[[], [{"IpPermissions": [], "IpPermissionsEgress": []}]])
+        lab.get = Mock(return_value={"status": {"execution": {
+            "sequence": 2, "finishedAt": "now", "result": "Failed", "reason": "WorkflowFailed",
+        }}})
+        with self.assertRaisesRegex(AssertionError, "IaCStack destroy did not finish: Failed, WorkflowFailed"):
+            lab.aws_state()
 
     def test_explicit_rendered_templates_share_s3_workspace_privately(self):
         lab = self.prepare_lab()

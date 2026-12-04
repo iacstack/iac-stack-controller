@@ -229,28 +229,15 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 		!execution.ValidOpaque(x.WorkflowUID) {
 		return errors.New("IaCStack does not yet identify a Workflow by namespace, name, and UID")
 	}
-	wfRaw, err := captureKube(ctx, kube, "-n", ns, "get", "workflows.argoproj.io", workflow, "-o", "json")
-	if err != nil {
-		return errors.New("could not read the Workflow recorded on this IaCStack")
-	}
-	var wf operatorWorkflow
-	if json.Unmarshal(wfRaw, &wf) != nil || wf.Kind != "Workflow" || wf.APIVersion != "argoproj.io/v1alpha1" ||
-		wf.Metadata.Namespace != ns || wf.Metadata.Name != workflow || wf.Metadata.UID != x.WorkflowUID {
-		return errors.New("Workflow identity does not match IaCStack status")
-	}
-	switch opt.action {
-	case "plan", "approve", "reject":
+	// Decisions are bound to the reviewed plan and workflow UID in stack
+	// status. Keep the original least-privilege contract: the client need
+	// not read Argo Workflows, and the controller revalidates the binding.
+	if opt.action == "approve" || opt.action == "reject" {
 		g := x.Approval
 		if g.Workflow != workflow || g.WorkflowUID != x.WorkflowUID {
 			return errors.New("approval gate does not match the recorded Workflow")
 		}
 		var resolved, diagnostic bytes.Buffer
-		if opt.action == "plan" {
-			if runApprovalClient("approval plan-path", nil, bytes.NewReader(raw), &resolved, &diagnostic) != 0 {
-				return errors.New(strings.TrimSpace(diagnostic.String()))
-			}
-			return fetch(ctx, strings.TrimSpace(resolved.String()), out)
-		}
 		verdict := "Approve"
 		if opt.action == "reject" {
 			verdict = "Reject"
@@ -262,6 +249,26 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 			return errors.New("could not create the approval decision")
 		}
 		return nil
+	}
+	wfRaw, err := captureKube(ctx, kube, "-n", ns, "get", "workflows.argoproj.io", workflow, "-o", "json")
+	if err != nil {
+		return errors.New("could not read the Workflow recorded on this IaCStack")
+	}
+	var wf operatorWorkflow
+	if json.Unmarshal(wfRaw, &wf) != nil || wf.Kind != "Workflow" || wf.APIVersion != "argoproj.io/v1alpha1" ||
+		wf.Metadata.Namespace != ns || wf.Metadata.Name != workflow || wf.Metadata.UID != x.WorkflowUID {
+		return errors.New("Workflow identity does not match IaCStack status")
+	}
+	if opt.action == "plan" {
+		g := x.Approval
+		if g.Workflow != workflow || g.WorkflowUID != x.WorkflowUID {
+			return errors.New("approval gate does not match the recorded Workflow")
+		}
+		var resolved, diagnostic bytes.Buffer
+		if runApprovalClient("approval plan-path", nil, bytes.NewReader(raw), &resolved, &diagnostic) != 0 {
+			return errors.New(strings.TrimSpace(diagnostic.String()))
+		}
+		return fetch(ctx, strings.TrimSpace(resolved.String()), out)
 	}
 	nodes, err := selectOperatorNodes(wf, opt)
 	if err != nil {

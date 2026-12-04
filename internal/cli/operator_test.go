@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,7 @@ type operatorFixture struct {
 	stack, workflow, pods, namespace string
 	calls                            []string
 	fetched, created                 string
+	denyWorkflowRead                 bool
 }
 
 func makeOperatorFixture(t *testing.T) *operatorFixture {
@@ -45,6 +47,9 @@ func (f *operatorFixture) kube(_ context.Context, in io.Reader, out io.Writer, a
 	case "-n team get iacstacks.iacstack.io stack -o json", "-n default get iacstacks.iacstack.io stack -o json":
 		reply = f.stack
 	case "-n workflows get workflows.argoproj.io work -o json":
+		if f.denyWorkflowRead {
+			return errors.New("forbidden")
+		}
 		reply = f.workflow
 	case "-n workflows get pods -l workflows.argoproj.io/workflow=work -o json":
 		reply = f.pods
@@ -136,6 +141,33 @@ func TestOperatorIdentityAndLegacyApproval(t *testing.T) {
 			t.Fatalf("bad explicit approval: %q (%v)", f.created, err)
 		}
 	})
+}
+
+func TestOperatorDecisionOnlyRole(t *testing.T) {
+	for _, tc := range []struct{ action, verdict string }{{"approve", "Approve"}, {"reject", "Reject"}} {
+		t.Run(tc.action, func(t *testing.T) {
+			f := makeOperatorFixture(t)
+			f.denyWorkflowRead = true
+			id := strings.Repeat("f", 64)
+			if _, err := f.run(tc.action, "stack", "-n", "team", "--plan-id", id); err != nil {
+				t.Fatalf("decision-only role should work: %v", err)
+			}
+			want := []string{"-n team get iacstacks.iacstack.io stack -o json", "create -f -"}
+			if !reflect.DeepEqual(f.calls, want) || f.fetched != "" {
+				t.Fatalf("decision-only calls = %v, artifact = %q", f.calls, f.fetched)
+			}
+			var decision struct {
+				Spec map[string]any
+			}
+			if err := json.Unmarshal([]byte(f.created), &decision); err != nil || decision.Spec["decision"] != tc.verdict ||
+				decision.Spec["workflowUID"] != "wf-uid" || decision.Spec["planID"] != id {
+				t.Fatalf("decision = %q, %v", f.created, err)
+			}
+			if _, err := f.run("steps", "stack", "-n", "team"); err == nil {
+				t.Fatal("decision-only role could read the Workflow")
+			}
+		})
+	}
 }
 
 func TestOperatorRejectsInvalidSelectors(t *testing.T) {

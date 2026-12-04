@@ -95,9 +95,23 @@ POD_FAILURES = (
 )
 
 
+POD_DENIED_ACTIONS = (
+    "DescribeNetworkInterfaces", "DeleteNetworkInterface", "DetachNetworkInterface",
+    "DeleteSecurityGroup", "DescribeSecurityGroups", "DescribeSecurityGroupRules",
+    "RevokeSecurityGroupIngress", "RevokeSecurityGroupEgress", "DescribeTags",
+    "CreateSecurityGroup", "CreateTags", "DeleteTags",
+)
+
+
 def summarize_pods(log):
     # Publish only fixed diagnostic phrases; never copy pod stdout/stderr to the public summary.
     findings = [f"- {label}" for token, label in POD_FAILURES if token.casefold() in log.casefold()]
+    for name in POD_DENIED_ACTIONS:
+        action = re.escape(name)
+        sdk = rf"operation error EC2:\s*{action}\b[^\r\n]{{0,512}}?\b(?:UnauthorizedOperation|AccessDenied)\b"
+        denied = rf"not authorized to perform:\s*ec2:{action}\b"
+        if re.search(sdk, log, re.I) or re.search(denied, log, re.I):
+            findings.append(f"- AWS denied `ec2:{name}`.")
     return findings or ["- Failed pod logs were found, but no known failure signature matched."]
 
 

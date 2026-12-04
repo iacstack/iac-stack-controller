@@ -58,6 +58,15 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertNotIn("private", "\n".join(result))
         self.assertNotIn("secret-value", "\n".join(result))
 
+    def test_pod_report_identifies_only_the_denied_ec2_action(self):
+        result = summarize_pods("operation error EC2: DescribeNetworkInterfaces, StatusCode: 403, "
+                                "api error UnauthorizedOperation: private-arn\n"
+                                "operation error EC2: private_action, api error UnauthorizedOperation\n"
+                                "checking DescribeSecurityGroups")
+        self.assertIn("- AWS denied `ec2:DescribeNetworkInterfaces`.", result)
+        self.assertNotIn("AWS denied `ec2:DescribeSecurityGroups`", "\n".join(result))
+        self.assertNotIn("private", "\n".join(result))
+
     def test_suite_reports_only_allowlisted_labels(self):
         result = summarize_suite(
             "AssertionError: State lock leaked\nNoSuchMetadata: private\n"

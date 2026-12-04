@@ -2,7 +2,9 @@
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
+import time
 from contextlib import nullcontext
 import sys
 import tempfile
@@ -50,7 +52,20 @@ class TestFixture(unittest.TestCase):
 
     def test_full_contains_all_workflows_and_disruption(self):
         self.assertEqual(set(CASES["full"]), set(NAMES) |
-                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal", "supersession"})
+                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal", "supersession", "apply-interruption"})
+
+    def test_smoke_and_full_share_the_public_terminal_scenario(self):
+        self.assertIn("terminal", CASES["smoke"])
+        self.assertIn("terminal", CASES["full"])
+        lab = self.prepare_lab()
+        workflow = lab.workflow_template("terminal", "manual", apply=False)
+        templates = {t["name"]: t for t in workflow["spec"]["templates"]}
+        names = [step["name"] for group in templates["pipeline"]["steps"] for step in group]
+        self.assertLess(names.index("team-check"), names.index("review"))
+        self.assertEqual({a["name"] for a in templates["team-check"]["outputs"]["artifacts"]},
+                         {"team-report", "team-notes"})
+        self.assertEqual(workflow["spec"]["artifactRepositoryRef"],
+                         {"configMap": "lab-artifacts", "key": "s3"})
 
     def test_terminal_review_uses_public_plugin_and_exact_current_plan(self):
         lab = self.prepare_lab()
@@ -80,13 +95,44 @@ class TestFixture(unittest.TestCase):
                 patch("run.command", side_effect=terminal):
             lab.terminal_review(name, run, ("from-old-value", "to-new-value"))
             deleted.assert_called_once_with(run)
-            self.assertEqual(calls[-1], ("kubectl", "iacstack", "approve", name, lab.ns,
+            self.assertEqual(calls[-1], ("kubectl", "iacstack", "approve", name, "-n", lab.ns,
                                          "--plan-id", plan_id, "--field", "chg=CHG-EKS-TERMINAL"))
             result[("iacstack", "plan")] = "missing desired changes"
             calls.clear()
             with self.assertRaisesRegex(AssertionError, "did not include"):
                 lab.terminal_review(name, run, ("from-old-value", "to-new-value"))
             self.assertNotIn(("iacstack", "approve"), [call[1:3] for call in calls])
+
+    def test_interruption_hook_forwards_graceful_signal_to_engine(self):
+        # No Terraform/AWS execution: prove a real TERM reaches the fake child
+        # as exactly one SIGINT and the wrapper reports an interrupted Apply.
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory)
+            engine = target / "engine"
+            engine.write_text(
+                "#!/usr/bin/env python3\nimport pathlib, signal, sys\n"
+                "def interrupted(*args):\n"
+                "    with pathlib.Path('interrupt').open('a') as handle: handle.write('INT\\n')\n"
+                "    sys.exit(1)\n"
+                "signal.signal(signal.SIGINT, interrupted)\n"
+                "pathlib.Path('ready').touch()\n"
+                "while True: signal.pause()\n")
+            engine.chmod(0o700)
+            hook = Path("tests/eks/suite/interruption/forward.sh").resolve()
+            env = os.environ | {"IAC_ENGINE": str(engine), "module": "tests/eks/suite/interruption", "plan": "fake"}
+            proc = subprocess.Popen(["bash", "-e", str(hook)], cwd=target, env=env, start_new_session=True)
+            try:
+                expires = time.monotonic() + 5
+                while not (target / "ready").is_file() and time.monotonic() < expires:
+                    time.sleep(0.02)
+                self.assertTrue((target / "ready").is_file(), "fake Apply did not start")
+                proc.send_signal(signal.SIGTERM)
+                self.assertEqual(proc.wait(timeout=5), 143)
+                self.assertEqual((target / "interrupt").read_text(), "INT\n")
+            finally:
+                if proc.poll() is None:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                    proc.wait(timeout=5)
 
     def test_refuses_non_lab_prefix_and_mutable_images(self):
         for bad in ({"EKS_SESSION_PREFIX": "test"}, {"EKS_TERRAFORM_IMAGE": "test:latest"},

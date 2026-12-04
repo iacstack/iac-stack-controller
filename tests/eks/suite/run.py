@@ -20,17 +20,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 BASE = Path("examples/composable-pipeline")
 NAMES = ("direct", "manual", "opa", "checkov", "combined")
 CASES = {
-    "smoke": ("direct", "aws-state"),
+    "smoke": ("direct", "aws-state", "terminal"),
     "pipelines": NAMES,
     "regression": ("approval-guards", "drift-and-isolation", "aws-state"),
     "interruption": ("interruption",),
     "adoption": ("adoption",),
     "terminal": ("terminal",),
     "supersession": ("supersession",),
+    "apply-interruption": ("apply-interruption",),
 }
 ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
 AWS_MODULE = "tests/eks/suite/aws"
+INTERRUPTION_MODULE = "tests/eks/suite/interruption"
 KIND_MODULE = "website/static/examples/quickstart/module"
 RUNNER_PREFLIGHT = """\
 failed=0
@@ -88,6 +90,9 @@ def command_label(args):
             rest = rest[2:]
         if rest and rest[0].startswith("--as="):
             rest = rest[1:]
+        if len(rest) >= 2 and rest[0] == "iacstack" and rest[1] in (
+                "plan", "steps", "artifacts", "logs", "approve", "reject"):
+            return f"kubectl iacstack {rest[1]}"
         return f"kubectl {rest[0]}" if rest and rest[0] in KUBE_COMMANDS else "kubectl"
     if tool == "aws":
         if rest[:1] == ["--region"]:
@@ -256,6 +261,8 @@ class Lab:
         ])
         self.bind("terminal-discovery", ["reviewer"], [
             dict(apiGroups=["iacstack.io"], resources=["iacstacks"], verbs=["get", "list"]),
+            dict(apiGroups=[""], resources=["pods"], verbs=["get", "list"]),
+            dict(apiGroups=[""], resources=["pods/log"], verbs=["get"]),
         ])
         self.bind("decision", ["reviewer"], [
             dict(apiGroups=["iacstack.io"], resources=["iacstackapprovals"], verbs=["create"]),
@@ -288,7 +295,14 @@ class Lab:
                 allow = f'[[ "$module" == {KIND_MODULE} ]]'
                 require(helper.count(allow) == 1, "Fixture source allowlist drift")
                 obj["data"]["execution-context.sh"] = helper.replace(
-                    allow, f'[[ "$module" == {KIND_MODULE} || "$module" == {AWS_MODULE} ]]')
+                    allow, f'[[ "$module" == {KIND_MODULE} || "$module" == {AWS_MODULE} || "$module" == {INTERRUPTION_MODULE} ]]')
+                # Forward one graceful interrupt to the active engine so this
+                # fixture tests controlled Pod termination, not state surgery.
+                apply_script = obj["data"]["apply.sh"]
+                apply_line = '"$IAC_ENGINE" apply -input=false "$plan"\n'
+                require(apply_script.count(apply_line) == 1, "Fixture Apply hook drift")
+                hook = Path(INTERRUPTION_MODULE, "forward.sh").read_text()
+                obj["data"]["apply.sh"] = apply_script.replace(apply_line, hook)
                 # Only the fixture's disposable copy is changed. Each test namespace
                 # can now run the actual reference provider without touching kind.
                 validate = obj["data"]["validate.sh"]
@@ -303,7 +317,8 @@ class Lab:
         self.templates["iacstack-compose-adoption"] = yaml.safe_load(
             Path("tests/eks/adoption/workflow.yaml").read_text())
         for variant, base in (("direct", "direct"), ("manual", "manual"), ("opa", "opa"), ("checkov", "checkov"),
-                              ("combined", "combined"), ("expires", "manual"), ("aws", "manual"), ("adoption", "manual")):
+                              ("combined", "combined"), ("expires", "manual"), ("aws", "manual"), ("adoption", "manual"),
+                              ("terminal", "manual")):
             self.workflow_template(variant, base)
         values = yaml.safe_load((BASE / "controller-values.yaml").read_text())
         original = {x["name"]: x for x in values["workflows"]}
@@ -311,7 +326,7 @@ class Lab:
         values["image"] = dict(zip(("repository", "digest"), self.images["controller"].split("@")))
         values["workflows"] = []
         for template, base in [(key, key) for key in NAMES] + [
-            ("expires", "manual"), ("aws", "manual"), ("adoption", "manual")
+            ("expires", "manual"), ("aws", "manual"), ("adoption", "manual"), ("terminal", "manual")
         ]:
             alias = dict(original[f"compose-{base}"])
             alias.update(name=f"compose-{template}", namespace=self.ns, serviceAccountName=self.sa,
@@ -346,6 +361,7 @@ class Lab:
                 container.setdefault("env", []).extend({"name": k, "value": v} for k, v in {
                     "AWS_REGION": self.region, "AWS_EC2_METADATA_DISABLED": "true",
                     "IACSTACK_E2E_NAMESPACE": self.ns,
+                    "TF_VAR_e2e_namespace": self.ns,
                     "TF_VAR_vpc_id": self.vpc, "TF_VAR_test_run": self.run_id, "TF_VAR_lab_session": self.session,
                 }.items())
         plan = templates["plan"]
@@ -365,6 +381,22 @@ class Lab:
             artifact("plan-review-text", "/tmp/plan.txt", "PUBLISH_REVIEW")
         if variant == "manual":
             artifact("plan-review", "/tmp/plan.html", "REPORT_ENABLED")
+        if variant == "terminal":
+            # Publish two named, synthetic outputs from a user-defined step;
+            # neither the step nor the names need built-in CLI knowledge.
+            flow = templates["pipeline"]["steps"]
+            review = [i for i, group in enumerate(flow) if any(item["name"] == "review" for item in group)]
+            require(len(review) == 1, "Could not place terminal review fixture before gate")
+            flow.insert(review[0], [{"name": "team-check", "template": "team-check"}])
+            spec["templates"].append({
+                "name": "team-check", "activeDeadlineSeconds": 60,
+                "container": {"image": self.images[self.engine], "command": ["/bin/sh", "-ec"],
+                              "args": ["echo custom-step-log; echo custom-report-body > /tmp/team-report; "
+                                       "echo custom-notes-body > /tmp/team-notes"]},
+                "outputs": {"artifacts": [{"name": name, "path": path, "archive": {"none": {}}}
+                                          for name, path in (("team-report", "/tmp/team-report"),
+                                                             ("team-notes", "/tmp/team-notes"))]},
+            })
         # The EKS runner uses private S3 artifacts across stages, not a shared volume.
         from workspace_s3 import convert
         convert(obj, self.bucket, self.region, self.prefix)
@@ -408,14 +440,14 @@ class Lab:
     def active(self, name):
         return self.get("iacstack", name).get("status", {}).get("execution", {})
 
-    def new(self, name, recipe, message="reference-configuration", *, aws=False, drift=None):
+    def new(self, name, recipe, message="reference-configuration", *, aws=False, drift=None, module=None):
         self.bind("claim-" + name, [self.sa], [
             dict(apiGroups=["iacstack.io"], resources=["iacstacks"], resourceNames=[name], verbs=["get"]),
             dict(apiGroups=["iacstack.io"], resources=["iacstacks/status"], resourceNames=[name], verbs=["patch"]),
         ])
         self.apply(body("IaCStack", name, self.ns, "iacstack.io/v1alpha1", spec={
             "sourceRef": {"repository": "https://github.com/iacstack/iac-stack-controller.git",
-                          "version": self.sha, "path": AWS_MODULE if aws else KIND_MODULE},
+                          "version": self.sha, "path": module or (AWS_MODULE if aws else KIND_MODULE)},
             "workflowRef": {"name": "compose-" + recipe}, "inputs": {"message": message},
             "lifecycle": {"deletionPolicy": "Retain"},
             **({"reconciliation": {"driftCheckInterval": drift}} if drift else {}),
@@ -469,10 +501,13 @@ class Lab:
                                  "--prefix", f"{self.s3prefix}/{name}/").stdout)
         require(not result.get("Contents"), "A denied or interrupted workflow wrote state")
 
+    def state_lock(self, name):
+        key = f"{self.s3prefix}/{name}/terraform.tfstate.tflock"
+        result = json.loads(self.a("s3api", "list-objects-v2", "--bucket", self.bucket, "--prefix", key).stdout)
+        return any(o["Key"] == key for o in result.get("Contents", []))
+
     def no_lock(self, name):
-        result = json.loads(self.a("s3api", "list-objects-v2", "--bucket", self.bucket,
-                                 "--prefix", f"{self.s3prefix}/{name}/").stdout)
-        require(not any(o["Key"].endswith(".tflock") for o in result.get("Contents", [])), "State lock leaked")
+        require(not self.state_lock(name), "State lock leaked")
 
     def workflow(self, run):
         return self.get("workflow", run["workflow"])
@@ -737,7 +772,48 @@ class Lab:
             }
             yield terminal
 
-    def terminal_review(self, name, run, expected):
+    def custom_terminal_step(self, name, run, terminal):
+        def plugin(*args, check=True):
+            return command("kubectl", "iacstack", args[0], name, *args[1:], check=check, env=terminal)
+
+        # The no-namespace spelling uses the reviewer's current kube context.
+        steps = plugin("steps").stdout
+        rows = [line.split("\t") for line in steps.splitlines()]
+        custom = [row for row in rows if len(row) >= 4 and row[0] == "team-check"]
+        require(len(custom) == 1 and custom[0][2] == "Succeeded",
+                "Terminal steps did not identify the succeeded custom step")
+        node_id = custom[0][3]
+        require(bool(node_id), "Terminal steps did not expose the workflow node ID")
+        global_list = plugin("artifacts", "--namespace", self.ns).stdout
+        require("plan-review-text" in global_list, "Terminal did not list the plan artifact")
+        scoped_list = plugin("artifacts", "-n", self.ns, "--step", "team-check").stdout
+        rows = [line.split("\t") for line in scoped_list.splitlines()]
+        require({row[2] for row in rows if len(row) >= 3 and row[0] == "team-check"} ==
+                {"team-report", "team-notes"} and "plan-review-text" not in scoped_list,
+                "Terminal did not scope artifact listing to both outputs of the requested step")
+        live = plugin("logs", "-n", self.ns, "--step", "team-check").stdout
+        require("custom-step-log" in live, "Terminal did not read the custom step's actual Pod log")
+        pods = json.loads(self.k("get", "pods", "-l",
+                                 f"workflows.argoproj.io/workflow={run['workflow']}", "-o", "json").stdout)["items"]
+        matches = [p["metadata"]["name"] for p in pods if
+                   p["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == node_id]
+        require(len(matches) == 1, "Expected the exact custom step Pod")
+        self.k("delete", "pod", matches[0], "--wait=true", "--timeout=60s")
+        require(not self.get("pod", matches[0], missing=True), "Custom check Pod still exists")
+        report = plugin("artifacts", "-n", self.ns, "--step", "team-check", "--artifact", "team-report").stdout
+        notes = plugin("artifacts", "-n", self.ns, "--node", node_id, "--artifact", "team-notes").stdout
+        require(report.strip() == "custom-report-body" and notes.strip() == "custom-notes-body",
+                "Terminal returned the wrong retained output after deleting the Pod")
+        invalid = plugin("artifacts", "-n", self.ns, "--step", "team-check",
+                         "--artifact", "not-published", check=False)
+        require(invalid.returncode != 0 and not invalid.stdout.strip(),
+                "The terminal returned content for an undeclared artifact")
+        require(self.active(name)["approvalState"] == "Pending",
+                "Reading custom artifacts unexpectedly changed approval state")
+        require(not self.cm(name), "Read-only commands changed the target before approval")
+        self.state_absent(name)
+
+    def terminal_review(self, name, run, expected, *, exercise_steps=False):
         gate = run["approval"]
         self.delete_plan_pod(run)
         with self.argo_forward() as url, self.terminal_identity() as terminal:
@@ -752,10 +828,12 @@ class Lab:
             require(found["approvalState"] == "Pending" and found["approval"]["planID"] == gate["planID"]
                     and found["approval"]["workflowUID"] == gate["workflowUID"],
                     "kubectl get did not identify the exact current review")
-            plan = command("kubectl", "iacstack", "plan", name, self.ns, env=terminal).stdout
+            if exercise_steps:
+                self.custom_terminal_step(name, run, terminal)
+            plan = command("kubectl", "iacstack", "plan", name, "-n", self.ns, env=terminal).stdout
             require("kubernetes_config_map_v1.example" in plan and all(x in plan for x in expected),
                     "Terminal plan did not include the actual desired/detected changes")
-            command("kubectl", "iacstack", "approve", name, self.ns, "--plan-id", gate["planID"],
+            command("kubectl", "iacstack", "approve", name, "-n", self.ns, "--plan-id", gate["planID"],
                     "--field", "chg=CHG-EKS-TERMINAL", env=terminal)
         submitted = self.get("iacstackapproval", gate["recordName"])
         require(submitted["spec"]["planID"] == gate["planID"] and
@@ -767,11 +845,11 @@ class Lab:
         name = "compose-terminal"
         desired = "terminal-expected-value"
         external = "terminal-external-drift"
-        self.new(name, "manual", message=desired, drift="90s")
+        self.new(name, "terminal", message=desired, drift="90s")
         initial = self.gate(name)
         require(not self.cm(name), "Initial change applied before the terminal decision")
         self.state_absent(name)
-        self.terminal_review(name, initial, (desired,))
+        self.terminal_review(name, initial, (desired,), exercise_steps=True)
         stable = self.done(name, after=initial["sequence"] - 1)
         require(stable["reason"] == "Verified", "Initial apply was not verified")
         self.assert_cm(name, desired)
@@ -836,6 +914,73 @@ class Lab:
         self.assert_cm(name, desired)
         require(self.cm(name)["metadata"]["uid"] == uid and self.state(name) != baseline,
                 "Current approval did not update the retained target and its state")
+        self.no_lock(name)
+
+    def apply_interruption(self):
+        name = "compose-apply-interrupt"
+        second = f"{name}-second"
+        self.new(name, "manual", message="baseline", module=INTERRUPTION_MODULE)
+        first = self.gate(name)
+        self.submit(name, first)
+        stable = self.done(name, after=first["sequence"] - 1)
+        origin_version = self.state(name)
+        identifiers = {n: self.cm(n)["metadata"]["uid"] for n in (name, second)}
+        for n in identifiers:
+            self.assert_cm(n, "baseline")
+
+        self.patch(name, inputs={"message": "interrupt-middle"})
+        interrupted = self.gate(name, after=stable["sequence"])
+        self.submit(name, interrupted)
+
+        def applying_with_lock():
+            phase = self.active(name).get("phase")
+            first_map = self.cm(name)
+            if not first_map or first_map.get("data", {}).get("message") != "interrupt-middle":
+                return None
+            self.assert_cm(second, "baseline")
+            if phase != "Applying" or not self.state_lock(name):
+                return None
+            nodes = self.workflow(interrupted)["status"].get("nodes", {})
+            active = [ident for ident, n in nodes.items() if n.get("displayName") == "apply" and n.get("phase") == "Running"]
+            require(len(active) <= 1, "More than one Apply node was active")
+            if not active:
+                return None
+            pods = json.loads(self.k("get", "pods", "-l",
+                                     f"workflows.argoproj.io/workflow={interrupted['workflow']}", "-o", "json").stdout)
+            matches = [pod["metadata"]["name"] for pod in pods["items"] if
+                       pod.get("status", {}).get("phase") == "Running" and
+                       pod["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == active[0]]
+            require(len(matches) <= 1, "More than one Apply Pod was active")
+            return matches[0] if matches else None
+
+        pod = wait(applying_with_lock, "No live partial mutation with an active Terraform state lock", 180)
+        during_version = self.state(name)
+        progress("apply_interruption=FIRST_UPDATED_SECOND_UNCHANGED_LOCK_HELD")
+        # Trigger a real Pod deletion. Terraform/OpenTofu handles one graceful
+        # interrupt. A surviving stale lock is a release-gate failure, not removed by this suite.
+        self.k("delete", "pod", pod, "--grace-period=30", "--wait=true", "--timeout=75s", timeout=85)
+        require(not self.get("pod", pod, missing=True), "Interrupted Apply Pod still exists")
+        failed = self.done(name, "Failed", after=stable["sequence"])
+        require(failed["sequence"] == interrupted["sequence"], "Failed apply was replaced without review")
+        self.assert_cm(name, "interrupt-middle")
+        self.assert_cm(second, "baseline")
+        self.state(name)  # Encrypted, versioned backend must still be readable.
+        self.no_lock(name)
+        progress("apply_interruption=POD_GONE_STATE_READABLE_LOCK_RELEASED")
+
+        self.patch(name, inputs={"message": "recovered"})
+        recovery = self.gate(name, after=failed["sequence"])
+        require(recovery["approval"]["planID"] != interrupted["approval"]["planID"] and
+                recovery["approval"]["workflowUID"] != interrupted["approval"]["workflowUID"],
+                "Recovery reused the interrupted execution or plan")
+        self.submit(name, recovery)
+        verified = self.done(name, after=failed["sequence"])
+        require(verified["reason"] == "Verified", "Recovery did not verify its live changes")
+        for n, identity in identifiers.items():
+            self.assert_cm(n, "recovered")
+            require(self.cm(n)["metadata"]["uid"] == identity, "Recovery recreated an existing live target")
+        require(self.state(name) not in (origin_version, during_version),
+                "Recovery did not persist a new remote state version")
         self.no_lock(name)
 
     def diagnostics(self):

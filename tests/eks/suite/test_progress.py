@@ -70,6 +70,6 @@ class ProgressTests(unittest.TestCase):
                  patch.object(run, "progress") as progress, redirect_stderr(io.StringIO()):
                 self.assertEqual(run.main(), 1)
             events = [call.args[0] for call in progress.call_args_list]
-            self.assertEqual(sum("status=NOT_RUN" in event for event in events), 3)
+            self.assertEqual(sum("status=NOT_RUN" in event for event in events), len(run.CASES["smoke"]) + 1)
             self.assertNotIn("private traces", "\n".join(events))
             self.assertIn("tofu-aws-state\tNOT_RUN", results.read_text())

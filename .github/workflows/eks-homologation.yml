@@ -1,0 +1,38 @@
+name: EKS homologation (private AWS lab)
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Create, reuse or delete the same EKS session
+        type: choice
+        options: [up, test, down]
+        required: true
+      session:
+        description: Unique lowercase session ID (for example alpha3-01)
+        type: string
+        required: true
+      suite:
+        description: Suite selection for test only
+        type: choice
+        options: [full, smoke, pipelines, regression, interruption, adoption]
+        default: full
+      engine:
+        description: IaC engine for test only
+        type: choice
+        options: [both, terraform, tofu]
+        default: both
+      confirm_destroy:
+        description: For down only, enter exact name iacstack-e2e-<session>
+        type: string
+
+# GitHub registers workflow_dispatch from the default branch. The same path on
+# the protected lab branch contains the implementation and OIDC job. Main
+# intentionally grants no GitHub token permissions and cannot contact AWS.
+permissions: {}
+jobs:
+  registration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Point maintainers to the protected lab branch
+        run: echo 'Select test/alpha3-eks-homologation in the Run workflow branch picker. This default-branch registration cannot access AWS.'

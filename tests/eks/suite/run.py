@@ -117,6 +117,11 @@ def command(*args, data=None, check=True, timeout=180):
     return p
 
 
+def artifact_http_status(stderr):
+    match = re.search(r"(?m)^iacstack_http=([1-5][0-9]{2}|000)$", stderr)
+    return match[1] if match else "unavailable"
+
+
 def body(kind, name, namespace, api="v1", **fields):
     return dict(apiVersion=api, kind=kind, metadata={"name": name, "namespace": namespace}, **fields)
 
@@ -474,17 +479,25 @@ class Lab:
             endpoint = (f"https://127.0.0.1:{listen[1]}/artifact-files/{self.ns}/workflows/"
                         f"{gate['workflow']}/{gate['artifactNodeID']}/outputs/{artifact}")
             # TLS termination in this private test is localhost-only via authenticated kubeconfig.
-            result = command("curl", "-kfsS", "--max-time", "30", "-H", "@-", endpoint,
-                             data=f"Authorization: Bearer {token}\n", check=authorized)
+            # Log only HTTP code and the fixed probe case, never response bodies or tokens.
+            result = command("curl", "-kfsS", "--max-time", "30", "--write-out",
+                             "%{stderr}\niacstack_http=%{response_code}\n", "-H", "@-", endpoint,
+                             data=f"Authorization: Bearer {token}\n", check=False)
+            probe = "binary-denied" if binary else ("html-reader" if html else
+                                                     ("text-reader" if authorized else "text-outsider"))
+            http = artifact_http_status(result.stderr)
+            progress(f"artifact_probe={probe} http={http} curl_exit={result.returncode}")
+            if authorized:
+                require(result.returncode == 0, f"Review artifact request failed: {probe} HTTP {http}")
             if authorized:
                 require(("<html" in result.stdout.lower() or "<!doctype html" in result.stdout.lower()) if html
                         else "kubernetes_config_map_v1.example" in result.stdout, "Unexpected plan evidence")
             else:
                 # An authorized reviewer must not be able to download the binary workspace.
                 # The Argo server can surface storage-level IAM denial as HTTP 5xx.
-                expected = r"\b(401|403|500)\b" if binary else r"\b(401|403)\b"
-                require(result.returncode and re.search(expected, result.stderr),
-                        "Unapproved artifact was not denied")
+                expected = {"401", "403", "500"} if binary else {"401", "403"}
+                require(result.returncode == 22 and http in expected,
+                        f"Unexpected result for excluded artifact: {probe} HTTP {http}")
         finally:
             forward.terminate()
             forward.wait(timeout=20)

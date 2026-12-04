@@ -31,6 +31,12 @@ class ProgressTests(unittest.TestCase):
             self.assertIn(marker, messages)
         self.assertNotIn(secret, messages)
 
+    def test_artifact_http_status_requires_fixed_curl_marker(self):
+        self.assertEqual(run.artifact_http_status("curl: (22) private\niacstack_http=404\n"), "404")
+        self.assertEqual(run.artifact_http_status("iacstack_http=000\n"), "000")
+        self.assertEqual(run.artifact_http_status("private 403 escaped"), "unavailable")
+        self.assertEqual(run.artifact_http_status("iacstack_http=999\n"), "unavailable")
+
     def test_successful_poll_does_not_spam_but_failure_is_visible(self):
         with patch.object(run, "progress") as progress, patch.object(run.subprocess, "run") as execute:
             execute.return_value = subprocess.CompletedProcess([], 0, "", "")

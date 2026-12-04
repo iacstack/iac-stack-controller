@@ -63,31 +63,14 @@ O bucket criado pelo bootstrap expira objetos do prefixo de homologação em 14 
 
 **Referências:** [OIDC no GitHub](https://docs.github.com/pt/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws), [claims GitHub em trust policies IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html), [trust do EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html), [role dos nós gerenciados](https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html).
 
-## Acesso opcional de diagnóstico, somente leitura
+## Diagnóstico pelo mesmo OIDC do GitHub
 
-Mantenha a identidade de suporte separada da role OIDC do GitHub. Para gerar a
-policy sem chamar a AWS, execute a partir da raiz do repositório:
+A role `iacstack-e2e-github` pode consultar os eventos das stacks do lab,
+metadados e políticas das cinco roles predefinidas, além de ler evidências
+privadas e state no S3. Não é necessário configurar uma identidade adicional.
+O acesso continua limitado ao repositório, branch, environment e usuário
+autorizados. Não use essa trust como acesso direto ao console ou à AWS CLI.
 
-```bash
-python3 tests/eks/iam/bootstrap.py --diagnostics-policy \
-  --account "$AWS_ACCOUNT_ID" --region "$AWS_REGION" \
-  --bucket "$EKS_LAB_BUCKET" > eks-diagnostics-policy.json
-```
-
-Use o JSON como política inline de um permission set dedicado, por exemplo
-`IaCStackLabDiagnostics`, no IAM Identity Center. Atribua-o apenas a uma
-identidade de suporte que não tenha outros acessos AWS nessa sessão. Escolha
-sessão curta e use [login federado na AWS CLI](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-sso.html).
-Não compartilhe chave, token ou sessão administrativa. O comando acima não
-cria a identidade, não atribui o permission set e não muda as roles do lab.
-
-A política permite consultar stacks do lab pelo nome, inspecionar as cinco
-roles conhecidas e ler evidências e state privados. Não concede escrita nem
-acesso ao workspace ou aos artefatos de revisão. Consulte S3 por chave ou com
-um prefixo como `iacstack-eks-e2e/<sessão>/evidence/`, não pela listagem da
-raiz do bucket. Nunca copie state ou diagnósticos brutos para o GitHub público.
-
-Após o login, confirme a identidade via `aws sts get-caller-identity`, leia os
-eventos de uma stack conhecida, um log e o prefixo de state da sessão, e
-confirme que listar o prefixo de workspace é negado. Não teste permissões de escrita fazendo uma escrita
-real.
+O resumo público do Actions lista apenas categorias fixas de falhas conhecidas
+do CloudFormation. Os eventos completos, logs brutos e state continuam no S3
+privado. Um erro não reconhecido pode exigir análise da evidência privada.

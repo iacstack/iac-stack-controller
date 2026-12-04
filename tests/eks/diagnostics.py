@@ -19,7 +19,7 @@ ROLES = (
     "AWSServiceRoleForAmazonEKSNodegroup", "AWSServiceRoleForAutoScaling",
 )
 ROLE = re.compile(
-    r"on resource:\s+(?:role\s+|arn:aws:iam::[0-9]{12}:role/(?:[A-Za-z0-9+=,.@_-]+/)*)("
+    r"(?:on resource:\s+|(?:for|on)\s+)(?:role\s+|arn:aws:iam::[0-9]{12}:role/(?:[A-Za-z0-9+=,.@_-]+/)*)("
     + "|".join(map(re.escape, ROLES)) + r")(?![A-Za-z0-9+=,.@_/-])"
 )
 ACTIONS = ("iam:GetRole", "iam:PassRole", "iam:CreateServiceLinkedRole")
@@ -36,7 +36,7 @@ def summarize(document):
             continue
         component = COMPONENTS.get(row.get("ResourceType"), "CloudFormation resource")
         result = "failure not classified; details remain private"
-        if re.search(r"not authorized|AccessDenied", reason, re.I):
+        if re.search(r"not authorized|AccessDenied|denied|does not have permission|insufficient", reason, re.I) or any(a in reason for a in ACTIONS):
             action = next((a for a in ACTIONS if a in reason), None)
             if action:
                 target = ROLE.search(reason)

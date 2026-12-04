@@ -23,6 +23,11 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIn("not on the public allowlist", unknown[0])
         self.assertNotIn("cluster-private", unknown[0])
 
+    def test_alternate_aws_denial(self):
+        self.assertIn("iam:GetRole", summarize(self.event(
+            "NodeGroup validation failed: iam:GetRole does not have permission for "
+            "role iacstack-e2e-eks-cluster because of policy."))[0])
+
     def test_cancelled_and_known_service_status(self):
         self.assertEqual(summarize(self.event("Resource creation cancelled")), [])
         self.assertIn("instances did not join", summarize(self.event("ErrorCode: NodeCreationFailure"))[0])

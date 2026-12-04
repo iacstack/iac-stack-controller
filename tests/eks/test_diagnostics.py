@@ -38,6 +38,16 @@ class DiagnosticsTest(unittest.TestCase):
                 self.assertIn("for `AWSServiceRoleForAmazonEKSNodegroup`", row)
                 self.assertNotIn("123456789012", row)
 
+    def test_eks_validates_service_linked_role_before_nodegroup_create(self):
+        resource = "AWSServiceRoleForAmazonEKSNodegroup"
+        reason = (
+            f"Failed to validate if SLR: {resource} already exists "
+            "due to missing permissions for 'iam:GetRole' (private metadata)"
+        )
+        row = summarize(self.event(reason))[0]
+        self.assertIn(f"`iam:GetRole` denied for `{resource}`", row)
+        self.assertNotIn("private metadata", row)
+
     def test_cancelled_and_known_service_status(self):
         self.assertEqual(summarize(self.event("Resource creation cancelled")), [])
         self.assertIn("instances did not join", summarize(self.event("ErrorCode: NodeCreationFailure"))[0])

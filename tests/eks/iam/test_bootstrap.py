@@ -46,6 +46,14 @@ class BootstrapTests(unittest.TestCase):
         for statement in gh["Statement"]:
             actions = statement["Action"]
             actions = actions if isinstance(actions, list) else [actions]
+            if statement["Sid"] == "ReadEKSNodegroupServiceRole":
+                self.assertEqual(actions, ["iam:GetRole"])
+                self.assertEqual(
+                    statement["Resource"],
+                    "arn:aws:iam::123456789012:role/aws-service-role/eks-nodegroup.amazonaws.com/"
+                    "AWSServiceRoleForAmazonEKSNodegroup",
+                )
+                continue
             for a in actions:
                 if a.lower().startswith("iam:"):
                     self.assertNotIn("*", json.dumps(statement["Resource"]))
@@ -56,6 +64,7 @@ class BootstrapTests(unittest.TestCase):
                         self.assertEqual(a, "iam:PassRole")
                         self.assertIn("iam:PassedToService", statement["Condition"]["StringEquals"])
         self.assertEqual(seen, reads)
+        self.assertEqual(sum(x["Sid"] == "ReadEKSNodegroupServiceRole" for x in gh["Statement"]), 1)
 
     def test_artifact_identity_does_not_read_state_or_workspace_or_write_objects(self):
         artifact = self.cfg["inline"]["artifact"]["Statement"]

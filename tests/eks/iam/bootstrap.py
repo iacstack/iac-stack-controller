@@ -144,9 +144,13 @@ def make_configuration(args):
         statement("ManageOwnLabAccessEntry", ["eks:CreateAccessEntry", "eks:AssociateAccessPolicy",
                    "eks:DisassociateAccessPolicy", "eks:DeleteAccessEntry"], scoped_eks,
                   {"StringEquals": {"eks:principalArn": roles["github"]}}),
-        # EKS inspects its service roles; support can inspect only named lab roles.
+        # Troubleshooting can read only the pre-created lab roles.
         statement("ReadLabRoles", ["iam:GetRole", "iam:ListRolePolicies",
                    "iam:GetRolePolicy", "iam:ListAttachedRolePolicies"], list(roles.values())),
+        # CreateNodegroup checks whether its AWS service-linked role exists.
+        statement("ReadEKSNodegroupServiceRole", "iam:GetRole",
+                  f"arn:aws:iam::{account}:role/aws-service-role/eks-nodegroup.amazonaws.com/"
+                  "AWSServiceRoleForAmazonEKSNodegroup"),
         statement("PassEKSInfraRoles", "iam:PassRole", [roles["eks-cluster"], roles["eks-node"]], {
             "StringEquals": {"iam:PassedToService": ["eks.amazonaws.com", "ec2.amazonaws.com"]},
         }),

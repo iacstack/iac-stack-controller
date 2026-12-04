@@ -35,17 +35,22 @@ class BootstrapTests(unittest.TestCase):
             "refs/heads/test/alpha3-eks-homologation", "refs/heads/test/second",
         ])
 
-    def test_runtime_iam_only_passes_precreated_roles(self):
+    def test_runtime_iam_only_reads_the_node_role_and_passes_precreated_roles(self):
         gh = self.cfg["inline"]["github"]
         self.assertLessEqual(len(json.dumps(gh, separators=(",", ":"))), 10240)
+        get_role_statements = []
         for statement in gh["Statement"]:
             actions = statement["Action"]
             actions = actions if isinstance(actions, list) else [actions]
             for a in actions:
                 if a.lower().startswith("iam:"):
-                    self.assertEqual(a, "iam:PassRole")
                     self.assertNotIn("*", json.dumps(statement["Resource"]))
-                    self.assertIn("iam:PassedToService", statement["Condition"]["StringEquals"])
+                    if a == "iam:GetRole":
+                        get_role_statements.append(statement["Resource"])
+                    else:
+                        self.assertEqual(a, "iam:PassRole")
+                        self.assertIn("iam:PassedToService", statement["Condition"]["StringEquals"])
+        self.assertEqual(get_role_statements, ["arn:aws:iam::123456789012:role/iacstack-e2e-eks-node"])
 
     def test_artifact_identity_does_not_read_state_or_workspace_or_write_objects(self):
         artifact = self.cfg["inline"]["artifact"]["Statement"]

@@ -144,6 +144,8 @@ def make_configuration(args):
         statement("ManageOwnLabAccessEntry", ["eks:CreateAccessEntry", "eks:AssociateAccessPolicy",
                    "eks:DisassociateAccessPolicy", "eks:DeleteAccessEntry"], scoped_eks,
                   {"StringEquals": {"eks:principalArn": roles["github"]}}),
+        # EKS checks the managed node group role before provisioning nodes.
+        statement("ReadEKSNodeRole", "iam:GetRole", roles["eks-node"]),
         statement("PassEKSInfraRoles", "iam:PassRole", [roles["eks-cluster"], roles["eks-node"]], {
             "StringEquals": {"iam:PassedToService": ["eks.amazonaws.com", "ec2.amazonaws.com"]},
         }),

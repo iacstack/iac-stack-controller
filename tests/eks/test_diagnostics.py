@@ -1,5 +1,5 @@
 import unittest
-from diagnostics import summarize
+from diagnostics import summarize, summarize_suite
 
 
 class DiagnosticsTest(unittest.TestCase):
@@ -47,6 +47,15 @@ class DiagnosticsTest(unittest.TestCase):
         row = summarize(self.event(reason))[0]
         self.assertIn(f"`iam:GetRole` denied for `{resource}`", row)
         self.assertNotIn("private metadata", row)
+
+    def test_suite_reports_only_allowlisted_labels(self):
+        result = summarize_suite(
+            "AssertionError: State lock leaked\nNoSuchMetadata: private\n"
+            "An error occurred (AccessDenied): secret ARN and state"
+        )
+        self.assertIn("- The test found an S3 state lock after the workflow completed.", result)
+        self.assertIn("- AWS error code: `AccessDenied`", result)
+        self.assertNotIn("secret", "\n".join(result))
 
     def test_cancelled_and_known_service_status(self):
         self.assertEqual(summarize(self.event("Resource creation cancelled")), [])

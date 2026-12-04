@@ -24,6 +24,11 @@ on:
       evidence_run:
         description: For diagnose only, GitHub run ID and attempt, e.g. 47332809208-1
         type: string
+      evidence_kind:
+        description: For diagnose only, select the private evidence type
+        type: choice
+        options: [cloudformation, tofu-suite]
+        default: cloudformation
       confirm_destroy:
         description: For down only, enter exact name iacstack-e2e-<session>
         type: string
@@ -64,6 +69,7 @@ jobs:
       EKS_TEST_SUITE: ${{ inputs.suite }}
       EKS_TEST_ENGINE: ${{ inputs.engine }}
       EKS_EVIDENCE_RUN: ${{ inputs.evidence_run }}
+      EKS_EVIDENCE_KIND: ${{ inputs.evidence_kind }}
       EKS_DESTROY_CONFIRM: ${{ inputs.confirm_destroy }}
       EKS_TEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
       AWS_PAGER: ''
@@ -113,7 +119,7 @@ jobs:
           mask-aws-account-id: true
           inline-session-policy: >-
             {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject",
-            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/cfn-events.json"}]}
+            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/${{ inputs.evidence_kind == 'tofu-suite' && 'tofu/suite.log' || 'cfn-events.json' }}"}]}
       - name: Diagnose a previous run from private evidence
         if: inputs.operation == 'diagnose'
         run: bash tests/eks/diagnose.sh

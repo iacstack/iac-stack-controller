@@ -55,7 +55,31 @@ def summarize(document):
     return sorted(lines)
 
 
+SUITE_FAILURES = (
+    ("Expected exactly one disposable security group with no traffic permitted",
+     "The test did not find exactly one tagged security group with no ingress or egress."),
+    ("State is not encrypted and versioned", "The state encryption/versioning assertion failed."),
+    ("State lock leaked", "The test found an S3 state lock after the workflow completed."),
+    ("AWS resources created before approval", "A tagged AWS resource existed before approval."),
+    ("IaCStack destroy left an AWS security group", "The destroy workflow left a tagged security group."),
+    ("IaCStack destroy did not finish", "The destroy workflow did not finish."),
+    ("compose-aws-state: reached terminal state before managed gate",
+     "The AWS-state workflow finished before opening the approval gate."),
+    ("compose-aws-state: expected Ready; received", "The AWS-state workflow did not reach Ready."),
+    ("Managed gate compose-aws-state", "The AWS-state approval gate did not become available."),
+)
+AWS_CODES = ("AccessDenied", "UnauthorizedOperation", "NoSuchKey", "InvalidClientTokenId")
+
+
+def summarize_suite(log):
+    findings = [label for needle, label in SUITE_FAILURES if needle in log]
+    findings += [f"AWS error code: `{code}`" for code in AWS_CODES
+                 if re.search(r"\(" + code + r"\)|\bcode\s*[:=]\s*" + code + r"\b", log)]
+    return ["- " + label for label in findings] or ["- No allowlisted suite failure was identified."]
+
+
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as src:
-        messages = summarize(json.load(src))
+        mode = sys.argv[2] if len(sys.argv) > 2 else "cloudformation"
+        messages = summarize_suite(src.read()) if mode == "suite" else summarize(json.load(src))
     print("\n".join(messages or ["- No classified CloudFormation failures were recorded."]))

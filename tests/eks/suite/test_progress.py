@@ -37,6 +37,20 @@ class ProgressTests(unittest.TestCase):
         self.assertEqual(run.artifact_http_status("private 403 escaped"), "unavailable")
         self.assertEqual(run.artifact_http_status("iacstack_http=999\n"), "unavailable")
 
+    def test_argo_500_proof_requires_exact_namespace_workflow_and_outsider(self):
+        log = (
+            'level=error msg="Artifact Server returned internal error" '
+            'error="workflows.argoproj.io \\"w1\\" is forbidden: User '
+            '\\"system:serviceaccount:ns1:outsider\\" cannot get resource '
+            '\\"workflows\\" in API group \\"argoproj.io\\" in the namespace \\"ns1\\""'
+        )
+        self.assertTrue(run.argo_logged_workflow_rbac_denial(log, "w1", "ns1"))
+        self.assertFalse(run.argo_logged_workflow_rbac_denial(log, "w2", "ns1"))
+        self.assertFalse(run.argo_logged_workflow_rbac_denial(log, "w1", "ns2"))
+        self.assertFalse(run.argo_logged_workflow_rbac_denial(log.replace(":outsider", ":reader"), "w1", "ns1"))
+        self.assertFalse(run.argo_logged_workflow_rbac_denial(
+            'level=error msg="Artifact Server returned internal error" error="storage failed"', "w1", "ns1"))
+
     def test_successful_poll_does_not_spam_but_failure_is_visible(self):
         with patch.object(run, "progress") as progress, patch.object(run.subprocess, "run") as execute:
             execute.return_value = subprocess.CompletedProcess([], 0, "", "")

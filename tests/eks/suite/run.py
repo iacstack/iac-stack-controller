@@ -122,6 +122,22 @@ def artifact_http_status(stderr):
     return match[1] if match else "unavailable"
 
 
+def argo_logged_workflow_rbac_denial(log, workflow, namespace):
+    # Argo 4.1.7's live artifact route maps a failed Workflow GET to HTTP 500:
+    # server/artifacts/artifact_server.go, GetArtifactFile.
+    # Require the corresponding Kubernetes denial for this exact subject and workflow.
+    identity = f"system:serviceaccount:{namespace}:outsider"
+    for line in log.splitlines():
+        normalized = line.replace(r'\"', '"')
+        markers = ('Artifact Server returned internal error',
+                   f'workflows.argoproj.io "{workflow}" is forbidden',
+                   f'User "{identity}"', 'cannot get resource "workflows"',
+                   'in API group "argoproj.io"', f'in the namespace "{namespace}"')
+        if all(marker in normalized for marker in markers):
+            return True
+    return False
+
+
 def body(kind, name, namespace, api="v1", **fields):
     return dict(apiVersion=api, kind=kind, metadata={"name": name, "namespace": namespace}, **fields)
 
@@ -496,8 +512,24 @@ class Lab:
                 # An authorized reviewer must not be able to download the binary workspace.
                 # The Argo server can surface storage-level IAM denial as HTTP 5xx.
                 expected = {"401", "403", "500"} if binary else {"401", "403"}
-                require(result.returncode == 22 and http in expected,
-                        f"Unexpected result for excluded artifact: {probe} HTTP {http}")
+                if not binary and http == "500" and result.returncode == 22:
+                    # A generic 500 is not a denial. Verify independent Kubernetes RBAC
+                    # and an Argo log entry naming the same actor and live Workflow.
+                    identity = f"system:serviceaccount:{self.ns}:outsider"
+                    access = self.k(f"--as={identity}", "--as-group=system:authenticated",
+                                    "--as-group=system:serviceaccounts",
+                                    f"--as-group=system:serviceaccounts:{self.ns}",
+                                    "auth", "can-i", "get", f"workflows.argoproj.io/{gate['workflow']}",
+                                    check=False)
+                    require(access.stdout.strip() == "no", "Outsider was not denied Workflow get by Kubernetes RBAC")
+                    logs = command("kubectl", "-n", "argo-workflows", "logs",
+                                   "deployment/argo-workflows-server", "--since=2m", "--tail=200")
+                    require(argo_logged_workflow_rbac_denial(logs.stdout, gate["workflow"], self.ns),
+                            "Argo HTTP 500 was not backed by an exact Workflow RBAC denial")
+                    progress("artifact_probe=text-outsider status=RBAC_DENIED_CONFIRMED")
+                else:
+                    require(result.returncode == 22 and http in expected,
+                            f"Unexpected result for excluded artifact: {probe} HTTP {http}")
         finally:
             forward.terminate()
             forward.wait(timeout=20)

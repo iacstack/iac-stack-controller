@@ -18,9 +18,36 @@ chart="$EKS_TEST_OUTPUT_DIR/argo-workflows-2.0.20.tgz"
 curl --fail --silent --show-error --location --retry 3 --max-time 90 \
   "https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz?run=${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}" -o "$chart"
 echo "df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5  $chart" | sha256sum --check
-if ! helm status argo-workflows -n argo-workflows >/dev/null 2>&1; then
+# Bind the documented terminal client to a known certificate. The API publishes
+# only the leaf certificate to the job; the private key stays in a lab TLS Secret.
+tls_settings="$EKS_TEST_OUTPUT_DIR/argo-terminal-values.yaml"
+cat > "$tls_settings" <<'YAML'
+server:
+  extraArgs:
+  - --tls-certificate-secret-name=iacstack-e2e-argo-tls
+YAML
+kubectl create namespace argo-workflows --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+tls_secret=iacstack-e2e-argo-tls
+cert="$EKS_TEST_OUTPUT_DIR/argo-terminal-ca.crt"
+if [[ -z $(kubectl -n argo-workflows get secret "$tls_secret" --ignore-not-found -o name) ]]; then
+  key=$(mktemp "$EKS_TEST_OUTPUT_DIR/argo-terminal-key.XXXXXX")
+  trap 'rm -f -- "$key"' EXIT
+  openssl req -x509 -newkey rsa:2048 -nodes -days 30 -sha256 \
+    -keyout "$key" -out "$cert" -subj '/CN=iacstack-e2e-argo-server' \
+    -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
+    -addext 'extendedKeyUsage=serverAuth' >/dev/null 2>&1
+  kubectl -n argo-workflows create secret tls "$tls_secret" --cert="$cert" --key="$key" >/dev/null
+  rm -f -- "$key"
+  trap - EXIT
+else
+  kubectl -n argo-workflows get secret "$tls_secret" -o jsonpath='{.data.tls\.crt}' | base64 --decode > "$cert"
+fi
+openssl x509 -in "$cert" -checkend 3600 -noout >/dev/null
+if ! kubectl -n argo-workflows get deployment argo-workflows-server -o json 2>/dev/null | jq -e \
+  --arg arg "--tls-certificate-secret-name=$tls_secret" \
+  '.spec.template.spec.containers[] | .args[] | select(. == $arg)' >/dev/null; then
   helm upgrade --install argo-workflows "$chart" -n argo-workflows --create-namespace \
-    -f tests/e2e/fixtures/argo-values.yaml --set singleNamespace=false --wait --timeout 7m
+    -f tests/e2e/fixtures/argo-values.yaml -f "$tls_settings" --set singleNamespace=false --wait --timeout 7m
 fi
 kubectl -n argo-workflows rollout status deployment/argo-workflows-server --timeout=180s
 kubectl -n argo-workflows rollout status deployment/argo-workflows-workflow-controller --timeout=180s
@@ -48,3 +75,15 @@ for name in controller terraform tofu; do
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
   printf 'export EKS_%s_IMAGE=%q\n' "${name^^}" "$host/$ECR_REPOSITORY@$digest"
 done > "$EKS_TEST_OUTPUT_DIR/images.env"
+
+# Extract the CLI from the candidate image without running it on the job host.
+# Both engine images package the same candidate CLI build.
+cli_dir="$EKS_TEST_OUTPUT_DIR/terminal-bin"
+mkdir -p -- "$cli_dir"
+source "$EKS_TEST_OUTPUT_DIR/images.env"
+docker pull --platform linux/amd64 "$EKS_TERRAFORM_IMAGE" >&2
+container=$(docker create --platform linux/amd64 "$EKS_TERRAFORM_IMAGE" /bin/false)
+trap 'docker rm "$container" >/dev/null 2>&1 || true' EXIT
+docker cp "$container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
+install -m 0755 examples/composable-pipeline/kubectl-iacstack "$cli_dir/kubectl-iacstack"
+printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "$cert" >> "$EKS_TEST_OUTPUT_DIR/images.env"

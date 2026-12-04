@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+from contextlib import nullcontext
 import sys
 import tempfile
 import unittest
@@ -49,7 +50,43 @@ class TestFixture(unittest.TestCase):
 
     def test_full_contains_all_workflows_and_disruption(self):
         self.assertEqual(set(CASES["full"]), set(NAMES) |
-                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption"})
+                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal"})
+
+    def test_terminal_review_uses_public_plugin_and_exact_current_plan(self):
+        lab = self.prepare_lab()
+        name, plan_id, uid = "compose-terminal", "0" * 64, "fixture-uid"
+        gate = {"workflow": "current-workflow", "workflowUID": uid,
+                "recordName": "approval-name", "planID": plan_id}
+        run = {"approvalState": "Pending", "approval": gate}
+        result = {
+            ("get", "iacstacks"): f"NAME STATUS WORKFLOW\n{name} ExecutionWaiting {gate['workflow']}\n",
+            ("get", "iacstack"): json.dumps({"status": {"execution": run}}),
+            ("iacstack", "plan"): "kubernetes_config_map_v1.example from-old-value to-new-value",
+            ("iacstack", "approve"): "approval/created",
+        }
+        calls = []
+
+        def terminal(*args, env):
+            self.assertEqual(args[0], "kubectl")
+            self.assertEqual(env["IACSTACK_ARGO_URL"], "https://127.0.0.1:1234")
+            self.assertNotIn("AWS_ACCESS_KEY_ID", env)
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 0, stdout=result[args[1:3]])
+
+        with patch.object(lab, "delete_plan_pod") as deleted, patch.object(lab, "get", return_value={
+            "spec": {"planID": plan_id, "workflowUID": uid, "fields": {"chg": "CHG-EKS-TERMINAL"}}
+        }), patch.object(lab, "argo_forward", return_value=nullcontext("https://127.0.0.1:1234")), \
+                patch.object(lab, "terminal_identity", return_value=nullcontext({"KUBECONFIG": "fixture"})), \
+                patch("run.command", side_effect=terminal):
+            lab.terminal_review(name, run, ("from-old-value", "to-new-value"))
+            deleted.assert_called_once_with(run)
+            self.assertEqual(calls[-1], ("kubectl", "iacstack", "approve", name, lab.ns,
+                                         "--plan-id", plan_id, "--field", "chg=CHG-EKS-TERMINAL"))
+            result[("iacstack", "plan")] = "missing desired changes"
+            calls.clear()
+            with self.assertRaisesRegex(AssertionError, "did not include"):
+                lab.terminal_review(name, run, ("from-old-value", "to-new-value"))
+            self.assertNotIn(("iacstack", "approve"), [call[1:3] for call in calls])
 
     def test_refuses_non_lab_prefix_and_mutable_images(self):
         for bad in ({"EKS_SESSION_PREFIX": "test"}, {"EKS_TERRAFORM_IMAGE": "test:latest"},

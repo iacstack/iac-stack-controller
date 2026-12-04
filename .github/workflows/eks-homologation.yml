@@ -14,7 +14,7 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal]
         default: full
       engine:
         description: IaC engine for test only

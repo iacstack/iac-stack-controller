@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run release evidence against a private, pre-created EKS session."""
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import re
 import select
 import subprocess
 import sys
+import tempfile
 import time
 import traceback
 
@@ -23,6 +25,7 @@ CASES = {
     "regression": ("approval-guards", "drift-and-isolation", "aws-state"),
     "interruption": ("interruption",),
     "adoption": ("adoption",),
+    "terminal": ("terminal",),
 }
 ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
@@ -96,14 +99,14 @@ def command_label(args):
     return {"curl": "review-artifact request", "python3": "verify adoption workflow"}.get(tool, "external command")
 
 
-def command(*args, data=None, check=True, timeout=180):
+def command(*args, data=None, check=True, timeout=180, env=None):
     name = command_label(args)
     visible = name != "kubectl get"  # Successful polling can run hundreds of times.
     started = time.monotonic()
     if visible:
         progress(f"command={name!r} status=START")
     try:
-        p = subprocess.run(args, input=data, text=True, capture_output=True, timeout=timeout)
+        p = subprocess.run(args, input=data, text=True, capture_output=True, timeout=timeout, env=env)
     except (OSError, subprocess.TimeoutExpired) as exc:
         status = "TIMEOUT" if isinstance(exc, subprocess.TimeoutExpired) else "START_ERROR"
         progress(f"command={name!r} status={status} elapsed_s={time.monotonic()-started:.2f}")
@@ -249,6 +252,9 @@ class Lab:
         self.bind("review", ["reader", "reviewer"], [
             dict(apiGroups=["argoproj.io"], resources=["workflows"], verbs=["get"]),
             dict(apiGroups=[""], resources=["configmaps"], resourceNames=["lab-artifacts"], verbs=["get"]),
+        ])
+        self.bind("terminal-discovery", ["reviewer"], [
+            dict(apiGroups=["iacstack.io"], resources=["iacstacks"], verbs=["get", "list"]),
         ])
         self.bind("decision", ["reviewer"], [
             dict(apiGroups=["iacstack.io"], resources=["iacstackapprovals"], verbs=["create"]),
@@ -473,26 +479,25 @@ class Lab:
     def assert_cm(self, name, message="reference-configuration"):
         require((self.cm(name) or {}).get("data", {}).get("message") == message, f"{name}: unexpected live resource")
 
+    def delete_plan_pod(self, run):
+        gate = run["approval"]
+        pods = json.loads(self.k("get", "pods", "-l", f"workflows.argoproj.io/workflow={gate['workflow']}",
+                                 "-o", "json").stdout)["items"]
+        matches = [p["metadata"]["name"] for p in pods if
+                   p["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == gate["artifactNodeID"]]
+        require(len(matches) == 1, "Exact Plan pod could not be located")
+        self.k("delete", "pod", matches[0], "--wait=true", "--timeout=60s")
+        require(not self.get("pod", matches[0], missing=True), "Plan pod still exists")
+
     def fetch_review(self, run, html=False, *, remove_plan=False, authorized=True, binary=False):
         gate = run["approval"]
         if remove_plan:
-            pods = json.loads(self.k("get", "pods", "-l", f"workflows.argoproj.io/workflow={gate['workflow']}",
-                                     "-o", "json").stdout)["items"]
-            matches = [p["metadata"]["name"] for p in pods if
-                       p["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == gate["artifactNodeID"]]
-            require(len(matches) == 1, "Exact Plan pod could not be located")
-            self.k("delete", "pod", matches[0], "--wait=true", "--timeout=60s")
+            self.delete_plan_pod(run)
         artifact = "planned" if binary else ("plan-review" if html else gate["artifact"])
         user = "reader" if authorized or binary else "outsider"
         token = self.k("create", "token", user, "--duration=10m").stdout.strip()
-        forward = subprocess.Popen(["kubectl", "-n", "argo-workflows", "port-forward", "--address=127.0.0.1",
-                                    "service/argo-workflows-server", ":2746"], text=True,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        try:
-            require(select.select([forward.stdout], [], [], 20)[0], "Argo port-forward timed out")
-            listen = re.search(r"127\.0\.0\.1:(\d+)", forward.stdout.readline())
-            require(listen, "Argo port-forward failed")
-            endpoint = (f"https://127.0.0.1:{listen[1]}/artifact-files/{self.ns}/workflows/"
+        with self.argo_forward() as url:
+            endpoint = (f"{url}/artifact-files/{self.ns}/workflows/"
                         f"{gate['workflow']}/{gate['artifactNodeID']}/outputs/{artifact}")
             # TLS termination in this private test is localhost-only via authenticated kubeconfig.
             # Log only HTTP code and the fixed probe case, never response bodies or tokens.
@@ -530,6 +535,17 @@ class Lab:
                 else:
                     require(result.returncode == 22 and http in expected,
                             f"Unexpected result for excluded artifact: {probe} HTTP {http}")
+
+    @contextmanager
+    def argo_forward(self):
+        forward = subprocess.Popen(["kubectl", "-n", "argo-workflows", "port-forward", "--address=127.0.0.1",
+                                    "service/argo-workflows-server", ":2746"], text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            require(select.select([forward.stdout], [], [], 20)[0], "Argo port-forward timed out")
+            listen = re.search(r"127\.0\.0\.1:(\d+)", forward.stdout.readline())
+            require(listen, "Argo port-forward failed")
+            yield f"https://127.0.0.1:{listen[1]}"
         finally:
             forward.terminate()
             forward.wait(timeout=20)
@@ -691,6 +707,91 @@ class Lab:
         self.assert_cm(name)
         self.state(name)
         command("python3", "tests/eks/adoption/assert_workflow.py", "approve", data=json.dumps(self.workflow(run)))
+
+    @contextmanager
+    def terminal_identity(self):
+        # No admin impersonation inside the terminal command. Only the
+        # short-lived token and the current cluster CA reach kubectl.
+        token = self.k("create", "token", "reviewer", "--duration=10m").stdout.strip()
+        cluster = json.loads(self.k("config", "view", "--raw", "--flatten", "--minify", "-o", "json").stdout)["clusters"][0]["cluster"]
+        require(cluster.get("server", "").startswith("https://") and cluster.get("certificate-authority-data") and
+                not cluster.get("insecure-skip-tls-verify"), "Expected a TLS-pinned Kubernetes kubeconfig")
+        sanitized = {"server": cluster["server"], "certificate-authority-data": cluster["certificate-authority-data"]}
+        credentials = {
+            "apiVersion": "v1", "kind": "Config", "current-context": "terminal",
+            "clusters": [{"name": "session", "cluster": sanitized}],
+            "users": [{"name": "reviewer", "user": {"token": token}}],
+            "contexts": [{"name": "terminal", "context": {"cluster": "session", "user": "reviewer", "namespace": self.ns}}],
+        }
+        with tempfile.TemporaryDirectory(prefix="iacstack-terminal-", dir=self.output) as path:
+            kubeconfig = Path(path) / "kubeconfig.json"
+            kubeconfig.write_text(json.dumps(credentials))
+            kubeconfig.chmod(0o600)
+            terminal = {
+                "PATH": f"{os.environ['EKS_TERMINAL_BIN']}:{os.environ['PATH']}",
+                "HOME": path, "KUBECONFIG": str(kubeconfig),
+                "IACSTACK_ARGO_TOKEN": token,
+                "CURL_CA_BUNDLE": os.environ["EKS_TERMINAL_CA"],
+                "NO_PROXY": "127.0.0.1,localhost",
+            }
+            yield terminal
+
+    def terminal_review(self, name, run, expected):
+        gate = run["approval"]
+        self.delete_plan_pod(run)
+        with self.argo_forward() as url, self.terminal_identity() as terminal:
+            terminal["IACSTACK_ARGO_URL"] = url
+            # Use the installed plugin through kubectl, as a reviewer would.
+            listing = command("kubectl", "get", "iacstacks", "-n", self.ns, "-o", "wide", env=terminal).stdout
+            rows = [line.split() for line in listing.splitlines() if line.split() and line.split()[0] == name]
+            require(len(rows) == 1 and gate["workflow"] in rows[0] and "ExecutionWaiting" in rows[0],
+                    "kubectl did not list the waiting stack with its exact workflow")
+            found = json.loads(command("kubectl", "get", "iacstack", name, "-n", self.ns,
+                                       "-o", "json", env=terminal).stdout)["status"]["execution"]
+            require(found["approvalState"] == "Pending" and found["approval"]["planID"] == gate["planID"]
+                    and found["approval"]["workflowUID"] == gate["workflowUID"],
+                    "kubectl get did not identify the exact current review")
+            plan = command("kubectl", "iacstack", "plan", name, self.ns, env=terminal).stdout
+            require("kubernetes_config_map_v1.example" in plan and all(x in plan for x in expected),
+                    "Terminal plan did not include the actual desired/detected changes")
+            command("kubectl", "iacstack", "approve", name, self.ns, "--plan-id", gate["planID"],
+                    "--field", "chg=CHG-EKS-TERMINAL", env=terminal)
+        submitted = self.get("iacstackapproval", gate["recordName"])
+        require(submitted["spec"]["planID"] == gate["planID"] and
+                submitted["spec"]["workflowUID"] == gate["workflowUID"] and
+                submitted["spec"]["fields"]["chg"] == "CHG-EKS-TERMINAL",
+                "Terminal did not create the decision for the reviewed plan")
+
+    def terminal(self):
+        name = "compose-terminal"
+        desired = "terminal-expected-value"
+        external = "terminal-external-drift"
+        self.new(name, "manual", message=desired, drift="90s")
+        initial = self.gate(name)
+        require(not self.cm(name), "Initial change applied before the terminal decision")
+        self.state_absent(name)
+        self.terminal_review(name, initial, (desired,))
+        stable = self.done(name, after=initial["sequence"] - 1)
+        require(stable["reason"] == "Verified", "Initial apply was not verified")
+        self.assert_cm(name, desired)
+        uid = self.cm(name)["metadata"]["uid"]
+        version = self.state(name)
+        original = self.get("iacstack", name)["metadata"]["generation"]
+        self.k("patch", "cm", name, "--type=merge", "-p", json.dumps({"data": {"message": external}}))
+        pending = self.gate(name, after=stable["sequence"])
+        require(pending["trigger"] == "DriftCheck" and
+                self.get("iacstack", name)["metadata"]["generation"] == original,
+                "Expected a true timer-triggered drift, not a Git/spec change")
+        require(pending["approval"]["planID"] != initial["approval"]["planID"], "Drift reused the original plan ID")
+        self.assert_cm(name, external)
+        require(self.state(name) == version, "Drift was written to S3 before review")
+        self.terminal_review(name, pending, (external, desired))
+        repaired = self.done(name, after=stable["sequence"])
+        require(repaired["reason"] == "Verified", "Drift repair was not verified")
+        self.assert_cm(name, desired)
+        require(self.cm(name)["metadata"]["uid"] == uid and self.state(name) != version,
+                "Repair did not update the same Kubernetes resource and remote state")
+        self.no_lock(name)
 
     def diagnostics(self):
         if not self.namespace_created:

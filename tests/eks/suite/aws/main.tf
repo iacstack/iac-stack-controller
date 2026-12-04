@@ -42,6 +42,6 @@ resource "aws_security_group" "fixture" {
     IaCStackSession = var.lab_session
     IaCStackTestRun = var.test_run
     IaCStackStack   = var.stack_name
-    Message        = var.message
+    Message         = var.message
   }
 }

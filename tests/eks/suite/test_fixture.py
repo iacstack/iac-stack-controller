@@ -1,0 +1,84 @@
+"""Offline checks for the real EKS fixture renderer; never call AWS or Kubernetes."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import yaml
+
+sys.path.insert(0, str(Path(__file__).parent))
+from run import CASES, Lab, NAMES
+
+
+SETTINGS = {
+    "EKS_TEST_ENGINE": "terraform",
+    "AWS_REGION": "us-east-1",
+    "AWS_ACCOUNT_ID": "123456789012",
+    "EKS_CLUSTER_NAME": "iacstack-e2e-checked",
+    "EKS_LAB_BUCKET": "iacstack-e2e-private",
+    "EKS_RUNNER_ROLE_ARN": "arn:aws:iam::123456789012:role/iacstack-e2e-runner",
+    "EKS_VPC_ID": "vpc-01234",
+    "EKS_SESSION_ID": "checked",
+    "EKS_TEST_RUN_ID": "12345-1-terraform",
+    "EKS_SESSION_PREFIX": "iacstack-eks-e2e/checked",
+    "GITHUB_SHA": "1" * 40,
+    "EKS_TEST_OUTPUT_DIR": "/tmp",
+}
+for key in ("CONTROLLER", "TERRAFORM"):
+    SETTINGS[f"EKS_{key}_IMAGE"] = (
+        "123456789012.dkr.ecr.us-east-1.amazonaws.com/iacstack-e2e@sha256:" + "1" * 64
+    )
+
+
+class TestFixture(unittest.TestCase):
+    def source(self, variant):
+        return (Path("tests/eks/adoption/workflow.yaml") if variant == "adoption" else
+                Path("examples/composable-pipeline") / variant / "workflow.yaml")
+
+    def prepare_lab(self):
+        with patch.dict(os.environ, SETTINGS):
+            lab = Lab()
+        lab.configs = {f"iacstack-compose-{cm}": f"iacstack-compose-{cm}-hash"
+                       for cm in ("scripts", "settings", "policy")}
+        lab.templates = {f"iacstack-compose-{variant}": yaml.safe_load(self.source(variant).read_text())
+                         for variant in (*NAMES, "adoption")}
+        return lab
+
+    def test_full_contains_all_workflows_and_disruption(self):
+        self.assertEqual(set(CASES["full"]), set(NAMES) |
+                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption"})
+
+    def test_refuses_non_lab_prefix_and_mutable_images(self):
+        for bad in ({"EKS_SESSION_PREFIX": "test"}, {"EKS_TERRAFORM_IMAGE": "test:latest"},
+                    {"EKS_TEST_RUN_ID": "../main"}):
+            with patch.dict(os.environ, SETTINGS | bad), self.assertRaises(AssertionError):
+                Lab()
+
+    def test_explicit_rendered_templates_share_s3_workspace_privately(self):
+        lab = self.prepare_lab()
+        with tempfile.TemporaryDirectory() as temp:
+            for variant in (*NAMES, "aws", "expires", "adoption"):
+                base = "manual" if variant in ("aws", "expires", "adoption") else variant
+                obj = lab.workflow_template(variant, base, apply=False)
+                spec = obj["spec"]
+                self.assertNotIn("volumeClaimTemplates", spec)
+                self.assertEqual(spec["serviceAccountName"], "iacstack-e2e-runner")
+                self.assertEqual(obj["metadata"]["namespace"], lab.ns)
+                stages = {x["name"]: x for x in spec["templates"]}
+                workspace = [a for a in stages["plan"]["outputs"]["artifacts"] if a["name"] == "planned"][0]
+                self.assertTrue(workspace["s3"]["useSDKCreds"])
+                self.assertIn("/workspace/", workspace["s3"]["key"])
+                if variant == "manual":
+                    self.assertEqual({"plan-review", "plan-review-text", "planned"},
+                                     {a["name"] for a in stages["plan"]["outputs"]["artifacts"]})
+                if command := os.getenv("EKS_ARGO_LINT"):
+                    path = Path(temp) / f"{variant}.yaml"
+                    path.write_text(yaml.safe_dump(obj))
+                    subprocess.run([command, "lint", "--offline", str(path)], check=True, capture_output=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -16,6 +16,12 @@ Use an existing EKS cluster to try Terraform on AWS. Start with a direct securit
 
 [1. Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. OPA governance]({{< relref "/docs/eks-labs/opa-governance" >}})
 
+In these EKS examples, S3 is the default for state, cross-Pod workspace
+(including the saved plan) and optional review evidence. They use distinct object
+keys and no shared PVC. The [workspace guide]({{< relref "/docs/tutorials/workspace-artifacts" >}})
+explains what to carry between stages. The Kind examples keep the local PVC.
+This is an example choice, not a controller requirement.
+
 ## 1. Check the prerequisites
 
 - **A running sandbox EKS cluster** with Linux/amd64 nodes. [Create a cluster with AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).

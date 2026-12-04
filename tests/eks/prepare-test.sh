@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Prepare shared Argo and build the exact checked-out candidate into private ECR.
+set -euo pipefail
+: "${EKS_ARTIFACT_ROLE_ARN:?}" "${EKS_CLUSTER_NAME:?}" "${EKS_TEST_OUTPUT_DIR:?}" "${ECR_REPOSITORY:?}"
+[[ "$ECR_REPOSITORY" == iacstack-e2e ]]
+aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER_NAME" --namespace argo-workflows \
+  --service-account argo-workflows-server --output json > "$EKS_TEST_OUTPUT_DIR/argo-identity.json"
+association=$(jq -r '.associations[0].associationId // empty' "$EKS_TEST_OUTPUT_DIR/argo-identity.json")
+if [[ -z "$association" ]]; then
+  aws eks create-pod-identity-association --cluster-name "$EKS_CLUSTER_NAME" --namespace argo-workflows \
+    --service-account argo-workflows-server --role-arn "$EKS_ARTIFACT_ROLE_ARN" >/dev/null
+else
+  [[ $(aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER_NAME" --association-id "$association" \
+      --query association.roleArn --output text) == "$EKS_ARTIFACT_ROLE_ARN" ]]
+fi
+
+chart="$EKS_TEST_OUTPUT_DIR/argo-workflows-2.0.20.tgz"
+curl --fail --silent --show-error --location --retry 3 --max-time 90 \
+  "https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz?run=${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}" -o "$chart"
+echo "df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5  $chart" | sha256sum --check
+if ! helm status argo-workflows -n argo-workflows >/dev/null 2>&1; then
+  helm upgrade --install argo-workflows "$chart" -n argo-workflows --create-namespace \
+    -f tests/e2e/fixtures/argo-values.yaml --set singleNamespace=false --wait --timeout 7m
+fi
+kubectl -n argo-workflows rollout status deployment/argo-workflows-server --timeout=180s
+kubectl -n argo-workflows rollout status deployment/argo-workflows-workflow-controller --timeout=180s
+[[ $(kubectl -n argo-workflows get deployment argo-workflows-server -o jsonpath='{.spec.template.spec.serviceAccountName}') == argo-workflows-server ]]
+
+sha=$(git rev-parse HEAD)
+[[ $sha =~ ^[0-9a-f]{40}$ && $sha == "$GITHUB_SHA" ]]
+host="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+export DOCKER_CONFIG="$RUNNER_TEMP/iacstack-docker"
+mkdir -m 700 -p "$DOCKER_CONFIG"
+aws ecr get-login-password | docker login --username AWS --password-stdin "$host"
+# Read by digest, not by mutable label, when deploying.
+for name in controller terraform tofu; do
+  tag="${sha}-$name"
+  if ! digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text); then
+    case "$name" in
+      controller) target=controller;;
+      terraform) target=e2e-runner-terraform;;
+      tofu) target=e2e-runner-opentofu;;
+    esac
+    docker buildx build --platform linux/amd64 --target "$target" --provenance=false \
+      -t "$host/$ECR_REPOSITORY:$tag" --push . >&2
+    digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+  fi
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+  printf 'export EKS_%s_IMAGE=%q\n' "${name^^}" "$host/$ECR_REPOSITORY@$digest"
+done > "$EKS_TEST_OUTPUT_DIR/images.env"

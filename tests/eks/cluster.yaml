@@ -1,0 +1,135 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Disposable EKS for IaC Stack homologation; persistent IAM and S3 are separate.
+Parameters:
+  Session: {Type: String, AllowedPattern: '[a-z][a-z0-9-]{3,23}'}
+  ExpiresAt: {Type: String, AllowedPattern: '[0-9]{10}'}
+  ApiCidr: {Type: String, AllowedPattern: '[0-9.]+/32'}
+  AvailabilityZoneA: {Type: AWS::EC2::AvailabilityZone::Name}
+  AvailabilityZoneB: {Type: AWS::EC2::AvailabilityZone::Name}
+  ClusterRole: {Type: String}
+  NodeRole: {Type: String}
+  OperatorRole: {Type: String}
+  KubernetesVersion: {Type: String, AllowedPattern: '1\.[0-9]+'}
+Resources:
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.162.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+  AttachGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: {VpcId: !Ref Vpc, InternetGatewayId: !Ref Gateway}
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: AttachGateway
+    Properties: {RouteTableId: !Ref Routes, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref Gateway}
+  SubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref AvailabilityZoneA
+      CidrBlock: 10.162.0.0/20
+      MapPublicIpOnLaunch: true
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+  SubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      AvailabilityZone: !Ref AvailabilityZoneB
+      CidrBlock: 10.162.16.0/20
+      MapPublicIpOnLaunch: true
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+  RoutesA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SubnetA, RouteTableId: !Ref Routes}
+  RoutesB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties: {SubnetId: !Ref SubnetB, RouteTableId: !Ref Routes}
+  Cluster:
+    Type: AWS::EKS::Cluster
+    Properties:
+      Name: !Sub 'iacstack-e2e-${Session}'
+      Version: !Ref KubernetesVersion
+      RoleArn: !Ref ClusterRole
+      AccessConfig:
+        AuthenticationMode: API
+        BootstrapClusterCreatorAdminPermissions: false
+      ResourcesVpcConfig:
+        SubnetIds: [!Ref SubnetA, !Ref SubnetB]
+        EndpointPrivateAccess: true
+        EndpointPublicAccess: false
+        PublicAccessCidrs: [!Ref ApiCidr]
+      KubernetesNetworkConfig: {IpFamily: ipv4}
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+  OperatorAccess:
+    Type: AWS::EKS::AccessEntry
+    Properties:
+      ClusterName: !Ref Cluster
+      PrincipalArn: !Ref OperatorRole
+      Type: STANDARD
+      AccessPolicies:
+        - PolicyArn: !Sub 'arn:${AWS::Partition}:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy'
+          AccessScope: {Type: cluster}
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+  NodeGroup:
+    Type: AWS::EKS::Nodegroup
+    DependsOn: [DefaultRoute, RoutesA, RoutesB]
+    Properties:
+      ClusterName: !Ref Cluster
+      NodegroupName: lab
+      NodeRole: !Ref NodeRole
+      AmiType: AL2023_x86_64_STANDARD
+      CapacityType: ON_DEMAND
+      DiskSize: 30
+      InstanceTypes: [t3.large]
+      ScalingConfig: {DesiredSize: 2, MinSize: 2, MaxSize: 2}
+      Subnets: [!Ref SubnetA, !Ref SubnetB]
+      Tags:
+        IaCStackLab: eks-e2e
+        IaCStackSession: !Ref Session
+        IaCStackExpiresAt: !Ref ExpiresAt
+  PodIdentityAgent:
+    Type: AWS::EKS::Addon
+    DependsOn: NodeGroup
+    Properties:
+      ClusterName: !Ref Cluster
+      AddonName: eks-pod-identity-agent
+      Tags:
+        - {Key: IaCStackLab, Value: eks-e2e}
+        - {Key: IaCStackSession, Value: !Ref Session}
+        - {Key: IaCStackExpiresAt, Value: !Ref ExpiresAt}
+Outputs:
+  VpcId: {Value: !Ref Vpc}
+  ClusterName: {Value: !Ref Cluster}

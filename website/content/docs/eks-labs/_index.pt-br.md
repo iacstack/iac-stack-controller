@@ -16,6 +16,12 @@ Use um EKS que você já tem para testar Terraform na AWS. Comece pelo Security 
 
 [1. Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
 
+Nestes exemplos de EKS, o padrão é S3 para state, workspace entre Pods
+(incluindo o plano salvo) e evidência opcional de revisão, com chaves distintas
+e sem PVC compartilhado. O [guia de workspace]({{< relref "/docs/tutorials/workspace-artifacts" >}})
+explica o que precisa passar entre etapas. Os exemplos de Kind mantêm o PVC
+local. É uma escolha dos exemplos, não uma exigência do controller.
+
 ## 1. Confira os pré-requisitos
 
 - **EKS de sandbox já rodando**, com nós Linux/amd64. [Criação do cluster na AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).

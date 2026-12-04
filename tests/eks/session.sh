@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Provision, reuse, or delete one explicitly named EKS homologation session.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+: "${EKS_OPERATION:?}" "${AWS_REGION:?}" "${AWS_ACCOUNT_ID:?}" "${EKS_LAB_BUCKET:?}" "${EKS_SESSION_ID:?}" "${EKS_TEST_OUTPUT_DIR:?}"
+[[ $EKS_SESSION_ID =~ ^[a-z][a-z0-9-]{3,23}$ && $AWS_ACCOUNT_ID =~ ^[0-9]{12}$ ]]
+[[ $(aws sts get-caller-identity --query Account --output text) == "$AWS_ACCOUNT_ID" ]]
+CLUSTER="iacstack-e2e-${EKS_SESSION_ID}"
+PREFIX="iacstack-eks-e2e/${EKS_SESSION_ID}"
+manifest="s3://${EKS_LAB_BUCKET}/${PREFIX}/session.json"
+mkdir -p "$EKS_TEST_OUTPUT_DIR"
+metadata="$EKS_TEST_OUTPUT_DIR/session.json"
+owns_endpoint=false
+endpoint() {
+  local config="$1" id
+  id=$(aws eks update-cluster-config --name "$CLUSTER" --resources-vpc-config "$config" --query update.id --output text)
+  for ((i=0;i<90;i++)); do
+    status=$(aws eks describe-update --name "$CLUSTER" --update-id "$id" --query update.status --output text)
+    case "$status" in Successful) return 0;; Failed|Cancelled) return 1;; esac
+    sleep 10
+  done
+  return 1
+}
+
+# Restore private-only API access even if a test/build fails. Cancellation can
+# prevent traps from running, so the next approved job also narrows the CIDR.
+finish() {
+  local original=$?
+  set +e
+  if $owns_endpoint; then
+    for attempt in 1 2 3; do
+      endpoint endpointPublicAccess=false,endpointPrivateAccess=true && break
+      sleep 15
+    done
+    if [[ $attempt == 3 ]]; then
+      closed=$(aws eks describe-cluster --name "$CLUSTER" --query cluster.resourcesVpcConfig.endpointPublicAccess --output text)
+      [[ ${closed,,} == false ]] || original=1
+    fi
+  fi
+  if (( original != 0 )); then
+    aws cloudformation describe-stack-events --stack-name "$CLUSTER" --output json > "$EKS_TEST_OUTPUT_DIR/cfn-events.json" || :
+  fi
+  exit "$original"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM
+
+get_stack() {
+  aws cloudformation describe-stacks --stack-name "$CLUSTER" --output json
+}
+verify_stack() {
+  local record="$1"
+  jq -e --arg id "$EKS_SESSION_ID" '
+    .Stacks[0].Tags as $t |
+    any($t[]; .Key == "IaCStackLab" and .Value == "eks-e2e") and
+    any($t[]; .Key == "IaCStackSession" and .Value == $id)
+  ' "$record" >/dev/null
+}
+get_metadata() {
+  aws s3 cp "$manifest" "$metadata" --only-show-errors
+  jq -e --arg id "$EKS_SESSION_ID" --arg account "$AWS_ACCOUNT_ID" --arg region "$AWS_REGION"     '.session == $id and .account == $account and .region == $region and (.expires|type) == "number"' "$metadata" >/dev/null
+}
+runner_ip() {
+  local addr
+  addr=$(curl -fsS4 --proto '=https' --max-time 15 https://checkip.amazonaws.com)
+  python3 -c 'import ipaddress,sys; ip=ipaddress.IPv4Address(sys.argv[1]); assert ip.is_global; print(str(ip)+"/32")' "$addr"
+}
+
+case "$EKS_OPERATION" in
+  up)
+    : "${EKS_CLUSTER_ROLE_ARN:?}" "${EKS_NODE_ROLE_ARN:?}" "${AWS_ROLE_ARN:?}" "${EKS_KUBERNETES_VERSION:?}"
+    # Initial creation is private-only immediately, so no runner IP is needed.
+    # A TEST-NET placeholder is never exposed; public access is disabled.
+    expires=$(( $(date +%s) + 8 * 3600 ))
+    mapfile -t azs < <(aws ec2 describe-availability-zones --filters Name=state,Values=available Name=zone-type,Values=availability-zone --query 'AvailabilityZones[].ZoneName' --output text | tr '\t' '\n' | sort)
+    (( ${#azs[@]} >= 2 ))
+    stack_id=$(aws cloudformation create-stack --stack-name "$CLUSTER" --template-body file://tests/eks/cluster.yaml \
+      --on-failure ROLLBACK --timeout-in-minutes 55 \
+      --parameters "ParameterKey=Session,ParameterValue=$EKS_SESSION_ID" "ParameterKey=ExpiresAt,ParameterValue=$expires" \
+      "ParameterKey=ApiCidr,ParameterValue=192.0.2.1/32" "ParameterKey=KubernetesVersion,ParameterValue=$EKS_KUBERNETES_VERSION" \
+      "ParameterKey=AvailabilityZoneA,ParameterValue=${azs[0]}" "ParameterKey=AvailabilityZoneB,ParameterValue=${azs[1]}" \
+      "ParameterKey=ClusterRole,ParameterValue=$EKS_CLUSTER_ROLE_ARN" "ParameterKey=NodeRole,ParameterValue=$EKS_NODE_ROLE_ARN" \
+      "ParameterKey=OperatorRole,ParameterValue=$AWS_ROLE_ARN" \
+      --tags "Key=IaCStackLab,Value=eks-e2e" "Key=IaCStackSession,Value=$EKS_SESSION_ID" "Key=IaCStackExpiresAt,Value=$expires" \
+      --query StackId --output text)
+    jq -n --arg session "$EKS_SESSION_ID" --arg account "$AWS_ACCOUNT_ID" --arg region "$AWS_REGION" \
+      --arg stack "$stack_id" --argjson expires "$expires" '{session:$session,account:$account,region:$region,stack:$stack,expires:$expires}' > "$metadata"
+    aws s3 cp "$metadata" "$manifest" --only-show-errors
+    aws cloudformation wait stack-create-complete --stack-name "$stack_id"
+    ;;
+  test)
+    get_metadata
+    (( $(jq -r .expires "$metadata") > $(date +%s) ))
+    get_stack > "$EKS_TEST_OUTPUT_DIR/cfn.json"
+    verify_stack "$EKS_TEST_OUTPUT_DIR/cfn.json"
+    jq -e --arg stack "$(jq -r .stack "$metadata")" '.Stacks[0].StackId == $stack and .Stacks[0].StackStatus == "CREATE_COMPLETE"' "$EKS_TEST_OUTPUT_DIR/cfn.json" >/dev/null
+    EKS_VPC_ID=$(jq -er '.Stacks[0].Outputs[] | select(.OutputKey == "VpcId") | .OutputValue' "$EKS_TEST_OUTPUT_DIR/cfn.json")
+    export EKS_VPC_ID EKS_CLUSTER_NAME="$CLUSTER" EKS_SESSION_PREFIX="$PREFIX"
+    export KUBECONFIG="$EKS_TEST_OUTPUT_DIR/kubeconfig"
+    ip=$(runner_ip)
+    owns_endpoint=true
+    endpoint "endpointPublicAccess=true,endpointPrivateAccess=true,publicAccessCidrs=$ip"
+    aws eks update-kubeconfig --name "$CLUSTER" --kubeconfig "$KUBECONFIG" >/dev/null
+    kubectl wait --for=condition=Ready node --all --timeout=180s
+    bash tests/eks/prepare-test.sh
+    source "$EKS_TEST_OUTPUT_DIR/images.env"
+    # Never ship kubeconfig to S3; CI evidence uploads an explicit allowlist.
+    case "${EKS_TEST_ENGINE:-both}" in
+      both) engines=(terraform tofu);;
+      terraform|tofu) engines=("$EKS_TEST_ENGINE");;
+      *) exit 2;;
+    esac
+    suite_exit=0
+    for engine in "${engines[@]}"; do
+      mkdir -p "$EKS_TEST_OUTPUT_DIR/$engine"
+      if ! EKS_TEST_ENGINE="$engine" EKS_TEST_RUN_ID="$EKS_TEST_RUN_ID-$engine" \
+           EKS_TEST_OUTPUT_DIR="$EKS_TEST_OUTPUT_DIR/$engine" bash tests/eks/run-tests.sh; then
+        suite_exit=1
+      fi
+    done
+    exit "$suite_exit"
+    ;;
+  down)
+    [[ ${EKS_DESTROY_CONFIRM:-} == "$CLUSTER" ]] || { echo 'Expected exact lab cluster name as teardown confirmation.'; exit 2; }
+    # Tagged CloudFormation ownership is authoritative, even if setup failed
+    # between creating the stack and writing the manifest.
+    get_stack > "$EKS_TEST_OUTPUT_DIR/cfn.json"
+    verify_stack "$EKS_TEST_OUTPUT_DIR/cfn.json"
+    id=$(jq -er '.Stacks[0].StackId' "$EKS_TEST_OUTPUT_DIR/cfn.json")
+    aws cloudformation delete-stack --stack-name "$id"
+    aws cloudformation wait stack-delete-complete --stack-name "$id"
+    # Persistent encrypted S3/evidence and bootstrap IAM are intentionally retained.
+    ;;
+  *) exit 2;;
+esac

@@ -1,0 +1,640 @@
+#!/usr/bin/env python3
+"""Run release evidence against a private, pre-created EKS session."""
+import json
+import os
+from pathlib import Path
+import re
+import select
+import subprocess
+import sys
+import time
+import traceback
+
+import yaml
+
+# The EKS-only workspace adapter lives beside this suite.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+BASE = Path("examples/composable-pipeline")
+NAMES = ("direct", "manual", "opa", "checkov", "combined")
+CASES = {
+    "smoke": ("direct", "aws-state"),
+    "pipelines": NAMES,
+    "regression": ("approval-guards", "drift-and-isolation", "aws-state"),
+    "interruption": ("interruption",),
+    "adoption": ("adoption",),
+}
+ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
+CASES["full"] = ALL
+AWS_MODULE = "tests/eks/suite/aws"
+KIND_MODULE = "website/static/examples/quickstart/module"
+
+
+def require(condition, message):
+    if not condition:
+        raise AssertionError(message)
+
+
+def command(*args, data=None, check=True, timeout=180):
+    p = subprocess.run(args, input=data, text=True, capture_output=True, timeout=timeout)
+    if check and p.returncode:
+        # The caller redirects all output to the private directory.
+        raise RuntimeError(f"{args[0]} exited {p.returncode}: {p.stdout}\n{p.stderr}")
+    return p
+
+
+def body(kind, name, namespace, api="v1", **fields):
+    return dict(apiVersion=api, kind=kind, metadata={"name": name, "namespace": namespace}, **fields)
+
+
+def configmap(name, namespace, fields):
+    return body("ConfigMap", name, namespace, data=fields)
+
+
+def wait(probe, title, max_seconds=900):
+    deadline = time.monotonic() + max_seconds
+    while time.monotonic() < deadline:
+        if value := probe():
+            return value
+        time.sleep(3)
+    raise TimeoutError(title)
+
+
+class Lab:
+    def __init__(self):
+        self.engine = os.environ["EKS_TEST_ENGINE"]
+        require(self.engine in ("terraform", "tofu"), "Unsupported engine")
+        self.region = os.environ["AWS_REGION"]
+        self.account = os.environ["AWS_ACCOUNT_ID"]
+        self.cluster = os.environ["EKS_CLUSTER_NAME"]
+        self.bucket = os.environ["EKS_LAB_BUCKET"]
+        self.role = os.environ["EKS_RUNNER_ROLE_ARN"]
+        self.vpc = os.environ["EKS_VPC_ID"]
+        self.session = os.environ["EKS_SESSION_ID"]
+        self.run_id = os.environ["EKS_TEST_RUN_ID"]
+        self.prefix = os.environ["EKS_SESSION_PREFIX"]
+        self.sha = os.environ["GITHUB_SHA"]
+        self.output = Path(os.environ["EKS_TEST_OUTPUT_DIR"])
+        self.s3prefix = f"{self.prefix}/state/{self.run_id}"
+        self.ns = f"iacstack-e2e-{self.run_id}"
+        self.sa = "iacstack-e2e-runner"
+        self.association = None
+        self.namespace_created = False
+        self.release = False
+        self.names = []
+        require(re.fullmatch(r"iacstack-e2e-[0-9]+-[0-9]+-(tofu|terraform)", self.ns), "Unsafe test namespace")
+        require(len(self.ns) <= 63 and re.fullmatch(r"[a-z][a-z0-9-]{3,23}", self.session), "Invalid lab session")
+        require(self.prefix == f"iacstack-eks-e2e/{self.session}", "Invalid lab prefix")
+        require(re.fullmatch(r"vpc-[0-9a-f]+", self.vpc), "Invalid VPC")
+        require(re.fullmatch(r"[0-9a-f]{40}", self.sha), "Expected immutable candidate SHA")
+        require(re.fullmatch(r"[0-9]{12}", self.account), "Invalid lab account")
+        require(self.role.startswith(f"arn:aws:iam::{self.account}:role/"), "Runner role outside lab account")
+        self.images = {name: os.environ[f"EKS_{name.upper()}_IMAGE"] for name in ("controller", self.engine)}
+        for image in self.images.values():
+            require(re.fullmatch(
+                re.escape(f"{self.account}.dkr.ecr.{self.region}.amazonaws.com/iacstack-e2e")
+                + r"@sha256:[0-9a-f]{64}", image), "Expected immutable candidate image in lab ECR")
+
+    def k(self, *args, **kwargs):
+        return command("kubectl", "-n", self.ns, *args, **kwargs)
+
+    def a(self, *args, **kwargs):
+        return command("aws", "--region", self.region, *args, **kwargs)
+
+    def apply(self, *objs):
+        self.k("apply", "-f", "-", data=json.dumps({"apiVersion": "v1", "kind": "List", "items": objs}))
+
+    def get(self, resource, name, *, missing=False):
+        args = ["get", resource, name, "-o", "json"]
+        if missing:
+            args.append("--ignore-not-found")
+        result = self.k(*args).stdout
+        return json.loads(result) if result.strip() else None
+
+    def bind(self, name, subjects, rules):
+        self.apply(
+            body("Role", name, self.ns, "rbac.authorization.k8s.io/v1", rules=rules),
+            body("RoleBinding", name, self.ns, "rbac.authorization.k8s.io/v1",
+                 roleRef=dict(apiGroup="rbac.authorization.k8s.io", kind="Role", name=name),
+                 subjects=[dict(kind="ServiceAccount", namespace=self.ns, name=sa) for sa in subjects]),
+        )
+
+    def setup(self):
+        account = json.loads(self.a("sts", "get-caller-identity").stdout)
+        require(account["Account"] == self.account, "Caller is outside lab account")
+        cluster = json.loads(self.a("eks", "describe-cluster", "--name", self.cluster).stdout)["cluster"]
+        require(cluster["status"] == "ACTIVE" and cluster["resourcesVpcConfig"]["vpcId"] == self.vpc, "Wrong EKS session")
+        require(self.k("config", "view", "--minify", "-o", "jsonpath={.clusters[0].cluster.server}").stdout
+                == cluster["endpoint"], "kubeconfig does not target this EKS session")
+        self.k("create", "namespace", self.ns)
+        self.namespace_created = True
+        for sa in (self.sa, "reader", "reviewer", "outsider"):
+            self.k("create", "serviceaccount", sa)
+        self.association = json.loads(self.a(
+            "eks", "create-pod-identity-association", "--cluster-name", self.cluster, "--namespace",
+            self.ns, "--service-account", self.sa, "--role-arn", self.role).stdout)["association"]["associationId"]
+        self.bind("runner", [self.sa], [
+            dict(apiGroups=["argoproj.io"], resources=["workflowtaskresults"], verbs=["create", "patch"]),
+            dict(apiGroups=[""], resources=["configmaps"], verbs=["get", "list", "watch", "create", "patch",
+                                                                "update", "delete"]),
+        ])
+        self.bind("review", ["reader", "reviewer"], [
+            dict(apiGroups=["argoproj.io"], resources=["workflows"], verbs=["get"]),
+            dict(apiGroups=[""], resources=["configmaps"], resourceNames=["lab-artifacts"], verbs=["get"]),
+        ])
+        self.bind("decision", ["reviewer"], [
+            dict(apiGroups=["iacstack.io"], resources=["iacstackapprovals"], verbs=["create"]),
+        ])
+        self.apply(configmap("lab-artifacts", self.ns, {
+            "s3": yaml.safe_dump({"archiveLogs": False, "s3": {
+                "bucket": self.bucket, "region": self.region, "useSDKCreds": True,
+                "endpoint": f"s3.{self.region}.amazonaws.com",
+                "keyFormat": f"{self.prefix}/artifacts/{self.run_id}/{{{{workflow.name}}}}/{{{{pod.name}}}}",
+            }})
+        }))
+        docs = list(yaml.safe_load_all(self.k("kustomize", str(BASE)).stdout))
+        self.configs = {}
+        for obj in docs:
+            if obj["kind"] != "ConfigMap":
+                continue
+            prefix = obj["metadata"]["name"].rsplit("-", 1)[0]
+            self.configs[prefix] = obj["metadata"]["name"]
+            obj["metadata"]["namespace"] = self.ns
+            if prefix == "iacstack-compose-settings":
+                obj["data"].update(IAC_ENGINE=self.engine, IACSTACK_BACKEND="s3", IACSTACK_S3_BUCKET=self.bucket,
+                                   IACSTACK_S3_REGION=self.region, IACSTACK_S3_PREFIX=self.s3prefix)
+            if prefix == "iacstack-compose-scripts":
+                backend = obj["data"]["backend.sh"]
+                marker = '"-backend-config=key=$state_key"'
+                require(backend.count(marker) == 1, "Backend configuration drift")
+                obj["data"]["backend.sh"] = backend.replace(
+                    marker, marker + ' "-backend-config=workspace_key_prefix=$IACSTACK_S3_PREFIX/workspaces"')
+                helper = obj["data"]["execution-context.sh"]
+                allow = f'[[ "$module" == {KIND_MODULE} ]]'
+                require(helper.count(allow) == 1, "Fixture source allowlist drift")
+                obj["data"]["execution-context.sh"] = helper.replace(
+                    allow, f'[[ "$module" == {KIND_MODULE} || "$module" == {AWS_MODULE} ]]')
+                # Only the fixture's disposable copy is changed. Each test namespace
+                # can now run the actual reference provider without touching kind.
+                validate = obj["data"]["validate.sh"]
+                marker = 'prepare_module\n'
+                require(validate.count(marker) == 1, "Fixture validation hook drift")
+                obj["data"]["validate.sh"] = validate.replace(marker, marker +
+                    'if [[ "$module" == ' + KIND_MODULE + ' ]]; then\n'
+                    '  sed -i "s/iacstack-quickstart/$IACSTACK_E2E_NAMESPACE/g" "$work_module_dir/main.tf"\n'
+                    'fi\n')
+            self.apply(obj)
+        self.templates = {x["metadata"]["name"]: x for x in docs if x["kind"] == "WorkflowTemplate"}
+        self.templates["iacstack-compose-adoption"] = yaml.safe_load(
+            Path("tests/eks/adoption/workflow.yaml").read_text())
+        for variant, base in (("direct", "direct"), ("manual", "manual"), ("opa", "opa"), ("checkov", "checkov"),
+                              ("combined", "combined"), ("expires", "manual"), ("aws", "manual"), ("adoption", "manual")):
+            self.workflow_template(variant, base)
+        values = yaml.safe_load((BASE / "controller-values.yaml").read_text())
+        original = {x["name"]: x for x in values["workflows"]}
+        values["controller"]["stackNamespace"] = self.ns
+        values["image"] = dict(zip(("repository", "digest"), self.images["controller"].split("@")))
+        values["workflows"] = []
+        for template, base in [(key, key) for key in NAMES] + [
+            ("expires", "manual"), ("aws", "manual"), ("adoption", "manual")
+        ]:
+            alias = dict(original[f"compose-{base}"])
+            alias.update(name=f"compose-{template}", namespace=self.ns, serviceAccountName=self.sa,
+                         templateRef={"name": f"iacstack-compose-{template}"})
+            values["workflows"].append(alias)
+        dest = self.output / "suite-values.yaml"
+        dest.write_text(yaml.safe_dump(values))
+        self.release = True
+        command("helm", "upgrade", "--install", "iacstack-controller", "charts/iacstack-controller",
+                "-n", self.ns, "-f", str(dest), "--wait", "--timeout", "5m", timeout=340)
+        self.identity()
+
+    def workflow_template(self, variant, base, *, apply=True):
+        raw = self.templates[f"iacstack-compose-{'adoption' if variant == 'adoption' else base}"]
+        obj = json.loads(json.dumps(raw))
+        obj["metadata"].update(name=f"iacstack-compose-{variant}", namespace=self.ns)
+        spec = obj["spec"]
+        spec["serviceAccountName"] = self.sa
+        for volume in spec["volumes"]:
+            if cm := volume.get("configMap"):
+                if not cm["name"].startswith(tuple(x + "-" for x in self.configs)):
+                    cm["name"] = self.configs[cm["name"]]
+        parameters = {p["name"]: p for p in spec["arguments"]["parameters"]}
+        parameters["runner-image"]["value"] = self.images[self.engine]
+        templates = {t["name"]: t for t in spec["templates"]}
+        for template in templates.values():
+            container = template.get("container", {})
+            for envfrom in container.get("envFrom", []):
+                cm = envfrom.get("configMapRef", {})
+                cm["name"] = self.configs.get(cm["name"], cm["name"])
+            if "envFrom" in container:
+                container.setdefault("env", []).extend({"name": k, "value": v} for k, v in {
+                    "AWS_REGION": self.region, "AWS_EC2_METADATA_DISABLED": "true",
+                    "IACSTACK_E2E_NAMESPACE": self.ns,
+                    "TF_VAR_vpc_id": self.vpc, "TF_VAR_test_run": self.run_id, "TF_VAR_lab_session": self.session,
+                }.items())
+        plan = templates["plan"]
+
+        def artifact(name, path, flag):
+            next(e for e in plan["container"]["env"] if e["name"] == flag)["value"] = "true"
+            plan["outputs"].setdefault("artifacts", []).append({"name": name, "path": path, "archive": {"none": {}}})
+            spec["artifactRepositoryRef"] = {"configMap": "lab-artifacts", "key": "s3"}
+
+        if "approval-mode" in parameters:
+            parameters["approval-mode"]["value"] = "managed"
+            parameters["approval-ttl"]["value"] = "25s" if variant == "expires" else "20m"
+            parameters["require-chg"]["value"] = "true"
+            gate = templates["approval"]
+            gate["inputs"]["parameters"].append({"name": "chg", "default": ""})
+            gate["outputs"]["parameters"].append({"name": "chg", "valueFrom": {"supplied": {}, "default": ""}})
+            artifact("plan-review-text", "/tmp/plan.txt", "PUBLISH_REVIEW")
+        if variant == "manual":
+            artifact("plan-review", "/tmp/plan.html", "REPORT_ENABLED")
+        # The EKS runner uses private S3 artifacts across stages, not a shared volume.
+        from workspace_s3 import convert
+        convert(obj, self.bucket, self.region, self.prefix)
+        if apply:
+            self.apply(obj)
+        return obj
+
+    def identity(self):
+        # No IMDS fallback: confirm the actual ServiceAccount obtained its configured role.
+        pod = body("Pod", "assert-pod-identity", self.ns, spec={
+            "restartPolicy": "Never", "serviceAccountName": self.sa, "containers": [{
+                "name": "aws", "image": self.images[self.engine],
+                "command": ["aws", "sts", "get-caller-identity", "--output", "json"],
+                "env": [{"name": "AWS_EC2_METADATA_DISABLED", "value": "true"}],
+            }],
+        })
+        self.apply(pod)
+        wait(lambda: self.get("pod", "assert-pod-identity")["status"].get("phase") in ("Failed", "Succeeded"),
+             "Pod Identity preflight did not finish", 180)
+        actual = json.loads(self.k("logs", "assert-pod-identity").stdout)
+        role_name = self.role.rsplit("/", 1)[-1]
+        require(actual["Account"] == self.account and
+                actual["Arn"].startswith(f"arn:aws:sts::{self.account}:assumed-role/{role_name}/"),
+                "Plan runner ServiceAccount did not use the dedicated Pod Identity role")
+
+    def active(self, name):
+        return self.get("iacstack", name).get("status", {}).get("execution", {})
+
+    def new(self, name, recipe, message="reference-configuration", *, aws=False, drift=None):
+        self.bind("claim-" + name, [self.sa], [
+            dict(apiGroups=["iacstack.io"], resources=["iacstacks"], resourceNames=[name], verbs=["get"]),
+            dict(apiGroups=["iacstack.io"], resources=["iacstacks/status"], resourceNames=[name], verbs=["patch"]),
+        ])
+        self.apply(body("IaCStack", name, self.ns, "iacstack.io/v1alpha1", spec={
+            "sourceRef": {"repository": "https://github.com/iacstack/iac-stack-controller.git",
+                          "version": self.sha, "path": AWS_MODULE if aws else KIND_MODULE},
+            "workflowRef": {"name": "compose-" + recipe}, "inputs": {"message": message},
+            "lifecycle": {"deletionPolicy": "Retain"},
+            **({"reconciliation": {"driftCheckInterval": drift}} if drift else {}),
+        }))
+        self.names.append(name)
+
+    def patch(self, name, **spec):
+        self.k("patch", "iacstack", name, "--type=merge", "-p", json.dumps({"spec": spec}))
+
+    def cm(self, name):
+        return self.get("configmap", name, missing=True)
+
+    def done(self, name, expected="Ready", after=0):
+        def ready():
+            run = self.active(name)
+            if not run.get("finishedAt") or run.get("sequence", 0) <= after:
+                return None
+            require(run.get("result") == expected, f"{name}: expected {expected}; received {run}")
+            return run
+        return wait(ready, f"Terminal stack {name}")
+
+    def gate(self, name, *, after=0):
+        def available():
+            run = self.active(name)
+            if run.get("sequence", 0) <= after:
+                return None
+            if run.get("approvalState") == "Pending" and run.get("approval", {}).get("pending"):
+                return run
+            require(not run.get("finishedAt"), f"{name}: reached terminal state before managed gate: {run}")
+        return wait(available, f"Managed gate {name}")
+
+    def submit(self, name, run, decision="Approve", *, who="reviewer", fields=None, plan=None, check=True):
+        gate = run["approval"]
+        return self.k(f"--as=system:serviceaccount:{self.ns}:{who}", "create", "-f", "-", data=json.dumps(body(
+            "IaCStackApproval", gate["recordName"], self.ns, "iacstack.io/v1alpha1", spec={
+                "stack": name, "stackUID": self.get("iacstack", name)["metadata"]["uid"],
+                "workflowUID": gate["workflowUID"], "nodeID": gate["nodeID"], "planID": plan or gate["planID"],
+                "decision": decision, "fields": fields if fields is not None else
+                ({"chg": "CHG042"} if decision == "Approve" else {}),
+            })), check=check)
+
+    def state(self, name):
+        key = f"{self.s3prefix}/{name}/terraform.tfstate"
+        head = json.loads(self.a("s3api", "head-object", "--bucket", self.bucket, "--key", key).stdout)
+        require(head.get("ServerSideEncryption") and head.get("VersionId") not in ("null", None, ""),
+                "State is not encrypted and versioned")
+        return head["VersionId"]
+
+    def state_absent(self, name):
+        result = json.loads(self.a("s3api", "list-objects-v2", "--bucket", self.bucket,
+                                 "--prefix", f"{self.s3prefix}/{name}/").stdout)
+        require(not result.get("Contents"), "A denied or interrupted workflow wrote state")
+
+    def no_lock(self, name):
+        result = json.loads(self.a("s3api", "list-objects-v2", "--bucket", self.bucket,
+                                 "--prefix", f"{self.s3prefix}/{name}/").stdout)
+        require(not any(o["Key"].endswith(".tflock") for o in result.get("Contents", [])), "State lock leaked")
+
+    def workflow(self, run):
+        return self.get("workflow", run["workflow"])
+
+    def assert_cm(self, name, message="reference-configuration"):
+        require((self.cm(name) or {}).get("data", {}).get("message") == message, f"{name}: unexpected live resource")
+
+    def fetch_review(self, run, html=False, *, remove_plan=False, authorized=True, binary=False):
+        gate = run["approval"]
+        if remove_plan:
+            pods = json.loads(self.k("get", "pods", "-l", f"workflows.argoproj.io/workflow={gate['workflow']}",
+                                     "-o", "json").stdout)["items"]
+            matches = [p["metadata"]["name"] for p in pods if
+                       p["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == gate["artifactNodeID"]]
+            require(len(matches) == 1, "Exact Plan pod could not be located")
+            self.k("delete", "pod", matches[0], "--wait=true", "--timeout=60s")
+        artifact = "planned" if binary else ("plan-review" if html else gate["artifact"])
+        user = "reader" if authorized or binary else "outsider"
+        token = self.k("create", "token", user, "--duration=10m").stdout.strip()
+        forward = subprocess.Popen(["kubectl", "-n", "argo-workflows", "port-forward", "--address=127.0.0.1",
+                                    "service/argo-workflows-server", ":2746"], text=True,
+                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            require(select.select([forward.stdout], [], [], 20)[0], "Argo port-forward timed out")
+            listen = re.search(r"127\.0\.0\.1:(\d+)", forward.stdout.readline())
+            require(listen, "Argo port-forward failed")
+            endpoint = (f"https://127.0.0.1:{listen[1]}/artifact-files/{self.ns}/workflows/"
+                        f"{gate['workflow']}/{gate['artifactNodeID']}/outputs/{artifact}")
+            # TLS termination in this private test is localhost-only via authenticated kubeconfig.
+            result = command("curl", "-kfsS", "--max-time", "30", "-H", "@-", endpoint,
+                             data=f"Authorization: Bearer {token}\n", check=authorized)
+            if authorized:
+                require(("<html" in result.stdout.lower() or "<!doctype html" in result.stdout.lower()) if html
+                        else "kubernetes_config_map_v1.example" in result.stdout, "Unexpected plan evidence")
+            else:
+                # An authorized reviewer must not be able to download the binary workspace.
+                # The Argo server can surface storage-level IAM denial as HTTP 5xx.
+                expected = r"\b(401|403|500)\b" if binary else r"\b(401|403)\b"
+                require(result.returncode and re.search(expected, result.stderr),
+                        "Unapproved artifact was not denied")
+        finally:
+            forward.terminate()
+            forward.wait(timeout=20)
+
+    def pipeline(self, recipe):
+        name = f"compose-{recipe}"
+        message = "review-me" if recipe == "opa" else "reference-configuration"
+        self.new(name, recipe, message)
+        if recipe in ("manual", "opa"):
+            run = self.gate(name)
+            require(not self.cm(name), "Review gate allowed changes before approval")
+            if recipe == "manual":
+                self.fetch_review(run, remove_plan=True)
+                self.fetch_review(run, html=True)
+                self.fetch_review(run, authorized=False)
+                self.fetch_review(run, authorized=False, binary=True)
+            self.submit(name, run)
+        run = self.done(name)
+        self.assert_cm(name, message)
+        self.state(name)
+        self.no_lock(name)
+        if recipe in ("direct", "checkov", "combined"):
+            require(not run.get("approval"), "Unnecessary human gate")
+            nodes = self.workflow(run).get("status", {}).get("nodes", {})
+            plan = next(n for n in nodes.values() if n.get("displayName") == "plan")
+            require(not any(a["name"] == "plan-review" for a in plan.get("outputs", {}).get("artifacts", [])),
+                    "Disabled HTML was published")
+        if recipe == "combined":
+            self.patch(name, inputs={"message": "deny-me"})
+            self.done(name, "ReconcileBlocked", after=run["sequence"])
+            self.assert_cm(name, message)
+
+    def approval_guards(self):
+        name = "compose-guards"
+        self.new(name, "manual")
+        run = self.gate(name)
+        denied = self.submit(name, run, who="reader", check=False)
+        require(denied.returncode and "Forbidden" in denied.stderr, "Reader could submit approval")
+        can_patch = self.k(f"--as=system:serviceaccount:{self.ns}:reviewer", "auth", "can-i", "patch",
+                           "workflows.argoproj.io", check=False)
+        require(can_patch.stdout.strip() == "no", "Reviewer can edit Argo workflow")
+        wrong = "0" * 64 if run["approval"]["planID"] != "0" * 64 else "1" * 64
+        self.submit(name, run, plan=wrong)
+        wait(lambda: self.active(name).get("approvalState") == "InvalidDecision", "Wrong plan not rejected")
+        self.state_absent(name)
+        self.k("delete", "iacstackapproval", run["approval"]["recordName"])
+        self.submit(name, run, fields={})
+        wait(lambda: self.active(name).get("approvalState") == "InvalidDecision", "Missing CHG not rejected")
+        self.state_absent(name)
+        self.k("delete", "iacstackapproval", run["approval"]["recordName"])
+        self.submit(name, run, "Reject")
+        self.done(name, "ReconcileBlocked")
+        self.state_absent(name)
+        require(not self.cm(name), "Rejected plan changed the target")
+        expires = "compose-expires"
+        self.new(expires, "expires")
+        old = self.gate(expires)
+        self.done(expires, "ReconcileBlocked")
+        self.submit(expires, old)
+        self.state_absent(expires)
+        require(not self.cm(expires), "Expired plan changed the target")
+
+    def drift_and_isolation(self):
+        first, second = "compose-parallel-a", "compose-parallel-b"
+        self.new(first, "direct", drift="45s")
+        self.new(second, "direct")
+        self.done(second)
+        old = self.done(first)
+        version = self.state(second)
+        cm = self.cm(first)
+        self.k("patch", "cm", first, "--type=merge", "-p", '{"data":{"message":"manual-drift"}}')
+        self.assert_cm(first, "manual-drift")
+        # No spec change: the controller must enqueue its next drift check.
+        rerun = self.done(first, after=old["sequence"])
+        require(rerun.get("trigger") == "DriftCheck", "Scheduled reconciliation was not classified as drift check")
+        self.assert_cm(first)
+        require(self.cm(first)["metadata"]["uid"] == cm["metadata"]["uid"], "Drift repair recreated the target")
+        self.assert_cm(second)
+        require(self.state(second) == version, "Stack modified another stack's state")
+        self.no_lock(first)
+        self.no_lock(second)
+
+    def interruption(self):
+        name = "compose-interrupted"
+        self.new(name, "manual")
+        initial = self.gate(name)
+        self.submit(name, initial)
+        stable = self.done(name)
+        state = self.state(name)
+        self.patch(name, inputs={"message": "second-revision"})
+        pending = self.gate(name, after=stable["sequence"])
+        self.k("rollout", "restart", "deployment/iacstack-controller")
+        self.k("rollout", "status", "deployment/iacstack-controller", "--timeout=180s", timeout=200)
+        resumed = self.active(name)
+        require(resumed.get("approval", {}).get("workflowUID") == pending["approval"]["workflowUID"] and
+                resumed.get("approval", {}).get("planID") == pending["approval"]["planID"],
+                "Controller restarted with a different review target")
+        self.k("delete", "workflow", pending["workflow"], "--cascade=foreground", "--timeout=150s", timeout=170)
+        lost = self.done(name, "Failed", after=stable["sequence"])
+        require(lost.get("reason") == "ExecutionMissing", "Missing pre-apply workflow was not reported")
+        self.no_lock(name)
+        require(self.state(name) == state, "Interrupted pre-apply workflow changed S3 state")
+        self.assert_cm(name)
+        # Submit a new intent to recover; an old approval can never bind to the new workflow.
+        self.patch(name, inputs={"message": "verified-after-interruption"})
+        recovered = self.gate(name, after=pending["sequence"])
+        require(recovered["approval"]["workflowUID"] != pending["approval"]["workflowUID"],
+                "Recovery reused the deleted workflow")
+        self.submit(name, recovered)
+        self.done(name, after=recovered["sequence"] - 1)
+        self.assert_cm(name, "verified-after-interruption")
+        require(self.state(name) != state, "Recovered stack did not advance state")
+        self.no_lock(name)
+
+    def security_groups(self, name):
+        return json.loads(self.a("ec2", "describe-security-groups", "--filters", f"Name=vpc-id,Values={self.vpc}",
+                                 "Name=tag:IaCStackLab,Values=eks-e2e",
+                                 f"Name=tag:IaCStackTestRun,Values={self.run_id}",
+                                 f"Name=tag:IaCStackStack,Values={name}").stdout)["SecurityGroups"]
+
+    def aws_state(self):
+        name = "compose-aws-state"
+        self.new(name, "aws", aws=True)
+        run = self.gate(name)
+        require(not self.security_groups(name), "AWS resources created before approval")
+        self.submit(name, run)
+        stable = self.done(name)
+        groups = self.security_groups(name)
+        require(len(groups) == 1 and not groups[0]["IpPermissions"] and not groups[0]["IpPermissionsEgress"],
+                "Expected exactly one disposable security group with no traffic permitted")
+        self.state(name)
+        self.no_lock(name)
+        self.patch(name, lifecycle={"deletionPolicy": "Destroy"})
+        self.k("delete", "iacstack", name, "--wait=false")
+        destroy = self.gate(name, after=stable["sequence"])
+        self.submit(name, destroy)
+        wait(lambda: not self.get("iacstack", name, missing=True), "IaCStack destroy did not finish")
+        require(not self.security_groups(name), "IaCStack destroy left an AWS security group")
+        self.no_lock(name)
+
+    def adoption(self):
+        name = "compose-adoption"
+        self.new(name, "adoption")
+        pending = self.gate(name)
+        require(not self.cm(name), "Custom workflow changed target before approval")
+        self.fetch_review(pending)
+        self.submit(name, pending)
+        run = self.done(name)
+        self.assert_cm(name)
+        self.state(name)
+        command("python3", "tests/eks/adoption/assert_workflow.py", "approve", data=json.dumps(self.workflow(run)))
+
+    def diagnostics(self):
+        if not self.namespace_created:
+            return
+        # These files can contain private state references and may only go to
+        # the lab evidence store; report.sh never uploads them as public artifacts.
+        records = {}
+        for resource in ("iacstacks", "workflows", "pods", "events"):
+            p = self.k("get", resource, "-o", "json", check=False)
+            if p.returncode == 0:
+                records[resource] = json.loads(p.stdout)
+        (self.output / "diagnostics.json").write_text(json.dumps(records))
+        logs = self.k("logs", "-l", "app=iacstack-controller", "--tail=300", check=False)
+        (self.output / "controller.log").write_text(logs.stdout + logs.stderr)
+
+    def close(self):
+        if not self.namespace_created:
+            return
+        cleanup_errors = []
+        # Retain only this disposable namespace's fixtures. Let the controller
+        # remove their finalizers before removing its Deployment.
+        for name in self.names:
+            item = self.get("iacstack", name, missing=True)
+            if item and not item["metadata"].get("deletionTimestamp"):
+                self.patch(name, lifecycle={"deletionPolicy": "Retain"})
+                self.k("delete", "iacstack", name, "--wait=false")
+        if self.names:
+            try:
+                wait(lambda: not json.loads(self.k("get", "iacstacks", "-o", "json").stdout)["items"],
+                     "Fixture finalizers did not clear", 120)
+            except TimeoutError as exc:
+                cleanup_errors.append(str(exc))
+        # Stop surviving attempts before deleting infrastructure fixtures or their claim RBAC.
+        if self.release and self.get("deployment", "iacstack-controller", missing=True):
+            # Avoid redispatch while removing incomplete workflows.
+            self.k("scale", "deployment/iacstack-controller", "--replicas=0")
+            wait(lambda: not json.loads(self.k("get", "pods", "-l", "app=iacstack-controller",
+                                               "-o", "json").stdout)["items"], "Controller did not stop", 120)
+        self.k("delete", "workflow", "--all", "--cascade=foreground", "--timeout=150s", timeout=165)
+        for name in self.names:
+            for group in self.security_groups(name):
+                # AWS runner owns ordinary destroy. This fallback only removes an exact, tagged test SG.
+                require(any(t["Key"] == "IaCStackSession" and t["Value"] == self.session for t in group["Tags"]),
+                        "Refusing to clean a group without the expected session tag")
+                self.a("ec2", "delete-security-group", "--group-id", group["GroupId"])
+        if self.release:
+            command("helm", "uninstall", "iacstack-controller", "-n", self.ns, check=False)
+        try:
+            self.k("delete", "namespace", self.ns, "--wait=true", "--timeout=120s", timeout=135)
+        finally:
+            if self.association:
+                self.a("eks", "delete-pod-identity-association", "--cluster-name", self.cluster, "--association-id",
+                       self.association)
+        require(not cleanup_errors, "; ".join(cleanup_errors))
+
+
+def main():
+    suite = os.environ["EKS_TEST_SUITE"]
+    engine = os.environ["EKS_TEST_ENGINE"]
+    require(engine in ("terraform", "tofu") and suite in CASES, "Unsupported homologation request")
+    selected = CASES[suite]
+    result_path = Path(os.environ["EKS_PUBLIC_RESULTS"])
+    records = {case: "NOT_RUN" for case in selected}
+    records["cleanup"] = "NOT_RUN"
+    lab = None
+    try:
+        lab = Lab()
+        lab.setup()
+        for case in selected:
+            try:
+                if case in NAMES:
+                    lab.pipeline(case)
+                else:
+                    getattr(lab, case.replace("-", "_"))()
+            except Exception:
+                records[case] = "FAIL"
+                traceback.print_exc()
+                break # Fail closed; do not use a compromised test namespace for later tests.
+            else:
+                records[case] = "PASS"
+    except Exception:
+        traceback.print_exc()
+    finally:
+        if lab:
+            try:
+                lab.diagnostics()
+            except Exception:
+                traceback.print_exc()
+            try:
+                lab.close()
+            except Exception:
+                records["cleanup"] = "FAIL"
+                traceback.print_exc()
+            else:
+                if lab.namespace_created:
+                    records["cleanup"] = "PASS"
+        with result_path.open("a") as f:
+            for case, status in records.items():
+                print(f"{engine}-{case}\t{status}", file=f)
+    return 0 if all(x == "PASS" for x in records.values()) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

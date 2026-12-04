@@ -1,0 +1,460 @@
+# AWS Samples-inspired adoption fixture. See README.md for provenance and differences.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-compose-adoption
+  namespace: argo-workflows
+spec:
+  entrypoint: pipeline
+  serviceAccountName: iacstack-quickstart
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+    - name: intent
+    - name: runner-image
+      value: iacstack-runner-opentofu:compose-dev
+    - name: approval-mode
+      value: native
+    - name: approval-ttl
+      value: 24h
+    - name: require-chg
+      value: 'false'
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+  - metadata:
+      name: workspace
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+  volumes:
+  - name: lab-scripts
+    configMap:
+      name: iacstack-compose-scripts
+      items:
+      - key: apply.sh
+        path: apply.sh
+      - key: approval-request.sh
+        path: approval-request.sh
+      - key: authorize.sh
+        path: authorize.sh
+      - key: checkov.py
+        path: checkov.py
+      - key: auth.sh
+        path: helpers/auth.sh
+      - key: backend.sh
+        path: helpers/backend.sh
+      - key: execution-context.sh
+        path: helpers/execution-context.sh
+      - key: opa.sh
+        path: opa.sh
+      - key: plan.sh
+        path: plan.sh
+      - key: validate.sh
+        path: validate.sh
+  templates:
+  # Read here first: the order and conditions below are the pipeline.
+  - name: pipeline
+    steps:
+    - - name: validate
+        template: validate
+    - - name: plan
+        template: plan
+        arguments:
+          parameters:
+          - name: profiles
+            value: '[]'
+    - - name: no-changes
+        template: report-result
+        when: '{{steps.plan.outputs.parameters.plan-exit}} == 0'
+        arguments:
+          parameters:
+          - name: outcome
+            value: NoChanges
+          - name: reason
+            value: NoChanges
+    - - name: review
+        template: review
+        when: '{{steps.plan.outputs.parameters.plan-exit}} == 2'
+        arguments:
+          parameters:
+          - name: plan-id
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+  # Save the hand-off evidence before waiting for a human decision.
+  - name: review
+    inputs:
+      parameters:
+      - name: plan-id
+    steps:
+    - - name: seal-plan-bundle
+        template: check-plan-bundle
+        arguments:
+          parameters:
+          - name: mode
+            value: seal
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+    - - name: mark-waiting
+        template: approval-waiting
+    - - name: approval-request
+        template: approval-request
+        when: "{{=workflow.parameters['approval-mode'] == 'managed'}}"
+        arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+    - - name: approval
+        template: approval
+        arguments:
+          parameters:
+          - name: iacstack-approval-request
+            value: >-
+              {{=workflow.parameters['approval-mode'] == 'managed'
+              ? steps['approval-request'].outputs.parameters['approval-envelope'] : ''}}
+    - - name: approval-rejected
+        template: report-result
+        when: '{{steps.approval.outputs.parameters.approval}} != Approve'
+        arguments:
+          parameters:
+          - name: outcome
+            value: Blocked
+          - name: reason
+            value: ApprovalRejected
+    - - name: apply-approved
+        template: apply-approved
+        when: '{{steps.approval.outputs.parameters.approval}} == Approve'
+        arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+  # Argo Suspend gate. Rejection is the safe default, including timeout.
+  - name: approval
+    suspend:
+      duration: '{{workflow.parameters.approval-ttl}}'
+    inputs:
+      parameters:
+      - name: approval
+        enum:
+        - Reject
+        - Approve
+        default: Reject
+        description: Review the saved plan before approving.
+      - name: iacstack-approval-request
+        default: ''
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom:
+          supplied: {}
+          default: Reject
+  # Technical authorization, then Apply. The same Plan ID goes to both.
+  - name: apply-approved
+    inputs:
+      parameters:
+      - name: plan-id
+    steps:
+    - - name: verify-plan-bundle
+        template: check-plan-bundle
+        arguments:
+          parameters:
+          - name: mode
+            value: verify
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+    - - name: authorize
+        template: authorize
+        arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+    - - name: apply
+        template: apply
+        arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+  # The GitHub reference carries the saved plan and lockfile between jobs.
+  # Here one workflow carries them on its private PVC. No secret output is printed.
+  - name: check-plan-bundle
+    activeDeadlineSeconds: 60
+    inputs:
+      parameters:
+      - name: mode
+      - name: plan-id
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command: [bash, -c]
+      args:
+      - |
+        set -euo pipefail
+        umask 077
+        source /lab/scripts/helpers/execution-context.sh
+        lockfile="$work_module_dir/.terraform.lock.hcl"
+        manifest=/workspace/adoption-plan.sha256
+        [[ "$(git -C "$source_dir" rev-parse HEAD)" == "$reference" ]]
+        [[ "$(plan_token)" == "$PLAN_ID" ]]
+        test -s "$lockfile"
+        case "$BUNDLE_MODE" in
+          seal)
+            sha256sum "$plan" "$lockfile" > "$manifest.tmp"
+            mv "$manifest.tmp" "$manifest"
+            ;;
+          verify)
+            test -s "$manifest"
+            sha256sum --check --status "$manifest"
+            ;;
+          *) exit 2 ;;
+        esac
+        echo "Saved-plan bundle check completed ($BUNDLE_MODE)"
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: BUNDLE_MODE
+        value: '{{inputs.parameters.mode}}'
+      - name: PLAN_ID
+        value: '{{inputs.parameters.plan-id}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+  # Validate the exact source revision without opening the state backend.
+  - name: validate
+    activeDeadlineSeconds: 900
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - bash
+      args:
+      - /lab/scripts/validate.sh
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+        readOnly: false
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+  # Write one binary plan. Expose the exit code and identity as Argo outputs.
+  - name: plan
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters:
+      - name: profiles
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - bash
+      args:
+      - /lab/scripts/plan.sh
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: POLICY_ENABLED
+        value: '{{=inputs.parameters.profiles != ''[]'' ? ''true'' : ''false''}}'
+      - name: POLICY_PROFILES
+        value: '{{inputs.parameters.profiles}}'
+      - name: REPORT_ENABLED
+        value: 'false'
+      - name: PUBLISH_REVIEW
+        value: 'false'
+      - name: APPROVAL_MODE
+        value: '{{workflow.parameters.approval-mode}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+        readOnly: false
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+    outputs:
+      parameters:
+      - name: resolved-source
+        valueFrom:
+          path: /tmp/resolved-source
+        globalName: resolved-source
+      - name: plan-exit
+        valueFrom:
+          path: /tmp/plan-exit
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+  # Publish a terminal result without running Apply.
+  - name: report-result
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - iacstack
+      args:
+      - result
+      - --outcome
+      - '{{inputs.parameters.outcome}}'
+      - --reason
+      - '{{inputs.parameters.reason}}'
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+    outputs:
+      parameters:
+      - name: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+        globalName: execution-result
+    inputs:
+      parameters:
+      - name: outcome
+      - name: reason
+  # Request technical authorization; the workflow already resolved policy and approval.
+  - name: authorize
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command: [bash]
+      args: [/lab/scripts/authorize.sh]
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.plan-id}}'
+      volumeMounts:
+      - {name: lab-scripts, mountPath: /lab/scripts, readOnly: true}
+    outputs:
+      parameters:
+      - name: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+        globalName: authorization-request
+    inputs:
+      parameters:
+      - name: plan-id
+  # Verify the plan identity, claim if required, apply the exact saved plan and verify.
+  - name: apply
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters:
+      - name: plan-id
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - bash
+      args:
+      - /lab/scripts/apply.sh
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.plan-id}}'
+      - name: AUTHORIZATION_ENABLED
+        value: 'true'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+        readOnly: false
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+    outputs:
+      parameters:
+      - name: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+          default: ''
+        globalName: execution-result
+  - name: approval-waiting
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - iacstack
+      args:
+      - progress
+      - --phase
+      - Waiting
+      - --reason
+      - ManualApproval
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+    outputs:
+      parameters:
+      - name: execution-state
+        valueFrom:
+          path: /tmp/execution-state
+        globalName: execution-state
+  - name: approval-request
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters:
+      - name: plan-id
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - bash
+      args:
+      - /lab/scripts/approval-request.sh
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: PLAN_ID
+        value: '{{inputs.parameters.plan-id}}'
+      - name: APPROVAL_TTL
+        value: '{{workflow.parameters.approval-ttl}}'
+      - name: REQUIRE_CHG
+        value: '{{workflow.parameters.require-chg}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+    outputs:
+      parameters:
+      - name: approval-envelope
+        valueFrom:
+          path: /tmp/iacstack-approval-request
+        globalName: approval-request

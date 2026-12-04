@@ -1,0 +1,112 @@
+name: EKS homologation (private AWS lab)
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Create, reuse or delete the same EKS session
+        type: choice
+        options: [up, test, down]
+        required: true
+      session:
+        description: Unique lowercase session ID (for example alpha3-01)
+        type: string
+        required: true
+      suite:
+        description: Suite selection for test only
+        type: choice
+        options: [full, smoke, pipelines, regression, interruption, adoption]
+        default: full
+      engine:
+        description: IaC engine for test only
+        type: choice
+        options: [both, terraform, tofu]
+        default: both
+      confirm_destroy:
+        description: For down only, enter exact name iacstack-e2e-<session>
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iacstack-aws-e2e-single-account
+  cancel-in-progress: false
+
+jobs:
+  session:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'iacstack/iac-stack-controller' &&
+      github.ref == 'refs/heads/test/alpha3-eks-homologation'
+    environment: aws-e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+      EKS_LAB_BUCKET: ${{ vars.EKS_LAB_BUCKET }}
+      EKS_CLUSTER_ROLE_ARN: ${{ vars.EKS_CLUSTER_ROLE_ARN }}
+      EKS_NODE_ROLE_ARN: ${{ vars.EKS_NODE_ROLE_ARN }}
+      EKS_RUNNER_ROLE_ARN: ${{ vars.EKS_RUNNER_ROLE_ARN }}
+      EKS_ARTIFACT_ROLE_ARN: ${{ vars.EKS_ARTIFACT_ROLE_ARN }}
+      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+      EKS_KUBERNETES_VERSION: '1.35'
+      EKS_OPERATION: ${{ inputs.operation }}
+      EKS_SESSION_ID: ${{ inputs.session }}
+      EKS_TEST_SUITE: ${{ inputs.suite }}
+      EKS_TEST_ENGINE: ${{ inputs.engine }}
+      EKS_DESTROY_CONFIRM: ${{ inputs.confirm_destroy }}
+      EKS_TEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+      AWS_PAGER: ''
+    steps:
+      - name: Verify dispatch identity, branch, and inputs
+        env:
+          EXPECTED_ACTOR_ID: ${{ vars.AWS_E2E_ACTOR_ID }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          [[ "$GITHUB_REF" == refs/heads/test/alpha3-eks-homologation ]]
+          [[ "$EXPECTED_ACTOR_ID" =~ ^[0-9]+$ && "$GITHUB_ACTOR_ID" == "$EXPECTED_ACTOR_ID" ]]
+          [[ "$TRIGGERING_ACTOR" == "$GITHUB_ACTOR" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ && "$EKS_SESSION_ID" =~ ^[a-z][a-z0-9-]{3,23}$ ]]
+          [[ "$EKS_LAB_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
+          [[ "$EKS_OPERATION" =~ ^(up|test|down)$ ]]
+          for value in "$AWS_ACCOUNT_ID" "$AWS_ROLE_ARN" "$EKS_LAB_BUCKET" "$EKS_CLUSTER_ROLE_ARN" "$EKS_NODE_ROLE_ARN" "$EKS_RUNNER_ROLE_ARN" "$EKS_ARTIFACT_ROLE_ARN"; do
+            [[ -n "$value" ]]
+            echo "::add-mask::$value"
+          done
+          mkdir -m 700 -p "$RUNNER_TEMP/eks-private"
+          printf 'EKS_TEST_OUTPUT_DIR=%s/eks-private\nEKS_PUBLIC_RESULTS=%s/eks-results.tsv\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Assume the lab role with short-lived OIDC credentials
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+          role-session-name: eks-e2e-${{ github.run_id }}
+          role-duration-seconds: 7200
+          mask-aws-account-id: true
+      - name: Prepare test dependencies
+        if: inputs.operation == 'test'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/eks-venv"
+          "$RUNNER_TEMP/eks-venv/bin/pip" -q install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/eks-venv/bin" >> "$GITHUB_PATH"
+      - id: session_run
+        name: Execute requested session operation
+        run: |
+          umask 077
+          # Never print cloud details, Terraform plans, or raw diagnostics to a public runner log.
+          bash tests/eks/session.sh >"$EKS_TEST_OUTPUT_DIR/session.log" 2>&1
+      - name: Store private diagnostics and publish a sanitized status
+        if: always() && steps.session_run.outcome != 'skipped' && steps.session_run.outcome != ''
+        env:
+          OUTCOME: ${{ steps.session_run.outcome }}
+        run: bash tests/eks/report.sh

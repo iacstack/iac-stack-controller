@@ -120,6 +120,13 @@ IACSTACK_S3_PREFIX=labs/composable
 
 All five labs isolate state at `<prefix>/<stack>/terraform.tfstate` and use server-side encryption and a `.tflock` file. Keep bucket versioning and public-access blocking on. Restrict the runner to its prefix and, if applicable, the KMS key; only the lock needs delete permission. Do not change the backend of a stack with existing state. For role chaining, set `ASSUME_ROLE_FIRST` and optionally `ASSUME_ROLE_SECOND`, with the AWS CLI in the runner. Do not put credentials in this file.
 
+This setting only switches **state**, not the workspace. The five local
+templates use a PVC so they still work in Kind. In the [AWS EKS reference]({{< relref "/docs/eks-labs" >}}),
+the inter-step workspace, saved plan and review evidence go to private S3
+instead, with no shared PVC. Edit the Argo input and output artifacts directly
+to adopt the same pattern. Other backends or artifact stores may be used with
+a workflow that configures them; they are not imposed by the controller.
+
 S3 state is separate from Argo artifact storage. For optional HTML, configure a private Argo artifact repository, set `REPORT_ENABLED` to `"true"` in the `plan` template, and add this output:
 
 ```yaml

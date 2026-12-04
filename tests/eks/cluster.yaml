@@ -3,7 +3,6 @@ Description: Disposable EKS for IaC Stack homologation; persistent IAM and S3 ar
 Parameters:
   Session: {Type: String, AllowedPattern: '[a-z][a-z0-9-]{3,23}'}
   ExpiresAt: {Type: String, AllowedPattern: '[0-9]{10}'}
-  ApiCidr: {Type: String, AllowedPattern: '[0-9.]+/32'}
   AvailabilityZoneA: {Type: AWS::EC2::AvailabilityZone::Name}
   AvailabilityZoneB: {Type: AWS::EC2::AvailabilityZone::Name}
   ClusterRole: {Type: String}
@@ -84,7 +83,6 @@ Resources:
         SubnetIds: [!Ref SubnetA, !Ref SubnetB]
         EndpointPrivateAccess: true
         EndpointPublicAccess: false
-        PublicAccessCidrs: [!Ref ApiCidr]
       KubernetesNetworkConfig: {IpFamily: ipv4}
       Tags:
         - {Key: IaCStackLab, Value: eks-e2e}

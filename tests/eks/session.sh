@@ -71,14 +71,13 @@ case "$EKS_OPERATION" in
   up)
     : "${EKS_CLUSTER_ROLE_ARN:?}" "${EKS_NODE_ROLE_ARN:?}" "${AWS_ROLE_ARN:?}" "${EKS_KUBERNETES_VERSION:?}"
     # Initial creation is private-only immediately, so no runner IP is needed.
-    # A TEST-NET placeholder is never exposed; public access is disabled.
     expires=$(( $(date +%s) + 8 * 3600 ))
     mapfile -t azs < <(aws ec2 describe-availability-zones --filters Name=state,Values=available Name=zone-type,Values=availability-zone --query 'AvailabilityZones[].ZoneName' --output text | tr '\t' '\n' | sort)
     (( ${#azs[@]} >= 2 ))
     stack_id=$(aws cloudformation create-stack --stack-name "$CLUSTER" --template-body file://tests/eks/cluster.yaml \
       --on-failure ROLLBACK --timeout-in-minutes 55 \
       --parameters "ParameterKey=Session,ParameterValue=$EKS_SESSION_ID" "ParameterKey=ExpiresAt,ParameterValue=$expires" \
-      "ParameterKey=ApiCidr,ParameterValue=192.0.2.1/32" "ParameterKey=KubernetesVersion,ParameterValue=$EKS_KUBERNETES_VERSION" \
+      "ParameterKey=KubernetesVersion,ParameterValue=$EKS_KUBERNETES_VERSION" \
       "ParameterKey=AvailabilityZoneA,ParameterValue=${azs[0]}" "ParameterKey=AvailabilityZoneB,ParameterValue=${azs[1]}" \
       "ParameterKey=ClusterRole,ParameterValue=$EKS_CLUSTER_ROLE_ARN" "ParameterKey=NodeRole,ParameterValue=$EKS_NODE_ROLE_ARN" \
       "ParameterKey=OperatorRole,ParameterValue=$AWS_ROLE_ARN" \

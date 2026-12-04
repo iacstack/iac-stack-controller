@@ -59,6 +59,15 @@ class SessionGuards(unittest.TestCase):
         self.assertNotEqual(self.run_script("session.sh", EKS_SESSION_ID="../other").returncode, 0)
         self.assertFalse(self.calls.exists())
 
+    def test_cluster_creation_is_private_without_a_placeholder_cidr(self):
+        template = (HERE / "cluster.yaml").read_text()
+        session = (HERE / "session.sh").read_text()
+        self.assertIn("EndpointPrivateAccess: true", template)
+        self.assertIn("EndpointPublicAccess: false", template)
+        self.assertNotIn("PublicAccessCidrs", template)
+        self.assertNotIn("ParameterKey=ApiCidr", session)
+        self.assertIn("endpointPublicAccess=true,endpointPrivateAccess=true,publicAccessCidrs=$ip", session)
+
     def test_destroy_requires_exact_session_confirmation(self):
         result = self.run_script("session.sh", EKS_DESTROY_CONFIRM="iacstack-e2e-wrong")
         self.assertNotEqual(result.returncode, 0)

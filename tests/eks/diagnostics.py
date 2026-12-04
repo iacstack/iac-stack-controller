@@ -19,7 +19,8 @@ ROLES = (
     "AWSServiceRoleForAmazonEKSNodegroup", "AWSServiceRoleForAutoScaling",
 )
 ROLE = re.compile(
-    r"(?:on resource:\s+|(?:for|on)\s+)(?:role\s+|arn:aws:iam::[0-9]{12}:role/(?:[A-Za-z0-9+=,.@_-]+/)*)("
+    r"(?:on resource\s*:\s*|(?:for|on)\s+)(?:role\s+)?"
+    r"""["'\x60]?(?:arn:aws:iam::[0-9]{12}:role/|/)?(?:[A-Za-z0-9+=,.@_-]+/)*("""
     + "|".join(map(re.escape, ROLES)) + r")(?![A-Za-z0-9+=,.@_/-])"
 )
 ACTIONS = ("iam:GetRole", "iam:PassRole", "iam:CreateServiceLinkedRole")

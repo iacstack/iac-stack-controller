@@ -28,6 +28,16 @@ class DiagnosticsTest(unittest.TestCase):
             "NodeGroup validation failed: iam:GetRole does not have permission for "
             "role iacstack-e2e-eks-cluster because of policy."))[0])
 
+    def test_service_role_formatted_as_path(self):
+        for resource in (
+            "role /aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup",
+            "role arn:aws:iam::123456789012:role/aws-service-role/eks-nodegroup.amazonaws.com/AWSServiceRoleForAmazonEKSNodegroup",
+        ):
+            with self.subTest(resource=resource):
+                row = summarize(self.event("iam:GetRole denied on resource: " + resource))[0]
+                self.assertIn("for `AWSServiceRoleForAmazonEKSNodegroup`", row)
+                self.assertNotIn("123456789012", row)
+
     def test_cancelled_and_known_service_status(self):
         self.assertEqual(summarize(self.event("Resource creation cancelled")), [])
         self.assertIn("instances did not join", summarize(self.event("ErrorCode: NodeCreationFailure"))[0])

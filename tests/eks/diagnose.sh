@@ -8,6 +8,7 @@ umask 077
 case "${EKS_EVIDENCE_KIND:-cloudformation}" in
   cloudformation) suffix=cfn-events.json; mode=cloudformation ;;
   tofu-suite) suffix=tofu/suite.log; mode=suite ;;
+  tofu-status) suffix=tofu/diagnostics.json; mode=status ;;
   *) exit 2 ;;
 esac
 file="$EKS_TEST_OUTPUT_DIR/private-evidence"

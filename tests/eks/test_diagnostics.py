@@ -1,5 +1,5 @@
 import unittest
-from diagnostics import summarize, summarize_suite
+from diagnostics import summarize, summarize_suite, summarize_workload
 
 
 class DiagnosticsTest(unittest.TestCase):
@@ -56,6 +56,17 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIn("- The test found an S3 state lock after the workflow completed.", result)
         self.assertIn("- AWS error code: `AccessDenied`", result)
         self.assertNotIn("secret", "\n".join(result))
+
+    def test_workload_failure_reveals_no_private_metadata(self):
+        result = summarize_workload({"workflows": {"items": [{"status": {
+            "phase": "Failed", "nodes": {"private-pod": {
+                "type": "Pod", "phase": "Failed", "templateName": "plan",
+                "message": "AccessDenied: secret-token",
+            }},
+        }}]}})
+        self.assertIn("- A workflow container failed in step `plan`.", result)
+        self.assertIn("- AWS reported AccessDenied.", result)
+        self.assertNotIn("secret-token", "\n".join(result))
 
     def test_cancelled_and_known_service_status(self):
         self.assertEqual(summarize(self.event("Resource creation cancelled")), [])

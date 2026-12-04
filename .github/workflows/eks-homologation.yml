@@ -27,7 +27,7 @@ on:
       evidence_kind:
         description: For diagnose only, select the private evidence type
         type: choice
-        options: [cloudformation, tofu-suite]
+        options: [cloudformation, tofu-suite, tofu-status]
         default: cloudformation
       confirm_destroy:
         description: For down only, enter exact name iacstack-e2e-<session>
@@ -119,7 +119,7 @@ jobs:
           mask-aws-account-id: true
           inline-session-policy: >-
             {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject",
-            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/${{ inputs.evidence_kind == 'tofu-suite' && 'tofu/suite.log' || 'cfn-events.json' }}"}]}
+            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/${{ inputs.evidence_kind == 'tofu-suite' && 'tofu/suite.log' || inputs.evidence_kind == 'tofu-status' && 'tofu/diagnostics.json' || 'cfn-events.json' }}"}]}
       - name: Diagnose a previous run from private evidence
         if: inputs.operation == 'diagnose'
         run: bash tests/eks/diagnose.sh

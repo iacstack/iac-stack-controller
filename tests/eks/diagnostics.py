@@ -78,8 +78,46 @@ def summarize_suite(log):
     return ["- " + label for label in findings] or ["- No allowlisted suite failure was identified."]
 
 
+SAFE_STEPS = ("plan", "approval", "apply", "checkout", "prepare", "initialize", "report",
+              "export-plan", "workspace", "validate", "destroy", "run", "main")
+SAFE_REASONS = (
+    ("ErrImagePull", "Kubernetes reported an image pull failure."),
+    ("ImagePullBackOff", "Kubernetes reported an image pull backoff."),
+    ("FailedScheduling", "Kubernetes reported a pod scheduling failure."),
+    ("OOMKilled", "Kubernetes reported a container killed due to memory pressure."),
+    ("AccessDenied", "AWS reported AccessDenied."),
+    ("UnauthorizedOperation", "AWS reported UnauthorizedOperation."),
+    ("NoCredentialProviders", "The workload could not find AWS credentials."),
+    ("exec format error", "A container failed with an executable format error."),
+)
+
+
+def summarize_workload(document):
+    lines = set()
+    for workflow in document.get("workflows", {}).get("items", []):
+        status = workflow.get("status", {})
+        if status.get("phase") not in ("Failed", "Error"):
+            continue
+        for node in status.get("nodes", {}).values():
+            if node.get("phase") not in ("Failed", "Error") or node.get("type") not in ("Pod", "Container"):
+                continue
+            step = node.get("templateName")
+            if step not in SAFE_STEPS:
+                step = "other"
+            lines.add(f"- A workflow container failed in step `{step}`.")
+    # Match fixed conditions in metadata, but never emit the underlying text.
+    raw = json.dumps(document)
+    lines.update("- " + label for token, label in SAFE_REASONS if token in raw)
+    return sorted(lines) or ["- No allowlisted workload failure was identified."]
+
+
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as src:
         mode = sys.argv[2] if len(sys.argv) > 2 else "cloudformation"
-        messages = summarize_suite(src.read()) if mode == "suite" else summarize(json.load(src))
+        if mode == "suite":
+            messages = summarize_suite(src.read())
+        elif mode == "status":
+            messages = summarize_workload(json.load(src))
+        else:
+            messages = summarize(json.load(src))
     print("\n".join(messages or ["- No classified CloudFormation failures were recorded."]))

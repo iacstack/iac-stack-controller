@@ -35,7 +35,7 @@ class BootstrapTests(unittest.TestCase):
             "refs/heads/test/alpha3-eks-homologation", "refs/heads/test/second",
         ])
 
-    def test_runtime_iam_only_reads_the_node_role_and_passes_precreated_roles(self):
+    def test_runtime_iam_only_reads_the_cluster_and_node_roles_and_passes_precreated_roles(self):
         gh = self.cfg["inline"]["github"]
         self.assertLessEqual(len(json.dumps(gh, separators=(",", ":"))), 10240)
         get_role_statements = []
@@ -46,11 +46,46 @@ class BootstrapTests(unittest.TestCase):
                 if a.lower().startswith("iam:"):
                     self.assertNotIn("*", json.dumps(statement["Resource"]))
                     if a == "iam:GetRole":
-                        get_role_statements.append(statement["Resource"])
+                        resources = statement["Resource"]
+                        get_role_statements.extend(resources if isinstance(resources, list) else [resources])
                     else:
                         self.assertEqual(a, "iam:PassRole")
                         self.assertIn("iam:PassedToService", statement["Condition"]["StringEquals"])
-        self.assertEqual(get_role_statements, ["arn:aws:iam::123456789012:role/iacstack-e2e-eks-node"])
+        self.assertCountEqual(get_role_statements, [
+            "arn:aws:iam::123456789012:role/iacstack-e2e-eks-cluster",
+            "arn:aws:iam::123456789012:role/iacstack-e2e-eks-node",
+        ])
+
+    def test_diagnostics_policy_has_only_scoped_reads(self):
+        rows = bootstrap.diagnostics_policy(self.args.account, self.args.region, self.args.bucket)["Statement"]
+        by_sid = {row["Sid"]: row for row in rows}
+        actions = {action for row in rows for action in (
+            row["Action"] if isinstance(row["Action"], list) else [row["Action"]]
+        )}
+        self.assertEqual(actions, {
+            "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents",
+            "cloudformation:DescribeStackResources", "cloudformation:ListStackResources",
+            "iam:GetRole", "iam:ListRolePolicies", "iam:GetRolePolicy",
+            "iam:ListAttachedRolePolicies", "s3:ListBucket", "s3:GetObject",
+        })
+        self.assertEqual(by_sid["ReadNamedLabStacks"]["Resource"],
+                         "arn:aws:cloudformation:us-east-1:123456789012:stack/iacstack-e2e-*/*")
+        self.assertCountEqual(by_sid["ReadLabRoles"]["Resource"], [
+            f"arn:aws:iam::123456789012:role/{r}" for r in bootstrap.ROLE_NAMES.values()
+        ])
+        self.assertEqual(by_sid["ListPrivateEvidenceOnly"]["Condition"]["StringLike"]["s3:prefix"],
+                         "iacstack-eks-e2e/*/evidence/*")
+        self.assertEqual(by_sid["ListPrivateEvidenceOnly"]["Resource"], "arn:aws:s3:::private-disposable-lab")
+        self.assertEqual(by_sid["ReadPrivateEvidenceOnly"]["Resource"],
+                         "arn:aws:s3:::private-disposable-lab/iacstack-eks-e2e/*/evidence/*")
+        blocked = [f"iacstack-eks-e2e/*/{name}/*" for name in ("state", "workspace", "artifacts")]
+        self.assertEqual(by_sid["ListPrivateEvidenceOnly"]["Condition"]["StringNotLike"]["s3:prefix"], blocked)
+        self.assertEqual(by_sid["DenyNonDiagnosticData"]["Effect"], "Deny")
+        self.assertEqual(by_sid["DenyNonDiagnosticData"]["Resource"],
+                         [f"arn:aws:s3:::private-disposable-lab/{path}" for path in blocked])
+        for sid in ("ReadPrivateEvidenceOnly", "ListPrivateEvidenceOnly"):
+            self.assertEqual(by_sid[sid]["Condition"]["StringEquals"]["s3:ResourceAccount"], self.args.account)
+        self.assertNotIn("ReadLabRoles", json.dumps(self.cfg["inline"]))
 
     def test_artifact_identity_does_not_read_state_or_workspace_or_write_objects(self):
         artifact = self.cfg["inline"]["artifact"]["Statement"]

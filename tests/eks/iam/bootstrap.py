@@ -144,8 +144,8 @@ def make_configuration(args):
         statement("ManageOwnLabAccessEntry", ["eks:CreateAccessEntry", "eks:AssociateAccessPolicy",
                    "eks:DisassociateAccessPolicy", "eks:DeleteAccessEntry"], scoped_eks,
                   {"StringEquals": {"eks:principalArn": roles["github"]}}),
-        # EKS checks the managed node group role before provisioning nodes.
-        statement("ReadEKSNodeRole", "iam:GetRole", roles["eks-node"]),
+        # EKS inspects both service roles while provisioning the managed node group.
+        statement("ReadEKSInfraRoles", "iam:GetRole", [roles["eks-cluster"], roles["eks-node"]]),
         statement("PassEKSInfraRoles", "iam:PassRole", [roles["eks-cluster"], roles["eks-node"]], {
             "StringEquals": {"iam:PassedToService": ["eks.amazonaws.com", "ec2.amazonaws.com"]},
         }),
@@ -224,6 +224,33 @@ def make_configuration(args):
         "trust": trusts, "inline": {"github": gh, "runner": runner, "artifact": artifact},
         "managedPolicies": attachments, "variables": variables,
     }
+
+def diagnostics_policy(account, region, bucket):
+    """Render a standalone, read-only policy for a dedicated support identity."""
+    bucket_arn = f"arn:aws:s3:::{bucket}"
+    excluded = [f"{PREFIX}*/{name}/*" for name in ("state", "workspace", "artifacts")]
+    return policy(
+        statement("ReadNamedLabStacks", [
+            "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents",
+            "cloudformation:DescribeStackResources", "cloudformation:ListStackResources",
+        ], f"arn:aws:cloudformation:{region}:{account}:stack/iacstack-e2e-*/*"),
+        statement("ReadLabRoles", [
+            "iam:GetRole", "iam:ListRolePolicies", "iam:GetRolePolicy",
+            "iam:ListAttachedRolePolicies",
+        ], [f"arn:aws:iam::{account}:role/{name}" for name in ROLE_NAMES.values()]),
+        statement("ListPrivateEvidenceOnly", "s3:ListBucket", bucket_arn, {
+            "StringEquals": {"s3:ResourceAccount": account},
+            "StringLike": {"s3:prefix": f"{PREFIX}*/evidence/*"},
+            "StringNotLike": {"s3:prefix": excluded},
+        }),
+        statement("ReadPrivateEvidenceOnly", "s3:GetObject",
+                  f"{bucket_arn}/{PREFIX}*/evidence/*",
+                  {"StringEquals": {"s3:ResourceAccount": account}}),
+        # IAM '*' matches '/', so explicitly exclude nested matches outside evidence.
+        {"Sid": "DenyNonDiagnosticData", "Effect": "Deny", "Action": "s3:GetObject",
+         "Resource": [f"{bucket_arn}/{path}" for path in excluded]},
+    )
+
 
 class AwsError(Exception):
     pass
@@ -370,7 +397,9 @@ def main():
     parser.add_argument("--account", required=True, help="Explicit 12-digit AWS lab account ID")
     parser.add_argument("--region", required=True)
     parser.add_argument("--bucket", required=True, help="Dedicated private S3 bucket for this lab")
-    parser.add_argument("--actor-id", required=True, help="Numeric GitHub account ID of David")
+    parser.add_argument("--actor-id", help="Numeric GitHub account ID of David (required for bootstrap)")
+    parser.add_argument("--diagnostics-policy", action="store_true",
+                        help="Print a standalone read-only policy; never call AWS")
     parser.add_argument("--branch", action="append", help="Exact allowed branch; repeat to extend")
     parser.add_argument("--runner-sa", default="iacstack-e2e-runner")
     parser.add_argument("--runner-namespace-glob", default="iacstack-e2e-*")
@@ -380,12 +409,19 @@ def main():
     parser.add_argument("--apply", action="store_true", help="Without this flag, output JSON without calling AWS")
     args = parser.parse_args()
     args.branch = args.branch or ["test/alpha3-eks-homologation"]
-    if not re.fullmatch(r"[0-9]{12}", args.account) or not re.fullmatch(r"[1-9][0-9]*", args.actor_id):
-        parser.error("invalid AWS account or GitHub actor ID")
+    if not re.fullmatch(r"[0-9]{12}", args.account):
+        parser.error("invalid AWS account ID")
     if not re.fullmatch(r"[a-z]{2}-[a-z]+-[0-9]+", args.region) or args.region.startswith("cn-"):
         parser.error("expected a commercial AWS region")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,61}[a-z0-9]", args.bucket):
         parser.error("expected a 3–63 character bucket name without dots")
+    if args.diagnostics_policy:
+        if args.apply:
+            parser.error("--diagnostics-policy only renders JSON and cannot be used with --apply")
+        print(json.dumps(diagnostics_policy(args.account, args.region, args.bucket), indent=2))
+        return 0
+    if not re.fullmatch(r"[1-9][0-9]*", args.actor_id or ""):
+        parser.error("bootstrap requires a numeric --actor-id")
     if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]*", b)
            or b.startswith("refs/") or ".." in b or "//" in b or b.endswith(("/", ".")) for b in args.branch):
         parser.error("branches must be exact names without a refs/ prefix or wildcards")

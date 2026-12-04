@@ -28,6 +28,23 @@ ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
 AWS_MODULE = "tests/eks/suite/aws"
 KIND_MODULE = "website/static/examples/quickstart/module"
+RUNNER_PREFLIGHT = """\
+failed=0
+probe() {
+  name="$1"; shift
+  if aws --cli-connect-timeout 5 --cli-read-timeout 10 "$@" >/dev/null; then
+    printf 'runner-read %s PASS\\n' "$name"
+  else
+    printf 'runner-read %s FAIL\\n' "$name"
+    failed=1
+  fi
+}
+probe ec2:DescribeVpcs ec2 describe-vpcs --vpc-ids "$LAB_VPC"
+probe ec2:DescribeSecurityGroups ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC" --max-results 5
+probe ec2:DescribeNetworkInterfaces ec2 describe-network-interfaces --filters "Name=vpc-id,Values=$LAB_VPC" --max-results 5
+probe s3:GetBucketLocation s3api get-bucket-location --bucket "$LAB_BUCKET" --expected-bucket-owner "$LAB_ACCOUNT"
+exit "$failed"
+"""
 
 
 def require(condition, message):
@@ -264,12 +281,27 @@ class Lab:
                 "name": "aws", "image": self.images[self.engine],
                 "command": ["aws", "sts", "get-caller-identity", "--output", "json"],
                 "env": [{"name": "AWS_EC2_METADATA_DISABLED", "value": "true"}],
+            }, {
+                "name": "permissions", "image": self.images[self.engine],
+                "command": ["bash", "-c", RUNNER_PREFLIGHT],
+                "env": [{"name": k, "value": v} for k, v in {
+                    "AWS_EC2_METADATA_DISABLED": "true", "AWS_REGION": self.region,
+                    "AWS_DEFAULT_REGION": self.region, "AWS_MAX_ATTEMPTS": "1",
+                    "LAB_VPC": self.vpc, "LAB_BUCKET": self.bucket, "LAB_ACCOUNT": self.account,
+                }.items()],
             }],
         })
         self.apply(pod)
-        wait(lambda: self.get("pod", "assert-pod-identity")["status"].get("phase") in ("Failed", "Succeeded"),
-             "Pod Identity preflight did not finish", 180)
-        actual = json.loads(self.k("logs", "assert-pod-identity").stdout)
+
+        def finished():
+            phase = self.get("pod", "assert-pod-identity")["status"].get("phase")
+            return phase if phase in ("Failed", "Succeeded") else None
+
+        phase = wait(finished, "Pod Identity preflight did not finish", 180)
+        probes = self.k("logs", "assert-pod-identity", "-c", "permissions", check=False)
+        print(probes.stdout + probes.stderr)
+        require(phase == "Succeeded" and probes.returncode == 0, "Pod Identity AWS read preflight failed")
+        actual = json.loads(self.k("logs", "assert-pod-identity", "-c", "aws").stdout)
         role_name = self.role.rsplit("/", 1)[-1]
         require(actual["Account"] == self.account and
                 actual["Arn"].startswith(f"arn:aws:sts::{self.account}:assumed-role/{role_name}/"),

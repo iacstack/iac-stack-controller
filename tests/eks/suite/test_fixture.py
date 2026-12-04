@@ -57,6 +57,21 @@ class TestFixture(unittest.TestCase):
             with patch.dict(os.environ, SETTINGS | bad), self.assertRaises(AssertionError):
                 Lab()
 
+    def test_pod_identity_read_failure_stops_before_using_aws_test_fixtures(self):
+        lab = self.prepare_lab()
+        lab.apply = Mock()
+        lab.get = Mock(return_value={"status": {"phase": "Failed"}})
+        lab.k = Mock(return_value=subprocess.CompletedProcess([], 0, "runner-read ec2:DescribeNetworkInterfaces FAIL", ""))
+        with patch("builtins.print"), self.assertRaisesRegex(AssertionError, "AWS read preflight failed"):
+            lab.identity()
+        manifest = lab.apply.call_args.args[0]
+        self.assertEqual(manifest["spec"]["serviceAccountName"], lab.sa)
+        probe = manifest["spec"]["containers"][1]
+        self.assertEqual(probe["name"], "permissions")
+        self.assertIn("ec2 describe-network-interfaces", probe["command"][-1])
+        self.assertNotIn("delete-network-interface", probe["command"][-1])
+        lab.k.assert_called_once_with("logs", "assert-pod-identity", "-c", "permissions", check=False)
+
     def test_collects_failed_workflow_pod_logs_only(self):
         def pod(name, phase, workflow=None):
             labels = {"workflows.argoproj.io/workflow": workflow} if workflow else {}

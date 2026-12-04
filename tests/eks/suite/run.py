@@ -26,6 +26,7 @@ CASES = {
     "interruption": ("interruption",),
     "adoption": ("adoption",),
     "terminal": ("terminal",),
+    "supersession": ("supersession",),
 }
 ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
@@ -791,6 +792,50 @@ class Lab:
         self.assert_cm(name, desired)
         require(self.cm(name)["metadata"]["uid"] == uid and self.state(name) != version,
                 "Repair did not update the same Kubernetes resource and remote state")
+        self.no_lock(name)
+
+    def supersession(self):
+        name = "compose-supersession"
+        first, stale, desired = "initial-value", "superseded-value", "current-value"
+        self.new(name, "manual", message=first)
+        initial = self.gate(name)
+        self.submit(name, initial)
+        stable = self.done(name, after=initial["sequence"] - 1)
+        baseline = self.state(name)
+        self.assert_cm(name, first)
+        uid = self.cm(name)["metadata"]["uid"]
+
+        self.patch(name, inputs={"message": stale})
+        old_run = self.gate(name, after=stable["sequence"])
+        self.patch(name, inputs={"message": desired})
+        current = self.gate(name, after=old_run["sequence"])
+        old_gate, current_gate = old_run["approval"], current["approval"]
+        for key in ("workflowUID", "recordName", "planID"):
+            require(old_gate[key] != current_gate[key], f"Supersession reused {key}")
+        old_workflow = self.workflow(old_run)
+        require(old_workflow["status"]["phase"] in ("Error", "Failed"), "Superseded workflow is not terminal")
+        require(not any(n.get("displayName") == "apply" and n.get("phase") not in ("Skipped", "Omitted")
+                        for n in old_workflow["status"].get("nodes", {}).values()), "Superseded workflow ran Apply")
+
+        # A late but otherwise valid decision for A must never resume B.
+        self.submit(name, old_run)
+        # Even when a client assigns the old saved Plan ID to B's record, the
+        # controller must reject it while B waits, rather than apply either plan.
+        self.submit(name, current, plan=old_gate["planID"])
+        wait(lambda: self.active(name).get("approvalState") == "InvalidDecision",
+             "Expected controller to reject the superseded plan ID", 45)
+        self.assert_cm(name, first)
+        require(self.state(name) == baseline, "Late approval mutated persisted state")
+        self.no_lock(name)
+
+        self.k("delete", "iacstackapproval", current_gate["recordName"])
+        self.submit(name, current)
+        applied = self.done(name, after=old_run["sequence"])
+        require(applied["reason"] == "Verified" and applied["workflowUID"] == current_gate["workflowUID"],
+                "The current approval did not verify the exact replacement execution")
+        self.assert_cm(name, desired)
+        require(self.cm(name)["metadata"]["uid"] == uid and self.state(name) != baseline,
+                "Current approval did not update the retained target and its state")
         self.no_lock(name)
 
     def diagnostics(self):

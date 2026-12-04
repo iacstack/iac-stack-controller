@@ -50,7 +50,7 @@ class TestFixture(unittest.TestCase):
 
     def test_full_contains_all_workflows_and_disruption(self):
         self.assertEqual(set(CASES["full"]), set(NAMES) |
-                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal"})
+                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal", "supersession"})
 
     def test_terminal_review_uses_public_plugin_and_exact_current_plan(self):
         lab = self.prepare_lab()

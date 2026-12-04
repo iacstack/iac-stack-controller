@@ -82,12 +82,12 @@ Não compartilhe chave, token ou sessão administrativa. O comando acima não
 cria a identidade, não atribui o permission set e não muda as roles do lab.
 
 A política permite consultar stacks do lab pelo nome, inspecionar as cinco
-roles conhecidas e ler o prefixo privado de evidências. Não concede escrita
-nem acesso ao state, workspace ou artefatos de revisão. Consulte S3 por chave
-ou com um prefixo como `iacstack-eks-e2e/<sessão>/evidence/`, não pela listagem
-da raiz do bucket. Os diagnósticos brutos continuam privados.
+roles conhecidas e ler evidências e state privados. Não concede escrita nem
+acesso ao workspace ou aos artefatos de revisão. Consulte S3 por chave ou com
+um prefixo como `iacstack-eks-e2e/<sessão>/evidence/`, não pela listagem da
+raiz do bucket. Nunca copie state ou diagnósticos brutos para o GitHub público.
 
 Após o login, confirme a identidade via `aws sts get-caller-identity`, leia os
-eventos de uma stack conhecida e um log da sessão, e confirme que listar o
-prefixo de state é negado. Não teste permissões de escrita fazendo uma escrita
+eventos de uma stack conhecida, um log e o prefixo de state da sessão, e
+confirme que listar o prefixo de workspace é negado. Não teste permissões de escrita fazendo uma escrita
 real.

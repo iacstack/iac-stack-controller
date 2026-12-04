@@ -228,7 +228,8 @@ def make_configuration(args):
 def diagnostics_policy(account, region, bucket):
     """Render a standalone, read-only policy for a dedicated support identity."""
     bucket_arn = f"arn:aws:s3:::{bucket}"
-    excluded = [f"{PREFIX}*/{name}/*" for name in ("state", "workspace", "artifacts")]
+    readable = [f"{PREFIX}*/{name}/*" for name in ("evidence", "state")]
+    excluded = [f"{PREFIX}*/{name}/*" for name in ("workspace", "artifacts")]
     return policy(
         statement("ReadNamedLabStacks", [
             "cloudformation:DescribeStacks", "cloudformation:DescribeStackEvents",
@@ -238,15 +239,15 @@ def diagnostics_policy(account, region, bucket):
             "iam:GetRole", "iam:ListRolePolicies", "iam:GetRolePolicy",
             "iam:ListAttachedRolePolicies",
         ], [f"arn:aws:iam::{account}:role/{name}" for name in ROLE_NAMES.values()]),
-        statement("ListPrivateEvidenceOnly", "s3:ListBucket", bucket_arn, {
+        statement("ListEvidenceAndState", "s3:ListBucket", bucket_arn, {
             "StringEquals": {"s3:ResourceAccount": account},
-            "StringLike": {"s3:prefix": f"{PREFIX}*/evidence/*"},
+            "StringLike": {"s3:prefix": readable},
             "StringNotLike": {"s3:prefix": excluded},
         }),
-        statement("ReadPrivateEvidenceOnly", "s3:GetObject",
-                  f"{bucket_arn}/{PREFIX}*/evidence/*",
+        statement("ReadEvidenceAndState", "s3:GetObject",
+                  [f"{bucket_arn}/{path}" for path in readable],
                   {"StringEquals": {"s3:ResourceAccount": account}}),
-        # IAM '*' matches '/', so explicitly exclude nested matches outside evidence.
+        # IAM '*' matches '/', so explicitly exclude nested matches under other lab paths.
         {"Sid": "DenyNonDiagnosticData", "Effect": "Deny", "Action": "s3:GetObject",
          "Resource": [f"{bucket_arn}/{path}" for path in excluded]},
     )

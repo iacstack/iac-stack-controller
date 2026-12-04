@@ -73,17 +73,18 @@ class BootstrapTests(unittest.TestCase):
         self.assertCountEqual(by_sid["ReadLabRoles"]["Resource"], [
             f"arn:aws:iam::123456789012:role/{r}" for r in bootstrap.ROLE_NAMES.values()
         ])
-        self.assertEqual(by_sid["ListPrivateEvidenceOnly"]["Condition"]["StringLike"]["s3:prefix"],
-                         "iacstack-eks-e2e/*/evidence/*")
-        self.assertEqual(by_sid["ListPrivateEvidenceOnly"]["Resource"], "arn:aws:s3:::private-disposable-lab")
-        self.assertEqual(by_sid["ReadPrivateEvidenceOnly"]["Resource"],
-                         "arn:aws:s3:::private-disposable-lab/iacstack-eks-e2e/*/evidence/*")
-        blocked = [f"iacstack-eks-e2e/*/{name}/*" for name in ("state", "workspace", "artifacts")]
-        self.assertEqual(by_sid["ListPrivateEvidenceOnly"]["Condition"]["StringNotLike"]["s3:prefix"], blocked)
+        self.assertEqual(by_sid["ListEvidenceAndState"]["Condition"]["StringLike"]["s3:prefix"],
+                         ["iacstack-eks-e2e/*/evidence/*", "iacstack-eks-e2e/*/state/*"])
+        self.assertEqual(by_sid["ListEvidenceAndState"]["Resource"], "arn:aws:s3:::private-disposable-lab")
+        self.assertEqual(by_sid["ReadEvidenceAndState"]["Resource"],
+                         ["arn:aws:s3:::private-disposable-lab/iacstack-eks-e2e/*/evidence/*",
+                          "arn:aws:s3:::private-disposable-lab/iacstack-eks-e2e/*/state/*"])
+        blocked = [f"iacstack-eks-e2e/*/{name}/*" for name in ("workspace", "artifacts")]
+        self.assertEqual(by_sid["ListEvidenceAndState"]["Condition"]["StringNotLike"]["s3:prefix"], blocked)
         self.assertEqual(by_sid["DenyNonDiagnosticData"]["Effect"], "Deny")
         self.assertEqual(by_sid["DenyNonDiagnosticData"]["Resource"],
                          [f"arn:aws:s3:::private-disposable-lab/{path}" for path in blocked])
-        for sid in ("ReadPrivateEvidenceOnly", "ListPrivateEvidenceOnly"):
+        for sid in ("ReadEvidenceAndState", "ListEvidenceAndState"):
             self.assertEqual(by_sid[sid]["Condition"]["StringEquals"]["s3:ResourceAccount"], self.args.account)
         self.assertNotIn("ReadLabRoles", json.dumps(self.cfg["inline"]))
 

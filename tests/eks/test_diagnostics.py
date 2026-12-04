@@ -1,3 +1,4 @@
+import json
 import unittest
 from diagnostics import summarize, summarize_suite, summarize_workload
 
@@ -67,6 +68,25 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertIn("- A workflow container failed in step `plan`.", result)
         self.assertIn("- AWS reported AccessDenied.", result)
         self.assertNotIn("secret-token", "\n".join(result))
+
+    def test_workload_correlates_static_lifecycle_values_without_emitting_inputs(self):
+        def workflow(operation, step):
+            return {"spec": {"arguments": {"parameters": [
+                {"name": "intent", "value": json.dumps({
+                    "intent": {"operation": operation, "stack": "private-stack"},
+                })},
+            ]}}, "status": {"phase": "Failed", "nodes": {
+                "private-pod": {"type": "Pod", "phase": "Failed", "templateName": step},
+            }}}
+        result = summarize_workload({"workflows": {"items": [
+            workflow("destroy", "apply"), workflow("apply", "validate"),
+            workflow("PRIVATE_BAD_OP", "PRIVATE_BAD_STEP"),
+        ]}})
+        self.assertIn("- The `destroy` workflow container failed in step `apply`.", result)
+        self.assertIn("- The `apply` workflow container failed in step `validate`.", result)
+        self.assertIn("- A workflow container failed in step `other`.", result)
+        self.assertNotIn("private", "\n".join(result))
+        self.assertNotIn("PRIVATE", "\n".join(result))
 
     def test_cancelled_and_known_service_status(self):
         self.assertEqual(summarize(self.event("Resource creation cancelled")), [])

@@ -92,6 +92,20 @@ SAFE_REASONS = (
 )
 
 
+def workflow_operation(workflow):
+    for parameter in workflow.get("spec", {}).get("arguments", {}).get("parameters", []):
+        if parameter.get("name") != "intent":
+            continue
+        try:
+            request = json.loads(parameter.get("value", ""))
+        except (TypeError, ValueError):
+            return None
+        intent = request.get("intent") if isinstance(request, dict) else None
+        operation = intent.get("operation") if isinstance(intent, dict) else None
+        return operation if operation in ("apply", "destroy") else None
+    return None
+
+
 def summarize_workload(document):
     lines = set()
     for workflow in document.get("workflows", {}).get("items", []):
@@ -104,7 +118,9 @@ def summarize_workload(document):
             step = node.get("templateName")
             if step not in SAFE_STEPS:
                 step = "other"
-            lines.add(f"- A workflow container failed in step `{step}`.")
+            operation = workflow_operation(workflow)
+            prefix = f"The `{operation}` workflow" if operation else "A workflow"
+            lines.add(f"- {prefix} container failed in step `{step}`.")
     # Match fixed conditions in metadata, but never emit the underlying text.
     raw = json.dumps(document)
     lines.update("- " + label for token, label in SAFE_REASONS if token in raw)

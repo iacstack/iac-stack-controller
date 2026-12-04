@@ -178,6 +178,8 @@ def make_configuration(args):
         statement("ReleaseTerraformLock", "s3:DeleteObject", obj("state/*.tflock")),
         statement("DescribeTestNetwork", ["ec2:DescribeVpcs", "ec2:DescribeSecurityGroups",
                    "ec2:DescribeSecurityGroupRules", "ec2:DescribeTags"], conditions=regional),
+        # AWS provider checks attached ENIs before deleting a security group.
+        statement("DescribeInterfacesBeforeDestroy", "ec2:DescribeNetworkInterfaces", conditions=regional),
         statement("CreateTaggedTestSecurityGroup", "ec2:CreateSecurityGroup", ec2_sg, requested),
         statement("SecurityGroupInLabVpc", "ec2:CreateSecurityGroup", ec2_vpc, owned),
         statement("TagGroupAtCreation", "ec2:CreateTags", ec2_sg, {

@@ -86,6 +86,13 @@ class BootstrapTests(unittest.TestCase):
         self.assertNotIn("workspace/", json.dumps(github))
         self.assertNotIn("EKS_EBS_CSI_ROLE_ARN", self.cfg["variables"])
 
+    def test_runner_can_read_interfaces_before_destroy_only_in_lab_region(self):
+        runner = self.cfg["inline"]["runner"]["Statement"]
+        read = next(entry for entry in runner if entry["Sid"] == "DescribeInterfacesBeforeDestroy")
+        self.assertEqual(read["Action"], "ec2:DescribeNetworkInterfaces")
+        self.assertEqual(read["Resource"], "*")
+        self.assertEqual(read["Condition"]["StringEquals"]["aws:RequestedRegion"], "us-east-1")
+
     def test_wrong_aws_account_stops_before_first_write(self):
         with patch.object(
             bootstrap.subprocess, "run",

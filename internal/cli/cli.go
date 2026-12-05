@@ -23,6 +23,7 @@ const (
 )
 
 const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
+  kubectl plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
   report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO
@@ -72,6 +73,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	args = global.Args()
 	command := args[0]
 	args = args[1:]
+	if command == "kubectl" {
+		return runOperatorCLI(ctx, args, getenv, stdout, stderr)
+	}
 	if command == "report" {
 		return runReport(args, stdin, stdout, stderr)
 	}

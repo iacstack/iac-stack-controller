@@ -28,7 +28,7 @@ Use the controller, runner, and CRDs from the same development revision. Start w
 
 The native mode remains the default. Argo's `resume` is not approval for a managed gate.
 
-Give reviewers permission to read relevant stacks and Workflows (Argo Server in client auth mode), and grant only decision-makers `create` on `iacstackapprovals.iacstack.io` in the stack namespace. This implementation scopes decision authority by namespace; use separate namespaces for different approval groups. Do not give approvers write permission on Workflows, decisions, or stack status. Enable Kubernetes API audit logging on decision creates if actor attribution is required. An approver cannot supply a trusted `approvedBy` field. Record lifecycle is platform-owned; invalid deterministic records can be removed by a platform administrator before a valid decision is accepted.
+Give reviewers permission to read relevant stacks and Workflows (Argo Server in client auth mode), and grant only decision-makers `create` on `iacstackapprovals.iacstack.io` in the stack namespace. This implementation scopes decision authority by namespace; use separate namespaces for different approval groups. Submitting a decision needs stack read and approval create permissions; it does not require Workflow access. Do not give approvers write permission on Workflows or stack status, or update/delete permission on decisions. Enable Kubernetes API audit logging on decision creates if actor attribution is required. An approver cannot supply a trusted `approvedBy` field. Record lifecycle is platform-owned; invalid deterministic records can be removed by a platform administrator before a valid decision is accepted.
 
 Read the stack status once and review its Plan ID. This command returns the artifact route, not the file or any credential:
 
@@ -40,11 +40,36 @@ kubectl -n platform-system get iacstack compose-manual -o json |
 Use a trusted HTTPS Argo Server URL and a short-lived token from your Kubernetes authentication setup. For a single command, install the example executable `kubectl-iacstack` alongside the CLI, and set `IACSTACK_ARGO_URL` and `IACSTACK_ARGO_TOKEN` for the read command.
 
 ```bash
-kubectl iacstack plan compose-manual platform-system
-kubectl iacstack approve compose-manual platform-system --plan-id "$REVIEWED_ID" --field chg=CHG00042
+kubectl iacstack plan compose-manual -n platform-system
+kubectl iacstack approve compose-manual -n platform-system --plan-id "$REVIEWED_ID" --field chg=CHG00042
 kubectl -n platform-system get iacstack compose-manual -w
 ```
 
 If the workflow does not require CHG, omit `--field`. A rejection does not require a CHG. Watch the stack for the current phase and final condition. A Kubernetes create response confirms the decision record was submitted, not that the Apply succeeded.
+
+## Inspect any workflow step
+
+The stack name identifies the execution. Use `-n` or `--namespace` to override the current Kubernetes context's namespace. The plugin does not need the name of a workflow or Pod to begin.
+
+```bash
+kubectl get iacstack compose-manual -n platform-system
+kubectl iacstack steps compose-manual -n platform-system
+kubectl iacstack logs compose-manual -n platform-system --step team-check
+kubectl iacstack artifacts compose-manual -n platform-system
+kubectl iacstack artifacts compose-manual -n platform-system --step team-check
+kubectl iacstack artifacts compose-manual -n platform-system --step team-check --artifact team-report
+```
+
+The log command reads Kubernetes Pod logs using the caller's RBAC; grant scoped Pod and Pod-log read access only if required. For longer-lived review, the custom step writes a file and declares a named Argo output. For example, a step called `team-check` can publish an arbitrary text report:
+
+```yaml
+outputs:
+  artifacts:
+    - name: team-report
+      path: /tmp/team-report.txt
+      archive: {none: {}}
+```
+
+Artifact reads require Workflow read access. The Argo Server reads storage using its own identity and returns the authorized, retained artifact to the operator. Operators do not need S3 credentials. A private storage location is not a substitute for deciding which outputs to publish: never declare a sensitive saved Apply input as a review artifact. If multiple attempts share a step name, use its exact `--node` ID from `steps`. Reading any output is separate from handing in a decision; `plan` remains a shortcut for the plan linked to the pending gate.
 
 The test workflow exercises Terraform and OpenTofu on disposable Kind clusters. It checks artifact access after deleting the Plan Pod, Kubernetes RBAC, wrong-plan and expired decisions, approval and rejection, and all five example pipelines.

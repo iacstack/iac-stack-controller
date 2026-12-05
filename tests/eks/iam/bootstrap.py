@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Render or install the EKS lab's one-time bootstrap using the AWS CLI."""
 import argparse
+import copy
 import json
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from urllib.parse import unquote
 
 REPO = "iacstack/iac-stack-controller"
 REPO_ID = "1476867410"
@@ -261,6 +263,44 @@ def bootstrap(args, cfg):
             path.write_text(json.dumps(value))
             return "file://" + str(path)
 
+        if args.github_trust_only:
+            # Update just the trust of the existing lab role. Never recreate the
+            # role or change its permissions, and refuse unexpected trust drift.
+            name = ROLE_NAMES["github"]
+            role = aws("iam", "get-role", "--role-name", name)["Role"]
+            if role["Path"] != "/" or OWNER_TAG not in role.get("Tags", []):
+                raise AwsError(f"Refusing to update unmanaged IAM role: {name}")
+            current = role["AssumeRolePolicyDocument"]
+            if isinstance(current, str):
+                current = json.loads(unquote(current))
+            wanted = cfg["trust"]["github"]
+            ref_key = f"{PROVIDER}:ref"
+
+            def without_ref(document):
+                result = copy.deepcopy(document)
+                conditions = result["Statement"][0]["Condition"]["StringEquals"]
+                refs = conditions.pop(ref_key)
+                return result, refs
+
+            try:
+                current_base, current_refs = without_ref(current)
+                wanted_base, wanted_refs = without_ref(wanted)
+            except (TypeError, KeyError, IndexError) as error:
+                raise AwsError("Unexpected GitHub trust structure; review it manually. No changes made.") from error
+            if current_base != wanted_base:
+                raise AwsError("GitHub trust differs beyond the branch list; review it manually. No changes made.")
+            if isinstance(current_refs, str):
+                current_refs = [current_refs]
+            if not isinstance(current_refs, list) or not all(
+                isinstance(ref, str) and ref.startswith("refs/heads/") and exact_branch(ref.removeprefix("refs/heads/"))
+                for ref in current_refs
+            ):
+                raise AwsError("Current branch restriction is not an exact allowlist. No changes made.")
+            if set(current_refs) != set(wanted_refs):
+                aws("iam", "update-assume-role-policy", "--role-name", name,
+                    "--policy-document", doc("github-trust", wanted))
+            return
+
         bucket = args.bucket
         try:
             aws("s3api", "head-bucket", "--bucket", bucket, "--expected-bucket-owner", args.account)
@@ -372,6 +412,14 @@ def bootstrap(args, cfg):
                 aws("iam", "put-role-policy", "--role-name", name, "--policy-name", "IaCStackEKSLab",
                     "--policy-document", doc(f"{key}-permissions", cfg["inline"][key]))
 
+def exact_branch(value):
+    return (
+        re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]*", value) is not None
+        and not value.startswith("refs/")
+        and ".." not in value and "//" not in value
+        and not value.endswith(("/", "."))
+    )
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--account", required=True, help="Explicit 12-digit AWS lab account ID")
@@ -384,9 +432,13 @@ def main():
     parser.add_argument("--argo-server-sa", default="argo-workflows-server")
     parser.add_argument("--argo-namespace", default="argo-workflows")
     parser.add_argument("--profile", help="Named AWS CLI profile, required with --apply")
+    parser.add_argument("--github-trust-only", action="store_true",
+                        help="Render/update only the branch list in the existing GitHub role trust")
     parser.add_argument("--apply", action="store_true", help="Without this flag, output JSON without calling AWS")
     args = parser.parse_args()
-    args.branch = args.branch or ["test/alpha3-eks-homologation"]
+    if args.github_trust_only and not args.branch:
+        parser.error("--github-trust-only requires the complete, exact --branch allowlist")
+    args.branch = list(dict.fromkeys(args.branch or ["test/alpha3-eks-homologation"]))
     if not re.fullmatch(r"[0-9]{12}", args.account):
         parser.error("invalid AWS account ID")
     if not re.fullmatch(r"[a-z]{2}-[a-z]+-[0-9]+", args.region) or args.region.startswith("cn-"):
@@ -395,8 +447,7 @@ def main():
         parser.error("expected a 3–63 character bucket name without dots")
     if not re.fullmatch(r"[1-9][0-9]*", args.actor_id or ""):
         parser.error("bootstrap requires a numeric --actor-id")
-    if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/-]*", b)
-           or b.startswith("refs/") or ".." in b or "//" in b or b.endswith(("/", ".")) for b in args.branch):
+    if any(not exact_branch(b) for b in args.branch):
         parser.error("branches must be exact names without a refs/ prefix or wildcards")
     for value in [args.runner_sa, args.argo_server_sa, args.argo_namespace]:
         if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", value):
@@ -412,9 +463,12 @@ def main():
         except (AwsError, FileNotFoundError) as error:
             print(error, file=sys.stderr)
             return 1
-        print(json.dumps(cfg["variables"], indent=2))
+        if args.github_trust_only:
+            print("GitHub role trust branch allowlist verified or updated.")
+        else:
+            print(json.dumps(cfg["variables"], indent=2))
     else:
-        print(json.dumps(cfg, indent=2))
+        print(json.dumps(cfg["trust"]["github"] if args.github_trust_only else cfg, indent=2))
     return 0
 
 if __name__ == "__main__":

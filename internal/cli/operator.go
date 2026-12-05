@@ -1,0 +1,436 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+	"unicode"
+
+	"github.com/iacstack/iac-stack-controller/internal/execution"
+	"k8s.io/apimachinery/pkg/util/validation"
+)
+
+const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
+  plan                                  fetch the pending approval's exact review artifact
+  approve|reject --plan-id ID [--field KEY=VALUE]
+  steps                                 list nodes in the current Workflow
+  artifacts [--step STEP | --node ID] [--artifact NAME]
+                                        list node outputs, or stream one exact artifact
+  logs (--step STEP | --node ID) [--container NAME]
+                                        stream logs from one exact Pod (default container: main)
+
+STEP is an exact display name or full node name. Use the NODE_ID column to
+disambiguate retries/loops. Legacy positional NAMESPACE is also accepted.
+Fetches use IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
+`
+
+type operatorOptions struct {
+	action, stack, namespace, step, node, artifact, container string
+	decisionArgs                                              []string
+}
+
+func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
+	invalid := errors.New("invalid command or options; see --help")
+	if len(args) < 2 {
+		return opt, invalid
+	}
+	opt.action, opt.stack, args = args[0], args[1], args[2:]
+	if len(validation.IsDNS1123Subdomain(opt.stack)) != 0 {
+		return opt, invalid
+	}
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		opt.namespace, args = args[0], args[1:]
+	}
+	seen := map[string]bool{}
+	if opt.namespace != "" {
+		seen["namespace"] = true
+	}
+	for len(args) > 0 {
+		key, value, inline := strings.Cut(args[0], "=")
+		args = args[1:]
+		if !inline {
+			if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+				return opt, invalid
+			}
+			value, args = args[0], args[1:]
+		}
+		switch key {
+		case "-n", "--namespace":
+			key, opt.namespace = "namespace", value
+		case "--step":
+			opt.step = value
+		case "--node":
+			opt.node = value
+		case "--artifact":
+			opt.artifact = value
+		case "--container":
+			opt.container = value
+		case "--plan-id", "--field":
+			opt.decisionArgs = append(opt.decisionArgs, key+"="+value)
+		default:
+			return opt, invalid
+		}
+		if value == "" || (key != "--field" && seen[key]) {
+			return opt, invalid
+		}
+		seen[key] = true
+	}
+	if (opt.namespace != "" && len(validation.IsDNS1123Label(opt.namespace)) != 0) ||
+		(opt.node != "" && len(validation.IsDNS1123Subdomain(opt.node)) != 0) ||
+		(opt.artifact != "" && len(validation.IsDNS1123Subdomain(opt.artifact)) != 0) ||
+		(opt.container != "" && len(validation.IsDNS1123Label(opt.container)) != 0) ||
+		(opt.step != "" && opt.node != "") {
+		return opt, invalid
+	}
+	switch opt.action {
+	case "plan", "steps":
+		if opt.step+opt.node+opt.artifact+opt.container != "" || len(opt.decisionArgs) != 0 {
+			return opt, invalid
+		}
+	case "approve", "reject":
+		if !seen["--plan-id"] || opt.step+opt.node+opt.artifact+opt.container != "" {
+			return opt, invalid
+		}
+	case "artifacts":
+		if opt.container != "" || len(opt.decisionArgs) != 0 {
+			return opt, invalid
+		}
+	case "logs":
+		if opt.step+opt.node == "" || opt.artifact != "" || len(opt.decisionArgs) != 0 {
+			return opt, invalid
+		}
+		if opt.container == "" {
+			opt.container = "main"
+		}
+	default:
+		return opt, invalid
+	}
+	return opt, nil
+}
+
+type kubeCall func(context.Context, io.Reader, io.Writer, ...string) error
+type artifactCall func(context.Context, string, io.Writer) error
+
+type operatorMeta struct {
+	Name, Namespace, UID string
+	Annotations          map[string]string
+	OwnerReferences      []struct {
+		APIVersion, Kind, Name, UID string
+		Controller                  *bool
+	}
+}
+
+type operatorStack struct {
+	Kind, APIVersion string
+	Metadata         operatorMeta
+	Status           struct {
+		Execution struct {
+			Workflow, WorkflowUID string
+			Integration           struct{ Namespace string }
+			Approval              execution.ApprovalGate
+		}
+	}
+}
+
+type operatorNode struct {
+	ID, Name, DisplayName, Phase, Type string
+	Outputs                            struct {
+		Artifacts []struct {
+			Name    string
+			Deleted bool
+		}
+	}
+}
+
+type operatorWorkflow struct {
+	Kind, APIVersion string
+	Metadata         operatorMeta
+	Status           struct {
+		Nodes map[string]operatorNode
+	}
+}
+
+func runOperatorCLI(ctx context.Context, args []string, getenv func(string) string, out, stderr io.Writer) int {
+	if len(args) == 0 || (len(args) == 1 && (args[0] == "--help" || args[0] == "-h")) {
+		fmt.Fprint(out, operatorUsage)
+		return 0
+	}
+	opt, err := parseOperatorOptions(args)
+	if err != nil {
+		fmt.Fprintln(stderr, "iacstack:", err)
+		return exitInvalid
+	}
+	kube := func(ctx context.Context, input io.Reader, output io.Writer, args ...string) error {
+		cmd := exec.CommandContext(ctx, "kubectl", args...)
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, stderr
+		return cmd.Run()
+	}
+	fetch := func(ctx context.Context, path string, out io.Writer) error {
+		transport, err := operatorArtifactTransport(getenv("CURL_CA_BUNDLE"))
+		if err != nil {
+			return err
+		}
+		return fetchOperatorArtifact(ctx, getenv("IACSTACK_ARGO_URL"), getenv("IACSTACK_ARGO_TOKEN"), path, out, transport)
+	}
+	if err := runOperator(ctx, opt, kube, fetch, out); err != nil {
+		fmt.Fprintln(stderr, "iacstack:", err)
+		return exitOperational
+	}
+	return 0
+}
+
+func captureKube(ctx context.Context, kube kubeCall, args ...string) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := kube(ctx, nil, &buf, args...); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch artifactCall, out io.Writer) error {
+	if opt.namespace == "" {
+		raw, err := captureKube(ctx, kube, "config", "view", "--minify", "-o", "jsonpath={.contexts[0].context.namespace}")
+		if err != nil {
+			return errors.New("could not determine current context namespace")
+		}
+		opt.namespace = strings.TrimSpace(string(raw))
+		if opt.namespace == "" {
+			opt.namespace = "default"
+		}
+		if len(validation.IsDNS1123Label(opt.namespace)) != 0 {
+			return errors.New("invalid current context namespace")
+		}
+	}
+	raw, err := captureKube(ctx, kube, "-n", opt.namespace, "get", "iacstacks.iacstack.io", opt.stack, "-o", "json")
+	if err != nil {
+		return errors.New("could not read IaCStack")
+	}
+	var stack operatorStack
+	if json.Unmarshal(raw, &stack) != nil || stack.Kind != "IaCStack" || stack.APIVersion != "iacstack.io/v1alpha1" ||
+		stack.Metadata.Namespace != opt.namespace || stack.Metadata.Name != opt.stack || !execution.ValidOpaque(stack.Metadata.UID) {
+		return errors.New("unexpected IaCStack identity")
+	}
+	x := stack.Status.Execution
+	ns, workflow := x.Integration.Namespace, x.Workflow
+	if len(validation.IsDNS1123Label(ns)) != 0 || len(validation.IsDNS1123Subdomain(workflow)) != 0 ||
+		!execution.ValidOpaque(x.WorkflowUID) {
+		return errors.New("IaCStack does not yet identify a Workflow by namespace, name, and UID")
+	}
+	// Decisions are bound to the reviewed plan and workflow UID in stack
+	// status. Keep the original least-privilege contract: the client need
+	// not read Argo Workflows, and the controller revalidates the binding.
+	if opt.action == "approve" || opt.action == "reject" {
+		g := x.Approval
+		if g.Workflow != workflow || g.WorkflowUID != x.WorkflowUID {
+			return errors.New("approval gate does not match the recorded Workflow")
+		}
+		var resolved, diagnostic bytes.Buffer
+		verdict := "Approve"
+		if opt.action == "reject" {
+			verdict = "Reject"
+		}
+		if runApprovalClient("approval decide", append(opt.decisionArgs, "--decision", verdict), bytes.NewReader(raw), &resolved, &diagnostic) != 0 {
+			return errors.New(strings.TrimSpace(diagnostic.String()))
+		}
+		if err := kube(ctx, &resolved, out, "create", "-f", "-"); err != nil {
+			return errors.New("could not create the approval decision")
+		}
+		return nil
+	}
+	wfRaw, err := captureKube(ctx, kube, "-n", ns, "get", "workflows.argoproj.io", workflow, "-o", "json")
+	if err != nil {
+		return errors.New("could not read the Workflow recorded on this IaCStack")
+	}
+	var wf operatorWorkflow
+	if json.Unmarshal(wfRaw, &wf) != nil || wf.Kind != "Workflow" || wf.APIVersion != "argoproj.io/v1alpha1" ||
+		wf.Metadata.Namespace != ns || wf.Metadata.Name != workflow || wf.Metadata.UID != x.WorkflowUID {
+		return errors.New("Workflow identity does not match IaCStack status")
+	}
+	if opt.action == "plan" {
+		g := x.Approval
+		if g.Workflow != workflow || g.WorkflowUID != x.WorkflowUID {
+			return errors.New("approval gate does not match the recorded Workflow")
+		}
+		var resolved, diagnostic bytes.Buffer
+		if runApprovalClient("approval plan-path", nil, bytes.NewReader(raw), &resolved, &diagnostic) != 0 {
+			return errors.New(strings.TrimSpace(diagnostic.String()))
+		}
+		return fetch(ctx, strings.TrimSpace(resolved.String()), out)
+	}
+	nodes, err := selectOperatorNodes(wf, opt)
+	if err != nil {
+		return err
+	}
+	switch opt.action {
+	case "steps":
+		fmt.Fprintln(out, "STEP\tNAME\tSTATE\tNODE_ID\tTYPE")
+		for _, node := range nodes {
+			fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\n", terminalCell(node.DisplayName), terminalCell(node.Name), terminalCell(node.Phase), node.ID, terminalCell(node.Type))
+		}
+	case "artifacts":
+		var rows [][3]string
+		for _, node := range nodes {
+			for _, art := range node.Outputs.Artifacts {
+				if !art.Deleted && len(validation.IsDNS1123Subdomain(art.Name)) == 0 && (opt.artifact == "" || art.Name == opt.artifact) {
+					rows = append(rows, [3]string{terminalCell(node.DisplayName), node.ID, art.Name})
+				}
+			}
+		}
+		if opt.artifact != "" {
+			if len(rows) != 1 {
+				return errors.New("output artifact not found or ambiguous; list artifacts and select an exact --node")
+			}
+			return fetch(ctx, operatorArtifactPath(ns, workflow, rows[0][1], rows[0][2]), out)
+		}
+		sort.Slice(rows, func(i, j int) bool {
+			return strings.Join(rows[i][:], "\t") < strings.Join(rows[j][:], "\t")
+		})
+		fmt.Fprintln(out, "STEP\tNODE_ID\tARTIFACT")
+		for _, row := range rows {
+			fmt.Fprintln(out, strings.Join(row[:], "\t"))
+		}
+	case "logs":
+		if len(nodes) != 1 || nodes[0].Type != "Pod" {
+			return errors.New("logs require exactly one Pod node; choose its --node from steps")
+		}
+		return operatorPodLogs(ctx, kube, wf.Metadata, nodes[0].ID, opt.container, out)
+	}
+	return nil
+}
+
+func selectOperatorNodes(wf operatorWorkflow, opt operatorOptions) ([]operatorNode, error) {
+	var nodes []operatorNode
+	if len(wf.Status.Nodes) == 0 {
+		return nil, errors.New("Workflow node status is not available in Kubernetes (not yet recorded or offloaded)")
+	}
+	for key, node := range wf.Status.Nodes {
+		if node.ID != key || len(validation.IsDNS1123Subdomain(key)) != 0 {
+			return nil, errors.New("invalid Workflow node identity")
+		}
+		if (opt.node == "" || opt.node == key) && (opt.step == "" || opt.step == node.DisplayName || opt.step == node.Name) {
+			nodes = append(nodes, node)
+		}
+	}
+	if len(nodes) == 0 {
+		return nil, errors.New("Workflow node not found; use steps to list exact names and IDs")
+	}
+	sort.Slice(nodes, func(i, j int) bool {
+		if nodes[i].Name != nodes[j].Name {
+			return nodes[i].Name < nodes[j].Name
+		}
+		return nodes[i].ID < nodes[j].ID
+	})
+	return nodes, nil
+}
+
+func terminalCell(value string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp) {
+			return ' '
+		}
+		return r
+	}, value)
+}
+
+func operatorPodLogs(ctx context.Context, kube kubeCall, w operatorMeta, nodeID, container string, out io.Writer) error {
+	raw, err := captureKube(ctx, kube, "-n", w.Namespace, "get", "pods", "-l", "workflows.argoproj.io/workflow="+w.Name, "-o", "json")
+	if err != nil {
+		return errors.New("could not list Workflow Pods")
+	}
+	var list struct {
+		Items []struct{ Metadata operatorMeta }
+	}
+	if json.Unmarshal(raw, &list) != nil {
+		return errors.New("invalid Pod list")
+	}
+	var names []string
+	for _, item := range list.Items {
+		p := item.Metadata
+		if p.Namespace != w.Namespace || len(validation.IsDNS1123Subdomain(p.Name)) != 0 ||
+			p.Annotations["workflows.argoproj.io/node-id"] != nodeID {
+			continue
+		}
+		for _, owner := range p.OwnerReferences {
+			if owner.APIVersion == "argoproj.io/v1alpha1" && owner.Kind == "Workflow" &&
+				owner.Controller != nil && *owner.Controller && owner.Name == w.Name && owner.UID == w.UID {
+				names = append(names, p.Name)
+				break
+			}
+		}
+	}
+	if len(names) != 1 {
+		return errors.New("exact Workflow Pod not found or ambiguous (it may have been garbage-collected)")
+	}
+	if err := kube(ctx, nil, out, "-n", w.Namespace, "logs", "pod/"+names[0], "-c", container); err != nil {
+		return errors.New("could not read the selected Pod logs")
+	}
+	return nil
+}
+
+func operatorArtifactPath(namespace, workflow, node, artifact string) string {
+	parts := []string{"artifact-files", namespace, "workflows", workflow, node, "outputs", artifact}
+	for i := range parts {
+		parts[i] = url.PathEscape(parts[i])
+	}
+	return "/" + strings.Join(parts, "/")
+}
+
+var argoBearer = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
+
+// Preserve the existing wrapper's CA-bundle interface for private Argo installations.
+func operatorArtifactTransport(caPath string) (http.RoundTripper, error) {
+	if caPath == "" {
+		return nil, nil
+	}
+	pem, err := os.ReadFile(caPath)
+	roots := x509.NewCertPool()
+	if err != nil || !roots.AppendCertsFromPEM(pem) {
+		return nil, errors.New("CURL_CA_BUNDLE must point to a valid Argo CA bundle")
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.TLSClientConfig = &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}
+	return transport, nil
+}
+
+func fetchOperatorArtifact(ctx context.Context, endpoint, token, artifactPath string, out io.Writer, transport http.RoundTripper) error {
+	base, err := url.Parse(endpoint)
+	if err != nil || base.Scheme != "https" || base.Hostname() == "" || base.User != nil ||
+		base.Opaque != "" || base.RawQuery != "" || base.ForceQuery || base.Fragment != "" {
+		return errors.New("set IACSTACK_ARGO_URL to the trusted HTTPS Argo Server")
+	}
+	if !argoBearer.MatchString(token) {
+		return errors.New("set IACSTACK_ARGO_TOKEN to a short-lived token for your Kubernetes identity")
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(base.String(), "/")+artifactPath, nil)
+	if err != nil {
+		return errors.New("invalid Argo artifact request")
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	client := &http.Client{Transport: transport, Timeout: 2 * time.Minute,
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		return errors.New("could not reach the trusted Argo Server over HTTPS")
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("Argo artifact request failed (HTTP %d)", resp.StatusCode)
+	}
+	if _, err := io.Copy(out, resp.Body); err != nil {
+		return errors.New("could not stream the artifact")
+	}
+	return nil
+}

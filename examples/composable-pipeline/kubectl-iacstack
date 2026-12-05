@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Optional kubectl plugin. Install it in PATH beside iacstack.
+set -euo pipefail
+exec iacstack kubectl "$@"

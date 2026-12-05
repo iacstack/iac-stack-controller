@@ -27,6 +27,10 @@ You can bring an existing Terraform or OpenTofu pipeline into continuous reconci
 2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run Terraform or OpenTofu, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
 3. **Keep reconciling after apply.** Changes to the declaration can trigger a new run. If drift checks are configured, the controller also starts runs to compare the actual infrastructure with the desired state. The workflow decides whether to correct drift directly, require approval before applying the correction, or report it without applying.
 
+### Operate stacks from the terminal
+
+The alpha.3 candidate adds a terminal workflow for discovering workflow steps, reading logs and artifacts, reviewing the plan, and approving the exact plan by ID. Argo Workflows still runs the pipeline, but you don't need to open its UI for these operations. Custom steps can publish their own artifacts, including policy reports. The quickstart below still points to the published alpha.2.
+
 ### From intent to EC2 in 38 seconds
 
 [![Silent animation: an IaCStack provisions an EC2 instance, an AWS tag changes outside the pipeline, and the workflow reconciles it according to policy.](docs/media/ec2-reconciliation.gif)](https://iacstack.io/docs/how-it-works/#reconciliation-demo)

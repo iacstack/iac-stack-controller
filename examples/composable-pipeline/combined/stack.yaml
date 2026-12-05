@@ -1,0 +1,16 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: compose-combined
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/quickstart/module
+    version: c562e6e2cdb1aae8c8a58fe86191f2dfd5f709ef
+  workflowRef:
+    name: compose-combined
+  inputs:
+    message: Hello from compose-combined
+  lifecycle:
+    deletionPolicy: Retain

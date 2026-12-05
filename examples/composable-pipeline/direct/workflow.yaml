@@ -1,0 +1,223 @@
+# This WorkflowTemplate is the source. Edit its steps directly.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-compose-direct
+  namespace: argo-workflows
+spec:
+  entrypoint: pipeline
+  serviceAccountName: iacstack-quickstart
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+    - name: intent
+    - name: runner-image
+      value: iacstack-runner-opentofu:compose-dev
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+  - metadata:
+      name: workspace
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+  volumes:
+  - name: lab-scripts
+    configMap:
+      name: iacstack-compose-scripts
+      items:
+      - key: apply.sh
+        path: apply.sh
+      - key: approval-request.sh
+        path: approval-request.sh
+      - key: authorize.sh
+        path: authorize.sh
+      - key: checkov.py
+        path: checkov.py
+      - key: auth.sh
+        path: helpers/auth.sh
+      - key: backend.sh
+        path: helpers/backend.sh
+      - key: execution-context.sh
+        path: helpers/execution-context.sh
+      - key: opa.sh
+        path: opa.sh
+      - key: plan.sh
+        path: plan.sh
+      - key: validate.sh
+        path: validate.sh
+  templates:
+  # Read here first: the order and conditions below are the pipeline.
+  - name: pipeline
+    steps:
+    - - name: validate
+        template: validate
+    - - name: plan
+        template: plan
+        arguments:
+          parameters:
+          - name: profiles
+            value: '[]'
+    - - name: no-changes
+        template: report-result
+        when: '{{steps.plan.outputs.parameters.plan-exit}} == 0'
+        arguments:
+          parameters:
+          - name: outcome
+            value: NoChanges
+          - name: reason
+            value: NoChanges
+    - - name: apply
+        template: apply
+        when: '{{steps.plan.outputs.parameters.plan-exit}} == 2'
+        arguments:
+          parameters:
+          - name: plan-id
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+  # Validate the exact source revision without opening the state backend.
+  - name: validate
+    activeDeadlineSeconds: 900
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - bash
+      args:
+      - /lab/scripts/validate.sh
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+        readOnly: false
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+  # Write one binary plan. Expose the exit code and identity as Argo outputs.
+  - name: plan
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters:
+      - name: profiles
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - bash
+      args:
+      - /lab/scripts/plan.sh
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: POLICY_ENABLED
+        value: '{{=inputs.parameters.profiles != ''[]'' ? ''true'' : ''false''}}'
+      - name: POLICY_PROFILES
+        value: '{{inputs.parameters.profiles}}'
+      - name: REPORT_ENABLED
+        value: 'false'
+      - name: PUBLISH_REVIEW
+        value: 'false'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+        readOnly: false
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+    outputs:
+      parameters:
+      - name: resolved-source
+        valueFrom:
+          path: /tmp/resolved-source
+        globalName: resolved-source
+      - name: plan-exit
+        valueFrom:
+          path: /tmp/plan-exit
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+  # Publish a terminal result without running Apply.
+  - name: report-result
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - iacstack
+      args:
+      - result
+      - --outcome
+      - '{{inputs.parameters.outcome}}'
+      - --reason
+      - '{{inputs.parameters.reason}}'
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+    outputs:
+      parameters:
+      - name: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+        globalName: execution-result
+    inputs:
+      parameters:
+      - name: outcome
+      - name: reason
+  # Verify the plan identity, claim if required, apply the exact saved plan and verify.
+  - name: apply
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters:
+      - name: plan-id
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command:
+      - bash
+      args:
+      - /lab/scripts/apply.sh
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.plan-id}}'
+      - name: AUTHORIZATION_ENABLED
+        value: 'false'
+      volumeMounts:
+      - name: lab-scripts
+        mountPath: /lab/scripts
+        readOnly: true
+      - name: workspace
+        mountPath: /workspace
+        readOnly: false
+      envFrom:
+      - configMapRef:
+          name: iacstack-compose-settings
+    outputs:
+      parameters:
+      - name: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+          default: ''
+        globalName: execution-result

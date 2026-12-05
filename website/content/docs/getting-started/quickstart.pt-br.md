@@ -26,28 +26,54 @@ Instale o Argo Workflows e espere as APIs ficarem prontas:
 
 Baixe os arquivos do quickstart e instale o chart publicado do controller. Continue no mesmo terminal e no diretório `quickstart` até o fim do guia.
 
+**Baixe os YAMLs e o script.** Estes comandos só salvam arquivos locais. Não executam o script do runner nem criam recursos no cluster.
+
 ```bash
-{{< quickstart-command "controller" >}}
+{{< quickstart-command "files" >}}
+```
+
+```bash
+cd quickstart
+```
+
+**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. O Helm instala o controller e a CRD, mas não instala a pipeline.
+
+```bash
+{{< quickstart-command "versions" >}}
+```
+
+```bash
+{{< quickstart-command "install" >}}
 ```
 
 ## 3. Crie seu primeiro ConfigMap
 
-Gere o manifesto do Argo. O padrão é OpenTofu. Não é preciso instalar nenhum dos motores na sua máquina.
+**Gere o YAML localmente.** O Kustomize copia o script do runner para um ConfigMap e ajusta a referência no WorkflowTemplate. Este comando não aplica nada.
 
 ```bash
-{{< quickstart-command "prepare" >}}
+{{< quickstart-command "render" >}}
 ```
 
-**Opcional: use Terraform.** Rode este comando antes de aplicar o manifesto. Ele troca a imagem do runner e o motor, não o controller.
+**Escolha um motor.** Use o primeiro comando para OpenTofu **ou** o segundo para Terraform. Eles só alteram a imagem e, no caso do Terraform, o valor de `IAC_ENGINE`. Abra `workflow-release.yaml` depois para conferir o YAML que vai para o cluster.
+
+```bash
+{{< quickstart-command "runner" >}}
+```
 
 ```bash
 {{< quickstart-command "terraform" >}}
 ```
 
-Instale o WorkflowTemplate e crie a IaCStack. Espere a stack indicar `Ready=True`.
+**Instale o workflow.** Aqui entram o WorkflowTemplate, a ServiceAccount, as permissões do lab e o ConfigMap do script. Nenhuma stack foi criada ainda.
 
 ```bash
-{{< quickstart-command "run" >}}
+{{< quickstart-command "apply-workflow" >}}
+```
+
+**Envie a intenção.** Abra `stack.yaml`. Ali você escolhe o alias em `spec.workflowRef.name` e a mensagem em `spec.inputs.message`. Ao aplicar o arquivo, você cria um recurso `IaCStack`, não outra CRD. O controller então cria a execução no Argo.
+
+```bash
+{{< quickstart-command "apply-stack" >}}
 ```
 
 Confira o Workflow e o ConfigMap que ele criou:

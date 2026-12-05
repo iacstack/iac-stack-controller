@@ -15,6 +15,35 @@ spec:
     - name: v1alpha1
       served: true
       storage: true
+      additionalPrinterColumns:
+        - name: Status
+          type: string
+          jsonPath: '.status.conditions[?(@.status=="True")].type'
+        - name: Phase
+          type: string
+          jsonPath: .status.execution.phase
+        - name: Drift
+          type: boolean
+          jsonPath: .status.driftPending
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+        - name: Reason
+          type: string
+          jsonPath: '.status.conditions[?(@.status=="True")].reason'
+          priority: 1
+        - name: Workflow
+          type: string
+          jsonPath: .status.execution.workflow
+          priority: 1
+        - name: Workflow Namespace
+          type: string
+          jsonPath: .status.execution.integration.namespace
+          priority: 1
+        - name: Execution Generation
+          type: integer
+          jsonPath: .status.execution.intent.generation
+          priority: 1
       subresources:
         status: {}
       schema:
@@ -135,6 +164,9 @@ spec:
                   properties:
                     workflow:
                       type: string
+                    workflowUID:
+                      type: string
+                      description: UID do objeto de execução observado e validado; ausente antes da observação ou em tentativas antigas.
                     workflowRef:
                       type: string
                       description: Alias da integração selecionada para a tentativa.

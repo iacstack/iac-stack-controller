@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -163,8 +164,11 @@ class Lab:
         self.artifacts_image = f"iacstack-artifacts:{self.cluster}"
         self.engine_target = ENGINE_TARGETS[args.engine]
         self.images = [self.controller_image, self.runner_image, self.artifacts_image]
+        self.managed = not args.scenario or "managed-approval" in args.scenario
+        self.html_report = not args.scenario or "html-report" in args.scenario
+        self.s3_state = not args.scenario or "s3-state" in args.scenario
         self.quickstart_image = None
-        if not args.scenario or "quickstart" in args.scenario:
+        if not args.scenario or "quickstart" in args.scenario or self.managed or self.html_report or self.s3_state:
             self.quickstart_image = f"iacstack-runner-{self.engine_target}:{self.cluster}"
             self.images.append(self.quickstart_image)
         self.images_built = False
@@ -232,9 +236,17 @@ class Lab:
         with tempfile.TemporaryDirectory(prefix="iacstack-argo-chart-") as chart_dir:
             chart = Path(chart_dir) / f"{ARGO_CHART}.tgz"
             download_argo_chart(chart)
+            extra = []
+            if self.managed or self.html_report:
+                sdk = [{"name": "AWS_ACCESS_KEY_ID", "value": "iacstack-local"},
+                       {"name": "AWS_SECRET_ACCESS_KEY", "value": "iacstack-local-artifacts"},
+                       {"name": "AWS_REGION", "value": "us-east-1"}]
+                path = Path(chart_dir) / "artifact-sdk.yaml"
+                path.write_text(yaml.safe_dump({"executor": {"env": sdk}, "server": {"extraEnv": sdk}}))
+                extra = ["-f", path]
             command("helm", "upgrade", "--install", "argo-workflows", chart,
                     "--kubeconfig", self.kubeconfig, "--namespace", WORKFLOWS,
-                    "-f", FIXTURES / "argo-values.yaml",
+                    "-f", FIXTURES / "argo-values.yaml", *extra,
                     "--wait", "--timeout", "5m", capture=False)
         self.kubectl("wait", "--for=condition=Established",
                      "crd/workflows.argoproj.io", "crd/workflowtemplates.argoproj.io", "--timeout=180s")
@@ -291,6 +303,12 @@ class Lab:
             self.apply(*quickstart)
             integration = yaml.safe_load((QUICKSTART / "controller-config.yaml").read_text())
             config["workflows"].extend(integration["workflows"])
+            if self.managed:
+                self.setup_managed(config)
+            if self.html_report:
+                self.setup_html_report(config)
+            if self.s3_state:
+                self.setup_s3_state(config)
             config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
             (self.diagnostics / "controller-values.yaml").write_text(yaml.safe_dump(config))
             command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)
@@ -305,6 +323,114 @@ class Lab:
         self.apply(deployment, configmap("iacstack-controller-config", STACKS,
                                         {"controller-config.yaml": yaml.safe_dump(config)}))
         self.kubectl("-n", STACKS, "rollout", "status", "deployment/iacstack-controller", "--timeout=240s")
+
+    def setup_artifact_repository(self):
+        location = {"s3": {"bucket": "iacstack-artifacts", "endpoint": "artifact-store.argo-workflows.svc.cluster.local:9000",
+                           "insecure": True, "useSDKCreds": True}}
+        self.apply(configmap("iacstack-managed-artifacts", WORKFLOWS, {"s3": yaml.safe_dump(location)}))
+    def explicit_fixture(self, config, source, fixture, diagnostic, *, managed=False, report=False, ttl="24h", s3=False):
+        # Load the actual lab YAML. Test overrides select an engine, a local image,
+        # and disposable artifact/state endpoints; they do not compose the flow.
+        root = ROOT / "examples/composable-pipeline"
+        bundle = list(yaml.safe_load_all(self.kubectl("kustomize", root).stdout))
+        configs = [obj for obj in bundle if obj["kind"] == "ConfigMap"]
+        self.apply(*configs)
+        names = f"compose-{source}", f"compose-{fixture}"
+        workflow = next(d for d in bundle if d["kind"] == "WorkflowTemplate"
+                        and d["metadata"]["name"] == f"iacstack-{names[0]}")
+        workflow["metadata"]["name"] = f"iacstack-{names[1]}"
+        spec = workflow["spec"]
+        options = {p["name"]: p for p in spec["arguments"]["parameters"]}
+        options["runner-image"]["value"] = self.quickstart_image
+        templates = {t["name"]: t for t in spec["templates"]}
+        for template in templates.values():
+            container = template.get("container", {})
+            if container.get("envFrom"):
+                container["env"].append({"name": "IAC_ENGINE", "value": self.args.engine})
+        def publish(name, path, flag):
+            plan = templates["plan"]
+            next(v for v in plan["container"]["env"] if v["name"] == flag)["value"] = "true"
+            plan["outputs"].setdefault("artifacts", []).append(
+                {"name": name, "path": path, "archive": {"none": {}}})
+            spec["artifactRepositoryRef"] = {"configMap": "iacstack-managed-artifacts", "key": "s3"}
+        if report:
+            publish("plan-review", "/tmp/plan.html", "REPORT_ENABLED")
+        if managed and "approval-mode" in options:
+            options["approval-mode"]["value"] = "managed"
+            options["approval-ttl"]["value"] = ttl
+            options["require-chg"]["value"] = "true"
+            gate = templates["approval"]
+            gate["inputs"]["parameters"].append({"name": "chg", "default": ""})
+            gate["outputs"]["parameters"].append({"name": "chg", "valueFrom": {"supplied": {}, "default": ""}})
+            publish("plan-review-text", "/tmp/plan.txt", "PUBLISH_REVIEW")
+        if s3:
+            for stage in ("validate", "plan", "apply", "approval-request"):
+                if stage not in templates:
+                    continue
+                env = templates[stage]["container"]["env"]
+                env.extend({"name": k, "value": v} for k, v in {
+                    "IACSTACK_BACKEND": "s3",
+                    "IACSTACK_S3_BUCKET": "iacstack-state-e2e",
+                    "IACSTACK_S3_REGION": "us-east-1",
+                    "IACSTACK_S3_PREFIX": "kind/e2e",
+                }.items())
+                if stage not in ("plan", "apply"):
+                    continue
+                # Point the test SDK at Moto and use only disposable credentials.
+                env.extend({"name": k, "value": v} for k, v in {
+                    "AWS_ACCESS_KEY_ID": "iacstack-local",
+                    "AWS_SECRET_ACCESS_KEY": "iacstack-local-artifacts",
+                    "AWS_ENDPOINT_URL_S3": S3_ENDPOINT,
+                    "AWS_ENDPOINT_URL_STS": S3_ENDPOINT,
+                    "AWS_ENDPOINT_URL_IAM": S3_ENDPOINT,
+                    "AWS_EC2_METADATA_DISABLED": "true",
+                    "TF_CLI_ARGS_init": "-backend-config=use_path_style=true "
+                                        "-backend-config=skip_credentials_validation=true "
+                                        "-backend-config=skip_requesting_account_id=true "
+                                        "-backend-config=skip_metadata_api_check=true",
+                }.items())
+        values = yaml.safe_load((root / "controller-values.yaml").read_text())
+        alias = next(w for w in values["workflows"] if w["name"] == names[0])
+        alias.update(name=names[1], templateRef={"name": workflow["metadata"]["name"]})
+        config["workflows"].append(alias)
+        if alias["contract"]["authorization"]:
+            # Scope each fixture to its own stack; never replace another Role.
+            claim_objects = [obj for obj in bundle if obj["kind"] in ("Role", "RoleBinding")]
+            for obj in claim_objects:
+                obj["metadata"]["name"] += f"-{fixture}"
+                if obj["kind"] == "RoleBinding":
+                    obj["roleRef"]["name"] = obj["metadata"]["name"]
+                else:
+                    for rule in obj["rules"]:
+                        rule["resourceNames"] = [names[1]]
+            self.apply(*claim_objects)
+        self.apply(workflow)
+        stack = yaml.safe_load((root / source / "stack.yaml").read_text())
+        stack["metadata"]["name"] = names[1]
+        stack["spec"]["workflowRef"]["name"] = names[1]
+        dest = self.diagnostics / diagnostic
+        dest.mkdir(exist_ok=True)
+        (dest / f"{names[1]}.yaml").write_text(yaml.safe_dump(stack))
+
+    def setup_managed(self, config):
+        self.setup_artifact_repository()
+        for lab in ("direct", "manual", "opa", "checkov", "combined"):
+            self.explicit_fixture(config, lab, lab, "managed", managed=True)
+        self.explicit_fixture(config, "manual", "expire", "expiry", managed=True, ttl="15s")
+        self.explicit_fixture(config, "manual", "native", "managed")
+
+    def setup_html_report(self, config):
+        self.setup_artifact_repository()
+        self.explicit_fixture(config, "direct", "html-report", "html-report", report=True)
+        self.explicit_fixture(config, "direct", "no-html-report", "no-html-report")
+
+    def setup_s3_state(self, config):
+        # Moto state storage is separate from Argo review artifacts.
+        self.artifact_command("create-bucket", "--bucket", "iacstack-state-e2e")
+        self.artifact_command("put-bucket-versioning", "--bucket", "iacstack-state-e2e",
+                              "--versioning-configuration", "Status=Enabled")
+        self.explicit_fixture(config, "direct", "s3-direct", "s3-state", s3=True)
+        self.explicit_fixture(config, "combined", "s3-governed", "s3-state", s3=True)
 
     def artifact_command(self, subcommand, *args):
         return self.kubectl("-n", WORKFLOWS, "exec", "deployment/fixture-git", "--",
@@ -886,7 +1012,278 @@ def quickstart(lab):
     lab.patch(name, reconciliation={"driftCheckInterval": None})
 
 
+def managed_approval(lab):
+    def role(namespace, name, rules, subjects):
+        lab.apply({"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role",
+                   "metadata": {"name": name, "namespace": namespace}, "rules": rules},
+                  {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+                   "metadata": {"name": name, "namespace": namespace},
+                   "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": name},
+                   "subjects": [{"kind": "ServiceAccount", "name": x, "namespace": STACKS} for x in subjects]})
+
+    for who in ("reviewer", "reader", "outsider"):
+        lab.kubectl("-n", STACKS, "create", "serviceaccount", who)
+    role(WORKFLOWS, "managed-review", [
+        {"apiGroups": ["argoproj.io"], "resources": ["workflows"], "verbs": ["get"]},
+        {"apiGroups": [""], "resources": ["configmaps"], "resourceNames": ["iacstack-managed-artifacts"], "verbs": ["get"]},
+    ], ["reviewer", "reader"])
+    role(STACKS, "managed-decision", [{"apiGroups": ["iacstack.io"], "resources": ["iacstackapprovals"],
+                                      "verbs": ["create"]}], ["reviewer"])
+    def as_user(who):
+        return f"--as=system:serviceaccount:{STACKS}:{who}"
+
+    def explain(name):
+        stack = lab.stack(name) or {}
+        workflow = lab.active_workflow(name) or {}
+        print("Managed test diagnostics:", name, lab.reason(name), lab.execution(name).get("reason"), flush=True)
+        nodes = workflow.get("status", {}).get("nodes", {})
+        for ident, node in nodes.items():
+            print("node", ident, node.get("displayName"), node.get("phase"), node.get("message", ""), flush=True)
+        if stack.get("status", {}).get("result"):
+            print("result", stack["status"]["result"], flush=True)
+        for pod in lab.get(WORKFLOWS, "pods", selector=f"workflows.argoproj.io/workflow={workflow.get('metadata', {}).get('name', 'missing')}")["items"]:
+            node_id = pod["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id")
+            if nodes.get(node_id, {}).get("phase") in ("Failed", "Error") or pod.get("status", {}).get("phase") == "Failed":
+                for container in ("main", "wait"):
+                    log = lab.kubectl("-n", WORKFLOWS, "logs", pod["metadata"]["name"], "-c", container, "--tail=20", check=False)
+                    print(container, log.stdout or log.stderr, flush=True)
+
+    def expect(name, phase, reason=None):
+        def probe():
+            attempt = lab.execution(name)
+            if not attempt.get("finishedAt"):
+                return None
+            if attempt.get("result") != phase or (reason and attempt.get("reason") != reason):
+                explain(name)
+                raise AssertionError(f"{name} ended in {attempt.get('result')}, expected {phase}")
+            return attempt
+        try:
+            return lab.wait(f"{name} -> {phase}", probe)
+        except AssertionError:
+            explain(name)
+            raise
+
+    def start(recipe, message=None, variant="managed"):
+        obj = yaml.safe_load((lab.diagnostics / variant / f"compose-{recipe}.yaml").read_text())
+        if message:
+            obj["spec"]["inputs"]["message"] = message
+        lab.apply(obj)
+        return obj["metadata"]["name"]
+
+    def wait_gate(name):
+        def probe():
+            run = lab.execution(name)
+            return run if run.get("approval", {}).get("pending") and run.get("approvalState") == "Pending" else None
+        return lab.wait(f"managed gate on {name}", probe)
+
+    def decision(name, gate, verdict, plan=None):
+        return {"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackApproval",
+                "metadata": {"name": gate["recordName"], "namespace": STACKS},
+                "spec": {"stack": name, "stackUID": lab.stack(name)["metadata"]["uid"],
+                         "workflowUID": gate["workflowUID"], "nodeID": gate["nodeID"],
+                         "planID": plan or gate["planID"], "decision": verdict,
+                         "fields": {"chg": "CHG00042"} if verdict == "Approve" else {}}}
+
+    name = start("manual")
+    gate = wait_gate(name)["approval"]
+    denied = lab.kubectl(as_user("reader"), "create", "-f", "-",
+                         data=yaml.safe_dump(decision(name, gate, "Approve")), check=False)
+    require(denied.returncode and "Forbidden" in denied.stderr, "read-only user submitted a decision")
+    require(lab.kubectl(as_user("reviewer"), "auth", "can-i", "patch", "workflows.argoproj.io", "-n", WORKFLOWS,
+                        check=False).stdout.strip() == "no", "reviewer can patch Argo workflows")
+    require(lab.kubectl(as_user("reviewer"), "auth", "can-i", "get", "secrets", "-n", WORKFLOWS,
+                        check=False).stdout.strip() == "no", "reviewer can read storage credentials")
+
+    wrong = "0" * 64 if gate["planID"] != "0" * 64 else "1" * 64
+    lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(name, gate, "Approve", wrong)))
+    lab.wait("wrong plan rejected", lambda: lab.execution(name).get("approvalState") == "InvalidDecision")
+    require(not lab.get("iacstack-quickstart", "cm", name, missing=True), "wrong plan was applied")
+    lab.kubectl("-n", STACKS, "delete", "iacstackapproval", gate["recordName"])
+
+    pods = lab.get(WORKFLOWS, "pods", selector=f"workflows.argoproj.io/workflow={gate['workflow']}")["items"]
+    plan_pod = next(p["metadata"]["name"] for p in pods
+                    if p["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == gate["artifactNodeID"])
+    lab.kubectl("-n", WORKFLOWS, "delete", "pod", plan_pod, "--wait=true")
+    forward = subprocess.Popen(["kubectl", "--kubeconfig", str(lab.kubeconfig), "-n", WORKFLOWS,
+                                "port-forward", "service/argo-workflows-server", ":2746"],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+        require(select.select([forward.stdout], [], [], 20)[0], "Argo port-forward did not become ready")
+        addr = forward.stdout.readline()
+        port = re.search(r"127\.0\.0\.1:(\d+)", addr)
+        require(port, "Argo port-forward has no localhost address")
+        endpoint = (f"https://127.0.0.1:{port[1]}/artifact-files/{WORKFLOWS}/workflows/"
+                    f"{gate['workflow']}/{gate['artifactNodeID']}/outputs/{gate['artifact']}")
+        for identity, expected in (("reader", True), ("outsider", False)):
+            token = lab.kubectl("-n", STACKS, "create", "token", identity, "--duration=10m").stdout.strip()
+            result = subprocess.run(["curl", "-kfsS", "--max-time", "20", "-H", "@-", endpoint],
+                                    input=f"Authorization: Bearer {token}\n", text=True, capture_output=True, timeout=25)
+            require((result.returncode == 0) == expected, f"unexpected artifact access for {identity}: {result.stderr}")
+            if expected:
+                require("kubernetes_config_map_v1.example" in result.stdout, "artifact is not the planned ConfigMap diff")
+    finally:
+        forward.terminate()
+        forward.wait(timeout=10)
+    lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(name, gate, "Approve")))
+    expect(name, "Ready", reason="Verified")
+    require(lab.get("iacstack-quickstart", "cm", name), "approved plan did not apply")
+
+    names = [start(recipe) for recipe in ("direct", "checkov", "combined")]
+    for direct in names:
+        expect(direct, "Ready", reason="Verified")
+        require(not lab.execution(direct).get("approval"), "unnecessary human gate")
+    opa = start("opa", "review-me")
+    opa_gate = wait_gate(opa)["approval"]
+    lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(opa, opa_gate, "Reject")))
+    expect(opa, "ReconcileBlocked")
+    require(not lab.get("iacstack-quickstart", "cm", opa, missing=True), "rejected plan was applied")
+    # OPA denial must not open a gate or replace an already applied ConfigMap.
+    combo = "compose-combined"
+    first = lab.execution(combo)["sequence"]
+    lab.patch(combo, inputs={"message": "deny-me"})
+    lab.terminal(combo, "ReconcileBlocked", after=first)
+    require(not lab.execution(combo).get("approval"), "OPA denial opened a gate")
+    require(lab.get("iacstack-quickstart", "cm", combo)["data"]["message"] != "deny-me",
+            "OPA denied change was applied")
+    # The unmodified lab uses native Argo approval. Exercise both decisions.
+    native = start("native")
+    previous = lab.wait("native gate", lambda: lab.gate(native))
+    lab.approval(previous, "Reject")
+    denied = expect(native, "ReconcileBlocked")
+    require(not lab.get("iacstack-quickstart", "cm", native, missing=True), "native reject changed the target")
+    lab.patch(native, inputs={"message": "native approved"})
+    gate = lab.wait("new native gate", lambda: (g := lab.gate(native)) and g[0] != previous[0] and g)
+    require(not lab.execution(native).get("approval"), "native gate became managed")
+    lab.approval(gate, "Approve")
+    lab.terminal(native, "Ready", after=denied["sequence"], reason="Verified")
+    expire = start("expire", variant="expiry")
+    expired_gate = wait_gate(expire)["approval"]
+    expect(expire, "ReconcileBlocked")
+    lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(expire, expired_gate, "Approve")))
+    require(not lab.get("iacstack-quickstart", "cm", expire, missing=True), "expired plan was applied")
+
+
+def html_report(lab):
+    """Verify optional HTML on a real workflow and retrieve it without a Plan pod."""
+    marker = f"html-plan-private-test-value-{uuid.uuid4().hex}"
+    for recipe, enabled in (("html-report", True), ("no-html-report", False)):
+        name = f"compose-{recipe}"
+        obj = yaml.safe_load((lab.diagnostics / recipe / f"{name}.yaml").read_text())
+        obj["spec"]["inputs"]["message"] = marker
+        lab.apply(obj)
+        lab.wait(f"{name} applied", lambda: lab.execution(name).get("finishedAt"))
+        attempt = lab.execution(name)
+        require(attempt.get("result") == "Ready" and attempt.get("reason") == "Verified",
+                f"{name} did not apply: {attempt.get('result')}, {attempt.get('reason')}")
+        cm = lab.get("iacstack-quickstart", "cm", name)
+        require(cm.get("data", {}).get("message") == marker, "test value was not really applied")
+
+        workflow = lab.active_workflow(name)
+        nodes = workflow["status"]["nodes"]
+        plan_nodes = [(ident, node) for ident, node in nodes.items()
+                      if node.get("type") == "Pod" and node.get("displayName") == "plan"]
+        require(len(plan_nodes) == 1, f"expected exactly one Plan pod node for {name}")
+        node_id, node = plan_nodes[0]
+        artifacts = [item for item in node.get("outputs", {}).get("artifacts", []) if item["name"] == "plan-review"]
+        require(len(artifacts) == int(enabled), f"unexpected HTML artifact declaration for {name}")
+        if not enabled:
+            continue
+        pods = lab.get(WORKFLOWS, "pods", selector=f"workflows.argoproj.io/workflow={workflow['metadata']['name']}")["items"]
+        pod = next(p["metadata"]["name"] for p in pods
+                   if p["metadata"].get("annotations", {}).get("workflows.argoproj.io/node-id") == node_id)
+        lab.kubectl("-n", WORKFLOWS, "delete", "pod", pod, "--wait=true")
+        require(not lab.get(WORKFLOWS, "pod", pod, missing=True), "Plan pod was not deleted")
+
+        identity = "html-report-reader"
+        lab.kubectl("-n", STACKS, "create", "serviceaccount", identity)
+        lab.apply({"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role",
+                   "metadata": {"name": identity, "namespace": WORKFLOWS},
+                   "rules": [{"apiGroups": ["argoproj.io"], "resources": ["workflows"], "verbs": ["get"]},
+                             {"apiGroups": [""], "resources": ["configmaps"], "verbs": ["get"],
+                              "resourceNames": ["iacstack-managed-artifacts"]}]},
+                  {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+                   "metadata": {"name": identity, "namespace": WORKFLOWS},
+                   "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": identity},
+                   "subjects": [{"kind": "ServiceAccount", "name": identity, "namespace": STACKS}]})
+        token = lab.kubectl("-n", STACKS, "create", "token", identity, "--duration=10m").stdout.strip()
+        with subprocess.Popen(["kubectl", "--kubeconfig", str(lab.kubeconfig), "-n", WORKFLOWS,
+                               "port-forward", "service/argo-workflows-server", ":2746"],
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as forward:
+            try:
+                require(select.select([forward.stdout], [], [], 20)[0], "Argo port-forward did not become ready")
+                port = re.search(r"127\.0\.0\.1:(\d+)", forward.stdout.readline())
+                require(port, "Argo port-forward has no localhost address")
+                endpoint = (f"https://127.0.0.1:{port[1]}/artifact-files/{WORKFLOWS}/workflows/"
+                            f"{workflow['metadata']['name']}/{node_id}/outputs/plan-review")
+                result = subprocess.run(["curl", "-kfsS", "--max-time", "20", "-H", "@-", endpoint],
+                                        input=f"Authorization: Bearer {token}\n", text=True,
+                                        capture_output=True, timeout=25)
+                require(result.returncode == 0, f"could not download the HTML artifact: {result.stderr}")
+                body = result.stdout
+                require(body.lower().lstrip().startswith("<!doctype html>") and "</html>" in body,
+                        "the artifact is not a standalone HTML document")
+                require("<h1>Plan review</h1>" in body and "<span>1 create</span>" in body
+                        and "<code>kubernetes_config_map_v1.example</code>" in body,
+                        "the HTML does not summarize the planned ConfigMap creation")
+                require(marker not in body, "raw plan value leaked into the HTML artifact")
+            finally:
+                forward.terminate()
+                forward.wait(timeout=10)
+
+
+def s3_state(lab):
+    """Exercise a direct and a governed recipe against real S3 API requests in Moto."""
+    bucket = "iacstack-state-e2e"
+    names = ("compose-s3-direct", "compose-s3-governed")
+
+    def await_apply(name, previous=0):
+        def probe():
+            run = lab.execution(name)
+            if run.get("sequence", 0) <= previous or not run.get("finishedAt"):
+                return None
+            if run.get("result") != "Ready" or run.get("reason") != "Verified":
+                workflow = lab.active_workflow(name) or {}
+                nodes = workflow.get("status", {}).get("nodes", {})
+                failed = [(node.get("displayName"), node.get("message")) for node in nodes.values()
+                          if node.get("phase") in ("Error", "Failed")]
+                raise AssertionError(f"{name} did not apply: {run.get('result')}, {run.get('reason')}, {failed}")
+            return run
+        return lab.wait(f"S3 state apply for {name}", probe)
+
+    for name in names:
+        obj = yaml.safe_load((lab.diagnostics / "s3-state" / f"{name}.yaml").read_text())
+        lab.apply(obj)
+    for name in names:
+        await_apply(name)
+        require(lab.get("iacstack-quickstart", "cm", name), f"missing resource for {name}")
+
+    def state_version(name):
+        obj = json.loads(lab.artifact_command("head-object", "--bucket", bucket,
+                                              "--key", f"kind/e2e/{name}/terraform.tfstate"))
+        require(obj.get("ServerSideEncryption") == "AES256", f"unencrypted state for {name}")
+        require(obj.get("VersionId"), f"state version missing for {name}")
+        return obj["VersionId"]
+
+    versions = {name: state_version(name) for name in names}
+    target = names[0]
+    previous = lab.execution(target)["sequence"]
+    message = "updated-s3-state"
+    lab.patch(target, inputs={"message": message})
+    await_apply(target, previous)
+    require(lab.get("iacstack-quickstart", "cm", target)["data"]["message"] == message,
+            "second apply did not update the resource managed by the saved state")
+    require(state_version(target) != versions[target], "second apply did not update its S3 state")
+    require(state_version(names[1]) == versions[names[1]], "one stack overwrote another stack's S3 state")
+    objects = json.loads(lab.artifact_command("list-objects-v2", "--bucket", bucket, "--prefix", "kind/e2e/"))
+    require({e["Key"] for e in objects.get("Contents", [])} ==
+            {f"kind/e2e/{name}/terraform.tfstate" for name in names},
+            "unexpected state key or leftover lock")
+
+
 SCENARIOS = {
+    "s3-state": s3_state,
+    "html-report": html_report,
+    "managed-approval": managed_approval,
     "quickstart": quickstart,
     "governed": governed,
     "independent": independent,
@@ -927,7 +1324,7 @@ def main():
             except (AssertionError, RuntimeError, KeyError, StopIteration, subprocess.TimeoutExpired) as error:
                 print(f"FAIL {name}: {error}", file=sys.stderr, flush=True)
                 failed.append(name)
-        if lab.quickstart_image and not failed and not args.keep_cluster:
+        if lab.quickstart_image and (not args.scenario or "quickstart" in args.scenario) and not failed and not args.keep_cluster:
             print("\n=== helm-uninstall ===", flush=True)
             stack = yaml.safe_load((QUICKSTART / "stack.yaml").read_text())
             name = stack["metadata"]["name"]

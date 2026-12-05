@@ -12,6 +12,8 @@ Use this section to inspect an execution, diagnose a failure, or connect the con
 - [Release security]({{< relref "/docs/operations/release-security" >}}) explains the image scans, release gates and upstream exceptions.
 - [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}) provides a disposable environment with example workflows.
 
+{{< alpha-guide "operations/terminal-approval" >}}
+
 ## Lifecycle and state
 
 Use suspension to pause new reconciliation. `Retain` preserves resources when deleting a stack. `Destroy` requests a workflow teardown. Back up state, verify the selected target, and review any destroy plan before approval. If another automation owns that backend, complete the handoff before enabling writes.

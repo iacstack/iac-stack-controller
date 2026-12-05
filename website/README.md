@@ -42,6 +42,43 @@ Open a PR from a branch in this repository and change a watched path. Once the C
 
 Cloudflare preview URLs are public by default, even though they are [marked `noindex`](https://developers.cloudflare.com/pages/configuration/preview-deployments/). Publish only content that is safe to share before merge. Do not use previews for secrets or unpublished security fixes. Fork PRs can use the local build above and the GitHub Actions artifact instead. To stop previews, disable the Cloudflare preview builds; the GitHub Pages publication process is unaffected.
 
+## Preview the next alpha without opening a PR
+
+Use the same Git repository and a separate Cloudflare Pages project. Do not
+change the domain or publishing workflow on the official GitHub Pages site.
+
+1. Open **Workers & Pages → Create → Pages → Import an existing Git repository**.
+   Connect GitHub and authorize only `iacstack/iac-stack-controller`.
+2. Create a project dedicated to the alpha preview with these settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Project name | `iacstack-alpha-preview` (or another available name) |
+   | Production branch **of this Pages project** | `dev/v0.1.0-alpha.3`, **not** `main` |
+   | Preview branches | None, unless you also want separate per-branch builds |
+   | Framework preset | None |
+   | Root directory | Repository root (leave blank) |
+   | Build command | `bash website/scripts/build-preview.sh` |
+   | Build output directory | `website/public` |
+   | Build variables in Production | `HUGO_VERSION=0.160.1`, `GO_VERSION=1.24.3`, `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1` |
+
+3. Deploy and open the project's assigned `*.pages.dev` URL. Check
+   `/docs/labs/composable/` and `/docs/operations/terminal-approval/`, or their
+   `/pt-br/` equivalents. The development build includes these Hugo drafts;
+   the normal public build does not. On each language’s homepage, check the
+   reconciliation MP4 and GIF fallback. The How it works article links to that
+   same demo rather than loading it again.
+4. Only after checking the Pages URL, optionally add `preview.iacstack.io` in the
+   project's **Custom domains**. When the domain is active, set
+   `IACSTACK_PREVIEW_URL=https://preview.iacstack.io` in that project's build
+   variables and redeploy. Do not attach the bare domain `iacstack.io` or change
+   its existing DNS records. The preview is public with a noindex header, not
+   private. Do not put secrets or private data in the development branch.
+
+Local alternative: run `cd website && npm ci --ignore-scripts && hugo server -D`.
+For a local static build with the draft docs, use
+`hugo --source website -D --baseURL http://localhost:1313/` from the repository root.
+
 ## Languages and search
 
 English pages use the default Markdown filename. Add a matching `.pt-br.md` file with the same page path for Brazilian Portuguese. The sidebar and language switcher use the corresponding page in each language. Each build produces a separate client-side search index for English and Portuguese.

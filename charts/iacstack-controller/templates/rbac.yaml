@@ -16,6 +16,9 @@ metadata:
   namespace: {{ $stackNamespace | quote }}
 rules:
   - apiGroups: [iacstack.io]
+    resources: [iacstackapprovals]
+    verbs: [get]
+  - apiGroups: [iacstack.io]
     resources: [iacstacks]
     verbs: [get, list, watch, update, patch]
   - apiGroups: [iacstack.io]

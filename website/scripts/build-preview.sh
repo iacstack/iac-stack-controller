@@ -6,9 +6,16 @@ if [[ -z "${CF_PAGES_BRANCH:-}" || "$CF_PAGES_BRANCH" == main ]]; then
   exit 1
 fi
 
-preview_url="${CF_PAGES_URL:-}"
-if [[ ! "$preview_url" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.pages\.dev/?$ ]]; then
-  echo 'CF_PAGES_URL must be an HTTPS Cloudflare Pages preview URL.' >&2
+preview_url="${IACSTACK_PREVIEW_URL:-${CF_PAGES_URL:-}}"
+args=()
+if [[ "$CF_PAGES_BRANCH" =~ ^dev/v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
+  if [[ ! "$preview_url" =~ ^https://([a-z0-9-]+\.)?[a-z0-9-]+\.pages\.dev/?$ && "$preview_url" != https://preview.iacstack.io && "$preview_url" != https://preview.iacstack.io/ ]]; then
+    echo 'Development preview requires a Pages URL or https://preview.iacstack.io.' >&2
+    exit 1
+  fi
+  args+=(--buildDrafts)
+elif [[ -n "${IACSTACK_PREVIEW_URL:-}" || ! "$preview_url" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.pages\.dev/?$ ]]; then
+  echo 'CF_PAGES_URL must be an HTTPS Cloudflare Pages deployment preview URL.' >&2
   exit 1
 fi
 preview_url="${preview_url%/}/"
@@ -21,9 +28,47 @@ fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 npm ci --ignore-scripts
-hugo --baseURL "$preview_url" --gc --minify --panicOnWarning
+hugo --baseURL "$preview_url" --gc --minify --panicOnWarning --cleanDestinationDir "${args[@]}"
+
+# The Cloudflare project can call this its production branch. It is still a
+# public development preview, so explicitly prevent search indexing.
+printf '/*\n  X-Robots-Tag: noindex, nofollow\n' >> public/_headers
 
 # Verify both documentation roots and the preview origin in the generated site.
 test -s public/docs/index.html
 test -s public/pt-br/docs/index.html
 grep -Fq "$preview_url" public/sitemap.xml
+
+# The homepage is the only page that embeds the demo in each language.
+for lang in en pt-br; do
+  root=public
+  if [[ "$lang" == pt-br ]]; then root=public/pt-br; fi
+  home="$root/index.html"
+  article="$root/docs/how-it-works/index.html"
+  test "$(grep -o '<video' "$home" | wc -l)" -eq 1
+  test "$(grep -o '/media/ec2-reconciliation.gif' "$home" | wc -l)" -eq 1
+  grep -Fq "#reconciliation-demo" "$article"
+  if grep -Eq '<video|/media/ec2-reconciliation.gif' "$article"; then
+    echo 'The article should link to the demo, not embed it again.' >&2
+    exit 1
+  fi
+  for format in mp4 webp; do
+    grep -Fq "/media/ec2-reconciliation.$lang.$format" "$home"
+    test -s "public/media/ec2-reconciliation.$lang.$format"
+  done
+  if (( ${#args[@]} )); then
+    test -s "$root/docs/labs/composable/index.html"
+    test -s "$root/docs/operations/terminal-approval/index.html"
+    grep -Fq '/docs/operations/terminal-approval/' "$root/docs/operations/index.html"
+    grep -Fq '/docs/labs/composable/' "$root/docs/labs/index.html"
+  else
+    test ! -e "$root/docs/operations/terminal-approval/index.html"
+    test ! -e "$root/docs/labs/composable/index.html"
+    if grep -Fq '/docs/operations/terminal-approval/' "$root/docs/operations/index.html" ||
+       grep -Fq '/docs/labs/composable/' "$root/docs/labs/index.html"; then
+      echo 'An unreleased guide is linked from the stable docs.' >&2
+      exit 1
+    fi
+  fi
+done
+cmp ../docs/media/ec2-reconciliation.gif public/media/ec2-reconciliation.gif

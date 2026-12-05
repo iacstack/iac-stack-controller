@@ -5,31 +5,30 @@
   --namespace argo-workflows --create-namespace --wait --timeout 5m
 kubectl wait --for=condition=Established \
   crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s` -}}
-{{- else if eq $step "controller" -}}
+{{- else if eq $step "versions" -}}
 {{- `CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
 CHART_VERSION=0.1.0-alpha.2
-APP_VERSION=v0.1.0-alpha.2
-
-` -}}
-{{- partial "lab-fetch-command.html" "quickstart" -}}
-{{- `
-cd quickstart
-
-helm upgrade --install iacstack-controller "$CHART" --version "$CHART_VERSION" \
+APP_VERSION=v0.1.0-alpha.2` -}}
+{{- else if eq $step "files" -}}
+{{- printf "mkdir -p quickstart\n%s" (partial "lab-downloads.html" "quickstart") -}}
+{{- else if eq $step "install" -}}
+{{- `helm upgrade --install iacstack-controller "$CHART" --version "$CHART_VERSION" \
   --namespace platform-system --create-namespace --values controller-config.yaml \
   --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s` -}}
-{{- else if eq $step "prepare" -}}
-{{- `kubectl kustomize . > workflow-bundle.yaml &&
-  sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" \
-    workflow-bundle.yaml > workflow-release.yaml || exit 1` -}}
+{{- else if eq $step "render" -}}
+{{- `kubectl kustomize . > workflow-bundle.yaml` -}}
+{{- else if eq $step "runner" -}}
+{{- `sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" \
+  workflow-bundle.yaml > workflow-release.yaml` -}}
 {{- else if eq $step "terraform" -}}
-{{- `sed "s|iacstack-runner-opentofu:$APP_VERSION|iacstack-runner-terraform:$APP_VERSION|;s|value: tofu|value: terraform|" \
-  workflow-release.yaml > workflow-terraform.yaml &&
-  mv workflow-terraform.yaml workflow-release.yaml` -}}
-{{- else if eq $step "run" -}}
+{{- `sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-terraform:$APP_VERSION|;s|value: tofu|value: terraform|" \
+  workflow-bundle.yaml > workflow-release.yaml` -}}
+{{- else if eq $step "apply-workflow" -}}
 {{- `kubectl apply -f workflow-release.yaml
-kubectl apply -f stack.yaml
+kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct` -}}
+{{- else if eq $step "apply-stack" -}}
+{{- `kubectl apply -f stack.yaml
 kubectl -n platform-system wait --for=condition=Ready iacstack/hello-stack --timeout=5m` -}}
 {{- else if eq $step "first" -}}
 {{- `FIRST_WORKFLOW=$(kubectl -n platform-system get iacstack hello-stack \

@@ -47,6 +47,7 @@ iac_execution_runner: Usa a imagem e a ServiceAccount escolhidas para executar a
 iac_execution_return_title: O resultado volta para IaCStack.status
 iac_execution_return: O Argo expõe as saídas do runner. O controller observa o Workflow e atualiza o status da stack.
 iac_home_how: Veja como funciona
+iac_reconciliation_demo_link: Veja a reconciliação de EC2
 iac_execution_gate_title: Exemplo com aprovação manual e autorização técnica
 iac_execution_gate_review: Revisa e aprova no Argo
 iac_execution_gate_authorization: Controller autoriza a tentativa atual

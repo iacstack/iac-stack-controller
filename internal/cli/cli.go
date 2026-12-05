@@ -23,10 +23,15 @@ const (
 )
 
 const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
+  kubectl plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
+  report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO
   resolve --reference REV --binding VÍNCULO
   progress --phase Running|Waiting [--drift-detected] [diagnóstico]
+  approval request --plan-id ID --artifact NAME [--ttl 24h] [--require FIELD]
+  approval plan-path  (reads stack JSON from stdin)
+  approval decide --plan-id ID --decision Approve|Reject [--field KEY=VALUE]  (reads stack JSON from stdin)
   authorization request --token TOKEN
   authorization claim --token TOKEN [--timeout 30s]
   result --outcome Verified|NoChanges|Blocked|Cancelled [diagnóstico]
@@ -47,6 +52,10 @@ func (d details) Set(value string) error {
 }
 
 func Run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	return run(ctx, args, getenv, os.Stdin, stdout, stderr)
+}
+
+func run(ctx context.Context, args []string, getenv func(string) string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fail := func(code int, message string) int {
 		fmt.Fprintln(stderr, "iacstack:", message)
 		return code
@@ -64,7 +73,13 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	args = global.Args()
 	command := args[0]
 	args = args[1:]
-	if command == "intent" || command == "authorization" {
+	if command == "kubectl" {
+		return runOperatorCLI(ctx, args, getenv, stdout, stderr)
+	}
+	if command == "report" {
+		return runReport(args, stdin, stdout, stderr)
+	}
+	if command == "intent" || command == "authorization" || command == "approval" {
 		if len(args) == 0 {
 			return fail(exitInvalid, "subcomando obrigatório. Use --help")
 		}
@@ -72,11 +87,16 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		args = args[1:]
 	}
 
+	if command == "approval plan-path" || command == "approval decide" {
+		return runApprovalClient(command, args, stdin, stdout, stderr)
+	}
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	var reference, binding, phase, outcome, token, reason, message string
 	var drift bool
 	var timeout time.Duration
+	var artifact, planID string
+	requiredFields := fieldsList{}
 	diagnosticDetails := details{}
 	switch command {
 	case "intent read", "intent get":
@@ -86,6 +106,11 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case "progress":
 		flags.StringVar(&phase, "phase", "", "")
 		flags.BoolVar(&drift, "drift-detected", false, "")
+	case "approval request":
+		flags.StringVar(&planID, "plan-id", "", "")
+		flags.StringVar(&artifact, "artifact", "", "")
+		flags.DurationVar(&timeout, "ttl", 24*time.Hour, "")
+		flags.Var(&requiredFields, "require", "")
 	case "authorization request", "authorization claim":
 		flags.StringVar(&token, "token", "", "")
 		if command == "authorization claim" {
@@ -152,6 +177,16 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 			return fail(exitInvalid, "fase de progresso inválida")
 		}
 		output, envelope = "execution-state", progress
+	case "approval request":
+		if timeout < time.Second || timeout > 15*24*time.Hour {
+			return fail(exitInvalid, "invalid approval lifetime")
+		}
+		request := execution.ApprovalRequest{Identity: req.Identity, PlanID: planID, Artifact: artifact,
+			ExpiresAt: time.Now().UTC().Add(timeout).Truncate(time.Second), Required: requiredFields}
+		if !request.Valid(req.Identity) {
+			return fail(exitInvalid, "invalid approval request")
+		}
+		output, envelope = execution.ApprovalParameter, request
 	case "authorization request":
 		if !execution.ValidOpaque(token) {
 			return fail(exitInvalid, "token de autorização inválido")

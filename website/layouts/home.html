@@ -12,6 +12,7 @@
       <p class="iac-hero__note">{{ T "iac_home_scope" }}</p>
       <div class="iac-hero__topic-links">
         <a href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}#how-it-works">{{ T "iac_home_how" }}</a>
+        <a href="#reconciliation-demo">{{ T "iac_reconciliation_demo_link" }}</a>
         <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_path_integrate" }}</a>
       </div>
     </div>
@@ -25,6 +26,10 @@
     </ol>
     <div class="iac-mobile-search d-lg-none">{{ partial "search-input.html" . }}</div>
   </div>
+</section>
+<section class="iac-shell iac-doc-map" aria-labelledby="iac-demo-title">
+  <h2 id="iac-demo-title">{{ T "iac_reconciliation_demo_link" }}</h2>
+  {{ partial "iac-reconciliation-demo.html" (dict "pt" (eq site.Language.Lang "pt-br")) }}
 </section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-doc-map">
   <h2 id="iac-doc-map">{{ T "iac_explore" }}</h2>

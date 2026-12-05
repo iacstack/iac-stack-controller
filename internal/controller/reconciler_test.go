@@ -3,19 +3,22 @@ package controller
 import (
 	"context"
 	"encoding/json"
-	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
-	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
+	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/validation"
+	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -452,6 +455,49 @@ func TestEnvtestStatusCAS(t *testing.T) {
 	if cancelled == claimed {
 		t.Fatalf("estado concorrente incompatível: %v", status)
 	}
+
+	// Check the API's Table response used by kubectl, not just the CRD YAML.
+	o.Object["status"] = M{
+		"execution": M{"phase": "Waiting", "workflow": "custom-42", "workflowUID": "workflow-42-uid",
+			"integration": M{"namespace": "argo-workflows"}, "intent": M{"generation": int64(1)}},
+		"conditions": []any{
+			M{"type": "Reconciling", "status": "False", "reason": "Running", "message": "", "lastTransitionTime": fixed.Format(time.RFC3339)},
+			M{"type": "ExecutionWaiting", "status": "True", "reason": "Waiting", "message": "", "lastTransitionTime": fixed.Format(time.RFC3339)},
+		},
+	}
+	if err := c.Status().Update(ctx, o); err != nil {
+		t.Fatal(err)
+	}
+	if obj(obj(o.Object["status"])["execution"])["workflowUID"] != "workflow-42-uid" {
+		t.Fatal("workflow UID was pruned")
+	}
+	h, err := rest.HTTPClientFor(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(cfg.Host, "/")+"/apis/iacstack.io/v1alpha1/iacstacks", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Accept", "application/json;as=Table;g=meta.k8s.io;v=v1")
+	resp, err := h.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(resp.Body)
+		t.Fatalf("unexpected table status %d: %s", resp.StatusCode, body)
+	}
+	var table struct{ Rows []struct{ Cells []any } }
+	if err := json.NewDecoder(resp.Body).Decode(&table); err != nil || len(table.Rows) != 1 {
+		t.Fatalf("unexpected table %d: %+v (%v)", resp.StatusCode, table, err)
+	}
+	cells := table.Rows[0].Cells
+	if len(cells) != 9 || cells[1] != "ExecutionWaiting" || cells[2] != "Waiting" || cells[3] != nil ||
+		cells[5] != "Waiting" || cells[6] != "custom-42" || cells[7] != "argo-workflows" || cells[8] != float64(1) {
+		t.Fatalf("unexpected operational columns: %v", cells)
+	}
 }
 
 func TestRenamedIntegration(t *testing.T) {
@@ -800,5 +846,54 @@ func TestDependencyRecoveryWaitsForTerminatedExecution(t *testing.T) {
 	run := getRun(t, r)
 	if run["trigger"] != "DependencyReady" || num(run["sequence"]) != 2 || num(run["attempt"]) != 0 {
 		t.Fatal(run)
+	}
+}
+
+func TestExecutionLookupDoesNotFollowCurrentAlias(t *testing.T) {
+	r, _ := fixture(t)
+	a := r.Engines[r.DefaultWorkflow].(*argo.Adapter)
+	disabled := false
+	a.Config.Contract.Authorization = &disabled
+	b := *a
+	b.Config.Namespace = "another-argo"
+	r.Engines = map[string]execengine.Engine{"first": a, "second": &b}
+	r.DefaultWorkflow = "first"
+	tick(t, r, 4)
+
+	ctx := context.Background()
+	w := current(t, r)
+	if err := r.Delete(ctx, w); err != nil {
+		t.Fatal(err)
+	}
+	w.SetUID("real-execution")
+	w.SetResourceVersion("")
+	if err := r.Create(ctx, w); err != nil {
+		t.Fatal(err)
+	}
+	workflowStatus(t, r, "Running", "Waiting", "", "")
+	tick(t, r, 1)
+	old := getRun(t, r)
+	if old["phase"] != "Waiting" || old["workflowUID"] != "real-execution" ||
+		old["workflowRef"] != "first" || obj(old["integration"])["namespace"] != a.Config.Namespace {
+		t.Fatal(old)
+	}
+
+	change(t, r, "workflowRef", M{"name": "second"})
+	tick(t, r, 1)
+	run := getRun(t, r)
+	if run["workflow"] != old["workflow"] || run["workflowUID"] != old["workflowUID"] ||
+		run["workflowRef"] != old["workflowRef"] || obj(run["integration"])["namespace"] != a.Config.Namespace {
+		t.Fatal(run)
+	}
+
+	workflowStatus(t, r, "Succeeded", "", "Verified", "")
+	tick(t, r, 1)
+	if finished := getRun(t, r); finished["result"] != "Ready" || finished["workflowUID"] != old["workflowUID"] {
+		t.Fatal(finished)
+	}
+	tick(t, r, 1)
+	if next := getRun(t, r); next["workflow"] == old["workflow"] || next["workflowUID"] != nil ||
+		obj(next["integration"])["namespace"] != b.Config.Namespace {
+		t.Fatal(next)
 	}
 }

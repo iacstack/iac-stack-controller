@@ -1,0 +1,80 @@
+# Register a name for each WorkflowTemplate. The stack selects that name.
+controller:
+  stackNamespace: platform-system
+defaultWorkflow: compose-direct
+workflows:
+- name: compose-direct
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-compose-direct
+  serviceAccountName: iacstack-quickstart
+  contract:
+    authorization: false
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      result: execution-result
+- name: compose-manual
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-compose-manual
+  serviceAccountName: iacstack-quickstart
+  contract:
+    authorization: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      result: execution-result
+      state: execution-state
+      approvalRequest: approval-request
+      authorization: authorization-request
+- name: compose-opa
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-compose-opa
+  serviceAccountName: iacstack-quickstart
+  contract:
+    authorization: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      result: execution-result
+      state: execution-state
+      approvalRequest: approval-request
+      authorization: authorization-request
+- name: compose-checkov
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-compose-checkov
+  serviceAccountName: iacstack-quickstart
+  contract:
+    authorization: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      result: execution-result
+      authorization: authorization-request
+- name: compose-combined
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-compose-combined
+  serviceAccountName: iacstack-quickstart
+  contract:
+    authorization: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      resolvedSource: resolved-source
+      result: execution-result
+      state: execution-state
+      approvalRequest: approval-request
+      authorization: authorization-request

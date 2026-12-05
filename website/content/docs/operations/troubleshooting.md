@@ -6,14 +6,55 @@ weight: 5
 
 Start with the affected stack. Its status shows what the controller observed. The Workflow and its Pods show where the pipeline stopped. These commands use the [quickstart]({{< relref "/docs/getting-started" >}}) namespaces. Substitute the values from your environment.
 
+On an existing installation, the new columns require the updated CRD. See [Helm upgrades]({{< relref "/docs/operations/helm-lifecycle" >}}).
+
+<!-- alpha3-crd-upgrade -->
+## Upgrade from alpha.2 to alpha.3 {#upgrade-alpha2-alpha3}
+
+Helm does not upgrade CRDs under `crds/`. An alpha.2 upgrade needs to update `iacstacks.iacstack.io` in place and install the new `iacstackapprovals.iacstack.io` before upgrading the controller. **Do not delete or recreate the existing CRD:** deleting it can remove existing stacks. [Helm CRD lifecycle](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/).
+
+Let active workflows finish, back up stack definitions and backend state, and confirm the cluster context before running anything. Use the exact target chart archive and your existing release values, reviewing any controller and runner image overrides for the target version. Replace the release name and namespace if yours differ. This example does not fetch or publish the chart.
+
+**GitOps-managed CRDs:** sync both target manifests through the existing owning application, wait for `Established`, verify that the existing CRD UID is unchanged, and then upgrade Helm with `--skip-crds`. Do not run the manual apply commands or take ownership away from GitOps.
+
+**Manually managed upgrade:** first inspect the current fields with `kubectl get crd iacstacks.iacstack.io -o yaml --show-managed-fields`. The example stops on a conflict rather than taking ownership automatically:
+
+```bash
+(
+  set -e
+  CHART=./iacstack-controller-0.1.0-alpha.3.tgz
+  kubectl config current-context
+  workdir=$(mktemp -d)
+  trap 'rm -rf "$workdir"' EXIT
+  tar -xOf "$CHART" iacstack-controller/crds/iacstack.yaml > "$workdir/iacstack.yaml"
+  tar -xOf "$CHART" iacstack-controller/crds/approval.yaml > "$workdir/approval.yaml"
+  old_uid=$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')
+  test -n "$old_uid"
+  kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f "$workdir/iacstack.yaml"
+  kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f "$workdir/approval.yaml"
+  kubectl apply --server-side --field-manager=iacstack-crds -f "$workdir/iacstack.yaml"
+  kubectl apply --server-side --field-manager=iacstack-crds -f "$workdir/approval.yaml"
+  kubectl wait --for=condition=Established --timeout=90s \
+    crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io
+  test "$old_uid" = "$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')"
+  helm upgrade iacstack-controller "$CHART" -n platform-system \
+    -f values.yaml --skip-crds --wait --timeout 5m
+  kubectl -n platform-system get iacstacks
+)
+```
+
+**If the dry-run reports a conflict on `.spec.versions`:** the Kind rehearsal found this field owned by `helm` on the existing IaCStack CRD. Only if you confirmed that exact conflict and intend to transfer ownership to `iacstack-crds`, add `--force-conflicts` to the two apply commands for `iacstack.yaml` (dry-run first, then actual apply). Do not add it to the approval CRD or use it for a different manager or field without investigating. [Kubernetes field ownership](https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts).
+
+After rollout, inspect an existing stack and verify its managed resource and backend state. Rehearse a small intentional change on a disposable stack before upgrading a shared environment. The [Kind upgrade run](https://github.com/iacstack/iac-stack-controller/actions/runs/47487762497) validated this migration in Terraform and OpenTofu, not an upgrade on EKS.
+
 ## 1. Check the resource and its events
 
 ```bash
 STACK_NS=platform-system
 STACK=hello-stack
-WORKFLOW_NS=argo-workflows
 
 kubectl config current-context
+kubectl get iacstacks -A -o wide
 kubectl -n "$STACK_NS" get iacstack "$STACK" -o yaml
 kubectl -n "$STACK_NS" describe iacstack "$STACK"
 kubectl -n "$STACK_NS" get events \
@@ -25,6 +66,8 @@ In `spec`, check the repository, path and version in `sourceRef`, the inputs, th
 
 Compare `status.observedGeneration` with `metadata.generation`. If they differ, the status may describe a previous configuration. If they match, check the conditions and phase to determine readiness. Compare the requested `spec.sourceRef.version` with the revision resolved for the attempt when available.
 
+Start with the wide view for the active condition, execution phase, reason, Workflow, and drift. An empty drift column means unknown. `Waiting` is an execution signal, not necessarily a human approval. You can filter by team labels with `-l team=platform`. The next steps use Bash and `jq`.
+
 | Field | How to read it |
 | --- | --- |
 | `status.conditions` | Read `type`, `status`, `reason`, and `message`. The condition explains what the controller recorded for that generation. |
@@ -32,31 +75,66 @@ Compare `status.observedGeneration` with `metadata.generation`. If they differ, 
 | `status.execution.resolvedSource` | Shows the revision and target binding the executor reported for this attempt. |
 | `status.lastCheckTime`, `lastSuccessTime`, `driftPending` | Distinguish the most recent check, the most recent ready result, and outstanding drift. |
 
-## 2. Follow the Workflow name to the affected step
+## 2. Open the exact Workflow for the recorded attempt
+
+Use the **recorded** Workflow name, namespace, and UID, not the alias in the current spec. Updating an alias does not retarget a running or previous attempt.
 
 ```bash
-WORKFLOW=$(kubectl -n "$STACK_NS" get iacstack "$STACK" \
-  -o jsonpath='{.status.execution.workflow}')
-printf '%s\n' "$WORKFLOW"
+RUN=$(kubectl -n "$STACK_NS" get iacstack "$STACK" -o json |
+  jq -c '.status.execution // {}')
+WORKFLOW=$(jq -r '.workflow // empty' <<< "$RUN")
+WORKFLOW_NS=$(jq -r '.integration.namespace // empty' <<< "$RUN")
+WORKFLOW_UID=$(jq -r '.workflowUID // empty' <<< "$RUN")
+jq '{workflowRef, workflow, workflowUID, sequence, attempt, phase,
+     generation: .intent.generation}' <<< "$RUN"
 ```
 
-If the name is empty, move on to the controller logs. If it is present, use the namespace of the selected integration. To find the namespace for a recorded attempt, check `status.execution.integration.namespace` or the alias configuration.
+If there is no Workflow UID, the controller has not yet observed the object or the attempt predates this field. For older attempts, consult the [Argo logs and UI guide]({{< relref "/docs/operations/argo-ui" >}}). Otherwise, fetch the recorded Workflow and verify its UID before proceeding:
 
 ```bash
-kubectl -n "$WORKFLOW_NS" get workflow "$WORKFLOW" -o yaml
-kubectl -n "$WORKFLOW_NS" describe workflow "$WORKFLOW"
+WF=$(kubectl -n "$WORKFLOW_NS" get workflows.argoproj.io "$WORKFLOW" -o json)
+jq -e --arg uid "$WORKFLOW_UID" \
+  '$uid != "" and .metadata.uid == $uid' <<< "$WF"
+```
+
+Continue only if the command prints `true`. If the Workflow was removed or the name was reused, don't use a replacement object. When retry or drift starts another attempt, the stack points to the new attempt; keep the old reference if you're still investigating it.
+
+## 3. Discover steps and open their logs
+
+List the nodes from Argo, without depending on names such as `plan` or `apply`:
+
+```bash
+jq -r '.status.nodes // {} | to_entries[] |
+  [.key, .value.displayName, .value.type, .value.phase] | @tsv' <<< "$WF"
+```
+
+A pending `Suspend` node may indicate a gate, but it doesn't prove that someone needs to approve it. Not every node has a Pod. If Argo has compressed or offloaded node status, this query may have no rows; inspect the execution with `argo get` using an Argo Server that can read the node status.
+
+To read logs, set `NODE_ID` to the ID shown in the first column. Use the Pod's Workflow owner UID and Argo node ID to find the exact Pod, rather than constructing a Pod name:
+
+```bash
+NODE_ID='<node ID>'
 kubectl -n "$WORKFLOW_NS" get pods \
-  -l "workflows.argoproj.io/workflow=$WORKFLOW" -o wide
+  -l "workflows.argoproj.io/workflow=$WORKFLOW" -o json |
+  jq -r --arg uid "$WORKFLOW_UID" --arg node "$NODE_ID" '
+    .items[]
+    | select(any(.metadata.ownerReferences[]?;
+        .kind == "Workflow" and .uid == $uid))
+    | select(.metadata.annotations["workflows.argoproj.io/node-id"] == $node)
+    | [.metadata.name, ([.spec.initContainers[]?.name, .spec.containers[].name] | join(","))] | @tsv'
 ```
 
-Find the first failing or waiting node in the [Argo UI]({{< relref "/docs/operations/argo-ui" >}}) or in the Workflow's `status.nodes`, when available. If the node has a Pod, set `POD` to its name and run the commands below. Check the `init` or `wait` container if present when an artifact download or upload fails. For a restarted container, add `--previous` to `kubectl logs`.
+Copy the Pod and container names from the output, then run:
 
 ```bash
-kubectl -n "$WORKFLOW_NS" describe pod "$POD"
-kubectl -n "$WORKFLOW_NS" logs "$POD" -c main --timestamps
+kubectl -n "$WORKFLOW_NS" logs "$POD" -c "$CONTAINER" --timestamps
 ```
 
-## 3. Correlate the controller logs
+For a restarted container use `--previous`. If no Pod is returned, check whether it was cleaned up or whether you chose a node without a Pod. Use archived logs only if your Argo installation keeps them. This guide needs read access to IaCStacks, Workflows, Pods and `pods/log` in their respective namespaces; it requires no permission to update a Workflow. Logs and HTML reports are not copied into IaCStack status.
+
+{{< alpha-guide "operations/terminal-approval" >}}
+
+## 4. Correlate the controller logs
 
 The `IaCStack` is a Kubernetes API resource. Look for reconciliation decisions in the controller Deployment's logs and Terraform or OpenTofu execution in the pipeline Pods.
 
@@ -69,7 +147,7 @@ kubectl -n "$CONTROLLER_NS" logs -l app=iacstack-controller \
 
 The selector queries the controller replicas. Filter the JSON logs by `namespace`, `stack`, `workflow`, or `intentHash` when present. If the stack was recreated with the same name, also compare the `uid`. In your log backend, use the time window from scheduling through completion when available.
 
-## 4. Identify the next diagnostic step
+## 5. Identify the next diagnostic step
 
 | Symptom | What to check |
 | --- | --- |

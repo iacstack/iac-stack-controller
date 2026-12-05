@@ -11,6 +11,9 @@ metadata:
   namespace: platform-system
 rules:
   - apiGroups: [iacstack.io]
+    resources: [iacstackapprovals]
+    verbs: [get]
+  - apiGroups: [iacstack.io]
     resources: [iacstacks]
     verbs: [get, list, watch, update, patch]
   - apiGroups: [iacstack.io]

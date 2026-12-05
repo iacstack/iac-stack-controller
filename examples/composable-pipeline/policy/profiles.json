@@ -1,0 +1,12 @@
+{
+  "iacstack_profiles": {
+    "baseline": ["common"],
+    "kind": ["kind"],
+    "network": ["network"],
+    "database": ["database"],
+    "storage": ["storage"],
+    "compute": ["compute"],
+    "pci": ["common", "compute", "network", "database", "storage", "pci"],
+    "non-pci": ["common", "compute", "network", "database", "storage"]
+  }
+}

@@ -186,6 +186,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			}
 			return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecution", "A identidade da execução diverge da solicitação.", M{"execution": run}))
 		}
+		// An operational reference, not a scheduling or authorization input.
+		// Never point an already observed attempt at a replacement object.
+		if w != nil && w.UID != "" && str(run["workflowUID"]) == "" {
+			run["workflowUID"] = w.UID
+		}
 	}
 
 	if e != nil && !(active && !requiresAuthorization && w != nil) {
@@ -299,12 +304,19 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 				return again(r.report(ctx, o, "DriftDetected", "ExternalChange", request.Workflow, values))
 			}
 		}
+		if w != nil && !w.Phase.Terminal() && !contractError && !changed && !suspended && eligible && !applying &&
+			(w.ApprovalExpected || yes(run["approvalExpected"])) {
+			handled, result, err := r.reconcileApproval(ctx, o, run, engine, request, w)
+			if handled {
+				return result, err
+			}
+		}
 		if w != nil && !w.Phase.Terminal() {
 			phase, kind, reason := w.Phase, "Reconciling", "Running"
 			switch {
 			case applying:
 				phase, reason = execengine.Applying, "Applying"
-			case requiresAuthorization && !contractError && !changed && !suspended && eligible && w.Phase == execengine.AuthorizationRequested && w.Authorization != "":
+			case requiresAuthorization && !contractError && !changed && !suspended && eligible && w.Phase == execengine.AuthorizationRequested && w.Authorization != "" && canAuthorizeApproval(run, w):
 				run["authorization"] = w.Authorization
 				phase, reason = execengine.AuthorizationRequested, "AuthorizationRequested"
 			case phase == execengine.Waiting:

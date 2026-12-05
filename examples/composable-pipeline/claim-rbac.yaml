@@ -1,0 +1,43 @@
+# Runner claim permissions for the four protected lab stacks only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-compose-claim
+  namespace: platform-system
+rules:
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstacks
+  resourceNames:
+  - compose-manual
+  - compose-opa
+  - compose-checkov
+  - compose-combined
+  verbs:
+  - get
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstacks/status
+  resourceNames:
+  - compose-manual
+  - compose-opa
+  - compose-checkov
+  - compose-combined
+  verbs:
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-compose-claim
+  namespace: platform-system
+subjects:
+- kind: ServiceAccount
+  name: iacstack-quickstart
+  namespace: argo-workflows
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-compose-claim

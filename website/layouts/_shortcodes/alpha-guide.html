@@ -1,0 +1,3 @@
+{{- with site.GetPage (printf "/docs/%s" (.Get 0)) -}}
+<p>{{ if eq site.Language.Lang "pt-br" }}Prévia da próxima alpha:{{ else }}Next alpha preview:{{ end }} <a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a>.</p>
+{{- end -}}

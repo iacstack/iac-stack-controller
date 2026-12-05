@@ -2,8 +2,8 @@ apiVersion: v2
 name: iacstack-controller
 description: Reconcile Kubernetes IaCStacks through Argo Workflows.
 type: application
-version: 0.1.0-alpha.2
-appVersion: "v0.1.0-alpha.2"
+version: 0.1.0
+appVersion: "v0.1.0"
 home: https://iacstack.io/
 sources:
   - https://github.com/iacstack/iac-stack-controller

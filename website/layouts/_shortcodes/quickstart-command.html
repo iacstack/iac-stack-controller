@@ -7,8 +7,8 @@ kubectl wait --for=condition=Established \
   crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s` -}}
 {{- else if eq $step "versions" -}}
 {{- `CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.1.0-alpha.2
-APP_VERSION=v0.1.0-alpha.2` -}}
+CHART_VERSION=0.1.0
+APP_VERSION=v0.1.0` -}}
 {{- else if eq $step "files" -}}
 {{- printf "mkdir -p quickstart\n%s" (partial "lab-downloads.html" "quickstart") -}}
 {{- else if eq $step "install" -}}

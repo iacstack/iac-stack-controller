@@ -18,7 +18,7 @@ After selecting the release and creating your `values.yaml`, a manual upgrade in
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.1.0-alpha.2
+CHART_VERSION=0.1.0
 
 # Run these two commands when that release requires an updated CRD.
 helm show crds "$CHART" --version "$CHART_VERSION" > iacstack-crd.yaml

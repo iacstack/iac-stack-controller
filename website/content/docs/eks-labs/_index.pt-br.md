@@ -76,7 +76,7 @@ Use uma instalação dedicada: os values registram os aliases dos labs e substit
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.1.0-alpha.2 --namespace platform-system --create-namespace \
+  --version 0.1.0 --namespace platform-system --create-namespace \
   --values rendered/controller-values.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
 kubectl apply --dry-run=server -k rendered &&

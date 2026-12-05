@@ -45,7 +45,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.repository == 'iacstack/iac-stack-controller' &&
-      github.ref == 'refs/heads/test/alpha3-eks-homologation'
+      github.ref == 'refs/heads/test/release-homologation'
     environment: aws-e2e
     runs-on: ubuntu-24.04
     timeout-minutes: 100
@@ -79,7 +79,7 @@ jobs:
           EXPECTED_ACTOR_ID: ${{ vars.AWS_E2E_ACTOR_ID }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
-          [[ "$GITHUB_REF" == refs/heads/test/alpha3-eks-homologation ]]
+          [[ "$GITHUB_REF" == refs/heads/test/release-homologation ]]
           [[ "$EXPECTED_ACTOR_ID" =~ ^[0-9]+$ && "$GITHUB_ACTOR_ID" == "$EXPECTED_ACTOR_ID" ]]
           [[ "$TRIGGERING_ACTOR" == "$GITHUB_ACTOR" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
           [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ && "$EKS_SESSION_ID" =~ ^[a-z][a-z0-9-]{3,23}$ ]]

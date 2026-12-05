@@ -103,7 +103,7 @@ jobs:
           # The published chart's CRD is owned by Helm. Transfer ownership only
           # for that exact existing project CRD; do not force unrelated fields on the new CRD.
           crd_uid="$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')"
-          kubectl get crd iacstacks.iacstack.io -o json | jq -e 'any(.metadata.managedFields[]; .manager == "helm")'
+          kubectl get crd iacstacks.iacstack.io -o json --show-managed-fields | jq -e 'any(.metadata.managedFields[]?; .manager == "helm")'
           kubectl apply --server-side --dry-run=server --force-conflicts --field-manager=iacstack-crds -f charts/iacstack-controller/crds/iacstack.yaml
           kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f charts/iacstack-controller/crds/approval.yaml
           kubectl apply --server-side --force-conflicts --field-manager=iacstack-crds -f charts/iacstack-controller/crds/iacstack.yaml

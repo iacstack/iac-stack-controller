@@ -8,7 +8,7 @@ on:
         default: v0.1.0-alpha.2
         type: string
       publication_run_id:
-        description: Successful Container images and Helm chart run ID
+        description: Successful legacy publication or accepted bundle promotion run ID
         required: true
         type: string
 permissions:
@@ -33,6 +33,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
       - name: Verify publication provenance
         run: |
           set -euo pipefail
@@ -40,9 +43,27 @@ jobs:
           [[ "$VERSION" =~ ^v${number}\.${number}\.${number}(-(alpha|beta|rc)\.${number})?$ ]]
           [[ "$PUBLICATION_RUN_ID" =~ ^[0-9]+$ ]]
           run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID")
-          source=$(jq -er 'select(.event=="workflow_dispatch" and .head_branch=="main" and .conclusion=="success" and (.path | startswith(".github/workflows/container-images.yml"))) | .head_sha' <<<"$run")
+          source=$(jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.event=="workflow_dispatch" and .head_branch=="main" and .conclusion=="success"
+              and .head_repository.full_name==$repo) | .head_sha' <<<"$run")
           [[ "$source" =~ ^[a-f0-9]{40}$ ]]
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name=="Publish images and chart to GHCR" and .conclusion=="success") | .id' | grep -Eq '^[0-9]+$'
+          path=$(jq -er '.path | split("@")[0]' <<<"$run")
+          image_source="$source"
+          case "$path" in
+            .github/workflows/container-images.yml) publication_job='Publish images and chart to GHCR' ;;
+            .github/workflows/release-candidate.yml)
+              publication_job='Promote accepted OCI bundle to GHCR'
+              gh run download "$PUBLICATION_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+                --name release-promotion --dir "$RUNNER_TEMP"
+              jq -e --arg source "$source" --arg version "$VERSION" '
+                .main_sha == $source and .version == $version and
+                (.source_sha | test("^[a-f0-9]{40}$"))' "$RUNNER_TEMP/release-promotion.json" >/dev/null
+              image_source=$(jq -er .source_sha "$RUNNER_TEMP/release-promotion.json")
+              ;;
+            *) echo "Unexpected publication workflow." >&2; exit 1 ;;
+          esac
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$PUBLICATION_RUN_ID/jobs?per_page=100&filter=latest" |
+            jq -e --arg name "$publication_job" 'any(.[].jobs[]; .name==$name and .conclusion=="success")' >/dev/null
           git merge-base --is-ancestor "$source" HEAD
           if git show-ref --verify --quiet "refs/tags/$VERSION"; then
             test "$(git rev-parse "refs/tags/$VERSION^{commit}")" = "$source"
@@ -51,7 +72,7 @@ jobs:
             echo "Release already exists; review it instead of recreating it." >&2
             exit 1
           fi
-          echo "SOURCE_SHA=$source" >> "$GITHUB_ENV"
+          printf 'SOURCE_SHA=%s\nIMAGE_SOURCE_SHA=%s\n' "$source" "$image_source" >> "$GITHUB_ENV"
       - name: Verify public packages and record digests
         run: |
           set -euo pipefail
@@ -60,10 +81,18 @@ jobs:
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           notes="$RUNNER_TEMP/package-evidence.md"
           printf '## Published artifacts\n\n' > "$notes"
+          export ORAS_REGISTRY_CONFIG="$RUNNER_TEMP/anonymous-oras.json"
+          printf '{}\n' > "$ORAS_REGISTRY_CONFIG"
+          promotion="$RUNNER_TEMP/release-promotion.json"
           for target in controller runner-opentofu runner-terraform; do
             image="ghcr.io/$owner/iacstack-$target:$VERSION"
+            if [[ -f "$promotion" ]]; then
+              wanted=$(jq -er --arg target "$target" '.digests[$target]' "$promotion")
+              observed=$(oras manifest fetch --registry-config "$ORAS_REGISTRY_CONFIG" --descriptor "$image" | jq -er .digest)
+              test "$observed" = "$wanted"
+            fi
             docker pull --platform linux/amd64 "$image"
-            test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$SOURCE_SHA"
+            test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$IMAGE_SOURCE_SHA"
             test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$image")" = "$VERSION"
             printf -- '- `%s` — `%s`\n' "$image" "$(docker inspect --format '{{index .RepoDigests 0}}' "$image")" >> "$notes"
           done
@@ -73,6 +102,11 @@ jobs:
           helm show chart "$RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" | grep -Eq "^appVersion: [\"']?$VERSION[\"']?$"
           digest=$(awk '/^Digest: sha256:/ {print $2}' "$RUNNER_TEMP/chart-pull.log")
           test -n "$digest"
+          if [[ -f "$promotion" ]]; then
+            test "$digest" = "$(jq -er .digests.chart "$promotion")"
+            echo "$(jq -er .chart_archive_sha256 "$promotion")  $RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" |
+              sha256sum -c -
+          fi
           printf -- '- `%s` version `%s` — `%s`\n' "$chart" "${VERSION#v}" "$digest" >> "$notes"
       - name: Create reviewable draft
         run: |
@@ -82,6 +116,10 @@ jobs:
           grep -Fq "## $VERSION " CHANGELOG.md || { echo "Add the release entry to CHANGELOG.md first." >&2; exit 1; }
           awk -v version="$VERSION" '/^## / { if (active) exit; if ($2==version) active=1; next } active {print}' CHANGELOG.md >> "$notes"
           printf '\n' >> "$notes"
+          if [[ -f "$RUNNER_TEMP/release-promotion.json" ]]; then
+            evidence=$(jq -er .acceptance_url "$RUNNER_TEMP/release-promotion.json")
+            printf 'Candidate commit: `%s`\n\nAcceptance evidence: %s\n\n' "$IMAGE_SOURCE_SHA" "$evidence" >> "$notes"
+          fi
           cat "$RUNNER_TEMP/package-evidence.md" >> "$notes"
           printf '\n## Maintainer review required\n\nVerify consumer acceptance, licensing/attribution, compatibility and security exceptions before publishing this draft.\n' >> "$notes"
           if ! git cat-file -e "$SOURCE_SHA:LICENSE" 2>/dev/null; then

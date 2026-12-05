@@ -46,6 +46,11 @@ The existing 15 scenarios, including quickstart, remain in six groups per engine
 
 ## Release gates
 
+For new releases, use the [manual qualification checklist](release-qualification.md) and the
+[package-once workflow](release-artifact-promotion.md). The following publication behavior
+describes the legacy rebuild workflow used for alpha.3. The new promotion path verifies and
+copies the accepted OCI digests; it does not rebuild during promotion.
+
 A release is a separate maintainer action. Core validation runs every time (Go, API/contract, Helm, Hugo, workflow lint), as do security and image builds/smoke. Full regression runs in parallel unless exact-SHA evidence is supplied. Publication requires all four reusable jobs to succeed. Security scans and image smoke builds currently construct their targets separately, and publication rebuilds for OCI attestations; exact artifact digest promotion is a future supply-chain improvement, not claimed by this design.
 
 After publication, run the consumer acceptance workflow with the release version; both engine jobs must pass for consumer acceptance. Infracost requires an explicitly enabled authenticated job and is recorded as skipped otherwise. EKS acceptance is separate and manual according to release impact. Then create and review the GitHub Release draft. Do not announce a fully validated release before reviewing these results, licensing and known limitations. See [release process](../RELEASE_PROCESS.md).

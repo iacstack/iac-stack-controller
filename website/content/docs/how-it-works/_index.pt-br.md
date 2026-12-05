@@ -10,7 +10,7 @@ Uma `IaCStack` é um recurso da API do Kubernetes que descreve a intenção de i
 
 {{< execution-flow >}}
 
-## Da intenção à EC2 em 38 segundos
+## Da intenção à EC2 em 42 segundos
 
 {{< reconciliation-demo "pt-br" >}}
 

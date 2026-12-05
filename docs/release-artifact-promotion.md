@@ -1,10 +1,10 @@
 # Package and promote a release without rebuilding
 
-This is the manual release path for new candidates after alpha.3. See the
+This is the package-once path for new release candidates. See the
 [qualification playbook](release-qualification.md), [CI and test strategy](ci-validation.md),
 [Kind scenarios](../tests/e2e/README.md) and
 [alpha.3 qualification evidence](https://github.com/iacstack/iac-stack-controller/blob/42377da033311388e5151a3691511bd3365e9445/tests/alpha3-validation.md).
-The legacy publication workflow remains available for alpha.3.
+The first official release, [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0), used the legacy rebuild workflow, not this exact-artifact promotion path.
 
 ## 1. Build the candidate once
 

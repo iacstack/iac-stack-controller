@@ -36,7 +36,7 @@ Baixe os arquivos do quickstart e instale o chart publicado do controller. Conti
 cd quickstart
 ```
 
-**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. O Helm instala o controller e a CRD, mas não instala a pipeline.
+**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. O Helm instala o controller e os dois CRDs, `IaCStack` e `IaCStackApproval`, mas não instala a pipeline. O apply direto só usa o recurso `IaCStack`.
 
 ```bash
 {{< quickstart-command "versions" >}}

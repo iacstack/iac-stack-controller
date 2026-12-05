@@ -3,7 +3,7 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Early alpha](https://img.shields.io/badge/status-early%20alpha-orange.svg)](CHANGELOG.md)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0)
 
 **Kubernetes reconciliation for your Terraform and OpenTofu workflows.**
 
@@ -29,11 +29,11 @@ You can bring an existing Terraform or OpenTofu pipeline into continuous reconci
 
 ### Operate stacks from the terminal
 
-The alpha.3 candidate adds a terminal workflow for discovering workflow steps, reading logs and artifacts, reviewing the plan, and approving the exact plan by ID. Argo Workflows still runs the pipeline, but you don't need to open its UI for these operations. Custom steps can publish their own artifacts, including policy reports. The quickstart below still points to the published alpha.2.
+With [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0), use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
 
-### From intent to EC2 in 38 seconds
+### From intent to EC2 in 42 seconds
 
-[![Silent animation: an IaCStack provisions an EC2 instance, an AWS tag changes outside the pipeline, and the workflow reconciles it according to policy.](docs/media/ec2-reconciliation.gif)](https://iacstack.io/docs/how-it-works/#reconciliation-demo)
+[![Silent animation: an IaCStack references a versioned Terraform module, provisions an EC2 instance, and reconciles drift after an AWS tag changes outside the pipeline.](docs/media/ec2-reconciliation.gif)](https://iacstack.io/docs/how-it-works/#reconciliation-demo)
 
 [Play or pause the MP4 on the documentation site](https://iacstack.io/docs/how-it-works/#reconciliation-demo) · [See the complete execution flow](https://iacstack.io/docs/how-it-works/)
 

@@ -1,6 +1,6 @@
-# Managed approval from the terminal (development)
+# Managed approval from the terminal
 
-This is opt-in for the next alpha. It is not a feature of the current published chart. It adds an operator-facing decision without moving the pipeline, storage, or policy into the controller.
+Managed approval is opt-in in v0.1.0. Native Argo approval remains available and is a separate workflow mode. It adds an operator-facing decision without moving the pipeline, storage, or policy into the controller.
 
 ## Components
 
@@ -11,9 +11,9 @@ This is opt-in for the next alpha. It is not a feature of the current published 
 
 ## Try it
 
-Use the controller, runner, and CRDs from the same development revision. Start with the explicit [manual WorkflowTemplate](../examples/composable-pipeline/manual/workflow.yaml). The OPA and combined labs can use the same optional gate. In the selected workflow:
+Use the v0.1.0 controller, runner, CRDs, and host CLI together. This is a configuration reference for an existing cluster with Argo Workflows, not the native approval quickstart. Start with the explicit [manual WorkflowTemplate](../examples/composable-pipeline/manual/workflow.yaml). The OPA and combined labs can use the same optional gate. In the selected workflow:
 
-1. Set the workflow argument `approval-mode` to `managed`. Set `approval-ttl` if you want a shorter timeout for a test. The manifest already maps the request to the precise Suspend node.
+1. In the manual WorkflowTemplate, set `runner-image` to `ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0` and `approval-mode` to `managed`. Set `approval-ttl` if you want a shorter timeout for a test. The manifest already maps the request to the precise Suspend node.
 2. In the `plan` template, set `PUBLISH_REVIEW` to `"true"`. Declare the saved text file as an output alongside `outputs.parameters`:
 
    ```yaml
@@ -24,28 +24,45 @@ Use the controller, runner, and CRDs from the same development revision. Start w
    ```
 
 3. If a change ticket is required, set `require-chg` to `"true"` and add `{name: chg, default: ""}` to the `approval` template's inputs and `{name: chg, valueFrom: {supplied: {}, default: ""}}` to its outputs. Leave both off when CHG is optional; undeclared decision fields are rejected.
-4. Configure the private Argo artifact repository and run `kubectl apply -k examples/composable-pipeline`. The application does not provision storage. Use the checked-in `controller-values.yaml`; its managed-capable aliases map the global request. Apply updated CRDs separately when upgrading Helm.
+4. Configure the private Argo artifact repository and run `kubectl apply -k examples/composable-pipeline`. The application does not provision storage. Install chart `0.1.0` with the checked-in `examples/composable-pipeline/controller-values.yaml`; its managed-capable aliases map the global request. Apply updates to CRDs separately when upgrading Helm. After the controller and templates are ready, apply `examples/composable-pipeline/manual/stack.yaml` to create the example stack.
 
 The native mode remains the default. Argo's `resume` is not approval for a managed gate.
 
 Give reviewers permission to read relevant stacks and Workflows (Argo Server in client auth mode), and grant only decision-makers `create` on `iacstackapprovals.iacstack.io` in the stack namespace. This implementation scopes decision authority by namespace; use separate namespaces for different approval groups. Submitting a decision needs stack read and approval create permissions; it does not require Workflow access. Do not give approvers write permission on Workflows or stack status, or update/delete permission on decisions. Enable Kubernetes API audit logging on decision creates if actor attribution is required. An approver cannot supply a trusted `approvedBy` field. Record lifecycle is platform-owned; invalid deterministic records can be removed by a platform administrator before a valid decision is accepted.
 
-Read the stack status once and review its Plan ID. This command returns the artifact route, not the file or any credential:
+Build the host CLI and install the example plugin from a checkout of the [v0.1.0 tag](https://github.com/iacstack/iac-stack-controller/tree/v0.1.0). Run these commands from that checkout with the Go version in `go.mod`:
 
 ```bash
-kubectl -n platform-system get iacstack compose-manual -o json |
-  iacstack approval plan-path
+mkdir -p "$HOME/.local/bin"
+go build -o "$HOME/.local/bin/iacstack" ./cmd/iacstack
+install -m 0755 examples/composable-pipeline/kubectl-iacstack "$HOME/.local/bin/kubectl-iacstack"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-Use a trusted HTTPS Argo Server URL and a short-lived token from your Kubernetes authentication setup. For a single command, install the example executable `kubectl-iacstack` alongside the CLI, and set `IACSTACK_ARGO_URL` and `IACSTACK_ARGO_TOKEN` for the read command.
+Set `IACSTACK_ARGO_URL` to the trusted HTTPS Argo Server endpoint and `IACSTACK_ARGO_TOKEN` to a short-lived token from your Kubernetes authentication setup.
+
+Take one snapshot of the pending approval. Read its plan ID and use that same snapshot to open the review artifact.
 
 ```bash
-kubectl iacstack plan compose-manual -n platform-system
-kubectl iacstack approve compose-manual -n platform-system --plan-id "$REVIEWED_ID" --field chg=CHG00042
+SNAPSHOT="$(kubectl -n platform-system get iacstack compose-manual -o json)"
+REVIEWED_ID="$(jq -er 'select(.status.execution.approval.pending == true) | .status.execution.approval.planID | strings | select(length > 0)' <<< "$SNAPSHOT")"
+printf 'Plan ID: %s\n' "$REVIEWED_ID"
+```
+
+```bash
+ARTIFACT_PATH="$(iacstack approval plan-path <<< "$SNAPSHOT")" &&
+  printf 'Authorization: Bearer %s\n' "$IACSTACK_ARGO_TOKEN" |
+    curl -fsS --proto '=https' -H @- "${IACSTACK_ARGO_URL%/}$ARTIFACT_PATH"
+```
+
+Only after reviewing the returned plan, approve its ID. Restart the review if the plan changed. If the workflow explicitly requires CHG, add `--field chg=CHG00042`. Rejection does not require CHG.
+
+```bash
+kubectl iacstack approve compose-manual -n platform-system --plan-id "$REVIEWED_ID"
 kubectl -n platform-system get iacstack compose-manual -w
 ```
 
-If the workflow does not require CHG, omit `--field`. A rejection does not require a CHG. Watch the stack for the current phase and final condition. A Kubernetes create response confirms the decision record was submitted, not that the Apply succeeded.
+A Kubernetes create response confirms the decision was submitted, not that Apply succeeded. Watch the current phase and final condition. For a quick read of the current plan (not a substitute for binding a decision to a reviewed snapshot), use `kubectl iacstack plan compose-manual -n platform-system`.
 
 ## Inspect any workflow step
 

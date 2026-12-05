@@ -134,41 +134,42 @@ load_bundle() (
 )
 
 target_ref() {
-  if [[ "$1" == chart ]]; then
-    printf 'ghcr.io/%s/charts/iacstack-controller:%s' "${GITHUB_REPOSITORY_OWNER,,}" "${VERSION#v}"
+  local target="$1" path=''
+  if [[ "${2:-official}" == preview ]]; then
+    [[ "${PREVIEW_ID:-}" =~ ^rc\.[1-9][0-9]*$ ]] || die 'Use an explicit preview ID such as rc.1.'
+    path="preview/${VERSION#v}/$PREVIEW_ID/"
+  fi
+  if [[ "$target" == chart ]]; then
+    printf 'ghcr.io/%s/%scharts/iacstack-controller:%s' "${GITHUB_REPOSITORY_OWNER,,}" "$path" "${VERSION#v}"
   else
-    printf 'ghcr.io/%s/iacstack-%s:%s' "${GITHUB_REPOSITORY_OWNER,,}" "$1" "$VERSION"
+    printf 'ghcr.io/%s/%siacstack-%s:%s' "${GITHUB_REPOSITORY_OWNER,,}" "$path" "$target" "$VERSION"
   fi
 }
 
-promote_bundle() {
-  check_version
-  local sha source_tree target ref known want error_file
-  local -A skip=()
-  [[ "$ACCEPTED_MANIFEST_SHA256" =~ $sha256 ]] || die 'Enter the accepted manifest SHA-256.'
-  local evidence_prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/"
-  [[ "$ACCEPTANCE_URL" == "$evidence_prefix"* && ! "$ACCEPTANCE_URL" =~ [[:space:]] ]] ||
-    die 'Enter the evidence URL in this GitHub repository.'
+load_reviewed_candidate() {
+  local sha digest
+  [[ "${ACCEPTED_MANIFEST_SHA256:-}" =~ $sha256 ]] || die 'Enter the reviewed manifest SHA-256.'
   sha="$(check_run '.github/workflows/release-candidate.yml')"
   [[ "$sha" =~ $hex ]]
   jobs_json | jq -e 'any(.[]; .name == "Package unpublished OCI bundle" and .conclusion == "success")' >/dev/null
   mkdir -p "$BUNDLE"
   gh run download "$EVIDENCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-candidate-bundle --dir "$BUNDLE"
-  [[ "$(hash "$BUNDLE/manifest.json")" == "$ACCEPTED_MANIFEST_SHA256" ]] || die 'Accepted manifest SHA-256 does not match.'
+  digest="$(hash "$BUNDLE/manifest.json")"
+  [[ "$digest" == "$ACCEPTED_MANIFEST_SHA256" ]] || die 'Reviewed manifest SHA-256 does not match.'
   check_bundle
   [[ "$(jq -er .source_sha "$BUNDLE/manifest.json")" == "$sha" ]] || die 'Candidate provenance does not match.'
-  source_tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha)"
-  [[ "$source_tree" == "$(jq -er .source_tree "$BUNDLE/manifest.json")" &&
-    "$source_tree" == "$(git rev-parse 'HEAD^{tree}')" ]] ||
-    die 'main differs from the accepted candidate. Build and accept a new candidate.'
-  grep -Fq "## $VERSION " CHANGELOG.md || die 'Add the version to CHANGELOG.md before packaging.'
+  candidate_tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha)"
+  [[ "$candidate_tree" == "$(jq -er .source_tree "$BUNDLE/manifest.json")" ]] ||
+    die 'The bundle does not match its original Git tree.'
+}
 
-  printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+copy_bundle() {
+  local destination="$1" target ref known want error_file
+  local -A skip=()
   error_file="$RUNNER_TEMP/release-registry-error"
-  # Preflight every destination. On retry, accept an existing tag only if its
-  # digest is already the intended one; never replace a different artifact.
+  # Preflight every destination so a conflicting tag cannot start a partial publish.
   for target in "${targets[@]}"; do
-    ref="$(target_ref "$target")"
+    ref="$(target_ref "$target" "$destination")"
     want="$(layout_digest "$BUNDLE/$target")"
     if known="$(oras manifest fetch --descriptor "$ref" 2>"$error_file")"; then
       [[ "$(jq -er .digest <<<"$known")" == "$want" ]] || die "Version tag already points to different content: $ref"
@@ -179,7 +180,7 @@ promote_bundle() {
     fi
   done
   for target in "${targets[@]}"; do
-    ref="$(target_ref "$target")"
+    ref="$(target_ref "$target" "$destination")"
     want="$(layout_digest "$BUNDLE/$target")"
     if [[ "${skip[$target]:-}" != 1 ]]; then
       oras cp --from-oci-layout "$BUNDLE/$target@$want" "$ref"
@@ -187,9 +188,64 @@ promote_bundle() {
     [[ "$(oras manifest fetch --descriptor "$ref" | jq -er .digest)" == "$want" ]] ||
       die "Published digest mismatch: $ref"
   done
-  jq --arg main "$GITHUB_SHA" --arg run "$EVIDENCE_RUN_ID" \
+}
+
+preview_bundle() {
+  check_version
+  [[ "${PREVIEW_ID:-}" =~ ^rc\.[1-9][0-9]*$ ]] || die 'Use an explicit preview ID such as rc.1.'
+  load_reviewed_candidate
+  printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+  copy_bundle preview
+  jq --arg run "$EVIDENCE_RUN_ID" --arg id "$PREVIEW_ID" --arg hash "$ACCEPTED_MANIFEST_SHA256" \
+    '. + {candidate_run_id:$run,preview_id:$id,accepted_manifest_sha256:$hash}' \
+    "$BUNDLE/manifest.json" > "$PREVIEW_RECEIPT"
+  printf 'Preview only (acceptance pending): `%s`\n' "$(target_ref chart preview)" >> "$GITHUB_STEP_SUMMARY"
+  printf 'Verify the preview packages allow anonymous pull before sharing.\n' >> "$GITHUB_STEP_SUMMARY"
+}
+
+verify_preview() {
+  [[ "${PREVIEW_RUN_ID:-}" =~ ^[0-9]+$ ]] || die 'Enter a successful preview run ID.'
+  local target ref want receipt anonymous
+  gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIEW_RUN_ID" |
+    jq -e --arg repo "$GITHUB_REPOSITORY" '
+      select(.event == "workflow_dispatch" and .head_branch == "main" and .conclusion == "success"
+        and .head_repository.full_name == $repo
+        and (.path | split("@")[0]) == ".github/workflows/release-candidate.yml")' >/dev/null
+  gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/actions/runs/$PREVIEW_RUN_ID/jobs?per_page=100&filter=latest" |
+    jq -e 'any(.[].jobs[]; .name == "Publish OCI preview to staging" and .conclusion == "success")' >/dev/null
+  receipt="$RUNNER_TEMP/preview-evidence"
+  mkdir -p "$receipt"
+  gh run download "$PREVIEW_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-preview --dir "$receipt"
+  jq -e --arg run "$EVIDENCE_RUN_ID" --arg hash "$ACCEPTED_MANIFEST_SHA256" --slurpfile bundle "$BUNDLE/manifest.json" '
+    .candidate_run_id == $run and .accepted_manifest_sha256 == $hash and
+    .source_sha == $bundle[0].source_sha and .version == $bundle[0].version and
+    .digests == $bundle[0].digests' "$receipt/release-preview.json" >/dev/null
+  PREVIEW_ID="$(jq -er .preview_id "$receipt/release-preview.json")"
+  anonymous="$RUNNER_TEMP/preview-anonymous.json"
+  printf '{"auths":{}}\n' > "$anonymous"
+  for target in "${targets[@]}"; do
+    ref="$(target_ref "$target" preview)"
+    want="$(layout_digest "$BUNDLE/$target")"
+    [[ "$(oras manifest fetch --registry-config "$anonymous" --descriptor "$ref" | jq -er .digest)" == "$want" ]] ||
+      die "Public staging digest is unavailable or no longer matches acceptance: $ref"
+  done
+}
+
+promote_bundle() {
+  check_version
+  local evidence_prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/"
+  [[ "$ACCEPTANCE_URL" == "$evidence_prefix"* && ! "$ACCEPTANCE_URL" =~ [[:space:]] ]] ||
+    die 'Enter the evidence URL in this GitHub repository.'
+  load_reviewed_candidate
+  [[ "$candidate_tree" == "$(git rev-parse 'HEAD^{tree}')" ]] ||
+    die 'main differs from the accepted candidate. Build and accept a new candidate.'
+  grep -Fq "## $VERSION " CHANGELOG.md || die 'Add the version to CHANGELOG.md before packaging.'
+  printf '%s' "$GH_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+  verify_preview
+  copy_bundle official
+  jq --arg main "$GITHUB_SHA" --arg run "$EVIDENCE_RUN_ID" --arg preview "$PREVIEW_RUN_ID" \
     --arg evidence "$ACCEPTANCE_URL" --arg hash "$ACCEPTED_MANIFEST_SHA256" \
-    '. + {main_sha:$main,candidate_run_id:$run,acceptance_url:$evidence,accepted_manifest_sha256:$hash}' \
+    '. + {main_sha:$main,candidate_run_id:$run,preview_run_id:$preview,acceptance_url:$evidence,accepted_manifest_sha256:$hash}' \
       "$BUNDLE/manifest.json" > "$PROMOTION"
 }
 
@@ -198,6 +254,7 @@ case "${1:-}" in
   package) package_bundle ;;
   check) check_version; check_bundle ;;
   load-local) load_bundle ;;
+  preview) preview_bundle ;;
   promote) promote_bundle ;;
-  *) die 'Usage: release-bundle.sh verify-kind|package|check|load-local|promote' ;;
+  *) die 'Usage: release-bundle.sh verify-kind|package|check|load-local|preview|promote' ;;
 esac

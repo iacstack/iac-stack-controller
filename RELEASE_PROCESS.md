@@ -2,7 +2,7 @@
 
 This release process draws on the [Tofu Controller release process](https://github.com/flux-iac/tofu-controller/blob/main/RELEASE_PROCESS.md) and [Kubernetes project practices](https://github.com/kubernetes/kubernetes-template-project), adapted to IaC Stack Controller's release artifacts and validation gates.
 
-For new release candidates, use the [manual qualification flow](docs/release-qualification.md) and [package-once promotion guide](docs/release-artifact-promotion.md). The legacy rebuild workflow described below remains available for alpha.3; do not substitute it for promotion after testing a bundle.
+For new release candidates, use the [manual qualification flow](docs/release-qualification.md) and [package-once promotion guide](docs/release-artifact-promotion.md). The first full release is `v0.1.0`; use the preview and promotion guide for that release and future versions. The legacy rebuild workflow described below remains available for historical prereleases; do not substitute it for promotion after testing a bundle.
 
 ## Versioning
 

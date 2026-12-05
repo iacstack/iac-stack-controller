@@ -9,7 +9,8 @@ flowchart TD
     C --> D["Full applicable Kind matrix"]
     D --> E["AWS EKS: cumulative scenarios on Terraform and OpenTofu"]
     E --> P["Package candidate once; record OCI digests"]
-    P --> Q["Clean install and upgrade the candidate packages"]
+    P --> V["Publish opt-in preview in separate GHCR paths"]
+    V --> Q["Clean install and upgrade the preview packages"]
     Q --> F{"Does this release require browser acceptance?"}
     F -->|Yes| G["Manual Argo acceptance"]
     F -->|No, record why| H["Review evidence and merge"]
@@ -21,7 +22,7 @@ flowchart TD
 
 ## 1. Open the candidate and define the scope
 
-Branch from the current `main`, for example `dev/v0.1.0-alpha.4`. Once ready, integrate the reviewed candidate into the fixed `test/release-homologation` branch and freeze its source tree. Use the [artifact promotion guide](release-artifact-promotion.md) for packaging and acceptance. Record the base release, intended version, changes, affected contracts and the behavior that must be preserved. Start the release evidence record with empty results. Commit and push changes as often as needed. When ready, record the exact candidate SHA. GitHub workflow dispatch selects a branch or tag, not a raw commit SHA: verify the run's actual head SHA against the candidate. If it differs, don't use the result for that candidate. Don't start an EKS session while work is still being committed.
+Branch from the current `main`, for example `dev/v0.1.0-alpha.4`. Once ready, integrate the reviewed candidate into the fixed `test/release-homologation` branch and freeze its source tree. Use the [artifact promotion guide](release-artifact-promotion.md) for packaging, preview and acceptance. The first full release is `v0.1.0`; reserve `1.0.0` for a documented compatibility commitment. Record the base release, intended version, changes, affected contracts and the behavior that must be preserved. Start the release evidence record with empty results. Commit and push changes as often as needed. When ready, record the exact candidate SHA. GitHub workflow dispatch selects a branch or tag, not a raw commit SHA: verify the run's actual head SHA against the candidate. If it differs, don't use the result for that candidate. Don't start an EKS session while work is still being committed.
 
 Keep tests cumulative **by behavior**. Every release retains the previously required scenarios and adds regressions for changed or newly supported behavior. For a bug fix, add the smallest test that would have caught it. If a case is obsolete because behavior intentionally changed, record the reason and the replacement; do not silently remove it. Record where each case can run: Kind, EKS, or a manual browser. Don't count one case twice because it runs on two engines.
 
@@ -29,7 +30,7 @@ Keep tests cumulative **by behavior**. Every release retains the previously requ
 
 1. On explicit request, run the short Kind smoke **locally from the candidate checkout**: `python3 -u tests/e2e/run.py --engine tofu --scenario quickstart --timeout 420`. The [existing change-aware PR checks](ci-validation.md) are separate and do not count as starting release qualification. If the smoke fails, stop and fix before spending on EKS.
 2. Use **IaCStack E2E em Kind → Run workflow** for the full applicable regression on **Terraform and OpenTofu**. The current button runs the full 12-job matrix; it does not offer a short-smoke choice. Check the actual run SHA and record results for the baseline and new behavior. The EKS workflow has its own separate smoke option.
-3. After EKS qualification, [package the candidate once](release-artifact-promotion.md#1-build-the-candidate-once). Qualify a **clean installation** of the candidate chart and images on a new cluster. On a separate fixture, start from the last supported published version with a real stack/state, perform the upgrade and verify that stack, managed resource and state remain intact and a new change reconciles. A smoke rollback against the same chart is not evidence of a version-to-version upgrade. Record starting and target versions and engine results. Schedule install/upgrade at the end of acceptance if needed, but do not publish without them. EKS-specific migration checks are additional where applicable.
+3. After EKS qualification, [package the candidate once and stage a preview](release-artifact-promotion.md#1-build-the-candidate-once). Qualify a **clean installation** of the candidate chart and images on a new cluster. On a separate fixture, start from the last supported published version with a real stack/state, perform the upgrade and verify that stack, managed resource and state remain intact and a new change reconciles. A smoke rollback against the same chart is not evidence of a version-to-version upgrade. Record starting and target versions and engine results. Schedule install/upgrade at the end of acceptance if needed, but do not publish without them. EKS-specific migration checks are additional where applicable.
 
 ## 3. Run the AWS baseline on one disposable EKS lab
 

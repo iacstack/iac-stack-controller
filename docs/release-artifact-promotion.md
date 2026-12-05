@@ -1,10 +1,10 @@
 # Package and promote a release without rebuilding
 
-This is the manual release path for new candidates after alpha.3. See the
+This is the manual release path for the first full release `v0.1.0` and later releases. The alpha.3 work is the starting point for `v0.1.0`; earlier alpha tags remain historical. See the
 [qualification playbook](release-qualification.md), [CI and test strategy](ci-validation.md),
 [Kind scenarios](../tests/e2e/README.md) and
 [alpha.3 qualification evidence](https://github.com/iacstack/iac-stack-controller/blob/42377da033311388e5151a3691511bd3365e9445/tests/alpha3-validation.md).
-The legacy publication workflow remains available for alpha.3.
+The legacy rebuild workflow remains available for historical prereleases; it is not the preview-to-official path. `v0.1.0` is an early public release, not a 1.0 compatibility or production-support guarantee.
 
 ## 1. Build the candidate once
 
@@ -23,7 +23,47 @@ The legacy publication workflow remains available for alpha.3.
    distributable packages and manifest, not lab evidence with logs, tokens, plans or state.
    The bundle expires in seven days. Record its run ID and manifest SHA-256 from the job summary.
 
-## 2. Test the artifact, not a rebuild
+## 2. Publish an opt-in preview
+
+On `main`, manually run **Release candidate bundle → preview**. Use the target version,
+package run ID, reviewed manifest SHA-256 and an explicit attempt such as `rc.1`.
+This job copies the built content to a dedicated GHCR path, not the official path.
+For example, the first attempt for `v0.1.1` uses
+`ghcr.io/iacstack/preview/0.1.1/rc.1/`. The chart is published as
+`charts/iacstack-controller:0.1.1` under that prefix. `rc.1` is part of the
+**path**, not the chart version. Otherwise a chart version change at promotion would
+rebuild its bytes and change its digest.
+
+The Actions summary and `release-preview` artifact record the attempt and its digests.
+Check that the four GHCR preview packages allow anonymous pulls before sharing them;
+first-time GHCR packages may need to be made public explicitly. The preview is not
+a GitHub Release or Latest. Describe it as a candidate, with consumer acceptance pending.
+If it fails, build another candidate and use a new preview ID such as `rc.2`. Never
+override an existing digest. Until promotion, the official chart path keeps serving
+the last published version.
+
+An opt-in preview selects its own chart path and version. It does not change when
+an ordinary consumer installs or upgrades an official chart. For a disposable cluster,
+after installing Argo Workflows, the controller can be installed like this
+(use the actual digest in the preview manifest):
+
+```bash
+PREVIEW=ghcr.io/iacstack/preview/0.1.1/rc.1
+CONTROLLER_DIGEST='sha256:REPLACE_WITH_DIGEST_FROM_PREVIEW_RECEIPT'
+helm install iacstack-preview "oci://$PREVIEW/charts/iacstack-controller" \
+  --version 0.1.1 -n platform-system --create-namespace \
+  --set-string image.repository="$PREVIEW/iacstack-controller" \
+  --set-string image.digest="$CONTROLLER_DIGEST" --wait
+```
+
+Point the workflow's runner image references at **that same preview prefix and their
+respective digests**, instead of using official images from a previous release. An
+image override by itself does not select the Helm package; specify both. Do not
+install a second controller over an existing environment just to try the preview.
+
+## 3. Test the published preview, not a rebuild
+
+Use the preview chart and runner digests for the recorded acceptance. If you need to reproduce a failure without registry access, download the exact bundle using the alternative below.
 
 Download the bundle on a Linux/amd64 environment with Git, GitHub CLI, jq, ORAS 1.2.3,
 Docker, Kind, Helm, and kubectl. Use a checkout of the candidate only for the test commands
@@ -92,7 +132,7 @@ Record the install, upgrade, browser result (or meaningful not applicable reason
 EKS runs and cleanup, manifest hash and digests in one evidence record. Publish a
 sanitized evidence URL in this repository without plans, credentials or raw state.
 
-## 3. Promote without rebuilding
+## 4. Promote without rebuilding
 
 Merge a tree identical to the accepted candidate into `main`. A different merge SHA is
 allowed only if the entire Git tree is identical. Do not add files between acceptance and
@@ -100,7 +140,7 @@ promotion. Evidence may be recorded out of the source tree, for example as a mai
 issue comment or run note. A real source change means a new bundle and renewed acceptance.
 
 Run **Release candidate bundle** manually on `main` with operation `promote`.
-Supply version, **package run ID**, reviewed manifest SHA-256 and the evidence URL.
+Supply version, **package run ID**, **preview run ID**, reviewed manifest SHA-256 and the evidence URL. Promotion checks the anonymous preview digests against the exact bundle before copying.
 This explicit dispatch is the maintainer's acceptance; it does not infer browser
 or EKS success from a green build. The workflow confirms the package run provenance
 and actual Git tree, validates the bundle, and copies the exact chart and image
@@ -112,4 +152,4 @@ Run **Draft GitHub release** with that promotion run ID. It verifies anonymous
 pulls, the published digests and the candidate SHA in the image metadata. Run
 [Documentation consumer acceptance](../.github/workflows/documentation-acceptance.yml)
 against the public packages, then click **Publish** only when all evidence is green.
-Publishing to GHCR and publishing the GitHub Release page are separate actions.
+Publishing to GHCR and publishing the GitHub Release page are separate actions. After the first full release is accepted, mark it Latest in GitHub Releases. Do not use a mutable `:latest` image or an unversioned chart as the installation default.

@@ -8,6 +8,45 @@ Comece pela stack afetada. O status mostra o que o controller observou, e o Work
 
 Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja [atualizações com Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
+<!-- alpha3-crd-upgrade -->
+## Upgrade da alpha.2 para a alpha.3 {#upgrade-alpha2-alpha3}
+
+O Helm não atualiza as CRDs da pasta `crds/`. Ao sair da alpha.2, atualize `iacstacks.iacstack.io` no lugar e instale a nova `iacstackapprovals.iacstack.io` antes de atualizar o controller. **Não apague nem recrie a CRD existente:** apagar a CRD pode remover as stacks. [Ciclo de vida de CRDs no Helm](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/).
+
+Deixe os workflows ativos terminarem, faça backup das definições das stacks e do state no backend e confirme o contexto do cluster antes de rodar os comandos. Use o pacote exato do chart de destino e os valores da sua release, revisando eventuais overrides das imagens do controller e dos runners. Ajuste o nome e namespace da release se forem diferentes. O exemplo não baixa nem publica o chart.
+
+**CRDs gerenciadas por GitOps:** sincronize os dois manifests de destino pela aplicação que já gerencia as CRDs, espere ambas ficarem `Established`, confirme que o UID da CRD existente não mudou e só depois faça o upgrade do Helm com `--skip-crds`. Não rode os `apply` manuais nem transfira a propriedade do GitOps.
+
+**Upgrade manual:** primeiro examine os campos da CRD atual com `kubectl get crd iacstacks.iacstack.io -o yaml --show-managed-fields`. O exemplo para se houver conflito; ele não transfere a propriedade automaticamente:
+
+```bash
+(
+  set -e
+  CHART=./iacstack-controller-0.1.0-alpha.3.tgz
+  kubectl config current-context
+  workdir=$(mktemp -d)
+  trap 'rm -rf "$workdir"' EXIT
+  tar -xOf "$CHART" iacstack-controller/crds/iacstack.yaml > "$workdir/iacstack.yaml"
+  tar -xOf "$CHART" iacstack-controller/crds/approval.yaml > "$workdir/approval.yaml"
+  old_uid=$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')
+  test -n "$old_uid"
+  kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f "$workdir/iacstack.yaml"
+  kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f "$workdir/approval.yaml"
+  kubectl apply --server-side --field-manager=iacstack-crds -f "$workdir/iacstack.yaml"
+  kubectl apply --server-side --field-manager=iacstack-crds -f "$workdir/approval.yaml"
+  kubectl wait --for=condition=Established --timeout=90s \
+    crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io
+  test "$old_uid" = "$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')"
+  helm upgrade iacstack-controller "$CHART" -n platform-system \
+    -f values.yaml --skip-crds --wait --timeout 5m
+  kubectl -n platform-system get iacstacks
+)
+```
+
+**Se o dry-run apontar conflito em `.spec.versions`:** no Kind, o gerenciador desse campo era `helm` na CRD IaCStack existente. Só se você confirmar esse mesmo conflito e quiser transferir o campo para `iacstack-crds`, adicione `--force-conflicts` aos dois comandos de aplicação de `iacstack.yaml` (primeiro o dry-run, depois a aplicação). Não use a opção na CRD de aprovação nem em outro campo ou gerenciador sem investigar. [Propriedade de campos no Kubernetes](https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts).
+
+Depois do rollout, confira uma stack existente, o recurso que ela gerencia e o state no backend. Ensaie uma pequena mudança intencional numa stack descartável antes de atualizar um ambiente compartilhado. A [execução no Kind](https://github.com/iacstack/iac-stack-controller/actions/runs/47487762497) validou essa migração com Terraform e OpenTofu, não um upgrade no EKS.
+
 ## 1. Confira o recurso e seus eventos
 
 ```bash

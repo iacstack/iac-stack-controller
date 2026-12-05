@@ -63,8 +63,13 @@ jobs:
           old=previous-release/website/static/examples/quickstart
           helm upgrade --install iacstack-controller "$RUNNER_TEMP/iacstack-controller-0.1.0-alpha.2.tgz" -n platform-system --create-namespace -f "$old/controller-config.yaml" --wait --timeout 5m
           kubectl -n platform-system get deployment iacstack-controller -o json | jq -e --arg base "$BASE" '.spec.template.spec.containers[0].image | endswith(":" + $base)'
-          sed -e "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-$RUNNER_FLAVOR:$BASE|" -e "s|value: tofu$|value: $ENGINE|" "$old/workflow.yaml" | kubectl apply -f -
-          sed "s/version: main$/version: $BASE_SHA/" "$old/stack.yaml" | kubectl apply -f -
+          test "$(git ls-remote https://github.com/iacstack/iac-stack-controller.git "refs/tags/$BASE" | cut -f1)" = "$BASE_SHA"
+          # Alpha.2's reference fixture prefixes unpinned versions with refs/heads.
+          # Select the verified release tag instead of requesting a nonexistent branch named after the SHA.
+          sed 's|ref="refs/heads/\$version"|ref="refs/tags/\$version"|' "$old/workflow.yaml" > "$RUNNER_TEMP/release-workflow.yaml"
+          grep -F 'ref="refs/tags/$version"' "$RUNNER_TEMP/release-workflow.yaml"
+          sed -e "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-$RUNNER_FLAVOR:$BASE|" -e "s|value: tofu$|value: $ENGINE|" "$RUNNER_TEMP/release-workflow.yaml" | kubectl apply -f -
+          sed "s/version: main$/version: $BASE/" "$old/stack.yaml" | kubectl apply -f -
       - name: Verify live stack, CRD migration and post-upgrade reconciliation
         run: |
           set -euo pipefail
@@ -107,7 +112,7 @@ jobs:
           test "$(state)" = "$old_state"
           test "$(workflows)" = "$old_runs"
           echo 'PASS: CRD and chart upgraded without recreating the stack, state, or resource, or starting another workflow'
-          sed -e "s|iacstack-runner-opentofu:local|iacstack-runner-$RUNNER_FLAVOR:alpha3-test|" -e "s|value: tofu$|value: $ENGINE|" "$old/workflow.yaml" | kubectl apply -f -
+          sed -e "s|iacstack-runner-opentofu:local|iacstack-runner-$RUNNER_FLAVOR:alpha3-test|" -e "s|value: tofu$|value: $ENGINE|" "$RUNNER_TEMP/release-workflow.yaml" | kubectl apply -f -
           kubectl -n platform-system patch iacstack hello-stack --type merge -p '{"spec":{"inputs":{"message":"Reconciled after alpha.3 upgrade"}}}'
           wait_message 'Reconciled after alpha.3 upgrade'
           test "$(resource | jq -er .metadata.uid)" = "$target_uid"
@@ -121,6 +126,9 @@ jobs:
           kubectl get pods -A || true
           kubectl -n platform-system get iacstack,deployments || true
           kubectl -n argo-workflows get workflows,pods || true
+          for pod in $(kubectl -n argo-workflows get pods -o name | grep '^pod/hello-stack-'); do
+            kubectl -n argo-workflows logs "$pod" -c main --tail=80 || true
+          done
           kubectl -n platform-system logs deployment/iacstack-controller --tail=100 || true
       - name: Delete the disposable Kind cluster
         if: always()

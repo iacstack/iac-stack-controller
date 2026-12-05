@@ -43,23 +43,55 @@ override an existing digest. Until promotion, the official chart path keeps serv
 the last published version.
 
 An opt-in preview selects its own chart path and version. It does not change when
-an ordinary consumer installs or upgrades an official chart. For a disposable cluster,
-after installing Argo Workflows, the controller can be installed like this
-(use the actual digest in the preview manifest):
+an ordinary consumer installs or upgrades an official chart.
+
+### First apply from the preview
+
+Use a fresh disposable Kind cluster with Argo Workflows installed as in the
+[Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/), but stop before
+its official controller install. From the candidate checkout, download the preview
+receipt to get the exact version, attempt and digests. The quickstart's controller
+values are required to register the `direct` alias used by the sample stack.
 
 ```bash
-PREVIEW=ghcr.io/iacstack/preview/0.1.1/rc.1
-CONTROLLER_DIGEST='sha256:REPLACE_WITH_DIGEST_FROM_PREVIEW_RECEIPT'
-helm install iacstack-preview "oci://$PREVIEW/charts/iacstack-controller" \
-  --version 0.1.1 -n platform-system --create-namespace \
+PREVIEW_RUN_ID=12345 # replace with the preview run ID
+EVIDENCE="$(mktemp -d)"
+gh run download "$PREVIEW_RUN_ID" -R iacstack/iac-stack-controller -n release-preview -D "$EVIDENCE"
+RECEIPT="$EVIDENCE/release-preview.json"
+VERSION="$(jq -er .version "$RECEIPT")"
+SOURCE_SHA="$(jq -er .source_sha "$RECEIPT")"
+test "$(git rev-parse HEAD)" = "$SOURCE_SHA" || exit 1
+PREVIEW="ghcr.io/iacstack/preview/${VERSION#v}/$(jq -er .preview_id "$RECEIPT")"
+CONTROLLER_DIGEST="$(jq -er .digests.controller "$RECEIPT")"
+RUNNER_DIGEST="$(jq -er '.digests["runner-opentofu"]' "$RECEIPT")"
+CHART_DIGEST="$(jq -er .digests.chart "$RECEIPT")"
+EXAMPLE=website/static/examples/quickstart
+
+helm install iacstack-controller "oci://$PREVIEW/charts/iacstack-controller@$CHART_DIGEST" \
+  -n platform-system --create-namespace -f "$EXAMPLE/controller-config.yaml" \
   --set-string image.repository="$PREVIEW/iacstack-controller" \
-  --set-string image.digest="$CONTROLLER_DIGEST" --wait
+  --set-string image.digest="$CONTROLLER_DIGEST" --wait --timeout 5m
+kubectl wait --for=condition=Established crd/iacstacks.iacstack.io \
+  crd/iacstackapprovals.iacstack.io --timeout=120s
+
+kubectl kustomize "$EXAMPLE" > "$EVIDENCE/workflow.yaml" &&
+  sed "s|iacstack-runner-opentofu:local|$PREVIEW/iacstack-runner-opentofu@$RUNNER_DIGEST|" \
+    "$EVIDENCE/workflow.yaml" | kubectl apply -f -
+sed "s|version: main$|version: $SOURCE_SHA|" "$EXAMPLE/stack.yaml" | kubectl apply -f -
+kubectl -n platform-system wait --for=condition=Ready iacstack/hello-stack --timeout=5m
+kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}{"\n"}'
+WF="$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.status.execution.workflow}')"
+kubectl -n platform-system get pods -l app.kubernetes.io/instance=iacstack-controller -o wide
+kubectl -n argo-workflows get pods -l "workflows.argoproj.io/workflow=$WF" -o json |
+  jq -r '.items[].status.containerStatuses[]? | select(.name == "main") | [.image,.imageID] | @tsv'
 ```
 
-Point the workflow's runner image references at **that same preview prefix and their
-respective digests**, instead of using official images from a previous release. An
-image override by itself does not select the Helm package; specify both. Do not
-install a second controller over an existing environment just to try the preview.
+Expect `Hello from IaCStack`, a `Ready` stack and a workflow that used the digest-pinned
+preview runner. Check the controller Pod's image reference and runtime image ID too. A
+runtime may report the platform-specific manifest or image ID rather than the multi-platform
+index digest; record both the declared reference and the observed ID. An image override alone
+does not select the Helm package. Do not install a second controller over an existing
+installation just to try a preview.
 
 ## 3. Test the published preview, not a rebuild
 

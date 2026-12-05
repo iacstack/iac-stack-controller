@@ -43,14 +43,22 @@ gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
   -f operation=up -f session="$SESSION"
 
 gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
-  -f operation=test -f session="$SESSION" -f suite=full -f engine=both
+  -f operation=test -f session="$SESSION" -f suite=full -f engine=terraform
+
+# Aguarde a conclusão e confirme o cleanup do Terraform antes do OpenTofu.
+gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
+  -f operation=test -f session="$SESSION" -f suite=full -f engine=tofu
+
+# Aguarde a conclusão e confirme o cleanup do OpenTofu antes do down.
 
 gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
   -f operation=down -f session="$SESSION" -f confirm_destroy="iacstack-e2e-$SESSION"
 ```
 
-Para investigar só uma parte, repita `test` com `smoke`, `pipelines`,
-`regression`, `interruption` ou `adoption`. As execuções do lab são serializadas
+Para homologar, rode `full` em duas execuções sequenciais com a mesma revisão e
+sessão: `terraform` primeiro, depois `tofu`. Cada execução tem seu próprio
+limite de 100 minutos, incluindo a limpeza. Para investigar uma parte, rode uma
+das baterias menores abaixo. As execuções do lab são serializadas
 no GitHub; não dispare operações concorrentes. Cada execução usa seus próprios
 nomes e chaves de state. O plano binário e o workspace passam entre Pods pelo S3 privado, sem PVC
 no EKS. State, evidências de revisão e workspace ficam em prefixos distintos.
@@ -68,12 +76,15 @@ antes de fechar a homologação.
 
 | Bateria | Casos |
 |---|---|
-| `smoke` | Apply direto, identidade real do Pod e ciclo de criação e remoção de um security group sem tráfego permitido. |
+| `smoke` | Apply direto, identidade do Pod e ciclo de state no S3 com security group real, e jornada pelo terminal. |
 | `pipelines` | Direct, Manual, OPA, Checkov e Combined. Aprovação com CHG e acesso autorizado/negado à evidência; leitura após remoção do Pod; HTML opcional; OPA solicitando revisão ou negando. |
 | `regression` | Aprovação sem permissão, plano errado, CHG ausente, rejeição e expiração; duas stacks isoladas em execução; drift detectado e reparado pelo ciclo periódico; state versionado/SSE-S3 e checagem de locks residuais. |
 | `interruption` | Reinício do controller e interrupção após o Plan, antes do Apply. A versão do state permanece igual; uma execução nova retoma o fluxo e produz o resultado correto. Não prova recuperação de um Apply interrompido durante uma mutação da AWS. |
 | `adoption` | [Migração do pipeline de referência do AWS Samples](adoption/README.md), da verificação do plano à aplicação. |
-| `full` | Todos os casos anteriores, sem repetir os casos compartilhados. |
+| `terminal` | Consulta de stacks, etapas, logs e artefatos, revisão e aprovação pelo ID, sem abrir a interface do Argo. |
+| `supersession` | O plano é substituído e a aprovação antiga não libera o novo apply. |
+| `apply-interruption` | Interrupção controlada de um Pod durante o apply, verificação de state/lock e recuperação com plano novo. |
+| `full` | Os 13 casos únicos abaixo, sem repetir casos compartilhados. |
 
 As pipelines aplicam ConfigMaps descartáveis para exercitar o contrato de
 execução. O caso `aws-state` também provisiona e destrói um recurso real em
@@ -92,6 +103,32 @@ o cenário registra o que passou, o que precisou ser adaptado e o que não foi
 portado. A suíte deve falhar se faltar um caso obrigatório. Um teste offline não
 equivale a homologação da AWS. Para liberar a alpha, exija a bateria completa
 dos dois motores no mesmo commit candidato e confirme `down`.
+
+### Registro da candidata alpha.3 — 4 de dezembro de 2026 (Brasília)
+
+- Revisão testada: [`742b47f`](https://github.com/iacstack/iac-stack-controller/commit/742b47fdb6d914fa2630e3092144d3b10f3e592d).
+- Mesmo EKS `alpha3-03`, sem sobreposição: [Terraform #39](https://github.com/iacstack/iac-stack-controller/actions/runs/47450307898) em 50m31s; [OpenTofu #40](https://github.com/iacstack/iac-stack-controller/actions/runs/47458127679) em 50m02s.
+- **13 cenários distintos passaram em cada motor.** Setup, limpeza e retorno do endpoint ao modo privado passaram nas duas execuções e não entram na contagem.
+
+| Cenário | O que foi verificado no EKS | Terraform | OpenTofu |
+|---|---|---|---|
+| `direct` | Apply direto, sem gate manual. | PASS | PASS |
+| `aws-state` | Criação e remoção de um security group real e conferência do state no S3. | PASS | PASS |
+| `terminal` | Consulta de stacks, steps, logs e artefatos, inclusive após remover o Pod; revisão e aprovação pelo ID do plano, sem interface do Argo. | PASS | PASS |
+| `manual` | Revisão e aprovação humana antes do apply. | PASS | PASS |
+| `opa` | A avaliação da política distingue as rotas permitida e negada. | PASS | PASS |
+| `checkov` | A análise distingue a rota liberada da bloqueada. | PASS | PASS |
+| `combined` | OPA, Checkov e controles de autorização no mesmo workflow. | PASS | PASS |
+| `approval-guards` | Aprovação inválida, rejeição ou expiração não libera o apply. | PASS | PASS |
+| `drift-and-isolation` | Detecção de alteração externa e isolamento entre stacks. | PASS | PASS |
+| `interruption` | Interrupção antes do apply sem mudança indevida. | PASS | PASS |
+| `adoption` | Execução de um workflow de referência adaptado ao contrato do controller. | PASS | PASS |
+| `supersession` | A aprovação de um plano substituído não autoriza seu sucessor. | PASS | PASS |
+| `apply-interruption` | Após alteração parcial de ConfigMaps, termina o Pod de apply de forma controlada, verifica state e lock no S3 e conclui com um plano novo. Não simula perda abrupta do nó. | PASS | PASS |
+
+A [rodada combinada #38](https://github.com/iacstack/iac-stack-controller/actions/runs/47435178793) aprovou os cenários, mas foi cancelada durante a limpeza final do OpenTofu. As rodadas isoladas acima são a evidência de conclusão. O [teardown #41](https://github.com/iacstack/iac-stack-controller/actions/runs/47463974109) confirmou a exclusão da stack CloudFormation do lab, incluindo EKS, grupo de nós e rede temporária. IAM, S3 e ECR compartilhados foram preservados.
+
+**Ainda pendente para homologar a release:** jornada real no navegador (Argo), instalação limpa do pacote candidato e upgrade da alpha.2 para a candidata. As rodadas de EKS não substituem esses testes.
 
 ### Diagnóstico de uma tentativa já encerrada
 

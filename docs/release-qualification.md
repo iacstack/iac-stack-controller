@@ -1,11 +1,11 @@
 # Release qualification playbook
 
-This playbook defines how a change becomes a qualified IaC Stack Controller release, from opening a branch to verifying the published version. The [release process](../RELEASE_PROCESS.md) remains the reference for packaging, registries and release publication. The product's AWS homologation lab is on **Amazon EKS** and is separate from the Platform Engineering POC. This document does not change any workflow trigger or publish anything.
+This playbook defines how a change becomes a qualified IaC Stack Controller release, from opening a branch to verifying the published version. The [release process](../RELEASE_PROCESS.md) remains the reference for packaging, registries and release publication. The product's AWS homologation lab is on **Amazon EKS** and is separate from the Platform Engineering POC. **The release qualification suite is on demand.** Commits and pushes to a release branch do not trigger this process. David or a maintainer selects a candidate SHA and starts the smoke or full qualification manually; Dot may dispatch the selected run when explicitly requested. Do not add push, PR, schedule or label triggers for release qualification. Existing CI is separate; this document does not enable, disable or change any current workflow trigger.
 
 ```mermaid
 flowchart TD
     A["Release branch and change scope"] --> B["Implement changes and extend regression coverage"]
-    B --> C["PR checks and fast smoke on Kind"]
+    B --> C["Manual start: fast smoke on Kind"]
     C --> D["Full applicable Kind matrix, clean install and upgrade"]
     D --> E["AWS EKS: cumulative scenarios on Terraform and OpenTofu"]
     E --> F{"Does this release require browser acceptance?"}
@@ -19,19 +19,19 @@ flowchart TD
 
 ## 1. Open the candidate and define the scope
 
-Branch from the current `main`, for example `dev/v0.1.0-alpha.4`. Record the base release, intended version, changes, affected contracts and the behavior that must be preserved. Start the release evidence record with empty results. Feature work and fixes go through checks, not straight to a tag.
+Branch from the current `main`, for example `dev/v0.1.0-alpha.4`. Record the base release, intended version, changes, affected contracts and the behavior that must be preserved. Start the release evidence record with empty results. Commit and push changes as often as needed. When ready, explicitly request the qualification of a specific SHA or select that revision in the workflow dispatch. Don't start an EKS session while work is still being committed.
 
 Keep tests cumulative **by behavior**. Every release retains the previously required scenarios and adds regressions for changed or newly supported behavior. For a bug fix, add the smallest test that would have caught it. If a case is obsolete because behavior intentionally changed, record the reason and the replacement; do not silently remove it. Record where each case can run: Kind, EKS, or a manual browser. Don't count one case twice because it runs on two engines.
 
 ## 2. Get fast feedback and qualify locally
 
-1. Run [change-aware PR checks](ci-validation.md) and the short Kind smoke. If a smoke fails, stop and fix before spending on EKS.
-2. When the candidate is ready, pin the source SHA. Run the full applicable Kind regression on **Terraform and OpenTofu**, not just the smoke. Check the new behavior as well as the baseline.
+1. On explicit request, trigger the short Kind smoke manually. The [existing change-aware PR checks](ci-validation.md) are separate and do not count as starting release qualification. If the smoke fails, stop and fix before spending on EKS.
+2. When the candidate is ready, pin the source SHA. Manually dispatch the full applicable Kind regression on **Terraform and OpenTofu**, not just the smoke. Check the new behavior as well as the baseline.
 3. Qualify a **clean installation** of the candidate chart and images on a new cluster. On a separate fixture, start from the last supported published version with a real stack/state, perform the upgrade and verify that stack, managed resource and state remain intact and a new change reconciles. A smoke rollback against the same chart is not evidence of a version-to-version upgrade. Record starting and target versions and engine results. Schedule install/upgrade at the end of acceptance if needed, but do not publish without them. EKS-specific migration checks are additional where applicable.
 
 ## 3. Run the AWS baseline on one disposable EKS lab
 
-Use one protected session for the candidate SHA. Run the smoke when validating a fresh environment or investigating setup, then run the cumulative full suite for each engine. The **default is two separate runs** on the same EKS session: Terraform, confirm its cleanup, then OpenTofu, confirm its cleanup. Each gets its own 100-minute limit in the alpha.3 workflow. The combined `both` option is valid when timings demonstrate a safe margin for both motors and cleanup; it is not a bypass for separate results. Do not launch concurrent runs against the same lab; a future parallel mode would need isolated sessions and verified coordination.
+Manually dispatch `up`, `test`, and `down` against one protected session for the candidate SHA. Run the smoke when validating a fresh environment or investigating setup, then manually run the cumulative full suite for each engine. A timeout or failure does not authorize automatic retries. The **default is two separate runs** on the same EKS session: Terraform, confirm its cleanup, then OpenTofu, confirm its cleanup. Each gets its own 100-minute limit in the alpha.3 workflow. The combined `both` option is valid when timings demonstrate a safe margin for both motors and cleanup; it is not a bypass for separate results. Do not launch concurrent runs against the same lab; a future parallel mode would need isolated sessions and verified coordination.
 
 The current default-branch EKS workflow is a **registration stub**, not a job with AWS access. Run the implementation from the explicitly authorized protected branch, using the agreed candidate SHA; do not broaden OIDC trust to make a dispatch work. The [alpha.3 lab procedure](https://github.com/iacstack/iac-stack-controller/blob/61f27a2476ff4683ddfb900977d656a2c341c492/tests/eks/README.md) and [separate Terraform and OpenTofu results](https://github.com/iacstack/iac-stack-controller/blob/42377da033311388e5151a3691511bd3365e9445/tests/alpha3-validation.md#eks) are the reference until the harness is promoted and its protected workflow is verified for subsequent candidates.
 

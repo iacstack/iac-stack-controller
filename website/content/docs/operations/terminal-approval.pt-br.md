@@ -16,12 +16,22 @@ draft: true
 
 Leia a aprovação pendente de uma única captura do status da stack. O UID do Workflow, o ID do nó, o ID do plano e o prazo identificam a decisão exata. O status `Waiting`, sozinho, não indica que existe aprovação humana pendente. Para ver logs das etapas, consulte [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}).
 
+O primeiro comando lista as stacks do namespace. Depois, salve a resposta da stack escolhida uma vez só: o ID extraído e a rota do artefato vão vir da mesma captura.
+
 ```bash
 NS=platform-system
 STACK=compose-manual
-kubectl get iacstacks -A -o wide
+kubectl -n "$NS" get iacstacks
+```
+
+```bash
 SNAPSHOT="$(kubectl -n "$NS" get iacstack "$STACK" -o json)"
-jq '.status.execution.approval | {pending, planID, expiresAt, required, workflowUID, nodeID}' <<< "$SNAPSHOT"
+```
+
+Confira se `pending` está ativo e veja o prazo. Guarde o ID para usar só depois de revisar o arquivo na etapa 2.
+
+```bash
+jq '.status.execution.approval | {pending, planID, expiresAt, required}' <<< "$SNAPSHOT"
 REVIEWED_ID="$(jq -er '.status.execution.approval.planID' <<< "$SNAPSHOT")"
 ```
 

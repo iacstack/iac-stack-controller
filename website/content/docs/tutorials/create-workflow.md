@@ -8,16 +8,13 @@ An IaCStack chooses a workflow alias. The alias points to an Argo WorkflowTempla
 
 ## 1. Clone a working WorkflowTemplate
 
-After the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}), stay in the same `quickstart` directory and shell. With `jq` installed, create a separate copy using the same published runner:
+After the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}), stay in the `quickstart` directory and shell. Save a copy of the installed template without changing the original:
 
 ```bash
-kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct -o json |
-  jq '{apiVersion, kind, metadata: {name: "my-direct", namespace: .metadata.namespace}, spec}' |
-  kubectl create --dry-run=client -f - -o yaml > my-workflow.yaml
-kubectl apply --dry-run=server -f my-workflow.yaml && kubectl apply -f my-workflow.yaml
+kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct -o yaml > my-workflow.yaml
 ```
 
-Open `my-workflow.yaml`. This excerpt shows which fields connect the pieces. It is not a replacement for the complete clone.
+Open `my-workflow.yaml` in your editor. Under `metadata`, keep only `name: my-direct` and `namespace: argo-workflows`. Remove `status` if present. Keep the complete `spec`, including the runner you installed, the ServiceAccount and the script. The excerpt below is a reading aid, not a replacement for the file.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -58,6 +55,17 @@ spec:
 ```
 
 **Your choices:** template and step names, order, runner image and commands. **Keep the contract:** accept the mapped `intent` parameter. The runner uses `iacstack intent read`, then publishes the mapped `resolved-source` and `execution-result` outputs. If you rename those parameters, change both the workflow and its alias mapping. See the [execution contract]({{< relref "/docs/reference/execution-contract" >}}) before enabling authorization or replacing the runner implementation.
+
+Validate the YAML against the cluster. If validation passes, apply it and check the template name:
+
+```bash
+kubectl apply --dry-run=server -f my-workflow.yaml
+```
+
+```bash
+kubectl apply -f my-workflow.yaml
+kubectl -n argo-workflows get workflowtemplate my-direct
+```
 
 ## 2. Register the alias
 
@@ -107,6 +115,18 @@ spec:
 ```bash
 kubectl apply -f custom-stack.yaml
 kubectl -n platform-system get iacstack custom-stack -w
+```
+
+**Inspect the result the workflow returned.** First read the run name from the stack:
+
+```bash
+WORKFLOW=$(kubectl -n platform-system get iacstack custom-stack -o jsonpath='{.status.execution.workflow}')
+```
+
+Then inspect the Argo outputs. The controller reads `execution-result` and updates the stack status.
+
+```bash
+kubectl -n argo-workflows get workflow "$WORKFLOW" -o jsonpath='{.status.outputs.parameters}'
 ```
 
 After reconciliation, confirm the ConfigMap: `kubectl -n iacstack-quickstart get configmap custom-stack -o jsonpath='{.data.message}'`. Expect `Hello from custom workflow`. Keep `my-workflow.yaml` if you want to [try your own runner]({{< relref "/docs/tutorials/custom-runner" >}}) next.

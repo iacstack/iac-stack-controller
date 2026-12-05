@@ -16,12 +16,22 @@ draft: true
 
 Read the gate from one stack snapshot. The Workflow UID, node ID, plan ID and deadline identify the exact decision. A generic `Waiting` status does not necessarily mean a human approval is pending. For step logs, see [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}).
 
+First list stacks in the namespace. Then save one response for the selected stack: the extracted ID and artifact route will come from that same snapshot.
+
 ```bash
 NS=platform-system
 STACK=compose-manual
-kubectl get iacstacks -A -o wide
+kubectl -n "$NS" get iacstacks
+```
+
+```bash
 SNAPSHOT="$(kubectl -n "$NS" get iacstack "$STACK" -o json)"
-jq '.status.execution.approval | {pending, planID, expiresAt, required, workflowUID, nodeID}' <<< "$SNAPSHOT"
+```
+
+Confirm that `pending` is true and check the expiry. Keep the ID and use it only after reading the evidence in step 2.
+
+```bash
+jq '.status.execution.approval | {pending, planID, expiresAt, required}' <<< "$SNAPSHOT"
 REVIEWED_ID="$(jq -er '.status.execution.approval.planID' <<< "$SNAPSHOT")"
 ```
 

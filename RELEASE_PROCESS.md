@@ -2,6 +2,8 @@
 
 This release process draws on the [Tofu Controller release process](https://github.com/flux-iac/tofu-controller/blob/main/RELEASE_PROCESS.md) and [Kubernetes project practices](https://github.com/kubernetes/kubernetes-template-project), adapted to IaC Stack Controller's release artifacts and validation gates.
 
+See the [release qualification playbook](docs/release-qualification.md) for branch setup, cumulative regression, AWS homologation, manual browser acceptance and the evidence required before packaging.
+
 ## Versioning
 
 Use `vMAJOR.MINOR.PATCH[-alpha.N|-beta.N|-rc.N]` for Git tags, GitHub Releases and images; the chart omits the leading v. Keep the chart's appVersion, documented release selection and example runner tags consistent. The CRD API version is independent. No silent breaking changes; explain alpha API changes explicitly.

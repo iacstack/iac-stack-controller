@@ -8,6 +8,45 @@ Start with the affected stack. Its status shows what the controller observed. Th
 
 On an existing installation, the new columns require the updated CRD. See [Helm upgrades]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
+<!-- alpha3-crd-upgrade -->
+## Upgrade from alpha.2 to alpha.3 {#upgrade-alpha2-alpha3}
+
+Helm does not upgrade CRDs under `crds/`. An alpha.2 upgrade needs to update `iacstacks.iacstack.io` in place and install the new `iacstackapprovals.iacstack.io` before upgrading the controller. **Do not delete or recreate the existing CRD:** deleting it can remove existing stacks. [Helm CRD lifecycle](https://helm.sh/docs/chart_best_practices/custom_resource_definitions/).
+
+Let active workflows finish, back up stack definitions and backend state, and confirm the cluster context before running anything. Use the exact target chart archive and your existing release values, reviewing any controller and runner image overrides for the target version. Replace the release name and namespace if yours differ. This example does not fetch or publish the chart.
+
+**GitOps-managed CRDs:** sync both target manifests through the existing owning application, wait for `Established`, verify that the existing CRD UID is unchanged, and then upgrade Helm with `--skip-crds`. Do not run the manual apply commands or take ownership away from GitOps.
+
+**Manually managed upgrade:** first inspect the current fields with `kubectl get crd iacstacks.iacstack.io -o yaml --show-managed-fields`. The example stops on a conflict rather than taking ownership automatically:
+
+```bash
+(
+  set -e
+  CHART=./iacstack-controller-0.1.0-alpha.3.tgz
+  kubectl config current-context
+  workdir=$(mktemp -d)
+  trap 'rm -rf "$workdir"' EXIT
+  tar -xOf "$CHART" iacstack-controller/crds/iacstack.yaml > "$workdir/iacstack.yaml"
+  tar -xOf "$CHART" iacstack-controller/crds/approval.yaml > "$workdir/approval.yaml"
+  old_uid=$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')
+  test -n "$old_uid"
+  kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f "$workdir/iacstack.yaml"
+  kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f "$workdir/approval.yaml"
+  kubectl apply --server-side --field-manager=iacstack-crds -f "$workdir/iacstack.yaml"
+  kubectl apply --server-side --field-manager=iacstack-crds -f "$workdir/approval.yaml"
+  kubectl wait --for=condition=Established --timeout=90s \
+    crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io
+  test "$old_uid" = "$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')"
+  helm upgrade iacstack-controller "$CHART" -n platform-system \
+    -f values.yaml --skip-crds --wait --timeout 5m
+  kubectl -n platform-system get iacstacks
+)
+```
+
+**If the dry-run reports a conflict on `.spec.versions`:** the Kind rehearsal found this field owned by `helm` on the existing IaCStack CRD. Only if you confirmed that exact conflict and intend to transfer ownership to `iacstack-crds`, add `--force-conflicts` to the two apply commands for `iacstack.yaml` (dry-run first, then actual apply). Do not add it to the approval CRD or use it for a different manager or field without investigating. [Kubernetes field ownership](https://kubernetes.io/docs/reference/using-api/server-side-apply/#conflicts).
+
+After rollout, inspect an existing stack and verify its managed resource and backend state. Rehearse a small intentional change on a disposable stack before upgrading a shared environment. The [Kind upgrade run](https://github.com/iacstack/iac-stack-controller/actions/runs/47487762497) validated this migration in Terraform and OpenTofu, not an upgrade on EKS.
+
 ## 1. Check the resource and its events
 
 ```bash

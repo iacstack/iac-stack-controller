@@ -8,6 +8,8 @@ Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) para i
 
 ## Atualize o controller e o CRD
 
+Para atualizar da alpha.2 para a alpha.3, siga a [migração específica das CRDs em Troubleshooting]({{< relref "/docs/operations/troubleshooting#upgrade-alpha2-alpha3" >}}).
+
 1. Inspecione as stacks e os workflows ativos. Deixe as tentativas em andamento terminarem antes de mudar aliases, WorkflowTemplates, ServiceAccounts ou o contrato. Guarde a versão do chart, os valores e a revisão atual do CRD para recuperação.
 2. Leia as notas da release de destino e guarde as definições das stacks e o state existente. Se o schema do CRD mudar, revise a compatibilidade e aplique o manifesto da versão de destino explicitamente. Em GitOps, deixe a aplicação responsável pelo CRD sincronizá-lo primeiro.
 3. Atualize o chart com a versão escolhida e seus valores. Confira o rollout e as condições de uma stack existente.

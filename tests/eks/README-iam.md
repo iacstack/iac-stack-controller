@@ -6,11 +6,11 @@ Faça **uma vez**, com o seu login da conta pessoal de laboratório. Não é nec
 
 No repositório `iacstack/iac-stack-controller`, proteja a branch `test/alpha3-eks-homologation` contra alterações não revisadas. Em **Settings → Environments**, crie `aws-e2e` com:
 
-- **Required reviewers**: somente seu usuário GitHub. Deixe **Prevent self-review** desmarcado para poder aprovar a própria execução.
+- **Required reviewers**: opcional. Com um mantenedor e disparo manual, não há segunda aprovação no processo atual.
 - **Deployment branches and tags → Selected branches and tags**: adicione apenas a branch exata `test/alpha3-eks-homologation`, sem tags nem curingas.
 - Desabilite bypass das regras de proteção por administradores, quando disponível.
 
-Isso é obrigatório mesmo com a mesma branch na trust policy AWS: o Environment é quem exige a aprovação humana. Use uma nova execução manual, em vez de emprestar seu login ou permitir que alguém repita a sua execução. Se decidir autorizar outra branch futuramente, proteja a branch e adicione o nome exato aqui, no guard do workflow e na chamada de bootstrap com outro `--branch`.
+A lista exata de branches no Environment é obrigatória mesmo com a mesma restrição na trust policy AWS. Use uma nova execução manual, em vez de emprestar seu login ou permitir que alguém repita a sua execução. Se decidir autorizar outra branch futuramente, proteja a branch e adicione o nome exato aqui, no guard do workflow e na chamada de bootstrap com outro `--branch`.
 
 ## 2. Conferir e criar
 
@@ -62,6 +62,21 @@ State, artefatos de revisão e workspace da execução ficam no bucket privado a
 O bucket criado pelo bootstrap expira objetos do prefixo de homologação em 14 dias e o ECR privado `iacstack-e2e` expira imagens descartáveis em 14 dias. Eles e as roles-base sobrevivem ao teardown do EKS para a próxima sessão. Para bucket preexistente, revise a retenção separadamente. Apagar registros ou buckets não faz parte do teardown.
 
 **Referências:** [OIDC no GitHub](https://docs.github.com/pt/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws), [claims GitHub em trust policies IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html), [trust do EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html), [role dos nós gerenciados](https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html).
+
+## Migrar para a branch fixa de homologação
+
+Enquanto a homologação atual ainda usa `test/alpha3-eks-homologation`, mantenha as duas branches **exatas** na trust. O comando abaixo só gera o documento local, sem chamar a AWS. Use as variáveis da conta de laboratório do exemplo anterior:
+
+```bash
+python3 tests/eks/iam/bootstrap.py \
+  --account "$AWS_ACCOUNT_ID" --region "$AWS_REGION" --bucket "$EKS_LAB_BUCKET" \
+  --actor-id "$AWS_E2E_ACTOR_ID" --github-trust-only \
+  --branch test/alpha3-eks-homologation --branch test/release-homologation
+```
+
+Quando for hora de aplicar, revise a saída e repita com `--profile "$AWS_PROFILE" --apply`. Esse modo faz apenas a atualização da lista de branches na trust da role existente. Ele verifica a conta e se a role pertence ao lab; não sobrescreve a trust se outras condições divergirem. Não recria a role nem altera policies de permissão, bucket ou EKS. As opções `--branch` são a lista completa, não um acréscimo implícito.
+
+Isso sozinho não libera execuções na nova branch: o Environment `aws-e2e` e a checagem do workflow também precisam permiti-la. Mantenha o disparo manual e não use curingas. Depois de validar a migração e encerrar a rodada antiga, repita o procedimento com **apenas** `--branch test/release-homologation` e retire a branch antiga do Environment.
 
 ## Diagnóstico pelo mesmo OIDC do GitHub
 

@@ -51,7 +51,7 @@ Use a fresh disposable Kind cluster with Argo Workflows installed as in the
 [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/), but stop before
 its official controller install. From the candidate checkout, download the preview
 receipt to get the exact version, attempt and digests. The quickstart's controller
-values are required to register the `direct` alias used by the sample stack.
+values are required to register the `direct` alias used by the sample stack. The example also adapts the quickstart fixture's Git fetch to accept the pinned commit SHA instead of treating it as a branch. It does not modify the packaged images.
 
 ```bash
 PREVIEW_RUN_ID=12345 # replace with the preview run ID
@@ -75,7 +75,9 @@ kubectl wait --for=condition=Established crd/iacstacks.iacstack.io \
   crd/iacstackapprovals.iacstack.io --timeout=120s
 
 kubectl kustomize "$EXAMPLE" > "$EVIDENCE/workflow.yaml" &&
-  sed "s|iacstack-runner-opentofu:local|$PREVIEW/iacstack-runner-opentofu@$RUNNER_DIGEST|" \
+  sed -e "s|iacstack-runner-opentofu:local|$PREVIEW/iacstack-runner-opentofu@$RUNNER_DIGEST|" \
+      -e 's|ref="refs/heads/\$version"|ref="$version"|' \
+      -e 's|git check-ref-format "\$ref"|git check-ref-format --allow-onelevel "$ref"|' \
     "$EVIDENCE/workflow.yaml" | kubectl apply -f -
 sed "s|version: main$|version: $SOURCE_SHA|" "$EXAMPLE/stack.yaml" | kubectl apply -f -
 kubectl -n platform-system wait --for=condition=Ready iacstack/hello-stack --timeout=5m
@@ -139,7 +141,9 @@ helm install iacstack-controller "$BUNDLE/iacstack-controller-${VERSION#v}.tgz" 
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io \
   crd/iacstackapprovals.iacstack.io --timeout=120s
 kubectl kustomize "$EXAMPLE" > "$BUNDLE/quickstart.yaml" &&
-  sed "s|iacstack-runner-opentofu:local|iacstack-runner-opentofu:$VERSION|" \
+  sed -e "s|iacstack-runner-opentofu:local|iacstack-runner-opentofu:$VERSION|" \
+      -e 's|ref="refs/heads/\$version"|ref="$version"|' \
+      -e 's|git check-ref-format "\$ref"|git check-ref-format --allow-onelevel "$ref"|' \
     "$BUNDLE/quickstart.yaml" | kubectl apply -f -
 sed "s|version: main$|version: $SOURCE_SHA|" "$EXAMPLE/stack.yaml" | kubectl apply -f -
 kubectl -n platform-system wait --for=condition=Ready iacstack/hello-stack --timeout=5m

@@ -9,7 +9,7 @@ draft: true
 
 ## 1. Prepare a disposable Kind cluster
 
-Follow the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) to set up Kind, Argo, and the `argo-workflows/iacstack-quickstart` ServiceAccount. Check out `release/v0.1.0` and run from the repository root. This upgrade replaces aliases **only in the lab cluster**. Do not run it against a shared environment. `kubectl apply -k` packages files into versioned ConfigMaps and applies the checked-in YAML; it does not generate steps or choose the flow.
+Follow the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) to set up Kind, Argo, and the `argo-workflows/iacstack-quickstart` ServiceAccount. Clone the [project repository](https://github.com/iacstack/iac-stack-controller) or use your up-to-date checkout of `main`. Run the commands from the repository root. This upgrade replaces aliases **only in the lab cluster**. Do not run it against a shared environment. `kubectl apply -k` packages files into versioned ConfigMaps and applies the checked-in YAML; it does not generate steps or choose the flow.
 
 ```bash
 KIND_CLUSTER=iacstack-quickstart
@@ -28,8 +28,8 @@ To use Terraform, build and load the `runner-terraform` target, set `IAC_ENGINE=
 
 ## 2. Read the YAML and follow one run
 
-1. Open [`direct/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/direct/workflow.yaml). This object is an Argo `WorkflowTemplate`. Under `spec.templates`, `pipeline` orders `validate`, `plan` and `apply`. Each call selects another template using its `template` field.
-2. In the `plan` template, look at `container.args`: the pod calls `/lab/scripts/plan.sh`. The source is [`scripts/plan.sh`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/scripts/plan.sh). Kustomize puts it in the ConfigMap mounted at `/lab/scripts`. The same pattern connects [`validate.sh`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/scripts/validate.sh) to Validate and [`apply.sh`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/scripts/apply.sh) to Apply.
+1. Open [`direct/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/direct/workflow.yaml). This object is an Argo `WorkflowTemplate`. Under `spec.templates`, `pipeline` orders `validate`, `plan` and `apply`. Each call selects another template using its `template` field.
+2. In the `plan` template, look at `container.args`: the pod calls `/lab/scripts/plan.sh`. The source is [`scripts/plan.sh`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/scripts/plan.sh). Kustomize puts it in the ConfigMap mounted at `/lab/scripts`. The same pattern connects [`validate.sh`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/scripts/validate.sh) to Validate and [`apply.sh`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/scripts/apply.sh) to Apply.
 3. Under `plan.outputs.parameters`, the YAML tells Argo to read `/tmp/plan-exit` and `/tmp/plan-token`, written by the script. The pipeline uses the first in its `when` condition and passes the second to Apply as `plan-id`. Apply publishes the global `execution-result`, which the controller reads to update the stack. The binary plan and state are not public outputs.
 
 Render the YAML to inspect the WorkflowTemplates and ConfigMaps. The first command only writes a file; the second applies that file to the cluster:
@@ -43,7 +43,7 @@ kubectl apply -f compose-bundle.yaml
 kubectl -n argo-workflows get workflowtemplate iacstack-compose-direct
 ```
 
-Now open [`direct/stack.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/direct/stack.yaml). `spec.workflowRef.name: compose-direct` selects the alias in [`controller-values.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/controller-values.yaml), which points to `iacstack-compose-direct`. Applying the YAML creates the `IaCStack` instance; only then does the controller start an Argo run.
+Now open [`direct/stack.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/direct/stack.yaml). `spec.workflowRef.name: compose-direct` selects the alias in [`controller-values.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/controller-values.yaml), which points to `iacstack-compose-direct`. Applying the YAML creates the `IaCStack` instance; only then does the controller start an Argo run.
 
 ```bash
 kubectl apply -f examples/composable-pipeline/direct/stack.yaml
@@ -54,11 +54,11 @@ Expect `Ready` with reason `Verified` on the first apply. Check the result with 
 
 | YAML you edit | What it shows |
 | --- | --- |
-| [`direct/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/direct/workflow.yaml) | Validate → Plan → Apply, without a pause. |
-| [`manual/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/manual/workflow.yaml) | Changed plan → `review` → `suspend`. Only `Approve` calls `apply-approved`. |
-| [`opa/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/opa/workflow.yaml) | OPA reads plan changes. `Deny` blocks, `RequireApproval` pauses, and `AutoApply` continues. |
-| [`checkov/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/checkov/workflow.yaml) | Checkov scans the HCL. Only `Pass` calls `apply-approved`. |
-| [`combined/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/combined/workflow.yaml) | Checkov must pass first. OPA then decides what happens next. |
+| [`direct/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/direct/workflow.yaml) | Validate → Plan → Apply, without a pause. |
+| [`manual/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/manual/workflow.yaml) | Changed plan → `review` → `suspend`. Only `Approve` calls `apply-approved`. |
+| [`opa/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/opa/workflow.yaml) | OPA reads plan changes. `Deny` blocks, `RequireApproval` pauses, and `AutoApply` continues. |
+| [`checkov/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/checkov/workflow.yaml) | Checkov scans the HCL. Only `Pass` calls `apply-approved`. |
+| [`combined/workflow.yaml`](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/combined/workflow.yaml) | Checkov must pass first. OPA then decides what happens next. |
 
 Every flow reports `NoChanges` when `plan-exit == 0`, or follows the lab's branch when the plan has changes (`== 2`). Protected flows use `apply-approved` to ask for technical authorization before Apply. Apply recomputes the identity, uses the same saved plan, and verifies the outcome.
 
@@ -66,7 +66,7 @@ Every flow reports `NoChanges` when `plan-exit == 0`, or follows the lab's branc
 
 ### Add OPA
 
-Compare [direct/workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/direct/workflow.yaml) with [opa/workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/opa/workflow.yaml). In `plan`, replace the empty profiles argument with your workflow's list:
+Compare [direct/workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/direct/workflow.yaml) with [opa/workflow.yaml](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/opa/workflow.yaml). In `plan`, replace the empty profiles argument with your workflow's list:
 
 ```yaml
 - - name: plan
@@ -83,7 +83,7 @@ Try `deny-me` as the message input to block, or `review-me` to pause. Profiles b
 
 ### Add approval
 
-In [the manual lab](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/examples/composable-pipeline/manual/workflow.yaml), `pipeline.steps` calls `review` for any changed plan. In the OPA lab it does so only for this verdict:
+In [the manual lab](https://github.com/iacstack/iac-stack-controller/blob/main/examples/composable-pipeline/manual/workflow.yaml), `pipeline.steps` calls `review` for any changed plan. In the OPA lab it does so only for this verdict:
 
 ```yaml
 - - name: review
@@ -166,4 +166,4 @@ artifacts:
 | `scripts/approval-request.sh` | Publishes the optional managed approval request. |
 | `scripts/helpers/` | Shares execution context, state configuration, and authentication. |
 
-Kind uses ConfigMaps as example workloads and does not provision AWS. S3 tests simulate the service and execute the direct and Checkov + OPA flows. See the [alpha.3 test record](https://github.com/iacstack/iac-stack-controller/blob/release/v0.1.0/tests/alpha3-validation.md#eks) for EKS evidence. This page runs only in Kind.
+Kind uses ConfigMaps as example workloads and does not provision AWS. S3 tests simulate the service and execute the direct and Checkov + OPA flows. See the [alpha.3 test record](https://github.com/iacstack/iac-stack-controller/blob/main/tests/alpha3-validation.md#eks) for EKS evidence. This page runs only in Kind.

@@ -9,7 +9,7 @@ draft: true
 
 1. In `spec.arguments.parameters`, set `approval-mode` to `managed`. Adjust `approval-ttl` for a shorter lab window if needed.
 2. In `plan.container.env`, set `PUBLISH_REVIEW` to `"true"`. Add `{name: plan-review-text, path: /tmp/plan.txt, archive: {none: {}}}` under `plan.outputs.artifacts`.
-3. To require a ticket, set `require-chg` to `"true"` and add `chg` to the `approval` inputs and outputs following the [contract example in GitHub](https://github.com/iacstack/iac-stack-controller/blob/742b47fdb6d914fa2630e3092144d3b10f3e592d/docs/managed-approval.md#try-it). Omit it otherwise.
+3. To require a ticket, set `require-chg` to `"true"` and add `chg` to the `approval` inputs and outputs following the [contract example in GitHub](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it). Omit it otherwise.
 4. Configure a private Argo artifact repository, retain the evidence past the approval deadline, and reapply the lab with `kubectl apply -k examples/composable-pipeline`. The S3 state backend is independent of that repository.
 
 ## 1. Find the pending run
@@ -66,4 +66,4 @@ kubectl iacstack reject "$STACK" -n "$NS" --plan-id "$REVIEWED_ID"
 
 Only identities allowed to create `iacstackapprovals.iacstack.io` in the stack namespace can submit a decision. Reviewers need separate read access to the stack and Workflow. Approvers do not need write access to Workflows. The controller validates the decision and delivers it to the matching gate; Argo executes Apply using the same saved plan. A rejection, expired decision, or replaced plan does not authorize Apply. A successful submission is not a successful Apply: watch the stack and check its final conditions.
 
-Managed approval currently supports one designated gate per run and does not support compressed or offloaded node status. The workflow decides whether it needs a gate at all. A native Argo Resume does not replace an accepted decision for a managed gate. For workflow outputs, RBAC, and the full contract, see the [managed approval guide in GitHub](https://github.com/iacstack/iac-stack-controller/blob/742b47fdb6d914fa2630e3092144d3b10f3e592d/docs/managed-approval.md).
+Managed approval currently supports one designated gate per run and does not support compressed or offloaded node status. The workflow decides whether it needs a gate at all. A native Argo Resume does not replace an accepted decision for a managed gate. For workflow outputs, RBAC, and the full contract, see the [managed approval guide in GitHub](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md).

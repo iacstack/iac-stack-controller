@@ -9,7 +9,7 @@ draft: true
 
 1. Em `spec.arguments.parameters`, troque `approval-mode` para `managed`. Ajuste `approval-ttl` se quiser um prazo menor no lab.
 2. Em `plan.container.env`, troque `PUBLISH_REVIEW` para `"true"`. Em `plan.outputs.artifacts`, declare `{name: plan-review-text, path: /tmp/plan.txt, archive: {none: {}}}`.
-3. Para exigir CHG, ajuste `require-chg` para `"true"` e adicione `chg` aos inputs e outputs do `approval`, seguindo o [exemplo do contrato no GitHub](https://github.com/iacstack/iac-stack-controller/blob/742b47fdb6d914fa2630e3092144d3b10f3e592d/docs/managed-approval.md#try-it). Omitir CHG é o padrão.
+3. Para exigir CHG, ajuste `require-chg` para `"true"` e adicione `chg` aos inputs e outputs do `approval`, seguindo o [exemplo do contrato no GitHub](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it). Omitir CHG é o padrão.
 4. Configure um repositório privado de artefatos do Argo, retenha a evidência além do prazo de aprovação e reaplique o lab com `kubectl apply -k examples/composable-pipeline`. O backend S3 de state é independente desse repositório.
 
 ## 1. Encontre a execução pendente
@@ -66,4 +66,4 @@ kubectl iacstack reject "$STACK" -n "$NS" --plan-id "$REVIEWED_ID"
 
 Só identidades com permissão para criar `iacstackapprovals.iacstack.io` no namespace da stack podem enviar decisões. Leitura da stack e do Workflow é uma permissão separada. O aprovador não precisa editar Workflows. O controller valida e encaminha a decisão ao gate certo; o Argo executa o Apply com o plano salvo. Rejeição, decisão fora do prazo ou plano substituído não liberam o Apply. Enviar a decisão não confirma a aplicação: acompanhe a stack e confira as condições finais.
 
-A aprovação gerenciada aceita um gate por execução e não oferece suporte ao status de nós compactado ou armazenado fora do Workflow. A pipeline decide se precisa de gate. Dar Resume no Argo não substitui uma decisão aceita para um gate gerenciado. Para os outputs do Workflow, RBAC e o contrato completo, veja o [guia de aprovação no GitHub](https://github.com/iacstack/iac-stack-controller/blob/742b47fdb6d914fa2630e3092144d3b10f3e592d/docs/managed-approval.md).
+A aprovação gerenciada aceita um gate por execução e não oferece suporte ao status de nós compactado ou armazenado fora do Workflow. A pipeline decide se precisa de gate. Dar Resume no Argo não substitui uma decisão aceita para um gate gerenciado. Para os outputs do Workflow, RBAC e o contrato completo, veja o [guia de aprovação no GitHub](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md).

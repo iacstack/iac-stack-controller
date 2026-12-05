@@ -1,0 +1,128 @@
+name: Alpha.2 to alpha.3 upgrade in Kind
+on:
+  push:
+    branches: [test/alpha3-kind-upgrade]
+    paths: ['.github/workflows/alpha3-kind-upgrade.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: tofu
+            runner: opentofu
+          - engine: terraform
+            runner: terraform
+    env:
+      BASE: v0.1.0-alpha.2
+      BASE_SHA: ecf1e127ec9e5f75641412714669f9151795d7f9
+      CANDIDATE: 742b47fdb6d914fa2630e3092144d3b10f3e592d
+      ENGINE: ${{ matrix.engine }}
+      RUNNER_FLAVOR: ${{ matrix.runner }}
+      KIND_CLUSTER: iacstack-release-upgrade
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 742b47fdb6d914fa2630e3092144d3b10f3e592d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ecf1e127ec9e5f75641412714669f9151795d7f9
+          path: previous-release
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the unpublished candidate and create Kind
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$CANDIDATE" ]]
+          [[ "$(git -C previous-release rev-parse HEAD)" == "$BASE_SHA" ]]
+          printf 'KUBECONFIG=%s\n' "$RUNNER_TEMP/upgrade.kubeconfig" >> "$GITHUB_ENV"
+          export KUBECONFIG="$RUNNER_TEMP/upgrade.kubeconfig"
+          GOBIN="$RUNNER_TEMP/bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          docker build --target controller -t iacstack-controller:alpha3-test .
+          docker build --target "runner-$RUNNER_FLAVOR" -t "iacstack-runner-$RUNNER_FLAVOR:alpha3-test" .
+          "$RUNNER_TEMP/bin/kind" create cluster --name "$KIND_CLUSTER" --wait 180s
+          "$RUNNER_TEMP/bin/kind" load docker-image iacstack-controller:alpha3-test "iacstack-runner-$RUNNER_FLAVOR:alpha3-test" --name "$KIND_CLUSTER"
+      - name: Install Argo and the published alpha.2
+        run: |
+          set -euo pipefail
+          argo="$RUNNER_TEMP/argo-workflows-2.0.20.tgz"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 "https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz?run=$GITHUB_RUN_ID" -o "$argo"
+          echo "df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5  $argo" | sha256sum --check
+          helm upgrade --install argo-workflows "$argo" -n argo-workflows --create-namespace -f tests/e2e/fixtures/argo-values.yaml --wait --timeout 5m
+          helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version "0.1.0-alpha.2" --destination "$RUNNER_TEMP"
+          old=previous-release/website/static/examples/quickstart
+          helm upgrade --install iacstack-controller "$RUNNER_TEMP/iacstack-controller-0.1.0-alpha.2.tgz" -n platform-system --create-namespace -f "$old/controller-config.yaml" --wait --timeout 5m
+          kubectl -n platform-system get deployment iacstack-controller -o json | jq -e --arg base "$BASE" '.spec.template.spec.containers[0].image | endswith(":" + $base)'
+          sed -e "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-$RUNNER_FLAVOR:$BASE|" -e "s|value: tofu$|value: $ENGINE|" "$old/workflow.yaml" | kubectl apply -f -
+          sed "s/version: main$/version: $BASE_SHA/" "$old/stack.yaml" | kubectl apply -f -
+      - name: Verify live stack, CRD migration and post-upgrade reconciliation
+        run: |
+          set -euo pipefail
+          old=previous-release/website/static/examples/quickstart
+          stack() { kubectl -n platform-system get iacstack hello-stack -o json; }
+          resource() { kubectl -n iacstack-quickstart get cm hello-stack -o json; }
+          workflows() { kubectl -n argo-workflows get workflow -o json | jq -r '[.items[].metadata.uid] | sort | join(",")'; }
+          state() {
+            kubectl -n iacstack-quickstart get secrets -o json |
+              jq -ceS '[.items[] | select(.metadata.name | startswith("tfstate-")) | {uid: .metadata.uid, name: .metadata.name, data}] | sort_by(.name) | if length > 0 then . else error("missing state") end' |
+              sha256sum | cut -d' ' -f1
+          }
+          wait_message() {
+            for i in $(seq 1 150); do
+              if [[ "$(resource 2>/dev/null | jq -r '.data.message' || true)" == "$1" ]] &&
+                 stack | jq -e '.status.execution.result == "Ready" and (.status.execution.finishedAt != null)' >/dev/null; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          wait_message 'Hello from IaCStack'
+          stack_uid="$(stack | jq -er .metadata.uid)"
+          target_uid="$(resource | jq -er .metadata.uid)"
+          old_state="$(state)"
+          old_runs="$(workflows)"
+          test -n "$old_runs"
+          echo 'PASS: published alpha.2 reconciled a stack with persistent state'
+          cmp config/crd/iacstack.yaml charts/iacstack-controller/crds/iacstack.yaml
+          helm lint charts/iacstack-controller --strict
+          helm package charts/iacstack-controller --version 0.1.0-alpha.3 --app-version v0.1.0-alpha.3 --destination "$RUNNER_TEMP"
+          kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f charts/iacstack-controller/crds/
+          kubectl apply --server-side --field-manager=iacstack-crds -f charts/iacstack-controller/crds/
+          kubectl wait --for=condition=Established --timeout=90s crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io
+          helm upgrade iacstack-controller "$RUNNER_TEMP/iacstack-controller-0.1.0-alpha.3.tgz" -n platform-system -f "$old/controller-config.yaml" --skip-crds --set image.repository=iacstack-controller --set image.tag=alpha3-test --set image.pullPolicy=Never --wait --timeout 5m
+          helm list -n platform-system -o json | jq -e 'any(.[]; .name == "iacstack-controller" and .chart == "iacstack-controller-0.1.0-alpha.3" and .status == "deployed")'
+          kubectl -n platform-system get deployment iacstack-controller -o json | jq -e '.spec.template.spec.containers[0].image == "iacstack-controller:alpha3-test"'
+          sleep 20
+          test "$(stack | jq -er .metadata.uid)" = "$stack_uid"
+          test "$(resource | jq -er .metadata.uid)" = "$target_uid"
+          test "$(state)" = "$old_state"
+          test "$(workflows)" = "$old_runs"
+          echo 'PASS: CRD and chart upgraded without recreating the stack, state, or resource, or starting another workflow'
+          sed -e "s|iacstack-runner-opentofu:local|iacstack-runner-$RUNNER_FLAVOR:alpha3-test|" -e "s|value: tofu$|value: $ENGINE|" "$old/workflow.yaml" | kubectl apply -f -
+          kubectl -n platform-system patch iacstack hello-stack --type merge -p '{"spec":{"inputs":{"message":"Reconciled after alpha.3 upgrade"}}}'
+          wait_message 'Reconciled after alpha.3 upgrade'
+          test "$(resource | jq -er .metadata.uid)" = "$target_uid"
+          test "$(stack | jq -er .metadata.uid)" = "$stack_uid"
+          test "$(state)" != "$old_state"
+          test "$(workflows)" != "$old_runs"
+          echo 'PASS: the upgraded controller and runner reconciled an intentional change in place'
+      - name: Collect scoped diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A || true
+          kubectl -n platform-system get iacstack,deployments || true
+          kubectl -n argo-workflows get workflows,pods || true
+          kubectl -n platform-system logs deployment/iacstack-controller --tail=100 || true
+      - name: Delete the disposable Kind cluster
+        if: always()
+        run: |
+          if command -v kind >/dev/null; then kind delete cluster --name "$KIND_CLUSTER"; fi

@@ -1,6 +1,6 @@
 # Release qualification playbook
 
-This playbook defines how a change becomes a qualified IaC Stack Controller release, from opening a branch to verifying the published version. The [release process](../RELEASE_PROCESS.md) remains the reference for packaging, registries and release publication. The product's AWS homologation lab is on **Amazon EKS** and is separate from the Platform Engineering POC. **The release qualification suite is on demand.** Commits and pushes to a release branch do not trigger this process. David or a maintainer selects a candidate SHA and starts the smoke or full qualification manually; Dot may dispatch the selected run when explicitly requested. Do not add push, PR, schedule or label triggers for release qualification. Existing CI is separate; this document does not enable, disable or change any current workflow trigger.
+This playbook defines how a change becomes a qualified IaC Stack Controller release, from opening a branch to verifying the published version. The [release process](../RELEASE_PROCESS.md) remains the reference for packaging, registries and release publication. The product's AWS homologation lab is on **Amazon EKS** and is separate from the Platform Engineering POC. **The release qualification suite is on demand.** Commits and pushes to a release branch do not trigger this process. David or a maintainer selects a candidate SHA and manually starts the local smoke or dispatches the full qualification in GitHub Actions; Dot may run or dispatch it when explicitly requested. Do not add push, PR, schedule or label triggers for release qualification. Existing CI is separate; this document does not enable, disable or change any current workflow trigger.
 
 ```mermaid
 flowchart TD
@@ -19,14 +19,14 @@ flowchart TD
 
 ## 1. Open the candidate and define the scope
 
-Branch from the current `main`, for example `dev/v0.1.0-alpha.4`. Record the base release, intended version, changes, affected contracts and the behavior that must be preserved. Start the release evidence record with empty results. Commit and push changes as often as needed. When ready, explicitly request the qualification of a specific SHA or select that revision in the workflow dispatch. Don't start an EKS session while work is still being committed.
+Branch from the current `main`, for example `dev/v0.1.0-alpha.4`. Record the base release, intended version, changes, affected contracts and the behavior that must be preserved. Start the release evidence record with empty results. Commit and push changes as often as needed. When ready, record the exact candidate SHA. GitHub workflow dispatch selects a branch or tag, not a raw commit SHA: verify the run's actual head SHA against the candidate. If it differs, don't use the result for that candidate. Don't start an EKS session while work is still being committed.
 
 Keep tests cumulative **by behavior**. Every release retains the previously required scenarios and adds regressions for changed or newly supported behavior. For a bug fix, add the smallest test that would have caught it. If a case is obsolete because behavior intentionally changed, record the reason and the replacement; do not silently remove it. Record where each case can run: Kind, EKS, or a manual browser. Don't count one case twice because it runs on two engines.
 
 ## 2. Get fast feedback and qualify locally
 
-1. On explicit request, trigger the short Kind smoke manually. The [existing change-aware PR checks](ci-validation.md) are separate and do not count as starting release qualification. If the smoke fails, stop and fix before spending on EKS.
-2. When the candidate is ready, pin the source SHA. Manually dispatch the full applicable Kind regression on **Terraform and OpenTofu**, not just the smoke. Check the new behavior as well as the baseline.
+1. On explicit request, run the short Kind smoke **locally from the candidate checkout**: `python3 -u tests/e2e/run.py --engine tofu --scenario quickstart --timeout 420`. The [existing change-aware PR checks](ci-validation.md) are separate and do not count as starting release qualification. If the smoke fails, stop and fix before spending on EKS.
+2. Use **IaCStack E2E em Kind → Run workflow** for the full applicable regression on **Terraform and OpenTofu**. The current button runs the full 12-job matrix; it does not offer a short-smoke choice. Check the actual run SHA and record results for the baseline and new behavior. The EKS workflow has its own separate smoke option.
 3. Qualify a **clean installation** of the candidate chart and images on a new cluster. On a separate fixture, start from the last supported published version with a real stack/state, perform the upgrade and verify that stack, managed resource and state remain intact and a new change reconciles. A smoke rollback against the same chart is not evidence of a version-to-version upgrade. Record starting and target versions and engine results. Schedule install/upgrade at the end of acceptance if needed, but do not publish without them. EKS-specific migration checks are additional where applicable.
 
 ## 3. Run the AWS baseline on one disposable EKS lab

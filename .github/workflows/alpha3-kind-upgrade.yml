@@ -100,9 +100,17 @@ jobs:
           cmp config/crd/iacstack.yaml charts/iacstack-controller/crds/iacstack.yaml
           helm lint charts/iacstack-controller --strict
           helm package charts/iacstack-controller --version 0.1.0-alpha.3 --app-version v0.1.0-alpha.3 --destination "$RUNNER_TEMP"
-          kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f charts/iacstack-controller/crds/
-          kubectl apply --server-side --field-manager=iacstack-crds -f charts/iacstack-controller/crds/
+          # The published chart's CRD is owned by Helm. Transfer ownership only
+          # for that exact existing project CRD; do not force unrelated fields on the new CRD.
+          crd_uid="$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')"
+          kubectl get crd iacstacks.iacstack.io -o json | jq -e 'any(.metadata.managedFields[]; .manager == "helm")'
+          kubectl apply --server-side --dry-run=server --force-conflicts --field-manager=iacstack-crds -f charts/iacstack-controller/crds/iacstack.yaml
+          kubectl apply --server-side --dry-run=server --field-manager=iacstack-crds -f charts/iacstack-controller/crds/approval.yaml
+          kubectl apply --server-side --force-conflicts --field-manager=iacstack-crds -f charts/iacstack-controller/crds/iacstack.yaml
+          kubectl apply --server-side --field-manager=iacstack-crds -f charts/iacstack-controller/crds/approval.yaml
           kubectl wait --for=condition=Established --timeout=90s crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io
+          test "$(kubectl get crd iacstacks.iacstack.io -o jsonpath='{.metadata.uid}')" = "$crd_uid"
+          echo 'PASS: updated existing CRD in place and established the approval CRD'
           helm upgrade iacstack-controller "$RUNNER_TEMP/iacstack-controller-0.1.0-alpha.3.tgz" -n platform-system -f "$old/controller-config.yaml" --skip-crds --set image.repository=iacstack-controller --set image.tag=alpha3-test --set image.pullPolicy=Never --wait --timeout 5m
           helm list -n platform-system -o json | jq -e 'any(.[]; .name == "iacstack-controller" and .chart == "iacstack-controller-0.1.0-alpha.3" and .status == "deployed")'
           kubectl -n platform-system get deployment iacstack-controller -o json | jq -e '.spec.template.spec.containers[0].image == "iacstack-controller:alpha3-test"'

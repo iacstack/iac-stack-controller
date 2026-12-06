@@ -89,7 +89,9 @@ configs:
       if meta.generation ~= nil and status.observedGeneration ~= meta.generation then
         return {status = "Progressing", message = "Waiting for IaCStack reconciliation"}
       end
-      for _, condition in ipairs(status.conditions or {}) do
+      local conditions = status.conditions or {}
+      for i = 1, #conditions do
+        local condition = conditions[i]
         if condition.status == "True" then
           if condition.type == "Ready" then
             return {status = "Healthy", message = "IaCStack is ready"}

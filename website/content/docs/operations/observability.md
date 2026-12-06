@@ -95,7 +95,7 @@ configs:
         if condition.status == "True" then
           if condition.type == "Ready" then
             return {status = "Healthy", message = "IaCStack is ready"}
-          elseif condition.type == "Failed" or condition.type == "Blocked" then
+          elseif condition.type == "Failed" or condition.type == "ReconcileBlocked" then
             return {status = "Degraded", message = "IaCStack reconciliation failed or was blocked; inspect stack status"}
           elseif condition.type == "Destroyed" then
             return {status = "Healthy", message = "IaCStack teardown is complete"}

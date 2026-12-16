@@ -26,3 +26,28 @@ jobs:
           for suite in tests/eks tests/eks/suite tests/eks/adoption tests/eks/iam; do
             "$RUNNER_TEMP/eks-fixtures/bin/python" -m unittest discover -s "$suite" -p 'test_*.py'
           done
+
+  terraform-policy-gate-runner:
+    name: Build Terraform runner with Policy Gate (no AWS)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build and verify the private runner locally in CI
+        run: |
+          dir=$(mktemp -d "$RUNNER_TEMP/eks-policy-gate.XXXXXXXX")
+          bash tests/eks/policy-gate/fetch-release.sh "$dir"
+          EKS_POLICY_GATE_BIN="$dir/iac-policy-gate" bash tests/eks/policy-gate/smoke.sh
+          docker buildx build --platform linux/amd64 --load \
+            --build-context "policy_gate_release=$dir" \
+            --target e2e-runner-terraform-policy-gate -t iacstack-eks-terraform-policy-gate:test .
+          digest=$(sha256sum "$dir/iac-policy-gate" | cut -d ' ' -f1)
+          docker run --rm iacstack-eks-terraform-policy-gate:test -euc '
+            terraform version
+            test "$(iac-policy-gate --version)" = v1.0.0
+            printf "%s  %s\n" "$1" /usr/local/bin/iac-policy-gate | sha256sum --check
+            test -n "$(find /usr/share/licenses/iacstack/policy-gate -type f -print -quit)"
+            ! command -v tofu
+          ' _ "$digest"

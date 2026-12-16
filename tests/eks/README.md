@@ -95,11 +95,14 @@ EC2. O caso de drift altera o recurso fora do controller e espera a checagem per
 
 Para `suite=policy-gate` ou `suite=full`, o workflow baixa a release pública
 [Policy Gate v1.0.0](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.0.0),
-confere o SHA-256 fixado no YAML e valida a versão do binário antes de assumir
+confere o SHA-256 fixado em `tests/eks/policy-gate/fetch-release.sh` e valida a versão do binário antes de assumir
 a role AWS. Não precisa de token adicional do GitHub. As fixtures do pacote
 oficial são lidas no commit exato da release; elas exercitam o RDS público
-sintético sem criar um banco. Só o binário segue para a imagem de teste no ECR
-privado, que os Pods referenciam por digest. As outras baterias e as operações
+sintético sem criar um banco. O executável e os avisos de licença seguem para
+o runner Terraform de homologação, em um alvo do Dockerfile principal publicado
+somente no ECR privado. Os Pods reutilizam esse runner por digest, em vez de
+usar uma segunda imagem só para o gate. O binário do controller e os runners
+públicos continuam separados. As outras baterias e as operações
 `up`, `down` e `diagnose` não baixam o Policy Gate.
 
 O teste reutiliza dois workflows existentes: **OPA** (aprovação gerenciada) e **Combined** (Checkov antes do Policy Gate). O Policy Gate entra no lugar do evaluador antigo nessas variantes; não há um segundo OPA. No Combined, o teste confirma que o Checkov realmente passou, que o Policy Gate pode bloquear uma mudança mesmo assim, e que o objeto e a versão do state não mudam quando bloqueados. O Policy

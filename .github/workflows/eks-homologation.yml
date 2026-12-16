@@ -107,23 +107,12 @@ jobs:
           persist-credentials: false
       - name: Verify the public Policy Gate release before assuming the AWS role
         if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
-        env:
-          POLICY_GATE_VERSION: v1.0.0
-          POLICY_GATE_ARCHIVE_SHA256: 'fe6549abdc97996eeeb5407dbeaad704f61c9d76e0199089249f1484316d30ef'
         run: |
           dir=$(mktemp -d "$RUNNER_TEMP/eks-policy-gate.XXXXXXXX")
-          archive="iac-policy-gate_${POLICY_GATE_VERSION}_linux_amd64.tar.gz"
-          base="https://github.com/iacstack/iac-policy-gate/releases/download/$POLICY_GATE_VERSION"
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --max-time 120 \
-            "$base/$archive" -o "$dir/$archive"
-          printf '%s  %s\n' "$POLICY_GATE_ARCHIVE_SHA256" "$dir/$archive" | sha256sum -c
-          tar -xOzf "$dir/$archive" iac-policy-gate > "$dir/iac-policy-gate"
-          chmod 0755 "$dir/iac-policy-gate"
-          [[ $("$dir/iac-policy-gate" --version) == "$POLICY_GATE_VERSION" ]]
+          bash tests/eks/policy-gate/fetch-release.sh "$dir"
           clone="$GITHUB_WORKSPACE/.eks-policy-gate-source"
           EKS_POLICY_GATE_BIN="$dir/iac-policy-gate" bash tests/eks/policy-gate/smoke.sh
           EKS_POLICY_GATE_BIN="$dir/iac-policy-gate" bash tests/eks/policy-gate/pack-smoke.sh "$clone"
-          rm -f -- "$dir/$archive"
           rm -rf -- "$clone"
           printf 'EKS_POLICY_GATE_BUILD_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
 

@@ -10,6 +10,9 @@ case "${EKS_EVIDENCE_KIND:-cloudformation}" in
   tofu-suite) suffix=tofu/suite.log; mode=suite ;;
   tofu-status) suffix=tofu/diagnostics.json; mode=status ;;
   tofu-pods) suffix=tofu/failed-pods.log; mode=pods ;;
+  terraform-suite) suffix=terraform/suite.log; mode=suite ;;
+  terraform-status) suffix=terraform/diagnostics.json; mode=status ;;
+  terraform-pods) suffix=terraform/failed-pods.log; mode=pods ;;
   *) exit 2 ;;
 esac
 file="$EKS_TEST_OUTPUT_DIR/private-evidence"

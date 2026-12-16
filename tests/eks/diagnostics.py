@@ -76,6 +76,8 @@ AWS_CODES = ("AccessDenied", "UnauthorizedOperation", "NoSuchKey", "InvalidClien
 
 
 POD_FAILURES = (
+    ("Policy Gate evaluation failed; no deploy decision.", "The Policy Gate CLI failed before producing a deploy decision."),
+    ("invalid deployment action", "The Policy Gate adapter rejected an invalid deployment action."),
     ("Error acquiring the state lock", "The IaC engine could not acquire the state lock."),
     ("Error releasing the state lock", "The IaC engine could not release the state lock."),
     ("Saved plan is stale", "The saved plan was rejected because the state changed."),
@@ -126,7 +128,7 @@ def summarize_suite(log):
     return ["- " + label for label in findings] or ["- No allowlisted suite failure was identified."]
 
 
-SAFE_STEPS = ("plan", "approval", "apply", "checkout", "prepare", "initialize", "report",
+SAFE_STEPS = ("opa", "checkov", "plan", "approval", "apply", "checkout", "prepare", "initialize", "report",
               "export-plan", "workspace", "validate", "destroy", "run", "main")
 SAFE_REASONS = (
     ("ErrImagePull", "Kubernetes reported an image pull failure."),

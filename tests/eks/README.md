@@ -93,13 +93,14 @@ EC2. O caso de drift altera o recurso fora do controller e espera a checagem per
 
 ### Policy Gate na homologação
 
-Para `suite=policy-gate` ou `suite=full`, configure o secret
-`POLICY_GATE_READ_TOKEN` no Environment protegido `aws-e2e`: token de prazo
-curto com **Contents: read** apenas no repositório privado `iacstack/iac-policy-gate`.
-O workflow compila uma revisão fixa do Policy Gate antes de assumir a role AWS,
-remove o checkout e inclui só o binário em uma imagem de teste no ECR privado. Antes de assumir a role, a CI também passa o binário pelo contrato do adaptador e avalia o AWS Foundations com um plano sintético de RDS público. Não cria RDS.
-A imagem é consumida por digest. O Pod não recebe a credencial do GitHub. As
-demais baterias e as operações `up`, `down` e `diagnose` não precisam desse secret.
+Para `suite=policy-gate` ou `suite=full`, o workflow baixa a release pública
+[Policy Gate v1.0.0](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.0.0),
+confere o SHA-256 fixado no YAML e valida a versão do binário antes de assumir
+a role AWS. Não precisa de token adicional do GitHub. As fixtures do pacote
+oficial são lidas no commit exato da release; elas exercitam o RDS público
+sintético sem criar um banco. Só o binário segue para a imagem de teste no ECR
+privado, que os Pods referenciam por digest. As outras baterias e as operações
+`up`, `down` e `diagnose` não baixam o Policy Gate.
 
 O teste reutiliza dois workflows existentes: **OPA** (aprovação gerenciada) e **Combined** (Checkov antes do Policy Gate). O Policy Gate entra no lugar do evaluador antigo nessas variantes; não há um segundo OPA. No Combined, o teste confirma que o Checkov realmente passou, que o Policy Gate pode bloquear uma mudança mesmo assim, e que o objeto e a versão do state não mudam quando bloqueados. O Policy
 Gate recebe o JSON do plano salvo com o ambiente controlado pela fixture e a

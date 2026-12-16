@@ -90,9 +90,9 @@ printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "$ce
 
 
 # Dedicated test-only image. The Pod never receives a GitHub credential or a
-# workspace checkout of the private repository; its image contains one binary.
+# checkout of the source repository; its image contains the verified binary.
 if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
-  : "${EKS_POLICY_GATE_BUILD_DIR:?missing pinned Policy Gate build}"
+  : "${EKS_POLICY_GATE_BUILD_DIR:?missing verified Policy Gate release}"
   [[ -x "$EKS_POLICY_GATE_BUILD_DIR/iac-policy-gate" ]]
   tag="${sha}-policy-gate"
   if ! digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" \

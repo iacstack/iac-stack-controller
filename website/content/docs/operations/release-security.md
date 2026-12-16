@@ -14,7 +14,9 @@ Pull requests touching Go code run code security checks; changes to image inputs
 
 HIGH findings without a known fix and lower-severity findings remain in the reports. A green gate does not mean the images are vulnerability-free.
 
-The initial release gate includes six narrowly scoped HIGH-severity exceptions in the official OpenTofu 1.13.11 binary. The exceptions match the engine version, binary path, CVE, package and installed version. They do not apply to the controller or Terraform runner and do not suppress CRITICAL findings. Review these exceptions when updating OpenTofu.
+The initial release gate records narrowly scoped HIGH-severity exceptions in the official OpenTofu 1.13.11 binary. The exceptions match the engine version, binary path, CVE, package and installed version. They do not apply to the controller or Terraform runner and do not suppress CRITICAL findings. Review these exceptions when updating OpenTofu.
+
+**Temporary exception:** `CVE-2026-116591` affects `github.com/klauspost/compress` v1.19.2, bundled in the official OpenTofu 1.13.11 binary. The dependency fix is in v1.20.2 and must still reach the upstream binary. The finding remains in the Trivy report and gate summary. The exception expires at 00:00 UTC on January 16, 2027 or on an OpenTofu version change, whichever is first. Remove it when adopting the patched upstream binary.
 
 The reports are uploaded to GitHub Actions as artifacts. Inspect the [Security checks workflow](https://github.com/iacstack/iac-stack-controller/actions/workflows/security.yml) and the [release gate policy](https://github.com/iacstack/iac-stack-controller/blob/main/.github/security/trivy-release-gate.jq) for the current implementation.
 

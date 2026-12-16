@@ -14,7 +14,9 @@ PRs que alteram código Go executam checks de segurança de código; alteraçõe
 
 Achados HIGH sem correção conhecida e achados de menor severidade continuam nos relatórios. Um gate aprovado não significa que as imagens estejam livres de vulnerabilidades.
 
-O gate da release inicial inclui seis exceções HIGH restritas ao binário oficial OpenTofu 1.13.11. As exceções verificam versão do engine, caminho do binário, CVE, pacote e versão instalada. Não se aplicam ao controller nem ao runner Terraform e não suprimem achados CRITICAL. Revise as exceções ao atualizar o OpenTofu.
+O gate da release inicial registra exceções HIGH restritas ao binário oficial OpenTofu 1.13.11. As exceções verificam versão do engine, caminho do binário, CVE, pacote e versão instalada. Não se aplicam ao controller nem ao runner Terraform e não suprimem achados CRITICAL. Revise as exceções ao atualizar o OpenTofu.
+
+**Exceção temporária:** a `CVE-2026-116591` afeta `github.com/klauspost/compress` v1.19.2, dependência embutida no binário oficial do OpenTofu 1.13.11. A correção da dependência está na v1.20.2 e ainda precisa chegar ao binário distribuído pelo upstream. O achado continua no relatório do Trivy e no resumo do gate. A exceção vence em 16 de janeiro de 2027 às 00:00 UTC ou deixa de se aplicar na troca de versão do OpenTofu, o que ocorrer primeiro. Remova-a quando adotar o binário oficial corrigido.
 
 Os relatórios são enviados ao GitHub Actions como artefatos. Consulte o [workflow Security checks](https://github.com/iacstack/iac-stack-controller/actions/workflows/security.yml) e a [política do gate de release](https://github.com/iacstack/iac-stack-controller/blob/main/.github/security/trivy-release-gate.jq) para a implementação atual.
 

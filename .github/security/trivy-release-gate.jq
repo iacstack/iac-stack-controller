@@ -10,12 +10,19 @@ def opentofu_1_13_11:
     "CVE-2026-84445": ["google.golang.org/grpc", "v1.83.1"]
   };
 
+# Temporary acceptance for the vulnerable dependency bundled by upstream.
+def accepted_compress($timestamp):
+  $timestamp < ("2027-01-16T00:00:00Z" | fromdateiso8601)
+  and .VulnerabilityID == "CVE-2026-116591"
+  and .PkgName == "github.com/klauspost/compress"
+  and .InstalledVersion == "v1.19.2";
+
 def accepted($binary):
   $image_target == "runner-opentofu"
   and $engine_version == "1.13.11"
   and $binary == "usr/local/bin/tofu"
   and .Severity == "HIGH"
-  and (opentofu_1_13_11[.VulnerabilityID] == [.PkgName, .InstalledVersion]);
+  and ((opentofu_1_13_11[.VulnerabilityID] == [.PkgName, .InstalledVersion]) or accepted_compress(now));
 
 [
   .Results[]? | .Target as $binary | .Vulnerabilities[]? |

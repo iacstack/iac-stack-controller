@@ -14,7 +14,7 @@ The implemented Kubernetes resource kind is `IaCStack`, with an initial `v1alpha
 
 ## Release versioning
 
-The project is pre-1.0. [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0) is the first official release after the alpha candidates. Future previews use an explicit `alpha.N`, `beta.N` or `rc.N` suffix.
+The project is pre-1.0. [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0) was the first official release after the alpha candidates. See [v0.1.1](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.1) for the current release. Future previews use an explicit `alpha.N`, `beta.N` or `rc.N` suffix.
 
 Git tags, GitHub Releases, and the controller, OpenTofu runner, and Terraform runner image tags in GHCR use the same `vMAJOR.MINOR.PATCH` form, with no leading zeros in the numbers. The Helm chart uses the corresponding SemVer without the `v` prefix (for example, `0.1.0-alpha.1`), and `appVersion` will record the Git tag. The Kubernetes API version, such as `v1alpha1`, tracks the resource schema separately.
 

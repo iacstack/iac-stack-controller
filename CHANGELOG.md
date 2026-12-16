@@ -4,6 +4,12 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.1.1 — Controller maintenance
+
+- Update the controller Go toolchain and dependencies.
+- Keep CodeQL, govulncheck and the controller image vulnerability gate. The Terraform and OpenTofu reference runners still build and run smoke tests, but are not included in this pipeline's image vulnerability scan. This does not fix upstream runner findings.
+- Keep Policy Gate optional. EKS homologation used Policy Gate v1.0.0 as a separate executable in a lab runner; this release does not bundle it into the public controller or reference runner images.
+
 ## v0.1.0 — First full release
 
 This is the first full distribution of IaC Stack Controller, based on the alpha.3 candidate. The product is still pre-1.0; this is not a stable API or production-support guarantee.

@@ -121,7 +121,7 @@ jobs:
             printf 'Candidate commit: `%s`\n\nAcceptance evidence: %s\n\n' "$IMAGE_SOURCE_SHA" "$evidence" >> "$notes"
           fi
           cat "$RUNNER_TEMP/package-evidence.md" >> "$notes"
-          printf '\n## Maintainer review required\n\nVerify consumer acceptance, licensing/attribution, compatibility and security exceptions before publishing this draft.\n' >> "$notes"
+          printf '\n## Maintainer review required\n\nVerify consumer acceptance, licensing/attribution, compatibility and upstream advisories for the reference runners before publishing this draft.\n' >> "$notes"
           if ! git cat-file -e "$SOURCE_SHA:LICENSE" 2>/dev/null; then
             printf '\n**Historical source snapshot:** this commit predates the project LICENSE. This draft does not retroactively license that snapshot or the published packages. Do not announce it as a licensed distribution; build a new release after licensing review.\n' >> "$notes"
           fi

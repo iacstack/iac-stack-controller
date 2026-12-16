@@ -109,3 +109,16 @@ class DiagnosticsTest(unittest.TestCase):
     def test_cancelled_and_known_service_status(self):
         self.assertEqual(summarize(self.event("Resource creation cancelled")), [])
         self.assertIn("instances did not join", summarize(self.event("ErrorCode: NodeCreationFailure"))[0])
+
+    def test_policy_gate_diagnostic_reports_static_labels_only(self):
+        private = 'DO_NOT_EMIT_DIAGNOSTIC_FIXTURE'
+        result = summarize_pods('Policy Gate evaluation failed; no deploy decision. ' + private)
+        self.assertIn('- The Policy Gate CLI failed before producing a deploy decision.', result)
+        self.assertNotIn(private, '\n'.join(result))
+        status = {'workflows': {'items': [{'status': {'phase': 'Failed', 'nodes': {
+            'test-node': {'type': 'Pod', 'phase': 'Failed', 'templateName': 'opa',
+                          'message': private},
+        }}}]}}
+        result = summarize_workload(status)
+        self.assertIn('- A workflow container failed in step `opa`.', result)
+        self.assertNotIn(private, '\n'.join(result))

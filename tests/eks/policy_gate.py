@@ -9,6 +9,11 @@ VARIANTS = {
     "pg-invalid": ("opa", "uat"),
     "pg-combined": ("combined", "uat"),
 }
+# The shared reference workflow accepts only names in the compose-* lab scope.
+STACK_NAMES = (
+    "compose-pg-allow", "compose-pg-review", "compose-pg-reject",
+    "compose-pg-deny", "compose-pg-error", "compose-pg-combined",
+)
 PINNED_FILES = ("pack.yaml", "advisory.yaml", "configmap.rego", "deploy.rego", "evaluate.sh")
 
 

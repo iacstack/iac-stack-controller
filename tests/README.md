@@ -11,3 +11,7 @@ Run from the repository root. See [CI and test strategy](../docs/ci-validation.m
 | Kubernetes end to end | Follow the [Kind suite guide](e2e/README.md) for Terraform and OpenTofu. |
 
 | Consumer documentation | [Release acceptance suite](acceptance/README.md) — public packages and published site assets, plus plan-only Checkov/Infracost tests. |
+
+## Release promotion
+
+See the [qualification checklist](../docs/release-qualification.md) and [artifact acceptance and promotion guide](../docs/release-artifact-promotion.md). Run the registry-free checks with `python3 tests/release/test_bundle_promotion.py`.

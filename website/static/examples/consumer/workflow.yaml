@@ -86,7 +86,7 @@ spec:
         configMap:
           name: iacstack-lab-kind-scripts
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
@@ -120,7 +120,7 @@ spec:
         configMap:
           name: iacstack-lab-kind-scripts
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
@@ -158,7 +158,7 @@ spec:
         configMap:
           name: iacstack-lab-kind-scripts
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
@@ -186,7 +186,7 @@ spec:
         configMap:
           name: iacstack-lab-kind-scripts
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0
         command: [bash]
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}

@@ -22,7 +22,7 @@ Each project offers customization and drift-related features. This is not a benc
 
 An enterprise may already use private module registries, S3 state, custom authentication, security scanning, OPA policy, a ticket approval process and cost reporting. Move the relevant steps into a trusted WorkflowTemplate, register it as an alias, and select it through the IaCStack API. The platform team retains responsibility for identity, backend locking, validation, exact plan integrity and infrastructure changes. The controller coordinates lifecycle and status rather than prescribing an enterprise pipeline.
 
-Choose the approach that fits your platform's operational model. IaC Stack Controller is early alpha; published consumer and real-environment acceptance are still being established.
+Choose the approach that fits your platform's operational model. IaC Stack Controller is pre-1.0. The [published v0.1.0 packages](https://github.com/iacstack/iac-stack-controller/actions/runs/47556798873) passed installation and first-use scenarios in Kind with Terraform and OpenTofu. This does not certify production deployments.
 
 References: [Tofu Controller](https://flux-iac.github.io/tofu-controller/), [runner customization](https://flux-iac.github.io/tofu-controller/use-tf-controller/provision-resources-with-customized-runner-pods/), [Burrito getting started](https://docs.burrito.tf/latest/getting-started/), [Burrito runner customization](https://docs.burrito.tf/v0.12.0/user-guide/override-runner/), [Burrito PR/MR workflow](https://docs.burrito.tf/latest/guides/pr-mr-workflow/).
 

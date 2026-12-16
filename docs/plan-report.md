@@ -1,4 +1,4 @@
-# Add a plan report to your pipeline (development)
+# Add a plan report to your pipeline
 
 In the same runner that creates the saved plan, use the same engine to show it.
 This does not change the controller, the plan log, or the file used by apply.
@@ -30,5 +30,4 @@ action counts and groups logical resource names. It omits instance keys and
 attribute values; use the normal plan log to review the full diff. Keep the
 original saved plan in the protected execution workspace for the actual apply.
 
-The reference runners built from this development branch include the command.
-The currently published alpha images do not.
+The v0.1.0 Terraform and OpenTofu runner images include this command. If you use a custom runner, include a matching version of the `iacstack` CLI.

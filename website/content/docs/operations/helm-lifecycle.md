@@ -8,6 +8,8 @@ Use the [installation guide]({{< relref "/docs/getting-started/helm" >}}) to ins
 
 ## Upgrade the controller and CRD
 
+For the alpha.2 to v0.1.0 transition, use the [version-specific CRD migration in Troubleshooting]({{< relref "/docs/operations/troubleshooting#upgrade-alpha2-alpha3" >}}).
+
 1. Inspect the stacks and active workflows. Let active attempts finish before changing an alias, WorkflowTemplate, ServiceAccount, or contract. Keep the current chart version, values, and CRD revision available for recovery.
 2. Read the target release notes and save the existing stack definitions and infrastructure state. If the CRD schema changes, review the compatibility requirements and apply the target manifest explicitly. In a GitOps setup, let the application that owns the CRD apply it first.
 3. Upgrade the chart with the intended version and your values. Verify the rollout and inspect the conditions on an existing stack.
@@ -16,7 +18,7 @@ After selecting the release and creating your `values.yaml`, a manual upgrade in
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.1.0-alpha.2
+CHART_VERSION=0.1.0
 
 # Run these two commands when that release requires an updated CRD.
 helm show crds "$CHART" --version "$CHART_VERSION" > iacstack-crd.yaml

@@ -12,7 +12,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       env:
@@ -135,7 +135,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       env:
@@ -211,7 +211,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       env:
@@ -277,7 +277,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       env:
@@ -314,7 +314,7 @@ spec:
       workflows.argoproj.io/display-name: Terraform-Apply
   - name: policy-denied
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       - -ec
@@ -368,7 +368,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       volumeMounts:

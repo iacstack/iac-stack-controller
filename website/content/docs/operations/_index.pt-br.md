@@ -12,6 +12,8 @@ Use esta seção para inspecionar uma execução, investigar uma falha ou integr
 - [Segurança das releases]({{< relref "/docs/operations/release-security" >}}) explica os scans, gates e exceções upstream.
 - [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) fornece um ambiente descartável com workflows de exemplo.
 
+- [Aprovação gerenciada via terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) descreve o modo opcional da v0.1.0, os artefatos e as permissões necessárias.
+
 {{< alpha-guide "operations/terminal-approval" >}}
 
 ## Ciclo de vida e state

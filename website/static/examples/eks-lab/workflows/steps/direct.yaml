@@ -12,7 +12,7 @@ spec:
       configMap:
         name: iacstack-lab-sg-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       env:
@@ -59,7 +59,7 @@ spec:
       configMap:
         name: iacstack-lab-sg-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       env:
@@ -124,7 +124,7 @@ spec:
       configMap:
         name: iacstack-lab-sg-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
       command:
       - bash
       env:

@@ -3,7 +3,7 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Early alpha](https://img.shields.io/badge/status-early%20alpha-orange.svg)](CHANGELOG.md)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0)
 
 **Kubernetes reconciliation for your Terraform and OpenTofu workflows.**
 
@@ -27,53 +27,21 @@ You can bring an existing Terraform or OpenTofu pipeline into continuous reconci
 2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run Terraform or OpenTofu, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
 3. **Keep reconciling after apply.** Changes to the declaration can trigger a new run. If drift checks are configured, the controller also starts runs to compare the actual infrastructure with the desired state. The workflow decides whether to correct drift directly, require approval before applying the correction, or report it without applying.
 
-### From intent to EC2 in 38 seconds
+### Operate stacks from the terminal
 
-[![Silent animation: an IaCStack provisions an EC2 instance, an AWS tag changes outside the pipeline, and the workflow reconciles it according to policy.](docs/media/ec2-reconciliation.gif)](https://iacstack.io/docs/how-it-works/#reconciliation-demo)
+With [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0), use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
+
+### From intent to EC2 in 42 seconds
+
+[![Silent animation: an IaCStack references a versioned Terraform module, provisions an EC2 instance, and reconciles drift after an AWS tag changes outside the pipeline.](docs/media/ec2-reconciliation.gif)](https://iacstack.io/docs/how-it-works/#reconciliation-demo)
 
 [Play or pause the MP4 on the documentation site](https://iacstack.io/docs/how-it-works/#reconciliation-demo) · [See the complete execution flow](https://iacstack.io/docs/how-it-works/)
 
 ## Install and create a stack
 
-Use a **disposable Linux/amd64 Kubernetes cluster** with your current context pointing to it, and run these commands in one Bash session with Helm, kubectl, and curl. To create a fresh local cluster or clean up afterward, follow the [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/).
+The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) takes you from an empty local cluster to your first IaCStack with the `0.1.0` Helm chart. It shows which commands install Argo and the controller, which apply the workflow and stack YAMLs, and how to verify the ConfigMap created by the runner. No cloud credentials are needed.
 
-**1. Install Argo Workflows** if it isn't already watching `argo-workflows`.
-
-```bash
-helm upgrade --install argo-workflows argo-workflows \
-  --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
-  --namespace argo-workflows --create-namespace --wait --timeout 5m
-kubectl wait --for=condition=Established \
-  crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
-```
-
-**2. Install the controller and register the direct workflow.** The example values map the `direct` alias to the included WorkflowTemplate and ServiceAccount.
-
-```bash
-curl -fsSL https://iacstack.io/examples/download-quickstart.sh -o download-quickstart.sh &&
-  bash download-quickstart.sh || exit 1
-cd quickstart
-
-helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.1.0-alpha.2 \
-  --namespace platform-system --create-namespace --values controller-config.yaml \
-  --wait --timeout 4m
-kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
-```
-
-**3. Apply the workflow bundle and submit your first intent.** The bundle includes the template, scripts, and runner permissions. [`stack.yaml`](website/static/examples/quickstart/stack.yaml) selects `direct` and passes a message to the module.
-
-```bash
-kubectl kustomize . > workflow-bundle.yaml &&
-  sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2|" \
-    workflow-bundle.yaml > workflow-release.yaml || exit 1
-kubectl apply -f workflow-release.yaml
-kubectl apply -f stack.yaml
-kubectl -n platform-system wait --for=condition=Ready iacstack/hello-stack --timeout=5m
-kubectl -n iacstack-quickstart get configmap hello-stack -o jsonpath='{.data.message}{"\n"}'
-```
-
-You should see `Hello from IaCStack`. The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) shows how to change the message and watch the controller reconcile it.
+Already have Kubernetes and Argo Workflows? Follow [the Helm installation guide](https://iacstack.io/docs/getting-started/helm/). The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use the tag `v0.1.0`.
 
 ## Hands-on scenarios
 
@@ -95,7 +63,7 @@ Keep your modules, state backend, and execution scripts. Adapt the steps to an A
 
 ## Project and community
 
-**Early alpha.** Do not assume production readiness or API stability. Use [GitHub Issues](https://github.com/iacstack/iac-stack-controller/issues) for feedback and bug reports, or the private channel in [SECURITY.md](SECURITY.md) for vulnerabilities.
+**Pre-1.0.** Do not assume production readiness or API stability. Use [GitHub Issues](https://github.com/iacstack/iac-stack-controller/issues) for feedback and bug reports, or the private channel in [SECURITY.md](SECURITY.md) for vulnerabilities.
 
 [Contributing](CONTRIBUTING.md) · [Development quickstart](docs/development-quickstart.md) · [Changelog](CHANGELOG.md) · [Release process](RELEASE_PROCESS.md) · [Governance](GOVERNANCE.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 

@@ -1,0 +1,132 @@
+name: Release candidate bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Package on the homologation branch; promote on main after acceptance
+        type: choice
+        options: [package, promote]
+        required: true
+        default: package
+      version:
+        description: Exact release version (for example v0.1.0-alpha.4)
+        type: string
+        required: true
+      evidence_run_id:
+        description: Full Kind run ID for package; successful package run ID for promote
+        type: string
+        required: true
+      accepted_manifest_sha256:
+        description: For promote only, SHA-256 of the candidate manifest reviewed at acceptance
+        type: string
+        required: false
+        default: ''
+      acceptance_url:
+        description: For promote only, GitHub URL to the signed-off release evidence
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: release-candidate-${{ inputs.operation == 'promote' && 'publish' || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'package' && github.ref == 'refs/heads/test/release-homologation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      EVIDENCE_RUN_ID: ${{ inputs.evidence_run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tests/release/test_bundle_promotion.py
+      - run: bash .github/ci/release-bundle.sh verify-kind
+  core:
+    needs: candidate
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/validate.yml
+    with:
+      release: true
+  security:
+    needs: candidate
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+    with:
+      profile: full
+
+  package:
+    name: Package unpublished OCI bundle
+    needs: [candidate, core, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ inputs.version }}
+      EVIDENCE_RUN_ID: ${{ inputs.evidence_run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
+      - run: bash .github/ci/release-bundle.sh package
+        env:
+          BUNDLE: ${{ runner.temp }}/release-candidate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-bundle
+          path: ${{ runner.temp }}/release-candidate
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  promote:
+    name: Promote accepted OCI bundle to GHCR
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'promote' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      EVIDENCE_RUN_ID: ${{ inputs.evidence_run_id }}
+      ACCEPTED_MANIFEST_SHA256: ${{ inputs.accepted_manifest_sha256 }}
+      ACCEPTANCE_URL: ${{ inputs.acceptance_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
+      - run: bash .github/ci/release-bundle.sh promote
+        env:
+          BUNDLE: ${{ runner.temp }}/release-candidate
+          PROMOTION: ${{ runner.temp }}/release-promotion.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-promotion
+          path: ${{ runner.temp }}/release-promotion.json
+          if-no-files-found: error
+          retention-days: 30

@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Create, reuse, diagnose or delete the same EKS session
+        description: Create, reuse or delete the same EKS session
         type: choice
-        options: [up, test, down, diagnose]
+        options: [up, test, down]
         required: true
       session:
         description: Unique lowercase session ID (for example alpha3-01)
@@ -14,130 +14,25 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption]
+        options: [full, smoke, pipelines, regression, interruption, adoption]
         default: full
       engine:
         description: IaC engine for test only
         type: choice
         options: [both, terraform, tofu]
         default: both
-      evidence_run:
-        description: For diagnose only, GitHub run ID and attempt, e.g. 47332809208-1
-        type: string
-      evidence_kind:
-        description: For diagnose only, select the private evidence type
-        type: choice
-        options: [cloudformation, tofu-suite, tofu-status, tofu-pods]
-        default: cloudformation
       confirm_destroy:
         description: For down only, enter exact name iacstack-e2e-<session>
         type: string
 
-permissions:
-  contents: read
-
-concurrency:
-  group: iacstack-aws-e2e-single-account
-  cancel-in-progress: false
-
+# GitHub registers workflow_dispatch from the default branch. The same path on
+# the protected lab branch contains the implementation and OIDC job. Main
+# intentionally grants no GitHub token permissions and cannot contact AWS.
+permissions: {}
 jobs:
-  session:
-    if: >-
-      github.event_name == 'workflow_dispatch' &&
-      github.repository == 'iacstack/iac-stack-controller' &&
-      github.ref == 'refs/heads/test/release-homologation'
-    environment: aws-e2e
+  registration:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      AWS_REGION: ${{ vars.AWS_REGION }}
-      AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
-      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
-      AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-      EKS_LAB_BUCKET: ${{ vars.EKS_LAB_BUCKET }}
-      EKS_CLUSTER_ROLE_ARN: ${{ vars.EKS_CLUSTER_ROLE_ARN }}
-      EKS_NODE_ROLE_ARN: ${{ vars.EKS_NODE_ROLE_ARN }}
-      EKS_RUNNER_ROLE_ARN: ${{ vars.EKS_RUNNER_ROLE_ARN }}
-      EKS_ARTIFACT_ROLE_ARN: ${{ vars.EKS_ARTIFACT_ROLE_ARN }}
-      ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
-      EKS_KUBERNETES_VERSION: '1.35'
-      EKS_OPERATION: ${{ inputs.operation }}
-      EKS_SESSION_ID: ${{ inputs.session }}
-      EKS_TEST_SUITE: ${{ inputs.suite }}
-      EKS_TEST_ENGINE: ${{ inputs.engine }}
-      EKS_EVIDENCE_RUN: ${{ inputs.evidence_run }}
-      EKS_EVIDENCE_KIND: ${{ inputs.evidence_kind }}
-      EKS_DESTROY_CONFIRM: ${{ inputs.confirm_destroy }}
-      EKS_TEST_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
-      AWS_PAGER: ''
+    timeout-minutes: 1
     steps:
-      - name: Verify dispatch identity, branch, and inputs
-        env:
-          EXPECTED_ACTOR_ID: ${{ vars.AWS_E2E_ACTOR_ID }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-        run: |
-          [[ "$GITHUB_REF" == refs/heads/test/release-homologation ]]
-          [[ "$EXPECTED_ACTOR_ID" =~ ^[0-9]+$ && "$GITHUB_ACTOR_ID" == "$EXPECTED_ACTOR_ID" ]]
-          [[ "$TRIGGERING_ACTOR" == "$GITHUB_ACTOR" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
-          [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ && "$EKS_SESSION_ID" =~ ^[a-z][a-z0-9-]{3,23}$ ]]
-          [[ "$EKS_LAB_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
-          [[ "$EKS_OPERATION" =~ ^(up|test|down|diagnose)$ ]]
-          if [[ "$EKS_OPERATION" == diagnose ]]; then
-            [[ "$EKS_EVIDENCE_RUN" =~ ^[0-9]{8,20}-[1-9][0-9]{0,2}$ ]]
-          fi
-          for value in "$AWS_ACCOUNT_ID" "$AWS_ROLE_ARN" "$EKS_LAB_BUCKET" "$EKS_CLUSTER_ROLE_ARN" "$EKS_NODE_ROLE_ARN" "$EKS_RUNNER_ROLE_ARN" "$EKS_ARTIFACT_ROLE_ARN"; do
-            [[ -n "$value" ]]
-            echo "::add-mask::$value"
-          done
-          mkdir -m 700 -p "$RUNNER_TEMP/eks-private"
-          printf 'EKS_TEST_OUTPUT_DIR=%s/eks-private\nEKS_PUBLIC_RESULTS=%s/eks-results.tsv\n' "$RUNNER_TEMP" "$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - name: Assume the lab role with short-lived OIDC credentials
-        if: inputs.operation != 'diagnose'
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
-          role-session-name: eks-e2e-${{ github.run_id }}
-          role-duration-seconds: 7200
-          mask-aws-account-id: true
-      - name: Assume the lab role for evidence reads only
-        if: inputs.operation == 'diagnose'
-        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1
-        with:
-          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
-          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
-          role-session-name: eks-e2e-${{ github.run_id }}
-          role-duration-seconds: 900
-          mask-aws-account-id: true
-          inline-session-policy: >-
-            {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject",
-            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/${{ inputs.evidence_kind == 'tofu-suite' && 'tofu/suite.log' || inputs.evidence_kind == 'tofu-status' && 'tofu/diagnostics.json' || inputs.evidence_kind == 'tofu-pods' && 'tofu/failed-pods.log' || 'cfn-events.json' }}"}]}
-      - name: Diagnose a previous run from private evidence
-        if: inputs.operation == 'diagnose'
-        run: bash tests/eks/diagnose.sh
-      - name: Prepare test dependencies
-        if: inputs.operation == 'test'
-        run: |
-          python3 -m venv "$RUNNER_TEMP/eks-venv"
-          "$RUNNER_TEMP/eks-venv/bin/pip" -q install PyYAML==6.0.3
-          echo "$RUNNER_TEMP/eks-venv/bin" >> "$GITHUB_PATH"
-      - id: session_run
-        name: Execute requested session operation
-        if: inputs.operation != 'diagnose'
-        run: |
-          umask 077
-          # FD 3 is only for structured status. Keep command output and error details private.
-          EKS_PROGRESS_FD=3 bash tests/eks/session.sh 3>&1 >"$EKS_TEST_OUTPUT_DIR/session.log" 2>&1
-      - name: Store private diagnostics and publish a sanitized status
-        if: always() && steps.session_run.outcome != 'skipped' && steps.session_run.outcome != ''
-        env:
-          OUTCOME: ${{ steps.session_run.outcome }}
-        run: bash tests/eks/report.sh
+      - name: Point maintainers to the protected lab branch
+        run: echo 'Select test/alpha3-eks-homologation in the Run workflow branch picker. This default-branch registration cannot access AWS.'

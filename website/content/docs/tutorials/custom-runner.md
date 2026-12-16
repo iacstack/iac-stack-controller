@@ -11,7 +11,7 @@ The controller image is not the runner. Argo starts a Pod for each execution ste
 Create a Dockerfile in a new build directory (outside the downloaded quickstart files). For example, add curl to the OpenTofu runner. To extend Terraform, use the corresponding Terraform image instead.
 
 ```dockerfile
-FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0
+FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0-alpha.2
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
@@ -27,10 +27,10 @@ The Dockerfile below does not use any project image, even as a build stage. It c
 
 ```dockerfile
 # syntax=docker/dockerfile:1
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS cli-build
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS cli-build
 ARG TARGETOS
 ARG TARGETARCH
-ARG IACSTACK_VERSION=v0.1.0
+ARG IACSTACK_VERSION=v0.1.0-alpha.2
 WORKDIR /src
 RUN git clone --depth 1 --branch "$IACSTACK_VERSION" https://github.com/iacstack/iac-stack-controller.git .
 RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \

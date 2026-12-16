@@ -21,8 +21,11 @@ After selecting the release and creating your `values.yaml`, a manual upgrade in
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
 CHART_VERSION=0.1.1
+```
 
-# Run these two commands when that release requires an updated CRD.
+Run the following block only if your target release requires a CRD update.
+
+```bash
 helm show crds "$CHART" --version "$CHART_VERSION" > iacstack-crd.yaml
 kubectl apply --server-side -f iacstack-crd.yaml
 ```

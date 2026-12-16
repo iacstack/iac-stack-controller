@@ -35,7 +35,7 @@ spec:
           configMap:
             name: iacstack-lab-direct-script
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.0
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.1
         command: [bash]
         args: ["/lab/scripts/validate-plan-apply.sh"]
         env:

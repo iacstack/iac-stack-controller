@@ -26,6 +26,11 @@ mkdir "$DOCKER_CONFIG"
 cleanup() {
   local code=$?
   trap - EXIT
+  if (( code != 0 )) && [[ -s "$KUBECONFIG" ]]; then
+    kubectl -n platform-system get iacstack hello-stack -o json |
+      jq -c '{execution:.status.execution|{result,reason,sequence}, conditions:[.status.conditions[]?|{type,status,reason}]}' || true
+    kubectl -n argo-workflows get workflows,pods --no-headers || true
+  fi
   if kind delete cluster --name "$cluster" && ! kind get clusters | grep -Fxq "$cluster"; then
     echo "Kind teardown: PASS" >> "$GITHUB_STEP_SUMMARY"
   else
@@ -75,9 +80,22 @@ wait_crds() {
   kubectl wait --for=condition=Established crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io --timeout=120s
 }
 create_stack() {
-  sed "s|version: main$|version: $ref|" "$example/stack.yaml" | kubectl apply -f -
-  kubectl -n "$ns" wait --for=condition=Ready iacstack/hello-stack --timeout=7m
+  # The fixture clones a branch when it starts without a resolved reference.
+  [[ "$(git ls-remote "https://github.com/$repo.git" refs/heads/test/release-homologation | cut -f1)" == "$ref" ]]
+  sed 's|version: main$|version: test/release-homologation|' "$example/stack.yaml" | kubectl apply -f -
+  wait_result 0
   [[ "$(configmap | jq -er .data.message)" == "Hello from IaCStack" ]]
+}
+wait_result() {
+  local after="$1" now=$((SECONDS+300))
+  while (( SECONDS < now )); do
+    if stack | jq -e --argjson after "$after" '.status.execution |
+      (.sequence // 0) > $after and .finishedAt != null and .result == "Ready" and .reason == "Verified"' >/dev/null; then
+      return 0
+    fi
+    sleep 4
+  done
+  return 1
 }
 configmap() { kubectl -n iacstack-quickstart get configmap hello-stack -o json; }
 stack() { kubectl -n "$ns" get iacstack hello-stack -o json; }
@@ -130,17 +148,10 @@ else
   [[ "$(schema)" == "$schema_before" ]]
   [[ "$(stack | jq -er .metadata.uid)" == "$stack_uid" && "$(configmap | jq -er .metadata.uid)" == "$cm_uid" ]]
   [[ "$(state_metadata)" == "$state_before" ]]
+  prior_sequence="$(stack | jq -er .status.execution.sequence)"
   kubectl -n "$ns" patch iacstack hello-stack --type=merge -p '{"spec":{"inputs":{"message":"Updated after packaged upgrade"}}}'
-  updated=0
-  for _ in {1..84}; do
-    if [[ "$(configmap | jq -er .data.message)" == "Updated after packaged upgrade" ]] && \
-      [[ "$(stack | jq -er '.status.conditions[] | select(.type=="Ready") | .status')" == True ]]; then
-      updated=1
-      break
-    fi
-    sleep 5
-  done
-  [[ "$updated" == 1 && "$(configmap | jq -er .metadata.uid)" == "$cm_uid" ]]
+  wait_result "$prior_sequence"
+  [[ "$(configmap | jq -er .data.message)" == "Updated after packaged upgrade" && "$(configmap | jq -er .metadata.uid)" == "$cm_uid" ]]
   check_runner_pod "$candidate_runner"
   state_metadata >/dev/null
   echo "Published v0.1.0 to packaged v0.1.1 upgrade, live CRDs and existing state retained, new reconciled change: PASS" >> "$GITHUB_STEP_SUMMARY"

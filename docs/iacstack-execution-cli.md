@@ -1,6 +1,6 @@
 # CLI de execução do IaCStack
 
-O binário `iacstack` implementa o lado do workflow no contrato de execução. A pipeline de referência usa a CLI nos runners de exemplo. Workflows próprios podem executar o mesmo binário e publicar os mesmos envelopes pelo Argo. A CLI recebe uma intenção de `iacstack.io/v1alpha1` com `intent.inputs`. [Contrato de execução](iacstack-execution-contract.md) · [Build do runner de teste](../tests/e2e/fixtures/runner.Dockerfile)
+O binário `iacstack` implementa o lado do workflow no contrato de execução. A pipeline de referência usa a CLI nos runners de exemplo. Workflows próprios podem executar o mesmo binário e publicar os mesmos envelopes pelo Argo. A CLI recebe uma intenção de `iacstack.io/v1alpha1` com `intent.inputs`. [Contrato de execução](iacstack-execution-contract.md) · [Build dos runners de referência](../Dockerfile)
 
 ## Comandos
 

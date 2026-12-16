@@ -37,7 +37,7 @@ Neste trecho, `command: [bash]` escolhe o interpretador. `source` é o trecho Ba
 
 ```yaml
 script:
-  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0-alpha.2
+  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.1.0
   command: [bash]
   env:
     - {name: INTENT, value: "{{workflow.parameters.intent}}"}

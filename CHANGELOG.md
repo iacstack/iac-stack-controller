@@ -4,6 +4,22 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.1.1 — Controller maintenance
+
+- Update the controller Go toolchain and dependencies.
+- Keep CodeQL, govulncheck and the controller image vulnerability gate. The Terraform and OpenTofu reference runners still build and run smoke tests, but are not included in this pipeline's image vulnerability scan. This does not fix upstream runner findings.
+- Keep Policy Gate optional. EKS homologation used Policy Gate v1.0.0 as a separate executable in a lab runner; this release does not bundle it into the public controller or reference runner images.
+
+## v0.1.0 — First full release
+
+This is the first full distribution of IaC Stack Controller, based on the alpha.3 candidate. The product is still pre-1.0; this is not a stable API or production-support guarantee.
+
+- Review plans, follow steps and logs, retrieve artifacts, and approve the exact plan from the terminal without opening Argo Workflows UI.
+- Keep Argo Workflows as the execution engine and preserve the optional governance and manual approval paths for Terraform and OpenTofu.
+- For an existing alpha.2 installation, follow the version-specific migration in Troubleshooting: preserve the existing IaCStack CRD and state, establish the IaCStackApproval CRD, and then update Helm.
+
+Acceptance of the final `v0.1.0` packages is tracked separately. The alpha.3 test results are historical evidence, not a claim that the versioned `v0.1.0` artifacts have passed.
+
 ## v0.1.0-alpha.2 — first community prerelease candidate
 
 IaC Stack Controller brings existing Terraform and OpenTofu automation into a Kubernetes API-first declarative lifecycle without prescribing a single enterprise pipeline. This is an experimental prerelease, not a production-readiness or compatibility guarantee.

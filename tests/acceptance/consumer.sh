@@ -31,38 +31,34 @@ mkdir -p "$DOCKER_CONFIG"
 helm pull "$chart" --version "${VERSION#v}"
 docker pull "ghcr.io/iacstack/iacstack-controller:$VERSION"
 docker pull "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION"
-fetch_lab() {
+fetch_file() {
+  local name="$1" file="$2"
+  mkdir -p "$(dirname "$name/$file")"
+  curl -fsSL --retry 3 "${SITE%/}/examples/$name/$file" -o "$name/$file"
+}
+fetch_bundle() {
   local name="$1"
-  local dir="$name"
-  mkdir -p "$dir"
-  if curl -fLsS --retry 3 "${SITE%/}/examples/download-$name.sh" -o "$dir/download.sh"; then
-    bash "$dir/download.sh"
-  else
-    # Published sites from before the split still serve self-contained manifests.
-    local file
-    for file in "${@:2}"; do
-      curl -fsSL --retry 3 "${SITE%/}/examples/$name/$file" -o "$dir/$file"
-    done
-  fi
+  curl -fsSL --retry 3 "${SITE%/}/examples/download-$name.sh" -o "download-$name.sh"
+  bash "download-$name.sh"
 }
-fetch_lab quickstart controller-config.yaml workflow.yaml stack.yaml
-fetch_lab consumer workflow.yaml controller-values.yaml auto.yaml deny.yaml
-fetch_lab kind-lab controller-values.yaml manual-workflow.yaml manual.yaml
 
-workflow_bundle() {
-  if [[ -s "$1/kustomization.yaml" ]]; then
-    kubectl kustomize "$1"
-  else
-    cat "$1/workflow.yaml"
-  fi
-}
+# Follow the public quickstart, which downloads the individual files and
+# renders Kustomize. Applying the bare workflow cannot supply its script.
+for file in controller-config.yaml workflow.yaml stack.yaml kustomization.yaml \
+  kustomize-argo.yaml scripts/validate-plan-apply.sh; do
+  fetch_file quickstart "$file"
+done
+fetch_bundle consumer
+fetch_bundle kind-lab
+
 kind create cluster --name "$cluster" --kubeconfig "$KUBECONFIG"
 helm upgrade --install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm --version 2.0.20 --namespace argo-workflows --create-namespace --wait --timeout 5m
 kubectl wait --for=condition=Established crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s
 helm upgrade --install iacstack-controller "$chart" --version "${VERSION#v}" --namespace platform-system --create-namespace --values quickstart/controller-config.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
-workflow_bundle quickstart |
+kubectl kustomize quickstart |
   sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|;s|value: tofu|value: $ENGINE|" > workflow-release.yaml
+grep -Fxq "kind: ConfigMap" workflow-release.yaml
 grep -Fq "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION" workflow-release.yaml
 grep -Eq "^[[:space:]]+value: $ENGINE[[:space:]]*$" workflow-release.yaml
 if grep -Fq "iacstack-runner-opentofu:local" workflow-release.yaml; then echo "Local runner tag remains" >&2; exit 1; fi
@@ -121,7 +117,7 @@ stack_json hello-stack | jq -e '.spec.inputs.message == "IaCStack reconciled"' >
 echo "PASS Direct drift remediation"
 
 # Render the governed and the separate, policy-free manual WorkflowTemplate from the site.
-{ workflow_bundle consumer; printf '\n---\n'; cat kind-lab/manual-workflow.yaml; } |
+{ kubectl kustomize consumer; printf '\n---\n'; cat kind-lab/manual-workflow.yaml; } |
   sed -E "s|ghcr.io/iacstack/iacstack-runner-opentofu:v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?|ghcr.io/iacstack/iacstack-runner-$runner:$VERSION|g;s|value: tofu|value: $ENGINE|g" > governed-release.yaml
 grep -Fq "ghcr.io/iacstack/iacstack-runner-$runner:$VERSION" governed-release.yaml
 grep -Eq "(name: IAC_ENGINE, )?value: $ENGINE" governed-release.yaml

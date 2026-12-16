@@ -22,7 +22,7 @@ Todos oferecem customização e capacidades relacionadas a drift. Não é benchm
 
 Uma empresa pode já usar registries privados, state S3, autenticação customizada, análise de segurança, OPA, aprovação via ticket e relatórios de custo. Adapte os steps necessários para um WorkflowTemplate confiável, cadastre um alias e selecione-o na API IaCStack. A equipe de plataforma mantém responsabilidade por identidade, locking, validação, integridade do plano e mudanças na infraestrutura. O controller coordena lifecycle e status sem impor uma pipeline empresarial.
 
-Escolha o modelo adequado à sua plataforma. O IaC Stack Controller é early alpha; o aceite via artefatos publicados e ambientes reais ainda está em evolução.
+Escolha o modelo adequado à sua plataforma. O IaC Stack Controller está em fase pré-1.0. Os [pacotes publicados da v0.1.0](https://github.com/iacstack/iac-stack-controller/actions/runs/47556798873) passaram na instalação e nos cenários de primeiro uso no Kind, com Terraform e OpenTofu. Isso não certifica ambientes de produção.
 
 Referências: [Tofu Controller](https://flux-iac.github.io/tofu-controller/), [customização de runner](https://flux-iac.github.io/tofu-controller/use-tf-controller/provision-resources-with-customized-runner-pods/), [Burrito](https://docs.burrito.tf/latest/getting-started/), [customização de runner Burrito](https://docs.burrito.tf/v0.12.0/user-guide/override-runner/), [fluxo PR/MR Burrito](https://docs.burrito.tf/latest/guides/pr-mr-workflow/).
 

@@ -10,7 +10,7 @@ An `IaCStack` is a Kubernetes API resource that describes infrastructure intent.
 
 {{< execution-flow >}}
 
-## From intent to EC2 in 38 seconds
+## From intent to EC2 in 42 seconds
 
 {{< reconciliation-demo "en" >}}
 

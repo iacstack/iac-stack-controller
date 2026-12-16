@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS go-source
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS go-source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

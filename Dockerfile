@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS go-source
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS go-source
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -66,6 +66,12 @@ COPY --from=runner-opentofu /usr/local/bin/tofu /usr/local/bin/tofu
 
 FROM e2e-tools AS e2e-runner-terraform
 COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
+
+# Private homologation only. This named build context is populated by the
+# workflow after verifying the pinned public release, before AWS authentication.
+FROM e2e-runner-terraform AS e2e-runner-terraform-policy-gate
+COPY --from=policy_gate_release --chmod=0755 /iac-policy-gate /usr/local/bin/iac-policy-gate
+COPY --from=policy_gate_release /third-party/ /usr/share/licenses/iacstack/policy-gate/
 
 FROM gcr.io/distroless/static-debian13:nonroot AS controller
 COPY --from=controller-build /manager /manager

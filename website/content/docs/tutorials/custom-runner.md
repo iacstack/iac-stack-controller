@@ -27,7 +27,7 @@ The Dockerfile below does not use any project image, even as a build stage. It c
 
 ```dockerfile
 # syntax=docker/dockerfile:1
-FROM --platform=$BUILDPLATFORM golang:1.26.11-bookworm AS cli-build
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS cli-build
 ARG TARGETOS
 ARG TARGETARCH
 ARG IACSTACK_VERSION=v0.1.0-alpha.2

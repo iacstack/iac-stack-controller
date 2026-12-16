@@ -17,6 +17,10 @@ import yaml
 # The EKS-only workspace adapter lives beside this suite.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from policy_gate import CONFIGMAP as POLICY_GATE_CONFIGMAP, FIXTURE as POLICY_GATE_FIXTURE
+from policy_gate import PINNED_FILES as POLICY_GATE_FILES, VARIANTS as POLICY_GATE_VARIANTS
+from policy_gate import add_plan_export, configure as configure_policy_gate
+
 BASE = Path("examples/composable-pipeline")
 NAMES = ("direct", "manual", "opa", "checkov", "combined")
 CASES = {
@@ -28,6 +32,7 @@ CASES = {
     "terminal": ("terminal",),
     "supersession": ("supersession",),
     "apply-interruption": ("apply-interruption",),
+    "policy-gate": ("policy-gate",),
 }
 ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
@@ -195,7 +200,11 @@ class Lab:
         require(re.fullmatch(r"[0-9]{12}", self.account), "Invalid lab account")
         require(self.role.startswith(f"arn:aws:iam::{self.account}:role/"), "Runner role outside lab account")
         self.images = {name: os.environ[f"EKS_{name.upper()}_IMAGE"] for name in ("controller", self.engine)}
-        for image in self.images.values():
+        self.policy_gate_image = None
+        if "policy-gate" in CASES.get(os.environ.get("EKS_TEST_SUITE"), ()):
+            self.policy_gate_image = os.environ.get("EKS_POLICY_GATE_IMAGE", "")
+            require(self.policy_gate_image, "Missing pinned Policy Gate image")
+        for image in [*self.images.values(), *([self.policy_gate_image] if self.policy_gate_image else [])]:
             require(re.fullmatch(
                 re.escape(f"{self.account}.dkr.ecr.{self.region}.amazonaws.com/iacstack-e2e")
                 + r"@sha256:[0-9a-f]{64}", image), "Expected immutable candidate image in lab ECR")
@@ -286,6 +295,8 @@ class Lab:
                 obj["data"].update(IAC_ENGINE=self.engine, IACSTACK_BACKEND="s3", IACSTACK_S3_BUCKET=self.bucket,
                                    IACSTACK_S3_REGION=self.region, IACSTACK_S3_PREFIX=self.s3prefix)
             if prefix == "iacstack-compose-scripts":
+                if self.policy_gate_image:
+                    obj["data"]["plan.sh"] = add_plan_export(obj["data"]["plan.sh"])
                 backend = obj["data"]["backend.sh"]
                 marker = '"-backend-config=key=$state_key"'
                 require(backend.count(marker) == 1, "Backend configuration drift")
@@ -320,14 +331,23 @@ class Lab:
                               ("combined", "combined"), ("expires", "manual"), ("aws", "manual"), ("adoption", "manual"),
                               ("terminal", "manual")):
             self.workflow_template(variant, base)
+        if self.policy_gate_image:
+            self.apply(configmap(POLICY_GATE_CONFIGMAP, self.ns, {
+                name: (POLICY_GATE_FIXTURE / name).read_text() for name in POLICY_GATE_FILES
+            }))
+            for template, (base, _) in POLICY_GATE_VARIANTS.items():
+                self.workflow_template(template, base)
         values = yaml.safe_load((BASE / "controller-values.yaml").read_text())
         original = {x["name"]: x for x in values["workflows"]}
         values["controller"]["stackNamespace"] = self.ns
         values["image"] = dict(zip(("repository", "digest"), self.images["controller"].split("@")))
         values["workflows"] = []
-        for template, base in [(key, key) for key in NAMES] + [
+        aliases = [(key, key) for key in NAMES] + [
             ("expires", "manual"), ("aws", "manual"), ("adoption", "manual"), ("terminal", "manual")
-        ]:
+        ]
+        if self.policy_gate_image:
+            aliases.extend((template, base) for template, (base, _) in POLICY_GATE_VARIANTS.items())
+        for template, base in aliases:
             alias = dict(original[f"compose-{base}"])
             alias.update(name=f"compose-{template}", namespace=self.ns, serviceAccountName=self.sa,
                          templateRef={"name": f"iacstack-compose-{template}"})
@@ -397,6 +417,10 @@ class Lab:
                                           for name, path in (("team-report", "/tmp/team-report"),
                                                              ("team-notes", "/tmp/team-notes"))]},
             })
+        if variant in POLICY_GATE_VARIANTS:
+            require(self.policy_gate_image, "Missing pinned Policy Gate image")
+            configure_policy_gate(obj, POLICY_GATE_VARIANTS[variant][1], self.policy_gate_image,
+                                  invalid=variant == "pg-invalid")
         # The EKS runner uses private S3 artifacts across stages, not a shared volume.
         from workspace_s3 import convert
         convert(obj, self.bucket, self.region, self.prefix)
@@ -613,6 +637,91 @@ class Lab:
             self.patch(name, inputs={"message": "deny-me"})
             self.done(name, "ReconcileBlocked", after=run["sequence"])
             self.assert_cm(name, message)
+
+    def policy_gate(self):
+        automatic, reviewed, rejected, denied, invalid = (
+            "pg-allow", "pg-review", "pg-reject", "pg-deny", "pg-error"
+        )
+
+        def no_apply(name, run, *, node_failed=False):
+            self.state_absent(name)
+            self.no_lock(name)
+            require(not self.cm(name), "Policy Gate path mutated the workload")
+            nodes = self.workflow(run).get("status", {}).get("nodes", {}).values()
+            require(not any(n.get("templateName") == "apply" and n.get("phase") not in ("Skipped", "Omitted")
+                            for n in nodes), "Blocked Policy Gate path started Apply")
+            if node_failed:
+                require(any(n.get("templateName") == "opa" and n.get("phase") in ("Failed", "Error")
+                            for n in nodes), "Failure did not occur in Policy Gate evaluation")
+
+        self.new(automatic, "pg-uat")
+        stable = self.done(automatic)
+        require(not stable.get("approval"), "Policy Gate Allow opened a human gate")
+        self.assert_cm(automatic)
+        version = self.state(automatic)
+        self.no_lock(automatic)
+
+        self.new(reviewed, "pg-production")
+        pending = self.gate(reviewed)
+        no_apply(reviewed, pending)
+        wrong = "0" * 64 if pending["approval"]["planID"] != "0" * 64 else "1" * 64
+        self.submit(reviewed, pending, plan=wrong)
+        wait(lambda: self.active(reviewed).get("approvalState") == "InvalidDecision", "Wrong plan not rejected")
+        no_apply(reviewed, pending)
+        self.k("delete", "iacstackapproval", pending["approval"]["recordName"])
+        self.submit(reviewed, pending)
+        self.done(reviewed)
+        self.assert_cm(reviewed)
+        self.state(reviewed)
+        self.no_lock(reviewed)
+
+        self.new(rejected, "pg-uat", "review-me")
+        pending = self.gate(rejected)
+        self.submit(rejected, pending, "Reject")
+        no_apply(rejected, self.done(rejected, "ReconcileBlocked"))
+
+        self.new(denied, "pg-uat", "deny-me")
+        denied_run = self.done(denied, "ReconcileBlocked")
+        require(not denied_run.get("approval"), "Policy Gate Deny opened a human gate")
+        no_apply(denied, denied_run)
+
+        self.new(invalid, "pg-invalid")
+        no_apply(invalid, self.done(invalid, "Failed"), node_failed=True)
+
+        # Reuse the existing Combined chain too: Checkov and Policy Gate
+        # both run on the same saved plan path, with no additional OPA gate.
+        combined = "pg-combined"
+        self.new(combined, "pg-combined")
+        accepted = self.done(combined)
+        self.assert_cm(combined)
+        combined_version = self.state(combined)
+
+        def combined_outcomes(run, expected):
+            nodes = self.workflow(run).get("status", {}).get("nodes", {}).values()
+            observed = {n["templateName"]: (n.get("outputs", {}).get("result") or "").strip()
+                        for n in nodes if n.get("templateName") in ("checkov", "opa") and n.get("phase") == "Succeeded"}
+            require(observed == {"checkov": "Pass", "opa": expected},
+                    "Combined workflow did not prove both scanner and Policy Gate outcomes")
+
+        combined_outcomes(accepted, "AutoApply")
+        self.patch(combined, inputs={"message": "deny-me"})
+        blocked = self.done(combined, "ReconcileBlocked", after=accepted["sequence"])
+        combined_outcomes(blocked, "Deny")
+        require(not blocked.get("approval"), "Combined Deny opened a human gate")
+        self.assert_cm(combined)
+        require(self.state(combined) == combined_version, "Policy Gate Deny changed a pre-existing state")
+        self.no_lock(combined)
+
+        # Exercise real operation context. Only destroy this test's own ConfigMap.
+        self.patch(automatic, lifecycle={"deletionPolicy": "Destroy"})
+        self.k("delete", "iacstack", automatic, "--wait=false")
+        pending = self.gate(automatic, after=stable["sequence"])
+        require(self.cm(automatic) and self.state(automatic) == version,
+                "Destroy took effect before approval")
+        self.submit(automatic, pending)
+        wait(lambda: self.get("iacstack", automatic, missing=True) is None, "Policy Gate destroy did not finish")
+        require(not self.cm(automatic), "Approved destroy did not remove the fixture")
+        self.no_lock(automatic)
 
     def approval_guards(self):
         name = "compose-guards"

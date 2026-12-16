@@ -59,16 +59,30 @@ host="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 export DOCKER_CONFIG="$RUNNER_TEMP/iacstack-docker"
 mkdir -m 700 -p "$DOCKER_CONFIG"
 aws ecr get-login-password | docker login --username AWS --password-stdin "$host"
+with_policy_gate=false
+if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
+  : "${EKS_POLICY_GATE_BUILD_DIR:?missing verified Policy Gate release}"
+  [[ -x "$EKS_POLICY_GATE_BUILD_DIR/iac-policy-gate" && -d "$EKS_POLICY_GATE_BUILD_DIR/third-party" ]]
+  with_policy_gate=true
+fi
 # Read by digest, not by mutable label, when deploying.
 for name in controller terraform tofu; do
   tag="${sha}-$name"
+  build_args=()
+  case "$name" in
+    controller) target=controller;;
+    terraform)
+      target=e2e-runner-terraform
+      if [[ "$with_policy_gate" == true ]]; then
+        target=e2e-runner-terraform-policy-gate
+        tag="${tag}-pg"
+        build_args+=(--build-context "policy_gate_release=$EKS_POLICY_GATE_BUILD_DIR")
+      fi
+      ;;
+    tofu) target=e2e-runner-opentofu;;
+  esac
   if ! digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text); then
-    case "$name" in
-      controller) target=controller;;
-      terraform) target=e2e-runner-terraform;;
-      tofu) target=e2e-runner-opentofu;;
-    esac
-    docker buildx build --platform linux/amd64 --target "$target" --provenance=false \
+    docker buildx build "${build_args[@]}" --platform linux/amd64 --target "$target" --provenance=false \
       -t "$host/$ECR_REPOSITORY:$tag" --push . >&2
     digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
   fi
@@ -87,3 +101,8 @@ trap 'docker rm "$container" >/dev/null 2>&1 || true' EXIT
 docker cp "$container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
 install -m 0755 examples/composable-pipeline/kubectl-iacstack "$cli_dir/kubectl-iacstack"
 printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "$cert" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+
+# Gate and baseline Terraform cases now share this already pinned runner.
+if [[ "$with_policy_gate" == true ]]; then
+  printf 'export EKS_POLICY_GATE_IMAGE=%q\n' "$EKS_TERRAFORM_IMAGE" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+fi

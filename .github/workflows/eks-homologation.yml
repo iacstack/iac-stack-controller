@@ -14,7 +14,7 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate]
         default: full
       engine:
         description: IaC engine for test only
@@ -97,6 +97,25 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Check out public Policy Gate fixtures for v1.0.0
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: iacstack/iac-policy-gate
+          ref: '55e1d1c5822331289576fdf64ee2ecf50147b108'
+          path: .eks-policy-gate-source
+          persist-credentials: false
+      - name: Verify the public Policy Gate release before assuming the AWS role
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
+        run: |
+          dir=$(mktemp -d "$RUNNER_TEMP/eks-policy-gate.XXXXXXXX")
+          bash tests/eks/policy-gate/fetch-release.sh "$dir"
+          clone="$GITHUB_WORKSPACE/.eks-policy-gate-source"
+          EKS_POLICY_GATE_BIN="$dir/iac-policy-gate" bash tests/eks/policy-gate/smoke.sh
+          EKS_POLICY_GATE_BIN="$dir/iac-policy-gate" bash tests/eks/policy-gate/pack-smoke.sh "$clone"
+          rm -rf -- "$clone"
+          printf 'EKS_POLICY_GATE_BUILD_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
+
       - name: Assume the lab role with short-lived OIDC credentials
         if: inputs.operation != 'diagnose'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1

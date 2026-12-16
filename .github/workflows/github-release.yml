@@ -83,7 +83,7 @@ jobs:
           awk -v version="$VERSION" '/^## / { if (active) exit; if ($2==version) active=1; next } active {print}' CHANGELOG.md >> "$notes"
           printf '\n' >> "$notes"
           cat "$RUNNER_TEMP/package-evidence.md" >> "$notes"
-          printf '\n## Maintainer review required\n\nVerify consumer acceptance, licensing/attribution, compatibility and security exceptions before publishing this draft.\n' >> "$notes"
+          printf '\n## Maintainer review required\n\nVerify consumer acceptance, licensing/attribution, compatibility and upstream advisories for the reference runners before publishing this draft.\n' >> "$notes"
           if ! git cat-file -e "$SOURCE_SHA:LICENSE" 2>/dev/null; then
             printf '\n**Historical source snapshot:** this commit predates the project LICENSE. This draft does not retroactively license that snapshot or the published packages. Do not announce it as a licensed distribution; build a new release after licensing review.\n' >> "$notes"
           fi

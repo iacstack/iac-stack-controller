@@ -84,11 +84,46 @@ antes de fechar a homologação.
 | `terminal` | Consulta de stacks, etapas, logs e artefatos, revisão e aprovação pelo ID, sem abrir a interface do Argo. |
 | `supersession` | O plano é substituído e a aprovação antiga não libera o novo apply. |
 | `apply-interruption` | Interrupção controlada de um Pod durante o apply, verificação de state/lock e recuperação com plano novo. |
-| `full` | Os 13 casos únicos abaixo, sem repetir casos compartilhados. |
+| `policy-gate` | Binário real avalia o plano salvo: execução automática em UAT, aprovação e rejeição em contexto de produção do lab, vínculo ao ID do plano, bloqueio, erro técnico e destroy com revisão em um ConfigMap descartável. |
+| `full` | 14 casos únicos: os 13 já existentes mais Policy Gate, sem repetir casos compartilhados. |
 
 As pipelines aplicam ConfigMaps descartáveis para exercitar o contrato de
 execução. O caso `aws-state` também provisiona e destrói um recurso real em
 EC2. O caso de drift altera o recurso fora do controller e espera a checagem periódica, sem editar o spec da stack para disparar a correção.
+
+### Policy Gate na homologação
+
+Para `suite=policy-gate` ou `suite=full`, o workflow baixa a release pública
+[Policy Gate v1.0.0](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.0.0),
+confere o SHA-256 fixado em `tests/eks/policy-gate/fetch-release.sh` e valida a versão do binário antes de assumir
+a role AWS. Não precisa de token adicional do GitHub. As fixtures do pacote
+oficial são lidas no commit exato da release; elas exercitam o RDS público
+sintético sem criar um banco. O executável e os avisos de licença seguem para
+o runner Terraform de homologação, em um alvo do Dockerfile principal publicado
+somente no ECR privado. Os Pods reutilizam esse runner por digest, em vez de
+usar uma segunda imagem só para o gate. O binário do controller e os runners
+públicos continuam separados. As outras baterias e as operações
+`up`, `down` e `diagnose` não baixam o Policy Gate.
+
+O teste reutiliza dois workflows existentes: **OPA** (aprovação gerenciada) e **Combined** (Checkov antes do Policy Gate). O Policy Gate entra no lugar do evaluador antigo nessas variantes; não há um segundo OPA. No Combined, o teste confirma que o Checkov realmente passou, que o Policy Gate pode bloquear uma mudança mesmo assim, e que o objeto e a versão do state não mudam quando bloqueados. O Policy
+Gate recebe o JSON do plano salvo com o ambiente controlado pela fixture e a
+operação do workflow; o adaptador só traduz `Allow` para o contrato existente
+`AutoApply`. O relatório e o plano não vão para stdout; os artefatos de plano
+continuam no S3 privado. O contexto `production` é simulado na própria sessão
+descartável, não usa uma conta de produção. Terraform e OpenTofu devem ser
+verificados separadamente. É um teste de integração e de segurança do fluxo,
+não uma validação de todos os controles AWS do Policy Gate.
+
+Depois do merge na branch de homologação, use a sessão já criada:
+
+```bash
+gh workflow run eks-homologation.yml -R iacstack/iac-stack-controller \
+  -r test/alpha3-eks-homologation \
+  -f operation=test -f session="$SESSION" -f suite=policy-gate -f engine=terraform
+```
+
+Para uma primeira rodada, `engine=terraform` é suficiente para testar o caminho escolhido; só repita com `engine=tofu` se quiser evidência para os dois motores. As 13 evidências históricas abaixo não incluem esse
+novo cenário; só registre o aceite depois de rodá-lo no EKS.
 
 ## Evidências e critério de release
 

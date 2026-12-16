@@ -52,7 +52,50 @@ class TestFixture(unittest.TestCase):
 
     def test_full_contains_all_workflows_and_disruption(self):
         self.assertEqual(set(CASES["full"]), set(NAMES) |
-                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal", "supersession", "apply-interruption"})
+                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal", "supersession", "apply-interruption", "policy-gate"})
+
+    def test_policy_gate_is_in_full_and_can_run_alone(self):
+        self.assertEqual(CASES["policy-gate"], ("policy-gate",))
+        self.assertIn("policy-gate", CASES["full"])
+        self.assertNotIn("policy-gate", CASES["smoke"])
+        with patch.dict(os.environ, dict(SETTINGS, EKS_TEST_SUITE="policy-gate",
+                                            EKS_POLICY_GATE_IMAGE="example:test")):
+            with self.assertRaisesRegex(AssertionError, "immutable candidate image"):
+                Lab()
+
+    def test_policy_gate_uses_private_saved_plan_and_existing_approval(self):
+        lab = self.prepare_lab()
+        lab.policy_gate_image = lab.images[lab.engine]
+        regular = lab.workflow_template("opa", "opa", apply=False)
+        for variant, expected in (("pg-uat", "uat"), ("pg-production", "production"), ("pg-invalid", "uat")):
+            with self.subTest(variant=variant):
+                workflow = lab.workflow_template(variant, "opa", apply=False)
+                templates = {t["name"]: t for t in workflow["spec"]["templates"]}
+                gate = templates["opa"]
+                self.assertEqual(gate["container"]["image"], lab.policy_gate_image)
+                env = {e["name"]: e["value"] for e in templates["plan"]["container"]["env"]}
+                self.assertEqual(env["EKS_POLICY_GATE_ENVIRONMENT"], expected)
+                self.assertEqual(env["EKS_POLICY_GATE_INVALID_CONTEXT"], str(variant == "pg-invalid").lower())
+                planned = next(a for a in templates["plan"]["outputs"]["artifacts"] if a["name"] == "planned")
+                self.assertEqual(gate["inputs"]["artifacts"], [planned])
+                self.assertEqual(templates["apply"]["inputs"]["artifacts"], [planned])
+                orig = {t["name"]: t for t in regular["spec"]["templates"]}
+                for name in ("governed-change", "review", "apply-approved", "apply"):
+                    self.assertEqual(templates[name], orig[name])
+
+    def test_policy_gate_reuses_combined_scan_and_authorization(self):
+        lab = self.prepare_lab()
+        lab.policy_gate_image = lab.images[lab.engine]
+        original = lab.workflow_template("combined", "combined", apply=False)
+        variant = lab.workflow_template("pg-combined", "combined", apply=False)
+        base = {t["name"]: t for t in original["spec"]["templates"]}
+        test = {t["name"]: t for t in variant["spec"]["templates"]}
+        for name in ("scan-change", "checkov", "governed-change", "review", "apply-approved", "apply"):
+            self.assertEqual(test[name], base[name])
+        self.assertEqual(test["opa"]["inputs"]["artifacts"], test["checkov"]["inputs"]["artifacts"])
+        self.assertEqual(test["opa"]["container"]["args"], ["/lab/policy-gate/evaluate.sh"])
+        self.assertEqual(len([t for t in test.values() if t.get("container", {}).get("args") ==
+                             ["/lab/policy-gate/evaluate.sh"]]), 1)
 
     def test_smoke_and_full_share_the_public_terminal_scenario(self):
         self.assertIn("terminal", CASES["smoke"])

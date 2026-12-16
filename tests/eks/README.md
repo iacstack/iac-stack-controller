@@ -97,11 +97,11 @@ Para `suite=policy-gate` ou `suite=full`, configure o secret
 `POLICY_GATE_READ_TOKEN` no Environment protegido `aws-e2e`: token de prazo
 curto com **Contents: read** apenas no repositório privado `iacstack/iac-policy-gate`.
 O workflow compila uma revisão fixa do Policy Gate antes de assumir a role AWS,
-remove o checkout e inclui só o binário em uma imagem de teste no ECR privado.
+remove o checkout e inclui só o binário em uma imagem de teste no ECR privado. Antes de assumir a role, a CI também passa o binário pelo contrato do adaptador e avalia o AWS Foundations com um plano sintético de RDS público. Não cria RDS.
 A imagem é consumida por digest. O Pod não recebe a credencial do GitHub. As
 demais baterias e as operações `up`, `down` e `diagnose` não precisam desse secret.
 
-O teste reutiliza o gate de aprovação e o apply do workflow governado. O Policy
+O teste reutiliza dois workflows existentes: **OPA** (aprovação gerenciada) e **Combined** (Checkov antes do Policy Gate). O Policy Gate entra no lugar do evaluador antigo nessas variantes; não há um segundo OPA. No Combined, o teste confirma que o Checkov realmente passou, que o Policy Gate pode bloquear uma mudança mesmo assim, e que o objeto e a versão do state não mudam quando bloqueados. O Policy
 Gate recebe o JSON do plano salvo com o ambiente controlado pela fixture e a
 operação do workflow; o adaptador só traduz `Allow` para o contrato existente
 `AutoApply`. O relatório e o plano não vão para stdout; os artefatos de plano
@@ -118,7 +118,7 @@ gh workflow run eks-homologation.yml -R iacstack/iac-stack-controller \
   -f operation=test -f session="$SESSION" -f suite=policy-gate -f engine=terraform
 ```
 
-Repita com `engine=tofu`. As 13 evidências históricas abaixo não incluem esse
+Para uma primeira rodada, `engine=terraform` é suficiente para testar o caminho escolhido; só repita com `engine=tofu` se quiser evidência para os dois motores. As 13 evidências históricas abaixo não incluem esse
 novo cenário; só registre o aceite depois de rodá-lo no EKS.
 
 ## Evidências e critério de release

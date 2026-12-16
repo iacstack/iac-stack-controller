@@ -335,8 +335,8 @@ class Lab:
             self.apply(configmap(POLICY_GATE_CONFIGMAP, self.ns, {
                 name: (POLICY_GATE_FIXTURE / name).read_text() for name in POLICY_GATE_FILES
             }))
-            for template in POLICY_GATE_VARIANTS:
-                self.workflow_template(template, "opa")
+            for template, (base, _) in POLICY_GATE_VARIANTS.items():
+                self.workflow_template(template, base)
         values = yaml.safe_load((BASE / "controller-values.yaml").read_text())
         original = {x["name"]: x for x in values["workflows"]}
         values["controller"]["stackNamespace"] = self.ns
@@ -346,7 +346,7 @@ class Lab:
             ("expires", "manual"), ("aws", "manual"), ("adoption", "manual"), ("terminal", "manual")
         ]
         if self.policy_gate_image:
-            aliases.extend((template, "opa") for template in POLICY_GATE_VARIANTS)
+            aliases.extend((template, base) for template, (base, _) in POLICY_GATE_VARIANTS.items())
         for template, base in aliases:
             alias = dict(original[f"compose-{base}"])
             alias.update(name=f"compose-{template}", namespace=self.ns, serviceAccountName=self.sa,
@@ -419,7 +419,7 @@ class Lab:
             })
         if variant in POLICY_GATE_VARIANTS:
             require(self.policy_gate_image, "Missing pinned Policy Gate image")
-            configure_policy_gate(obj, POLICY_GATE_VARIANTS[variant], self.policy_gate_image,
+            configure_policy_gate(obj, POLICY_GATE_VARIANTS[variant][1], self.policy_gate_image,
                                   invalid=variant == "pg-invalid")
         # The EKS runner uses private S3 artifacts across stages, not a shared volume.
         from workspace_s3 import convert
@@ -675,7 +675,7 @@ class Lab:
         self.state(reviewed)
         self.no_lock(reviewed)
 
-        self.new(rejected, "pg-production")
+        self.new(rejected, "pg-uat", "review-me")
         pending = self.gate(rejected)
         self.submit(rejected, pending, "Reject")
         no_apply(rejected, self.done(rejected, "ReconcileBlocked"))
@@ -687,6 +687,30 @@ class Lab:
 
         self.new(invalid, "pg-invalid")
         no_apply(invalid, self.done(invalid, "Failed"), node_failed=True)
+
+        # Reuse the existing Combined chain too: Checkov and Policy Gate
+        # both run on the same saved plan path, with no additional OPA gate.
+        combined = "pg-combined"
+        self.new(combined, "pg-combined")
+        accepted = self.done(combined)
+        self.assert_cm(combined)
+        combined_version = self.state(combined)
+
+        def combined_outcomes(run, expected):
+            nodes = self.workflow(run).get("status", {}).get("nodes", {}).values()
+            observed = {n["templateName"]: (n.get("outputs", {}).get("result") or "").strip()
+                        for n in nodes if n.get("templateName") in ("checkov", "opa") and n.get("phase") == "Succeeded"}
+            require(observed == {"checkov": "Pass", "opa": expected},
+                    "Combined workflow did not prove both scanner and Policy Gate outcomes")
+
+        combined_outcomes(accepted, "AutoApply")
+        self.patch(combined, inputs={"message": "deny-me"})
+        blocked = self.done(combined, "ReconcileBlocked", after=accepted["sequence"])
+        combined_outcomes(blocked, "Deny")
+        require(not blocked.get("approval"), "Combined Deny opened a human gate")
+        self.assert_cm(combined)
+        require(self.state(combined) == combined_version, "Policy Gate Deny changed a pre-existing state")
+        self.no_lock(combined)
 
         # Exercise real operation context. Only destroy this test's own ConfigMap.
         self.patch(automatic, lifecycle={"deletionPolicy": "Destroy"})

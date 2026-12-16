@@ -83,6 +83,20 @@ class TestFixture(unittest.TestCase):
                 for name in ("governed-change", "review", "apply-approved", "apply"):
                     self.assertEqual(templates[name], orig[name])
 
+    def test_policy_gate_reuses_combined_scan_and_authorization(self):
+        lab = self.prepare_lab()
+        lab.policy_gate_image = lab.images[lab.engine]
+        original = lab.workflow_template("combined", "combined", apply=False)
+        variant = lab.workflow_template("pg-combined", "combined", apply=False)
+        base = {t["name"]: t for t in original["spec"]["templates"]}
+        test = {t["name"]: t for t in variant["spec"]["templates"]}
+        for name in ("scan-change", "checkov", "governed-change", "review", "apply-approved", "apply"):
+            self.assertEqual(test[name], base[name])
+        self.assertEqual(test["opa"]["inputs"]["artifacts"], test["checkov"]["inputs"]["artifacts"])
+        self.assertEqual(test["opa"]["container"]["args"], ["/lab/policy-gate/evaluate.sh"])
+        self.assertEqual(len([t for t in test.values() if t.get("container", {}).get("args") ==
+                             ["/lab/policy-gate/evaluate.sh"]]), 1)
+
     def test_smoke_and_full_share_the_public_terminal_scenario(self):
         self.assertIn("terminal", CASES["smoke"])
         self.assertIn("terminal", CASES["full"])

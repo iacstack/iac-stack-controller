@@ -1,0 +1,9 @@
+schema_version: "1"
+name: eks-fixture-advisory
+severity:
+  critical: deny
+  high: deny
+  medium: warn
+  low: warn
+  info: pass
+on_indeterminate: deny

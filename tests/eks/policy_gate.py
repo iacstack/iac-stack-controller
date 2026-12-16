@@ -3,8 +3,13 @@ from pathlib import Path
 
 FIXTURE = Path("tests/eks/policy-gate")
 CONFIGMAP = "eks-policy-gate-fixture"
-VARIANTS = {"pg-uat": "uat", "pg-production": "production", "pg-invalid": "uat"}
-PINNED_FILES = ("pack.yaml", "configmap.rego", "deploy.rego", "evaluate.sh")
+VARIANTS = {
+    "pg-uat": ("opa", "uat"),
+    "pg-production": ("opa", "production"),
+    "pg-invalid": ("opa", "uat"),
+    "pg-combined": ("combined", "uat"),
+}
+PINNED_FILES = ("pack.yaml", "advisory.yaml", "configmap.rego", "deploy.rego", "evaluate.sh")
 
 
 def configure(template, environment, image, *, invalid=False):

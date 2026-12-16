@@ -7,7 +7,7 @@ report=$(mktemp)
 trap 'rm -f -- "$report"' EXIT
 if ! "${EKS_POLICY_GATE_BIN:-/usr/local/bin/iac-policy-gate}" evaluate \
   --plan "$workspace/deployment-plan.json" --format json \
-  --config "$policy_dir/pack.yaml" --profile eks-fixture \
+  --config "$policy_dir/pack.yaml" --profile eks-fixture --decision-policy "$policy_dir/advisory.yaml" \
   --deploy-policy "$policy_dir/deploy.rego" --deploy-context "$workspace/deployment-context.json" >"$report"; then
   echo 'Policy Gate evaluation failed; no deploy decision.' >&2
   exit 2

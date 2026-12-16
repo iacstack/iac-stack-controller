@@ -131,6 +131,8 @@ jobs:
           [[ $(git rev-parse HEAD) == 62abc01996db972f21836b99e655f12751ff5737 ]]
           dir=$(mktemp -d "$RUNNER_TEMP/eks-policy-gate.XXXXXXXX")
           go build -mod=readonly -trimpath -o "$dir/iac-policy-gate" ./cmd/iac-policy-gate
+          EKS_POLICY_GATE_BIN="$dir/iac-policy-gate" bash "$GITHUB_WORKSPACE/tests/eks/policy-gate/smoke.sh"
+          EKS_POLICY_GATE_BIN="$dir/iac-policy-gate" bash "$GITHUB_WORKSPACE/tests/eks/policy-gate/pack-smoke.sh" "$PWD"
           printf 'EKS_POLICY_GATE_BUILD_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
 
       - name: Remove the private source checkout

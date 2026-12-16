@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from policy_gate import CONFIGMAP as POLICY_GATE_CONFIGMAP, FIXTURE as POLICY_GATE_FIXTURE
 from policy_gate import PINNED_FILES as POLICY_GATE_FILES, VARIANTS as POLICY_GATE_VARIANTS
+from policy_gate import STACK_NAMES as POLICY_GATE_STACK_NAMES
 from policy_gate import add_plan_export, configure as configure_policy_gate
 
 BASE = Path("examples/composable-pipeline")
@@ -639,9 +640,7 @@ class Lab:
             self.assert_cm(name, message)
 
     def policy_gate(self):
-        automatic, reviewed, rejected, denied, invalid = (
-            "pg-allow", "pg-review", "pg-reject", "pg-deny", "pg-error"
-        )
+        automatic, reviewed, rejected, denied, invalid, combined = POLICY_GATE_STACK_NAMES
 
         def no_apply(name, run, *, node_failed=False):
             self.state_absent(name)
@@ -690,7 +689,6 @@ class Lab:
 
         # Reuse the existing Combined chain too: Checkov and Policy Gate
         # both run on the same saved plan path, with no additional OPA gate.
-        combined = "pg-combined"
         self.new(combined, "pg-combined")
         accepted = self.done(combined)
         self.assert_cm(combined)

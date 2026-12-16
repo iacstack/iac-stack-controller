@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 import yaml
 
 sys.path.insert(0, str(Path(__file__).parent))
-from run import CASES, Lab, NAMES
+from run import CASES, Lab, NAMES, POLICY_GATE_STACK_NAMES
 
 
 SETTINGS = {
@@ -62,6 +62,18 @@ class TestFixture(unittest.TestCase):
                                             EKS_POLICY_GATE_IMAGE="example:test")):
             with self.assertRaisesRegex(AssertionError, "immutable candidate image"):
                 Lab()
+
+    def test_policy_gate_stack_names_match_shared_execution_context_guard(self):
+        guard_script = Path("examples/composable-pipeline/scripts/helpers/execution-context.sh")
+        guards = [line for line in guard_script.read_text().splitlines()
+                  if line.startswith('[[ "$stack" =~ ')]
+        self.assertEqual(len(guards), 1)
+        self.assertEqual(len(set(POLICY_GATE_STACK_NAMES)), 6)
+        for name in (*POLICY_GATE_STACK_NAMES, "pg-allow"):
+            with self.subTest(name=name):
+                result = subprocess.run(["bash", "-ec", 'stack="$1"\n' + guards[0], "guard", name],
+                                        check=False)
+                self.assertEqual(result.returncode, 1 if name == "pg-allow" else 0)
 
     def test_policy_gate_uses_private_saved_plan_and_existing_approval(self):
         lab = self.prepare_lab()

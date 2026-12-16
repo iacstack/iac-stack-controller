@@ -1,0 +1,9 @@
+schema_version: "1"
+policies:
+  test.disposable-configmap:
+    file: configmap.rego
+    query: data.homologation.configmap.check
+    severity: high
+profiles:
+  eks-fixture:
+    include_rules: [test.disposable-configmap]

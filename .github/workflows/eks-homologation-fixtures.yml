@@ -1,0 +1,28 @@
+name: EKS homologation fixtures (offline)
+on:
+  pull_request:
+    branches: [test/alpha3-eks-homologation]
+    paths:
+      - '.github/workflows/eks-homologation*.yml'
+      - 'tests/eks/**'
+      - 'examples/composable-pipeline/**'
+
+permissions:
+  contents: read
+
+jobs:
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Validate script syntax and test EKS fixtures without AWS
+        run: |
+          python3 -m venv "$RUNNER_TEMP/eks-fixtures"
+          "$RUNNER_TEMP/eks-fixtures/bin/pip" -q install PyYAML==6.0.3
+          for script in tests/eks/prepare-test.sh tests/eks/policy-gate/*.sh; do bash -n "$script"; done
+          for suite in tests/eks tests/eks/suite tests/eks/adoption tests/eks/iam; do
+            "$RUNNER_TEMP/eks-fixtures/bin/python" -m unittest discover -s "$suite" -p 'test_*.py'
+          done

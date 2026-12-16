@@ -87,3 +87,22 @@ trap 'docker rm "$container" >/dev/null 2>&1 || true' EXIT
 docker cp "$container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
 install -m 0755 examples/composable-pipeline/kubectl-iacstack "$cli_dir/kubectl-iacstack"
 printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "$cert" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+
+
+# Dedicated test-only image. The Pod never receives a GitHub credential or a
+# workspace checkout of the private repository; its image contains one binary.
+if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
+  : "${EKS_POLICY_GATE_BUILD_DIR:?missing pinned Policy Gate build}"
+  [[ -x "$EKS_POLICY_GATE_BUILD_DIR/iac-policy-gate" ]]
+  tag="${sha}-policy-gate"
+  if ! digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" \
+      --query 'imageDetails[0].imageDigest' --output text); then
+    docker buildx build --platform linux/amd64 --provenance=false \
+      --build-arg "BASE=$EKS_TERRAFORM_IMAGE" -f tests/eks/policy-gate/Runner.Dockerfile \
+      -t "$host/$ECR_REPOSITORY:$tag" --push "$EKS_POLICY_GATE_BUILD_DIR" >&2
+    digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" \
+      --query 'imageDetails[0].imageDigest' --output text)
+  fi
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+  printf 'export EKS_POLICY_GATE_IMAGE=%q\n' "$host/$ECR_REPOSITORY@$digest" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+fi

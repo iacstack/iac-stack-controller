@@ -84,11 +84,42 @@ antes de fechar a homologação.
 | `terminal` | Consulta de stacks, etapas, logs e artefatos, revisão e aprovação pelo ID, sem abrir a interface do Argo. |
 | `supersession` | O plano é substituído e a aprovação antiga não libera o novo apply. |
 | `apply-interruption` | Interrupção controlada de um Pod durante o apply, verificação de state/lock e recuperação com plano novo. |
-| `full` | Os 13 casos únicos abaixo, sem repetir casos compartilhados. |
+| `policy-gate` | Binário real avalia o plano salvo: execução automática em UAT, aprovação e rejeição em contexto de produção do lab, vínculo ao ID do plano, bloqueio, erro técnico e destroy com revisão em um ConfigMap descartável. |
+| `full` | 14 casos únicos: os 13 já existentes mais Policy Gate, sem repetir casos compartilhados. |
 
 As pipelines aplicam ConfigMaps descartáveis para exercitar o contrato de
 execução. O caso `aws-state` também provisiona e destrói um recurso real em
 EC2. O caso de drift altera o recurso fora do controller e espera a checagem periódica, sem editar o spec da stack para disparar a correção.
+
+### Policy Gate na homologação
+
+Para `suite=policy-gate` ou `suite=full`, configure o secret
+`POLICY_GATE_READ_TOKEN` no Environment protegido `aws-e2e`: token de prazo
+curto com **Contents: read** apenas no repositório privado `iacstack/iac-policy-gate`.
+O workflow compila uma revisão fixa do Policy Gate antes de assumir a role AWS,
+remove o checkout e inclui só o binário em uma imagem de teste no ECR privado.
+A imagem é consumida por digest. O Pod não recebe a credencial do GitHub. As
+demais baterias e as operações `up`, `down` e `diagnose` não precisam desse secret.
+
+O teste reutiliza o gate de aprovação e o apply do workflow governado. O Policy
+Gate recebe o JSON do plano salvo com o ambiente controlado pela fixture e a
+operação do workflow; o adaptador só traduz `Allow` para o contrato existente
+`AutoApply`. O relatório e o plano não vão para stdout; os artefatos de plano
+continuam no S3 privado. O contexto `production` é simulado na própria sessão
+descartável, não usa uma conta de produção. Terraform e OpenTofu devem ser
+verificados separadamente. É um teste de integração e de segurança do fluxo,
+não uma validação de todos os controles AWS do Policy Gate.
+
+Depois do merge na branch de homologação, use a sessão já criada:
+
+```bash
+gh workflow run eks-homologation.yml -R iacstack/iac-stack-controller \
+  -r test/alpha3-eks-homologation \
+  -f operation=test -f session="$SESSION" -f suite=policy-gate -f engine=terraform
+```
+
+Repita com `engine=tofu`. As 13 evidências históricas abaixo não incluem esse
+novo cenário; só registre o aceite depois de rodá-lo no EKS.
 
 ## Evidências e critério de release
 

@@ -14,7 +14,7 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate]
         default: full
       engine:
         description: IaC engine for test only
@@ -97,6 +97,46 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Verify read access for the pinned Policy Gate build
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
+        env:
+          POLICY_GATE_READ_TOKEN: ${{ secrets.POLICY_GATE_READ_TOKEN }}
+        run: |
+          [[ -n "$POLICY_GATE_READ_TOKEN" ]] || {
+            echo 'Set the aws-e2e environment secret POLICY_GATE_READ_TOKEN with Contents: read on iacstack/iac-policy-gate.' >&2
+            exit 2
+          }
+      - name: Check out the pinned Policy Gate
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          repository: iacstack/iac-policy-gate
+          ref: 62abc01996db972f21836b99e655f12751ff5737
+          token: ${{ secrets.POLICY_GATE_READ_TOKEN }}
+          path: .eks-policy-gate-source
+          persist-credentials: false
+      - uses: actions/setup-go@4b73464bb391d4059bd26b0524d20df3927bd417 # v6.3.0
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
+        with:
+          go-version-file: .eks-policy-gate-source/go.mod
+          cache: false
+      - name: Build Policy Gate before assuming the AWS role
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
+        working-directory: .eks-policy-gate-source
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          [[ $(git rev-parse HEAD) == 62abc01996db972f21836b99e655f12751ff5737 ]]
+          dir=$(mktemp -d "$RUNNER_TEMP/eks-policy-gate.XXXXXXXX")
+          go build -mod=readonly -trimpath -o "$dir/iac-policy-gate" ./cmd/iac-policy-gate
+          printf 'EKS_POLICY_GATE_BUILD_DIR=%s\n' "$dir" >> "$GITHUB_ENV"
+
+      - name: Remove the private source checkout
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
+        run: rm -rf -- "$GITHUB_WORKSPACE/.eks-policy-gate-source"
+
       - name: Assume the lab role with short-lived OIDC credentials
         if: inputs.operation != 'diagnose'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1

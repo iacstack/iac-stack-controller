@@ -1,0 +1,92 @@
+name: IaCStack stress in Kind
+on:
+  workflow_dispatch:
+    inputs:
+      total:
+        description: Total executions (maximum 300)
+        default: '300'
+        type: string
+      in_flight:
+        description: Max stacks in flight (maximum 100)
+        default: '100'
+        type: string
+  push:
+    branches: [test/kind-load]
+    paths: [.github/workflows/kind-stress.yml, tests/e2e/stress.py]
+
+permissions:
+  contents: read
+concurrency:
+  group: iacstack-kind-stress-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install Kind and Python dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/iacstack-venv"
+          "$RUNNER_TEMP/iacstack-venv/bin/pip" install PyYAML
+      - name: Run Argo and Terraform stress test without AWS
+        env:
+          TOTAL: ${{ inputs.total || '300' }}
+          IN_FLIGHT: ${{ inputs.in_flight || '100' }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/iacstack-stress"
+          mkdir -p "$dir"
+          sample_host() {
+            date -u
+            cat /proc/loadavg
+            free -m
+            df -h / /var/lib/docker || true
+            for pressure in cpu memory io; do
+              echo "pressure=$pressure"
+              cat "/proc/pressure/$pressure" 2>/dev/null || true
+            done
+            timeout 10s docker stats --no-stream || true
+          }
+          { nproc; lscpu; sample_host; } > "$dir/runner-metrics.log"
+          (
+            while sleep 10; do sample_host; done
+          ) >> "$dir/runner-metrics.log" 2>&1 &
+          sampler=$!
+          trap 'kill "$sampler" 2>/dev/null || true; sample_host >> "$dir/runner-metrics.log" 2>&1' EXIT
+          "$RUNNER_TEMP/iacstack-venv/bin/python" -u tests/e2e/stress.py \
+            --total "$TOTAL" --in-flight "$IN_FLIGHT" --diagnostics "$dir" \
+            2>&1 | tee "$dir/stress.log"
+      - name: Summarize stress result
+        if: always()
+        run: |
+          shopt -s nullglob
+          for report in "$RUNNER_TEMP"/iacstack-stress/*/stress-summary.json; do
+            {
+              echo '### Kind stress test'
+              echo '```json'
+              jq 'del(.stacks)' "$report"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Upload stress report and diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kind-stress-diagnostics
+          path: |
+            ${{ runner.temp }}/iacstack-stress/**/*.log
+            ${{ runner.temp }}/iacstack-stress/**/stress-summary.json
+            ${{ runner.temp }}/iacstack-stress/**/stress-samples.jsonl
+            ${{ runner.temp }}/iacstack-stress/**/pods.txt
+            ${{ runner.temp }}/iacstack-stress/**/events.txt
+          if-no-files-found: ignore
+          retention-days: 7

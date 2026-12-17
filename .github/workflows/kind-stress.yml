@@ -16,6 +16,7 @@ on:
         default: '100'
         type: string
 
+  # Temporary branch-only trigger for qualifying the ladder in this PR.
   push:
     branches: [test/kind-load]
     paths: [.github/workflows/kind-stress.yml]

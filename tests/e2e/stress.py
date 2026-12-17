@@ -44,15 +44,17 @@ def stack_resource(name):
 
 
 def load(lab, args):
+    label = f"level-{args.in_flight}" if args.ladder else "stress"
     start = time.monotonic()
     deadline = start + args.timeout
     baseline = controller_identity(lab)
     submitted, settled, workflows_seen = set(), {}, defaultdict(set)
     peak = {"in_flight": 0, "running_workflows": 0, "pending_workflows": 0,
-            "pending_pods": 0, "running_pods": 0, "running_apply_pods": 0}
-    recorded = lab.diagnostics / "stress-samples.jsonl"
+            "pending_pods": 0, "running_pods": 0, "running_apply_nodes": 0}
+    recorded = lab.diagnostics / f"{label}-samples.jsonl"
     samples = 0
     rows = []
+    probe = f"{label}-probe"
     status = "failed"
 
     def submit(names):
@@ -65,7 +67,7 @@ def load(lab, args):
     def inspect():
         nonlocal samples
         flows = {}
-        running = pending = 0
+        running = pending = applies = 0
         for flow in lab.get(WORKFLOWS, "workflows")["items"]:
             name = flow["metadata"].get("labels", {}).get("iacstack.io/stack-name")
             if name not in submitted:
@@ -75,6 +77,8 @@ def load(lab, args):
             require(len(workflows_seen[name]) == 1, f"Duplicate execution for {name}")
             phase = flow.get("status", {}).get("phase")
             running += phase == "Running"
+            applies += sum(node.get("templateName") == "apply" and node.get("phase") == "Running"
+                           for node in flow.get("status", {}).get("nodes", {}).values())
             pending += phase in (None, "", "Pending")
         for stack in lab.get(STACKS, "iacstacks", selector="test.iacstack.io/scenario=kind-stress")["items"]:
             name = stack["metadata"]["name"]
@@ -92,7 +96,7 @@ def load(lab, args):
                          "workflow_s": seconds(flow["metadata"]["creationTimestamp"], ws["finishedAt"]),
                          "publish_s": seconds(ws["finishedAt"], run["finishedAt"])})
         counts = {"running_workflows": running, "pending_workflows": pending,
-                  "pending_pods": 0, "running_pods": 0, "running_apply_pods": 0}
+                  "pending_pods": 0, "running_pods": 0, "running_apply_nodes": applies}
         relevant = {flow["metadata"]["name"] for flow in flows.values()}
         for pod in lab.get(WORKFLOWS, "pods")["items"]:
             meta = pod["metadata"]
@@ -101,8 +105,6 @@ def load(lab, args):
             phase = pod.get("status", {}).get("phase")
             counts["pending_pods"] += phase == "Pending"
             counts["running_pods"] += phase == "Running"
-            node = meta.get("annotations", {}).get("workflows.argoproj.io/node-name", "")
-            counts["running_apply_pods"] += phase == "Running" and node.endswith(".apply")
         for key, count in counts.items():
             peak[key] = max(peak[key], count)
         with recorded.open("a") as out:
@@ -125,12 +127,12 @@ def load(lab, args):
             slots = args.in_flight - (len(submitted) - len(settled))
             batch = min(slots, args.total - len(submitted))
             if batch:
-                submit([f"stress-{i:04d}" for i in range(len(submitted), len(submitted) + batch)])
+                submit([f"{label}-{i:04d}" for i in range(len(submitted), len(submitted) + batch)])
             old = len(settled)
             wait_until(lambda: len(settled) > old)
         duration = time.monotonic() - start
-        submit(["stress-probe"])
-        wait_until(lambda: "stress-probe" in settled)
+        submit([probe])
+        wait_until(lambda: probe in settled)
         require(controller_identity(lab) == baseline, "Controller pod was replaced or restarted")
         failures = {name: result for name, result in settled.items() if result != ("Ready", "Succeeded")}
         require(not failures, f"Unsuccessful executions: {failures}")
@@ -141,21 +143,41 @@ def load(lab, args):
                 "Missing per-stack Terraform states")
         status = "passed"
     finally:
-        measured = [row for row in rows if row["stack"] != "stress-probe"]
+        measured = [row for row in rows if row["stack"] != probe]
         report = {"status": status, "requested": args.total, "in_flight_limit": args.in_flight,
-                  "burst_settled": len(settled) - int("stress-probe" in settled),
-                  "probe": settled.get("stress-probe"), "elapsed_s": round(time.monotonic() - start, 2),
+                  "burst_settled": len(settled) - int(probe in settled),
+                  "probe": settled.get(probe), "elapsed_s": round(time.monotonic() - start, 2),
                   "burst_elapsed_s": round(duration, 2) if "duration" in locals() else None,
                   "peak_sampled": peak, "samples": samples, "poll_s": args.poll,
                   "latency_s": {key: percentiles(row[key] for row in measured)
                                 for key in ("dispatch_s", "workflow_s", "publish_s")},
                   "stacks": rows}
-        (lab.diagnostics / "stress-summary.json").write_text(json.dumps(report, indent=2) + "\n")
+        (lab.diagnostics / f"{label}-summary.json").write_text(json.dumps(report, indent=2) + "\n")
         print(json.dumps({k: v for k, v in report.items() if k != "stacks"}, indent=2), flush=True)
+
+
+def collect_bounded(lab):
+    if not lab.kubeconfig.exists():
+        return
+    commands = {
+        "pods.txt": ("-n", WORKFLOWS, "get", "pods", "-o", "wide"),
+        "nodes.txt": ("describe", "nodes"),
+        "events.txt": ("get", "events", "-A", "--sort-by=.lastTimestamp"),
+        "controller.log": ("-n", STACKS, "logs", "deployment/iacstack-controller", "--tail=1000"),
+        "controller-previous.log": ("-n", STACKS, "logs", "deployment/iacstack-controller", "--previous", "--tail=1000"),
+        "argo.log": ("-n", WORKFLOWS, "logs", "deployment/argo-workflows-workflow-controller", "--tail=1000"),
+    }
+    for filename, command in commands.items():
+        try:
+            result = lab.kubectl("--request-timeout=15s", *command, check=False)
+            (lab.diagnostics / filename).write_text(result.stdout + result.stderr)
+        except (OSError, RuntimeError) as error:
+            print(f"Diagnostic {filename}: {error}", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ladder", action="store_true", help="Run 5/10/20/40; stop on first failed level.")
     parser.add_argument("--total", type=int, default=300)
     parser.add_argument("--in-flight", type=int, default=100)
     parser.add_argument("--timeout", type=int, default=2400)
@@ -168,11 +190,17 @@ def main():
     lab = Lab(args)
     try:
         lab.setup()
-        load(lab, args)
+        if args.ladder:
+            for size in (5, 10, 20, 40):
+                print(f"\n=== Kind load level {size} ===", flush=True)
+                args.total = args.in_flight = size
+                load(lab, args)
+        else:
+            load(lab, args)
     finally:
         try:
             if lab.created:
-                lab.collect()
+                collect_bounded(lab)
         finally:
             if lab.created or lab.images_built:
                 lab.close()

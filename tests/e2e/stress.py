@@ -127,7 +127,8 @@ def load(lab, args):
             slots = args.in_flight - (len(submitted) - len(settled))
             batch = min(slots, args.total - len(submitted))
             if batch:
-                submit([f"{label}-{i:04d}" for i in range(len(submitted), len(submitted) + batch)])
+                # The Kubernetes state backend reserves a terminal "-<number>" for state chunks.
+                submit([f"{label}-{i:04d}-stack" for i in range(len(submitted), len(submitted) + batch)])
             old = len(settled)
             wait_until(lambda: len(settled) > old)
         duration = time.monotonic() - start
@@ -139,7 +140,8 @@ def load(lab, args):
         targets = {cm["metadata"]["name"] for cm in lab.get(TARGET, "cm")["items"]}
         require(submitted <= targets, f"Missing Terraform-managed resources: {sorted(submitted - targets)}")
         state_names = {item["metadata"]["name"] for item in lab.get("e2e-state", "secrets")["items"]}
-        require(all(f"tfstate-default-{name}" in state_names for name in submitted),
+        require(all({f"tfstate-default-{name}", f"tfstate-default-{name}-0"} & state_names
+                    for name in submitted),
                 "Missing per-stack Terraform states")
         status = "passed"
     finally:
@@ -173,6 +175,16 @@ def collect_bounded(lab):
             (lab.diagnostics / filename).write_text(result.stdout + result.stderr)
         except (OSError, RuntimeError) as error:
             print(f"Diagnostic {filename}: {error}", flush=True)
+
+    try:
+        failed = lab.kubectl("--request-timeout=15s", "-n", WORKFLOWS, "get", "pods",
+                            "--field-selector=status.phase=Failed", "-o", "name", check=False)
+        for target in failed.stdout.splitlines()[:8]:
+            log = lab.kubectl("--request-timeout=15s", "-n", WORKFLOWS, "logs",
+                              target, "-c", "main", "--tail=80", check=False)
+            (lab.diagnostics / f"{target.split('/')[-1]}.log").write_text(log.stdout + log.stderr)
+    except (OSError, RuntimeError) as error:
+        print(f"Failed pod diagnostics: {error}", flush=True)
 
 
 def main():

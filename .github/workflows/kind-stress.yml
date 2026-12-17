@@ -2,6 +2,11 @@ name: IaCStack stress in Kind
 on:
   workflow_dispatch:
     inputs:
+      profile:
+        description: Load profile
+        type: choice
+        options: [ladder, burst]
+        default: ladder
       total:
         description: Total executions (maximum 300)
         default: '300'
@@ -10,6 +15,10 @@ on:
         description: Max stacks in flight (maximum 100)
         default: '100'
         type: string
+
+  push:
+    branches: [test/kind-load]
+    paths: [.github/workflows/kind-stress.yml]
 
 permissions:
   contents: read
@@ -36,6 +45,7 @@ jobs:
           "$RUNNER_TEMP/iacstack-venv/bin/pip" install PyYAML
       - name: Run Argo and Terraform stress test without AWS
         env:
+          PROFILE: ${{ inputs.profile || 'ladder' }}
           TOTAL: ${{ inputs.total || '300' }}
           IN_FLIGHT: ${{ inputs.in_flight || '100' }}
         run: |
@@ -59,14 +69,18 @@ jobs:
           ) >> "$dir/runner-metrics.log" 2>&1 &
           sampler=$!
           trap 'kill "$sampler" 2>/dev/null || true; sample_host >> "$dir/runner-metrics.log" 2>&1' EXIT
+          args=(--total "$TOTAL" --in-flight "$IN_FLIGHT")
+          if [[ "$PROFILE" == ladder ]]; then
+            args=(--ladder --timeout 900)
+          fi
           "$RUNNER_TEMP/iacstack-venv/bin/python" -u tests/e2e/stress.py \
-            --total "$TOTAL" --in-flight "$IN_FLIGHT" --diagnostics "$dir" \
+            "${args[@]}" --diagnostics "$dir" \
             2>&1 | tee "$dir/stress.log"
       - name: Summarize stress result
         if: always()
         run: |
           shopt -s nullglob
-          for report in "$RUNNER_TEMP"/iacstack-stress/*/stress-summary.json; do
+          for report in "$RUNNER_TEMP"/iacstack-stress/*/*-summary.json; do
             {
               echo '### Kind stress test'
               echo '```json'
@@ -81,9 +95,10 @@ jobs:
           name: kind-stress-diagnostics
           path: |
             ${{ runner.temp }}/iacstack-stress/**/*.log
-            ${{ runner.temp }}/iacstack-stress/**/stress-summary.json
-            ${{ runner.temp }}/iacstack-stress/**/stress-samples.jsonl
+            ${{ runner.temp }}/iacstack-stress/**/*-summary.json
+            ${{ runner.temp }}/iacstack-stress/**/*-samples.jsonl
             ${{ runner.temp }}/iacstack-stress/**/pods.txt
             ${{ runner.temp }}/iacstack-stress/**/events.txt
+            ${{ runner.temp }}/iacstack-stress/**/nodes.txt
           if-no-files-found: ignore
           retention-days: 7

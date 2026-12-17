@@ -10,9 +10,6 @@ on:
         description: Max stacks in flight (maximum 100)
         default: '100'
         type: string
-  push:
-    branches: [test/kind-load]
-    paths: [.github/workflows/kind-stress.yml, tests/e2e/stress.py]
 
 permissions:
   contents: read

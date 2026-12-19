@@ -12,7 +12,7 @@ Additional IaC tools require compatible workflows and separate validation.
 
 ## Planned: on-demand and scheduled reconciliation, and Ansible
 
-**Release target:** after the next controller release; no version number is assigned yet.
+**Release target:** the next controller release targets on-demand reconciliation and calendar scheduling (EVO-003). Ansible reference validation (EVO-004) remains planned after that release. No version number is assigned here.
 
 - [On-demand reconciliation](planned-evolutions.md#first-increment-request-reconciliation-of-an-existing-stack): request a check of an existing stack through the Kubernetes API, without changing its desired state or bypassing workflow approval.
 - [Calendar-based reconciliation](planned-evolutions.md#calendar-based-reconciliation): use Kubernetes-style cron and a separate IANA time zone as an alternative to the existing drift interval. The controller owns both schedules and on-demand requests; Argo only executes the workflow.

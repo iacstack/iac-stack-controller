@@ -30,7 +30,7 @@ quando não precisar mais da sessão.
 |---|---|---|
 | `up` | Um ID novo, como `alpha3-01` | Cria rede, EKS, nós e Pod Identity. Registra a sessão no S3 privado. |
 | `test` | O mesmo ID, bateria e motor | Reutiliza o EKS, prepara Argo e imagens privadas da revisão exata, executa a bateria selecionada. |
-| `down` | O mesmo ID e `confirm_destroy=iacstack-e2e-alpha3-01` | Exclui só a stack de CloudFormation marcada como pertencente à sessão. Aguarda confirmação de exclusão. |
+| `down` | O mesmo ID e `confirm_destroy=iacstack-e2e-alpha3-01` | Exclui só a stack de CloudFormation marcada como pertencente à sessão. Aguarda confirmação de exclusão e limpa as versões dos bundles temporários da sessão. |
 
 Depois do registro no GitHub:
 
@@ -63,7 +63,12 @@ no GitHub; não dispare operações concorrentes. Cada execução usa seus próp
 nomes e chaves de state. O plano binário e o workspace passam entre Pods pelo S3 privado, sem PVC
 no EKS. State, evidências de revisão e workspace ficam em prefixos distintos.
 As fixtures Kind continuam com o armazenamento original. A configuração de IAM e os
-buckets/ECR persistem após `down`.
+buckets/ECR persistem após `down`. Os bundles `validated.tgz`, `planned.tgz`
+e `sealed.tgz` em `workspace/` são descartados só depois de confirmar a
+exclusão da stack. States, locks e evidências não são tocados por essa etapa.
+Se a limpeza falhar, repita o mesmo `down` enquanto o registro da sessão e a
+stack arquivada ainda estiverem disponíveis. Antes do próximo teste, atualize
+a role do lab conforme [o bootstrap](README-iam.md).
 
 **Custo:** depois de oito horas o script recusa novos testes na sessão. Isso
 **não desliga o EKS automaticamente**: programe o `down` assim que terminar.

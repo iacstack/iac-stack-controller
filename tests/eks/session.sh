@@ -164,17 +164,37 @@ case "$EKS_OPERATION" in
     step_begin verify-session
     # Tagged CloudFormation ownership is authoritative, even if setup failed
     # between creating the stack and writing the manifest.
-    get_stack > "$EKS_TEST_OUTPUT_DIR/cfn.json"
-    verify_stack "$EKS_TEST_OUTPUT_DIR/cfn.json"
-    id=$(jq -er '.Stacks[0].StackId' "$EKS_TEST_OUTPUT_DIR/cfn.json")
+    record="$EKS_TEST_OUTPUT_DIR/cfn.json"
+    already_deleted=false
+    if ! get_stack > "$record" 2> "$EKS_TEST_OUTPUT_DIR/cfn-describe.err"; then
+      grep -qE '\(ValidationError\).*does not exist' "$EKS_TEST_OUTPUT_DIR/cfn-describe.err" || {
+        cat "$EKS_TEST_OUTPUT_DIR/cfn-describe.err" >&2
+        exit 1
+      }
+      # Resume a failed workspace cleanup only with the archived, tagged stack.
+      get_metadata
+      archived_id=$(jq -er '.stack | strings | select(length > 0)' "$metadata")
+      aws cloudformation describe-stacks --stack-name "$archived_id" --output json > "$record"
+      jq -e --arg id "$archived_id" --arg name "$CLUSTER" '
+        .Stacks[0] | .StackId == $id and .StackName == $name and .StackStatus == "DELETE_COMPLETE"
+      ' "$record" >/dev/null
+      already_deleted=true
+    fi
+    verify_stack "$record"
+    id=$(jq -er '.Stacks[0].StackId' "$record")
     step_end PASS 0
-    step_begin cloudformation-delete
-    aws cloudformation delete-stack --stack-name "$id"
+    if ! $already_deleted; then
+      step_begin cloudformation-delete
+      aws cloudformation delete-stack --stack-name "$id"
+      step_end PASS 0
+      step_begin cloudformation-wait-delete
+      aws cloudformation wait stack-delete-complete --stack-name "$id"
+      step_end PASS 0
+    fi
+    step_begin cleanup-transient-workspace
+    python3 tests/eks/cleanup_workspace.py
     step_end PASS 0
-    step_begin cloudformation-wait-delete
-    aws cloudformation wait stack-delete-complete --stack-name "$id"
-    step_end PASS 0
-    # Persistent encrypted S3/evidence and bootstrap IAM are intentionally retained.
+    # Retain Terraform state/locks, review artifacts, diagnostics and bootstrap IAM.
     ;;
   *) exit 2;;
 esac

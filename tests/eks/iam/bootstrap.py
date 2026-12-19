@@ -165,7 +165,10 @@ def make_configuration(args):
         ], ecr),
         statement("LabBucketLocation", "s3:GetBucketLocation", bucket_arn),
         statement("ListLabSubpaths", ["s3:ListBucket", "s3:ListBucketVersions"], bucket_arn,
-                  list_prefixes("session.json", "state/*", "evidence/*", "artifacts/*")),
+                  list_prefixes("session.json", "state/*", "evidence/*", "artifacts/*", "workspace/*")),
+        statement("PurgeTestWorkspaceVersions", ["s3:DeleteObject", "s3:DeleteObjectVersion"], [
+            obj(f"workspace/????????-????-????-????-????????????/{name}.tgz") for name in ("validated", "planned", "sealed")
+        ]),
         statement("SessionMetadata", ["s3:GetObject", "s3:PutObject"], obj("session.json")),
         statement("ReadStateForAssertions", ["s3:GetObject", "s3:GetObjectVersion"], obj("state/*")),
         statement("KeepPrivateTestEvidence", ["s3:GetObject", "s3:PutObject"], obj("evidence/*")),
@@ -325,13 +328,6 @@ def bootstrap(args, cfg):
             aws("ecr", "create-repository", "--repository-name", ECR_REPOSITORY,
                 "--image-tag-mutability", "IMMUTABLE",
                 "--image-scanning-configuration", "scanOnPush=true", "--tags", json.dumps([OWNER_TAG]))
-            aws("ecr", "put-lifecycle-policy", "--registry-id", args.account,
-                "--repository-name", ECR_REPOSITORY, "--lifecycle-policy-text", doc("ecr-lifecycle", {
-                    "rules": [{"rulePriority": 1, "description": "Expire disposable CI images after 14 days",
-                               "selection": {"tagStatus": "any", "countType": "sinceImagePushed",
-                                             "countUnit": "days", "countNumber": 14},
-                               "action": {"type": "expire"}}],
-                }))
         else:
             resource = registry["repositories"][0]
             tags = aws("ecr", "list-tags-for-resource", "--resource-arn", resource["repositoryArn"])["tags"]
@@ -339,6 +335,17 @@ def bootstrap(args, cfg):
                 t["Key"] == TAG and t["Value"] == TAG_VALUE for t in tags
             ):
                 raise AwsError("Refusing to reuse existing ECR repository without the IaCStackLab tag and immutable tags.")
+
+        if registry is None or existing(
+                ("ecr", "get-lifecycle-policy", "--registry-id", args.account,
+                 "--repository-name", ECR_REPOSITORY), "LifecyclePolicyNotFoundException") is None:
+            aws("ecr", "put-lifecycle-policy", "--registry-id", args.account,
+                "--repository-name", ECR_REPOSITORY, "--lifecycle-policy-text", doc("ecr-lifecycle", {
+                    "rules": [{"rulePriority": 1, "description": "Expire disposable CI images after 14 days",
+                               "selection": {"tagStatus": "any", "countType": "sinceImagePushed",
+                                             "countUnit": "days", "countNumber": 14},
+                               "action": {"type": "expire"}}],
+                }))
 
         # Install the GitHub role last so prerequisites exist before a dispatch can assume it.
         for key in ["eks-cluster", "eks-node", "runner", "artifact", "github"]:

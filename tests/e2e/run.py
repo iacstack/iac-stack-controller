@@ -171,6 +171,7 @@ class Lab:
         if not args.scenario or "quickstart" in args.scenario or self.managed or self.html_report or self.s3_state:
             self.quickstart_image = f"iacstack-runner-{self.engine_target}:{self.cluster}"
             self.images.append(self.quickstart_image)
+        self.install_via_helm = self.quickstart_image is not None or "reconciliation-triggers" in (args.scenario or ())
         self.images_built = False
 
     def kubectl(self, *args, **kwargs):
@@ -309,6 +310,7 @@ class Lab:
                 self.setup_html_report(config)
             if self.s3_state:
                 self.setup_s3_state(config)
+        if self.install_via_helm:
             config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
             (self.diagnostics / "controller-values.yaml").write_text(yaml.safe_dump(config))
             command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)

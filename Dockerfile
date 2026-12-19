@@ -70,5 +70,6 @@ COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
 FROM gcr.io/distroless/static-debian13:nonroot AS controller
 COPY --from=controller-build /manager /manager
 COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/licenses/iacstack/
+COPY LICENSES/robfig-cron-v3.0.1.txt /usr/share/licenses/iacstack/LICENSES/robfig-cron-v3.0.1.txt
 USER 10001:10001
 ENTRYPOINT ["/manager"]

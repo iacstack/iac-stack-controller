@@ -67,9 +67,16 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 	changed := predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 		return e.ObjectOld.GetResourceVersion() != e.ObjectNew.GetResourceVersion()
 	}}
+	requests := handler.EnqueueRequestsFromMapFunc(func(_ context.Context, o client.Object) []reconcile.Request {
+		if o.GetNamespace() != r.StackNamespace {
+			return nil
+		}
+		return []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(o)}}
+	})
 	return ctrl.NewControllerManagedBy(m).Named("iacstack").
 		For(stackObject(), builder.WithPredicates(changed)).
 		Watches(stackObject(), neighbors, builder.WithPredicates(changed)).
 		Watches(executionObject, executionHandler, builder.WithPredicates(changed)).
+		Watches(ReconcileRequestObject(), requests, builder.WithPredicates(changed)).
 		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(r)
 }

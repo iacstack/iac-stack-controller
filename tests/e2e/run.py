@@ -314,8 +314,11 @@ class Lab:
             command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)
             self.install_chart()
             return
-        self.kubectl("apply", "-f", ROOT / "config/crd/iacstack.yaml")
-        self.kubectl("wait", "--for=condition=Established", "crd/iacstacks.iacstack.io", "--timeout=120s")
+        self.kubectl("apply", "-f", ROOT / "config/crd/iacstack.yaml",
+                     "-f", ROOT / "config/crd/approval.yaml",
+                     "-f", ROOT / "config/crd/reconcile-request.yaml")
+        self.kubectl("wait", "--for=condition=Established", "crd/iacstacks.iacstack.io",
+                     "crd/iacstackreconcilerequests.iacstack.io", "--timeout=120s")
         self.kubectl("apply", "-f", CONTROLLER / "rbac.yaml")
         deployment = yaml.safe_load((CONTROLLER / "deployment.yaml").read_text())
         deployment["spec"]["replicas"] = 1
@@ -1280,11 +1283,90 @@ def s3_state(lab):
             "unexpected state key or leftover lock")
 
 
+def reconciliation_triggers(lab):
+    name = "on-demand-check"
+    resource = "iacstackreconcilerequests.iacstack.io"
+    actor = "trigger-requester"
+    other = "unauthorized-check"
+    lab.new(name, cidr=CHANGE)
+    initial_gate = lab.wait("gate inicial", lambda: lab.gate(name))
+    lab.approval(initial_gate, "Approve")
+    first = lab.terminal(name, "Ready", reason="Verified")
+    stack_uid = lab.stack(name)["metadata"]["uid"]
+    lab.new(other, suspend=True)
+    other_uid = lab.wait("UID do outro IaCStack", lambda: (lab.stack(other) or {}).get("metadata", {}).get("uid"))
+    for slot, uid in ((name, stack_uid), (other, other_uid)):
+        lab.apply({
+            "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackReconcileRequest",
+            "metadata": {"name": slot, "namespace": STACKS},
+            "spec": {"stackUID": uid, "sequence": 0},
+        })
+    lab.apply(
+        {"apiVersion": "v1", "kind": "ServiceAccount", "metadata": {"name": actor, "namespace": STACKS}},
+        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role",
+         "metadata": {"name": actor, "namespace": STACKS},
+         "rules": [{"apiGroups": ["iacstack.io"], "resources": ["iacstackreconcilerequests"],
+                    "resourceNames": [name], "verbs": ["get", "patch"]}]},
+        {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
+         "metadata": {"name": actor, "namespace": STACKS},
+         "roleRef": {"apiGroup": "rbac.authorization.k8s.io", "kind": "Role", "name": actor},
+         "subjects": [{"kind": "ServiceAccount", "name": actor, "namespace": STACKS}]},
+    )
+    identity = f"--as=system:serviceaccount:{STACKS}:{actor}"
+
+    def request(sequence, target=name, *, check=True):
+        return lab.kubectl(identity, "-n", STACKS, "patch", resource, target, "--type=merge",
+                           "-p", json.dumps({"spec": {"sequence": sequence}}), check=check)
+
+    require(request(1, other, check=False).returncode != 0, "Actor triggered an unauthorized stack.")
+    require(lab.kubectl(identity, "-n", STACKS, "patch", "iacstack", name, "--type=merge",
+                        "-p", '{"spec":{"suspend":true}}', check=False).returncode != 0,
+            "Actor can edit the IaCStack.")
+    require(lab.kubectl(identity, "-n", STACKS, "auth", "can-i", "create",
+                        "iacstackapprovals.iacstack.io", check=False).stdout.strip() == "no",
+            "Actor can approve.")
+    require(lab.kubectl(identity, "-n", STACKS, "patch", resource, name, "--type=merge",
+                        "-p", '{"spec":{"stackUID":"another"}}', check=False).returncode != 0,
+            "Actor can retarget the request.")
+
+    lab.external_change(name)
+    request(1)
+    gate = lab.wait("gate após pedido sob demanda", lambda: lab.gate(name))
+    require(lab.execution(name)["trigger"] == "OnDemand", "Unexpected request trigger.")
+    require(lab.stack(name)["status"]["lastReconcileRequest"]["workflow"] == gate[0], "Request not linked to attempt.")
+    require_cidr(lab, name, EXTERNAL)
+    request(1)
+    request(2)
+    lab.rollout_controller()
+    lab.wait("mesma aprovação após reinício", lambda: lab.gate(name) == gate)
+    require(len(lab.workflows(name)) == 2, "Another execution overlapped a pending approval.")
+    require_cidr(lab, name, EXTERNAL)
+    lab.approval(gate, "Approve")
+    followup = lab.terminal(name, "Ready", after=first["sequence"] + 1, reason="NoChanges")
+    require(followup["trigger"] == "OnDemand" and followup["sequence"] == first["sequence"] + 2,
+            "Pending request was not processed exactly once.")
+    require_cidr(lab, name, CHANGE)
+    request(2)
+    require(request(1, check=False).returncode != 0, "A previous request sequence was accepted.")
+    lab.rollout_controller()
+    require(len(lab.workflows(name)) == 3, "Request replayed after restart.")
+
+    scheduled = "calendar-check"
+    lab.new(scheduled, reconciliation={"driftCheckSchedule": {"cron": "* * * * *", "timeZone": "UTC"}})
+    baseline = lab.terminal(scheduled, "Ready")
+    rejected = lab.kubectl("-n", STACKS, "patch", "iacstack", scheduled, "--type=merge",
+                           "-p", '{"spec":{"reconciliation":{"driftCheckInterval":"10m"}}}', check=False)
+    require(rejected.returncode != 0, "The API accepted interval and calendar together.")
+    run = lab.terminal(scheduled, "Ready", after=baseline["sequence"], reason="NoChanges")
+    require(run["trigger"] == "DriftCheck", "Cron did not run the normal drift path.")
+
+
 SCENARIOS = {
     "s3-state": s3_state,
     "html-report": html_report,
     "managed-approval": managed_approval,
     "quickstart": quickstart,
+    "reconciliation-triggers": reconciliation_triggers,
     "governed": governed,
     "independent": independent,
     "approvals": approvals,

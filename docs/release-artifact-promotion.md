@@ -65,7 +65,7 @@ helm install iacstack-controller "$BUNDLE/iacstack-controller-${VERSION#v}.tgz" 
   --set image.repository=iacstack-controller --set-string image.tag="$VERSION" \
   --set image.pullPolicy=Never --wait --timeout 5m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io \
-  crd/iacstackapprovals.iacstack.io --timeout=120s
+  crd/iacstackapprovals.iacstack.io crd/iacstackreconcilerequests.iacstack.io --timeout=120s
 kubectl kustomize "$EXAMPLE" > "$BUNDLE/quickstart.yaml" &&
   sed "s|iacstack-runner-opentofu:local|iacstack-runner-opentofu:$VERSION|" \
     "$BUNDLE/quickstart.yaml" | kubectl apply -f -

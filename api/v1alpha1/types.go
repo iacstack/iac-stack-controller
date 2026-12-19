@@ -34,6 +34,11 @@ type DeletionPolicy string
 
 const DeletionPolicyDestroy DeletionPolicy = "Destroy"
 
+type DriftCheckSchedule struct {
+	Cron     string `json:"cron"`
+	TimeZone string `json:"timeZone"`
+}
+
 type StackSpec struct {
 	WorkflowRef *WorkflowRef      `json:"workflowRef,omitempty"`
 	SourceRef   SourceRef         `json:"sourceRef"`
@@ -45,8 +50,9 @@ type StackSpec struct {
 		DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`
 	} `json:"lifecycle,omitempty"`
 	Reconciliation struct {
-		DriftCheckInterval string      `json:"driftCheckInterval,omitempty"`
-		RetryPolicy        RetryPolicy `json:"retryPolicy,omitempty"`
+		DriftCheckInterval string              `json:"driftCheckInterval,omitempty"`
+		DriftCheckSchedule *DriftCheckSchedule `json:"driftCheckSchedule,omitempty"`
+		RetryPolicy        RetryPolicy         `json:"retryPolicy,omitempty"`
 	} `json:"reconciliation,omitempty"`
 }
 type StackStatus struct {

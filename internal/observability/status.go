@@ -76,7 +76,7 @@ func boundedPhase(s string) string {
 
 func boundedTrigger(s string) string {
 	switch s {
-	case "GitOps", "DriftCheck", "Retry", "ManualRetry", "DependencyReady":
+	case "GitOps", "DriftCheck", "OnDemand", "Retry", "ManualRetry", "DependencyReady":
 		return s
 	default:
 		return "Unknown"

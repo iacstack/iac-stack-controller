@@ -24,8 +24,9 @@ kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io
 docker build -t iacstack-controller:local .
 kind load docker-image iacstack-controller:local --name YOUR_DEVELOPMENT_CLUSTER
 kubectl create namespace platform-system --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f config/crd/iacstack.yaml
-kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
+kubectl apply -f config/crd/iacstack.yaml -f config/crd/approval.yaml -f config/crd/reconcile-request.yaml
+kubectl wait --for=condition=Established crd/iacstacks.iacstack.io \
+  crd/iacstackapprovals.iacstack.io crd/iacstackreconcilerequests.iacstack.io --timeout=120s
 kubectl apply -k config/controller
 kubectl rollout status -n platform-system deployment/iacstack-controller --timeout=120s
 ```

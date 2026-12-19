@@ -20,6 +20,10 @@ class SessionGuards(unittest.TestCase):
             'printf "%s\\n" "$*" >> "$AWS_TEST_CALLS"\n'
             'case "$1 $2" in\n'
             ' "sts get-caller-identity") echo "$FAKE_AWS_ACCOUNT" ;;\n'
+            ' "cloudformation describe-stacks") [ -n "$LAB_RECORD" ] && echo "$LAB_RECORD" ;;\n'
+            ' "cloudformation delete-stack") : ;;\n'
+            ' "cloudformation wait") exit "${WAIT_STATUS:-0}" ;;\n'
+            ' "s3api list-object-versions") echo "{}" ;;\n'
             ' "cloudformation describe-stack-events") echo "{}" ;;\n'
             ' *) exit 99 ;;\n'
             'esac\n'
@@ -72,6 +76,21 @@ class SessionGuards(unittest.TestCase):
         result = self.run_script("session.sh", EKS_DESTROY_CONFIRM="iacstack-e2e-wrong")
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("delete-stack", self.calls.read_text())
+
+    def test_workspace_cleanup_only_after_successful_teardown(self):
+        record = '{"Stacks":[{"StackId":"owned","Tags":[{"Key":"IaCStackLab","Value":"eks-e2e"},' \
+                 '{"Key":"IaCStackSession","Value":"alpha3-01"}]}]}'
+        options = {"EKS_DESTROY_CONFIRM": "iacstack-e2e-alpha3-01", "LAB_RECORD": record}
+        failure = self.run_script("session.sh", **options, WAIT_STATUS="1")
+        self.assertNotEqual(failure.returncode, 0)
+        self.assertNotIn("list-object-versions", self.calls.read_text())
+        self.calls.unlink()
+        result = self.run_script("session.sh", **options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls.read_text()
+        self.assertLess(calls.index("stack-delete-complete"), calls.index("list-object-versions"))
+        self.assertIn("--expected-bucket-owner 123456789012", calls)
+        self.assertIn("--prefix iacstack-eks-e2e/alpha3-01/workspace/", calls)
 
     def test_github_summary_ignores_raw_diagnostic_rows(self):
         (self.work / "results.tsv").write_text(

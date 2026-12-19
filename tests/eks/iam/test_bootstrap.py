@@ -73,7 +73,7 @@ class BootstrapTests(unittest.TestCase):
         self.assertNotIn("s3:PutObject", json.dumps(artifact))
         self.assertIn("iacstack-eks-e2e/*/artifacts/*", json.dumps(artifact))
 
-    def test_only_runner_gets_workspace_object_and_prefix_permissions(self):
+    def test_only_runner_reads_and_writes_workspace_payloads(self):
         runner = self.cfg["inline"]["runner"]["Statement"]
         github = self.cfg["inline"]["github"]["Statement"]
         expected = "arn:aws:s3:::private-disposable-lab/iacstack-eks-e2e/*/workspace/*"
@@ -83,7 +83,15 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn(expected, data["Resource"])
         reads = next(entry for entry in runner if entry["Sid"] == "ListRunnerSubpaths")
         self.assertIn("iacstack-eks-e2e/*/workspace/*", reads["Condition"]["StringLike"]["s3:prefix"])
-        self.assertNotIn("workspace/", json.dumps(github))
+        cleanup = next(entry for entry in github if entry["Sid"] == "PurgeTestWorkspaceVersions")
+        self.assertEqual(set(cleanup["Action"]), {"s3:DeleteObject", "s3:DeleteObjectVersion"})
+        base = "arn:aws:s3:::private-disposable-lab/iacstack-eks-e2e/*/workspace/????????-????-????-????-????????????/"
+        self.assertEqual(set(cleanup["Resource"]), {base + name for name in
+                         ("validated.tgz", "planned.tgz", "sealed.tgz")})
+        for entry in github:
+            if "workspace/" in json.dumps(entry):
+                self.assertNotIn("s3:GetObject", json.dumps(entry))
+                self.assertNotIn("s3:PutObject", json.dumps(entry))
         self.assertNotIn("EKS_EBS_CSI_ROLE_ARN", self.cfg["variables"])
 
     def test_runner_can_read_interfaces_before_destroy_only_in_lab_region(self):

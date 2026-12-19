@@ -59,7 +59,12 @@ O comando cria as cinco roles e as roles vinculadas de EKS, EKS Nodegroup e Auto
 
 State, artefatos de revisão e workspace da execução ficam no bucket privado abaixo de `iacstack-eks-e2e/<sessão>/`. O Plan publica o plano binário e o workspace em `workspace/<UID-do-workflow>/` só para o runner usar no Apply. Não há PVC/EBS para esse transporte. O Argo Server acessa apenas os artefatos de revisão em `artifacts/`. O backend S3 usa locking nativo: só o runner pode remover o objeto `.tflock`. O GitHub pode ler state para asserções; `HeadObject` e a leitura do conteúdo compartilham a permissão `s3:GetObject`, então não exponha esse conteúdo nos logs. As roles são compartilhadas entre sessões deste lab; o prefixo protege contra acesso fora do lab, não implementa isolamento IAM entre stacks do mesmo lab. Os nomes de sessão e o isolamento dos testes mantêm as execuções separadas. Não reutilize essas permissões em conta multi-tenant nem em produção.
 
-O bucket criado pelo bootstrap expira objetos do prefixo de homologação em 14 dias e o ECR privado `iacstack-e2e` expira imagens descartáveis em 14 dias. Eles e as roles-base sobrevivem ao teardown do EKS para a próxima sessão. Para bucket preexistente, revise a retenção separadamente. Apagar registros ou buckets não faz parte do teardown.
+Antes de rodar a versão que limpa o workspace no `down`, execute novamente
+o bootstrap em modo apply com o mesmo perfil e os mesmos parâmetros do lab.
+O bootstrap concede exclusão de versões apenas aos três bundles temporários;
+não concede exclusão de states, locks nem evidências à role do GitHub.
+
+O bucket criado pelo bootstrap expira objetos do prefixo de homologação em 14 dias e o ECR privado `iacstack-e2e` expira imagens descartáveis em 14 dias. Eles e as roles-base sobrevivem ao teardown do EKS para a próxima sessão. Para bucket preexistente, revise a retenção separadamente. Em um ECR existente validado como pertencente ao lab, o bootstrap instala a política de 14 dias se ela estiver ausente; não sobrescreve uma política já configurada. Apagar registros ou buckets não faz parte do teardown.
 
 **Referências:** [OIDC no GitHub](https://docs.github.com/pt/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-aws), [claims GitHub em trust policies IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_iam-condition-keys.html), [trust do EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html), [role dos nós gerenciados](https://docs.aws.amazon.com/eks/latest/userguide/create-node-role.html).
 

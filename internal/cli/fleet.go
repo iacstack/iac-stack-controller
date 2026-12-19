@@ -128,7 +128,7 @@ func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
 		row.Workflow = &fleetWorkflow{Namespace: x.Integration.Namespace, Name: x.Workflow}
 	}
 	if c := fleetCurrentCondition(s); c != nil {
-		row.State = fleetState(c, x.FinishedAt == "" && x.Approval.Pending && x.ApprovalState == "Pending")
+		row.State = fleetState(*c, x.FinishedAt == "" && x.Approval.Pending && x.ApprovalState == "Pending")
 		row.Condition, row.Reason = c.Type, c.Reason
 		if s.Metadata.Generation > 0 && c.ObservedGeneration > 0 {
 			current := s.Metadata.Generation == c.ObservedGeneration

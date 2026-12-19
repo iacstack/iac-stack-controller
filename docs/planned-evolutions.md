@@ -9,7 +9,7 @@
 | EVO-001 | Declarative API | Implemented | Extract and validate the published API |
 | EVO-002 | Optional Execution Contract CLI | Implemented and used by the reference runner | Publish versioned artifacts and demonstrate independent adoption |
 
-| EVO-003 | API-first operational inventory and actions | Planned | Start with on-demand reconciliation of an existing stack |
+| EVO-003 | API-first operational inventory and actions | Planned | Add on-demand and calendar-based reconciliation of existing stacks |
 | EVO-004 | Ansible reference workflow | Planned | Validate day 1, daily drift, and on-demand reconciliation |
 
 ## Evolution 001 — Standalone declarative API refinement
@@ -135,6 +135,15 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 - [ ] Document API schema, selectors, security, compatibility and operational examples.
 
 **Non-goals:** No portal, Backstage/Headlamp plugin or operator-facing CLI implementation in this evolution. The optional Execution Contract CLI in EVO-002 remains a separate workflow integration concern. Exact fields, action resource names, indexing strategy and delivery milestone remain design decisions.
+
+### Calendar-based reconciliation
+
+Deliver calendar scheduling alongside the on-demand API request above. A stack can keep its existing `reconciliation.driftCheckInterval` or opt in to a calendar schedule, but cannot set both. Keep interval behavior and existing manifests unchanged. Use Kubernetes-style five-field cron and an explicit, separately validated IANA time zone, such as `America/Sao_Paulo`. For example, `0 8,18 * * 1-5` requests reconciliation at 08:00 and 18:00 on weekdays in that zone. Field names and schema details remain design decisions.
+
+The IaC Stack Controller owns scheduling and submits through the same reconciliation path as interval and on-demand checks. Argo executes the registered workflow; it does not own a separate schedule. Honor suspension, dependencies, one active execution per stack, and the existing workflow authorization and approval rules. Do not replay stale schedule occurrences after downtime. An on-demand request is independent of the chosen schedule.
+
+- [ ] Validate expressions, time zones, and interval/cron exclusivity; preserve legacy interval behavior.
+- [ ] Verify weekday schedules with multiple hours, suspension and resumption, restart without duplicate execution or missed-run backfill, and an occurrence while execution is already active.
 
 ## Evolution 004 — Ansible reference workflow validation
 

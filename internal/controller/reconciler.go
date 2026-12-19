@@ -216,12 +216,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		o.SetFinalizers(append(o.GetFinalizers(), finalizer))
 		return again(r.Update(ctx, o))
 	}
-	// Leitura direta das dependências antes de autorizar; watches continuam event-driven.
-	all := stackList()
-	if e := r.Reader.List(ctx, all, client.InNamespace(r.StackNamespace)); e != nil {
-		return done(e)
+	operation := str(d["operation"])
+	dependency := ""
+	// Retain does not consult the dependency graph. Other operations still
+	// need a fresh namespace snapshot before making execution decisions.
+	if operation != string(execengine.Retain) {
+		all := stackList()
+		if e := r.Reader.List(ctx, all, client.InNamespace(r.StackNamespace)); e != nil {
+			return done(e)
+		}
+		dependency = dependencyReason(all.Items, o, s, operation)
 	}
-	dependency := dependencyReason(all.Items, o, s, str(d["operation"]))
 	eligible := dependency == ""
 	logger.V(1).Info("dependencies evaluated", "event", "dependency.evaluated", "eligible", eligible, "reason", dependency)
 	changed := !equal(d, run["intent"]) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))

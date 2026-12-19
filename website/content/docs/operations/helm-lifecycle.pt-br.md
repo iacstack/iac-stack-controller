@@ -6,7 +6,7 @@ weight: 17
 
 Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) para instalar o controller. Versione os valores da release. O chart gera um ConfigMap imutável a partir desses valores e recria os Pods do controller quando a configuração muda.
 
-## Atualize o controller e o CRD
+## Atualize o controller e os CRDs
 
 Para atualizar da alpha.2 para a v0.1.0, siga a [migração específica das CRDs em Troubleshooting]({{< relref "/docs/operations/troubleshooting#upgrade-alpha2-alpha3" >}}).
 
@@ -16,18 +16,23 @@ Na atualização da v0.1.0 para a v0.1.1, as CRDs do chart não mudaram. Pule a 
 2. Leia as notas da release de destino e guarde as definições das stacks e o state existente. Se o schema do CRD mudar, revise a compatibilidade e aplique o manifesto da versão de destino explicitamente. Em GitOps, deixe a aplicação responsável pelo CRD sincronizá-lo primeiro.
 3. Atualize o chart com a versão escolhida e seus valores. Confira o rollout e as condições de uma stack existente.
 
-Depois de escolher a versão e preparar seu `values.yaml`, faça a atualização manual em `platform-system` assim:
+Na v0.2.0, instale ou atualize os três CRDs (`IaCStack`, `IaCStackApproval` e `IaCStackReconcileRequest`) do chart selecionado antes de atualizar o controller. Atualize os CRDs existentes no lugar; não apague nem recrie nenhum. Preserve o namespace das stacks e o state do backend. Se o GitOps já gerencia os CRDs, atualize por ele e espere que sejam estabelecidos, sem aplicar com outro gerenciador.
+
+Quando a v0.2.0 estiver disponível, use o `values.yaml` salvo para atualizar manualmente em `platform-system`:
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.1.1
+CHART_VERSION=0.2.0
 ```
 
-Execute o bloco abaixo apenas se a release exigir atualização das CRDs.
+Na atualização manual para a v0.2.0, execute o bloco antes de `helm upgrade`. Se já existe um gerenciador dos CRDs, aplique os mesmos manifestos por ele. Não force conflitos de propriedade.
 
 ```bash
 helm show crds "$CHART" --version "$CHART_VERSION" > iacstack-crd.yaml
 kubectl apply --server-side -f iacstack-crd.yaml
+kubectl wait --for=condition=Established --timeout=60s \
+  crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io \
+  crd/iacstackreconcilerequests.iacstack.io
 ```
 
 ```bash
@@ -36,7 +41,7 @@ helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
 kubectl -n platform-system get iacstack
 ```
 
-O Helm instala o CRD numa instalação nova e preserva um CRD já existente. Se outra aplicação gerencia o CRD, passe `--skip-crds` na instalação. [Ciclo de vida de CRDs no Helm](https://helm.sh/docs/topics/charts/#limitations-on-crds)
+Numa instalação nova, o Helm instala os CRDs incluídos no chart selecionado e mantém os CRDs que já existem. Se outra aplicação gerencia os CRDs, deixe que ela aplique primeiro todos os CRDs incluídos na versão selecionada. Depois, use `--skip-crds` na instalação com Helm. [Ciclo de vida de CRDs no Helm](https://helm.sh/docs/topics/charts/#limitations-on-crds)
 
 ## Reverta a release
 

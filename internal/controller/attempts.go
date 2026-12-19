@@ -173,6 +173,8 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	}
 	trigger := "GitOps"
 	var reconcileRequest M
+	var scheduleKind string
+	var scheduledFor time.Time
 	attempt := int64(0)
 	if !changed {
 		if deleting && run["result"] == "Destroyed" {
@@ -199,10 +201,16 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 					break
 				}
 			}
-			if due, wait := drift.driftDue(finished, r.clock()); !due {
+			now := r.clock()
+			if due, wait := drift.driftDue(finished, now); !due {
 				return ctrl.Result{RequeueAfter: wait}, nil
 			}
 			trigger = "DriftCheck"
+			if drift.calendar != nil {
+				scheduleKind, scheduledFor = "Cron", now.Truncate(minute)
+			} else {
+				scheduleKind, scheduledFor = "Interval", finished.Add(drift.interval)
+			}
 		case run["result"] == "Failed":
 			delay, err := retryDelay(retryPolicy, num(run["attempt"]))
 			if err != nil {
@@ -224,6 +232,10 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		}
 	}
 	next := execution(intent, run, trigger, attempt)
+	if !scheduledFor.IsZero() {
+		next["triggerSchedule"] = scheduleKind
+		next["scheduledFor"] = scheduledFor.UTC().Format(time.RFC3339Nano)
+	}
 	next["integration"] = desiredEngine.Snapshot()
 	if desiredName != "" {
 		next["workflowRef"] = desiredName

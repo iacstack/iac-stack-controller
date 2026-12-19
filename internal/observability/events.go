@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"fmt"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/tools/record"
@@ -20,15 +21,33 @@ func (o *Observer) Committed(ctx context.Context, stack *unstructured.Unstructur
 	condition, reason := currentCondition(next)
 	oldCondition, oldReason := currentCondition(old)
 	newRun := run["workflow"] != previous["workflow"]
-	transition := newRun || condition != oldCondition || reason != oldReason || run["phase"] != previous["phase"]
+	approval := approvalState(run)
+	transition := newRun || condition != oldCondition || reason != oldReason || run["phase"] != previous["phase"] ||
+		run["workflowUID"] != previous["workflowUID"] || approval != approvalState(previous) || run["finishedAt"] != previous["finishedAt"]
+	correlation := executionCorrelation(next)
 	if transition {
-		log.FromContext(ctx).Info("IaCStack status transition",
+		fields := []any{
 			"component", "controller", "event", "stack.status.updated",
 			"workflowRef", stringValue(run["workflowRef"]),
-			"workflow", stringValue(run["workflow"]), "intentHash", stringValue(run["intentHash"]),
+			"workflow", correlation.Workflow, "workflowNamespace", correlation.WorkflowNamespace, "workflowUID", correlation.WorkflowUID,
+			"sequence", correlation.Sequence, "intentHash", stringValue(run["intentHash"]),
 			"authorizationRequired", object(run["integration"])["authorizationRequired"] != false,
 			"phase", boundedPhase(stringValue(run["phase"])), "trigger", boundedTrigger(stringValue(run["trigger"])),
-			"attempt", integer(run["attempt"]), "condition", condition, "reason", reason)
+			"attempt", integer(run["attempt"]), "condition", condition, "reason", reason,
+		}
+		if correlation.RequestUID != "" {
+			fields = append(fields, "requestUID", correlation.RequestUID, "requestSequence", correlation.RequestSequence)
+		}
+		if correlation.TriggerSchedule != "" {
+			fields = append(fields, "triggerSchedule", correlation.TriggerSchedule, "scheduledFor", correlation.ScheduledFor)
+		}
+		if correlation.Result != "" {
+			fields = append(fields, "executionResult", correlation.Result)
+		}
+		if approval != "" {
+			fields = append(fields, "approvalState", approval)
+		}
+		log.FromContext(ctx).Info("IaCStack status transition", fields...)
 	}
 	if o == nil {
 		return
@@ -41,5 +60,12 @@ func (o *Observer) Committed(ctx context.Context, stack *unstructured.Unstructur
 	if condition == "Failed" || condition == "ReconcileBlocked" || condition == "DriftDetected" {
 		kind = "Warning"
 	}
-	o.Recorder.Eventf(stack, kind, reason, "IaCStack condition %s; execution phase %s", condition, boundedPhase(stringValue(run["phase"])))
+	message := fmt.Sprintf("IaCStack condition %s; execution phase %s", condition, boundedPhase(stringValue(run["phase"])))
+	if correlation.Workflow != "" {
+		message += fmt.Sprintf("; attempt sequence %d, workflow %s/%s", correlation.Sequence, correlation.WorkflowNamespace, correlation.Workflow)
+	}
+	if correlation.Result != "" {
+		message += fmt.Sprintf("; result %s", correlation.Result)
+	}
+	o.Recorder.Event(stack, kind, reason, message)
 }

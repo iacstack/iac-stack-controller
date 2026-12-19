@@ -2,6 +2,7 @@
 """Provisiona um Kind descartável e exercita o IaCStack de ponta a ponta."""
 import argparse
 import copy
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -1388,6 +1389,13 @@ def reconciliation_triggers(lab):
     followup = lab.terminal(name, "Ready", after=first["sequence"] + 1, reason="NoChanges")
     require(followup["trigger"] == "OnDemand" and followup["sequence"] == first["sequence"] + 2,
             "Pending request was not processed exactly once.")
+    ack = lab.stack(name)["status"]["lastReconcileRequest"]
+    slot = lab.get(STACKS, resource, name)
+    require(ack["uid"] == slot["metadata"]["uid"] and ack["sequence"] == 2 and
+            ack["workflow"] == followup["workflow"] and followup["workflowUID"],
+            "The request acknowledgement did not match its final Workflow identity.")
+    require("scheduledFor" not in followup and "triggerSchedule" not in followup,
+            "An API request must not masquerade as a periodic slot.")
     require(lab.reason(name) == "NoChanges", "No-op was not distinguishable on the stack.")
     require_cidr(lab, name, CHANGE)
     request(2)
@@ -1403,6 +1411,13 @@ def reconciliation_triggers(lab):
     require(rejected.returncode != 0, "The API accepted interval and calendar together.")
     run = lab.terminal(scheduled, "Ready", after=baseline["sequence"], reason="NoChanges")
     require(run["trigger"] == "DriftCheck", "Cron did not run the normal drift path.")
+    require(run["triggerSchedule"] == "Cron", "The CRD did not preserve the cron trigger diagnostic.")
+    require(run["scheduledFor"].endswith("Z") and run["scheduledAt"].endswith("Z"),
+            "Periodic timestamps must use UTC.")
+    due = datetime.fromisoformat(run["scheduledFor"])
+    reserved = datetime.fromisoformat(run["scheduledAt"])
+    require(due.second == 0 and due.microsecond == 0 and due <= reserved,
+            "Cron status must distinguish the exact due minute from reservation.")
 
 
 SCENARIOS = {

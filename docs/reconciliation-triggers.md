@@ -83,3 +83,27 @@ manifests. Existing stacks need no spec changes or request slots.
 
 Use the [isolated Kind suite](../tests/e2e/README.md) to qualify the controls
 with each reference engine. AWS/EKS is not required for the trigger API itself.
+
+## Correlate a request and its result
+
+Use the structured controller event `stack.status.updated` to follow a reserved
+execution. The controller logs the stack identity and execution `sequence`,
+`workflowNamespace` and `workflow` (plus `workflowUID` once observed). Match these
+fields across scheduling, waiting, and the terminal `executionResult`. Managed
+approval adds a bounded `approvalState`; a generic workflow wait does not by
+itself prove a human approval is pending.
+
+For a delegated API request, match the request object's UID and
+`spec.sequence` to `status.lastReconcileRequest.uid` and `.sequence` on the
+stack. The acknowledgement binds a request to a named Workflow, not to a
+successful outcome. If the current slot matches the target stack UID and its
+sequence is greater than the acknowledged sequence (or has no acknowledgement
+for its UID), it has not been accepted yet. Existing suspension, dependency,
+and execution conditions explain holds; no order or deadline is promised.
+
+Periodic executions additionally expose `status.execution.triggerSchedule`
+(`Cron` or `Interval`) and `status.execution.scheduledFor` (UTC due time).
+Compare the due time to `status.execution.scheduledAt` (actual reservation).
+These fields describe a reserved execution, not a missed-slot history. Older
+attempts and non-periodic triggers do not populate them. The logs and Kubernetes
+Events do not include plan payloads, state, or approval tokens.

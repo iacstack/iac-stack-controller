@@ -1,0 +1,221 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
+	"k8s.io/apimachinery/pkg/util/validation"
+)
+
+const fleetUsage = `Usage: kubectl iacstack list [-n NAMESPACE | -A] [-l SELECTOR] [--state STATE] [-o json]
+States: ready, running, waiting, approval, pending, suspended, drift, failed, blocked, destroyed, unknown.
+`
+
+type fleetOptions struct {
+	namespace, selector, state, output string
+	allNamespaces                      bool
+}
+
+func parseFleetOptions(args []string) (fleetOptions, error) {
+	var opt fleetOptions
+	f := flag.NewFlagSet("iacstack list", flag.ContinueOnError)
+	f.SetOutput(io.Discard)
+	f.StringVar(&opt.namespace, "n", "", "")
+	f.StringVar(&opt.namespace, "namespace", "", "")
+	f.BoolVar(&opt.allNamespaces, "A", false, "")
+	f.BoolVar(&opt.allNamespaces, "all-namespaces", false, "")
+	f.StringVar(&opt.selector, "l", "", "")
+	f.StringVar(&opt.selector, "selector", "", "")
+	f.StringVar(&opt.state, "state", "", "")
+	f.StringVar(&opt.output, "o", "table", "")
+	f.StringVar(&opt.output, "output", "table", "")
+	invalid := errors.New("invalid list options; see list --help")
+	if f.Parse(args) != nil || f.NArg() != 0 || (opt.allNamespaces && opt.namespace != "") ||
+		(opt.namespace != "" && len(validation.IsDNS1123Label(opt.namespace)) != 0) {
+		return opt, invalid
+	}
+	if _, err := labels.Parse(opt.selector); err != nil {
+		return opt, errors.New("invalid Kubernetes label selector")
+	}
+	if opt.output != "json" && opt.output != "table" {
+		return opt, invalid
+	}
+	switch opt.state {
+	case "", "ready", "running", "waiting", "approval", "pending", "suspended", "drift", "failed", "blocked", "destroyed", "unknown":
+		return opt, nil
+	default:
+		return opt, invalid
+	}
+}
+
+type fleetStack struct {
+	Metadata struct {
+		Name, Namespace string
+		Generation      int64
+	}
+	Status struct {
+		Conditions   []metav1.Condition
+		DriftPending *bool
+		Execution    struct {
+			Workflow, FinishedAt, ApprovalState string
+			Integration                         struct{ Namespace string }
+			Approval                            struct{ Pending bool }
+		}
+	}
+}
+
+type fleetWorkflow struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
+type fleetRow struct {
+	Namespace           string         `json:"namespace"`
+	Name                string         `json:"name"`
+	State               string         `json:"state"`
+	Condition           string         `json:"condition,omitempty"`
+	Reason              string         `json:"reason,omitempty"`
+	ConditionSince      *time.Time     `json:"conditionSince,omitempty"`
+	ConditionCurrent    *bool          `json:"conditionCurrent,omitempty"`
+	ConditionAgeSeconds *int64         `json:"conditionAgeSeconds,omitempty"`
+	DriftPending        *bool          `json:"driftPending,omitempty"`
+	Workflow            *fleetWorkflow `json:"workflow,omitempty"`
+}
+
+func fleetState(c metav1.Condition, approvalPending bool) string {
+	switch c.Type {
+	case "Ready":
+		return "ready"
+	case "Reconciling":
+		return "running"
+	case "ExecutionWaiting":
+		if approvalPending {
+			return "approval"
+		}
+		return "waiting"
+	case "ReconcilePending":
+		if c.Reason == "Suspended" {
+			return "suspended"
+		}
+		return "pending"
+	case "DriftDetected":
+		return "drift"
+	case "Failed":
+		return "failed"
+	case "ReconcileBlocked":
+		return "blocked"
+	case "Destroyed":
+		return "destroyed"
+	default:
+		return "unknown"
+	}
+}
+
+func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
+	row := fleetRow{Namespace: s.Metadata.Namespace, Name: s.Metadata.Name, State: "unknown", DriftPending: s.Status.DriftPending}
+	x := s.Status.Execution
+	if len(validation.IsDNS1123Label(x.Integration.Namespace)) == 0 && len(validation.IsDNS1123Subdomain(x.Workflow)) == 0 {
+		row.Workflow = &fleetWorkflow{Namespace: x.Integration.Namespace, Name: x.Workflow}
+	}
+	// The controller publishes the current condition first and marks other conditions False.
+	for _, c := range s.Status.Conditions {
+		if c.Status != metav1.ConditionTrue {
+			continue
+		}
+		row.State = fleetState(c, x.FinishedAt == "" && x.Approval.Pending && x.ApprovalState == "Pending")
+		row.Condition, row.Reason = c.Type, c.Reason
+		if s.Metadata.Generation > 0 && c.ObservedGeneration > 0 {
+			current := s.Metadata.Generation == c.ObservedGeneration
+			row.ConditionCurrent = &current
+		}
+		if !c.LastTransitionTime.IsZero() {
+			since := c.LastTransitionTime.UTC()
+			age := int64(max(0, now.Sub(since)/time.Second))
+			row.ConditionSince, row.ConditionAgeSeconds = &since, &age
+		}
+		break
+	}
+	return row
+}
+
+func runFleetList(ctx context.Context, opt fleetOptions, kube kubeCall, out io.Writer, now time.Time) error {
+	args := []string{"get", "iacstacks.iacstack.io", "-o", "json"}
+	switch {
+	case opt.allNamespaces:
+		args = append(args, "--all-namespaces")
+	case opt.namespace != "":
+		args = append(args, "--namespace", opt.namespace)
+	}
+	if opt.selector != "" {
+		args = append(args, "--selector", opt.selector)
+	}
+	raw, err := captureKube(ctx, kube, args...)
+	if err != nil {
+		return errors.New("could not list IaCStacks; list permission is required for the selected scope")
+	}
+	var list struct {
+		Items json.RawMessage
+	}
+	if json.Unmarshal(raw, &list) != nil || list.Items == nil {
+		return errors.New("invalid IaCStack list")
+	}
+	var stacks []fleetStack
+	if json.Unmarshal(list.Items, &stacks) != nil {
+		return errors.New("invalid IaCStack list items")
+	}
+	rows := make([]fleetRow, 0, len(stacks))
+	for _, stack := range stacks {
+		if len(validation.IsDNS1123Label(stack.Metadata.Namespace)) != 0 ||
+			len(validation.IsDNS1123Subdomain(stack.Metadata.Name)) != 0 ||
+			(opt.namespace != "" && stack.Metadata.Namespace != opt.namespace) {
+			return errors.New("unexpected IaCStack list identity")
+		}
+		row := summarizeFleetStack(stack, now)
+		if opt.state == "" || opt.state == row.State ||
+			(opt.state == "drift" && row.DriftPending != nil && *row.DriftPending) {
+			rows = append(rows, row)
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].Namespace != rows[j].Namespace {
+			return rows[i].Namespace < rows[j].Namespace
+		}
+		return rows[i].Name < rows[j].Name
+	})
+	if opt.output == "json" {
+		return json.NewEncoder(out).Encode(rows)
+	}
+	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTATE\tCONDITION\tREASON\tAGE_SECONDS\tCONDITION_CURRENT\tDRIFT_PENDING\tWORKFLOW"); err != nil {
+		return err
+	}
+	for _, row := range rows {
+		age, workflow, drift, current := "-", "-", "-", "-"
+		if row.ConditionAgeSeconds != nil {
+			age = strconv.FormatInt(*row.ConditionAgeSeconds, 10)
+		}
+		if row.Workflow != nil {
+			workflow = row.Workflow.Namespace + "/" + row.Workflow.Name
+		}
+		if row.ConditionCurrent != nil {
+			current = strconv.FormatBool(*row.ConditionCurrent)
+		}
+		if row.DriftPending != nil {
+			drift = strconv.FormatBool(*row.DriftPending)
+		}
+		if _, err := fmt.Fprintln(out, strings.Join([]string{row.Namespace, row.Name, row.State,
+			terminalCell(row.Condition), terminalCell(row.Reason), age, current, drift, workflow}, "\t")); err != nil {
+			return err
+		}
+	}
+	return nil
+}

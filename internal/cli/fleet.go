@@ -127,11 +127,7 @@ func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
 	if len(validation.IsDNS1123Label(x.Integration.Namespace)) == 0 && len(validation.IsDNS1123Subdomain(x.Workflow)) == 0 {
 		row.Workflow = &fleetWorkflow{Namespace: x.Integration.Namespace, Name: x.Workflow}
 	}
-	// The controller publishes the current condition first and marks other conditions False.
-	for _, c := range s.Status.Conditions {
-		if c.Status != metav1.ConditionTrue {
-			continue
-		}
+	if c := fleetCurrentCondition(s); c != nil {
 		row.State = fleetState(c, x.FinishedAt == "" && x.Approval.Pending && x.ApprovalState == "Pending")
 		row.Condition, row.Reason = c.Type, c.Reason
 		if s.Metadata.Generation > 0 && c.ObservedGeneration > 0 {
@@ -143,9 +139,27 @@ func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
 			age := int64(max(0, now.Sub(since)/time.Second))
 			row.ConditionSince, row.ConditionAgeSeconds = &since, &age
 		}
-		break
 	}
 	return row
+}
+
+// Prefer an observed condition for the current generation. Older objects may
+// not record a generation, so retain controller order as a deterministic fallback.
+func fleetCurrentCondition(s fleetStack) *metav1.Condition {
+	var firstTrue *metav1.Condition
+	for i := range s.Status.Conditions {
+		c := &s.Status.Conditions[i]
+		if c.Status != metav1.ConditionTrue {
+			continue
+		}
+		if s.Metadata.Generation > 0 && c.ObservedGeneration == s.Metadata.Generation {
+			return c
+		}
+		if firstTrue == nil {
+			firstTrue = c
+		}
+	}
+	return firstTrue
 }
 
 func runFleetList(ctx context.Context, opt fleetOptions, kube kubeCall, out io.Writer, now time.Time) error {

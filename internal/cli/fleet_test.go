@@ -174,3 +174,30 @@ func TestFleetListConditionAgeDoesNotBecomeReasonAge(t *testing.T) {
 		t.Fatalf("old=%+v, new=%+v", old, newer)
 	}
 }
+
+func TestFleetListPrefersConditionForCurrentGeneration(t *testing.T) {
+	var s fleetStack
+	raw := `{"metadata":{"generation":3},"status":{"conditions":[
+	 {"type":"Ready","status":"True","observedGeneration":2,"lastTransitionTime":"2026-01-02T03:01:00Z"},
+	 {"type":"ReconcilePending","status":"True","reason":"DependencyBlocked","observedGeneration":3,"lastTransitionTime":"2026-01-02T03:04:00Z"},
+	 {"type":"Failed","status":"True","observedGeneration":3,"lastTransitionTime":"2026-01-02T03:04:30Z"}]}}`
+	if err := json.Unmarshal([]byte(raw), &s); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 2, 3, 5, 0, 0, time.UTC)
+	row := summarizeFleetStack(s, now)
+	if row.State != "pending" || row.ConditionCurrent == nil || !*row.ConditionCurrent ||
+		row.ConditionAgeSeconds == nil || *row.ConditionAgeSeconds != 60 {
+		t.Fatalf("current generation condition: %+v", row)
+	}
+	s.Metadata.Generation = 4
+	row = summarizeFleetStack(s, now)
+	if row.State != "ready" || row.ConditionCurrent == nil || *row.ConditionCurrent {
+		t.Fatalf("fallback keeps controller order and marks staleness: %+v", row)
+	}
+	s.Metadata.Generation = 0
+	row = summarizeFleetStack(s, now)
+	if row.State != "ready" || row.ConditionCurrent != nil {
+		t.Fatalf("legacy fallback keeps order but does not guess freshness: %+v", row)
+	}
+}

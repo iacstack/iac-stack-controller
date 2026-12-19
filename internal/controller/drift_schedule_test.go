@@ -78,3 +78,38 @@ func TestCalendarUsesExistingDriftTransition(t *testing.T) {
 		t.Fatalf("current slot executed again: %v", run)
 	}
 }
+
+func TestCalendarDoesNotBackfillAfterRestart(t *testing.T) {
+	r, _ := fixture(t)
+	// São Paulo is three hours behind UTC on this weekday.
+	morning := time.Date(2026, 12, 18, 11, 0, 0, 0, time.UTC)
+	evening := time.Date(2026, 12, 18, 21, 0, 0, 0, time.UTC)
+	currentTime := morning.Add(-2 * time.Minute)
+	r.Now = func() time.Time { return currentTime }
+	change(t, r, "reconciliation", M{"driftCheckSchedule": M{
+		"cron": "0 8,18 * * 1-5", "timeZone": "America/Sao_Paulo",
+	}})
+	tick(t, r, 3)
+	workflowStatus(t, r, "Succeeded", "", "NoChanges", "")
+	tick(t, r, 1)
+	if got := tick(t, r, 1).RequeueAfter; got != 2*time.Minute {
+		t.Fatalf("first local-time slot was scheduled in %s", got)
+	}
+
+	// Restart after the entire scheduled minute elapsed. The new reconciler
+	// has the same persisted stack and workflow but no scheduled callback.
+	currentTime = morning.Add(time.Minute + time.Second)
+	restarted := *r
+	if got := tick(t, &restarted, 1).RequeueAfter; got != evening.Sub(currentTime) {
+		t.Fatalf("after restart requeued in %s; want next local-time slot in %s", got, evening.Sub(currentTime))
+	}
+	if run := getRun(t, &restarted); num(run["sequence"]) != 1 {
+		t.Fatalf("backfilled a missed slot: %v", run)
+	}
+
+	currentTime = evening
+	tick(t, &restarted, 1)
+	if run := getRun(t, &restarted); num(run["sequence"]) != 2 || run["trigger"] != "DriftCheck" {
+		t.Fatalf("next local-time slot did not schedule a drift check: %v", run)
+	}
+}

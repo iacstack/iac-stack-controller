@@ -1292,6 +1292,20 @@ def reconciliation_triggers(lab):
     initial_gate = lab.wait("gate inicial", lambda: lab.gate(name))
     lab.approval(initial_gate, "Approve")
     first = lab.terminal(name, "Ready", reason="Verified")
+    # Verify the permissions of the actual chart-installed controller, not
+    # only the separately managed, opt-in requester grant below.
+    deployment = lab.get(STACKS, "deployment", "iacstack-controller")
+    require(deployment["metadata"].get("annotations", {}).get("meta.helm.sh/release-name") ==
+            "iacstack-controller", "The controller was not installed by the chart.")
+    service_account = deployment["spec"]["template"]["spec"]["serviceAccountName"]
+    controller = f"--as=system:serviceaccount:{STACKS}:{service_account}"
+    for verb, resource_name, expected in (
+        ("get", resource, "yes"), ("list", resource, "yes"), ("watch", resource, "yes"),
+        ("create", resource, "no"), ("patch", resource, "no"), ("update", resource, "no"),
+        ("delete", resource, "no"), ("create", "iacstackapprovals.iacstack.io", "no"),
+    ):
+        access = lab.kubectl(controller, "-n", STACKS, "auth", "can-i", verb, resource_name, check=False)
+        require(access.stdout.strip() == expected, f"Chart RBAC for {verb} {resource_name}: {access.stdout}")
     stack_uid = lab.stack(name)["metadata"]["uid"]
     lab.new(other, suspend=True)
     other_uid = lab.wait("UID do outro IaCStack", lambda: (lab.stack(other) or {}).get("metadata", {}).get("uid"))
@@ -1329,6 +1343,29 @@ def reconciliation_triggers(lab):
                         "-p", '{"spec":{"stackUID":"another"}}', check=False).returncode != 0,
             "Actor can retarget the request.")
 
+    # These slots are seeded and triggered by the administrator. The API
+    # request stays visible in the slot without being acknowledged as a run.
+    blocked = "dependency-blocked-check"
+    lab.new(blocked, dependsOn=[{"name": other}])
+    lab.wait("dependência não pronta", lambda: lab.reason(blocked) == "DependencyBlocked")
+    lab.apply({
+        "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackReconcileRequest",
+        "metadata": {"name": blocked, "namespace": STACKS},
+        "spec": {"stackUID": lab.stack(blocked)["metadata"]["uid"], "sequence": 0},
+    })
+    for deferred, reason in ((other, "Suspended"), (blocked, "DependencyBlocked")):
+        stack = lab.stack(deferred)
+        result = lab.kubectl("-n", STACKS, "patch", resource, deferred, "--type=merge",
+                             "-p", '{"spec":{"sequence":1}}')
+        require(result.returncode == 0, f"Admin could not request {deferred}.")
+        lab.wait(f"motivo público {reason}", lambda: lab.reason(deferred) == reason)
+        slot = lab.get(STACKS, resource, deferred)
+        current = lab.stack(deferred)
+        require(slot["spec"]["sequence"] == 1 and
+                current["metadata"]["generation"] == stack["metadata"]["generation"] and
+                not current.get("status", {}).get("lastReconcileRequest") and not lab.workflows(deferred),
+                f"Deferred request was launched or acknowledged: {deferred}.")
+
     lab.external_change(name)
     request(1)
     gate = lab.wait("gate após pedido sob demanda", lambda: lab.gate(name))
@@ -1340,11 +1377,16 @@ def reconciliation_triggers(lab):
     lab.rollout_controller()
     lab.wait("mesma aprovação após reinício", lambda: lab.gate(name) == gate)
     require(len(lab.workflows(name)) == 2, "Another execution overlapped a pending approval.")
+    lab.wait("estado de espera visível no IaCStack", lambda: lab.reason(name) == "Waiting")
+    require(lab.get(STACKS, resource, name)["spec"]["sequence"] == 2 and
+            lab.stack(name)["status"]["lastReconcileRequest"]["sequence"] == 1,
+            "The operator cannot distinguish newer input from the in-flight acknowledgement.")
     require_cidr(lab, name, EXTERNAL)
     lab.approval(gate, "Approve")
     followup = lab.terminal(name, "Ready", after=first["sequence"] + 1, reason="NoChanges")
     require(followup["trigger"] == "OnDemand" and followup["sequence"] == first["sequence"] + 2,
             "Pending request was not processed exactly once.")
+    require(lab.reason(name) == "NoChanges", "No-op was not distinguishable on the stack.")
     require_cidr(lab, name, CHANGE)
     request(2)
     require(request(1, check=False).returncode != 0, "A previous request sequence was accepted.")

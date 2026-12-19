@@ -10,6 +10,11 @@ The standalone project originates in a Platform Engineering proof of concept. Du
 
 Additional IaC tools require compatible workflows and separate validation.
 
+## Planned: on-demand reconciliation and Ansible
+
+- [On-demand reconciliation](planned-evolutions.md#first-increment-request-reconciliation-of-an-existing-stack): request a check of an existing stack through the Kubernetes API, without changing its desired state or bypassing workflow approval.
+- [Ansible reference workflow](planned-evolutions.md#evolution-004--ansible-reference-workflow-validation): provision a VM and verify Nginx on day 1, then maintain a small configuration baseline on day 2 with daily drift checks and an on-demand check. The controller remains independent of cloud, inventory and connection method.
+
 The implemented Kubernetes resource kind is `IaCStack`, with an initial `v1alpha1` API. The current API group is `iacstack.io`. Installation uses the versioned OCI Helm chart and GHCR images. The alpha API does not imply a stable compatibility guarantee.
 
 ## Release versioning

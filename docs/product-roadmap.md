@@ -50,6 +50,15 @@ Present the existing behavior in five short walkthroughs, using the [README hand
 
 - **Scheduled VM power state:** register a Shell workflow that uses the AWS CLI to inspect and start or stop a scoped group of lab EC2 instances. Configure weekday checks at 08:00 and 18:00 with a separate time zone on the `IaCStack`. The controller owns the schedule; the workflow evaluates the current window and the actual power state before acting. Verify both transitions, a no-op when already converged, and suspension of scheduled checks through the stack. Use scoped credentials and guard against changing instances outside the lab group. AWS CLI is one reference executor, not a controller dependency. This example is planned after release and is not a release gate.
 
+## Reusable workflow templates
+
+Adoption should not require writing an Argo Workflow from scratch. Ship runnable reference templates alongside the hands-on guides, with one documented extension path for teams bringing their own workflow.
+
+- **Terraform and OpenTofu:** build on the existing examples. Reuse the same execution-contract and reporting steps where practical, while preserving tool-specific runner, plan, apply, state and artifact handling. Keep direct, manual-approval and policy-governed paths easy to find and run.
+- **Ansible:** provide a minimal reference template and an OPA-governed example after the controller release. Resolve and validate targets, inspect without writing, then execute and verify only when needed. The governed template sends OPA a structured summary of targets, environment, observed deviation and proposed correction. Demonstrate automatic remediation, a manual approval gate and policy denial. OPA evaluates the policy; the workflow enforces it. Do not pass Ansible output off as a Terraform plan or assume the existing IaC Policy Gate CLI accepts it.
+- **Bring your own steps:** document the replaceable inventory, checks, policies and execution steps; keep execution identity, authorization (when enabled) and terminal status reporting intact. Show how to register an alias, run the example unchanged, and replace one step using the documented contract. Keep the references readable and avoid a single template with tool-specific branches for every engine.
+- **Acceptance:** someone new can run a starter template, identify where the approval and result are reported, and adapt one of their own steps without controller code changes. For Ansible with OPA, verify denied and pending-approval runs do not write, and verify an approved run acts only on the reviewed target and change.
+
 ## Release versioning
 
 The project is pre-1.0. [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0) was the first official release after the alpha candidates. See [v0.1.1](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.1) for the current release. Future previews use an explicit `alpha.N`, `beta.N` or `rc.N` suffix.

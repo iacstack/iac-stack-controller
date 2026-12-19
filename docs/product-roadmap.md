@@ -10,11 +10,12 @@ The standalone project originates in a Platform Engineering proof of concept. Du
 
 Additional IaC tools require compatible workflows and separate validation.
 
-## Planned: on-demand reconciliation and Ansible
+## Planned: on-demand and scheduled reconciliation, and Ansible
 
 **Release target:** after the next controller release; no version number is assigned yet.
 
 - [On-demand reconciliation](planned-evolutions.md#first-increment-request-reconciliation-of-an-existing-stack): request a check of an existing stack through the Kubernetes API, without changing its desired state or bypassing workflow approval.
+- [Calendar-based reconciliation](planned-evolutions.md#calendar-based-reconciliation): use Kubernetes-style cron and a separate IANA time zone as an alternative to the existing drift interval. The controller owns both schedules and on-demand requests; Argo only executes the workflow.
 - [Ansible reference workflow](planned-evolutions.md#evolution-004--ansible-reference-workflow-validation): provision a VM and verify Nginx on day 1, then maintain a small configuration baseline on day 2 with daily drift checks and an on-demand check. The controller remains independent of cloud, inventory and connection method.
 
 The implemented Kubernetes resource kind is `IaCStack`, with an initial `v1alpha1` API. The current API group is `iacstack.io`. Installation uses the versioned OCI Helm chart and GHCR images. The alpha API does not imply a stable compatibility guarantee.

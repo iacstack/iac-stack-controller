@@ -23,3 +23,31 @@ These new series do not label stacks, Workflows, namespaces, or request IDs.
 Existing per-stack metrics are unchanged; use them only where that cardinality
 fits your monitoring budget. Scrape one elected controller for fleet counts
 or deduplicate replica series at query time.
+
+## Optional OpenTelemetry
+
+Tracing is off by default. The controller does not open a listener, contact a
+collector, or read standard OTel endpoint variables to activate tracing. Opt in
+by adding the following environment variable to the controller Deployment
+through your GitOps overlay or Helm post-renderer:
+
+```yaml
+env:
+  - name: IACSTACK_OTLP_TRACES_ENDPOINT
+    value: https://otel-collector.example:4318/v1/traces
+```
+
+Use a trusted collector and a network policy appropriate for your environment.
+Plain HTTP is accepted only for a literal loopback IP, such as a co-located
+collector sidecar. The URL must not include credentials or query parameters.
+The exporter does not follow redirects or use the ambient HTTP proxy. It does
+not forward ambient OTLP headers or OpenTelemetry resource attributes.
+
+The controller samples roughly 10% of root reconciliation invocations and
+exports them in a bounded background queue. The span has a bounded outcome;
+the sampled trace ID is included in existing controller logs, which separately
+provide the applicable Workflow reference. Spans contain no object names,
+authorization material, error bodies, Terraform state, plan, or script output.
+Collector failures do not gate reconciliation. These traces cover the
+controller's decision only; there is no distributed trace propagation into
+Argo Workflows or the workload.

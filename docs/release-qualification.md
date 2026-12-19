@@ -55,6 +55,20 @@ The default-branch registration stub has no AWS permissions. Run the implementat
 
 Run teardown even if tests fail or are canceled; if a canceled job cannot clean up, use a separate approved `down` operation and confirm deletion. Preserve shared/manual resources and private evidence. A test table that passed with a canceled cleanup is not proof of a completed run. If browser acceptance needs that same AWS lab, keep it only for that session and tear it down immediately after.
 
+### Future EKS cases: reconciliation triggers
+
+**Planned only.** These cases extend a future approved EKS qualification. Do not run an EKS session for Kind-only candidate qualification. Record EKS as not run, not passed. Do not substitute this checklist for the Kind regression or the supported-version upgrade check.
+
+Use the protected disposable lab and the exact candidate revision. Run Terraform and OpenTofu separately after confirming each previous run has cleaned up. Use synthetic drift on disposable resources, existing scoped AWS identities, and a delegated Kubernetes identity with no direct AWS mutation or approval privileges.
+
+| Case | Procedure | Required evidence |
+| --- | --- | --- |
+| Named on-demand request | Seed two request slots and scope a real authenticated caller to one slot. Attempt the permitted request; deny writes to the second slot, another namespace/target, the stack spec and approvals. | Allowed request reaches only the intended stack. Rejected requests create no workflow and do not alter cloud resources. |
+| Duplicate request and approval | Introduce a controlled change on the disposable AWS target. Trigger an on-demand run, wait for human approval, repeat the sequence while the run is active, and restart the controller. Verify no apply before approval. After a valid approval, verify external state and send a no-change request. | One attempt for the original request, recovery without replay or an approval bypass, one corrective apply, and a verified no-op afterward. |
+| Calendar and non-UTC zone | Set calendar checks in `America/Sao_Paulo`, record the expected UTC equivalents of the selected slots, and verify the actual attempt. Hold one run pending approval through another slot. Separately suspend the stack, block a dependency, and take the controller offline across a full slot, then resume. | No overlapping attempt, no replay of a missed slot, no cloud mutation while suspended or blocked, and one new attempt at the next eligible slot. Existing interval stacks continue without help. |
+
+Link the run, candidate SHA, per-engine timestamps, workflow and approval identifiers, sanitized cloud evidence, and final teardown verification. If a test fails, record the first failure and verify cleanup; do not automatically rerun an AWS apply or widen IAM.
+
 ## 4. Perform manual browser acceptance when applicable
 
 Required when workflow graph, logs, HTML/JSON artifacts, review/approval, UI auth/RBAC, templates shown to the operator, or documented screen flows change. A maintainer may also require it for any high-risk release. Otherwise record **Not applicable** with a reason. Prefer Kind when the user journey is identical; use EKS for an AWS-specific access or artifact path. Test the actual candidate, not an older image installed by a POC.

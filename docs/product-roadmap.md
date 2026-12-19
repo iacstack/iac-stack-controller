@@ -44,7 +44,11 @@ Present the existing behavior in five short walkthroughs, using the [README hand
 - **Day 1:** Terraform provisions a disposable VM; a separate Ansible stack installs Nginx, waits for reachability and verifies an HTTP response. Repeat and verify no change.
 - **Day 2, via cron:** the Ansible stack checks a small, reversible hardening setting daily. Induce a deviation and show detection, approval or automatic correction according to policy, and verification.
 - **Day 2, on demand:** change that setting, or use the health of a lab agent as a follow-up. Send a signal through an external adapter to the reconciliation API. Verify that only the existing Ansible stack runs, no Terraform apply is needed and approval rules still apply. An unreachable host is a check failure, not evidence of drift.
-- **Optional follow-up:** use a managed proxy setting as another configuration example, or use two weekday calendar times to reconcile VM power state within an operating window. These are not release acceptance gates. Keep cloud-specific inventory, transport and credentials out of the controller.
+- **Follow-up configuration example:** maintain a managed proxy setting on the lab VM, using the same Ansible workflow contract. Keep cloud-specific inventory, transport and credentials out of the controller.
+
+### After release: a workflow without Ansible
+
+- **Scheduled VM power state:** register a Shell workflow that uses the AWS CLI to inspect and start or stop a scoped group of lab EC2 instances. Configure weekday checks at 08:00 and 18:00 with a separate time zone on the `IaCStack`. The controller owns the schedule; the workflow evaluates the current window and the actual power state before acting. Verify both transitions, a no-op when already converged, and suspension of scheduled checks through the stack. Use scoped credentials and guard against changing instances outside the lab group. AWS CLI is one reference executor, not a controller dependency. This example is planned after release and is not a release gate.
 
 ## Release versioning
 

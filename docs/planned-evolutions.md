@@ -9,7 +9,8 @@
 | EVO-001 | Declarative API | Implemented | Extract and validate the published API |
 | EVO-002 | Optional Execution Contract CLI | Implemented and used by the reference runner | Publish versioned artifacts and demonstrate independent adoption |
 
-| EVO-003 | API-first operational inventory and actions | Planned | Design and validate executor-independent operations |
+| EVO-003 | API-first operational inventory and actions | Planned | Add on-demand and calendar-based reconciliation of existing stacks |
+| EVO-004 | Ansible reference workflow | Planned | Validate day 1, daily drift, and on-demand reconciliation |
 
 ## Evolution 001 — Standalone declarative API refinement
 
@@ -117,6 +118,13 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 - Enforce RBAC, separation of duties, auditability, expiration and idempotency. Human approval remains distinct from controller authorization; neither bypasses workflow governance.
 - Keep the controller tool-agnostic and translate executor-specific operations through adapters. Preserve one active execution per stack and workflow freedom.
 
+### First increment: request reconciliation of an existing stack
+
+- Accept a Kubernetes API request to reconcile a named, existing `IaCStack` now. The request is a signal, not a new desired state or a new execution mode. External automation maps its event to the target stack; the controller does not consume cloud-specific events or raw alarm payloads.
+- Reuse the stack's registered workflow, scheduling and authorization contract. Honor suspension and dependencies, keep one active execution per stack, and do not bypass workflow policy or human approval. Preserve the periodic drift check for cases that produce no event.
+- Design the API and RBAC so a caller can request reconciliation on an authorized stack without editing its spec or gaining approval rights. Record the request identity and its outcome. Decide the Kubernetes API shape separately.
+- [ ] Test a manual request and an automation request, including duplicate delivery, an already-active execution, controller restart, and unauthorized targets. Verify no change when converged, approval when configured, and automatic correction only when workflow policy allows it.
+
 ### Acceptance checklist
 
 - [ ] Simulate 100 stacks with mixed states, including 50 drifted, pending approvals, failures and stalled executions; verify individual and combined label/state filters.
@@ -127,6 +135,23 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 - [ ] Document API schema, selectors, security, compatibility and operational examples.
 
 **Non-goals:** No portal, Backstage/Headlamp plugin or operator-facing CLI implementation in this evolution. The optional Execution Contract CLI in EVO-002 remains a separate workflow integration concern. Exact fields, action resource names, indexing strategy and delivery milestone remain design decisions.
+
+### Calendar-based reconciliation
+
+Deliver calendar scheduling alongside the on-demand API request above. A stack can keep its existing `reconciliation.driftCheckInterval` or opt in to a calendar schedule, but cannot set both. Keep interval behavior and existing manifests unchanged. Use Kubernetes-style five-field cron and an explicit, separately validated IANA time zone, such as `America/Sao_Paulo`. For example, `0 8,18 * * 1-5` requests reconciliation at 08:00 and 18:00 on weekdays in that zone. Field names and schema details remain design decisions.
+
+The IaC Stack Controller owns scheduling and submits through the same reconciliation path as interval and on-demand checks. Argo executes the registered workflow; it does not own a separate schedule. Honor suspension, dependencies, one active execution per stack, and the existing workflow authorization and approval rules. Do not replay stale schedule occurrences after downtime. An on-demand request is independent of the chosen schedule.
+
+- [ ] Validate expressions, time zones, and interval/cron exclusivity; preserve legacy interval behavior.
+- [ ] Verify weekday schedules with multiple hours, suspension and resumption, restart without duplicate execution or missed-run backfill, and an occurrence while execution is already active.
+
+## Evolution 004 — Ansible reference workflow validation
+
+**Status:** Planned. The goal is to validate Ansible through an Argo Workflows template registered by alias, alongside the existing Terraform and OpenTofu workflows. The controller remains cloud- and tool-agnostic. Ansible-specific inventory, access, credentials, checks, and remediation belong in the workflow. The planned pilot verifies daily cron and on-demand reconciliation after EVO-003 ships. The existing drift interval remains an alternative for the configuration workflow. See the [hands-on and acceptance roadmap](product-roadmap.md#hands-on-and-acceptance-roadmap) for evidence and release boundaries. No new one-shot execution mode or `OperationRun` resource is in scope.
+
+1. **Day 1: provision and configure.** Use a Terraform or OpenTofu stack to provision a disposable VM. Link a separate Ansible stack with `dependsOn`. The workflow resolves and validates the target, waits for it to be reachable, configures Nginx, and verifies that the HTTP endpoint responds. Run again and verify no change. Use one lab environment as initial evidence; document inventory and transport as replaceable, not AWS-specific controller behavior.
+2. **Day 2: maintain machine configuration.** Use a daily cron-triggered drift check and a small, reversible hardening setting on the lab VM. Introduce a controlled deviation and verify that Ansible detects it, follows the configured approval or automatic-remediation policy, then verifies the final state. Also verify a compliant run makes no changes and an unreachable machine is reported as a failed check rather than drift. An accelerated schedule may be used in the lab; the reference cadence is once daily.
+3. **On-demand check.** Request reconciliation of the existing Ansible stack before the next scheduled check, without editing its spec. Demonstrate that the same workflow and approval rules apply and that the Terraform stack does not run again. An agent health check or managed proxy setting can be a follow-up example using the same contract.
 
 ## Lifecycle behavior to preserve during extraction
 

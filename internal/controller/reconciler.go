@@ -121,9 +121,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if e == nil {
 		e = se
 	}
-	var interval time.Duration
-	if e == nil && d["operation"] != "retain" && s.Reconciliation.DriftCheckInterval != "" {
-		interval, e = duration(s.Reconciliation.DriftCheckInterval)
+	var drift driftSchedule
+	if e == nil && d["operation"] != "retain" {
+		drift, e = newDriftSchedule(s.Reconciliation.DriftCheckInterval, s.Reconciliation.DriftCheckSchedule)
 	}
 	if e == nil && deleting && status["deletionIntent"] != nil {
 		// A geração acompanha os controles operacionais, como suspend.
@@ -352,6 +352,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return done(r.report(ctx, o, "ReconcilePending", dependency, "Verifique o grafo e o estado das stacks do namespace.", M{}))
 	}
 	trigger := "GitOps"
+	var reconcileRequest M
 	attempt := int64(0)
 	if !changed {
 		if deleting && run["result"] == "Destroyed" {
@@ -368,11 +369,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		case run["reason"] == "Cancelled" && yes(run["dependencyInterrupted"]):
 			trigger, attempt = "DependencyReady", num(run["attempt"])
 		case run["result"] == "Ready":
-			if interval == 0 {
-				return done(nil)
+			if !deleting && d["operation"] == string(execengine.Apply) {
+				reconcileRequest, err = r.pendingReconcileRequest(ctx, o, status)
+				if err != nil {
+					return done(err)
+				}
+				if reconcileRequest != nil {
+					trigger = "OnDemand"
+					break
+				}
 			}
-			if remaining := finished.Add(interval).Sub(r.clock()); remaining > 0 {
-				return ctrl.Result{RequeueAfter: remaining}, nil
+			if due, wait := drift.driftDue(finished, r.clock()); !due {
+				return ctrl.Result{RequeueAfter: wait}, nil
 			}
 			trigger = "DriftCheck"
 		case run["result"] == "Failed":
@@ -417,7 +425,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			next["pinnedReference"] = ref
 		}
 	}
-	return again(r.report(ctx, o, "Reconciling", "Scheduling", str(next["workflow"]), M{"execution": next, "claim": nil, "result": M{}}))
+	values := M{"execution": next, "claim": nil, "result": M{}}
+	if reconcileRequest != nil {
+		// Acknowledge the request in the same CAS as the next attempt.
+		// Losing this write cannot lose the request; restarting after it
+		// keeps the attempt and never consumes that sequence twice.
+		reconcileRequest["workflow"] = next["workflow"]
+		reconcileRequest["acceptedAt"] = r.stamp()
+		values["lastReconcileRequest"] = reconcileRequest
+	}
+	return again(r.report(ctx, o, "Reconciling", "Scheduling", str(next["workflow"]), values))
 }
 
 func resolutionCurrent(run M, w *execengine.Run) bool {

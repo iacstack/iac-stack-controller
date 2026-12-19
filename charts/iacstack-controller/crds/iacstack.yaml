@@ -116,11 +116,27 @@ spec:
                   description: Interrompe novas reconciliações e checagens; preserva apply em andamento e Workflows ativos sem handshake de autorização.
                 reconciliation:
                   type: object
+                  x-kubernetes-validations:
+                    - rule: "!(has(self.driftCheckInterval) && has(self.driftCheckSchedule))"
+                      message: Configure either driftCheckInterval or driftCheckSchedule, not both.
                   properties:
                     driftCheckInterval:
                       type: string
                       pattern: '^([0-9]+(s|m|h))+$'
                       description: Intervalo de verificação de drift, não de apply automático.
+                    driftCheckSchedule:
+                      type: object
+                      required: [cron, timeZone]
+                      description: Kubernetes-style cron for drift checks. Mutually exclusive with driftCheckInterval.
+                      properties:
+                        cron:
+                          type: string
+                          minLength: 9
+                          maxLength: 128
+                        timeZone:
+                          type: string
+                          minLength: 1
+                          maxLength: 128
                     retryPolicy:
                       type: object
                       properties:
@@ -244,6 +260,22 @@ spec:
                 lastDriftTime:
                   type: string
                   format: date-time
+                lastReconcileRequest:
+                  type: object
+                  description: Most recent on-demand request accepted together with the corresponding attempt.
+                  required: [uid, sequence, workflow, acceptedAt]
+                  properties:
+                    uid:
+                      type: string
+                    sequence:
+                      type: integer
+                      format: int64
+                      minimum: 1
+                    workflow:
+                      type: string
+                    acceptedAt:
+                      type: string
+                      format: date-time
                 lastCheckTime:
                   type: string
                   format: date-time

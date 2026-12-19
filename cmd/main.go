@@ -48,7 +48,11 @@ func main() {
 	renew := 10 * time.Second
 	retry := 2 * time.Second
 	manager, e := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-		Cache:          cache.Options{ByObject: map[client.Object]cache.ByObject{controller.StackObject(): {Namespaces: map[string]cache.Config{stackNS: {}}}, argo.WorkflowObject(): {Namespaces: workflowNamespaces}}},
+		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
+			controller.StackObject():            {Namespaces: map[string]cache.Config{stackNS: {}}},
+			controller.ReconcileRequestObject(): {Namespaces: map[string]cache.Config{stackNS: {}}},
+			argo.WorkflowObject():               {Namespaces: workflowNamespaces},
+		}},
 		LeaderElection: leader, LeaderElectionID: "iacstack-controller.iacstack.io", LeaderElectionNamespace: stackNS, LeaseDuration: &lease, RenewDeadline: &renew, RetryPeriod: &retry,
 		Metrics: metricsserver.Options{BindAddress: ":8080"}, HealthProbeBindAddress: ":8081",
 	})

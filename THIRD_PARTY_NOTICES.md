@@ -7,6 +7,7 @@ The Apache-2.0 license applies to IaC Stack Controller's own contributions, incl
 | Terraform runner | Terraform CLI 1.17.2 | [BUSL-1.1 license for this version](LICENSES/terraform-1.17.2.txt); [corresponding upstream source](https://github.com/hashicorp/terraform/tree/v1.17.2) |
 | OpenTofu runner | OpenTofu CLI 1.13.11 | [MPL-2.0 license for this version](LICENSES/opentofu-1.13.11.txt); [corresponding upstream source](https://github.com/opentofu/opentofu/tree/v1.13.11) |
 | Controller and runners | Go dependencies | See go.mod, go.sum, upstream licenses and image SBOM |
+| Controller | robfig/cron v3.0.1 | [MIT license](LICENSES/robfig-cron-v3.0.1.txt); [upstream source](https://github.com/robfig/cron/tree/v3.0.1) |
 | Controller | Distroless base | [Upstream project and notices](https://github.com/GoogleContainerTools/distroless) |
 | Runners | Debian base and installed packages | Package-specific licenses, retained in the image where supplied |
 

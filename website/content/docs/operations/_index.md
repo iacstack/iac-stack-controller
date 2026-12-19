@@ -12,7 +12,7 @@ Use this section to inspect an execution, diagnose a failure, or connect the con
 - [Release security]({{< relref "/docs/operations/release-security" >}}) explains the image scans, release gates and upstream exceptions.
 - [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}) provides a disposable environment with example workflows.
 
-- [Managed approval from the terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) explains the opt-in v0.1.0 workflow mode, artifacts, and permissions.
+- [Managed approval from the terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) explains the opt-in v0.1.1 workflow mode, artifacts, and permissions.
 
 {{< alpha-guide "operations/terminal-approval" >}}
 

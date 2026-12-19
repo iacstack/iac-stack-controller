@@ -59,6 +59,16 @@ Adoption should not require writing an Argo Workflow from scratch. Ship runnable
 - **Bring your own steps:** document the replaceable inventory, checks, policies and execution steps; keep execution identity, authorization (when enabled) and terminal status reporting intact. Show how to register an alias, run the example unchanged, and replace one step using the documented contract. Keep the references readable and avoid a single template with tool-specific branches for every engine.
 - **Acceptance:** someone new can run a starter template, identify where the approval and result are reported, and adapt one of their own steps without controller code changes. For Ansible with OPA, verify denied and pending-approval runs do not write, and verify an approved run acts only on the reviewed target and change.
 
+## Advanced scenarios: after the current validation roadmap
+
+These demos follow validation of the existing roadmap. They are not release gates or claims of shipped support. Capture what an operator starts with, the decision they can see, and the evidence that the workflow stayed within scope.
+
+1. **Adopt an existing Terraform stack without recreating resources.** Bring a versioned module, an existing state backend and a compatible workflow. Verify state identity and exclusive ownership, stop the previous executor before handing over control, and require a first plan with no infrastructure changes. Then demonstrate one small, reviewed change through the IaC Stack. The demo answers: can a team adopt it without rewriting everything?
+2. **Handle an emergency change without immediately undoing it.** Make a controlled manual change to a disposable resource. Demonstrate an approved observe-only policy during the incident, with other writers accounted for. Afterward, either incorporate the change into Git or approve a fresh plan to revert it. Change the target or intent while a plan is waiting and verify that the stale approval cannot authorize a write. The demo answers: can emergency access coexist with auditable reconciliation?
+3. **Roll out a fleet change in small batches.** Use a workflow to update a small first batch, check health and only then release the next batch. Inject a failure in the first batch and verify that the remaining machines were not touched; report results per target. The workflow owns batch sizing, health checks and the stop rule. The IaC Stack governs and tracks the execution. The demo answers: can operators make progress without risking the whole fleet?
+
+After recording the evidence, consolidate these with the earlier walkthroughs into a short adoption story. Prefer demos that show a concrete operator problem and a verified outcome over a list of integrations.
+
 ## Release versioning
 
 The project is pre-1.0. [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0) was the first official release after the alpha candidates. See [v0.1.1](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.1) for the current release. Future previews use an explicit `alpha.N`, `beta.N` or `rc.N` suffix.

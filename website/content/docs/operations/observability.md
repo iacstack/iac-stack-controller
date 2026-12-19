@@ -67,4 +67,54 @@ To alert on long-running attempts, compute age from the scheduling timestamp onl
 
 Collect logs from controller and runner Pods in your cluster log backend and preserve namespace and Pod name at ingestion. The controller defaults to the `info` level. To investigate a contract or reconciliation issue, temporarily set `--zap-log-level=debug` in the Deployment through the mechanism that manages your installation, then restore `info`.
 
+## Show drift in Argo CD (optional)
+
+Argo **CD** can display the health of an `IaCStack` it manages directly as part of an Application. Argo **Workflows** still runs the pipeline. Reading the existing status requires no changes to the controller, CRD, or workflow contract.
+
+Add this key under `configs.cm` in the official Argo CD chart values. If you manage the ConfigMap directly, put the same key and script under `data` in `argocd-cm`, in the Argo CD namespace. Merge it into your existing configuration: this check applies to all IaCStacks tracked by that Argo CD instance.
+
+```yaml
+configs:
+  cm:
+    resource.customizations.health.iacstack.io_IaCStack: |
+      local status = obj.status or {}
+      local spec = obj.spec or {}
+      local meta = obj.metadata or {}
+      if status.driftPending == true then
+        return {status = "Degraded", message = "IaCStack drift detected; reconciliation pending"}
+      end
+      if spec.suspend == true then
+        return {status = "Suspended", message = "IaCStack reconciliation is suspended"}
+      end
+      if meta.generation ~= nil and status.observedGeneration ~= meta.generation then
+        return {status = "Progressing", message = "Waiting for IaCStack reconciliation"}
+      end
+      local conditions = status.conditions or {}
+      for i = 1, #conditions do
+        local condition = conditions[i]
+        if condition.status == "True" then
+          if condition.type == "Ready" then
+            return {status = "Healthy", message = "IaCStack is ready"}
+          elseif condition.type == "Failed" or condition.type == "ReconcileBlocked" then
+            return {status = "Degraded", message = "IaCStack reconciliation failed or was blocked; inspect stack status"}
+          elseif condition.type == "Destroyed" then
+            return {status = "Healthy", message = "IaCStack teardown is complete"}
+          end
+        end
+      end
+      return {status = "Progressing", message = "Waiting for IaCStack reconciliation"}
+```
+
+`status.driftPending: true` means the workflow reported unresolved drift. `status.execution.trigger: DriftCheck` identifies what started a run, not what it found. An absent flag does not prove there is no drift. The example also marks failures and blocks as `Degraded`, with a different message.
+
+To verify, wait for a `Healthy` stack and change only its managed resource in a disposable lab. Use a workflow that reports drift and leaves the correction pending so there is time to observe it. Compare the resource message in the UI with:
+
+```bash
+kubectl -n NAMESPACE get iacstack NAME -o jsonpath='{.status.driftPending}{"\n"}'
+```
+
+With the manifest unchanged, expect **Synced + Degraded**. After remediation and a `Ready` result, health returns to `Healthy`. The check does not run apply or trigger sync on its own. Health can affect sync waves, so test it in an isolated Application first. Immediately corrected drift might not be visible in the UI.
+
+[Argo CD custom health checks](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/#custom-health-checks)
+
 [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) · [Argo Workflows UI]({{< relref "/docs/operations/argo-ui" >}})

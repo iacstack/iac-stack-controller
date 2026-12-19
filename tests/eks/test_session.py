@@ -1,4 +1,5 @@
 """Guardrails exercised through the same shell entry points as GitHub Actions."""
+import json
 import os
 import subprocess
 import tempfile
@@ -22,6 +23,7 @@ class SessionGuards(unittest.TestCase):
             ' "sts get-caller-identity") echo "$FAKE_AWS_ACCOUNT" ;;\n'
             ' "cloudformation describe-stacks") [ -n "$LAB_RECORD" ] && echo "$LAB_RECORD" ;;\n'
             ' "cloudformation delete-stack") : ;;\n'
+            ' "eks describe-cluster") echo "(ResourceNotFoundException)" >&2; exit 254 ;;\n'
             ' "cloudformation wait") exit "${WAIT_STATUS:-0}" ;;\n'
             ' "s3api list-object-versions") echo "{}" ;;\n'
             ' "cloudformation describe-stack-events") echo "{}" ;;\n'
@@ -37,6 +39,7 @@ class SessionGuards(unittest.TestCase):
             AWS_ACCOUNT_ID="123456789012",
             EKS_LAB_BUCKET="e2e-test-fixture-bucket",
             EKS_SESSION_ID="alpha3-01",
+            EKS_CANDIDATE_SHA="a" * 40,
             EKS_TEST_OUTPUT_DIR=str(self.work / "private"),
             EKS_PUBLIC_RESULTS=str(self.work / "results.tsv"),
             GITHUB_STEP_SUMMARY=str(self.work / "github.md"),
@@ -78,8 +81,11 @@ class SessionGuards(unittest.TestCase):
         self.assertNotIn("delete-stack", self.calls.read_text())
 
     def test_workspace_cleanup_only_after_successful_teardown(self):
-        record = '{"Stacks":[{"StackId":"owned","Tags":[{"Key":"IaCStackLab","Value":"eks-e2e"},' \
-                 '{"Key":"IaCStackSession","Value":"alpha3-01"}]}]}'
+        record = json.dumps({"Stacks": [{"StackId": "owned", "Tags": [
+            {"Key": "IaCStackLab", "Value": "eks-e2e"},
+            {"Key": "IaCStackSession", "Value": "alpha3-01"},
+            {"Key": "IaCStackCandidate", "Value": self.env["EKS_CANDIDATE_SHA"]},
+        ]}]})
         options = {"EKS_DESTROY_CONFIRM": "iacstack-e2e-alpha3-01", "LAB_RECORD": record}
         failure = self.run_script("session.sh", **options, WAIT_STATUS="1")
         self.assertNotEqual(failure.returncode, 0)

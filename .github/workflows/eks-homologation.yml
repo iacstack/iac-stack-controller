@@ -146,6 +146,16 @@ jobs:
           role-session-name: eks-e2e-${{ github.run_id }}
           role-duration-seconds: 7200
           mask-aws-account-id: true
+      - name: Verify the private ECR repository before creating the cluster
+        if: inputs.operation == 'up'
+        run: |
+          [[ "$ECR_REPOSITORY" == 'iacstack-e2e' && "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]
+          if ! aws ecr describe-images --registry-id "$AWS_ACCOUNT_ID" \
+            --repository-name "$ECR_REPOSITORY" --max-items 1 >/dev/null 2>&1; then
+            echo '::error::The lab role cannot list images in the expected private ECR repository. EKS was not created.'
+            exit 1
+          fi
+          echo 'ECR preflight passed under the lab identity.'
       - name: Assume the lab role for evidence reads only
         if: inputs.operation == 'diagnose'
         uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5.1.1

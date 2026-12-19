@@ -200,11 +200,28 @@ SESSION_AWS_OPERATIONS = (
     "DescribeImages", "BatchGetImage", "InitiateLayerUpload", "CompleteLayerUpload", "PutImage",
 )
 
+PREPARE_PHASES = {
+    "candidate-source": "frozen candidate source checks",
+    "pod-identity": "Argo Pod Identity",
+    "argo-chart": "Argo chart download and integrity",
+    "argo-tls": "Argo TLS preparation",
+    "argo-rollout": "Argo install and rollout",
+    "registry-login": "private ECR login",
+    "controller-image": "controller image preparation",
+    "terraform-image": "Terraform runner image preparation",
+    "tofu-image": "OpenTofu runner image preparation",
+    "terminal-cli": "candidate CLI extraction and smoke test",
+    "policy-gate-image": "Policy Gate derivative image preparation",
+}
+
 
 def summarize_session(log):
     findings = [
         label for pattern, label in SESSION_SIGNATURES if re.search(pattern, log, re.I)
     ]
+    for phase, label in PREPARE_PHASES.items():
+        if re.search(rf"^\[eks\] prepare-stage={phase} status=FAIL$", log, re.M):
+            findings.append(f"Preparation failed during {label}.")
     for operation in SESSION_AWS_OPERATIONS:
         # DescribeImages may report ImageNotFoundException in the expected
         # before-build check. Report only authorization failures here.

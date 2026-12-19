@@ -1,8 +1,52 @@
 #!/usr/bin/env bash
 # Prepare shared Argo and build the exact checked-out candidate into private ECR.
 set -euo pipefail
+
+prepare_phase=""
+temporary_key=""
+cli_container=""
+
+prepare_emit() {
+  local status="$1"
+  printf '[eks] prepare-stage=%s status=%s\n' "$prepare_phase" "$status" >&2
+  if [[ ${EKS_PROGRESS_FD:-} == 3 ]]; then
+    printf '[eks] prepare-stage=%s status=%s\n' "$prepare_phase" "$status" >&3
+  fi
+}
+
+prepare_begin() {
+  [[ -z "$prepare_phase" ]] || prepare_emit PASS
+  prepare_phase="$1"
+  prepare_emit START
+}
+
+prepare_finish() {
+  local rc=$?
+  trap - EXIT
+  if [[ -n "$prepare_phase" ]]; then
+    if ((rc == 0)); then prepare_emit PASS; else prepare_emit FAIL; fi
+  fi
+  [[ -z "$temporary_key" ]] || rm -f -- "$temporary_key" || true
+  [[ -z "$cli_container" ]] || docker rm "$cli_container" >/dev/null 2>&1 || true
+  exit "$rc"
+}
+trap prepare_finish EXIT
+
+prepare_begin candidate-source
 : "${EKS_ARTIFACT_ROLE_ARN:?}" "${EKS_CLUSTER_NAME:?}" "${EKS_TEST_OUTPUT_DIR:?}" "${ECR_REPOSITORY:?}"
 [[ "$ECR_REPOSITORY" == iacstack-e2e ]]
+sha=${EKS_CANDIDATE_SHA:?}
+context=${EKS_CANDIDATE_DIR:?}
+[[ $(git -C "$context" rev-parse HEAD) == "$sha" && $(git -C "$context" rev-parse 'HEAD^{tree}') == "$EKS_EXPECTED_CANDIDATE_TREE" ]]
+[[ -z "$(git -C "$context" status --porcelain)" ]]
+run=${EKS_TEST_RUN_ID:?}
+[[ $run =~ ^[0-9]+-[0-9]+$ ]]
+for stage in controller e2e-runner-terraform e2e-runner-opentofu; do
+  grep -Eq "^FROM .+ AS ${stage}$" "$context/Dockerfile"
+done
+[[ -f "$context/examples/composable-pipeline/kubectl-iacstack" ]]
+
+prepare_begin pod-identity
 aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER_NAME" --namespace argo-workflows \
   --service-account argo-workflows-server --output json > "$EKS_TEST_OUTPUT_DIR/argo-identity.json"
 association=$(jq -r '.associations[0].associationId // empty' "$EKS_TEST_OUTPUT_DIR/argo-identity.json")
@@ -14,10 +58,12 @@ else
       --query association.roleArn --output text) == "$EKS_ARTIFACT_ROLE_ARN" ]]
 fi
 
+prepare_begin argo-chart
 chart="$EKS_TEST_OUTPUT_DIR/argo-workflows-2.0.20.tgz"
 curl --fail --silent --show-error --location --retry 3 --max-time 90 \
   "https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz?run=${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-1}" -o "$chart"
 echo "df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5  $chart" | sha256sum --check
+prepare_begin argo-tls
 # Bind the documented terminal client to a known certificate. The API publishes
 # only the leaf certificate to the job; the private key stays in a lab TLS Secret.
 tls_settings="$EKS_TEST_OUTPUT_DIR/argo-terminal-values.yaml"
@@ -30,19 +76,19 @@ kubectl create namespace argo-workflows --dry-run=client -o yaml | kubectl apply
 tls_secret=iacstack-e2e-argo-tls
 cert="$EKS_TEST_OUTPUT_DIR/argo-terminal-ca.crt"
 if [[ -z $(kubectl -n argo-workflows get secret "$tls_secret" --ignore-not-found -o name) ]]; then
-  key=$(mktemp "$EKS_TEST_OUTPUT_DIR/argo-terminal-key.XXXXXX")
-  trap 'rm -f -- "$key"' EXIT
+  temporary_key=$(mktemp "$EKS_TEST_OUTPUT_DIR/argo-terminal-key.XXXXXX")
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -sha256 \
-    -keyout "$key" -out "$cert" -subj '/CN=iacstack-e2e-argo-server' \
+    -keyout "$temporary_key" -out "$cert" -subj '/CN=iacstack-e2e-argo-server' \
     -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1' \
     -addext 'extendedKeyUsage=serverAuth' >/dev/null 2>&1
-  kubectl -n argo-workflows create secret tls "$tls_secret" --cert="$cert" --key="$key" >/dev/null
-  rm -f -- "$key"
-  trap - EXIT
+  kubectl -n argo-workflows create secret tls "$tls_secret" --cert="$cert" --key="$temporary_key" >/dev/null
+  rm -f -- "$temporary_key"
+  temporary_key=""
 else
   kubectl -n argo-workflows get secret "$tls_secret" -o jsonpath='{.data.tls\.crt}' | base64 --decode > "$cert"
 fi
 openssl x509 -in "$cert" -checkend 3600 -noout >/dev/null
+prepare_begin argo-rollout
 if ! kubectl -n argo-workflows get deployment argo-workflows-server -o json 2>/dev/null | jq -e \
   --arg arg "--tls-certificate-secret-name=$tls_secret" \
   '.spec.template.spec.containers[] | .args[] | select(. == $arg)' >/dev/null; then
@@ -53,12 +99,7 @@ kubectl -n argo-workflows rollout status deployment/argo-workflows-server --time
 kubectl -n argo-workflows rollout status deployment/argo-workflows-workflow-controller --timeout=180s
 [[ $(kubectl -n argo-workflows get deployment argo-workflows-server -o jsonpath='{.spec.template.spec.serviceAccountName}') == argo-workflows-server ]]
 
-sha=${EKS_CANDIDATE_SHA:?}
-context=${EKS_CANDIDATE_DIR:?}
-[[ $(git -C "$context" rev-parse HEAD) == "$sha" && $(git -C "$context" rev-parse 'HEAD^{tree}') == "$EKS_EXPECTED_CANDIDATE_TREE" ]]
-[[ -z "$(git -C "$context" status --porcelain)" ]]
-run=${EKS_TEST_RUN_ID:?}
-[[ $run =~ ^[0-9]+-[0-9]+$ ]]
+prepare_begin registry-login
 host="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 export DOCKER_CONFIG="$RUNNER_TEMP/iacstack-docker"
 mkdir -m 700 -p "$DOCKER_CONFIG"
@@ -71,14 +112,19 @@ if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
 fi
 # Read by digest, not by mutable label, when deploying.
 for name in controller terraform tofu; do
+  prepare_begin "$name-image"
   tag="${sha}-$run-$name"
   case "$name" in
     controller) target=controller;;
     terraform) target=e2e-runner-terraform;;
     tofu) target=e2e-runner-opentofu;;
   esac
-  if digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text); then
+  if probe=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text 2>&1); then
     echo 'Run-scoped ECR tag already exists; refusing to reuse it.' >&2
+    exit 1
+  elif [[ "$probe" != *'(ImageNotFoundException) when calling the DescribeImages operation'* ]]; then
+    # Keep the original error in private evidence; never send it to FD 3.
+    printf '%s\n' "$probe" >&2
     exit 1
   fi
   docker buildx build --label "org.opencontainers.image.revision=$sha" --platform linux/amd64 --target "$target" --provenance=false \
@@ -91,18 +137,23 @@ done > "$EKS_TEST_OUTPUT_DIR/images.env"
 
 # Extract the CLI from the candidate image without running it on the job host.
 # Both engine images package the same candidate CLI build.
+prepare_begin terminal-cli
 cli_dir="$EKS_TEST_OUTPUT_DIR/terminal-bin"
 mkdir -p -- "$cli_dir"
 source "$EKS_TEST_OUTPUT_DIR/images.env"
 docker pull --platform linux/amd64 "$EKS_TERRAFORM_IMAGE" >&2
-container=$(docker create --platform linux/amd64 "$EKS_TERRAFORM_IMAGE" /bin/false)
-trap 'docker rm "$container" >/dev/null 2>&1 || true' EXIT
-docker cp "$container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
-install -m 0755 examples/composable-pipeline/kubectl-iacstack "$cli_dir/kubectl-iacstack"
+[[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$EKS_TERRAFORM_IMAGE") == "$sha" ]]
+cli_container=$(docker create --platform linux/amd64 "$EKS_TERRAFORM_IMAGE" /bin/false)
+docker cp "$cli_container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
+[[ -x "$cli_dir/iacstack" ]]
+install -m 0755 "$context/examples/composable-pipeline/kubectl-iacstack" "$cli_dir/kubectl-iacstack"
+cli_help=$(PATH="$cli_dir:$PATH" "$cli_dir/kubectl-iacstack" list --help)
+[[ "$cli_help" == 'Usage: kubectl iacstack list '* && "$cli_help" == *'--state STATE'* ]]
 printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "$cert" >> "$EKS_TEST_OUTPUT_DIR/images.env"
 
 # Policy Gate is a lab-only derivative of the immutable candidate runner.
 if [[ "$with_policy_gate" == true ]]; then
+  prepare_begin policy-gate-image
   tag="${sha}-$run-policy"
   docker buildx build --platform linux/amd64 --provenance=false --push \
     -t "$host/$ECR_REPOSITORY:$tag" \

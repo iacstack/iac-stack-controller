@@ -4,8 +4,12 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.2.0 — Reconciliation triggers
+
 - Add opt-in calendar-based drift checks with five-field cron and a named IANA time zone, as an alternative to the existing drift interval. Existing interval manifests retain their behavior.
 - Add delegated on-demand reconciliation for existing stacks through a named request slot. It shares the same execution and authorization path and does not grant stack edit or approval access.
+- Separate active workflow handling from scheduling the next attempt, without changing the execution contract.
+- Finalize stacks with the Retain policy without listing namespace dependencies; existing workflows still follow the usual lifecycle.
 - Upgrade: apply all candidate CRDs, including `IaCStackReconcileRequest`, before upgrading the controller. Helm does not upgrade objects under its `crds/` directory. See [reconciliation triggers](docs/reconciliation-triggers.md).
 
 ## v0.1.1 — Controller maintenance

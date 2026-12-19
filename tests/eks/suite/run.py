@@ -9,6 +9,8 @@ import select
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 import time
 import traceback
 
@@ -34,6 +36,7 @@ CASES = {
     "supersession": ("supersession",),
     "apply-interruption": ("apply-interruption",),
     "policy-gate": ("policy-gate",),
+    "reconciliation-triggers": ("reconciliation-triggers",),
 }
 ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
@@ -356,7 +359,7 @@ class Lab:
         dest = self.output / "suite-values.yaml"
         dest.write_text(yaml.safe_dump(values))
         self.release = True
-        command("helm", "upgrade", "--install", "iacstack-controller", "charts/iacstack-controller",
+        command("helm", "upgrade", "--install", "iacstack-controller", str(Path(os.environ["EKS_CANDIDATE_DIR"]) / "charts/iacstack-controller"),
                 "-n", self.ns, "-f", str(dest), "--wait", "--timeout", "5m", timeout=340)
         self.identity()
 
@@ -808,6 +811,102 @@ class Lab:
                                  "Name=tag:IaCStackLab,Values=eks-e2e",
                                  f"Name=tag:IaCStackTestRun,Values={self.run_id}",
                                  f"Name=tag:IaCStackStack,Values={name}").stdout)["SecurityGroups"]
+
+    def reconciliation_triggers(self):
+        name, other = "compose-request", "compose-unauthorized"
+        resource = "iacstackreconcilerequests"
+        actor = "requester"
+        self.new(name, "aws", aws=True)
+        self.submit(name, self.gate(name))
+        initial = self.done(name)
+        version = self.state(name)
+        groups = self.security_groups(name)
+        require(len(groups) == 1, "Expected one scoped disposable security group")
+        group = groups[0]["GroupId"]
+        target_uid = self.get("iacstack", name)["metadata"]["uid"]
+        self.apply(
+            body("ServiceAccount", actor, self.ns),
+            body("IaCStackReconcileRequest", name, self.ns, "iacstack.io/v1alpha1",
+                 spec={"stackUID": target_uid, "sequence": 0}),
+            body("IaCStackReconcileRequest", other, self.ns, "iacstack.io/v1alpha1",
+                 spec={"stackUID": target_uid, "sequence": 0}),
+        )
+        self.bind(actor, [actor], [
+            dict(apiGroups=["iacstack.io"], resources=[resource], resourceNames=[name], verbs=["get", "patch"]),
+        ])
+        # Short-lived EKS API token and lab CA; no admin kubeconfig/context fallback.
+        cfg = json.loads(self.k("config", "view", "--raw", "--flatten", "--minify", "-o", "json").stdout)
+        cluster = cfg["clusters"][0]["cluster"]
+        require("certificate-authority-data" in cluster and not cluster.get("insecure-skip-tls-verify"),
+                "EKS certificate must be pinned")
+        creds = {"apiVersion": "v1", "kind": "Config", "current-context": "requester",
+                 "clusters": [{"name": "lab", "cluster": cluster}],
+                 "contexts": [{"name": "requester", "context": {"cluster": "lab", "user": "requester"}}],
+                 "users": [{"name": "requester", "user": {
+                     "token": self.k("create", "token", actor, "--duration=15m").stdout.strip()}}]}
+        with tempfile.TemporaryDirectory(dir=self.output) as location:
+            delegated = Path(location) / "kubeconfig"
+            delegated.touch(mode=0o600)
+            delegated.write_text(json.dumps(creds))
+
+            def request(ns, slot, sequence):
+                return command("kubectl", "--kubeconfig", str(delegated), "-n", ns, "patch", resource, slot,
+                               "--type=merge", "-p", json.dumps({"spec": {"sequence": sequence}}), check=False)
+
+            require("Forbidden" in request(self.ns, other, 1).stderr, "Request not denied for wrong slot")
+            require("Forbidden" in request("default", name, 1).stderr, "Request not denied for wrong namespace")
+            for verb, kind in (("patch", "iacstacks"), ("create", "iacstackapprovals")):
+                check = command("kubectl", "--kubeconfig", str(delegated), "-n", self.ns,
+                                "auth", "can-i", verb, kind + ".iacstack.io", check=False)
+                require(check.stdout.strip() == "no", "Request identity has unrelated write permission")
+
+            # Controlled drift on one tag, via the existing Pod Identity (not the GitHub IAM role).
+            mutator = "request-drift"
+            self.apply(body("Job", mutator, self.ns, "batch/v1", spec={
+                "backoffLimit": 0, "activeDeadlineSeconds": 120,
+                "template": {"spec": {"restartPolicy": "Never", "serviceAccountName": self.sa,
+                    "containers": [{"name": "tag-fixture", "image": self.images[self.engine],
+                        "command": ["aws", "ec2", "create-tags", "--region", os.environ["AWS_REGION"],
+                                    "--resources", group,
+                                    "--tags", "Key=Message,Value=external-reconciliation-test"]}]}},
+            }))
+            self.k("wait", "--for=condition=complete", "job/" + mutator, "--timeout=125s", timeout=135)
+            value = lambda: next(t["Value"] for t in self.security_groups(name)[0]["Tags"] if t["Key"] == "Message")
+            wait(lambda: value() == "external-reconciliation-test", "AWS tag drift visible", 60)
+            require(request(self.ns, name, 1).returncode == 0, "Named requester was rejected")
+            pending = self.gate(name, after=initial["sequence"])
+            require(pending["trigger"] == "OnDemand" and self.state(name) == version and
+                    value() == "external-reconciliation-test", "Request bypassed approval")
+            require(request(self.ns, name, 1).returncode == 0, "Duplicate should be a harmless no-op")
+            self.k("rollout", "restart", "deployment/iacstack-controller")
+            self.k("rollout", "status", "deployment/iacstack-controller", "--timeout=180s", timeout=200)
+            resumed = self.active(name)
+            require(resumed["sequence"] == pending["sequence"] and
+                    resumed["approval"]["planID"] == pending["approval"]["planID"] and
+                    value() == "external-reconciliation-test", "Restart replayed or bypassed the approval")
+            self.submit(name, pending)
+            repaired = self.done(name, after=initial["sequence"])
+            wait(lambda: value() == "reference-configuration", "AWS tag restored", 90)
+            require(self.security_groups(name)[0]["GroupId"] == group, "Repair recreated the AWS resource")
+            after_repair = self.state(name)
+            require(request(self.ns, name, 2).returncode == 0, "Follow-up request was rejected")
+            checked = self.done(name, after=repaired["sequence"])
+            require(checked.get("reason") == "NoChanges" and self.state(name) == after_repair,
+                    "Verified no-op touched state")
+            self.no_lock(name)
+
+        scheduled = "compose-calendar"
+        self.new(scheduled, "direct")
+        first = self.done(scheduled)
+        tz_name = "America/Sao_Paulo"
+        next_slot = datetime.now(ZoneInfo(tz_name)).replace(second=0, microsecond=0) + timedelta(minutes=2)
+        self.patch(scheduled, reconciliation={
+            "driftCheckSchedule": {"cron": f"{next_slot.minute} {next_slot.hour} * * *", "timeZone": tz_name}})
+        rerun = wait(lambda: (run := self.active(scheduled)).get("trigger") == "DriftCheck"
+                     and run.get("sequence", 0) > first["sequence"] and run.get("finishedAt") and run,
+                     "Non-UTC calendar through normal drift path", 360)
+        require(rerun["result"] == "Ready" and rerun.get("reason") == "NoChanges",
+                "Calendar changed a converged target")
 
     def aws_state(self):
         name = "compose-aws-state"

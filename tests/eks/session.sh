@@ -76,10 +76,11 @@ get_stack() {
 }
 verify_stack() {
   local record="$1"
-  jq -e --arg id "$EKS_SESSION_ID" '
+  jq -e --arg id "$EKS_SESSION_ID" --arg candidate "$EKS_CANDIDATE_SHA" '
     .Stacks[0].Tags as $t |
     any($t[]; .Key == "IaCStackLab" and .Value == "eks-e2e") and
-    any($t[]; .Key == "IaCStackSession" and .Value == $id)
+    any($t[]; .Key == "IaCStackSession" and .Value == $id) and
+    any($t[]; .Key == "IaCStackCandidate" and .Value == $candidate)
   ' "$record" >/dev/null
 }
 get_metadata() {
@@ -96,6 +97,20 @@ case "$EKS_OPERATION" in
   up)
     : "${EKS_CLUSTER_ROLE_ARN:?}" "${EKS_NODE_ROLE_ARN:?}" "${AWS_ROLE_ARN:?}" "${EKS_KUBERNETES_VERSION:?}"
     # Initial creation is private-only immediately, so no runner IP is needed.
+    step_begin verify-fresh-session
+    if get_stack > "$EKS_TEST_OUTPUT_DIR/exists.json" 2> "$EKS_TEST_OUTPUT_DIR/exists.err"; then
+      echo 'Refusing to reuse an existing CloudFormation stack in up.' >&2; exit 1
+    fi
+    grep -qE '\(ValidationError\).*does not exist' "$EKS_TEST_OUTPUT_DIR/exists.err"
+    if aws eks describe-cluster --name "$CLUSTER" > "$EKS_TEST_OUTPUT_DIR/exists.json" 2> "$EKS_TEST_OUTPUT_DIR/exists.err"; then
+      echo 'Refusing to reuse an existing EKS cluster.' >&2; exit 1
+    fi
+    grep -q '(ResourceNotFoundException)' "$EKS_TEST_OUTPUT_DIR/exists.err"
+    # The lab is single-operator and serialized; the private manifest cannot be reused.
+    aws s3api list-object-versions --bucket "$EKS_LAB_BUCKET" --prefix "${PREFIX}/session.json" \
+      > "$EKS_TEST_OUTPUT_DIR/exists.json"
+    jq -e '(([.Versions[]?, .DeleteMarkers[]?] | length) == 0)' "$EKS_TEST_OUTPUT_DIR/exists.json" >/dev/null
+    step_end PASS 0
     step_begin cloudformation-create
     expires=$(( $(date +%s) + 8 * 3600 ))
     mapfile -t azs < <(aws ec2 describe-availability-zones --filters Name=state,Values=available Name=zone-type,Values=availability-zone --query 'AvailabilityZones[].ZoneName' --output text | tr '\t' '\n' | sort)
@@ -107,10 +122,10 @@ case "$EKS_OPERATION" in
       "ParameterKey=AvailabilityZoneA,ParameterValue=${azs[0]}" "ParameterKey=AvailabilityZoneB,ParameterValue=${azs[1]}" \
       "ParameterKey=ClusterRole,ParameterValue=$EKS_CLUSTER_ROLE_ARN" "ParameterKey=NodeRole,ParameterValue=$EKS_NODE_ROLE_ARN" \
       "ParameterKey=OperatorRole,ParameterValue=$AWS_ROLE_ARN" \
-      --tags "Key=IaCStackLab,Value=eks-e2e" "Key=IaCStackSession,Value=$EKS_SESSION_ID" "Key=IaCStackExpiresAt,Value=$expires" \
+      --tags "Key=IaCStackLab,Value=eks-e2e" "Key=IaCStackSession,Value=$EKS_SESSION_ID" "Key=IaCStackExpiresAt,Value=$expires" "Key=IaCStackCandidate,Value=$EKS_CANDIDATE_SHA" \
       --query StackId --output text)
     jq -n --arg session "$EKS_SESSION_ID" --arg account "$AWS_ACCOUNT_ID" --arg region "$AWS_REGION" \
-      --arg stack "$stack_id" --argjson expires "$expires" '{session:$session,account:$account,region:$region,stack:$stack,expires:$expires}' > "$metadata"
+      --arg stack "$stack_id" --arg candidate "$EKS_CANDIDATE_SHA" --argjson expires "$expires" '{session:$session,account:$account,region:$region,stack:$stack,candidate:$candidate,expires:$expires}' > "$metadata"
     aws s3 cp "$metadata" "$manifest" --only-show-errors
     step_end PASS 0
     step_begin cloudformation-wait-create
@@ -120,6 +135,7 @@ case "$EKS_OPERATION" in
   test)
     step_begin verify-session
     get_metadata
+    jq -e --arg candidate "$EKS_CANDIDATE_SHA" '.candidate == $candidate' "$metadata" >/dev/null
     (( $(jq -r .expires "$metadata") > $(date +%s) ))
     get_stack > "$EKS_TEST_OUTPUT_DIR/cfn.json"
     verify_stack "$EKS_TEST_OUTPUT_DIR/cfn.json"
@@ -191,6 +207,12 @@ case "$EKS_OPERATION" in
       aws cloudformation wait stack-delete-complete --stack-name "$id"
       step_end PASS 0
     fi
+    step_begin verify-cluster-absent
+    if aws eks describe-cluster --name "$CLUSTER" > "$EKS_TEST_OUTPUT_DIR/deleted.json" 2> "$EKS_TEST_OUTPUT_DIR/deleted.err"; then
+      echo 'The exact EKS cluster still exists after CloudFormation teardown.' >&2; exit 1
+    fi
+    grep -q '(ResourceNotFoundException)' "$EKS_TEST_OUTPUT_DIR/deleted.err"
+    step_end PASS 0
     step_begin cleanup-transient-workspace
     python3 tests/eks/cleanup_workspace.py
     step_end PASS 0

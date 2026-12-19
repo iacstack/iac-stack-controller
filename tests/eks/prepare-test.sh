@@ -53,8 +53,12 @@ kubectl -n argo-workflows rollout status deployment/argo-workflows-server --time
 kubectl -n argo-workflows rollout status deployment/argo-workflows-workflow-controller --timeout=180s
 [[ $(kubectl -n argo-workflows get deployment argo-workflows-server -o jsonpath='{.spec.template.spec.serviceAccountName}') == argo-workflows-server ]]
 
-sha=$(git rev-parse HEAD)
-[[ $sha =~ ^[0-9a-f]{40}$ && $sha == "$GITHUB_SHA" ]]
+sha=${EKS_CANDIDATE_SHA:?}
+context=${EKS_CANDIDATE_DIR:?}
+[[ $(git -C "$context" rev-parse HEAD) == "$sha" && $(git -C "$context" rev-parse 'HEAD^{tree}') == "$EKS_EXPECTED_CANDIDATE_TREE" ]]
+[[ -z "$(git -C "$context" status --porcelain)" ]]
+run=${EKS_TEST_RUN_ID:?}
+[[ $run =~ ^[0-9]+-[0-9]+$ ]]
 host="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 export DOCKER_CONFIG="$RUNNER_TEMP/iacstack-docker"
 mkdir -m 700 -p "$DOCKER_CONFIG"
@@ -67,26 +71,21 @@ if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
 fi
 # Read by digest, not by mutable label, when deploying.
 for name in controller terraform tofu; do
-  tag="${sha}-$name"
-  build_args=()
+  tag="${sha}-$run-$name"
   case "$name" in
     controller) target=controller;;
-    terraform)
-      target=e2e-runner-terraform
-      if [[ "$with_policy_gate" == true ]]; then
-        target=e2e-runner-terraform-policy-gate
-        tag="${tag}-pg"
-        build_args+=(--build-context "policy_gate_release=$EKS_POLICY_GATE_BUILD_DIR")
-      fi
-      ;;
+    terraform) target=e2e-runner-terraform;;
     tofu) target=e2e-runner-opentofu;;
   esac
-  if ! digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text); then
-    docker buildx build "${build_args[@]}" --platform linux/amd64 --target "$target" --provenance=false \
-      -t "$host/$ECR_REPOSITORY:$tag" --push . >&2
-    digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+  if digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text); then
+    echo 'Run-scoped ECR tag already exists; refusing to reuse it.' >&2
+    exit 1
   fi
+  docker buildx build --label "org.opencontainers.image.revision=$sha" --platform linux/amd64 --target "$target" --provenance=false \
+      -t "$host/$ECR_REPOSITORY:$tag" --push "$context" >&2
+  digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+  echo "Candidate lab image: $name sha=$sha digest=$digest" >> "${GITHUB_STEP_SUMMARY:?}"
   printf 'export EKS_%s_IMAGE=%q\n' "${name^^}" "$host/$ECR_REPOSITORY@$digest"
 done > "$EKS_TEST_OUTPUT_DIR/images.env"
 
@@ -102,7 +101,14 @@ docker cp "$container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
 install -m 0755 examples/composable-pipeline/kubectl-iacstack "$cli_dir/kubectl-iacstack"
 printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "$cert" >> "$EKS_TEST_OUTPUT_DIR/images.env"
 
-# Gate and baseline Terraform cases now share this already pinned runner.
+# Policy Gate is a lab-only derivative of the immutable candidate runner.
 if [[ "$with_policy_gate" == true ]]; then
-  printf 'export EKS_POLICY_GATE_IMAGE=%q\n' "$EKS_TERRAFORM_IMAGE" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+  tag="${sha}-$run-policy"
+  docker buildx build --platform linux/amd64 --provenance=false --push \
+    -t "$host/$ECR_REPOSITORY:$tag" \
+    --build-arg "BASE_IMAGE=$EKS_TERRAFORM_IMAGE" \
+    -f tests/eks/policy-gate/candidate-runner.Dockerfile "$EKS_POLICY_GATE_BUILD_DIR" >&2
+  digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+  printf 'export EKS_POLICY_GATE_IMAGE=%q\n' "$host/$ECR_REPOSITORY@$digest" >> "$EKS_TEST_OUTPUT_DIR/images.env"
 fi

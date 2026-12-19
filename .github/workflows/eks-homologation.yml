@@ -14,7 +14,7 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers]
         default: full
       engine:
         description: IaC engine for test only
@@ -65,6 +65,8 @@ jobs:
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
       EKS_KUBERNETES_VERSION: '1.35'
       EKS_OPERATION: ${{ inputs.operation }}
+      EKS_CANDIDATE_SHA: '6f5e8f52c8489795dc50ec681f8de265d7e335bd'
+      EKS_EXPECTED_CANDIDATE_TREE: 'd6f0f546052cef0d4c6c3cabc05a14d74d330c1e'
       EKS_SESSION_ID: ${{ inputs.session }}
       EKS_TEST_SUITE: ${{ inputs.suite }}
       EKS_TEST_ENGINE: ${{ inputs.engine }}
@@ -79,6 +81,7 @@ jobs:
           EXPECTED_ACTOR_ID: ${{ vars.AWS_E2E_ACTOR_ID }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
+          [[ "$EKS_CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ && "$EKS_EXPECTED_CANDIDATE_TREE" =~ ^[0-9a-f]{40}$ ]]
           [[ "$GITHUB_REF" == refs/heads/test/alpha3-eks-homologation ]]
           [[ "$EXPECTED_ACTOR_ID" =~ ^[0-9]+$ && "$GITHUB_ACTOR_ID" == "$EXPECTED_ACTOR_ID" ]]
           [[ "$TRIGGERING_ACTOR" == "$GITHUB_ACTOR" && "$GITHUB_RUN_ATTEMPT" == 1 ]]
@@ -97,6 +100,22 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Check out approved candidate separately
+        if: inputs.operation == 'test'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ env.EKS_CANDIDATE_SHA }}
+          path: candidate-source
+          persist-credentials: false
+      - name: Verify candidate identity before contacting AWS
+        if: inputs.operation == 'test'
+        run: |
+          candidate="$GITHUB_WORKSPACE/candidate-source"
+          [[ "$(git -C "$candidate" rev-parse HEAD)" == "$EKS_CANDIDATE_SHA" ]]
+          [[ "$(git -C "$candidate" rev-parse 'HEAD^{tree}')" == "$EKS_EXPECTED_CANDIDATE_TREE" ]]
+          [[ -z "$(git -C "$candidate" status --porcelain)" ]]
+          printf 'EKS_CANDIDATE_DIR=%s\n' "$candidate" >> "$GITHUB_ENV"
+          printf 'Candidate commit: `%s`\nCandidate tree: `%s`\n' "$EKS_CANDIDATE_SHA" "$EKS_EXPECTED_CANDIDATE_TREE" >> "$GITHUB_STEP_SUMMARY"
       - name: Check out public Policy Gate fixtures for v1.0.0
         if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

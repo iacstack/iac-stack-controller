@@ -1286,6 +1286,37 @@ def s3_state(lab):
             "unexpected state key or leftover lock")
 
 
+def check_fleet_cli(lab, waiting, suspended, workflow):
+    # Reuse stacks that already exist in this scenario and the host's kubectl
+    # pointing at this disposable cluster. The native Argo gate is not a
+    # controller-managed approval, even though it is visibly Waiting.
+    selector = "e2e.iacstack.io/fleet=triggers"
+    private = "private-fleet-fixture-not-for-display"
+    lab.kubectl("-n", STACKS, "label", "iacstack", waiting, suspended, selector)
+    lab.kubectl("-n", STACKS, "annotate", "iacstack", waiting, f"e2e.iacstack.io/private={private}")
+
+    with tempfile.TemporaryDirectory(prefix="iacstack-fleet-cli-") as directory:
+        binary = Path(directory) / "iacstack"
+        command("go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/iacstack")
+
+        def fleet(*args):
+            output = command("env", f"KUBECONFIG={lab.kubeconfig}", binary, "kubectl", "list",
+                             "-n", STACKS, "-l", selector, "-o", "json", *args).stdout
+            require(private not in output, "Fleet CLI exposes a private stack annotation.")
+            return json.loads(output)
+
+        rows = fleet()
+        require({(row["namespace"], row["name"], row["state"]) for row in rows} ==
+                {(STACKS, waiting, "waiting"), (STACKS, suspended, "suspended")},
+                "Fleet CLI did not limit its results to the namespaced label selection.")
+        rows = fleet("--state", "waiting")
+        require(len(rows) == 1 and rows[0]["name"] == waiting and rows[0]["conditionCurrent"] is True
+                and rows[0]["workflow"] == {"namespace": WORKFLOWS, "name": workflow},
+                "The waiting row did not identify the current stack and its exact Workflow.")
+        require(fleet("--state", "approval") == [],
+                "Fleet CLI incorrectly classified a native workflow wait as managed approval.")
+
+
 def reconciliation_triggers(lab):
     name = "on-demand-check"
     resource = "iacstackreconcilerequests.iacstack.io"
@@ -1381,6 +1412,7 @@ def reconciliation_triggers(lab):
     lab.wait("mesma aprovação após reinício", lambda: lab.gate(name) == gate)
     require(len(lab.workflows(name)) == 2, "Another execution overlapped a pending approval.")
     lab.wait("estado de espera visível no IaCStack", lambda: lab.reason(name) == "Waiting")
+    check_fleet_cli(lab, name, other, gate[0])
     require(lab.get(STACKS, resource, name)["spec"]["sequence"] == 2 and
             lab.stack(name)["status"]["lastReconcileRequest"]["sequence"] == 1,
             "The operator cannot distinguish newer input from the in-flight acknowledgement.")

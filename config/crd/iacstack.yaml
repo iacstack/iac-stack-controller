@@ -192,6 +192,14 @@ spec:
                     scheduledAt:
                       type: string
                       format: date-time
+                    scheduledFor:
+                      description: Due time of the periodic drift check that reserved this execution.
+                      type: string
+                      format: date-time
+                    triggerSchedule:
+                      description: Scheduling mode for a periodic drift check.
+                      type: string
+                      enum: [Cron, Interval]
                     launchAttempted:
                       type: boolean
                       description: Registro de submissão antes da criação de Workflow sem autorização.

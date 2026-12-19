@@ -68,7 +68,8 @@ func TestCalendarUsesExistingDriftTransition(t *testing.T) {
 	}
 	currentTime = fixed.Add(3*time.Minute + 5*time.Second)
 	tick(t, r, 1)
-	if run := getRun(t, r); num(run["sequence"]) != 2 || run["trigger"] != "DriftCheck" || run["pinnedReference"] != "immutable-rev" {
+	if run := getRun(t, r); num(run["sequence"]) != 2 || run["trigger"] != "DriftCheck" || run["pinnedReference"] != "immutable-rev" ||
+		run["triggerSchedule"] != "Cron" || run["scheduledFor"] != fixed.Add(3*time.Minute).Truncate(time.Minute).Format(time.RFC3339) {
 		t.Fatal(run)
 	}
 	tick(t, r, 2)
@@ -76,5 +77,65 @@ func TestCalendarUsesExistingDriftTransition(t *testing.T) {
 	tick(t, r, 3)
 	if run := getRun(t, r); num(run["sequence"]) != 2 {
 		t.Fatalf("current slot executed again: %v", run)
+	}
+}
+
+func TestCalendarDoesNotBackfillAfterRestart(t *testing.T) {
+	r, _ := fixture(t)
+	// São Paulo is three hours behind UTC on this weekday.
+	morning := time.Date(2026, 12, 18, 11, 0, 0, 0, time.UTC)
+	evening := time.Date(2026, 12, 18, 21, 0, 0, 0, time.UTC)
+	currentTime := morning.Add(-2 * time.Minute)
+	r.Now = func() time.Time { return currentTime }
+	change(t, r, "reconciliation", M{"driftCheckSchedule": M{
+		"cron": "0 8,18 * * 1-5", "timeZone": "America/Sao_Paulo",
+	}})
+	tick(t, r, 3)
+	workflowStatus(t, r, "Succeeded", "", "NoChanges", "")
+	tick(t, r, 1)
+	if got := tick(t, r, 1).RequeueAfter; got != 2*time.Minute {
+		t.Fatalf("first local-time slot was scheduled in %s", got)
+	}
+
+	// Restart after the entire scheduled minute elapsed. The new reconciler
+	// has the same persisted stack and workflow but no scheduled callback.
+	currentTime = morning.Add(time.Minute + time.Second)
+	restarted := *r
+	if got := tick(t, &restarted, 1).RequeueAfter; got != evening.Sub(currentTime) {
+		t.Fatalf("after restart requeued in %s; want next local-time slot in %s", got, evening.Sub(currentTime))
+	}
+	if run := getRun(t, &restarted); num(run["sequence"]) != 1 {
+		t.Fatalf("backfilled a missed slot: %v", run)
+	}
+
+	currentTime = evening
+	tick(t, &restarted, 1)
+	if run := getRun(t, &restarted); num(run["sequence"]) != 2 || run["trigger"] != "DriftCheck" || run["scheduledFor"] != evening.Format(time.RFC3339) {
+		t.Fatalf("next local-time slot did not schedule a drift check: %v", run)
+	}
+}
+
+func TestPeriodicDiagnosticSeparatesDueTimeFromReservation(t *testing.T) {
+	r, _ := fixture(t)
+	now := fixed
+	r.Now = func() time.Time { return now }
+	change(t, r, "reconciliation", M{"driftCheckInterval": "45s"})
+	tick(t, r, 3)
+	if run := getRun(t, r); run["scheduledFor"] != nil || run["triggerSchedule"] != nil {
+		t.Fatalf("GitOps attempt must not inherit periodic diagnostic fields: %v", run)
+	}
+	workflowStatus(t, r, "Succeeded", "", "NoChanges", "")
+	tick(t, r, 1)
+	now = fixed.Add(time.Minute)
+	tick(t, r, 1)
+	wantSlot := fixed.Add(45 * time.Second).Format(time.RFC3339)
+	wantReserved := now.Format(time.RFC3339)
+	if run := getRun(t, r); run["scheduledFor"] != wantSlot || run["scheduledAt"] != wantReserved || run["triggerSchedule"] != "Interval" {
+		t.Fatalf("expected slot %s vs reservation %s: %v", wantSlot, wantReserved, run)
+	}
+	restarted := *r
+	tick(t, &restarted, 2)
+	if run := getRun(t, &restarted); run["scheduledFor"] != wantSlot || run["scheduledAt"] != wantReserved {
+		t.Fatalf("lost persisted timing after restart: %v", run)
 	}
 }

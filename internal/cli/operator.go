@@ -24,6 +24,8 @@ import (
 )
 
 const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
+  list [-n NAMESPACE | -A] [-l SELECTOR] [--state STATE] [-o json]
+                                        summarize IaCStacks visible to the current Kubernetes identity
   plan                                  fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
   steps                                 list nodes in the current Workflow
@@ -168,15 +170,31 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 		fmt.Fprint(out, operatorUsage)
 		return 0
 	}
-	opt, err := parseOperatorOptions(args)
-	if err != nil {
-		fmt.Fprintln(stderr, "iacstack:", err)
-		return exitInvalid
-	}
 	kube := func(ctx context.Context, input io.Reader, output io.Writer, args ...string) error {
 		cmd := exec.CommandContext(ctx, "kubectl", args...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, stderr
 		return cmd.Run()
+	}
+	if args[0] == "list" {
+		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+			fmt.Fprint(out, fleetUsage)
+			return 0
+		}
+		opt, err := parseFleetOptions(args[1:])
+		if err != nil {
+			fmt.Fprintln(stderr, "iacstack:", err)
+			return exitInvalid
+		}
+		if err := runFleetList(ctx, opt, kube, out, time.Now()); err != nil {
+			fmt.Fprintln(stderr, "iacstack:", err)
+			return exitOperational
+		}
+		return 0
+	}
+	opt, err := parseOperatorOptions(args)
+	if err != nil {
+		fmt.Fprintln(stderr, "iacstack:", err)
+		return exitInvalid
 	}
 	fetch := func(ctx context.Context, path string, out io.Writer) error {
 		transport, err := operatorArtifactTransport(getenv("CURL_CA_BUNDLE"))

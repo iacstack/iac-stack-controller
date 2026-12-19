@@ -4,6 +4,9 @@ import (
 	"context"
 	"slices"
 
+	"github.com/iacstack/iac-stack-controller/internal/observability"
+	"go.opentelemetry.io/otel/trace"
+
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -18,7 +21,7 @@ import (
 
 const dependencyIndex = "iacstack.dependsOn"
 
-func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObject client.Object, executionHandler handler.EventHandler) error {
+func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObject client.Object, executionHandler handler.EventHandler, tracer trace.Tracer) error {
 	ctx := context.Background()
 	if e := m.GetFieldIndexer().IndexField(ctx, stackObject(), dependencyIndex, func(o client.Object) []string {
 		s, e := specOf(o.(*unstructured.Unstructured))
@@ -78,5 +81,5 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		Watches(stackObject(), neighbors, builder.WithPredicates(changed)).
 		Watches(executionObject, executionHandler, builder.WithPredicates(changed)).
 		Watches(ReconcileRequestObject(), requests, builder.WithPredicates(changed)).
-		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(r)
+		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(observability.TraceReconciler(r, tracer))
 }

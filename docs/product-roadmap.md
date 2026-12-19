@@ -34,6 +34,8 @@ Present the existing behavior in five short walkthroughs, using the [README hand
 4. **Continuous reconciliation:** change a managed setting outside the workflow and show detection, policy-controlled correction and verification. Include a no-change run.
 5. **Lifecycle and cleanup:** follow a stack update and then a governed destroy on disposable resources. Contrast it with `Retain`; make clear that deleting the declaration does not always delete the infrastructure.
 
+**Short diagnostic beat for existing demos:** in the Terraform direct, manual and OPA walkthroughs, stop once at the IaCStack condition, show the matching Workflow step and its review artifact, then connect the decision to the final status. Reuse that beat in the planned Ansible example with its own check or report rather than calling it a Terraform plan.
+
 ### Next release: prove the reconciliation triggers
 
 - **Cron:** use a short calendar schedule with an explicit IANA time zone. Verify exclusivity with the interval, suspension, restart and no overlapping executions.
@@ -49,6 +51,15 @@ Present the existing behavior in five short walkthroughs, using the [README hand
 ### After release: a workflow without Ansible
 
 - **Scheduled VM power state:** register a Shell workflow that uses the AWS CLI to inspect and start or stop a scoped group of lab EC2 instances. Configure weekday checks at 08:00 and 18:00 with a separate time zone on the `IaCStack`. The controller owns the schedule; the workflow evaluates the current window and the actual power state before acting. Verify both transitions, a no-op when already converged, and suspension of scheduled checks through the stack. Use scoped credentials and guard against changing instances outside the lab group. AWS CLI is one reference executor, not a controller dependency. This example is planned after release and is not a release gate.
+
+### After release: troubleshooting and traceability demos
+
+Plan these as short operator walkthroughs and videos, not as release gates. Use disposable fixtures and redact credentials, raw state, sensitive plans, and logs before publishing. Present existing commands as the starting point; demonstrate new trigger fields, CLI behavior, or telemetry only after validation on the release being shown.
+
+1. **What happened to my stack?** Introduce a reversible failure in a lab workflow after a review artifact has been produced. Start with `kubectl -n "$STACK_NS" describe iacstack "$STACK"`, the stack status and matching Kubernetes Events. Capture the attempt sequence and the recorded Workflow namespace, name and UID; verify the UID before following the Workflow. While this is still the current attempt, use `kubectl iacstack steps "$STACK" -n "$STACK_NS"`, then `kubectl iacstack logs "$STACK" -n "$STACK_NS" --node "$NODE_ID"`. Retrieve the exact plan or report if that node emitted it with `kubectl iacstack artifacts "$STACK" -n "$STACK_NS" --node "$NODE_ID" --artifact "$ARTIFACT"`; show `kubectl iacstack plan "$STACK" -n "$STACK_NS"` separately while a review is pending. Preserve the failed attempt reference before retrying. Fix the lab cause, confirm the old execution is no longer running, then follow the supported retry path or submit corrected intent and review any fresh approval before a write. Finish with a verified result, not just a green Workflow.
+2. **Which stacks need attention?** In the namespaces the operator can read, start with `kubectl -n "$STACK_NS" get iacstacks -l team=platform -o wide` and group the results by condition, phase and reason. Show one pending human approval, one drift case and one failed attempt; check the recorded gate because waiting alone does not prove approval is pending. Once reconciliations are validated, correlate `status.execution.trigger` and the exact attempt with `status.lastReconcileRequest` for an accepted on-demand request; compare a cron-triggered `DriftCheck` with the configured schedule and the execution timestamp. Try the documented metrics such as `iacstack_drift_pending`, if the lab exposes them, as a fleet signal rather than an audit trail. Trace the attempt across status, Events and logs; only add a distributed trace view if the demo environment actually emits one.
+
+Use the [troubleshooting guide](../website/content/docs/operations/troubleshooting.md) for object identity, Events and log correlation, the [trigger guide](reconciliation-triggers.md) for request acknowledgement, and the [operational metrics notes](operations.md#observabilidade-operacional) for supported series and caveats.
 
 ## Reusable workflow templates
 

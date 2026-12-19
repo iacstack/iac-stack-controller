@@ -37,6 +37,8 @@ func NewHealthCollector(reader client.Reader, namespace string) *HealthCollector
 	add("retry_attempts", "Retry attempt number for the recorded execution.", "namespace", "stack")
 	add("active_executions", "Number of stacks with unfinished executions.")
 	add("blocked_executions", "Number of stacks with a current blocked condition.")
+	add("waiting_executions", "Number of current executions observed waiting.", "kind")
+	add("oldest_wait_timestamp_seconds", "Oldest recorded ExecutionWaiting condition transition timestamp; absent when unknown.", "kind")
 	return c
 }
 
@@ -60,6 +62,8 @@ func (c *HealthCollector) Collect(ch chan<- prometheus.Metric) {
 	}
 	emit("resource_health_available", 1)
 	active, blocked := 0.0, 0.0
+	waits := map[string]float64{"approval": 0, "workflow": 0}
+	oldest := map[string]float64{}
 	for i := range list.Items {
 		h := ReadHealth(&list.Items[i])
 		labels := []string{h.Namespace, h.Stack}
@@ -82,9 +86,44 @@ func (c *HealthCollector) Collect(ch chan<- prometheus.Metric) {
 		emit("retry_attempts", h.Attempt, labels...)
 		active += flag(h.Active)
 		blocked += flag(h.Condition == "ReconcileBlocked" && h.Current)
+		if kind, since := currentWait(&list.Items[i], h); kind != "" {
+			waits[kind]++
+			if since > 0 && (oldest[kind] == 0 || since < oldest[kind]) {
+				oldest[kind] = since
+			}
+		}
 	}
 	emit("active_executions", active)
 	emit("blocked_executions", blocked)
+	for kind, count := range waits {
+		emit("waiting_executions", count, kind)
+		if since := oldest[kind]; since > 0 {
+			emit("oldest_wait_timestamp_seconds", since, kind)
+		}
+	}
+}
+
+// currentWait is an observable snapshot, not a claim about an Argo-native
+// approval the controller cannot see. Its timestamp comes from the current
+// waiting condition, not the attempt's original scheduling time.
+func currentWait(o *unstructured.Unstructured, h Health) (string, float64) {
+	if !h.Current || !h.Active || h.Suspended || h.Condition != "ExecutionWaiting" || h.Phase != "Waiting" {
+		return "", 0
+	}
+	status := object(o.Object["status"])
+	run := object(status["execution"])
+	kind := "workflow"
+	if run["approvalState"] == "Pending" && boolean(object(run["approval"])["pending"]) {
+		kind = "approval"
+	}
+	conditions, _ := status["conditions"].([]any)
+	for _, entry := range conditions {
+		c := object(entry)
+		if c["type"] == "ExecutionWaiting" && c["status"] == "True" {
+			return kind, timestamp(c["lastTransitionTime"])
+		}
+	}
+	return kind, 0
 }
 
 func flag(v bool) float64 {
@@ -97,6 +136,7 @@ func flag(v bool) float64 {
 type Metrics struct {
 	executions                                     *prometheus.CounterVec
 	duration                                       *prometheus.HistogramVec
+	scheduleDelay                                  prometheus.Histogram
 	contractErrors, drift, retries, authorizations *prometheus.CounterVec
 }
 
@@ -114,7 +154,12 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		authorizations: counter("authorization_requests_total", "Observed authorization grants.", "trigger"),
 		duration:       prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: "iacstack", Name: "execution_duration_seconds", Help: "Time from scheduling to terminal result, including waits.", Buckets: []float64{1, 5, 15, 30, 60, 300, 900, 3600, 14400, 86400}}, []string{"phase"}),
 	}
-	reg.MustRegister(m.duration)
+	m.scheduleDelay = prometheus.NewHistogram(prometheus.HistogramOpts{
+		Namespace: "iacstack", Name: "cron_reservation_delay_seconds",
+		Help:    "Time from an eligible cron slot to its persisted attempt reservation (excludes skipped slots).",
+		Buckets: []float64{.1, .25, .5, 1, 2, 5, 10, 20, 40, 60},
+	})
+	reg.MustRegister(m.duration, m.scheduleDelay)
 	return m
 }
 
@@ -126,6 +171,13 @@ func (m *Metrics) Observe(old, next Data) {
 	newRun := after["workflow"] != before["workflow"] && stringValue(after["workflow"]) != ""
 	trigger := boundedTrigger(stringValue(after["trigger"]))
 	phase := boundedPhase(stringValue(after["phase"]))
+	if newRun && trigger == "DriftCheck" && after["triggerSchedule"] == "Cron" {
+		slot, slotErr := time.Parse(time.RFC3339Nano, stringValue(after["scheduledFor"]))
+		reservation, reservationErr := time.Parse(time.RFC3339Nano, stringValue(after["scheduledAt"]))
+		if slotErr == nil && reservationErr == nil && !reservation.Before(slot) {
+			m.scheduleDelay.Observe(reservation.Sub(slot).Seconds())
+		}
+	}
 	if newRun && trigger == "Retry" {
 		m.retries.WithLabelValues(trigger).Inc()
 	}

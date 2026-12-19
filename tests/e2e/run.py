@@ -2,6 +2,7 @@
 """Provisiona um Kind descartável e exercita o IaCStack de ponta a ponta."""
 import argparse
 import copy
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -171,6 +172,7 @@ class Lab:
         if not args.scenario or "quickstart" in args.scenario or self.managed or self.html_report or self.s3_state:
             self.quickstart_image = f"iacstack-runner-{self.engine_target}:{self.cluster}"
             self.images.append(self.quickstart_image)
+        self.install_via_helm = self.quickstart_image is not None or "reconciliation-triggers" in (args.scenario or ())
         self.images_built = False
 
     def kubectl(self, *args, **kwargs):
@@ -309,6 +311,7 @@ class Lab:
                 self.setup_html_report(config)
             if self.s3_state:
                 self.setup_s3_state(config)
+        if self.install_via_helm:
             config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
             (self.diagnostics / "controller-values.yaml").write_text(yaml.safe_dump(config))
             command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)
@@ -1283,6 +1286,37 @@ def s3_state(lab):
             "unexpected state key or leftover lock")
 
 
+def check_fleet_cli(lab, waiting, suspended, workflow):
+    # Reuse stacks that already exist in this scenario and the host's kubectl
+    # pointing at this disposable cluster. The native Argo gate is not a
+    # controller-managed approval, even though it is visibly Waiting.
+    selector = "e2e.iacstack.io/fleet=triggers"
+    private = "private-fleet-fixture-not-for-display"
+    lab.kubectl("-n", STACKS, "label", "iacstack", waiting, suspended, selector)
+    lab.kubectl("-n", STACKS, "annotate", "iacstack", waiting, f"e2e.iacstack.io/private={private}")
+
+    with tempfile.TemporaryDirectory(prefix="iacstack-fleet-cli-") as directory:
+        binary = Path(directory) / "iacstack"
+        command("go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/iacstack")
+
+        def fleet(*args):
+            output = command("env", f"KUBECONFIG={lab.kubeconfig}", binary, "kubectl", "list",
+                             "-n", STACKS, "-l", selector, "-o", "json", *args).stdout
+            require(private not in output, "Fleet CLI exposes a private stack annotation.")
+            return json.loads(output)
+
+        rows = fleet()
+        require({(row["namespace"], row["name"], row["state"]) for row in rows} ==
+                {(STACKS, waiting, "waiting"), (STACKS, suspended, "suspended")},
+                "Fleet CLI did not limit its results to the namespaced label selection.")
+        rows = fleet("--state", "waiting")
+        require(len(rows) == 1 and rows[0]["name"] == waiting and rows[0]["conditionCurrent"] is True
+                and rows[0]["workflow"] == {"namespace": WORKFLOWS, "name": workflow},
+                "The waiting row did not identify the current stack and its exact Workflow.")
+        require(fleet("--state", "approval") == [],
+                "Fleet CLI incorrectly classified a native workflow wait as managed approval.")
+
+
 def reconciliation_triggers(lab):
     name = "on-demand-check"
     resource = "iacstackreconcilerequests.iacstack.io"
@@ -1292,6 +1326,20 @@ def reconciliation_triggers(lab):
     initial_gate = lab.wait("gate inicial", lambda: lab.gate(name))
     lab.approval(initial_gate, "Approve")
     first = lab.terminal(name, "Ready", reason="Verified")
+    # Verify the permissions of the actual chart-installed controller, not
+    # only the separately managed, opt-in requester grant below.
+    deployment = lab.get(STACKS, "deployment", "iacstack-controller")
+    require(deployment["metadata"].get("annotations", {}).get("meta.helm.sh/release-name") ==
+            "iacstack-controller", "The controller was not installed by the chart.")
+    service_account = deployment["spec"]["template"]["spec"]["serviceAccountName"]
+    controller = f"--as=system:serviceaccount:{STACKS}:{service_account}"
+    for verb, resource_name, expected in (
+        ("get", resource, "yes"), ("list", resource, "yes"), ("watch", resource, "yes"),
+        ("create", resource, "no"), ("patch", resource, "no"), ("update", resource, "no"),
+        ("delete", resource, "no"), ("create", "iacstackapprovals.iacstack.io", "no"),
+    ):
+        access = lab.kubectl(controller, "-n", STACKS, "auth", "can-i", verb, resource_name, check=False)
+        require(access.stdout.strip() == expected, f"Chart RBAC for {verb} {resource_name}: {access.stdout}")
     stack_uid = lab.stack(name)["metadata"]["uid"]
     lab.new(other, suspend=True)
     other_uid = lab.wait("UID do outro IaCStack", lambda: (lab.stack(other) or {}).get("metadata", {}).get("uid"))
@@ -1329,6 +1377,29 @@ def reconciliation_triggers(lab):
                         "-p", '{"spec":{"stackUID":"another"}}', check=False).returncode != 0,
             "Actor can retarget the request.")
 
+    # These slots are seeded and triggered by the administrator. The API
+    # request stays visible in the slot without being acknowledged as a run.
+    blocked = "dependency-blocked-check"
+    lab.new(blocked, dependsOn=[{"name": other}])
+    lab.wait("dependência não pronta", lambda: lab.reason(blocked) == "DependencyBlocked")
+    lab.apply({
+        "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackReconcileRequest",
+        "metadata": {"name": blocked, "namespace": STACKS},
+        "spec": {"stackUID": lab.stack(blocked)["metadata"]["uid"], "sequence": 0},
+    })
+    for deferred, reason in ((other, "Suspended"), (blocked, "DependencyBlocked")):
+        stack = lab.stack(deferred)
+        result = lab.kubectl("-n", STACKS, "patch", resource, deferred, "--type=merge",
+                             "-p", '{"spec":{"sequence":1}}')
+        require(result.returncode == 0, f"Admin could not request {deferred}.")
+        lab.wait(f"motivo público {reason}", lambda: lab.reason(deferred) == reason)
+        slot = lab.get(STACKS, resource, deferred)
+        current = lab.stack(deferred)
+        require(slot["spec"]["sequence"] == 1 and
+                current["metadata"]["generation"] == stack["metadata"]["generation"] and
+                not current.get("status", {}).get("lastReconcileRequest") and not lab.workflows(deferred),
+                f"Deferred request was launched or acknowledged: {deferred}.")
+
     lab.external_change(name)
     request(1)
     gate = lab.wait("gate após pedido sob demanda", lambda: lab.gate(name))
@@ -1340,11 +1411,24 @@ def reconciliation_triggers(lab):
     lab.rollout_controller()
     lab.wait("mesma aprovação após reinício", lambda: lab.gate(name) == gate)
     require(len(lab.workflows(name)) == 2, "Another execution overlapped a pending approval.")
+    lab.wait("estado de espera visível no IaCStack", lambda: lab.reason(name) == "Waiting")
+    check_fleet_cli(lab, name, other, gate[0])
+    require(lab.get(STACKS, resource, name)["spec"]["sequence"] == 2 and
+            lab.stack(name)["status"]["lastReconcileRequest"]["sequence"] == 1,
+            "The operator cannot distinguish newer input from the in-flight acknowledgement.")
     require_cidr(lab, name, EXTERNAL)
     lab.approval(gate, "Approve")
     followup = lab.terminal(name, "Ready", after=first["sequence"] + 1, reason="NoChanges")
     require(followup["trigger"] == "OnDemand" and followup["sequence"] == first["sequence"] + 2,
             "Pending request was not processed exactly once.")
+    ack = lab.stack(name)["status"]["lastReconcileRequest"]
+    slot = lab.get(STACKS, resource, name)
+    require(ack["uid"] == slot["metadata"]["uid"] and ack["sequence"] == 2 and
+            ack["workflow"] == followup["workflow"] and followup["workflowUID"],
+            "The request acknowledgement did not match its final Workflow identity.")
+    require("scheduledFor" not in followup and "triggerSchedule" not in followup,
+            "An API request must not masquerade as a periodic slot.")
+    require(lab.reason(name) == "NoChanges", "No-op was not distinguishable on the stack.")
     require_cidr(lab, name, CHANGE)
     request(2)
     require(request(1, check=False).returncode != 0, "A previous request sequence was accepted.")
@@ -1359,6 +1443,13 @@ def reconciliation_triggers(lab):
     require(rejected.returncode != 0, "The API accepted interval and calendar together.")
     run = lab.terminal(scheduled, "Ready", after=baseline["sequence"], reason="NoChanges")
     require(run["trigger"] == "DriftCheck", "Cron did not run the normal drift path.")
+    require(run["triggerSchedule"] == "Cron", "The CRD did not preserve the cron trigger diagnostic.")
+    require(run["scheduledFor"].endswith("Z") and run["scheduledAt"].endswith("Z"),
+            "Periodic timestamps must use UTC.")
+    due = datetime.fromisoformat(run["scheduledFor"])
+    reserved = datetime.fromisoformat(run["scheduledAt"])
+    require(due.second == 0 and due.microsecond == 0 and due <= reserved,
+            "Cron status must distinguish the exact due minute from reservation.")
 
 
 SCENARIOS = {

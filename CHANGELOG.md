@@ -4,8 +4,16 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.2.0 — Reconciliation triggers
+
 - Add opt-in calendar-based drift checks with five-field cron and a named IANA time zone, as an alternative to the existing drift interval. Existing interval manifests retain their behavior.
 - Add delegated on-demand reconciliation for existing stacks through a named request slot. It shares the same execution and authorization path and does not grant stack edit or approval access.
+- Add read-only `kubectl iacstack list` for fleet triage by namespace, label, and state. The summary distinguishes managed approval from ordinary waiting and identifies the recorded Workflow without displaying inputs or credentials.
+- Correlate a reconciliation request or calendar slot with the recorded attempt and Workflow in status and controller logs.
+- Add bounded fleet-health metrics for approval, drift, and failed or blocked stacks. Metrics do not replace attempt-level audit evidence.
+- Offer optional tracing for the controller only, disabled by default. It does not instrument Argo or workflow steps.
+- Separate active workflow handling from scheduling the next attempt, without changing the execution contract.
+- Finalize stacks with the Retain policy without listing namespace dependencies; existing workflows still follow the usual lifecycle.
 - Upgrade: apply all candidate CRDs, including `IaCStackReconcileRequest`, before upgrading the controller. Helm does not upgrade objects under its `crds/` directory. See [reconciliation triggers](docs/reconciliation-triggers.md).
 
 ## v0.1.1 — Controller maintenance

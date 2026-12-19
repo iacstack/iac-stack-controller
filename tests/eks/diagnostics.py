@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract fixed diagnostic labels from private CloudFormation evidence."""
+"""Extract fixed diagnostic labels from private AWS lab evidence."""
 import json
 import re
 import sys
@@ -177,6 +177,43 @@ def summarize_workload(document):
     return sorted(lines) or ["- No allowlisted workload failure was identified."]
 
 
+# Match private text to fixed labels. Never interpolate the matched log line,
+# a supplied path, an AWS account, a digest, an endpoint, or a token.
+SESSION_SIGNATURES = (
+    (r"(?:INSTALLATION|UPGRADE) FAILED:", "Helm failed installing or upgrading Argo."),
+    (r"computed checksum did not match|FAILED open or read", "The Argo chart integrity check did not pass."),
+    (r"curl: \((?:6|7|22|28|35|60)\)", "The session reported an HTTP, DNS, or TLS download failure."),
+    (r"timed out waiting for the condition|exceeded its progress deadline",
+     "A Kubernetes rollout or readiness wait timed out."),
+    (r"no space left on device", "The build runner reported insufficient disk space."),
+    (r"toomanyrequests|ratelimitexceeded|429 Too Many Requests", "A container registry reported rate limiting."),
+    (r"failed to push|error pushing", "The Docker build reported a registry push failure."),
+    (r"no matching manifest|exec format error", "The container image or executable did not match the platform."),
+    (r"Run-scoped ECR tag already exists", "The ECR tag already existed for this run; the harness refused to reuse it."),
+    (r"one or more workspace version deletions", "S3 reported a failed workspace version deletion."),
+    (r"Transient workspace objects still remain", "The workspace check still found eligible object versions."),
+)
+
+SESSION_AWS_OPERATIONS = (
+    "ListObjectVersions", "DeleteObjects", "GetAuthorizationToken",
+    "ListPodIdentityAssociations", "CreatePodIdentityAssociation", "DescribePodIdentityAssociation",
+    "DescribeImages", "BatchGetImage", "InitiateLayerUpload", "CompleteLayerUpload", "PutImage",
+)
+
+
+def summarize_session(log):
+    findings = [
+        label for pattern, label in SESSION_SIGNATURES if re.search(pattern, log, re.I)
+    ]
+    for operation in SESSION_AWS_OPERATIONS:
+        # DescribeImages may report ImageNotFoundException in the expected
+        # before-build check. Report only authorization failures here.
+        aws_cli = rf"\((?:AccessDenied(?:Exception)?|UnauthorizedOperation|Forbidden|403)\)\s+when calling the {operation}\s+operation"
+        if re.search(aws_cli, log, re.I):
+            findings.append(f"AWS authorization failed during `{operation}`.")
+    return ["- " + label for label in findings] or ["- No allowlisted session error was identified."]
+
+
 if __name__ == "__main__":
     with open(sys.argv[1], encoding="utf-8") as src:
         mode = sys.argv[2] if len(sys.argv) > 2 else "cloudformation"
@@ -184,6 +221,8 @@ if __name__ == "__main__":
             messages = summarize_suite(src.read())
         elif mode == "pods":
             messages = summarize_pods(src.read())
+        elif mode == "session":
+            messages = summarize_session(src.read())
         elif mode == "status":
             messages = summarize_workload(json.load(src))
         else:

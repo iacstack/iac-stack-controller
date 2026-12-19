@@ -1,9 +1,74 @@
 import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
 import unittest
-from diagnostics import summarize, summarize_pods, summarize_suite, summarize_workload
+from diagnostics import summarize, summarize_pods, summarize_session, summarize_suite, summarize_workload
 
 
 class DiagnosticsTest(unittest.TestCase):
+
+    def test_session_report_uses_only_fixed_labels(self):
+        rows = summarize_session(
+            "An error occurred (AccessDenied) when calling the ListObjectVersions operation: "
+            "arn:private-account SENSITIVE_BUCKET\n"
+            "An error occurred (ImageNotFoundException) when calling the DescribeImages operation: "
+            "EXPECTED_PREBUILD_PROBE\n"
+            "ERROR: failed to push SECRET_AUTH_TOKEN"
+        )
+        self.assertEqual(rows, [
+            "- The Docker build reported a registry push failure.",
+            "- AWS authorization failed during `ListObjectVersions`.",
+        ])
+        self.assertEqual(summarize_session("raw credential fixture"),
+                         ["- No allowlisted session error was identified."])
+
+    def test_session_diagnose_reads_only_the_selected_object(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/eks-homologation.yml").read_text()
+        policy = workflow.split("inline-session-policy:", 1)[1].split("- name: Diagnose", 1)[0]
+        self.assertIn('"Action":"s3:GetObject"', policy)
+        self.assertNotIn("*", policy)
+        self.assertEqual(policy.count('"Resource"'), 1)
+        self.assertIn("inputs.evidence_kind == 'session-log' && 'session.log'", policy)
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            aws = directory / "aws"
+            aws.write_text(
+                "#!/bin/bash\n"
+                "set -eu\n"
+                'printf "%s\\n" "$*" >> "$MOCK_CALLS"\n'
+                'if [[ "$1 $2" == "sts get-caller-identity" ]]; then\n'
+                '  echo "$AWS_ACCOUNT_ID"; exit 0\n'
+                "fi\n"
+                '[[ "$1 $2" == "s3api get-object" ]]\n'
+                '[[ "$*" == *"iacstack-eks-e2e/sample/evidence/50542260168-1/session.log"* ]]\n'
+                'printf "%s\\n" "Error: INSTALLATION FAILED: SECRET_EVIDENCE_PAYLOAD" > "${@: -1}"\n'
+            )
+            aws.chmod(0o700)
+            summary = directory / "summary"
+            calls = directory / "aws-calls"
+            env = {**os.environ, "PATH": f"{directory}:{os.environ['PATH']}",
+                   "EKS_SESSION_ID": "sample", "EKS_EVIDENCE_RUN": "50542260168-1",
+                   "EKS_EVIDENCE_KIND": "session-log", "EKS_LAB_BUCKET": "private-fixture",
+                   "AWS_ACCOUNT_ID": "123456789012", "EKS_TEST_OUTPUT_DIR": str(directory),
+                   "GITHUB_STEP_SUMMARY": str(summary), "MOCK_CALLS": str(calls)}
+            subprocess.run(["bash", "tests/eks/diagnose.sh"], cwd=root, env=env, check=True)
+            self.assertEqual(calls.read_text().splitlines(), [
+                "sts get-caller-identity --query Account --output text",
+                "s3api get-object --bucket private-fixture --key "
+                "iacstack-eks-e2e/sample/evidence/50542260168-1/session.log "
+                "--expected-bucket-owner 123456789012 " + str(directory / "private-evidence"),
+            ])
+            self.assertIn("Helm failed installing or upgrading Argo.", summary.read_text())
+            self.assertNotIn("SECRET_EVIDENCE_PAYLOAD", summary.read_text())
+            calls.unlink()
+            env["EKS_EVIDENCE_KIND"] = "../session.log"
+            refused = subprocess.run(["bash", "tests/eks/diagnose.sh"], cwd=root, env=env)
+            self.assertEqual(refused.returncode, 2)
+            self.assertFalse(calls.exists())
+
     def event(self, reason, status="CREATE_FAILED"):
         return {"StackEvents": [{"ResourceType": "AWS::EKS::Nodegroup",
                                  "ResourceStatus": status, "ResourceStatusReason": reason}]}

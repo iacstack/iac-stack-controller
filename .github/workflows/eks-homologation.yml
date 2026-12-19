@@ -27,7 +27,7 @@ on:
       evidence_kind:
         description: For diagnose only, select the private evidence type
         type: choice
-        options: [cloudformation, tofu-suite, tofu-status, tofu-pods, terraform-suite, terraform-status, terraform-pods]
+        options: [cloudformation, session-log, tofu-suite, tofu-status, tofu-pods, terraform-suite, terraform-status, terraform-pods]
         default: cloudformation
       confirm_destroy:
         description: For down only, enter exact name iacstack-e2e-<session>
@@ -90,6 +90,7 @@ jobs:
           [[ "$EKS_OPERATION" =~ ^(up|test|down|diagnose)$ ]]
           if [[ "$EKS_OPERATION" == diagnose ]]; then
             [[ "$EKS_EVIDENCE_RUN" =~ ^[0-9]{8,20}-[1-9][0-9]{0,2}$ ]]
+            [[ "$EKS_EVIDENCE_KIND" =~ ^(cloudformation|session-log|tofu-suite|tofu-status|tofu-pods|terraform-suite|terraform-status|terraform-pods)$ ]]
           fi
           for value in "$AWS_ACCOUNT_ID" "$AWS_ROLE_ARN" "$EKS_LAB_BUCKET" "$EKS_CLUSTER_ROLE_ARN" "$EKS_NODE_ROLE_ARN" "$EKS_RUNNER_ROLE_ARN" "$EKS_ARTIFACT_ROLE_ARN"; do
             [[ -n "$value" ]]
@@ -157,7 +158,7 @@ jobs:
           mask-aws-account-id: true
           inline-session-policy: >-
             {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":"s3:GetObject",
-            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/${{ inputs.evidence_kind == 'tofu-suite' && 'tofu/suite.log' || inputs.evidence_kind == 'tofu-status' && 'tofu/diagnostics.json' || inputs.evidence_kind == 'tofu-pods' && 'tofu/failed-pods.log' || inputs.evidence_kind == 'terraform-suite' && 'terraform/suite.log' || inputs.evidence_kind == 'terraform-status' && 'terraform/diagnostics.json' || inputs.evidence_kind == 'terraform-pods' && 'terraform/failed-pods.log' || 'cfn-events.json' }}"}]}
+            "Resource":"arn:aws:s3:::${{ vars.EKS_LAB_BUCKET }}/iacstack-eks-e2e/${{ inputs.session }}/evidence/${{ inputs.evidence_run }}/${{ inputs.evidence_kind == 'session-log' && 'session.log' || inputs.evidence_kind == 'tofu-suite' && 'tofu/suite.log' || inputs.evidence_kind == 'tofu-status' && 'tofu/diagnostics.json' || inputs.evidence_kind == 'tofu-pods' && 'tofu/failed-pods.log' || inputs.evidence_kind == 'terraform-suite' && 'terraform/suite.log' || inputs.evidence_kind == 'terraform-status' && 'terraform/diagnostics.json' || inputs.evidence_kind == 'terraform-pods' && 'terraform/failed-pods.log' || 'cfn-events.json' }}"}]}
       - name: Diagnose a previous run from private evidence
         if: inputs.operation == 'diagnose'
         run: bash tests/eks/diagnose.sh

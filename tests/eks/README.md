@@ -174,11 +174,14 @@ A [rodada combinada #38](https://github.com/iacstack/iac-stack-controller/action
 
 Na branch de homologação, execute a operação `diagnose` com o mesmo
 `session` e `evidence_run` no formato `run-id-attempt`. O job assume a mesma
-role OIDC com uma permissão de sessão reduzida a ler um único arquivo
-`cfn-events.json` no bucket privado. Não precisa de um cluster vivo e não
-faz provisionamento nem escreve na AWS. O resumo mostra o recurso, a fase
-e, para falhas IAM reconhecidas, a ação e a role de laboratório ou de serviço.
-O motivo bruto e identificadores não autorizados não vão para o GitHub.
+role OIDC com uma permissão de sessão reduzida a ler exatamente o objeto
+selecionado no bucket privado. Use `evidence_kind=cloudformation` para
+falhas de provisionamento, ou `evidence_kind=session-log` para falhas antes
+da suíte (por exemplo, preparo das imagens) ou na limpeza final do workspace.
+Os tipos por motor continuam restritos ao arquivo selecionado. Não precisa
+de um cluster vivo; não faz provisionamento, listagem de objetos nem escreve
+na AWS. O resumo só mostra assinaturas reconhecidas; saída bruta, credenciais
+e identificadores privados não vão para o GitHub.
 
 ### Follow a run in GitHub Actions
 

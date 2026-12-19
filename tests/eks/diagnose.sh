@@ -4,9 +4,9 @@ set -euo pipefail
 umask 077
 : "${EKS_SESSION_ID:?}" "${EKS_EVIDENCE_RUN:?}" "${EKS_LAB_BUCKET:?}" "${AWS_ACCOUNT_ID:?}" "${EKS_TEST_OUTPUT_DIR:?}" "${GITHUB_STEP_SUMMARY:?}"
 [[ "$EKS_SESSION_ID" =~ ^[a-z][a-z0-9-]{3,23}$ && "$EKS_EVIDENCE_RUN" =~ ^[0-9]{8,20}-[1-9][0-9]{0,2}$ ]]
-[[ $(aws sts get-caller-identity --query Account --output text) == "$AWS_ACCOUNT_ID" ]]
 case "${EKS_EVIDENCE_KIND:-cloudformation}" in
   cloudformation) suffix=cfn-events.json; mode=cloudformation ;;
+  session-log) suffix=session.log; mode=session ;;
   tofu-suite) suffix=tofu/suite.log; mode=suite ;;
   tofu-status) suffix=tofu/diagnostics.json; mode=status ;;
   tofu-pods) suffix=tofu/failed-pods.log; mode=pods ;;
@@ -15,6 +15,7 @@ case "${EKS_EVIDENCE_KIND:-cloudformation}" in
   terraform-pods) suffix=terraform/failed-pods.log; mode=pods ;;
   *) exit 2 ;;
 esac
+[[ $(aws sts get-caller-identity --query Account --output text) == "$AWS_ACCOUNT_ID" ]]
 file="$EKS_TEST_OUTPUT_DIR/private-evidence"
 key="iacstack-eks-e2e/$EKS_SESSION_ID/evidence/$EKS_EVIDENCE_RUN/$suffix"
 printf '### AWS lab: read-only diagnostics\n\nSource run: `%s`.\n\n' "$EKS_EVIDENCE_RUN" >> "$GITHUB_STEP_SUMMARY"

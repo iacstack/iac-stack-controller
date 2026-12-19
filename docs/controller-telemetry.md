@@ -5,8 +5,9 @@ a Kubernetes watch or another API read on the reconciliation path:
 
 - `iacstack_waiting_executions{kind="approval|workflow"}` counts current
   unsuspended executions in the persisted waiting phase. `approval` means
-  that the managed approval gate is waiting for a usable human decision.
-  Argo-native or otherwise unknown waits remain `workflow`.
+  that the managed approval gate is `Pending` and awaiting the initial human
+  decision, like `kubectl iacstack list --state approval`. An invalid or changed
+  approval record, an Argo-native wait, or another wait stays `workflow`.
 - `time() - iacstack_oldest_wait_timestamp_seconds{kind="approval"}` shows the age
   of the oldest **observed waiting condition**, not the exact age of an Argo node.
   The timestamp is absent if none is known. Check

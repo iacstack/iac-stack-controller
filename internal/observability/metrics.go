@@ -38,7 +38,7 @@ func NewHealthCollector(reader client.Reader, namespace string) *HealthCollector
 	add("active_executions", "Number of stacks with unfinished executions.")
 	add("blocked_executions", "Number of stacks with a current blocked condition.")
 	add("waiting_executions", "Number of current executions observed waiting.", "kind")
-	add("oldest_wait_timestamp_seconds", "When the oldest execution started its current waiting condition; absent when unknown.", "kind")
+	add("oldest_wait_timestamp_seconds", "Oldest recorded ExecutionWaiting condition transition timestamp; absent when unknown.", "kind")
 	return c
 }
 
@@ -113,11 +113,8 @@ func currentWait(o *unstructured.Unstructured, h Health) (string, float64) {
 	status := object(o.Object["status"])
 	run := object(status["execution"])
 	kind := "workflow"
-	switch stringValue(run["approvalState"]) {
-	case "Pending", "InvalidDecision", "DecisionChanged":
-		if boolean(object(run["approval"])["pending"]) {
-			kind = "approval"
-		}
+	if run["approvalState"] == "Pending" && boolean(object(run["approval"])["pending"]) {
+		kind = "approval"
 	}
 	conditions, _ := status["conditions"].([]any)
 	for _, entry := range conditions {

@@ -67,6 +67,8 @@ func TestFleetWaitMetricsHaveBoundedLabels(t *testing.T) {
 	reader := fake.NewClientBuilder().WithScheme(runtime.NewScheme()).WithObjects(
 		makeStack("private-approval", "ExecutionWaiting", "Pending", false),
 		makeStack("private-native-wait", "ExecutionWaiting", "", false),
+		makeStack("private-invalid", "ExecutionWaiting", "InvalidDecision", false),
+		makeStack("private-replaced", "ExecutionWaiting", "DecisionChanged", false),
 		makeStack("private-other", "ExecutionWaiting", "Pending", true),
 		makeStack("private-running", "Reconciling", "", false),
 	).Build()
@@ -91,7 +93,7 @@ func TestFleetWaitMetricsHaveBoundedLabels(t *testing.T) {
 		}
 	}
 	if len(got) != 4 ||
-		got["iacstack_waiting_executions:approval"] != 1 || got["iacstack_waiting_executions:workflow"] != 1 ||
+		got["iacstack_waiting_executions:approval"] != 1 || got["iacstack_waiting_executions:workflow"] != 3 ||
 		got["iacstack_oldest_wait_timestamp_seconds:approval"] != 1767225600 ||
 		got["iacstack_oldest_wait_timestamp_seconds:workflow"] != 1767225600 {
 		t.Fatalf("unexpected waiting metrics: %v", got)

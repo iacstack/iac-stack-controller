@@ -10,7 +10,7 @@ undefined
 
 O [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) é um ponto de partida, não um repositório que você precisa alterar. Compare o [template direto do Quickstart](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) com o [template manual completo](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/examples/composable-pipeline/manual/workflow.yaml). O segundo já separa os passos e conserva o plano entre os Pods. Use-o como base.
 
-Parta de um **Kind descartável** com Argo Workflows, o controller e o RBAC do runner já configurados no Quickstart. Os comandos abaixo partem da instalação v0.2.0, com o controller em `platform-system`, o Argo em `argo-workflows` e o recurso de teste em `iacstack-quickstart`. Use um shell com Git, Python 3, `kubectl` e, para inspecionar o Argo, a CLI `argo`. No seu repositório, escolha onde guardar o exemplo. O exemplo será copiado para `my-workflows/` no passo 3. Nada muda no Quickstart original.
+Parta de um **Kind descartável** com Argo Workflows, o controller e o RBAC do runner já configurados no Quickstart. Na etapa de versões do Quickstart, selecione `CHART_VERSION=0.2.0` e `APP_VERSION=v0.2.0` **antes da instalação**; não use o valor mais antigo do exemplo. Se o cluster descartável já estiver executando outra versão, prepare um novo Kind com essas versões. Os comandos abaixo assumem essa instalação, com o controller em `platform-system`, o Argo em `argo-workflows` e o recurso de teste em `iacstack-quickstart`. Use um shell com Git, Python 3, `kubectl` e, para inspecionar o Argo, a CLI `argo`. No seu repositório, escolha onde guardar o exemplo. O exemplo será copiado para `my-workflows/` no passo 3. Nada muda no Quickstart original.
 
 
 ## 2. Leia o template de cima para baixo
@@ -79,6 +79,14 @@ Veja o trecho do template `plan` para entender como o Pod executa e devolve dado
 O `container` é o runner. `image` aponta para o runner de referência, `command` e `args` escolhem um script, e `env` liga valores do Argo às variáveis que o script lê. Você pode usar seu próprio runner, comandos e variáveis, desde que mantenha o contrato. O `outputs.parameters.valueFrom.path` lê um arquivo do Pod. Se o output deve ser visto pelo controller no Workflow, o exemplo o publica com `globalName`; `plan-exit` e `plan-token` sem `globalName` servem à lógica interna dos passos.
 
 Este é **um** desenho, não uma exigência do IaC Stack. Você pode usar `steps` ou um DAG, adicionar verificações e políticas, trocar a imagem e os scripts do runner, definir seus próprios parâmetros, variáveis e artefatos. O Argo oferece essas opções; o IaC Stack só precisa receber os sinais do contrato e, quando configurada, a autorização técnica precisa ser respeitada. As escolhas de identidade, permissões e armazenamento continuam sujeitas às regras da plataforma. Para explorar as opções, veja [WorkflowTemplate](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [referência de campos](https://argo-workflows.readthedocs.io/en/release-3.7/fields/) e [DAGs](https://argo-workflows.readthedocs.io/en/release-3.7/walk-through/dag/) do Argo.
+
+### Três ConfigMaps, três papéis
+
+| ConfigMap | Quem usa e para quê |
+|---|---|
+| Registry (`controller-config.yaml`) | O **IaC Stack Controller** lê na inicialização. Diz **qual** WorkflowTemplate chamar para cada alias. |
+| Scripts (`iacstack-compose-scripts`) | O **Argo** monta os scripts como arquivos no Pod. Eles dizem **como** o runner executa o exemplo. Nem o ConfigMap nem esses nomes de scripts são contrato; você pode embutir os scripts na imagem e remover esse volume. |
+| Configurações (`iacstack-compose-settings`) | O Pod recebe por `envFrom` as opções de execução do lab, como engine e backend. Não registra aliases e não é um lugar para credenciais. |
 
 ### O que é contrato e o que é do exemplo?
 

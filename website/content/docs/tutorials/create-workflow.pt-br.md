@@ -239,11 +239,13 @@ O exemplo acima continua usando ConfigMap para facilitar a leitura. Em um workfl
 
 O trecho abaixo é uma **variante de implementação**, não um passo do lab acima. Adapte para o seu template. Em `prepare`, configure a URL e a branch `main` **na configuração administrada pela plataforma**, não nos `inputs` da IaCStack. Use um repositório confiável com branch protegida e revisão obrigatória. Use um runner com Git e acesso ao repositório. O fetch parcial não baixa o histórico todo; ao arquivar, o Git materializa os arquivos do diretório de scripts. O exemplo usa um repositório público e não precisa de credenciais.
 
+**Não aponte o workflow real para a `main` pública do IaC Stack.** A URL abaixo é ilustrativa e esse repositório pode mudar sem aviso. Copie os scripts para **o repositório da sua organização** e configure no seu WorkflowTemplate a URL desse repositório e uma `main` protegida, com revisão. Fixar o commit de uma execução protege aquela tentativa, não impede que a próxima pegue uma alteração do repositório público.
+
 ```sh
 # Run in the initial Argo template, with "workspace" mounted at /workspace.
 set -euo pipefail
 umask 077
-SCRIPTS_URL=https://github.com/iacstack/iac-stack-controller.git
+SCRIPTS_URL=https://github.com/iacstack/iac-stack-controller.git # Exemplo; troque pelo seu repositório.
 SCRIPTS_REF=refs/heads/main
 checkout="$(mktemp -d)"
 trap 'rm -rf -- "$checkout"' EXIT

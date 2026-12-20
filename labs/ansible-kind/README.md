@@ -1,47 +1,80 @@
-# Ansible + Nginx on Kind (IaC Stack v0.2.0 baseline)
+# First Nginx with Ansible on Kind
 
-This separate lab uses the public IaC Stack release, Argo Workflows and an actual
-Ansible playbook, not Terraform state and not a VM. The runner only copies the
-IaC Stack contract CLI from the published runner image; it does not copy or
-execute an IaC engine. No AWS, EKS, SSH, credentials, or public endpoints.
+IaC Stack starts an Argo Workflow; Ansible creates the ConfigMap that contains
+a web page. Nginx mounts it and serves it over HTTP. That's the entire first
+exercise. Everything runs in a disposable local Kind cluster with the
+published IaC Stack v0.3.0. No cloud account, EC2, SSH, or Terraform apply.
 
-The IaCStack CR lives in `platform-system`. Its explicitly registered Argo alias
-uses a dedicated ServiceAccount in `argo-workflows`. Ansible talks to the
-Kubernetes API in that namespace; it can create ConfigMaps only there, and can
-get/patch only the demo ConfigMap. It cannot write elsewhere or create Secrets.
-This disposable demo deliberately disables approval for its workflow; it does
-not modify controller defaults or change a shared installation.
+[Leia em português](README.pt-BR.md)
 
-The lab fails unless it proves all three:
+## 1. Get the lab
 
-1. With no ConfigMap present, the stack starts Argo and Ansible creates the
-   page. The fixture then starts Nginx, which mounts the ConfigMap and serves it.
-2. The test manually edits the ConfigMap and verifies the drift over HTTP.
-   An IaCStackReconcileRequest runs Ansible again. It restores the page in place.
-   Nginx serves the corrected page without replacing or restarting its Pod.
-3. Another reconciliation on the same intent returns `NoChanges`, the Ansible
-   recap reports `changed=0`, and the API confirms the ConfigMap resourceVersion
-   and Nginx Pod identity did not change.
+Have Docker running and accessible to your user, plus Git, Python 3 with
+`venv`, Kind, kubectl and Helm on `PATH`. The first run downloads the
+Kubernetes and application images, two Helm charts and Python libraries,
+so it needs network access. Those prerequisites must already be installed;
+the lab itself uses no `sudo`, doesn't install OS packages, and doesn't
+need your existing kubeconfig.
 
-## Run
-
-Prerequisites: Python with PyYAML, Docker, Kind, kubectl, Helm, Git and registry
-access. From a checkout of this branch:
-
-```sh
+```bash
+git clone --depth 1 --branch lab/ansible-kind \
+  https://github.com/iacstack/iac-stack-controller.git iacstack-ansible-lab
+cd iacstack-ansible-lab
 python3 -m venv .venv
 . .venv/bin/activate
-pip install PyYAML==6.0.3
-python labs/ansible-kind/run.py --release v0.2.0 --diagnostics /tmp/iacstack-ansible-diag
+python -m pip install PyYAML==6.0.3
 ```
 
-The dedicated GitHub Actions workflow runs on changes to this lab. Where the
-workflow is registered for manual dispatch, pass the `release` input with an
-exact published version. The same local command takes `--release v0.3.0`
-after that version is published; `latest` and candidate tags are rejected.
-Passing v0.2.0 does not imply validation on newer versions. The lab pins the
-baseline Helm OCI digest and checks chart/app version for every run.
+Use the clone rather than downloading a ZIP or copying a single file: the
+lab records its Git revision in the IaCStack and reuses the repository's
+Kind and Argo test helpers.
 
-The temporary Kind cluster is removed on exit. Failure diagnostics contain
-only lab objects, events and logs; credentials and kubeconfig are excluded
-from CI artifacts. No release or image is published by this workflow.
+## 2. Serve your first page
+
+```bash
+python labs/ansible-kind/run.py
+```
+
+Look for `PASS create` and `PASS HTTP contains managed-by-ansible`. The
+script creates an isolated kubeconfig, installs Argo and the published
+controller, and submits an IaCStack in `platform-system`. Argo runs
+[the playbook](playbook.yaml) with its own ServiceAccount in `argo-workflows`.
+The playbook creates the ConfigMap; the lab starts the Nginx Deployment and
+checks the HTTP response from inside the Pod. The default run removes the
+cluster when it exits.
+
+To see the page in your own browser, repeat with `--keep-cluster`. Use the
+printed `kubectl port-forward` command and open `http://127.0.0.1:8080`.
+The forward binds to loopback only. Stop it with Ctrl+C, then run the
+printed `kind delete cluster` command. The isolated kubeconfig is local,
+not a file to share.
+
+## 3. Optional: repair drift, then prove the repeat is a no-op
+
+```bash
+python labs/ansible-kind/run.py --profile full
+```
+
+This starts a fresh cluster and repeats the first exercise. Then it changes
+the page and confirms HTTP serves `manually-drifted`. An
+`IaCStackReconcileRequest` asks Argo and Ansible to restore the intended page.
+Look for `PASS repair`, then `PASS noop` on the next request. The test
+checks that Nginx serves the restored content without restarting, and that
+the last run leaves the ConfigMap's Kubernetes resource version unchanged.
+
+## Scope and troubleshooting
+
+- Flags: `--release v0.3.0` (default) selects an exact published stable version;
+  `--diagnostics ./lab-logs` chooses where to keep failure diagnostics. Try
+  `--help` for the complete interface. The v0.2.0 compatibility run remains
+  [available as prior evidence](https://github.com/iacstack/iac-stack-controller/actions/runs/50630753045).
+- This lab uses a workflow alias authorized **without approval**, scoped to
+  the disposable ConfigMap example. The runner can create ConfigMaps in its
+  workflow namespace, but can get and patch only this named ConfigMap. The
+  harness checks that the runner cannot create ConfigMaps across namespaces or
+  create Secrets. Don't copy the example's approval settings into a shared
+  workflow.
+- If nothing runs, confirm Docker is up and Kind, kubectl and Helm are on
+  `PATH`. If the workflow fails, the command prints a short Pod log and
+  writes stack, Argo and event diagnostics for the disposable cluster.
+  Don't publish kubeconfig or credentials. No cloud validation is implied.

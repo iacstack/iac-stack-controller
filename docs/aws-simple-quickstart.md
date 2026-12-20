@@ -15,13 +15,13 @@ Use a role aprovada na sua organização ou, **somente num sandbox descartável*
 
 A trust policy de EKS Pod Identity confia em `pods.eks.amazonaws.com` para `sts:AssumeRole` e `sts:TagSession`; restrinja a role ao cluster, namespace e ServiceAccount autorizados. A AWS documenta [a configuração e os pré-requisitos de Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html). Use um perfil administrativo autorizado para criar a role e conferi-la; não forneça chaves estáticas ao Workflow.
 
+Com uma role já existente, selecione o contexto Kubernetes do sandbox e rode o bootstrap a partir do checkout desta documentação:
+
 ```bash
-# Defina CLUSTER, REGION e ROLE_ARN para o seu sandbox.
-kubectl create namespace sandbox
-kubectl -n sandbox create serviceaccount iacstack-aws-simple
-aws eks create-pod-identity-association --region "$REGION" --cluster-name "$CLUSTER" \
-  --namespace sandbox --service-account iacstack-aws-simple --role-arn "$ROLE_ARN"
+bash website/static/examples/aws-simple/connect-eks-identity.sh "$CLUSTER" "$REGION" "$ROLE_ARN"
 ```
+
+O script confere se o kubecontext corresponde ao cluster informado, cria ou reutiliza `sandbox/iacstack-aws-simple` e associa a role. Não cria nem altera IAM e não substitui uma associação existente que usa outra role. Para fazer manualmente, use a [associação da AWS CLI](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html).
 
 Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a associação. No EKS comum, confirme que o agente de Pod Identity está disponível nos nós do runner; no EKS Auto Mode, [o agente já vem integrado](https://docs.aws.amazon.com/eks/latest/best-practices/autosecure.html). Se sua organização já usa IRSA, reaproveite a ServiceAccount configurada via OIDC e não crie uma segunda associação. Em qualquer caso, valide a identidade no runner com uma checagem autenticada, por exemplo `aws sts get-caller-identity` em um pod de teste com a mesma ServiceAccount e AWS CLI.
 

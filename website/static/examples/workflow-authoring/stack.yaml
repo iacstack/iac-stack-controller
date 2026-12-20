@@ -1,0 +1,15 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: compose-my-manual
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/quickstart/module
+    version: 08e91a5a8000691cdda6c7180a99ac1f8a3a18b8
+  workflowRef: {name: my-manual}
+  inputs:
+    message: Hello from my approved workflow
+  lifecycle:
+    deletionPolicy: Retain

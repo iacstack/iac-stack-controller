@@ -1,6 +1,6 @@
 # Sua primeira stack AWS com IaC Stack
 
-Guia de sandbox. A ideia é chegar ao primeiro apply em poucos passos depois que o EKS, o Argo Workflows, o bucket de state e a identidade estiverem prontos. EC2 e armazenamento podem gerar custos. **A instalação Helm não cria recursos AWS nem IAM.** Enviar o CR inicia o workflow. O Terraform só roda depois da aprovação manual.
+Guia de sandbox. A ideia é chegar ao primeiro apply em poucos passos depois que o EKS, o Argo Workflows, o bucket de state e a identidade estiverem prontos. EC2 e armazenamento podem gerar custos. **A instalação Helm não cria recursos AWS nem IAM.** Veja a [separação de responsabilidades](https://iacstack.io/pt-br/docs/architecture/) entre controller, Argo e runner. Enviar o CR inicia o workflow. O Terraform só roda depois da aprovação manual.
 
 ## Antes de começar
 
@@ -159,7 +159,7 @@ argo -n sandbox node set "$WF" --node-field-selector "id=$NODE,phase=Running" \
   --output-parameter approval=Approve --phase Succeeded
 ```
 
-Use `Reject` para bloquear sem rodar Terraform. Veja o ID da instância no log do Workflow e confirme no console da região escolhida. O Argo executa no namespace do exemplo usando a identidade do runner, não a do IaC Stack.
+Use `Reject` para bloquear sem rodar Terraform. Veja o ID da instância no log do Workflow e confirme no console da região escolhida. O Argo executa no namespace do exemplo usando a identidade do runner, não a do IaC Stack. Veja [o contrato de execução](https://iacstack.io/pt-br/docs/reference/execution-contract/) para entender o que o workflow devolve ao controller, ou o [guia de troubleshooting](https://iacstack.io/pt-br/docs/operations/troubleshooting/) se ele não avançar.
 
 ## 5. Limpe o lab
 

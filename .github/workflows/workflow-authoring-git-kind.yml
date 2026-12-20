@@ -1,0 +1,90 @@
+name: Check Git-backed workflow authoring in Kind
+on:
+  push:
+    branches: [test/workflow-authoring-git-kind]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install Kind
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+      - name: Test the Git snapshot, registry and approval recipe
+        shell: bash
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'kind delete cluster --name workflow-docs >/dev/null 2>&1 || true; rm -rf "$work"' EXIT
+          cd "$work"
+          export KUBECONFIG="$work/kubeconfig"
+          kind create cluster --name workflow-docs --kubeconfig "$KUBECONFIG" --wait 180s
+          quickstart="$GITHUB_WORKSPACE/website/static/examples/quickstart"
+          helm upgrade --install argo-workflows argo-workflows \
+            --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
+            -n argo-workflows --create-namespace --wait --timeout 5m
+          helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+            --version 0.2.0 -n platform-system --create-namespace \
+            -f "$quickstart/controller-config.yaml" --wait --timeout 4m
+          kubectl kustomize "$quickstart" | sed 's|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:v0.2.0|g' | kubectl apply -f -
+          cp -R "$GITHUB_WORKSPACE/website/static/examples/workflow-authoring" my-workflows
+          kubectl kustomize my-workflows > rendered.yaml
+          kubectl apply --dry-run=server -f rendered.yaml
+          kubectl apply -k my-workflows
+          python3 - <<'PY' > tutorial.sh
+          import os
+          from pathlib import Path
+          import re
+          root = Path(os.environ["GITHUB_WORKSPACE"]) / "website/content/docs/tutorials"
+          pt = (root / "create-workflow.pt-br.md").read_text()
+          en = (root / "create-workflow.md").read_text()
+          chunks = lambda p: re.findall(r"^" + chr(96)*3 + r"bash\n(.*?)^" + chr(96)*3, p, re.S | re.M)
+          bash = chunks(pt)
+          assert bash == chunks(en), "Localized runnable blocks have diverged"
+          select = lambda start: next(x for x in bash if x.startswith(start))
+          print(select("NS=platform-system"))
+          print("printf '\\n' >> my-workflows/controller-config.yaml")
+          print("sed 's/^/  /' my-workflows/alias.yaml >> my-workflows/controller-config.yaml")
+          print(select("REGISTRY_CM="), select("kubectl apply -f my-workflows/stack.yaml"), sep="\n")
+          PY
+          source tutorial.sh
+          grep -F 'name: direct' my-workflows/controller-config.yaml
+          for i in {1..65}; do
+            wf="$(kubectl -n platform-system get iacstack compose-my-manual -o jsonpath='{.status.execution.workflow}')"
+            if [[ -n "$wf" ]]; then
+              node="$(kubectl -n argo-workflows get workflow "$wf" -o json 2>/dev/null | jq -r '[.status.nodes // {} | to_entries[] | select(.value.type == "Suspend" and .value.phase == "Running" and .value.displayName == "approval") | .key][0] // empty' || true)"
+              if [[ -n "$node" ]]; then break; fi
+            fi
+            sleep 4
+          done
+          if [[ -z "${node:-}" ]]; then
+            kubectl -n platform-system describe iacstack compose-my-manual
+            kubectl -n argo-workflows get workflows,pods
+            kubectl -n argo-workflows get workflow "$wf" -o json | jq '.status.nodes | to_entries[] | [.value.displayName,.value.phase,.value.message]' || true
+            exit 1
+          fi
+          [[ -z "$(kubectl -n iacstack-quickstart get cm compose-my-manual --ignore-not-found -o name)" ]]
+          scripts_revision="$(kubectl -n argo-workflows get workflow "$wf" -o json | jq -er '.status.outputs.parameters[] | select(.name == "scripts-revision") | .value')"
+          [[ "$scripts_revision" =~ ^[0-9a-f]{40}$ ]]
+          echo "Scripts snapshot before approval: $scripts_revision"
+          kubectl -n argo-workflows exec deployment/argo-workflows-server -- \
+            argo -n argo-workflows node set "$wf" --node-field-selector "id=$node,phase=Running" \
+            --output-parameter approval=Approve --phase Succeeded
+          kubectl -n platform-system wait --for=condition=Ready iacstack/compose-my-manual --timeout=5m
+          kubectl -n platform-system get iacstack compose-my-manual -o json |
+            jq -e '.status.execution.result == "Ready" and .status.execution.reason == "Verified"'
+          [[ "$(kubectl -n iacstack-quickstart get cm compose-my-manual -o jsonpath='{.data.message}')" == "Hello from my approved workflow" ]]
+          [[ "$(kubectl -n argo-workflows get workflow "$wf" -o json | jq -er '.status.outputs.parameters[] | select(.name == "scripts-revision") | .value')" == "$scripts_revision" ]]
+          kubectl -n argo-workflows get workflow "$wf" -o json | jq -e '.status.outputs.parameters[] | select(.name == "execution-result") | .value | fromjson | .outcome == "Verified"'
+          echo "Git tutorial accepted: pinned script revision, native approval, technical grant, and verified apply."

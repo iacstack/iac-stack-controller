@@ -58,6 +58,36 @@ class InstallParityTest(unittest.TestCase):
         self.assertEqual({d["kind"] for d in helm if d["kind"] in RBAC_KINDS}, {"Role", "RoleBinding"})
         self.assertEqual({d["kind"] for d in kustomize if d["kind"] in RBAC_KINDS}, {"Role", "RoleBinding"})
 
+    def test_aws_simple_is_opt_in_and_uses_existing_identity(self):
+        base = ["helm", "template", "iacstack-controller", "charts/iacstack-controller",
+                "--namespace", "platform-system"]
+        disabled = documents(*base)
+        self.assertFalse(any(d["kind"] == "WorkflowTemplate" for d in disabled))
+        resources = documents(*base, "--set", "awsSimple.enabled=true",
+                              "--set", "awsSimple.namespace=sandbox",
+                              "--set", "awsSimple.serviceAccountName=existing-runner",
+                              "--set", "awsSimple.state.bucket=example-backend-bucket",
+                              "--set", "awsSimple.state.region=us-east-1",
+                              "--set", "awsSimple.state.prefix=test-cluster")
+        templates = [d for d in resources if d["kind"] == "WorkflowTemplate"]
+        self.assertEqual(len(templates), 1)
+        workflow = templates[0]
+        self.assertEqual(workflow["metadata"]["namespace"], "sandbox")
+        self.assertEqual(workflow["spec"]["serviceAccountName"], "existing-runner")
+        self.assertFalse(any(d["kind"] in {"IaCStack", "Secret"} for d in resources))
+        self.assertFalse(any(d["kind"] == "ServiceAccount" and
+                             d["metadata"]["name"] == "existing-runner" for d in resources))
+        config = next(yaml.safe_load(d["data"]["controller-config.yaml"])
+                      for d in resources if d["kind"] == "ConfigMap" and "controller-config.yaml" in d["data"])
+        self.assertEqual(config["defaultWorkflow"], "iacstack")
+        alias = next(w for w in config["workflows"] if w["name"] == "aws-simple")
+        self.assertEqual(alias["namespace"], "sandbox")
+        self.assertEqual(alias["templateRef"]["name"], workflow["metadata"]["name"])
+        self.assertEqual(alias["serviceAccountName"], "existing-runner")
+        script = next(d["data"]["run.sh"] for d in resources
+                      if d["kind"] == "ConfigMap" and "run.sh" in d["data"])
+        subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+
 
 if __name__ == "__main__":
     unittest.main()

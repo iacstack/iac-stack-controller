@@ -18,7 +18,7 @@ for file in workflow.yaml claim-rbac.yaml kustomization.yaml alias.yaml stack.ya
 done
 ```
 
-Open [workflow.yaml]({{< site-asset "examples/workflow-authoring/workflow.yaml" >}}). `apiVersion` and `kind` select the Argo API; `metadata` names the WorkflowTemplate and sets its namespace. In `spec`, `entrypoint: main` points to the local `main` template, which contains the graph. It is neither a parameter nor the Git branch. In `steps`, groups run in order, and steps in one group can run in parallel. `arguments` declares inputs; `serviceAccountName` gives the Pods an identity. Each `container` selects its image and command and passes data through `args` and `env`.
+Open [workflow.yaml]({{< site-asset "examples/workflow-authoring/workflow.yaml" >}}). `apiVersion` and `kind` select the Argo API; `metadata` names the WorkflowTemplate and sets its namespace. In `spec`, `entrypoint: main` points to the local `main` template, which contains the graph. It is neither a parameter nor the Git branch. In `steps`, groups run in order, and steps in one group can run in parallel. `arguments` declares inputs; `serviceAccountName` gives the Pods an identity. Each `container` selects its image and command and passes data through `args` and `env`. `securityContext` keeps Pods non-root and sets a shared group for writing to the volume.
 
 {{< workflow-authoring-yaml "Full WorkflowTemplate YAML (including outputs)" >}}
 

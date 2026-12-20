@@ -8,7 +8,7 @@ Você vai criar um workflow com três fases: **Plan → Aprovação → Apply**.
 
 ## 1. Monte o WorkflowTemplate
 
-Para acompanhar o exemplo, use um cluster Kind com Argo Workflows e IaC Stack instalados ([guia de instalação]({{< relref "/docs/getting-started/quickstart" >}})). O [template direto do Quickstart](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) é uma referência para ver o formato básico. Baixe o exemplo manual para uma pasta no seu próprio repositório:
+Para acompanhar o exemplo, use um cluster Kind com Argo Workflows e IaC Stack instalados ([guia de instalação]({{< relref "/docs/getting-started/quickstart" >}})). O [template direto do Quickstart](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/workflow.yaml) é uma referência para ver o formato básico. Baixe o exemplo manual para uma pasta no seu próprio repositório:
 
 ```bash
 mkdir -p my-workflows

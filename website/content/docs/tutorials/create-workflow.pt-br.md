@@ -10,7 +10,7 @@ Você vai criar um WorkflowTemplate do Argo com três fases: **Plan → Aprovaç
 
 - **Argo Workflows** executa o grafo. Você define as etapas, a ordem, as condições e a pausa de aprovação no WorkflowTemplate.
 - **IaC Stack** recebe a intenção, chama o workflow associado e acompanha os sinais do contrato. Quando configurado, concede autorização técnica à tentativa que ainda pode aplicar a mudança revisada.
-- **Runner** implementa a lógica de cada etapa: resolve a origem, roda o engine, guarda o plano, aplica e comunica o resultado. Aqui ele usa OpenTofu num Kind descartável, sem credenciais de nuvem.
+- **Runner** implementa a lógica de cada etapa: resolve a origem, roda o engine, guarda o plano, aplica e comunica o resultado. Aqui ele usa OpenTofu, sem credenciais de nuvem.
 
 ## 2. Leia o template de cima para baixo
 
@@ -103,7 +103,7 @@ Mantenha `contract.authorization: true` neste guia. **Aprovação humana** respo
 
 Para começar com um exemplo conhecido, compare o [template direto do Quickstart](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) com o [template manual completo](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/examples/composable-pipeline/manual/workflow.yaml). Copie o manual para uma pasta do seu repositório. As etapas auxiliares já separam a revisão e conservam o plano entre Pods.
 
-Prepare um cluster descartável seguindo o [Quickstart em Kind]({{< relref "/docs/getting-started/quickstart" >}}). Na etapa de versões, use `CHART_VERSION=0.2.0` e `APP_VERSION=v0.2.0` antes de instalar. Se o seu Kind descartável já roda outra versão, prepare um novo com essas versões. Mantenha o controller em `platform-system`, o Argo em `argo-workflows` e o alvo do exemplo em `iacstack-quickstart`. Você vai usar Git, Python 3, `kubectl` e a CLI `argo`. Nos comandos abaixo, a pasta de destino é `my-workflows/`.
+Para acompanhar o exemplo, use um cluster Kind com Argo Workflows e IaC Stack instalados ([guia de instalação]({{< relref "/docs/getting-started/quickstart" >}})). Os comandos usam os namespaces e o RBAC desse guia, e os exemplos fixam a v0.2.0.
 
 Os comandos copiam o template **junto com os scripts e as configurações de suporte**. A lista `resources` é reduzida ao cenário manual e o RBAC técnico fica restrito à nova stack.
 

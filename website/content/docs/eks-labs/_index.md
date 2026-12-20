@@ -14,6 +14,8 @@ hide_summary: true
 
 Use an existing EKS cluster to try Terraform on AWS. Start with a direct security group apply, then see what approval and OPA add. Each scenario can run on its own.
 
+For your first run, start with direct apply and [clean up the resource]({{< relref "/docs/eks-labs/cleanup" >}}) when you finish.
+
 [1. Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. OPA governance]({{< relref "/docs/eks-labs/opa-governance" >}})
 
 ## 1. Check the prerequisites
@@ -46,7 +48,7 @@ helm upgrade --install argo-workflows argo-workflows \
   --namespace argo-workflows --create-namespace --wait --timeout 5m
 ```
 
-Install the example ServiceAccounts and Kubernetes permissions:
+Install the example ServiceAccounts and Kubernetes permissions. [Argo RBAC](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-rbac/) lets Pods publish results; the separate IAM role below grants AWS access:
 
 ```bash
 kubectl wait --for=condition=Established \
@@ -60,7 +62,7 @@ kubectl -n argo-workflows create role iacstack-quickstart-results \
 
 Create the IAM roles in the sandbox account, then use [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html) to associate each role with the ServiceAccount listed below, in `argo-workflows`. Use the rendered policies as examples and fill in the trust relationship shown in [`pod-trust.json`]({{< site-asset "examples/eks-lab/pod-trust.json" >}}).
 
-The alias in [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) maps the stack request to a WorkflowTemplate (`templateRef.name`) and a ServiceAccount (`serviceAccountName`). Argo uses that account for the runner pod, which gets the IAM role's permissions. The controller does not use those permissions.
+The alias in [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) maps the stack request to a WorkflowTemplate (`templateRef.name`) and a ServiceAccount (`serviceAccountName`). Argo uses that account for the runner pod, which gets the IAM role's permissions. The controller does not use those permissions. See [which component does what]({{< relref "/docs/architecture" >}}).
 
 | Lab | ServiceAccount | Example policy |
 | --- | --- | --- |
@@ -72,7 +74,7 @@ For the HTML reader, check the server ServiceAccount name with `kubectl -n argo-
 
 ## 4. Install the controller and lab workflows
 
-Use a dedicated installation: these values register the lab aliases and replace any existing alias list.
+Use a dedicated installation: these values register the lab aliases and replace the existing list. For other clusters or upgrades, see [Helm installation]({{< relref "/docs/getting-started/helm" >}}) and [chart lifecycle]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
@@ -103,7 +105,7 @@ Open [https://localhost:2746](https://localhost:2746) with the short-lived token
 
 ## Where to edit {#how-to-read-the-lab-files}
 
-- **Request and inputs:** [`direct-stack.yaml`]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}), under `spec.inputs` and `spec.workflowRef.name`.
+- **Request and inputs:** [`direct-stack.yaml`]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}), under `spec.inputs` and `spec.workflowRef.name`. Find the fields in the [API reference]({{< relref "/docs/reference/iacstack-api" >}}).
 - **Alias, identity, and outputs:** [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}). Preserve the [execution contract]({{< relref "/docs/reference/execution-contract" >}}) when editing outputs.
 - **Workflow and steps:** [`workflows/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}) defines the sequence; [`workflows/steps/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/steps/direct.yaml" >}}) selects the runner image and calls the [plan script]({{< site-asset "examples/eks-lab/scripts/security-group/plan.sh" >}}). See the [Argo WorkflowTemplate guide](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/) to write your own.
 

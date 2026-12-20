@@ -205,12 +205,23 @@ else:
 
         result = verify()
         self.assertEqual(result.returncode, 0, result.stderr)
+        docs_assets = (
+            "website/layouts/_shortcodes/quickstart-command.html",
+            "website/static/examples/consumer/workflow.yaml",
+            "website/static/examples/kind-lab/manual-workflow.yaml",
+            "website/static/examples/eks-lab/workflows/steps/direct.yaml",
+            "website/static/examples/eks-lab/workflows/steps/manual.yaml",
+            "website/static/examples/eks-lab/workflows/steps/opa.yaml",
+        )
+        result = verify(MOCK_DIFF="\n".join(docs_assets))
+        self.assertEqual(result.returncode, 0, result.stderr)
         for overrides in (
             {"PR_HEAD_REPOSITORY": "fork/iac-stack-controller"},
             {"PR_HEAD_BRANCH": "test/other"}, {"PR_BASE_BRANCH": "dev"},
             {"PR_BASE_SHA": "0" * 40}, {"MERGE_TREE": "0" * 40},
             {"MOCK_DIFF": "internal/controller/reconciler.go"},
             {"MOCK_DIFF": "website/i18n/other.yaml"},
+            {"MOCK_DIFF": "website/static/examples/eks-lab/workflows/other.yaml"},
             {"MOCK_KIND_SHA": "0" * 40}, {"GATE_RESULT": "failed"},
             {"MISSING_RUN": "1"},
         ):

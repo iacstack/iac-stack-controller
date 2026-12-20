@@ -25,6 +25,12 @@ while IFS= read -r path; do
   case "$path" in
     README.md|CHANGELOG.md|docs/*|website/content/*|website/layouts/home.html|website/hugo.*|website/config/*|\
     website/i18n/en.yaml|website/i18n/pt-br.yaml|\
+    website/layouts/_shortcodes/quickstart-command.html|\
+    website/static/examples/consumer/workflow.yaml|\
+    website/static/examples/eks-lab/workflows/steps/direct.yaml|\
+    website/static/examples/eks-lab/workflows/steps/manual.yaml|\
+    website/static/examples/eks-lab/workflows/steps/opa.yaml|\
+    website/static/examples/kind-lab/manual-workflow.yaml|\
     internal/cli/*|internal/controller/reconciler_test.go|tests/e2e/run.py|tests/release/test_bundle_promotion.py|\
     .github/ci/release-bundle.sh|.github/ci/release-pr-kind.sh|\
     .github/workflows/iacstack-kind-e2e.yml|.github/workflows/release-candidate.yml|\

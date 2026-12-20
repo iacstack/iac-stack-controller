@@ -20,7 +20,7 @@ on:
         description: IaC engine for test only
         type: choice
         options: [both, terraform, tofu]
-        default: both
+        default: terraform
       evidence_run:
         description: For diagnose only, GitHub run ID and attempt, e.g. 47332809208-1
         type: string
@@ -65,8 +65,8 @@ jobs:
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
       EKS_KUBERNETES_VERSION: '1.35'
       EKS_OPERATION: ${{ inputs.operation }}
-      EKS_CANDIDATE_SHA: '6f5e8f52c8489795dc50ec681f8de265d7e335bd'
-      EKS_EXPECTED_CANDIDATE_TREE: 'd6f0f546052cef0d4c6c3cabc05a14d74d330c1e'
+      EKS_CANDIDATE_SHA: 'd1f258b65b466e6f876840bc2a460edf85004a50'
+      EKS_EXPECTED_CANDIDATE_TREE: '12a9731e60fd8456f7b5af31e43b2fb13d420df6'
       EKS_SESSION_ID: ${{ inputs.session }}
       EKS_TEST_SUITE: ${{ inputs.suite }}
       EKS_TEST_ENGINE: ${{ inputs.engine }}
@@ -88,6 +88,9 @@ jobs:
           [[ "$AWS_ACCOUNT_ID" =~ ^[0-9]{12}$ && "$EKS_SESSION_ID" =~ ^[a-z][a-z0-9-]{3,23}$ ]]
           [[ "$EKS_LAB_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
           [[ "$EKS_OPERATION" =~ ^(up|test|down|diagnose)$ ]]
+          if [[ "$EKS_OPERATION" == test ]]; then
+            [[ "$EKS_TEST_ENGINE" == terraform ]]
+          fi
           if [[ "$EKS_OPERATION" == diagnose ]]; then
             [[ "$EKS_EVIDENCE_RUN" =~ ^[0-9]{8,20}-[1-9][0-9]{0,2}$ ]]
             [[ "$EKS_EVIDENCE_KIND" =~ ^(cloudformation|session-log|tofu-suite|tofu-status|tofu-pods|terraform-suite|terraform-status|terraform-pods)$ ]]

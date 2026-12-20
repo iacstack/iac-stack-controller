@@ -10,7 +10,7 @@ You will create an Argo WorkflowTemplate with three phases: **Plan â†’ Approval 
 
 - **Argo Workflows** executes the graph. You define its steps, order, conditions, and approval pause in the WorkflowTemplate.
 - **IaC Stack** receives intent, calls the associated workflow, and tracks the contract signals. When configured to do so, it grants technical authorization to the attempt still permitted to apply the reviewed change.
-- **The runner** implements each step: it resolves the source, runs the engine, saves the plan, applies it, and reports the outcome. Here it runs OpenTofu on disposable Kind without cloud credentials.
+- **The runner** implements each step: it resolves the source, runs the engine, saves the plan, applies it, and reports the outcome. Here it runs OpenTofu without cloud credentials.
 
 ## 2. Read the template from top to bottom
 
@@ -103,7 +103,7 @@ Keep `contract.authorization: true` in this guide. **Human approval** answers â€
 
 To start from a known example, compare the [direct Quickstart template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) with the [complete manual template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/examples/composable-pipeline/manual/workflow.yaml). Copy the manual example to a directory in your own repository. Its helper steps separate review and carry the saved plan between Pods.
 
-Set up a disposable cluster using the [Kind Quickstart]({{< relref "/docs/getting-started/quickstart" >}}). At version selection, use `CHART_VERSION=0.2.0` and `APP_VERSION=v0.2.0` before installing. If your disposable cluster already runs a different version, prepare a new Kind cluster with these versions. Keep the controller in `platform-system`, Argo in `argo-workflows`, and the example target in `iacstack-quickstart`. You'll use Git, Python 3, `kubectl`, and the `argo` CLI. The commands below use `my-workflows/` as the destination.
+To follow the example, use a Kind cluster with Argo Workflows and IaC Stack installed ([installation guide]({{< relref "/docs/getting-started/quickstart" >}})). The commands use that guide's namespaces and RBAC, and the examples pin v0.2.0.
 
 The commands copy the template **with its supporting scripts and settings**. The `resources` list is reduced to the manual scenario and the claim RBAC is restricted to the new stack.
 

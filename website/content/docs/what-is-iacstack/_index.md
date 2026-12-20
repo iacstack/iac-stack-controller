@@ -44,11 +44,13 @@ The Go binary `iacstack` helps the pipeline read intent and produce a result in 
 | Flow | What happens |
 | --- | --- |
 | **Create or update** | The controller starts an attempt for the new intent. The workflow validates, plans, runs its configured checks, and applies the plan when permitted. |
-| **Detect drift** | At the configured interval, the controller schedules a check. The workflow compares desired and actual infrastructure and can report a difference, such as a change made in the cloud console. |
+| **Detect drift** | The controller schedules the check on the configured interval or cron. The workflow compares desired and actual infrastructure and can report a difference, such as a change made in the cloud console. |
 | **Remediate drift** | When policy allows it, the workflow corrects the difference automatically and verifies the outcome. A policy that requires review lets the plan wait for approval. |
 
 Imagine a stack that declares three instances. The first execution plans and creates all three. If someone removes one outside IaC, a subsequent check can detect the difference. A governed workflow can restore the instance automatically or pause to let the team review the corrective plan.
 
-[Get started]({{< relref "/docs/getting-started" >}}) · [Try it on Kind]({{< relref "/docs/getting-started/quickstart" >}})
+**Next step: [Create your first stack in Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) and [Platform Engineering integration]({{< relref "/docs/concepts/platform-engineering" >}}) to see how this interface fits GitOps, Backstage and internal developer platforms.
+
+IaC Stack is pre-1.0: evaluate API and workflow compatibility before adopting it in production.

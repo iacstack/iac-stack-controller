@@ -44,11 +44,13 @@ O binário em Go `iacstack` ajuda a pipeline a ler a intenção e produzir o res
 | Fluxo | O que acontece |
 | --- | --- |
 | **Criar ou atualizar** | O controller inicia uma tentativa para a nova intenção. O workflow executa validate e plan, passa pelos controles configurados e aplica o plano quando permitido. |
-| **Detectar drift** | No intervalo configurado, o controller agenda uma checagem. O workflow compara o estado desejado com o recurso atual e pode reportar uma diferença, como uma alteração feita no console. |
+| **Detectar drift** | O controller agenda a checagem pelo intervalo ou cron configurado. O workflow compara o estado desejado com o recurso atual e pode reportar uma diferença, como uma alteração feita no console. |
 | **Corrigir drift** | Se a política permitir, o workflow corrige automaticamente e verifica o resultado. Uma política que exige revisão mantém a alteração pendente até a aprovação. |
 
 Imagine uma stack declarando três instâncias. Na criação, a pipeline calcula o plano e cria as três. Se alguém remover uma delas fora do IaC, a próxima checagem pode detectar a diferença. Um workflow governado pode restaurar a instância automaticamente ou pausar para que a equipe revise o plano de correção.
 
-[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Experimente no Kind]({{< relref "/docs/getting-started/quickstart" >}})
+**Próximo passo: [Crie sua primeira stack no Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) e [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) para entender como essa interface se encaixa em GitOps, Backstage e plataformas internas.
+
+O IaC Stack ainda é pré-1.0: avalie a compatibilidade da API e dos workflows antes de adotá-lo em produção.

@@ -92,3 +92,5 @@ outputs:
 Artifact reads require Workflow read access. The Argo Server reads storage using its own identity and returns the authorized, retained artifact to the operator. Operators do not need S3 credentials. A private storage location is not a substitute for deciding which outputs to publish: never declare a sensitive saved Apply input as a review artifact. If multiple attempts share a step name, use its exact `--node` ID from `steps`. Reading any output is separate from handing in a decision; `plan` remains a shortcut for the plan linked to the pending gate.
 
 The test workflow exercises Terraform and OpenTofu on disposable Kind clusters. It checks artifact access after deleting the Plan Pod, Kubernetes RBAC, wrong-plan and expired decisions, approval and rejection, and all five example pipelines.
+
+**Next step:** [Reuse your existing modules and scripts](https://iacstack.io/docs/tutorials/bring-your-own/) without handing ownership of the same state to two pipelines.

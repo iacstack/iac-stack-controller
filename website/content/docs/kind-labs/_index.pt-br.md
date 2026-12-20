@@ -7,6 +7,8 @@ toc_hide: true
 hide_summary: true
 ---
 
+**Local · Sem AWS · Quickstart Kind concluído · Reserve 10–15 min por exercício.**
+
 [Todos os laboratórios]({{< relref "/docs/labs" >}})
 
 

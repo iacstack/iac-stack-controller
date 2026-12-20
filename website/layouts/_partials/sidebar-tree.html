@@ -1,0 +1,49 @@
+{{- /* Curated docs navigation. Use page lookups to retain localized URLs and aliases. */ -}}
+{{- $page := .context -}}
+{{- $pt := eq $page.Site.Language.Lang "pt-br" -}}
+{{- $groups := slice
+  (dict "title" (cond $pt "Comece aqui" "Start here") "items" (slice
+    (dict "path" "/docs/what-is-iacstack" "label" (cond $pt "Visão geral" "Overview"))
+    (dict "path" "/docs/architecture" "label" (cond $pt "Arquitetura" "Architecture"))
+    (dict "path" "/docs/getting-started/quickstart" "label" (cond $pt "Primeira stack no Kind" "First stack in Kind"))
+    (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Core concepts"))))
+  (dict "title" (cond $pt "Operação e CLI" "Operations and CLI") "items" (slice
+    (dict "path" "/docs/operations/troubleshooting" "fragment" "#stack-status" "label" (cond $pt "Diagnóstico com a CLI" "Status CLI"))
+    (dict "path" "/docs/operations/troubleshooting" "label" "Troubleshooting")
+    (dict "path" "/docs/operations/helm-lifecycle" "label" (cond $pt "Atualização e rollback" "Upgrade and rollback"))))
+  (dict "title" (cond $pt "Referência técnica" "Technical reference") "items" (slice
+    (dict "path" "/docs/reference/iacstack-api" "label" "API / CRD")
+    (dict "path" "/docs/reference/execution-contract" "label" (cond $pt "Contrato de execução" "Execution contract"))
+    (dict "path" "/docs/getting-started/helm" "label" (cond $pt "RBAC e namespaces" "RBAC and namespaces"))
+    (dict "path" "/docs/operations/release-security" "label" (cond $pt "Segurança da release" "Release security")))) -}}
+<div id="td-sidebar-menu" class="td-sidebar__inner">
+  <form class="td-sidebar__search d-flex align-items-center">
+    {{ partial "search-input.html" $page }}
+    <button class="btn btn-link td-sidebar__toggle" type="button"
+      data-bs-toggle="collapse" data-bs-target="#td-section-nav" aria-controls="td-section-nav"
+      aria-expanded="false" aria-label="{{ cond $pt "Mostrar navegação" "Toggle section navigation" }}"></button>
+  </form>
+  <nav id="td-section-nav" class="td-sidebar-nav collapse" aria-label="{{ cond $pt "Navegação da documentação" "Documentation navigation" }}">
+    {{ if and $page.Site.Params.ui.sidebar_lang_menu (gt (len $page.Site.Home.Translations) 0) }}
+    <div class="td-sidebar-nav__section nav-item d-block d-lg-none">{{ partial "navbar-lang-selector.html" $page }}</div>
+    {{ end }}
+    <ul class="td-sidebar-nav__section pe-md-3 ul-0">
+      {{ range $groups }}
+      <li class="td-sidebar-nav__section-title td-sidebar-nav__section mb-3">
+        <span class="fw-bold">{{ .title }}</span>
+        <ul class="list-unstyled ps-2 mt-1">
+          {{ range .items }}
+            {{- $entry := . -}}
+            {{- $target := $page.Site.GetPage $entry.path -}}
+            {{- if not $target }}{{ errorf "Missing docs navigation target %s for %s" $entry.path $page.Site.Language.Lang }}{{ end -}}
+            {{- with $target }}
+              {{- $active := and (eq . $page) (not $entry.fragment) }}
+              <li><a href="{{ .RelPermalink }}{{ $entry.fragment | default "" }}" class="td-sidebar-link td-sidebar-link__page align-left{{ if $active }} active{{ end }}"{{ if $active }} aria-current="page"{{ end }}>{{ $entry.label }}</a></li>
+            {{- end }}
+          {{ end }}
+        </ul>
+      </li>
+      {{ end }}
+    </ul>
+  </nav>
+</div>

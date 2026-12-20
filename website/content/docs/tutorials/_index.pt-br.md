@@ -6,16 +6,27 @@ weight: 30
 aliases: ["/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-security-review/", "/docs/tutorials/infracost-review/"]
 ---
 
-Se você ainda não rodou a primeira stack, [comece pelo Kind]({{< relref "/docs/getting-started/quickstart" >}}). Volte aqui quando quiser adaptar a pipeline, conectar o Git ou preparar uma adoção.
+Use estes guias depois de rodar uma stack, quando quiser adaptar o workflow às ferramentas e aos controles do time. Se ainda não rodou uma, use primeiro o [quickstart em Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
-| Quero… | Guia |
-| --- | --- |
-| **Definir e executar meu próprio workflow** | [Crie e registre um WorkflowTemplate no Argo]({{< relref "/docs/tutorials/create-workflow" >}}) |
-| **Entregar a declaração via GitOps** | [Sincronize uma IaCStack no Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}) |
-| **Reaproveitar uma pipeline existente** | [Traga seu próprio workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) ou [migre um pipeline do GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) |
-| **Criar uma pipeline com várias etapas** | [Monte o WorkflowTemplate]({{< relref "/docs/tutorials/build-pipeline" >}}) e [transporte o plano entre pods]({{< relref "/docs/tutorials/workspace-artifacts" >}}) |
-| **Usar minhas ferramentas e minha imagem** | [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) |
-| **Ajustar a revisão no Argo** | [Personalize formulários, labels e relatórios]({{< relref "/docs/argo-customization" >}}) |
-| **Entender a interface com o controller** | [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) e [referência da CLI]({{< relref "/docs/reference/execution-cli" >}}) |
+**Comece por [criar e registrar seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}).**
+
+## Traga Terraform ou OpenTofu
+
+- [Traga seu workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}}): preserve seus módulos, backend e scripts; adapte as etapas ao template registrado no Argo.
+- [Migre do GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) ou [monte uma pipeline com várias etapas]({{< relref "/docs/tutorials/build-pipeline" >}}) e [passe o plano entre pods]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
+
+## Traga Ansible
+
+Siga [Execute um playbook Ansible]({{< relref "/docs/tutorials/ansible" >}}) e use o [guia de runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) para incluir suas ferramentas e siga o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}). Um workflow registrado pode rodar seu playbook. Uma receita ponta a ponta de Ansible para esta release e a configuração de EC2 via SSM estão no plano, não são cobertas por este guia.
+
+## Traga scripts shell ou uma CLI
+
+Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts" >}}). [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) para devolver resultados. Traga as ferramentas e permissões de que o job precisa; os runners oficiais de Terraform e OpenTofu não incluem a AWS CLI. Uma receita de Day 2 com AWS CLI e Bash está no plano.
+
+## Conecte GitOps e governança
+
+- [Sincronize uma stack do Git com o Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}). O sync entrega a declaração; não substitui a aprovação em um workflow que a exige.
+- [Teste aprovação manual ou OPA em Kind]({{< relref "/docs/kind-labs" >}}) ou [personalize a experiência de revisão no Argo]({{< relref "/docs/argo-customization" >}}).
+- [Configure aprovação gerenciada pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) quando o workflow estiver preparado explicitamente para ela.
 
 Para validação automatizada, veja a [suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).

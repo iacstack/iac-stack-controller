@@ -4,6 +4,8 @@ weight: 10
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
+**AWS sandbox · EKS quickstart complete · Set aside 10–15 min for the Security Group example.**
+
 Apply the manifest prepared in the [EKS setup guide]({{< relref "/docs/eks-labs" >}}). This scenario creates a security group in your sandbox VPC without waiting for human approval.
 
 ## 1. Submit and verify the stack

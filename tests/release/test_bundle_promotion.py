@@ -206,6 +206,8 @@ else:
         result = verify()
         self.assertEqual(result.returncode, 0, result.stderr)
         docs_assets = (
+            "website/layouts/_partials/navbar-lang-selector.html",
+            "website/layouts/_partials/sidebar-tree.html",
             "website/layouts/_shortcodes/quickstart-command.html",
             "website/static/examples/consumer/workflow.yaml",
             "website/static/examples/kind-lab/manual-workflow.yaml",
@@ -222,6 +224,7 @@ else:
             {"MOCK_DIFF": "internal/controller/reconciler.go"},
             {"MOCK_DIFF": "website/i18n/other.yaml"},
             {"MOCK_DIFF": "website/static/examples/eks-lab/workflows/other.yaml"},
+            {"MOCK_DIFF": "website/layouts/_partials/unrelated.html"},
             {"MOCK_KIND_SHA": "0" * 40}, {"GATE_RESULT": "failed"},
             {"MISSING_RUN": "1"},
         ):

@@ -25,6 +25,8 @@ while IFS= read -r path; do
   case "$path" in
     README.md|CHANGELOG.md|docs/*|website/content/*|website/layouts/home.html|website/hugo.*|website/config/*|\
     website/i18n/en.yaml|website/i18n/pt-br.yaml|\
+    website/layouts/_partials/navbar-lang-selector.html|\
+    website/layouts/_partials/sidebar-tree.html|\
     website/layouts/_shortcodes/quickstart-command.html|\
     website/static/examples/consumer/workflow.yaml|\
     website/static/examples/eks-lab/workflows/steps/direct.yaml|\

@@ -6,6 +6,8 @@ toc_hide: true
 hide_summary: true
 ---
 
+**Local · No AWS · Kind quickstart complete · Set aside 10–15 min per exercise.**
+
 [All hands-on labs]({{< relref "/docs/labs" >}})
 
 

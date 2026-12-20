@@ -56,6 +56,7 @@ class ReleaseBundleTest(unittest.TestCase):
                                              "source_tree": self.tree, "digests": digests,
                                              "chart_archive_sha256": digest(self.chart.read_bytes())}))
         self.env = dict(os.environ, BUNDLE=str(self.bundle), VERSION=self.version, GITHUB_SHA="b" * 40,
+                        KIND_PROFILE="full",
                         GITHUB_REPOSITORY_OWNER="iacstack", GITHUB_REPOSITORY="iacstack/iac-stack-controller",
                         GITHUB_SERVER_URL="https://github.com", GITHUB_ACTOR="maintainer", GH_TOKEN="not-a-token",
                         EVIDENCE_RUN_ID="123", ACCEPTED_MANIFEST_SHA256=digest(self.manifest.read_bytes()),

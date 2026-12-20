@@ -1,0 +1,5 @@
+{{- $workflow := readFile "static/examples/workflow-authoring/workflow.yaml" -}}
+<details class="mb-3">
+  <summary>{{ .Get 0 }}</summary>
+  {{ highlight $workflow "yaml" "" }}
+</details>

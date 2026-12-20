@@ -24,6 +24,7 @@ paths="$(git diff --name-only --no-renames "$baseline" "$PR_HEAD_SHA")"
 while IFS= read -r path; do
   case "$path" in
     README.md|CHANGELOG.md|docs/*|website/content/*|website/layouts/home.html|website/hugo.*|website/config/*|\
+    website/i18n/en.yaml|website/i18n/pt-br.yaml|\
     internal/cli/*|internal/controller/reconciler_test.go|tests/e2e/run.py|tests/release/test_bundle_promotion.py|\
     .github/ci/release-bundle.sh|.github/ci/release-pr-kind.sh|\
     .github/workflows/iacstack-kind-e2e.yml|.github/workflows/release-candidate.yml|\

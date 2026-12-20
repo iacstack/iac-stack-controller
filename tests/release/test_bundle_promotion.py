@@ -179,7 +179,7 @@ else:
 import os, sys
 args = sys.argv[1:]
 if args[0] == "diff":
-    print(os.environ.get("MOCK_DIFF", "internal/cli/status.go"))
+    print(os.environ.get("MOCK_DIFF", "internal/cli/status.go" + chr(10) + "website/i18n/en.yaml" + chr(10) + "website/i18n/pt-br.yaml"))
 else:
     print({"HEAD": os.environ["GITHUB_SHA"],
            "HEAD^1": os.environ["PR_BASE_SHA"],
@@ -209,6 +209,7 @@ else:
             {"PR_HEAD_BRANCH": "test/other"}, {"PR_BASE_BRANCH": "dev"},
             {"PR_BASE_SHA": "0" * 40}, {"MERGE_TREE": "0" * 40},
             {"MOCK_DIFF": "internal/controller/reconciler.go"},
+            {"MOCK_DIFF": "website/i18n/other.yaml"},
             {"MOCK_KIND_SHA": "0" * 40}, {"GATE_RESULT": "failed"},
             {"MISSING_RUN": "1"},
         ):

@@ -1479,7 +1479,8 @@ def multinamespace(lab):
         }
         template = independent_template(alias, False, lab.runner_image, lab.args.engine)
         template["metadata"]["namespace"] = namespace
-        template["spec"]["suspend"] = True
+        template["spec"]["templates"][0]["steps"].insert(1, [{"name": "approval", "template": "approval"}])
+        template["spec"]["templates"].append({"name": "approval", "suspend": {}})
         script = (HERE / "independent.sh").read_text()
         script = script.replace('mode="$(jq -er .intent.operation <<<"$intent")"',
                                 'mode="$(jq -er .intent.operation <<<"$intent")"\ndomain="$(jq -er .intent.namespace <<<"$intent")"')
@@ -1492,7 +1493,7 @@ def multinamespace(lab):
         lab.kubectl("-n", namespace, "create", "rolebinding", executor, f"--role={executor}",
                     f"--serviceaccount={namespace}:{executor}")
         lab.kubectl("-n", namespace, "create", "serviceaccount", approver)
-        lab.kubectl("-n", namespace, "create", "role", approver, "--verb=get,patch",
+        lab.kubectl("-n", namespace, "create", "role", approver, "--verb=get,update",
                     "--resource=workflows.argoproj.io")
         lab.kubectl("-n", namespace, "create", "rolebinding", approver, f"--role={approver}",
                     f"--serviceaccount={namespace}:{approver}")
@@ -1526,10 +1527,9 @@ def multinamespace(lab):
         wf = lab.get(namespace, "workflow", workflow_name, missing=True)
         if not wf:
             return None
-        spec = wf.get("spec", {})
-        stored = wf.get("status", {}).get("storedWorkflowSpec", {})
-        if spec.get("suspend") is True or stored.get("suspend") is True:
-            return workflow_name
+        for node_id, node in wf.get("status", {}).get("nodes", {}).items():
+            if node.get("type") == "Suspend" and node.get("phase") == "Running":
+                return workflow_name, node_id
         return None
 
     pending = {ns: lab.wait(f"native suspend {ns}/{name}", lambda ns=ns: suspended_workflow(ns))
@@ -1539,9 +1539,15 @@ def multinamespace(lab):
 
     def resume(actor_namespace, target_namespace, *, check=True):
         identity = f"system:serviceaccount:{actor_namespace}:{approver}"
-        return lab.kubectl("-n", target_namespace, "patch", "workflow", pending[target_namespace],
-                           "--type=merge", "-p", '{"spec":{"suspend":false}}',
-                           "--as", identity, check=check)
+        workflow_name, node_id = pending[target_namespace]
+        workflow = lab.get(target_namespace, "workflow", workflow_name)
+        node = workflow["status"]["nodes"][node_id]
+        require(node["phase"] == "Running" and node["type"] == "Suspend", "Approval node was not suspended.")
+        # Argo's native resume updates the suspended node and writes the Workflow back.
+        # Use the same Kubernetes update permission, not the test administrator identity.
+        node.update(phase="Succeeded", finishedAt=datetime.now().astimezone().isoformat())
+        return lab.kubectl("-n", target_namespace, "replace", "-f", "-",
+                           "--as", identity, data=json.dumps(workflow), check=check)
 
     foreign = resume(domain_a, domain_b, check=False)
     require(foreign.returncode != 0 and "forbidden" in foreign.stderr.lower(),

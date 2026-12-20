@@ -1,0 +1,41 @@
+name: Optional Terraform + Ansible runner smoke
+on:
+  push:
+    branches: ['lab/terraform-ansible-runner']
+    paths:
+      - 'examples/terraform-ansible-runner/**'
+      - '.github/workflows/terraform-ansible-runner-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: terraform-ansible-runner-smoke-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  docker-smoke:
+    if: github.ref == 'refs/heads/lab/terraform-ansible-runner'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build the optional image without publishing
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=ghcr.io/iacstack/iacstack-runner-terraform
+          digest="$(docker buildx imagetools inspect "$src:v0.3.0" | awk '$1 == "Digest:" && !found {print $2; found=1}')"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'Published base: `%s@%s`\n' "$src" "$digest" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker pull --platform linux/amd64 "$src@$digest"
+          docker build --platform linux/amd64 --build-arg "TERRAFORM_RUNNER=$src@$digest" \
+            -t iacstack-terraform-ansible:example examples/terraform-ansible-runner
+          base_bytes="$(docker image inspect "$src@$digest" --format '{{.Size}}')"
+          image_bytes="$(docker image inspect iacstack-terraform-ansible:example --format '{{.Size}}')"
+          printf 'Uncompressed local image size: base %s bytes; example %s bytes (delta %s bytes).\n' \
+            "$base_bytes" "$image_bytes" "$((image_bytes - base_bytes))" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify all tools and Ansible idempotence offline
+        run: |
+          docker run --rm -i --network none iacstack-terraform-ansible:example -s \
+            < examples/terraform-ansible-runner/smoke.sh

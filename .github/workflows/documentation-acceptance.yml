@@ -52,6 +52,23 @@ jobs:
           bash -n tests/acceptance/consumer.sh
           bash -n tests/acceptance/reviews.sh
           bash tests/acceptance/reviews.sh checkov
+  aws-simple-static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.17.2'
+          terraform_wrapper: false
+      - name: Validate the quickstart module without backend or cloud credentials
+        working-directory: website/static/examples/aws-simple/module
+        run: |
+          terraform fmt -check
+          terraform init -backend=false -input=false
+          terraform validate -no-color
   consumer:
     if: github.event_name == 'workflow_dispatch'
     strategy:

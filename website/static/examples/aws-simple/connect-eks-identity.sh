@@ -16,7 +16,7 @@ command -v aws >/dev/null
 command -v kubectl >/dev/null
 [[ "$role_arn" =~ ^arn:aws(-[a-z-]+)?:iam::[0-9]{12}:role/.+ ]] || { echo "Expected an existing IAM role ARN." >&2; exit 2; }
 kube_context="$(kubectl config current-context)"
-endpoint="$(aws eks describe-cluster --cluster-name "$cluster" --region "$region" \
+endpoint="$(aws eks describe-cluster --name "$cluster" --region "$region" \
   --query 'cluster.endpoint' --output text)"
 current_endpoint="$(kubectl --context "$kube_context" config view --minify \
   -o jsonpath='{.clusters[0].cluster.server}')"
@@ -24,7 +24,7 @@ if [[ -z "$endpoint" || "$endpoint" == None || "$endpoint" != "$current_endpoint
   echo "Current kubectl context does not point to the requested EKS cluster. Select the sandbox context first." >&2
   exit 1
 fi
-auto_mode="$(aws eks describe-cluster --cluster-name "$cluster" --region "$region" \
+auto_mode="$(aws eks describe-cluster --name "$cluster" --region "$region" \
   --query 'cluster.computeConfig.enabled' --output text)"
 if [[ "${auto_mode,,}" != true ]]; then
   agent="$(kubectl --context "$kube_context" -n kube-system get daemonset eks-pod-identity-agent \
@@ -36,7 +36,7 @@ if [[ "${auto_mode,,}" != true ]]; then
 fi
 
 account="$(aws sts get-caller-identity --query Account --output text)"
-cluster_arn="$(aws eks describe-cluster --cluster-name "$cluster" --region "$region" \
+cluster_arn="$(aws eks describe-cluster --name "$cluster" --region "$region" \
   --query 'cluster.arn' --output text)"
 if [[ "$(cut -d: -f5 <<<"$role_arn")" != "$(cut -d: -f5 <<<"$cluster_arn")" ||
       "$account" != "$(cut -d: -f5 <<<"$cluster_arn")" ]]; then

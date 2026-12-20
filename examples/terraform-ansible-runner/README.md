@@ -14,17 +14,13 @@ to GHCR, Debian, PyPI, Ansible Galaxy and AWS's public installer distribution.
 The test runs without network or AWS credentials.
 
 ```bash
-src=ghcr.io/iacstack/iacstack-runner-terraform
-digest="$(docker buildx imagetools inspect "$src:v0.3.0" |
-  awk '$1 == "Digest:" && !found {print $2; found=1}')"
-[[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
-docker build --platform linux/amd64 --build-arg "TERRAFORM_RUNNER=$src@$digest" \
+docker build --platform linux/amd64 \
   -t iacstack-terraform-ansible:example examples/terraform-ansible-runner
 docker run --rm -i --network none iacstack-terraform-ansible:example -s \
   < examples/terraform-ansible-runner/smoke.sh
 ```
 
-The build uses pinned Python and collection versions. The installer uses an
+The parent image is pinned to the published v0.3.0 manifest digest. The build uses pinned Python and collection versions. The installer uses an
 exact AWS version, and the build verifies the downloaded Debian package
 signature against the published signer fingerprint before installing it. The
 Debian OS packages are from the parent image's package sources; this is not a

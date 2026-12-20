@@ -4,14 +4,13 @@ description: Create an Argo WorkflowTemplate with plan, approval, and apply, and
 weight: 65
 ---
 
-**IaC Stack receives intent and tracks execution. Argo runs the steps you write.** In this guide, a stack selects the `my-manual` alias, which points to a WorkflowTemplate with three phases: **Plan → Approval → Apply**. The example runs OpenTofu on Kind, with no cloud credentials.
+You will create an Argo WorkflowTemplate with three phases: **Plan → Approval → Apply**. The workflow first prepares a plan and then waits for the reviewer's decision. If approved, it applies that same plan and verifies the result.
 
-## 1. Copy the reference into your repository
+## 1. Separate the responsibilities
 
-The [Kind Quickstart]({{< relref "/docs/getting-started/quickstart" >}}) is a reference, not a repository you need to change. Compare the [direct Quickstart template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) with the [complete manual template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/examples/composable-pipeline/manual/workflow.yaml). The latter already separates the steps and carries the saved plan between Pods. Use it as your starting point.
-
-Use a **disposable Kind cluster** with Argo Workflows, the controller, and the Quickstart runner RBAC already in place. At the Quickstart version selection step, set `CHART_VERSION=0.2.0` and `APP_VERSION=v0.2.0` **before installing**, rather than using the older sample value. If your disposable cluster already runs a different version, prepare a new Kind cluster with these versions. The commands assume this installation, with the controller in `platform-system`, Argo in `argo-workflows`, and the example target in `iacstack-quickstart`. Have Git, Python 3, `kubectl`, and the `argo` CLI for inspecting the workflow. In your own repository, choose a directory for the example. Step 3 copies the example into `my-workflows/`. The original Quickstart stays unchanged.
-
+- **Argo Workflows** executes the graph. You define its steps, order, conditions, and approval pause in the WorkflowTemplate.
+- **IaC Stack** receives intent, calls the associated workflow, and tracks the contract signals. When configured to do so, it grants technical authorization to the attempt still permitted to apply the reviewed change.
+- **The runner** implements each step: it resolves the source, runs the engine, saves the plan, applies it, and reports the outcome. Here it runs OpenTofu on disposable Kind without cloud credentials.
 
 ## 2. Read the template from top to bottom
 
@@ -101,6 +100,10 @@ This is **one** design, not an IaC Stack constraint. You can use `steps` or a DA
 Keep `contract.authorization: true` in this guide. **Human approval** answers “is this change acceptable?”; **technical authorization** answers “may this attempt still perform this exact change?”. One does not replace the other. If a trusted integration uses `false`, remove the authorization request, the `output.authorization` mapping, and the runner's claim (also set `AUTHORIZATION_ENABLED` to false in this example). Keep `intent`, `resolved-source`, and `execution-result`. Disabling the technical grant does not require deleting human approval. See the [execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
 ## 3. Create the template in your repository
+
+To start from a known example, compare the [direct Quickstart template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) with the [complete manual template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/examples/composable-pipeline/manual/workflow.yaml). Copy the manual example to a directory in your own repository. Its helper steps separate review and carry the saved plan between Pods.
+
+Set up a disposable cluster using the [Kind Quickstart]({{< relref "/docs/getting-started/quickstart" >}}). At version selection, use `CHART_VERSION=0.2.0` and `APP_VERSION=v0.2.0` before installing. If your disposable cluster already runs a different version, prepare a new Kind cluster with these versions. Keep the controller in `platform-system`, Argo in `argo-workflows`, and the example target in `iacstack-quickstart`. You'll use Git, Python 3, `kubectl`, and the `argo` CLI. The commands below use `my-workflows/` as the destination.
 
 The commands copy the template **with its supporting scripts and settings**. The `resources` list is reduced to the manual scenario and the claim RBAC is restricted to the new stack.
 

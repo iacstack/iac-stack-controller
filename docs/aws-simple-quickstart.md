@@ -44,7 +44,18 @@ Instale ou atualize o Helm com esses valores. O chart registra o alias `aws-simp
 
 ## 3. Crie a intenção e confira a instância
 
-Copie [stack.example.yaml](../website/static/examples/aws-simple/stack.example.yaml). Preencha **nome, região, AMI e subnet**, e indique a tag ou o SHA revisado que inclui o módulo de exemplo. O módulo usa `terraform-aws-modules/ec2-instance/aws` com versão fixada. Escolha um nome/prefixo que não conflite com um lab existente.
+Escolha uma subnet **do sandbox**; não dependa de uma VPC padrão. Se não tiver uma AMI homologada, resolva o ID público x86-64 do Amazon Linux 2023 **uma vez** na região escolhida com o perfil de bootstrap:
+
+```bash
+aws ec2 describe-subnets --region "$REGION" \
+  --query 'Subnets[].{Subnet:SubnetId,VPC:VpcId,AZ:AvailabilityZone,PublicIP:MapPublicIpOnLaunch}' --output table
+AMI_ID="$(aws ssm get-parameter --region "$REGION" \
+  --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 \
+  --query Parameter.Value --output text)"
+printf '%s\n' "$AMI_ID"
+```
+
+Copie [stack.example.yaml](../website/static/examples/aws-simple/stack.example.yaml). Preencha **nome, região, ID da AMI e subnet**, e indique a tag ou o SHA revisado que inclui o módulo de exemplo. Use o ID da AMI, não o parâmetro mutável: uma publicação futura do Amazon Linux não deve trocar a instância sem uma alteração da intenção. O módulo usa `terraform-aws-modules/ec2-instance/aws` com versão fixada. Escolha um nome/prefixo que não conflite com um lab existente.
 
 ```bash
 kubectl apply -f stack.yaml

@@ -1,0 +1,87 @@
+---
+- name: Reconcile the disposable Nginx page through the Kubernetes API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    token_dir: /var/run/secrets/kubernetes.io/serviceaccount
+    namespace: "{{ lookup('ansible.builtin.file', token_dir + '/namespace') }}"
+    api_url: "https://kubernetes.default.svc/api/v1/namespaces/{{ namespace }}/configmaps"
+    api_headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', token_dir + '/token') }}"
+    desired_data:
+      index.html: "<!doctype html><title>IaC Stack Ansible</title><h1>managed-by-ansible</h1>"
+  tasks:
+    - name: Inspect the page ConfigMap
+      ansible.builtin.uri:
+        url: "{{ api_url }}/ansible-nginx-page"
+        ca_path: "{{ token_dir }}/ca.crt"
+        headers: "{{ api_headers }}"
+        status_code: [200, 404]
+        follow_redirects: none
+        use_proxy: false
+      register: page
+      no_log: true
+
+    - name: Create the page ConfigMap if missing
+      ansible.builtin.uri:
+        url: "{{ api_url }}"
+        ca_path: "{{ token_dir }}/ca.crt"
+        headers: "{{ api_headers }}"
+        method: POST
+        body_format: json
+        body:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: ansible-nginx-page
+          data: "{{ desired_data }}"
+        status_code: [201]
+        follow_redirects: none
+        use_proxy: false
+      when: page.status == 404
+      changed_when: true
+      no_log: true
+
+    - name: Restore the managed page if it drifted
+      ansible.builtin.uri:
+        url: "{{ api_url }}/ansible-nginx-page"
+        ca_path: "{{ token_dir }}/ca.crt"
+        headers: "{{ api_headers | combine({'Content-Type': 'application/merge-patch+json'}) }}"
+        method: PATCH
+        body_format: json
+        body:
+          metadata:
+            resourceVersion: "{{ page.json.metadata.resourceVersion }}"
+          data: "{{ desired_data }}"
+        status_code: [200]
+        follow_redirects: none
+        use_proxy: false
+      when:
+        - page.status == 200
+        - (page.json.data | default({})).get('index.html', '') != desired_data['index.html']
+      changed_when: true
+      no_log: true
+
+    - name: Verify the saved page
+      ansible.builtin.uri:
+        url: "{{ api_url }}/ansible-nginx-page"
+        ca_path: "{{ token_dir }}/ca.crt"
+        headers: "{{ api_headers }}"
+        status_code: [200]
+        follow_redirects: none
+        use_proxy: false
+      register: verified
+      no_log: true
+
+    - name: Assert the saved page matches the desired page
+      ansible.builtin.assert:
+        that: verified.json.data['index.html'] == desired_data['index.html']
+        quiet: true
+
+    - name: Record whether the desired page required a mutation
+      ansible.builtin.copy:
+        content: "{{ ('create' if page.status == 404 else ('repair' if (page.json.data | default({})).get('index.html', '') != desired_data['index.html'] else 'noop')) + '\\n' }}"
+        dest: /tmp/ansible-outcome
+        mode: '0600'
+      changed_when: false

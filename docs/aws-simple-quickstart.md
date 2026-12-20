@@ -24,7 +24,7 @@ RUNNER_SA=iacstack-aws-simple # Se for reutilizar uma ServiceAccount, informe o 
 
 ## 1. Reutilize ou crie o bucket de state
 
-**Já tem um bucket aprovado?** Anote nome, região e um prefixo exclusivo para o lab. Pule os comandos de criação. O bucket precisa aceitar da role do runner: `s3:ListBucket` no bucket para o prefixo usado, `s3:GetObject` e `s3:PutObject` no state e `s3:GetObject`, `s3:PutObject` e `s3:DeleteObject` no arquivo `.tflock`. Veja as [permissões do backend S3 no Terraform](https://developer.hashicorp.com/terraform/language/backend/s3#permissions-required).
+**Já tem um bucket aprovado?** Anote nome, região e um prefixo exclusivo para o lab. Pule os comandos de criação. A role do runner precisa destas permissões no bucket: `s3:ListBucket` no bucket para o prefixo usado, `s3:GetObject` e `s3:PutObject` no state e `s3:GetObject`, `s3:PutObject` e `s3:DeleteObject` no arquivo `.tflock`. Veja as [permissões do backend S3 no Terraform](https://developer.hashicorp.com/terraform/language/backend/s3#permissions-required).
 
 **Não tem bucket?** Use um nome globalmente único e um perfil AWS autorizado na conta de testes:
 
@@ -83,7 +83,7 @@ IACSTACK_RUNNER_SERVICE_ACCOUNT="$RUNNER_SA" \
 
 O script confere se o kubecontext corresponde ao cluster informado, cria ou reutiliza a ServiceAccount indicada por `RUNNER_SA` no namespace `sandbox` e associa a role. Não cria nem altera IAM e não substitui uma associação existente que usa outra role. Para fazer manualmente, use a [associação da AWS CLI](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html).
 
-Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a associação. No EKS comum, confirme que o agente de Pod Identity está disponível nos nós do runner; no EKS Auto Mode, [o agente já vem integrado](https://docs.aws.amazon.com/eks/latest/best-practices/autosecure.html). Se sua organização já usa IRSA, reaproveite a ServiceAccount configurada via OIDC e não crie uma segunda associação. 
+Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a associação. No EKS comum, confirme que o agente de Pod Identity está disponível nos nós do runner; no EKS Auto Mode, [o agente já vem integrado](https://docs.aws.amazon.com/eks/latest/best-practices/autosecure.html). Se sua organização já usa IRSA, reaproveite a ServiceAccount configurada via OIDC e não crie uma segunda associação.
 
 ## 4. Confira a identidade, habilite o Workflow e envie o CR
 

@@ -222,7 +222,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// need a fresh namespace snapshot before making execution decisions.
 	if operation != string(execengine.Retain) {
 		all := stackList()
-		if e := r.Reader.List(ctx, all, client.InNamespace(r.StackNamespace)); e != nil {
+		if e := r.Reader.List(ctx, all, client.InNamespace(o.GetNamespace())); e != nil {
 			return done(e)
 		}
 		dependency = dependencyReason(all.Items, o, s, operation)

@@ -11,9 +11,13 @@ Status: development; these are acceptance requirements, not v0.2.0 capabilities.
 - Dependencies and approval/reconciliation requests stay namespace-local. Use Kubernetes namespace, name and UID when routing workflow and trigger events; validate the concrete execution binding before any cancellation, claim or authorization. Do not expand tenant permissions or cloud credential access merely because controller watch scope expands.
 - A global controller requires scoped ClusterRole rules for the resources it actually watches/manages, not cluster-admin. Keep leader election scoped and design its transition so that legacy and new instances never reconcile the same stack concurrently during upgrade. In scoped mode retain namespaced roles. Keep Helm and Kustomize permission contracts equivalent for the modes they expose.
 
+## Infrastructure ownership
+
+Namespaces isolate Kubernetes object identities and permissions, not remote Terraform/OpenTofu state or cloud resources. Domains can share a cloud account while owning disjoint states and resources. A shared state lock only serializes access to that state; it does not make two independent controllers or configurations safe owners. Distinct state keys do not protect against both configurations managing the same resource. Document and verify state keys and resource ownership independently of namespace scope.
+
 ## Release checks
 
-- Same stack name in two namespaces: independently submit, observe and approve real Argo Workflows, with working local ServiceAccounts; no cross-domain request, approval, dependency resolution or workflow status injection.
+- Same stack name in two namespaces, with intentionally distinct backend state keys and managed resource identities: independently submit, observe and approve real Argo Workflows, with working local ServiceAccounts; no cross-domain request, approval, dependency resolution or workflow status injection.
 - Namespace-restricted install: a stack outside scope stays untouched even if its name matches one inside. Preserve reconciliation by cron and explicit request in both configurations.
 - Verify Argo Workflow and Pod namespace, Pod ServiceAccount, and denial of cross-namespace usable permissions. In missing template/identity cases, fail visibly without falling back to a shared identity.
 - Test v0.2.0 to v0.3.0 with an active fixed-namespace run, retained state, no duplicate workflow, and a successful follow-up change. Test live RBAC under the actual Helm/Kustomize installation paths and preserve the existing full Kind matrix (both Terraform and OpenTofu).

@@ -184,7 +184,7 @@ The first patch changes the volume reference and triggers a rollout. After later
 
 ### Identities and RBAC
 
-- **Runner:** needs the Argo executor permission to publish `workflowtaskresults` (typically `create`/`patch` in its execution namespace), plus the minimum permissions for the backend and target. The Quickstart already provisions the lab ServiceAccount and its Kubernetes backend and ConfigMap target permissions. In production, use an approved identity and backend for the target.
+- **Runner:** needs the Argo executor permission to publish `workflowtaskresults` (typically `create`/`patch` in its execution namespace), plus the minimum permissions for the backend and target. The Quickstart already provisions the lab ServiceAccount: in `iacstack-quickstart`, its Role supports the target ConfigMap, state Secrets, and Kubernetes backend locking Leases. In production, use an approved identity and backend for the target.
 - **IaC Stack technical authorization:** the copied `claim-rbac.yaml` gives the runner only `get` on `iacstacks` and `patch` on `iacstacks/status` for `compose-my-manual`, in the stack namespace. This lets the runner read and claim the grant, not edit the spec or approve for another person.
 - **Controllers and reviewer:** the Argo controller ServiceAccount observes and executes Workflows. The IaC Stack controller ServiceAccount observes IaCStacks and submits and watches Workflows. Neither replaces the runner identity. An Argo reviewer needs authorized access to the Workflow and its review evidence; don't let the runner decide its own approval gate.
 
@@ -231,7 +231,7 @@ kubectl -n iacstack-quickstart get configmap compose-my-manual -o jsonpath='{.da
 ```
 
 Watch reconciliation with `kubectl -n platform-system get iacstack compose-my-manual -w` and check when it completes. The ConfigMap should contain `Hello from my approved workflow`. To add another workflow, keep the template and registry in separate files, and reuse the pattern with the right identity and permissions. See also [using your own runner]({{< relref "/docs/tutorials/custom-runner" >}}).
- 
+
 
 ## Alternative: keep your scripts in Git
 

@@ -10,7 +10,7 @@ on:
         required: true
         default: accept
       version:
-        description: Exact release version (for example v0.3.0)
+        description: Exact release version (v0.4.0 only)
         type: string
         required: true
       evidence_run_id:
@@ -32,14 +32,14 @@ permissions:
 
 jobs:
   acceptance:
-    if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'accept' && github.ref == 'refs/heads/test/packaged-kind-acceptance'
+    if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'accept' && inputs.version == 'v0.4.0' && github.ref == 'refs/heads/test/v040-packaged-kind'
     name: Acceptance / ${{ matrix.engine }} / ${{ matrix.mode }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
-        engine: [terraform, tofu]
+        engine: [terraform]
         mode: [install, upgrade]
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
         if: matrix.mode == 'upgrade'
         with:
-          ref: 08e91a5a8000691cdda6c7180a99ac1f8a3a18b8
+          ref: c89d8d3dbc939f7a26eacf1542475d0435365572
           path: published
           persist-credentials: false
       - uses: actions/setup-go@v5

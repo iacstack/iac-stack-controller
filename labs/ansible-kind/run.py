@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the isolated Ansible integration against the published v0.2.0."""
+"""Run the isolated Ansible integration against a published IaC Stack release."""
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 import json
@@ -234,7 +234,7 @@ class AnsibleLab(Lab):
         require(self.nginx_identity() == original, "No-op restarted or replaced Nginx")
         self.http(DESIRED)
         require(len(self.workflows(NAME)) == 3, "Expected exactly one workflow per intent")
-        print("PASS Ansible on v0.2.0: ConfigMap creation, observed HTTP drift, repair and idempotency", flush=True)
+        print(f"PASS Ansible on {self.args.release}: ConfigMap creation, observed HTTP drift, repair and idempotency", flush=True)
 
 
 def main():

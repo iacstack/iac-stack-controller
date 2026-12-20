@@ -172,7 +172,9 @@ class Lab:
         if not args.scenario or "quickstart" in args.scenario or self.managed or self.html_report or self.s3_state:
             self.quickstart_image = f"iacstack-runner-{self.engine_target}:{self.cluster}"
             self.images.append(self.quickstart_image)
-        self.install_via_helm = self.quickstart_image is not None or "reconciliation-triggers" in (args.scenario or ())
+        self.multinamespace = not args.scenario or "multinamespace" in args.scenario
+        self.install_via_helm = (self.quickstart_image is not None or self.multinamespace or
+                                 "reconciliation-triggers" in (args.scenario or ()))
         self.images_built = False
 
     def kubectl(self, *args, **kwargs):
@@ -249,6 +251,7 @@ class Lab:
             command("helm", "upgrade", "--install", "argo-workflows", chart,
                     "--kubeconfig", self.kubeconfig, "--namespace", WORKFLOWS,
                     "-f", FIXTURES / "argo-values.yaml", *extra,
+                    *(["--set", "singleNamespace=false"] if self.multinamespace else []),
                     "--wait", "--timeout", "5m", capture=False)
         self.kubectl("wait", "--for=condition=Established",
                      "crd/workflows.argoproj.io", "crd/workflowtemplates.argoproj.io", "--timeout=180s")
@@ -312,6 +315,7 @@ class Lab:
             if self.s3_state:
                 self.setup_s3_state(config)
         if self.install_via_helm:
+            config["controller"]["watchAllNamespaces"] = False
             config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
             (self.diagnostics / "controller-values.yaml").write_text(yaml.safe_dump(config))
             command("helm", "package", CHART, "--destination", self.diagnostics, capture=False)
@@ -1452,6 +1456,101 @@ def reconciliation_triggers(lab):
             "Cron status must distinguish the exact due minute from reservation.")
 
 
+def multinamespace(lab):
+    """Exercise actual Argo and separate backend states with an identical CR name."""
+    require(lab.install_via_helm, "Multinamespace requires Helm-managed controller permissions.")
+    domain_a, domain_b = "e2e-faturas", "e2e-cartoes"
+    name, alias, executor = "same-domain-stack", "e2e-domain", "domain-executor"
+    for namespace in (domain_a, domain_b):
+        lab.kubectl("create", "namespace", namespace)
+        lab.kubectl("-n", namespace, "create", "serviceaccount", executor)
+        role = {
+            "apiVersion": "rbac.authorization.k8s.io/v1", "kind": "Role",
+            "metadata": {"name": executor, "namespace": namespace},
+            "rules": [
+                {"apiGroups": [""], "resources": ["configmaps", "secrets"],
+                 "verbs": ["get", "list", "create", "update", "patch", "delete"]},
+                {"apiGroups": ["coordination.k8s.io"], "resources": ["leases"],
+                 "verbs": ["get", "list", "create", "update", "patch", "delete"]},
+                {"apiGroups": ["argoproj.io"], "resources": ["workflowtaskresults"],
+                 "verbs": ["create", "patch"]},
+            ],
+        }
+        template = independent_template(alias, False, lab.runner_image, lab.args.engine)
+        template["metadata"]["namespace"] = namespace
+        script = (HERE / "independent.sh").read_text()
+        script = script.replace('mode="$(jq -er .intent.operation <<<"$intent")"',
+                                'mode="$(jq -er .intent.operation <<<"$intent")"\ndomain="$(jq -er .intent.namespace <<<"$intent")"')
+        script = script.replace("binding=\"kind:e2e-target/$slot\"", "binding=\"kind:$domain/$slot\"")
+        script = script.replace("-n e2e-target", '-n "$domain"').replace(
+            "namespace=e2e-state", 'namespace="$domain"').replace("TF_VAR_namespace=e2e-target", 'TF_VAR_namespace="$domain"')
+        lab.apply(role, template, configmap("e2e-fixture", namespace, {"main.tf": (HERE / "main.tf").read_text(),
+                                                                      "independent.sh": script}),
+                  configmap(f"control-{name}", namespace, {"mode": "run"}))
+        lab.kubectl("-n", namespace, "create", "rolebinding", executor, f"--role={executor}",
+                    f"--serviceaccount={namespace}:{executor}")
+
+    values_path = lab.diagnostics / "controller-values.yaml"
+    values = yaml.safe_load(values_path.read_text())
+    local = copy.deepcopy(next(item for item in values["workflows"] if item["name"] == "iacstack-independent"))
+    local.pop("namespace")
+    local.update(name=alias, namespaceMode="stack", templateRef={"name": alias}, serviceAccountName=executor)
+    values["workflows"].append(local)
+    values["controller"]["watchAllNamespaces"] = True
+    values_path.write_text(yaml.safe_dump(values))
+    lab.install_chart()
+
+    def stack(namespace, stack_name, cidr):
+        return {
+            "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack",
+            "metadata": {"name": stack_name, "namespace": namespace},
+            "spec": {"sourceRef": {"repository": SOURCE, "path": "simulator"},
+                     "workflowRef": {"name": alias}, "inputs": {"cidr": cidr},
+                     "lifecycle": {"deletionPolicy": "Retain"}},
+        }
+
+    lab.apply(stack(domain_a, name, BASELINE), stack(domain_b, name, CHANGE))
+    state_uids = []
+    for namespace, other, cidr in ((domain_a, domain_b, BASELINE), (domain_b, domain_a, CHANGE)):
+        def finished():
+            current = lab.get(namespace, "iacstack", name).get("status", {}).get("execution", {})
+            return current if current.get("result") == "Verified" and current.get("finishedAt") else None
+
+        attempt = lab.wait(f"terminal {namespace}/{name}", finished)
+        workflow = lab.get(namespace, "workflow", attempt["workflow"])
+        require(workflow["spec"]["serviceAccountName"] == executor, "Workflow used wrong executor.")
+        pods = lab.get(namespace, "pods", selector=f"workflows.argoproj.io/workflow={attempt['workflow']}")["items"]
+        require(pods and all(p["spec"]["serviceAccountName"] == executor for p in pods),
+                "Workflow pods did not use the namespace-local identity.")
+        target = lab.get(namespace, "configmap", name)
+        require(json.loads(target["data"]["network.json"])["vpc"]["cidr"] == cidr, "Wrong target value.")
+        states = {s["metadata"]["uid"] for s in lab.get(namespace, "secrets")["items"]
+                  if s["metadata"]["name"].startswith("tfstate-")}
+        require(states, "No namespace-local backend state.")
+        state_uids.append(states)
+        identity = f"system:serviceaccount:{namespace}:{executor}"
+        for verb, resource in (("get", "secrets"), ("create", "iacstackapprovals"),
+                               ("patch", "iacstackreconcilerequests")):
+            require(lab.kubectl("auth", "can-i", verb, resource, "-n", other, "--as", identity,
+                                check=False).returncode != 0, f"{identity} unexpectedly can {verb} {resource} in {other}.")
+    require(not state_uids[0] & state_uids[1], "Stacks did not use distinct backend states.")
+
+    values["controller"]["watchAllNamespaces"] = False
+    values_path.write_text(yaml.safe_dump(values))
+    lab.install_chart()
+    outside = "outside-scope"
+    lab.apply(stack(domain_b, outside, CHANGE))
+    # Successful legacy operation after the new controller rolls out gives the
+    # unwatched fixture time to surface any accidental reconciliation.
+    inside = "inside-scope"
+    lab.new(inside, workflow="iacstack-independent")
+    lab.terminal(inside, "Ready")
+    require(not lab.get(domain_b, "iacstack", outside).get("status"),
+            "Restricted controller touched a stack outside its namespace.")
+    require(not lab.get(domain_b, "workflows", selector=f"iacstack.io/stack-name={outside}")["items"],
+            "Restricted controller launched a Workflow outside its namespace.")
+
+
 SCENARIOS = {
     "s3-state": s3_state,
     "html-report": html_report,
@@ -1472,6 +1571,7 @@ SCENARIOS = {
     "changed-target": changed_target,
     "partial-apply": partial_apply,
     "brownfield": brownfield,
+    "multinamespace": multinamespace,
 }
 
 

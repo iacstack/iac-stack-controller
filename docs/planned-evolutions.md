@@ -1,6 +1,6 @@
 # Planned evolutions
 
-**Status as of 2026-11-30.** Checked items are implemented in the [POC baseline](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f). Open items track standalone delivery, future design or acceptance evidence. The official repository currently contains the product and design documentation.
+**Status as of 2026-11-30.** Checked items are implemented in the original Platform Engineering POC baseline. Open items track standalone delivery, future design or acceptance evidence. The official repository currently contains the product and design documentation.
 
 ## Summary
 
@@ -70,8 +70,8 @@ The example uses the POC schema. The workflow alias and source must exist in the
 ### Implementation checklist
 
 - [x] Implement `iacstack.io/v1alpha1`, kind `IaCStack`, plural `iacstacks`, singular `iacstack`. The naming decision is closed.
-- [x] Align Go types, CRD defaults and validation, intent serialization, identity checks, dependency handling, finalizers and adapter with the new resource and inputs. [Controller, CRD and examples](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/control-plane/iacstack)
-- [x] Update manifests, admission, RBAC, telemetry, reference workflow, examples, documentation and CI in the POC. [Reference workflow](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/workflow-plane/argo-workflows/iacstack) · [CI](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/.github/workflows)
+- [x] Align Go types, CRD defaults and validation, intent serialization, identity checks, dependency handling, finalizers and adapter with the new resource and inputs.
+- [x] Update manifests, admission, RBAC, telemetry, reference workflow, examples, documentation and CI in the POC.
 - [ ] Verify domain ownership before publishing the API group.
 - [ ] Decide and document standalone migration/compatibility for existing CRs, finalizers, ownership and the former `context` payload, including which versions are supported.
 - [ ] Validate the extracted installation end to end: defaults, updates, retain, both destroy paths, authorization, recovery and applicable migration scenarios.
@@ -86,9 +86,9 @@ Create a single, optional, versioned Go CLI that implements the client side of t
 
 ### Implementation checklist
 
-- [x] Use shared Go execution types and validation across the controller, Argo adapter and CLI. [Protocol](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/control-plane/iacstack/controller/internal/execution)
-- [x] Implement the seven commands, intent validation, envelopes, diagnostics, output files, exit codes, timeout and atomic claim. Document workflows with and without the handshake. [CLI and tests](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/control-plane/iacstack/controller/internal/cli) · [CLI guide](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/docs/flows/iacstack-execution-cli.md)
-- [x] Integrate the CLI into the Terraform/OpenTofu reference workflow and retain direct protocol integration and configurable Argo transport mappings. [Template](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/workflow-plane/argo-workflows/iacstack/workflowtemplate.yaml) · [Contract](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/docs/flows/iacstack-execution-contract.md)
+- [x] Use shared Go execution types and validation across the controller, Argo adapter and CLI.
+- [x] Implement the seven commands, intent validation, envelopes, diagnostics, output files, exit codes, timeout and atomic claim. Document workflows with and without the handshake.
+- [x] Integrate the CLI into the Terraform/OpenTofu reference workflow and retain direct protocol integration and configurable Argo transport mappings.
 - [x] Exercise the implementation with unit tests and Kubernetes API integration tests in POC CI.
 - [ ] Define contract version discovery, compatibility and upgrade rules for the controller, CLI and workflows.
 - [ ] Finalize standalone package/image layout, reusable Argo packaging and the release matrix. Publish versioned binaries and OCI artifacts, checksums, SBOM, signatures and provenance.

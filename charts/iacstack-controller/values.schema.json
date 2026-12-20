@@ -33,6 +33,7 @@
       "type": "object",
       "required": ["workers", "leaderElection"],
       "properties": {
+        "watchAllNamespaces": { "type": "boolean" },
         "stackNamespace": { "anyOf": [{ "const": "" }, { "$ref": "#/definitions/namespace" }] },
         "workers": { "type": "integer", "minimum": 1, "maximum": 32 },
         "leaderElection": { "type": "boolean" }
@@ -46,10 +47,15 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["name", "namespace", "templateRef", "serviceAccountName", "parameters"],
+        "required": ["name", "templateRef", "serviceAccountName", "parameters"],
+        "oneOf": [
+          { "required": ["namespace"], "not": { "required": ["namespaceMode"] } },
+          { "required": ["namespaceMode"], "not": { "required": ["namespace"] } }
+        ],
         "properties": {
           "name": { "type": "string", "minLength": 1 },
           "namespace": { "$ref": "#/definitions/namespace" },
+          "namespaceMode": { "const": "stack" },
           "templateRef": {
             "type": "object",
             "required": ["name"],
@@ -57,7 +63,20 @@
           },
           "serviceAccountName": { "type": "string", "minLength": 1 },
           "contract": { "type": "object" },
-          "parameters": { "type": "object" }
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "output": {
+                "type": "object",
+                "properties": {
+                  "executionProgress": { "type": "string" },
+                  "authorizationRequest": { "type": "string" },
+                  "executionResult": { "type": "string" },
+                  "executionBinding": { "type": "string" }
+                }
+              }
+            }
+          }
         }
       }
     }

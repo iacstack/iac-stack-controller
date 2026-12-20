@@ -22,7 +22,7 @@ Use an existing EKS cluster to try Terraform on AWS. Start with a direct securit
 - **A private S3 bucket** for lab state and artifacts. [Create a bucket with AWS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html).
 - **EKS Pod Identity** available in the cluster. You associate IAM roles with pods in step 3. [Set up Pod Identity with AWS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
 
-Use Bash, curl, the AWS CLI, kubectl, Helm, and jq. These labs create real resources that can incur charges. Use a sandbox account and keep the state until [cleanup]({{< relref "/docs/eks-labs/cleanup" >}}) is complete.
+Use Bash, Git, curl, the AWS CLI, kubectl, Helm, and jq. These labs create real resources that can incur charges. Use a sandbox account and keep the state until [cleanup]({{< relref "/docs/eks-labs/cleanup" >}}) is complete.
 
 ## 2. Download and prepare the examples
 
@@ -76,7 +76,7 @@ Use a dedicated installation: these values register the lab aliases and replace 
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.1.1 --namespace platform-system --create-namespace \
+  --version 0.3.0 --namespace platform-system --create-namespace \
   --values rendered/controller-values.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
 kubectl apply --dry-run=server -k rendered &&

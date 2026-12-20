@@ -19,6 +19,7 @@ type M = execution.Data
 
 const uidLabel = "iacstack.io/stack-uid"
 const stackNameKey = "iacstack.io/stack-name"
+const stackNamespaceKey = "iacstack.io/stack-namespace"
 const workflowLabel = "iacstack.io/workflow"
 const workflowLabelValue = "iacstack"
 
@@ -36,6 +37,18 @@ func arr(v any) []any  { a, _ := v.([]any); return a }
 
 func (a *Adapter) Validate() error { return a.Config.Validate() }
 func (a *Adapter) Snapshot() M     { return a.Config.Snapshot() }
+
+// ForStackNamespace returns a dedicated adapter with a concrete execution binding.
+func (a *Adapter) ForStackNamespace(namespace string) (execution.Engine, error) {
+	if !a.Config.UsesStackNamespace() {
+		return a, nil
+	}
+	config, err := a.Config.ForStackNamespace(namespace)
+	if err != nil {
+		return nil, err
+	}
+	return &Adapter{Client: a.Client, Reader: a.Reader, Config: config}, nil
+}
 
 func WorkflowObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
@@ -61,8 +74,9 @@ func (a *Adapter) body(req execution.Request) (*unstructured.Unstructured, error
 	w.SetName(req.Workflow)
 	w.SetNamespace(a.Config.Namespace)
 	labels := map[string]string{
-		workflowLabel: workflowLabelValue,
-		uidLabel:      req.Intent.UID,
+		workflowLabel:     workflowLabelValue,
+		uidLabel:          req.Intent.UID,
+		stackNamespaceKey: req.Intent.Namespace,
 	}
 	if len(req.Intent.Stack) <= 63 {
 		labels[stackNameKey] = req.Intent.Stack
@@ -95,6 +109,7 @@ func (a *Adapter) valid(w *unstructured.Unstructured, req execution.Request) boo
 	if w.GetName() != req.Workflow || w.GetNamespace() != a.Config.Namespace ||
 		labels[workflowLabel] != workflowLabelValue ||
 		labels[uidLabel] != req.Intent.UID || stackName(w) != req.Intent.Stack ||
+		(labels[stackNamespaceKey] != "" && labels[stackNamespaceKey] != req.Intent.Namespace) ||
 		spec["serviceAccountName"] != a.Config.ServiceAccountName ||
 		obj(spec["workflowTemplateRef"])["name"] != a.Config.TemplateRef.Name ||
 		obj(spec["workflowTemplateRef"])["clusterScope"] == true {
@@ -184,6 +199,10 @@ func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters,
 		return invalid("InvalidNativePhase", "")
 	}
 
+	names, err := names.outputNames()
+	if err != nil {
+		return invalid("InvalidOutputMapping", "")
+	}
 	outputs := map[string]string{}
 	for _, p := range arr(obj(status["outputs"])["parameters"]) {
 		param := obj(p)

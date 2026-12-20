@@ -2,6 +2,12 @@
 {{- if not (in (slice "quickstart" "consumer" "kind-lab" "eks-lab") $dir) -}}
   {{- errorf "unknown lab download directory %q" $dir -}}
 {{- end -}}
-{{- $body := printf "#!/usr/bin/env bash\nset -euo pipefail\nmkdir -p %q\n%s" $dir (partial "lab-downloads.html" $dir) -}}
-{{- $uri := (resources.FromString (printf "examples/download-%s.sh" $dir) $body).Permalink -}}
-{{- printf "curl -fsSL %q -o download-%s.sh && bash download-%s.sh || exit 1" $uri $dir $dir -}}
+{{- printf `(
+  set -eu
+  test ! -e %[1]q && test ! -L %[1]q || { echo "Move the existing %[1]s directory first." >&2; exit 1; }
+  work=$(mktemp -d)
+  trap 'rm -rf -- "$work"' EXIT
+  git clone --depth 1 --sparse https://github.com/iacstack/iac-stack-controller.git "$work/iac-stack-controller"
+  git -C "$work/iac-stack-controller" sparse-checkout set website/static/examples/%[1]s
+  cp -R "$work/iac-stack-controller/website/static/examples/%[1]s" %[1]q
+) || exit 1` $dir -}}

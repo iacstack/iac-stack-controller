@@ -16,16 +16,16 @@ For an upgrade from v0.1.0 to v0.1.1, the bundled CRDs are unchanged; skip the m
 2. Read the target release notes and save the existing stack definitions and infrastructure state. If the CRD schema changes, review the compatibility requirements and apply the target manifest explicitly. In a GitOps setup, let the application that owns the CRD apply it first.
 3. Upgrade the chart with the intended version and your values. Verify the rollout and inspect the conditions on an existing stack.
 
-For v0.2.0, install or update all three CRDs (`IaCStack`, `IaCStackApproval`, and `IaCStackReconcileRequest`) from the selected chart before changing the controller. Apply existing CRDs in place; never delete or recreate them. Keep the existing stack namespace and backend state. If GitOps already owns the CRDs, update them there and wait for establishment rather than applying them from a second manager.
+For v0.3.0, install or update all three CRDs (`IaCStack`, `IaCStackApproval`, and `IaCStackReconcileRequest`) from the selected chart before changing the controller. Apply existing CRDs in place; never delete or recreate them. Keep the existing stack namespace and backend state. If GitOps already owns the CRDs, update them there and wait for establishment rather than applying them from a second manager.
 
-With v0.2.0 available and your saved `values.yaml` in hand, a manual upgrade in `platform-system` looks like this:
+With v0.3.0 available and your saved `values.yaml` in hand, a manual upgrade in `platform-system` looks like this:
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.2.0
+CHART_VERSION=0.3.0
 ```
 
-For a manual CRD upgrade to v0.2.0, run this block before `helm upgrade`. If an existing manager owns the CRDs, have it apply the same manifests instead. Do not force ownership conflicts.
+For a manual CRD upgrade to v0.3.0, run this block before `helm upgrade`. If an existing manager owns the CRDs, have it apply the same manifests instead. Do not force ownership conflicts.
 
 ```bash
 helm show crds "$CHART" --version "$CHART_VERSION" > iacstack-crd.yaml
@@ -42,6 +42,8 @@ kubectl -n platform-system get iacstack
 ```
 
 Helm installs the selected chart’s bundled CRDs on a fresh install and leaves existing CRDs in place. If another application manages them, let it apply the selected version of all bundled CRDs first and then pass `--skip-crds` to Helm on installation. [Helm CRD lifecycle](https://helm.sh/docs/topics/charts/#limitations-on-crds)
+
+For v0.2.0 to v0.3.0 upgrades, set `controller.watchAllNamespaces: false` explicitly if you want to keep the previous watch scope. Preserve `controller.stackNamespace`, aliases with a fixed `namespace`, templates, ServiceAccounts and backend state. Do not let two controllers watch the same stack. To adopt per-domain execution later, install the prerequisites from the [installation guide]({{< relref "/docs/getting-started/helm" >}}) in each namespace and verify with a test stack before moving aliases. Enabling cluster scope does not require moving CRs or changing their backends.
 
 ## Roll back the release
 

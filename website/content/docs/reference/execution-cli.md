@@ -72,6 +72,8 @@ outputs:
 
 Configure the same names under the alias in Helm values. For progress and authorization, map `/tmp/execution-state` and `/tmp/authorization-request` similarly in the steps producing them. Optional signals must not become required inputs in an integration that omits them. Outputs are observed when Argo publishes them; writing a file alone does not notify the controller immediately.
 
+Starting with v0.3.0, the registry also accepts `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult`. The YAML below uses legacy keys for compatibility with both versions. The CLI files and example `globalName` values are unchanged. See the [mapping and compatibility rules]({{< relref "/docs/reference/execution-contract" >}}).
+
 ## 4. Authorization-enabled workflow
 
 Human or policy approval decides whether a change is acceptable. The controller grant verifies current execution identity and intent. They are distinct.

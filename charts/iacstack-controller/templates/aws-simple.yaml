@@ -40,7 +40,7 @@ metadata:
   name: {{ $name | quote }}
   namespace: {{ $ns | quote }}
 spec:
-  entrypoint: direct
+  entrypoint: pipeline
   serviceAccountName: {{ $sa | quote }}
   arguments:
     parameters:
@@ -50,7 +50,26 @@ spec:
       configMap:
         name: {{ $scripts | quote }}
   templates:
+    - name: pipeline
+      steps:
+        - - name: approval
+            template: approval
+        - - name: terraform
+            template: direct
+            arguments:
+              parameters:
+                - name: approval
+                  value: {{ "{{steps.approval.outputs.parameters.approval}}" | quote }}
+    - name: approval
+      suspend: {}
+      outputs:
+        parameters:
+          - name: approval
+            valueFrom: {supplied: {}, default: Reject}
     - name: direct
+      inputs:
+        parameters:
+          - name: approval
       activeDeadlineSeconds: 600
       container:
         image: {{ default (printf "ghcr.io/iacstack/iacstack-runner-terraform:%s" .Chart.AppVersion) $cfg.runnerImage | quote }}
@@ -60,6 +79,8 @@ spec:
             value: {{ "{{workflow.parameters.intent}}" | quote }}
           - name: WORKFLOW
             value: {{ "{{workflow.name}}" | quote }}
+          - name: AWS_SIMPLE_APPROVAL
+            value: {{ "{{inputs.parameters.approval}}" | quote }}
           - name: AWS_SIMPLE_STATE_BUCKET
             value: {{ required "awsSimple.state.bucket is required" $cfg.state.bucket | quote }}
           - name: AWS_SIMPLE_STATE_REGION

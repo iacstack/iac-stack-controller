@@ -25,6 +25,7 @@ jobs:
       helm: ${{ steps.scope.outputs.helm }}
       docs: ${{ steps.scope.outputs.docs }}
       smoke: ${{ steps.scope.outputs.smoke }}
+      kind_profile: ${{ steps.scope.outputs.kind_profile }}
       images: ${{ steps.scope.outputs.images }}
       security: ${{ steps.scope.outputs.security }}
       workflow: ${{ steps.scope.outputs.workflow }}
@@ -146,7 +147,7 @@ jobs:
     if: needs.scope.outputs.smoke == 'true' && github.event_name != 'push' && !inputs.release
     uses: ./.github/workflows/iacstack-kind-e2e.yml
     with:
-      profile: smoke
+      profile: ${{ github.event_name == 'pull_request' && needs.scope.outputs.kind_profile || 'smoke' }}
   images:
     needs: scope
     if: needs.scope.outputs.images == 'true' && github.event_name != 'push' && !inputs.release
@@ -167,6 +168,7 @@ jobs:
             . as $n
             | .scope.result == "success"
               and all(.[]; .result == "success" or .result == "skipped")
+              and ($n.scope.outputs.kind_profile == "smoke" or $n.scope.outputs.kind_profile == "full")
               and all(["go","contract","helm","docs","workflow","smoke","security","images"][];
                 . as $key
                 | ($n.scope.outputs[$key]) as $selected

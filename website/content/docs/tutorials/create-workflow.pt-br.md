@@ -42,6 +42,8 @@ O Plan resolve o módulo, salva o plano e, sem mudanças, retorna `NoChanges`. Q
 kubectl apply -k my-workflows
 ```
 
+{{< workflow-authoring-yaml "YAML completo do WorkflowTemplate (com as saídas)" >}}
+
 ## 2. Mantenha o contrato e registre o alias
 
 | Campo | Quem usa |

@@ -1,0 +1,59 @@
+# Sua primeira stack AWS com IaC Stack
+
+Guia de sandbox. A ideia é chegar ao primeiro apply em poucos passos depois que o EKS, o Argo Workflows, o bucket de state e a identidade estiverem prontos. EC2 e armazenamento podem gerar custos. **A instalação Helm não cria recursos AWS nem IAM.** O apply começa somente quando você enviar o CR de exemplo.
+
+## 1. Prepare o ambiente
+
+- Use um EKS e um Argo Workflows que observe o namespace escolhido (por exemplo, `sandbox`). O runner precisa alcançar o GitHub, o Terraform Registry, S3 e as APIs AWS usadas pelo provider.
+- Escolha uma **subnet existente** no sandbox e uma **AMI da mesma região**, compatível com o tipo da instância (por padrão, `t3.micro`, x86-64). A demo não habilita IP público nem SSH. O módulo cria um grupo sem regras de entrada nem saída para a VM.
+- Separe um **bucket S3 existente** ou crie um dedicado ao backend antes de instalar o exemplo. Ative bloqueio de acesso público e versionamento. Use um prefixo exclusivo por lab/cluster: o workflow acrescenta `<namespace>/<stack>/terraform.tfstate`. O bucket não é gerenciado pela stack da EC2.
+- A role do runner precisa de leitura do bucket/prefixo e leitura/escrita do state. Também precisa criar, ler e remover o arquivo de lock nativo do S3 (`.tflock`). O lock não fica numa tabela DynamoDB. Se o bucket usar uma chave KMS gerenciada pelo cliente, verifique a política da chave. A mesma role precisa das permissões EC2/volumes/security group/tagging necessárias para o test e a limpeza. Confirme políticas de bucket, organização e conta conforme o ambiente.
+
+### Role e ServiceAccount
+
+Use a role aprovada na sua organização ou, **somente num sandbox descartável**, crie uma separada para a demonstração. O exemplo de política ampla é opcional: `arn:aws:iam::aws:policy/PowerUserAccess` não é um requisito do IaC Stack nem uma recomendação para produção. Prefira uma política limitada ao lab quando disponível. O controller IaC Stack não assume a role.
+
+A trust policy de EKS Pod Identity confia em `pods.eks.amazonaws.com` para `sts:AssumeRole` e `sts:TagSession`; restrinja a role ao cluster, namespace e ServiceAccount autorizados. A AWS documenta [a configuração e os pré-requisitos de Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html). Use um perfil administrativo autorizado para criar a role e conferi-la; não forneça chaves estáticas ao Workflow.
+
+```bash
+# Defina CLUSTER, REGION e ROLE_ARN para o seu sandbox.
+kubectl create namespace sandbox
+kubectl -n sandbox create serviceaccount iacstack-aws-simple
+aws eks create-pod-identity-association --region "$REGION" --cluster-name "$CLUSTER" \
+  --namespace sandbox --service-account iacstack-aws-simple --role-arn "$ROLE_ARN"
+```
+
+Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a associação. No cluster, confira se o Pod Identity Agent está disponível conforme a configuração do EKS e valide a identidade no runner com uma checagem autenticada, por exemplo `aws sts get-caller-identity` em um pod de teste com a mesma ServiceAccount e AWS CLI.
+
+## 2. Habilite o Workflow de exemplo
+
+Adicione aos valores do seu chart. As imagens e o módulo precisam referenciar a versão homologada da demo. Em uma instalação com escopo restrito, o namespace configurado de stacks deve observar `sandbox`; em escopo cluster use os valores de watch da sua instalação.
+
+```yaml
+awsSimple:
+  enabled: true
+  namespace: sandbox
+  serviceAccountName: iacstack-aws-simple
+  state:
+    bucket: SEU-BUCKET-DE-STATE
+    region: us-east-1
+    prefix: iacstack/aws-simple/SEU-LAB
+```
+
+Instale ou atualize o Helm com esses valores. O chart registra o alias `aws-simple`, instala um WorkflowTemplate e os recursos Kubernetes auxiliares para publicar o resultado do Workflow. Não modifica o workflow padrão da plataforma, não cria credenciais, não cria a ServiceAccount e não aplica nenhuma stack.
+
+## 3. Crie a intenção e confira a instância
+
+Copie [stack.example.yaml](../website/static/examples/aws-simple/stack.example.yaml). Preencha **nome, região, AMI e subnet**, e indique a tag ou o SHA revisado que inclui o módulo de exemplo. O módulo usa `terraform-aws-modules/ec2-instance/aws` com versão fixada. Escolha um nome/prefixo que não conflite com um lab existente.
+
+```bash
+kubectl apply -f stack.yaml
+kubectl -n sandbox get iacstack aws-simple-demo -w
+kubectl -n sandbox get workflows -l iacstack.io/stack-name=aws-simple-demo
+```
+
+O apply do alias é direto e explícito, voltado a sandbox. Veja o ID da instância no log do Workflow e confirme no console da região escolhida. O Argo executa no namespace do exemplo usando a identidade do runner, não a do IaC Stack.
+
+## 4. Limpe o lab
+
+O CR de exemplo tem `lifecycle.deletionPolicy: Destroy`. Remova apenas o CR descartável que você criou e aguarde o Workflow de destroy terminar. Confirme na AWS que a instância e os recursos dependentes foram removidos. **Não apague state, role ou associação antes do destroy terminar.** Se criou bucket/role/associação exclusivamente para este lab, remova-os separadamente depois da confirmação, de acordo com a política de retenção. Nunca remova o backend compartilhado por outras stacks.

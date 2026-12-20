@@ -7,7 +7,7 @@ weight: 1
 
 Uma pipeline de Terraform ou OpenTofu consegue criar infraestrutura. O desafio de Platform Engineering é oferecer uma forma comum de pedir mudanças e acompanhar o resultado, sem que cada time precise montar e operar sua própria pipeline. E o apply, por si só, não acompanha se a infraestrutura continua igual ao que foi pedido.
 
-O IaC Stack Controller liga essas duas partes. Uma `IaCStack` registra no Kubernetes a infraestrutura desejada e mostra ali o resultado. Quando a declaração muda ou chega a hora de uma checagem de drift, o controller dispara o workflow registrado para aquela stack.
+O IaC Stack liga essas duas partes por meio de um contrato comum de execução. Uma `IaCStack` registra a intenção no Kubernetes e mostra ali o resultado. O controller coordena as execuções elegíveis; o Argo Workflows roda o workflow registrado. O workflow pode provisionar com Terraform ou OpenTofu, manter configurações com Ansible ou executar scripts de Day 2. Um agendamento ou um pedido de reconciliação pela API do Kubernetes pode disparar uma execução, sem pular as políticas nem as aprovações configuradas.
 
 ## Por que usar?
 
@@ -25,7 +25,7 @@ O Kubernetes aprende o tipo `IaCStack` por meio de uma CustomResourceDefinition,
 | **Controller em Go** | Observa as stacks, avalia dependências e suspensão, agenda execuções e checagens de drift e registra os resultados. |
 | **Argo Workflows** | É o motor de workflow. Executa a pipeline escolhida, coordena os passos, os Pods e as aprovações configuradas pela equipe. |
 | **Runner** | É o container que executa os scripts e ferramentas escolhidos no workflow. |
-| **Sua pipeline** | Define como resolver a fonte e o backend, gerar o plano, avaliar política, pedir aprovação e aplicar com Terraform ou OpenTofu. |
+| **Sua pipeline** | Define as etapas, os controles de política e aprovação, as ferramentas e as saídas. Uma pipeline de Terraform ou OpenTofu pode resolver a fonte e o backend, planejar e aplicar. |
 
 O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas com `spec.workflowRef.name`. Você pode usar um workflow de exemplo ou registrar uma pipeline própria com as imagens, etapas e controles da sua equipe. [Configuração de workflows no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Responsabilidades por componente]({{< relref "/docs/architecture" >}})
 

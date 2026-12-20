@@ -5,13 +5,17 @@
 
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.3.0)
 
-**Kubernetes reconciliation for your Terraform and OpenTofu workflows.**
+**A consistent way to request, approve, and track infrastructure changes.**
+
+IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
+
+Reuse your modules and state backend. Keep approvals and diagnostics in the same workflow while respecting cluster RBAC.
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
 ## What is IaC Stack Controller?
 
-IaC Stack Controller is a **Kubernetes controller written in Go** that manages the lifecycle of Terraform and OpenTofu stacks. It uses Argo Workflows to run your pipeline, from the first provisioning request declared in an `IaCStack` to ongoing reconciliation, including drift checks when configured.
+IaC Stack Controller manages the operational lifecycle around an `IaCStack`, from the first provisioning request to Day-2 operations. The stack declares intent, the Go controller coordinates eligible runs and tracks outcomes, and Argo Workflows runs the registered pipeline. The workflow defines its stages, policies, approvals, and tools.
 
 ### The problem it solves
 
@@ -24,7 +28,7 @@ You can bring an existing Terraform or OpenTofu pipeline into continuous reconci
 ![An IaCStack goes from the Kubernetes API through the controller and Argo to Terraform or OpenTofu. Argo reports the execution result, the controller updates the stack status, and drift checks bring the stack back through the same loop.](docs/diagrams/continuous-reconciliation.svg)
 
 1. **Declare the desired state.** An `IaCStack` points to the module and revision, supplies inputs, and selects a registered workflow alias. The controller watches the stack and starts an eligible run in Argo.
-2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run Terraform or OpenTofu, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
+2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run the tools selected by the workflow, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
 3. **Keep reconciling after apply.** Changes to the declaration can trigger a new run. If drift checks are configured, the controller also starts runs to compare the actual infrastructure with the desired state. The workflow decides whether to correct drift directly, require approval before applying the correction, or report it without applying.
 
 ### Operate stacks from the terminal

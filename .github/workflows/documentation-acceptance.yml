@@ -12,6 +12,12 @@ on:
         required: true
         default: v0.1.0-alpha.2
         type: string
+      kind_profile:
+        description: Use full by default; terraform-v040 is approved only for v0.4.0 on main
+        type: choice
+        options: [full, terraform-v040]
+        default: full
+        required: true
       run_infracost:
         description: Run authenticated Infracost plan-only exercise
         type: boolean
@@ -57,10 +63,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [tofu, terraform]
+        engine: ${{ fromJSON(inputs.kind_profile == 'terraform-v040' && '["terraform"]' || '["tofu","terraform"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Verify the explicitly scoped consumer profile
+        env:
+          VERSION: ${{ inputs.version }}
+          PROFILE: ${{ inputs.kind_profile }}
+        run: |
+          case "$PROFILE" in
+            full) ;;
+            terraform-v040) [[ "$VERSION" == v0.4.0 && "$GITHUB_REF" == refs/heads/main ]] ;;
+            *) exit 1 ;;
+          esac
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:

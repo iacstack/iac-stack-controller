@@ -34,6 +34,11 @@ func main() {
 		os.Exit(1)
 	}
 	stackNS := config.Controller.StackNamespace
+	watchAll := config.Controller.WatchAllNamespaces
+	var stackNamespaces map[string]cache.Config
+	if !watchAll {
+		stackNamespaces = map[string]cache.Config{stackNS: {}}
+	}
 	defaultWorkflow, integrations, e := config.Integrations()
 	if e != nil {
 		logger.Error(e, "integrações inválidas")
@@ -41,9 +46,21 @@ func main() {
 	}
 	workflowNamespaces := map[string]cache.Config{}
 	watchedNamespaces := map[string]bool{}
+	localWorkflows := false
 	for _, integration := range integrations {
+		if integration.UsesStackNamespace() {
+			localWorkflows = true
+			continue
+		}
 		workflowNamespaces[integration.Namespace] = cache.Config{}
 		watchedNamespaces[integration.Namespace] = true
+	}
+	if localWorkflows {
+		if watchAll {
+			workflowNamespaces = nil
+		} else {
+			workflowNamespaces[stackNS] = cache.Config{}
+		}
 	}
 	workers, leader := config.Controller.Workers, *config.Controller.LeaderElection
 	lease := 15 * time.Second
@@ -51,8 +68,8 @@ func main() {
 	retry := 2 * time.Second
 	manager, e := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
-			controller.StackObject():            {Namespaces: map[string]cache.Config{stackNS: {}}},
-			controller.ReconcileRequestObject(): {Namespaces: map[string]cache.Config{stackNS: {}}},
+			controller.StackObject():            {Namespaces: stackNamespaces},
+			controller.ReconcileRequestObject(): {Namespaces: stackNamespaces},
 			argo.WorkflowObject():               {Namespaces: workflowNamespaces},
 		}},
 		LeaderElection: leader, LeaderElectionID: "iacstack-controller.iacstack.io", LeaderElectionNamespace: stackNS, LeaseDuration: &lease, RenewDeadline: &renew, RetryPeriod: &retry,
@@ -66,9 +83,13 @@ func main() {
 	for name, integration := range integrations {
 		engines[name] = &argo.Adapter{Client: manager.GetClient(), Reader: manager.GetAPIReader(), Config: integration}
 	}
-	metrics.Registry.MustRegister(observability.NewHealthCollector(manager.GetCache(), stackNS))
+	metricsNamespace := stackNS
+	if watchAll {
+		metricsNamespace = ""
+	}
+	metrics.Registry.MustRegister(observability.NewHealthCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
-	r := &controller.Reconciler{Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, Engines: engines, DefaultWorkflow: defaultWorkflow}
+	r := &controller.Reconciler{Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
 	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))
 	if e != nil {
 		logger.Error(e, "tracing configuration")
@@ -78,7 +99,7 @@ func main() {
 	if provider != nil {
 		tracer = provider.Tracer("iacstack/controller")
 	}
-	if e = r.SetupWithManager(manager, workers, argo.WorkflowObject(), argo.WatchHandlerForNamespaces(stackNS, watchedNamespaces), tracer); e != nil {
+	if e = r.SetupWithManager(manager, workers, argo.WorkflowObject(), argo.WatchHandlerForScope(stackNS, watchAll, watchedNamespaces, localWorkflows), tracer); e != nil {
 		logger.Error(e, "controller")
 		os.Exit(1)
 	}
@@ -90,7 +111,7 @@ func main() {
 		logger.Error(e, "readyz")
 		os.Exit(1)
 	}
-	logger.Info("controller configured", "event", "controller.configured", "stackNamespace", stackNS, "defaultWorkflow", defaultWorkflow, "integrations", len(integrations), "workers", workers, "leaderElection", leader)
+	logger.Info("controller configured", "event", "controller.configured", "stackNamespace", stackNS, "watchAllNamespaces", watchAll, "defaultWorkflow", defaultWorkflow, "integrations", len(integrations), "workers", workers, "leaderElection", leader)
 	e = manager.Start(ctrl.SetupSignalHandler())
 	if provider != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)

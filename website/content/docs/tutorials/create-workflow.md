@@ -12,7 +12,7 @@ To follow this example, use a Kind cluster with Argo Workflows and IaC Stack ins
 
 ```bash
 mkdir -p my-workflows
-BASE=https://iacstack.io/examples/workflow-authoring
+BASE=https://raw.githubusercontent.com/iacstack/iac-stack-controller/main/website/static/examples/workflow-authoring
 for file in workflow.yaml claim-rbac.yaml kustomization.yaml alias.yaml stack.yaml; do
   curl -fSL "$BASE/$file" -o "my-workflows/$file" || exit 1
 done

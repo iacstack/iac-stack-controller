@@ -36,6 +36,7 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- end -}}
 controller:
   stackNamespace: {{ include "iacstack.stackNamespace" . | quote }}
+  watchAllNamespaces: {{ .Values.controller.watchAllNamespaces }}
   workers: {{ .Values.controller.workers }}
   leaderElection: {{ .Values.controller.leaderElection }}
 defaultWorkflow: {{ $default | quote }}

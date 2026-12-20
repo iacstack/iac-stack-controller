@@ -14,7 +14,9 @@ serviceAccount:
   name: ""
 
 controller:
-  # Defaults to the Helm release namespace.
+  # Watch all IaCStack namespaces by default; false restricts observation to stackNamespace.
+  watchAllNamespaces: true
+  # Defaults to the Helm release namespace; also anchors the leader-election lease.
   stackNamespace: ""
   workers: 4
   leaderElection: true
@@ -33,7 +35,7 @@ resources:
 defaultWorkflow: ""
 workflows:
   - name: iacstack
-    namespace: argo-workflows
+    namespaceMode: stack
     templateRef:
       name: iacstack
     serviceAccountName: iacstack-executor

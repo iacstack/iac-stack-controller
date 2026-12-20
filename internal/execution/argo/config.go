@@ -2,9 +2,10 @@ package argo
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"k8s.io/apimachinery/pkg/util/validation"
-	"strings"
 )
 
 type TemplateRef struct {
@@ -30,7 +31,8 @@ type ContractConfig struct {
 
 type WorkflowConfig struct {
 	Contract           ContractConfig `json:"contract,omitempty"`
-	Namespace          string         `json:"namespace"`
+	Namespace          string         `json:"namespace,omitempty"`
+	NamespaceMode      string         `json:"namespaceMode,omitempty"`
 	TemplateRef        TemplateRef    `json:"templateRef"`
 	ServiceAccountName string         `json:"serviceAccountName"`
 	Parameters         Parameters     `json:"parameters"`
@@ -65,9 +67,39 @@ func (w WorkflowConfig) RequiresAuthorization() bool {
 	return w.Contract.Authorization == nil || *w.Contract.Authorization
 }
 
+// UsesStackNamespace reports whether this platform-managed integration is local to each stack.
+func (w WorkflowConfig) UsesStackNamespace() bool {
+	return w.NamespaceMode == "stack"
+}
+
+// ForStackNamespace resolves placement before an attempt is created or looked up.
+// The returned configuration is concrete so the persisted executor snapshot pins that namespace.
+func (w WorkflowConfig) ForStackNamespace(namespace string) (WorkflowConfig, error) {
+	if err := w.Validate(); err != nil {
+		return WorkflowConfig{}, err
+	}
+	if !w.UsesStackNamespace() {
+		return w, nil
+	}
+	if err := validName("stack namespace", namespace, true); err != nil {
+		return WorkflowConfig{}, err
+	}
+	w.Namespace, w.NamespaceMode = namespace, ""
+	return w, nil
+}
+
 func (w WorkflowConfig) Validate() error {
-	if e := validName("workflow.namespace", w.Namespace, true); e != nil {
-		return e
+	switch w.NamespaceMode {
+	case "":
+		if err := validName("workflow.namespace", w.Namespace, true); err != nil {
+			return err
+		}
+	case "stack":
+		if w.Namespace != "" {
+			return fmt.Errorf("workflow.namespace must be unset for namespaceMode stack")
+		}
+	default:
+		return fmt.Errorf("workflow.namespaceMode must be unset or stack")
 	}
 	if e := validName("workflow.templateRef.name", w.TemplateRef.Name, false); e != nil {
 		return e

@@ -235,16 +235,16 @@ Acompanhe a reconciliação com `kubectl -n platform-system get iacstack compose
 
 ## Alternativa: scripts no seu Git
 
-O exemplo acima continua usando ConfigMap para facilitar a leitura. Em um workflow mantido pelo time, escolha onde guardar o código: **ConfigMap** para scripts pequenos, **volume compartilhado** para transportar arquivos entre Pods, **imagem do runner** quando preferir empacotar e versionar tudo junto ou **Git no passo inicial** quando os scripts forem mantidos em um repositório próprio. Para esse último caso, eu começaria pelo Git: versão revisada, só o diretório necessário e a mesma cópia no Plan e no Apply.
+O exemplo acima continua usando ConfigMap para facilitar a leitura. Em um workflow mantido pelo time, escolha onde guardar o código: **ConfigMap** para scripts pequenos, **volume compartilhado** para transportar arquivos entre Pods, **imagem do runner** quando preferir empacotar e versionar tudo junto ou **Git no passo inicial** quando os scripts forem mantidos em um repositório próprio. Para esse último caso, eu começaria pelo Git: o início de cada execução lê a `main`, registra o commit que encontrou e guarda uma única cópia para Plan e Apply.
 
-O trecho abaixo é uma **variante de implementação**, não um passo do lab acima. Adapte para o seu template. Em `prepare`, fixe a URL e o SHA revisado **na configuração administrada pela plataforma**, não nos `inputs` da IaCStack. Use um runner com Git e acesso ao repositório. O fetch parcial não baixa o histórico todo; ao arquivar, o Git materializa os arquivos do diretório de scripts. O exemplo usa um repositório público e não precisa de credenciais.
+O trecho abaixo é uma **variante de implementação**, não um passo do lab acima. Adapte para o seu template. Em `prepare`, configure a URL e a branch `main` **na configuração administrada pela plataforma**, não nos `inputs` da IaCStack. Use um repositório confiável com branch protegida e revisão obrigatória. Use um runner com Git e acesso ao repositório. O fetch parcial não baixa o histórico todo; ao arquivar, o Git materializa os arquivos do diretório de scripts. O exemplo usa um repositório público e não precisa de credenciais.
 
 ```sh
 # Run in the initial Argo template, with "workspace" mounted at /workspace.
 set -euo pipefail
 umask 077
 SCRIPTS_URL=https://github.com/iacstack/iac-stack-controller.git
-SCRIPTS_SHA=08e91a5a8000691cdda6c7180a99ac1f8a3a18b8
+SCRIPTS_REF=refs/heads/main
 checkout="$(mktemp -d)"
 trap 'rm -rf -- "$checkout"' EXIT
 
@@ -252,14 +252,15 @@ git -C "$checkout" init -q
 git -C "$checkout" remote add origin "$SCRIPTS_URL"
 git -C "$checkout" config remote.origin.promisor true
 git -C "$checkout" config remote.origin.partialclonefilter blob:none
-git -C "$checkout" fetch --depth=1 --filter=blob:none origin "$SCRIPTS_SHA"
-test "$(git -C "$checkout" rev-parse FETCH_HEAD)" = "$SCRIPTS_SHA"
+git -C "$checkout" fetch --depth=1 --filter=blob:none origin "$SCRIPTS_REF"
+SCRIPTS_SHA="$(git -C "$checkout" rev-parse --verify 'FETCH_HEAD^{commit}')"
+printf '%s\n' "$SCRIPTS_SHA" > /tmp/scripts-source-revision
 git -C "$checkout" archive --format=tar \
   "$SCRIPTS_SHA:examples/composable-pipeline/scripts" > /workspace/workflow-scripts.tar
 sha256sum /workspace/workflow-scripts.tar | cut -d' ' -f1 > /tmp/scripts-sha256
 ```
 
-Declare `scripts-sha256` como output de `prepare` (`valueFrom.path: /tmp/scripts-sha256`) e passe `{{steps.prepare.outputs.parameters.scripts-sha256}}` para Plan e Apply. Ambos montam o mesmo `workspace`; não permita acesso de outras tentativas. Mantenha o PVC privado vivo enquanto o workflow estiver suspenso (`OnWorkflowCompletion` limpa após a execução). Antes de **cada** etapa que executa scripts, confira o digest original, extraia em um diretório local do Pod e rode o entrypoint esperado:
+Declare `scripts-sha256` como output de `prepare` (`valueFrom.path: /tmp/scripts-sha256`) e passe `{{steps.prepare.outputs.parameters.scripts-sha256}}` para Plan e Apply. Publique também `scripts-source-revision` (`/tmp/scripts-source-revision`) para deixar o commit visível na revisão. Ambos montam o mesmo `workspace`; não permita acesso de outras tentativas. Mantenha o PVC privado vivo enquanto o workflow estiver suspenso (`OnWorkflowCompletion` limpa após a execução). Antes de **cada** etapa que executa scripts, confira o digest original, extraia em um diretório local do Pod e rode o entrypoint esperado:
 
 ```sh
 set -euo pipefail
@@ -271,4 +272,4 @@ tar -xf /workspace/workflow-scripts.tar -C "$scripts"
 bash "$scripts/plan.sh" # In Apply, use apply.sh instead.
 ```
 
-A entrada `SCRIPT_DIGEST` vem do output do Argo, não de outro arquivo gravado dentro do mesmo volume. Se a verificação falhar ou a cópia sumir durante a aprovação, pare: não recupere de uma branch móvel. Esse SHA versiona **os scripts do workflow**. O `resolved-source` continua indicando **o módulo de IaC e o vínculo de state** que o workflow realmente resolveu para a intenção; não use o SHA dos scripts como substituto. O contrato de autorização e o plano salvo não mudam.
+A entrada `SCRIPT_DIGEST` vem do output do Argo, não de outro arquivo gravado dentro do mesmo volume. Se a verificação falhar ou a cópia sumir durante a aprovação, pare. O Apply nunca consulta `main` de novo. Uma mudança em `main` só será usada por **uma nova execução**; por si só, o commit não dispara a stack. Esse SHA versiona **os scripts do workflow**. O `resolved-source` continua indicando **o módulo de IaC e o vínculo de state** que o workflow realmente resolveu para a intenção; não use o SHA dos scripts como substituto. O contrato de autorização e o plano salvo não mudam.

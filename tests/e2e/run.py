@@ -1514,7 +1514,8 @@ def multinamespace(lab):
     for namespace, other, cidr in ((domain_a, domain_b, BASELINE), (domain_b, domain_a, CHANGE)):
         def finished():
             current = lab.get(namespace, "iacstack", name).get("status", {}).get("execution", {})
-            return current if current.get("result") == "Verified" and current.get("finishedAt") else None
+            return current if (current.get("result") == "Ready" and current.get("reason") == "Verified"
+                               and current.get("finishedAt")) else None
 
         attempt = lab.wait(f"terminal {namespace}/{name}", finished)
         workflow = lab.get(namespace, "workflow", attempt["workflow"])

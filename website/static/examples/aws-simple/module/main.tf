@@ -26,11 +26,11 @@ module "ec2" {
   instance_type = var.instance_type
   subnet_id     = var.subnet_id
 
-  associate_public_ip_address  = false
-  create_iam_instance_profile = false
-  create_security_group       = true
-  security_group_ingress_rules = {}
-  security_group_egress_rules  = {}
+  associate_public_ip_address   = false
+  create_iam_instance_profile   = false
+  create_security_group         = true
+  security_group_ingress_rules  = {}
+  security_group_egress_rules   = {}
 
   metadata_options = {
     http_endpoint               = "enabled"

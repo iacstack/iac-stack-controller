@@ -54,6 +54,8 @@ kubectl apply -k my-workflows
 
 O Argo lê os arquivos declarados em `outputs.parameters.valueFrom.path` e publica no Workflow os que têm `globalName`. Os nomes no Argo são livres; as chaves e o formato do contrato, não. Exemplo: use `output.resolvedSource: source-info` no alias e `globalName: source-info` no Argo. `output.result` mapeia o nome do output, não valores como `Verified`. Com autorização desligada em uma integração confiável, retire o pedido, o mapeamento `output.authorization` e a reivindicação do grant; mantenha os três sinais mínimos. Veja o [contrato completo]({{< relref "/docs/reference/execution-contract" >}}).
 
+O runner do exemplo já inclui a [CLI de execução `iacstack`]({{< relref "/docs/reference/execution-cli" >}}). Os scripts usam o binário para preparar as respostas do contrato. Por exemplo, a etapa `report-result` chama `iacstack result --outcome NoChanges --reason NoChanges`: a CLI escreve a resposta em `/tmp/execution-result`, e o Argo a publica para o controller ler.
+
 Para registrar o alias, atualize a configuração de inicialização do controller. Com as execuções em andamento concluídas, copie a configuração atual:
 
 ```bash

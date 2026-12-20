@@ -1,7 +1,9 @@
 """Compare effective controller install permissions, not Helm resource names."""
 
 from pathlib import Path
+import os
 import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -74,6 +76,12 @@ class InstallParityTest(unittest.TestCase):
         workflow = templates[0]
         self.assertEqual(workflow["metadata"]["namespace"], "sandbox")
         self.assertEqual(workflow["spec"]["serviceAccountName"], "existing-runner")
+        templates = {t["name"]: t for t in workflow["spec"]["templates"]}
+        self.assertEqual(workflow["spec"]["entrypoint"], "pipeline")
+        self.assertEqual([step[0]["name"] for step in templates["pipeline"]["steps"]], ["approval", "terraform"])
+        self.assertIn("suspend", templates["approval"])
+        self.assertEqual(templates["approval"]["outputs"]["parameters"][0]["valueFrom"]["default"],
+                         "Reject")
         self.assertFalse(any(d["kind"] in {"IaCStack", "Secret"} for d in resources))
         self.assertFalse(any(d["kind"] == "ServiceAccount" and
                              d["metadata"]["name"] == "existing-runner" for d in resources))
@@ -87,6 +95,14 @@ class InstallParityTest(unittest.TestCase):
         script = next(d["data"]["run.sh"] for d in resources
                       if d["kind"] == "ConfigMap" and "run.sh" in d["data"])
         subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+        with tempfile.TemporaryDirectory() as directory:
+            stub = Path(directory) / "iacstack"
+            stub.write_text('#!/bin/bash\n[[ "$*" == "result --outcome Blocked" ]] || exit 43\n')
+            stub.chmod(0o700)
+            env = {"PATH": directory + os.pathsep + os.defpath}
+            for decision in ("Reject", "Typo"):
+                subprocess.run(["bash"], input=script, text=True, check=True,
+                               env=env | {"AWS_SIMPLE_APPROVAL": decision})
         subprocess.run(["bash", "-n", str(ROOT / "website/static/examples/aws-simple/connect-eks-identity.sh")],
                        check=True)
 

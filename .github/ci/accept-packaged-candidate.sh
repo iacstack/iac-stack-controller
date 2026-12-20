@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'printf "Acceptance assertion failed at script line %s (exit %s)\n" "$LINENO" "$?" >&2' ERR
 : "${GITHUB_WORKSPACE:?}" "${GITHUB_STEP_SUMMARY:?}"
 [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ && "$VERSION" != v0.1.1 && "$ENGINE" =~ ^(terraform|tofu)$ && "$MODE" =~ ^(install|upgrade)$ ]]
 [[ "$EVIDENCE_RUN_ID" =~ ^[0-9]+$ && "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ && "$ACCEPTED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
@@ -100,9 +101,13 @@ create_stack() {
     -e '/^spec:$/a\  reconciliation:\n    driftCheckInterval: 24h' \
     "$example/stack.yaml" | kubectl apply -f -
   wait_result 0
-  [[ "$(stack | jq -er .status.resolvedSource.reference)" == "$ref" ]]
-  assert_no_state_lock
-  [[ "$(configmap | jq -er .data.message)" == "Hello from IaCStack" ]]
+  [[ "$(stack | jq -er .status.resolvedSource.reference)" == "$ref" ]] || {
+    echo "Initial execution did not report the expected pinned source" >&2; return 1;
+  }
+  assert_no_state_lock || { echo "Initial backend state lock was not released" >&2; return 1; }
+  [[ "$(configmap | jq -er .data.message)" == "Hello from IaCStack" ]] || {
+    echo "Initial application did not write the expected ConfigMap" >&2; return 1;
+  }
 }
 wait_result() {
   local after="$1" now=$((SECONDS+300))
@@ -232,6 +237,9 @@ register_native_approval_fixture() {
   sed -n '/^- name: compose-manual$/,/^- name: compose-opa$/{ /^- name: compose-opa$/d; s/^/  /; p; }' \
     "$compose/controller-values.yaml" >> "$example/controller-config.yaml"
   grep -q '^  - name: compose-manual$' "$example/controller-config.yaml"
+}
+apply_native_workflow() {
+  local compose="$work/compose"
   kubectl kustomize "$compose" |
     sed "s|iacstack-runner-opentofu:compose-dev|$baseline_runner|g" |
     kubectl apply -f -
@@ -300,10 +308,10 @@ if [[ "$MODE" == install ]]; then
   wait_candidate_crds
   render_workflow "$candidate_runner"
   create_stack
-  check_controller_pod
-  check_runner_pod "$candidate_runner"
+  check_controller_pod || { echo "Candidate controller image did not report readiness" >&2; exit 1; }
+  check_runner_pod "$candidate_runner" || { echo "Candidate runner image did not finish successfully" >&2; exit 1; }
   state_metadata >/dev/null
-  assert_no_state_lock
+  assert_no_state_lock || { echo "Backend state lock was not released" >&2; exit 1; }
   echo "Packaged fresh install, controller, runner, resource and state: PASS" >> "$GITHUB_STEP_SUMMARY"
 else
   base_chart=oci://ghcr.io/iacstack/charts/iacstack-controller
@@ -313,6 +321,7 @@ else
   install_chart install "$work/iacstack-controller-0.1.1.tgz" ghcr.io/iacstack/iacstack-controller v0.1.1 IfNotPresent
   wait_crds
   render_workflow "$baseline_runner"
+  apply_native_workflow
   create_stack
   check_runner_pod "$baseline_runner"
   stack_uid="$(stack | jq -er .metadata.uid)"

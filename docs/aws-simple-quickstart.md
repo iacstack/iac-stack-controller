@@ -9,6 +9,19 @@ Guia de sandbox. A ideia é chegar ao primeiro apply em poucos passos depois que
 - Separe um **bucket S3 existente** ou crie um dedicado ao backend antes de instalar o exemplo. Ative bloqueio de acesso público e versionamento. Use um prefixo exclusivo por lab/cluster: o workflow acrescenta `<namespace>/<stack>/terraform.tfstate`. O bucket não é gerenciado pela stack da EC2.
 - A role do runner precisa de leitura do bucket/prefixo e leitura/escrita do state. Também precisa criar, ler e remover o arquivo de lock nativo do S3 (`.tflock`). O lock não fica numa tabela DynamoDB. Se o bucket usar uma chave KMS gerenciada pelo cliente, verifique a política da chave. A mesma role precisa das permissões EC2/volumes/security group/tagging necessárias para o test e a limpeza. Confirme políticas de bucket, organização e conta conforme o ambiente.
 
+### Defina as entradas comuns
+
+Rode no mesmo shell, depois de selecionar o contexto do EKS de teste. Defina estas variáveis **mesmo que já tenha bucket, role e ServiceAccount**:
+
+```bash
+CLUSTER=SEU-CLUSTER-EKS-DE-TESTE
+REGION=us-east-1
+STATE_REGION="$REGION" # Altere se o bucket existente estiver em outra região.
+STATE_BUCKET=SEU-BUCKET-EXISTENTE-OU-NOME-UNICO-PARA-CRIAR
+STATE_PREFIX=iacstack/aws-simple/SEU-LAB
+RUNNER_SA=iacstack-aws-simple # Se for reutilizar uma ServiceAccount, informe o nome dela.
+```
+
 ## 1. Reutilize ou crie o bucket de state
 
 **Já tem um bucket aprovado?** Anote nome, região e um prefixo exclusivo para o lab. Pule os comandos de criação. O bucket precisa aceitar leitura/gravação da role do runner no prefixo escolhido, além das operações do arquivo de lock indicadas acima.
@@ -16,8 +29,6 @@ Guia de sandbox. A ideia é chegar ao primeiro apply em poucos passos depois que
 **Não tem bucket?** Use um nome globalmente único e um perfil AWS autorizado na conta de testes:
 
 ```bash
-STATE_BUCKET=SUBSTITUA-POR-UM-NOME-GLOBALMENTE-UNICO
-STATE_REGION=us-east-1
 aws s3 mb "s3://$STATE_BUCKET" --region "$STATE_REGION"
 aws s3api put-public-access-block --bucket "$STATE_BUCKET" --region "$STATE_REGION" \
   --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
@@ -31,13 +42,11 @@ Use a role aprovada na sua organização ou, **somente num sandbox descartável*
 
 A trust policy de EKS Pod Identity confia em `pods.eks.amazonaws.com` para `sts:AssumeRole` e `sts:TagSession`; restrinja a role ao cluster, namespace e ServiceAccount autorizados. A AWS documenta [a configuração e os pré-requisitos de Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html). Use um perfil administrativo autorizado para criar a role e conferi-la; não forneça chaves estáticas ao Workflow.
 
-**Já tem uma role compatível?** Anote o ARN e pule a criação. Confira se a trust da identidade escolhida permite a ServiceAccount do passo 3. Verifique permissões S3 para o backend do passo 1 e EC2 para criar, consultar e destruir a instância e os recursos do módulo. Uma bucket policy, SCP ou chave KMS pode exigir ajustes mesmo com uma política gerenciada anexada.
+**Já tem uma role compatível?** Defina `ROLE_ARN=arn:aws:iam::SUA-CONTA:role/SUA-ROLE` e pule a criação. Confira se a trust da identidade escolhida permite a ServiceAccount do passo 3. Verifique permissões S3 para o backend do passo 1 e EC2 para criar, consultar e destruir a instância e os recursos do módulo. Uma bucket policy, SCP ou chave KMS pode exigir ajustes mesmo com uma política gerenciada anexada.
 
 **Não tem role?** Exemplo manual para um sandbox EKS na partição AWS comercial, com Pod Identity e tags de sessão ativas. Ele precisa de um operador autorizado a criar/anexar a role. Use uma política específica do lab no lugar de `PowerUserAccess` quando disponível.
 
 ```bash
-CLUSTER=SEU-CLUSTER-EKS-DE-TESTE
-REGION=us-east-1
 ROLE_NAME=iacstack-aws-simple-sandbox
 CLUSTER_ARN="$(aws eks describe-cluster --name "$CLUSTER" --region "$REGION" --query cluster.arn --output text)"
 jq -n --arg cluster "$CLUSTER_ARN" '{
@@ -65,10 +74,11 @@ Não substitua a trust de uma role compartilhada. Para outras formas de associa�
 
 **Já tem uma ServiceAccount com Pod Identity ou IRSA e a role certa?** Reutilize-a. Não execute o bootstrap nem adicione outro mecanismo de identidade.
 
-**Precisa de uma nova?** Selecione o kubecontext do sandbox e rode o bootstrap a partir do checkout desta documentação:
+**Precisa de uma nova?** A identidade AWS do **operador** que cria a associação precisa de `eks:CreatePodIdentityAssociation` e `iam:PassRole` para essa role ([referência da AWS](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html)). A role do **runner** continua só com as permissões para state e Terraform; não precisa dessas permissões administrativas. Selecione o kubecontext do sandbox e rode o bootstrap a partir do checkout desta documentação:
 
 ```bash
-bash website/static/examples/aws-simple/connect-eks-identity.sh "$CLUSTER" "$REGION" "$ROLE_ARN"
+IACSTACK_RUNNER_SERVICE_ACCOUNT="$RUNNER_SA" \
+  bash website/static/examples/aws-simple/connect-eks-identity.sh "$CLUSTER" "$REGION" "$ROLE_ARN"
 ```
 
 O script confere se o kubecontext corresponde ao cluster informado, cria ou reutiliza `sandbox/iacstack-aws-simple` e associa a role. Não cria nem altera IAM e não substitui uma associação existente que usa outra role. Para fazer manualmente, use a [associação da AWS CLI](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html).
@@ -77,20 +87,29 @@ Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a ass
 
 ## 4. Habilite o Workflow e envie o CR
 
-Adicione aos valores do seu chart. As imagens e o módulo precisam referenciar a versão homologada da demo. Em uma instalação com escopo restrito, o namespace configurado de stacks deve observar `sandbox`; em escopo cluster use os valores de watch da sua instalação.
+No checkout que contém este exemplo, salve `aws-simple.values.yaml` e instale a release Helm do **sandbox**. Este PR não está na release pública: use o chart local deste checkout, não o chart OCI antigo.
 
-```yaml
+```bash
+cat > aws-simple.values.yaml <<EOF
+controller:
+  stackNamespace: sandbox
 awsSimple:
   enabled: true
   namespace: sandbox
-  serviceAccountName: iacstack-aws-simple
+  serviceAccountName: "$RUNNER_SA"
+  runnerImage: ghcr.io/iacstack/iacstack-runner-terraform:v0.2.0
   state:
-    bucket: SEU-BUCKET-DE-STATE
-    region: us-east-1
-    prefix: iacstack/aws-simple/SEU-LAB
+    bucket: "$STATE_BUCKET"
+    region: "$STATE_REGION"
+    prefix: "$STATE_PREFIX"
+EOF
+
+helm upgrade --install iacstack-aws-lab ./charts/iacstack-controller \
+  --namespace platform-system --create-namespace \
+  --values aws-simple.values.yaml --set-string image.tag=v0.2.0 --wait
 ```
 
-Instale ou atualize o Helm com esses valores. O chart registra o alias `aws-simple`, instala um WorkflowTemplate e os recursos Kubernetes auxiliares para publicar o resultado do Workflow. Não modifica o workflow padrão da plataforma, não cria credenciais, não cria a ServiceAccount e não aplica nenhuma stack.
+Use esse comando em um EKS descartável onde outro IaC Stack não observe `sandbox`. Se estiver usando uma instalação já existente, habilite o exemplo nos valores dessa mesma release e confira o escopo; não instale um segundo controller concorrente. O chart registra o alias `aws-simple`, instala um WorkflowTemplate e os recursos Kubernetes auxiliares para publicar o resultado do Workflow. Não modifica o workflow padrão da plataforma, não cria credenciais, não cria a ServiceAccount e não aplica nenhuma stack.
 
 ### Envie a intenção
 

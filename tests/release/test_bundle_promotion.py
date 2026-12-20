@@ -56,6 +56,7 @@ class ReleaseBundleTest(unittest.TestCase):
                                              "source_tree": self.tree, "digests": digests,
                                              "chart_archive_sha256": digest(self.chart.read_bytes())}))
         self.env = dict(os.environ, BUNDLE=str(self.bundle), VERSION=self.version, GITHUB_SHA="b" * 40,
+                        KIND_PROFILE="full",
                         GITHUB_REPOSITORY_OWNER="iacstack", GITHUB_REPOSITORY="iacstack/iac-stack-controller",
                         GITHUB_SERVER_URL="https://github.com", GITHUB_ACTOR="maintainer", GH_TOKEN="not-a-token",
                         EVIDENCE_RUN_ID="123", ACCEPTED_MANIFEST_SHA256=digest(self.manifest.read_bytes()),
@@ -70,11 +71,20 @@ if args[:2] == ["run", "download"]:
     pass  # Fixture files are already present.
 elif "/git/commits/" in " ".join(args):
     print(os.environ["MOCK_TREE"])
+elif "/actions/workflows/" in " ".join(args):
+    result = {"id": 123, "head_sha": os.environ["MOCK_KIND_SHA"],
+              "head_branch": "test/release-homologation",
+              "event": "workflow_dispatch", "conclusion": "success"}
+    print(json.dumps([{"workflow_runs": [] if os.environ.get("MISSING_RUN") else [result]}]))
 elif "/jobs?" in " ".join(args):
     if os.environ.get("MOCK_KIND"):
         jobs = [{"name": f"Kind / {e} / {g}", "conclusion": "success"}
                 for e in ("tofu", "terraform")
                 for g in ("governance", "independent", "lifecycle", "recovery", "active-execution", "adoption")]
+        if os.environ.get("FOCUSED"):
+            jobs = [{"name": "Kind / terraform / v0.4.0-operational-contract",
+                     "conclusion": os.environ.get("FOCUSED_RESULT", "success")},
+                    {"name": "Regression gate", "conclusion": os.environ.get("GATE_RESULT", "success")}]
         if os.environ.get("INCOMPLETE"):
             jobs.pop()
     else:
@@ -85,7 +95,7 @@ elif "/actions/runs/" in " ".join(args):
     workflow = "iacstack-kind-e2e" if kind else "release-candidate"
     sha = os.environ["MOCK_KIND_SHA" if kind else "MOCK_SOURCE"]
     print(json.dumps({"event": "workflow_dispatch", "conclusion": "success",
-                      "head_branch": "test/release-homologation",
+                      "head_branch": os.environ.get("MOCK_BRANCH", "test/release-homologation"),
                       "head_repository": {"full_name": os.environ["GITHUB_REPOSITORY"]},
                       "path": f".github/workflows/{workflow}.yml", "head_sha": sha}))
 else:
@@ -146,6 +156,82 @@ else:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotEqual(self.invoke("verify-kind", MOCK_KIND="1", INCOMPLETE="1").returncode, 0)
         self.assertNotEqual(self.invoke("verify-kind", MOCK_KIND="1", MOCK_KIND_SHA="f" * 40).returncode, 0)
+
+    def test_focused_v040_requires_explicit_version_bound_exact_evidence(self):
+        exact = {"MOCK_KIND": "1", "FOCUSED": "1", "KIND_PROFILE": "terraform-v040", "VERSION": "v0.4.0"}
+        result = self.invoke("verify-kind", **exact)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for overrides in (
+            {"VERSION": "v0.4.1"},
+            {"KIND_PROFILE": "full"},
+            {"KIND_PROFILE": "unknown"},
+            {"MOCK_KIND_SHA": "f" * 40},
+            {"MOCK_BRANCH": "test/another-branch"},
+            {"FOCUSED_RESULT": "failure"},
+            {"GATE_RESULT": "skipped"},
+            {"INCOMPLETE": "1"},
+            {"FOCUSED": ""},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertNotEqual(self.invoke("verify-kind", **(exact | overrides)).returncode, 0)
+
+    def test_promotion_pr_reuses_only_exact_scoped_evidence(self):
+        self.mock("git", """#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+if args[0] == "diff":
+    print(os.environ.get("MOCK_DIFF", "internal/cli/status.go" + chr(10) + "website/i18n/en.yaml" + chr(10) + "website/i18n/pt-br.yaml"))
+else:
+    print({"HEAD": os.environ["GITHUB_SHA"],
+           "HEAD^1": os.environ["PR_BASE_SHA"],
+           "HEAD^2": os.environ["PR_HEAD_SHA"],
+           "HEAD^{tree}": os.environ.get("MERGE_TREE", "d" * 40),
+           os.environ["PR_HEAD_SHA"] + "^{tree}": "d" * 40}[args[1]])
+""")
+        changelog = self.root / "CHANGELOG.md"
+        changelog.write_text("## v0.4.0 — Operational contract\n")
+        exact = {
+            "MOCK_KIND": "1", "FOCUSED": "1", "GITHUB_EVENT_NAME": "pull_request",
+            "PR_HEAD_REPOSITORY": "iacstack/iac-stack-controller",
+            "PR_HEAD_BRANCH": "test/release-homologation", "PR_BASE_BRANCH": "main",
+            "PR_BASE_SHA": "c89d8d3dbc939f7a26eacf1542475d0435365572",
+            "PR_HEAD_SHA": "b" * 40, "GITHUB_SHA": "c" * 40,
+        }
+
+        def verify(**overrides):
+            return subprocess.run(["bash", str(SCRIPT.with_name("release-pr-kind.sh"))],
+                                  capture_output=True, text=True, cwd=self.root,
+                                  env=self.env | exact | overrides)
+
+        result = verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        docs_assets = (
+            "website/layouts/_partials/navbar-lang-selector.html",
+            "website/layouts/_partials/sidebar-tree.html",
+            "website/layouts/_shortcodes/quickstart-command.html",
+            "website/static/examples/consumer/workflow.yaml",
+            "website/static/examples/kind-lab/manual-workflow.yaml",
+            "website/static/examples/eks-lab/workflows/steps/direct.yaml",
+            "website/static/examples/eks-lab/workflows/steps/manual.yaml",
+            "website/static/examples/eks-lab/workflows/steps/opa.yaml",
+        )
+        result = verify(MOCK_DIFF="\n".join(docs_assets))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for overrides in (
+            {"PR_HEAD_REPOSITORY": "fork/iac-stack-controller"},
+            {"PR_HEAD_BRANCH": "test/other"}, {"PR_BASE_BRANCH": "dev"},
+            {"PR_BASE_SHA": "0" * 40}, {"MERGE_TREE": "0" * 40},
+            {"MOCK_DIFF": "internal/controller/reconciler.go"},
+            {"MOCK_DIFF": "website/i18n/other.yaml"},
+            {"MOCK_DIFF": "website/static/examples/eks-lab/workflows/other.yaml"},
+            {"MOCK_DIFF": "website/layouts/_partials/unrelated.html"},
+            {"MOCK_KIND_SHA": "0" * 40}, {"GATE_RESULT": "failed"},
+            {"MISSING_RUN": "1"},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertNotEqual(verify(**overrides).returncode, 0)
+        changelog.write_text("## v0.4.1 — Wrong release\n")
+        self.assertNotEqual(verify().returncode, 0)
 
 
 if __name__ == "__main__":

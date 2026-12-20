@@ -30,9 +30,22 @@ jobs_json() {
 
 verify_kind() {
   check_version
-  local sha
+  local sha profile="${KIND_PROFILE:-full}"
+  case "$profile" in
+    full) ;;
+    terraform-v040) [[ "$VERSION" == v0.4.0 ]] || die 'Terraform-only qualification is limited to v0.4.0.' ;;
+    *) die 'Unknown Kind qualification profile.' ;;
+  esac
   sha="$(check_run '.github/workflows/iacstack-kind-e2e.yml')"
   [[ "$sha" == "$GITHUB_SHA" ]] || die 'Kind evidence is not from this candidate SHA.'
+  if [[ "$profile" == terraform-v040 ]]; then
+    jobs_json | jq -e '
+      ([ .[] | select(.name | startswith("Kind / ")) ] | map({name, conclusion}))
+        == [{"name":"Kind / terraform / v0.4.0-operational-contract","conclusion":"success"}]
+      and ([ .[] | select(.name == "Regression gate") | .conclusion ] == ["success"])
+    ' >/dev/null || die 'Incomplete focused v0.4.0 Terraform Kind evidence.'
+    return
+  fi
   jobs_json | jq -e '
     [ .[] | select(.conclusion == "success") | .name ] as $passed |
     all(("tofu","terraform"); . as $engine |

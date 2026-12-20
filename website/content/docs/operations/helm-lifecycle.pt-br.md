@@ -8,6 +8,8 @@ Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) para i
 
 ## Atualize o controller e os CRDs
 
+Da v0.3.0 para a v0.4.0, o schema dos CRDs não muda. Numa instalação v0.3.0 íntegra, preserve os CRDs, os valores Helm, os namespaces e o state; rode `helm upgrade` para o chart `0.4.0` e confirme uma stack existente. Se pinou a imagem do controller nos valores, atualize esse pin separadamente. Não habilite novos namespaces como efeito colateral da atualização.
+
 Para atualizar da alpha.2 para a v0.1.0, siga a [migração específica das CRDs em Troubleshooting]({{< relref "/docs/operations/troubleshooting#upgrade-alpha2-alpha3" >}}).
 
 Na atualização da v0.1.0 para a v0.1.1, as CRDs do chart não mudaram. Pule a atualização manual das CRDs e siga direto para o `helm upgrade` com seus valores. Os [testes de upgrade em Kind](https://github.com/iacstack/iac-stack-controller/actions/runs/49851679971) passaram com Terraform e OpenTofu e confirmaram a preservação das stacks e do state do backend.
@@ -18,14 +20,14 @@ Na atualização da v0.1.0 para a v0.1.1, as CRDs do chart não mudaram. Pule a 
 
 Na v0.3.0, instale ou atualize os três CRDs (`IaCStack`, `IaCStackApproval` e `IaCStackReconcileRequest`) do chart selecionado antes de atualizar o controller. Atualize os CRDs existentes no lugar; não apague nem recrie nenhum. Preserve o namespace das stacks e o state do backend. Se o GitOps já gerencia os CRDs, atualize por ele e espere que sejam estabelecidos, sem aplicar com outro gerenciador.
 
-Quando a v0.3.0 estiver disponível, use o `values.yaml` salvo para atualizar manualmente em `platform-system`:
+Para atualizar para a v0.4.0, use o `values.yaml` salvo para atualizar manualmente em `platform-system`:
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.3.0
+CHART_VERSION=0.4.0
 ```
 
-Na atualização manual para a v0.3.0, execute o bloco antes de `helm upgrade`. Se já existe um gerenciador dos CRDs, aplique os mesmos manifestos por ele. Não force conflitos de propriedade.
+Execute este bloco antes de `helm upgrade` somente se a instalação antiga precisar atualizar os CRDs. Se já existe um gerenciador dos CRDs, aplique os mesmos manifestos por ele. Não force conflitos de propriedade.
 
 ```bash
 helm show crds "$CHART" --version "$CHART_VERSION" > iacstack-crd.yaml

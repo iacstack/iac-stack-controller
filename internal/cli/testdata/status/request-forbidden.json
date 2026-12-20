@@ -1,0 +1,36 @@
+{
+  "namespace": "team",
+  "name": "stack",
+  "state": "approval",
+  "condition": "ExecutionWaiting",
+  "reason": "Waiting",
+  "conditionSince": "2026-01-01T00:01:00Z",
+  "conditionCurrent": true,
+  "conditionAgeSeconds": 60,
+  "workflow": {
+    "namespace": "argo",
+    "name": "work"
+  },
+  "lastReconcileRequest": {
+    "uid": "slot",
+    "sequence": 1,
+    "workflow": "work",
+    "acceptedAt": "2026-01-01T00:00:00Z"
+  },
+  "observedAt": "2026-01-01T00:02:00Z",
+  "requestReadStatus": "Forbidden",
+  "request": {
+    "state": "Forbidden"
+  },
+  "execution": {
+    "sequence": 8,
+    "phase": "Waiting",
+    "workflowUID": "wf-a",
+    "approvalState": "Pending",
+    "policy": {
+      "decision": "RequireApproval",
+      "reason": "PolicyReview",
+      "reportRef": "report"
+    }
+  }
+}

@@ -1,5 +1,6 @@
-iac_home_headline: Terraform e OpenTofu pela API do Kubernetes
-iac_home_summary: Os times declaram o que precisam e acompanham o resultado no Kubernetes. O controller continua acompanhando a stack depois do apply, e seu workflow no Argo continua definindo como planejar, aprovar e aplicar.
+iac_home_headline: Um jeito consistente de pedir, aprovar e acompanhar mudanças de infraestrutura.
+iac_home_summary: IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
+iac_home_benefit: Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.
 iac_start: Primeiros passos
 iac_tutorials: Explorar workflows
 iac_explore: O que você quer fazer?
@@ -26,13 +27,26 @@ iac_start_kind: Teste localmente com Kind
 iac_start_eks: Explore os labs no EKS
 iac_flow_sync: Entregue a partir do Git
 iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.
-iac_flow_label: Do Git à execução do Terraform
+iac_flow_label: Da intenção declarada à execução
 iac_choose_lab: Explore os laboratórios
-iac_home_scope: O quickstart no Kind não precisa de AWS. O projeto está em alpha.
+iac_home_kind_requirements: "Primeiro passo com Docker ou outro runtime Kind, Kind, kubectl, Helm 3+, curl e Bash. Use nós Linux/amd64; não precisa de conta AWS."
+iac_home_kind_next: "Depois, siga o quickstart para instalar o Argo Workflows e o IaC Stack e conferir o ConfigMap"
+iac_home_release_status: "Status do projeto: pré-1.0. O escopo da homologação da release é Terraform em Kind."
+iac_home_gitops: "Próximo passo: sincronize uma stack a partir do Git"
+iac_home_use_title: "O que você pode executar"
+iac_home_use_provision: "Provisione com Terraform ou OpenTofu"
+iac_home_use_provision_desc: "Rode o workflow registrado com seus módulos e backend de state."
+iac_home_use_configure: "Gerencie configuração com Ansible"
+iac_home_use_configure_desc: "Um workflow próprio pode rodar seu playbook para configurar ou manter um sistema."
+iac_home_use_operate: "Automatize rotinas de Day 2"
+iac_home_use_operate_desc: "Rode scripts pelo workflow registrado. Um agendamento ou pedido de reconciliação pela API pode disparar a execução."
+iac_home_optional_controls: "Adicione políticas, aprovações ou checagens de drift conforme o workflow precisar. Um agendamento ou pedido não pula esses controles."
+iac_home_status_intro: "A CLI de operação diagnostica uma stack sem ler o Workflow no Argo. Por exemplo, se você tem uma stack chamada network-uat"
+iac_home_status_link: "Veja permissões e exemplos"
 iac_path_try: Rodar um laboratório
 iac_path_try_desc: Comece no Kind sem AWS ou teste Terraform em um EKS de sandbox que você já tem.
 iac_path_learn: Entender o produto
-iac_path_learn_desc: Veja o que o controller acrescenta ao Terraform e onde o GitOps entra.
+iac_path_learn_desc: Veja o que o controller coordena e como os workflows executam.
 iac_path_integrate: Trazer sua pipeline
 iac_path_integrate_desc: Reaproveite scripts, módulos e state e conecte seu workflow pelo contrato de execução.
 iac_path_operate: Operar e diagnosticar

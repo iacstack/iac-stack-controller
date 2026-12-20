@@ -9,12 +9,12 @@ label = 'English'
 weight = 1
 
 [[languages.en.menu.main]]
-name = 'Documentation'
+name = 'Docs'
 pageRef = '/docs'
 weight = 10
 
 [[languages.en.menu.main]]
-name = 'Hands-on Labs'
+name = 'Labs'
 pageRef = '/docs/labs'
 weight = 15
 
@@ -34,17 +34,17 @@ label = 'Português'
 weight = 2
 
 [[languages.pt-br.menu.main]]
-name = 'Documentação'
+name = 'Docs'
 pageRef = '/docs'
 weight = 10
 
 [[languages.pt-br.menu.main]]
-name = 'Laboratórios'
+name = 'Labs'
 pageRef = '/docs/labs'
 weight = 15
 
 [[languages.pt-br.menu.main]]
-name = 'Guias'
+name = 'Guides'
 pageRef = '/docs/tutorials'
 weight = 17
 
@@ -54,7 +54,7 @@ url = 'https://github.com/iacstack/iac-stack-controller'
 weight = 20
 
 [params]
-description = 'Manage infrastructure through a declarative Kubernetes lifecycle.'
+description = 'Kubernetes controller for orchestrating provisioning and Day-2 operations with Terraform, OpenTofu, Ansible, and scripts.'
 github_repo = 'https://github.com/iacstack/iac-stack-controller'
 github_branch = 'main'
 github_subdir = 'website'

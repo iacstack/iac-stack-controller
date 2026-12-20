@@ -1,0 +1,13 @@
+{
+  "namespace": "team",
+  "name": "stack",
+  "state": "unknown",
+  "observedAt": "2026-01-01T00:02:00Z",
+  "requestReadStatus": "NotFound",
+  "request": {
+    "state": "NotFound"
+  },
+  "execution": {
+    "phase": "Running"
+  }
+}

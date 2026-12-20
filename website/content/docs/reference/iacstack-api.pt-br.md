@@ -81,3 +81,7 @@ O workflow pode usar `entity`, `environment` e `region` para resolver configura�
 `deletionPolicy: Retain` preserva a infraestrutura quando a stack é removida. `Destroy` solicita teardown ao excluir o recurso. `lifecycle.destroy: true` solicita destruição explícita mantendo a declaração até a conclusão. Os controles de governança continuam no workflow.
 
 [Operação]({{< relref "/docs/operations" >}}) · [Tutoriais de workflows]({{< relref "/docs/tutorials" >}})
+
+### Namespace e reconciliação
+
+`dependsOn` aponta para stacks no mesmo namespace. O controller pode observá-las no cluster, mas o alias é que define se o Workflow executa no namespace da stack ou num namespace fixo. Namespaces não isolam o backend nem os recursos da nuvem. Para drift, use um intervalo **ou** uma expressão cron com fuso IANA separado. Sistemas externos podem pedir uma checagem pela API `IaCStackReconcileRequest`; não há integração nativa com eventos. [Veja RBAC e exemplos de gatilho](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).

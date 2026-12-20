@@ -5,16 +5,18 @@ Record release, site revision, engine, commands and actual results. A green Hugo
 | Scenario | Evidence | Status |
 | --- | --- | --- |
 | Product understanding | Go operator, CRD, API-first, responsibilities | Pending independent review |
-| Helm clean install, both engines | [v0.1.1 public consumer acceptance](https://github.com/iacstack/iac-stack-controller/actions/runs/49860831899) | Passed |
-| OPA and native Argo approval/rejection | [v0.1.1 public consumer acceptance](https://github.com/iacstack/iac-stack-controller/actions/runs/49860831899) | Passed for auto-apply, denial, manual rejection and approval. Managed terminal approval is separate. |
+| Historical: Helm clean install, both engines | [v0.1.1 public consumer acceptance](https://github.com/iacstack/iac-stack-controller/actions/runs/49860831899) | Passed |
+| Historical: OPA and native Argo approval/rejection | [v0.1.1 public consumer acceptance](https://github.com/iacstack/iac-stack-controller/actions/runs/49860831899) | Passed for auto-apply, denial, manual rejection and approval. Managed terminal approval is separate. |
 | Custom alias and runner | New stack, custom image, CLI signals | Pending |
 | Pipeline migration | Isolated state, no-change, controlled update, one writer | Pending |
 | Workspace integrity | Saved plan, token and no apply on mismatch | Pending |
 | Platform integration | GitOps/portal path and security boundaries | Pending independent review |
-| Published-package drift remediation | [v0.1.1 public consumer acceptance](https://github.com/iacstack/iac-stack-controller/actions/runs/49860831899) | Passed in Kind with both engines. |
+| Historical: published-package drift remediation | [v0.1.1 public consumer acceptance](https://github.com/iacstack/iac-stack-controller/actions/runs/49860831899) | Passed in Kind with both engines. |
 | Upgrade from v0.1.0 to v0.1.1 | [Accepted release bundle](https://github.com/iacstack/iac-stack-controller/actions/runs/49851679971) | Passed in Kind with both engines; existing CRDs, stacks, managed resources and backend state were preserved, and a subsequent reconciliation succeeded. |
 | Published-package EKS integration | Separate pre-package EKS homologation | Not verified against the final OCI digests. |
 | EN/PT rendering | Links, diagrams, desktop/mobile navigation | Pending |
+
+For the current release, use its own evidence. The v0.4.0 release profile qualifies the exact package in Kind with Terraform only; older OpenTofu and AWS evidence does not qualify this release. See the [release qualification guide](release-qualification.md).
 
 Development E2E complements but does not replace consumer tests against published artifacts.
 

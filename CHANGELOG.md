@@ -4,7 +4,14 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
-### v0.3.0 candidate — Multi-namespace execution
+## v0.4.0 — Operational diagnostics
+
+- Add read-only `kubectl iacstack status STACK -n NAMESPACE` for stack, reconcile request and attempt diagnostics without Workflow read permissions. Workflow logs and artifacts still have their own permissions.
+- Report when a request is waiting for the active attempt, distinguish an unavailable request from a missing one, and only show policy decisions linked to the displayed execution.
+- Document the JSON status contract and exit codes, including valid partial responses.
+- The controller, CRDs, runner execution contract and scheduling behavior are unchanged. Keep the existing namespaces, modules and state when upgrading from v0.3.0.
+
+## v0.3.0 — Multi-namespace execution
 
 - Watch IaCStacks cluster-wide by default in the Helm chart; opt out with `controller.watchAllNamespaces: false` to preserve the previous watch scope.
 - By default the chart’s workflow alias executes in the stack namespace (`namespaceMode: stack`). An explicitly registered workflow namespace remains fixed. Set up Argo, WorkflowTemplates and runner identities in execution namespaces before enrolling them.

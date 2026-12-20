@@ -6,7 +6,7 @@ weight: 20
 
 This is the common Helm-based installation for Kind and any compatible existing Kubernetes cluster. Argo Workflows is required; install it in step 1 if it is missing. The IaC Stack Controller chart installs the controller, its configuration, the release’s bundled CRDs, and controller RBAC. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
 
-The commands below use release `v0.3.0` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. For a complete disposable-cluster walkthrough, follow [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}). For local builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
+The commands below use release `v0.4.0` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. For a complete disposable-cluster walkthrough, follow [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}). For local builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 ## Kubernetes cluster requirements
 
@@ -47,7 +47,9 @@ cd quickstart
 **Select the version and install the controller.** The `controller-config.yaml` file registers the `direct` alias. On a fresh install, Helm installs the controller and the CRDs bundled in the selected chart, but not the pipeline. Direct apply uses only the `IaCStack` resource. On an existing release, follow the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}) before upgrading; Helm does not update CRDs.
 
 ```bash
-{{< quickstart-command "versions" >}}
+CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
+CHART_VERSION=0.4.0
+APP_VERSION=v0.4.0
 ```
 
 ```bash

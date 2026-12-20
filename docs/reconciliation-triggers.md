@@ -2,7 +2,7 @@
 
 The controller owns all triggers and starts the same registered Argo workflow.
 Triggers never grant workflow authorization or human approval. A stack may
-use its existing interval, or opt in to calendar-based drift checks:
+use its existing interval (`driftCheckInterval`) or opt in to calendar-based drift checks (`driftCheckSchedule`):
 
 ```yaml
 spec:
@@ -63,7 +63,7 @@ cannot start a check may be coalesced into one check for the latest sequence.
 Independent producers must coordinate sequence allocation or use an
 optimistic concurrency precondition when updating the same slot.
 
-The request is orthogonal to periodic checks. It does not change the stack
+The request is independent of periodic drift checks. An external system may update its authorized request slot through Kubernetes; the controller does not subscribe to event buses or cloud events. It does not change the stack
 spec, interrupt an active workflow, unblock a deleted or suspended stack, or
 replace the existing retry procedure for failed or blocked intents. The
 controller processes a pending request once the stack is ready and its
@@ -107,3 +107,149 @@ Compare the due time to `status.execution.scheduledAt` (actual reservation).
 These fields describe a reserved execution, not a missed-slot history. Older
 attempts and non-periodic triggers do not populate them. The logs and Kubernetes
 Events do not include plan payloads, state, or approval tokens.
+
+## Inspect one request
+
+```sh
+kubectl iacstack status network-uat -n platform-system
+kubectl iacstack status network-uat -n platform-system -o json
+```
+
+The command uses the current identity and needs only named `get` access to the
+stack and its request slot. Grant `get` on `iacstacks` for the same
+`resourceNames` as the slot in the example above. A stack read failure stops
+the command. Reading the slot requires neither a fleet listing nor access to Argo.
+
+### Public status contract
+
+Use `-o json` for scripts and integrations. The human-readable view is a list of labeled values, including `STATE`, `DERIVED_REQUEST`, and `WORKFLOW` when it is known.
+Exit code `0` means the CLI read the stack and produced a response, including
+when approval is pending, the request is inaccessible or its state is
+indeterminate. Invalid arguments return `2`. Failure to read or validate the
+stack or write the response returns `5`.
+
+`observedAt` is the UTC time of the query in RFC 3339 format. It is the
+reference for `conditionAgeSeconds`. The stack condition last transitioned at
+`conditionSince`, when available. Missing fields such as `driftPending` on
+older objects represent unknown information.
+
+`requestReadStatus` describes the request read used for this response.
+`Found` means the CLI obtained a decodable slot, `NotFound` means the slot
+was absent, `Forbidden` means Kubernetes denied access and `Error` covers
+other read or decoding failures. A successful read can still yield an
+indeterminate diagnosis, for example if the slot targets a previous stack UID.
+
+The top-level `state` summarizes the stack using the [fleet rules](fleet-overview.md).
+`request.state` is derived from separate, non-atomic reads of the slot and
+stack. The CLI checks for stable evidence before attributing a wait. An
+intervening acknowledgement takes precedence. No request grants approval
+or technical authorization.
+
+| `request.state` | Evidence |
+| --- | --- |
+| `NotFound` | No named slot exists. |
+| `Forbidden` | Kubernetes denied the slot read. |
+| `NotRequested` | The bound slot is still at sequence zero. |
+| `Accepted` | The current slot UID and sequence match `lastReconcileRequest`. Check its Workflow separately for the outcome. |
+| `WaitingForExecution` | An unaccepted request overlaps the identified attempt. |
+| `Suspended`, `WaitingForDependencies` | A current controller condition reports the hold. |
+| `Pending` | The sequence is unacknowledged. Eligibility and the next start time remain unknown. |
+| `Indeterminate` | Evidence is incomplete, inconsistent or unavailable. Repeat the query before acting. |
+
+`request.waitingFor` is an optional object identifying the blocking attempt
+recorded in stack status. Its sequence belongs to the execution. Its namespace,
+name and UID identify the recorded Workflow. The status command makes no
+request to Argo and cannot confirm that the Workflow still exists.
+
+### Execution and approval
+
+`execution.phase` describes the displayed attempt independently of the request.
+
+| Phase | Meaning |
+| --- | --- |
+| `Pending` | The controller reserved an attempt. |
+| `Running` | Execution is in progress. |
+| `Waiting` | The executor reported a wait, which can include a native Argo gate. |
+| `AuthorizationRequested` | The executor requested technical authorization. |
+| `Applying` | The controller observed the execution claim. |
+| `Succeeded`, `Failed`, `Blocked`, `Cancelled` | The attempt ended successfully, failed, was blocked or was cancelled, respectively. |
+
+`execution.approvalState` describes a managed human decision. The stack
+summary shows `approval` for an unfinished waiting execution with a pending
+gate and `approvalState` of `Pending`. Other recorded states include
+`InvalidDecision`, `DecisionChanged`, `Accepted`, `Delivered`, `Expired` and
+`Closed`. Acceptance of a decision can include a rejection. A missing field
+provides no evidence of managed approval. Any `execution.policy` summary
+belongs to the [identified attempt](iacstack-execution-contract.md#diagnóstico-opcional-de-política).
+
+### Example responses
+
+**B waiting for A with managed approval.** Request 2 has no assigned execution.
+Execution 8 is still waiting for a human decision on request 1.
+
+```json
+{
+  "namespace": "team", "name": "stack", "state": "approval",
+  "condition": "ExecutionWaiting", "reason": "Waiting", "conditionCurrent": true,
+  "workflow": {"namespace": "argo", "name": "work"},
+  "observedAt": "2026-01-01T00:02:00Z", "requestReadStatus": "Found",
+  "request": {
+    "uid": "slot", "sequence": 2, "state": "WaitingForExecution",
+    "waitingFor": {"sequence": 8, "namespace": "argo", "name": "work", "uid": "wf-a"}
+  },
+  "lastReconcileRequest": {"uid": "slot", "sequence": 1, "workflow": "work", "acceptedAt": "2026-01-01T00:00:00Z"},
+  "execution": {"sequence": 8, "phase": "Waiting", "workflowUID": "wf-a", "approvalState": "Pending"}
+}
+```
+
+**Waiting without managed approval.** The CLI can identify A even when
+the Workflow reports only a generic wait.
+
+```json
+{
+  "namespace": "team", "name": "stack", "state": "waiting",
+  "condition": "ExecutionWaiting", "reason": "Waiting", "conditionCurrent": true,
+  "workflow": {"namespace": "argo", "name": "work"},
+  "observedAt": "2026-01-01T00:02:00Z", "requestReadStatus": "Found",
+  "request": {
+    "uid": "slot", "sequence": 2, "state": "WaitingForExecution",
+    "waitingFor": {"sequence": 8, "namespace": "argo", "name": "work", "uid": "wf-a"}
+  },
+  "lastReconcileRequest": {"uid": "slot", "sequence": 1, "workflow": "work", "acceptedAt": "2026-01-01T00:00:00Z"},
+  "execution": {"sequence": 8, "phase": "Waiting", "workflowUID": "wf-a"}
+}
+```
+
+**Inaccessible request.** Exit code `0` preserves the available stack facts.
+The CLI cannot establish whether a newer request exists.
+
+```json
+{
+  "namespace": "team", "name": "stack", "state": "waiting",
+  "condition": "ExecutionWaiting", "reason": "Waiting", "conditionCurrent": true,
+  "workflow": {"namespace": "argo", "name": "work"},
+  "observedAt": "2026-01-01T00:02:00Z", "requestReadStatus": "Forbidden",
+  "request": {"state": "Forbidden"},
+  "execution": {"sequence": 8, "phase": "Waiting", "workflowUID": "wf-a"}
+}
+```
+
+An older receipt may refer to a different Workflow. Compare its name with
+`workflow.name` before inspecting the current attempt. A newly created slot
+has a new UID and its sequence starts independently. Other API clients can
+derive the same view using these fields without writing status.
+
+### Follow the current attempt
+
+```sh
+kubectl iacstack steps network-uat -n platform-system
+kubectl iacstack logs network-uat -n platform-system --node NODE_ID
+kubectl iacstack artifacts network-uat -n platform-system --node NODE_ID
+kubectl iacstack artifacts network-uat -n platform-system --node NODE_ID --artifact policy-report
+```
+
+Each inspection reads the current stack and checks the Workflow namespace,
+name and UID. Recheck the UID if reconciliation advanced between commands.
+Use the exact node ID from `steps` to distinguish retries. These commands
+require their existing [Workflow, Pod or artifact permissions](managed-approval.md).
+No historical Workflow lookup is implied by a receipt.

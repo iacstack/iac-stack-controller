@@ -1,25 +1,10 @@
 ---
-title: Operação
+title: Operação e CLI
 weight: 40
 ---
 
-Use esta seção para inspecionar uma execução, investigar uma falha ou integrar a telemetria do controller à sua plataforma.
+Comece pelo status da stack. Abra o Workflow ou os Pods só quando precisar investigar a execução.
 
-- [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) segue uma stack da configuração e do status até o Workflow, os Pods e os logs.
-- [UI do Argo Workflows]({{< relref "/docs/operations/argo-ui" >}}) mostra como acessar o Argo, ler o grafo e consultar o que a pipeline publicou para revisão.
-- [Observabilidade]({{< relref "/docs/operations/observability" >}}) explica as métricas, os logs, os eventos e como coletá-los.
-- [Atualização e desinstalação com Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) explica o ciclo de vida da release e do CRD.
-- [Segurança das releases]({{< relref "/docs/operations/release-security" >}}) explica os scans, gates e exceções upstream.
-- [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) fornece um ambiente descartável com workflows de exemplo.
-
-- [Aprovação gerenciada via terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) descreve o modo opcional da v0.1.1, os artefatos e as permissões necessárias.
-
-{{< alpha-guide "operations/terminal-approval" >}}
-
-## Ciclo de vida e state
-
-Use suspensão para pausar novas reconciliações. `Retain` preserva os recursos na exclusão da stack. `Destroy` solicita teardown ao workflow. Faça backup do state, valide o alvo e revise o plano de destruição antes de aprovar. Se outro processo controla o backend, conclua a transferência antes de habilitar escritas.
-
-Antes de mudar aliases, templates, ServiceAccounts ou configuração do protocolo, drene as tentativas ativas. Preserve o CRD e os CRs ao reverter o deployment. Nos workflows sem autorização, acompanhe a tentativa até o fim antes de recuperar uma execução ausente.
-
-[Arquitetura]({{< relref "/docs/architecture" >}}) · [API da IaCStack]({{< relref "/docs/reference/iacstack-api" >}})
+- **[Diagnostique uma stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).** Saída legível ou JSON, permissões e códigos de saída.
+- [Investigue uma falha]({{< relref "/docs/operations/troubleshooting" >}}) ou ajuste a [observabilidade]({{< relref "/docs/operations/observability" >}}).
+- [Atualize ou reverta o Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).

@@ -15,6 +15,8 @@ Use the Kubernetes API to check a stack's current state, logs to investigate dec
 
 To trace one stack across these signals, use the [troubleshooting guide]({{< relref "/docs/operations/troubleshooting" >}}).
 
+
+For one affected stack, start with [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 ## Check metrics and process health
 
 To inspect one replica locally, forward the Deployment ports.

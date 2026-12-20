@@ -5,14 +5,20 @@
       <p class="iac-hero__eyebrow">{{ T "iac_product_name" }}</p>
       <h1>{{ T "iac_home_headline" }}</h1>
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
+      <p class="iac-hero__summary">{{ T "iac_home_benefit" }}</p>
       <div class="iac-actions">
         <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_start_kind" }} <span aria-hidden="true">→</span></a>
         <a class="iac-button" href="{{ (site.GetPage "/docs/labs").RelPermalink }}">{{ T "iac_choose_lab" }}</a>
       </div>
-      <p class="iac-hero__note">{{ T "iac_home_scope" }}</p>
+      <div class="iac-hero__note">
+        <p>{{ T "iac_home_kind_requirements" }}</p>
+        <pre><code>kind create cluster --name iacstack-quickstart</code></pre>
+        <p>{{ T "iac_home_kind_next" }} <code>hello-stack</code> (<code>Hello from IaCStack</code>).</p>
+        <p>{{ T "iac_home_release_status" }}</p>
+      </div>
       <div class="iac-hero__topic-links">
         <a href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}#how-it-works">{{ T "iac_home_how" }}</a>
-        <a href="#reconciliation-demo">{{ T "iac_reconciliation_demo_link" }}</a>
+        <a href="{{ (site.GetPage "/docs/tutorials/sync-from-git").RelPermalink }}">{{ T "iac_home_gitops" }}</a>
         <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_path_integrate" }}</a>
       </div>
     </div>
@@ -26,6 +32,16 @@
     </ol>
     <div class="iac-mobile-search d-lg-none">{{ partial "search-input.html" . }}</div>
   </div>
+</section>
+<section class="iac-shell iac-doc-map" aria-labelledby="iac-usage-title">
+  <h2 id="iac-usage-title">{{ T "iac_home_use_title" }}</h2>
+  <div class="iac-pillar-grid">
+    {{ range slice "provision" "configure" "operate" }}
+    <div class="iac-doc-card"><strong class="iac-doc-card__heading">{{ T (printf "iac_home_use_%s" .) }}</strong><span>{{ T (printf "iac_home_use_%s_desc" .) }}</span></div>
+    {{ end }}
+  </div>
+  <p class="iac-hero__note">{{ T "iac_home_optional_controls" }}</p>
+  <p class="iac-hero__note">{{ T "iac_home_status_intro" }} <code>kubectl iacstack status network-uat -n platform-system</code>. <a href="{{ (site.GetPage "/docs/operations/troubleshooting").RelPermalink }}#stack-status">{{ T "iac_home_status_link" }}</a></p>
 </section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-demo-title">
   <h2 id="iac-demo-title">{{ T "iac_reconciliation_demo_link" }}</h2>

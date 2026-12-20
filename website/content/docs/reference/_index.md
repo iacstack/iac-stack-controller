@@ -1,9 +1,8 @@
 ---
-title: Reference
+title: Technical reference
 weight: 25
 ---
 
-- [IaCStack API]({{< relref "/docs/reference/iacstack-api" >}})
-- [Execution contract and CLI]({{< relref "/docs/reference/execution-contract" >}})
-- [Architecture]({{< relref "/docs/architecture" >}})
-- [Execution CLI reference]({{< relref "/docs/reference/execution-cli" >}})
+- [IaCStack API (CRD)]({{< relref "/docs/reference/iacstack-api" >}}).
+- [Execution contract]({{< relref "/docs/reference/execution-contract" >}}) and [runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
+- [RBAC and namespaces]({{< relref "/docs/getting-started/helm" >}}) · [Release security]({{< relref "/docs/operations/release-security" >}}).

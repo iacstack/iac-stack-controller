@@ -7,7 +7,7 @@ weight: 1
 
 A Terraform or OpenTofu pipeline can provision infrastructure. The platform engineering challenge is offering a common way for teams to request changes and track them without making every team build and operate its own pipeline. An apply also doesn't, on its own, keep track of whether the infrastructure still matches what was requested.
 
-IaC Stack Controller connects the two. An `IaCStack` records the desired infrastructure in Kubernetes and shows the outcome there. When the declaration changes or a scheduled drift check is due, the controller starts the workflow registered for that stack.
+IaC Stack connects the two through a common execution contract. An `IaCStack` records the intent in Kubernetes and shows the outcome there. The controller coordinates eligible runs; Argo Workflows executes the registered workflow. That workflow can provision infrastructure with Terraform or OpenTofu, maintain configuration with Ansible, or run scripts for Day-2 operations. A schedule or a reconciliation request through the Kubernetes API can trigger a run, but does not bypass the workflow's configured policies or approvals.
 
 ## Why use it?
 
@@ -25,7 +25,7 @@ A CustomResourceDefinition, or CRD, adds the `IaCStack` type to Kubernetes. Each
 | **Controller written in Go** | Watches stacks, evaluates dependencies and suspension, schedules executions and drift checks, and records results. |
 | **Argo Workflows** | Runs the chosen pipeline. It orchestrates its steps, Pods, and configured approvals. |
 | **Runner** | The container that runs the scripts and tools selected by the workflow. |
-| **Your pipeline** | Defines how to resolve the source and backend, create a plan, evaluate policy, request approval, and apply with Terraform or OpenTofu. |
+| **Your pipeline** | Defines the stages, policy and approval gates, tools, and outputs. A Terraform or OpenTofu pipeline can resolve the source and backend, plan, and apply. |
 
 The operator registers pipelines as integrations. A stack selects one through `spec.workflowRef.name`. Start with an example or register your own pipeline with your team's images, stages and governance. [Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Component responsibilities]({{< relref "/docs/architecture" >}})
 
@@ -44,11 +44,13 @@ The Go binary `iacstack` helps the pipeline read intent and produce a result in 
 | Flow | What happens |
 | --- | --- |
 | **Create or update** | The controller starts an attempt for the new intent. The workflow validates, plans, runs its configured checks, and applies the plan when permitted. |
-| **Detect drift** | At the configured interval, the controller schedules a check. The workflow compares desired and actual infrastructure and can report a difference, such as a change made in the cloud console. |
+| **Detect drift** | The controller schedules the check on the configured interval or cron. The workflow compares desired and actual infrastructure and can report a difference, such as a change made in the cloud console. |
 | **Remediate drift** | When policy allows it, the workflow corrects the difference automatically and verifies the outcome. A policy that requires review lets the plan wait for approval. |
 
 Imagine a stack that declares three instances. The first execution plans and creates all three. If someone removes one outside IaC, a subsequent check can detect the difference. A governed workflow can restore the instance automatically or pause to let the team review the corrective plan.
 
-[Get started]({{< relref "/docs/getting-started" >}}) · [Try it on Kind]({{< relref "/docs/getting-started/quickstart" >}})
+**Next step: [Create your first stack in Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) and [Platform Engineering integration]({{< relref "/docs/concepts/platform-engineering" >}}) to see how this interface fits GitOps, Backstage and internal developer platforms.
+
+IaC Stack is pre-1.0: evaluate API and workflow compatibility before adopting it in production.

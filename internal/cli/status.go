@@ -1,0 +1,247 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/iacstack/iac-stack-controller/internal/execution"
+	"k8s.io/apimachinery/pkg/util/validation"
+)
+
+const requestResource = "iacstackreconcilerequests.iacstack.io"
+
+var errRequestForbidden = errors.New("request read forbidden")
+
+type requestReceipt struct {
+	UID        string `json:"uid"`
+	Sequence   int64  `json:"sequence"`
+	Workflow   string `json:"workflow"`
+	AcceptedAt string `json:"acceptedAt"`
+}
+
+type requestSlot struct {
+	Kind, APIVersion string
+	Metadata         struct{ Name, Namespace, UID string }
+	Spec             struct {
+		StackUID string
+		Sequence *int64
+	}
+}
+
+type attemptRef struct {
+	Sequence  int64  `json:"sequence"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	UID       string `json:"uid"`
+}
+
+type requestView struct {
+	State      string      `json:"state"`
+	UID        string      `json:"uid,omitempty"`
+	Sequence   *int64      `json:"sequence,omitempty"`
+	WaitingFor *attemptRef `json:"waitingFor,omitempty"`
+}
+
+type policyView struct {
+	Decision  string `json:"decision"`
+	Reason    string `json:"reason,omitempty"`
+	ReportRef string `json:"reportRef,omitempty"`
+}
+
+type stackView struct {
+	fleetRow
+	ObservedAt        time.Time       `json:"observedAt"`
+	RequestReadStatus string          `json:"requestReadStatus"`
+	Request           requestView     `json:"request"`
+	Last              *requestReceipt `json:"lastReconcileRequest,omitempty"`
+	Execution         struct {
+		Sequence      int64       `json:"sequence,omitempty"`
+		Phase         string      `json:"phase,omitempty"`
+		Trigger       string      `json:"trigger,omitempty"`
+		WorkflowUID   string      `json:"workflowUID,omitempty"`
+		ApprovalState string      `json:"approvalState,omitempty"`
+		Policy        *policyView `json:"policy,omitempty"`
+	} `json:"execution"`
+}
+
+var reasonCode = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
+
+func summarizeStatus(s fleetStack, now time.Time) stackView {
+	v := stackView{fleetRow: summarizeFleetStack(s, now), ObservedAt: now.UTC(), Last: s.Status.LastReconcileRequest}
+	x := s.Status.Execution
+	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
+	v.Execution.ApprovalState = x.ApprovalState
+	if v.Reason == "InvalidExecution" || v.Reason == "ExecutionMissing" ||
+		v.Workflow == nil || !execution.ValidOpaque(x.WorkflowUID) || x.Intent.UID != s.Metadata.UID || x.Sequence < 1 {
+		return v
+	}
+	v.Execution.WorkflowUID = x.WorkflowUID
+	// Diagnostics have no top-level identity in v1alpha1. Require an explicit
+	// binding before projecting policy details, including on upgraded stacks.
+	d := s.Status.Result.Details
+	if d.PolicyWorkflowUID == x.WorkflowUID {
+		switch decision := d.PolicyDecision; decision {
+		case "AutoApply", "RequireApproval", "Deny":
+			p := &policyView{Decision: decision}
+			if reasonCode.MatchString(s.Status.Result.Reason) {
+				p.Reason = s.Status.Result.Reason
+			}
+			if ref := d.PolicyReportRef; len(validation.IsDNS1123Subdomain(ref)) == 0 {
+				p.ReportRef = ref
+			}
+			v.Execution.Policy = p
+		}
+	}
+	return v
+}
+
+// Match pendingReconcileRequest without changing how the controller consumes a slot.
+func deriveRequest(s fleetStack, v stackView, slot requestSlot) requestView {
+	unknown := requestView{State: "Indeterminate"}
+	m := slot.Metadata
+	if slot.Kind != "IaCStackReconcileRequest" || slot.APIVersion != s.APIVersion || m.Namespace != s.Metadata.Namespace || m.Name != s.Metadata.Name ||
+		!execution.ValidOpaque(m.UID) || slot.Spec.StackUID != s.Metadata.UID || slot.Spec.Sequence == nil || *slot.Spec.Sequence < 0 {
+		return unknown
+	}
+	r := requestView{State: "Pending", UID: m.UID, Sequence: slot.Spec.Sequence}
+	if *r.Sequence == 0 {
+		r.State = "NotRequested"
+		return r
+	}
+	if last := v.Last; last != nil {
+		if !execution.ValidOpaque(last.UID) || last.Sequence < 1 {
+			return unknown
+		}
+		if last.UID == r.UID && last.Sequence > *r.Sequence {
+			return unknown
+		}
+		if last.UID == r.UID && last.Sequence == *r.Sequence {
+			r.State = "Accepted"
+			return r
+		}
+	}
+	x := s.Status.Execution
+	if x.FinishedAt == "" && (x.Workflow != "" || x.Sequence != 0 || x.Phase != "" || x.WorkflowUID != "") {
+		// OnDemand and its receipt are reserved in one status update.
+		if v.Execution.WorkflowUID == "" || (x.Trigger == "OnDemand" && (v.Last == nil || v.Last.Workflow != x.Workflow)) {
+			return unknown
+		}
+		switch x.Phase {
+		case "Pending", "Running", "Waiting", "AuthorizationRequested", "Applying":
+			r.State = "WaitingForExecution"
+			r.WaitingFor = &attemptRef{x.Sequence, v.Workflow.Namespace, v.Workflow.Name, x.WorkflowUID}
+			return r
+		default:
+			return unknown
+		}
+	}
+	if v.ConditionCurrent != nil && *v.ConditionCurrent && v.Condition == "ReconcilePending" {
+		switch v.Reason {
+		case "Suspended":
+			r.State = "Suspended"
+		case "DependencyBlocked", "DependencyCycle":
+			r.State = "WaitingForDependencies"
+		}
+	}
+	return r
+}
+
+func readStackStatus(ctx context.Context, opt operatorOptions, kube kubeCall, now time.Time) (stackView, string, error) {
+	raw, slotErr := captureKube(ctx, kube, "-n", opt.namespace, "get", requestResource, opt.stack, "--ignore-not-found", "-o", "json")
+	data, err := captureKube(ctx, kube, "-n", opt.namespace, "get", "iacstacks.iacstack.io", opt.stack, "-o", "json")
+	if err != nil {
+		return stackView{}, "", errors.New("could not read IaCStack")
+	}
+	var s fleetStack
+	if json.Unmarshal(data, &s) != nil || s.Kind != "IaCStack" || s.APIVersion != "iacstack.io/v1alpha1" ||
+		s.Metadata.Namespace != opt.namespace || s.Metadata.Name != opt.stack || !execution.ValidOpaque(s.Metadata.UID) {
+		return stackView{}, "", errors.New("unexpected IaCStack identity")
+	}
+	v := summarizeStatus(s, now)
+	var slot requestSlot
+	switch {
+	case errors.Is(slotErr, errRequestForbidden):
+		v.RequestReadStatus, v.Request.State = "Forbidden", "Forbidden"
+	case slotErr == nil && len(raw) == 0:
+		v.RequestReadStatus, v.Request.State = "NotFound", "NotFound"
+	case slotErr != nil || json.Unmarshal(raw, &slot) != nil:
+		v.RequestReadStatus, v.Request.State = "Error", "Indeterminate"
+	default:
+		v.RequestReadStatus = "Found"
+		v.Request = deriveRequest(s, v, slot)
+	}
+	return v, s.Metadata.UID, nil
+}
+
+func runStackStatus(ctx context.Context, opt operatorOptions, kube kubeCall, out io.Writer, now time.Time) error {
+	v, uid, err := readStackStatus(ctx, opt, kube, now)
+	if err != nil {
+		return err
+	}
+	// Two resources cannot be read atomically. Never carry a blocker across
+	// a change of stack, request or execution. A newer receipt wins.
+	if v.Request.State == "Indeterminate" || v.Request.WaitingFor != nil {
+		prev := v.Request
+		next, nextUID, err := readStackStatus(ctx, opt, kube, now)
+		if err != nil {
+			return err
+		}
+		v = next
+		r := v.Request
+		if uid != nextUID || (r.WaitingFor != nil && (prev.WaitingFor == nil ||
+			prev.UID != r.UID || *prev.Sequence != *r.Sequence || *prev.WaitingFor != *r.WaitingFor)) {
+			v.Request = requestView{State: "Indeterminate"}
+		}
+	}
+	if opt.output == "json" {
+		return json.NewEncoder(out).Encode(v)
+	}
+	return printStackStatus(out, v)
+}
+
+func printStackStatus(out io.Writer, v stackView) error {
+	var table strings.Builder
+	line := func(k, val string) {
+		if val == "" {
+			val = "-"
+		}
+		fmt.Fprintf(&table, "%-20s %s\n", k, terminalCell(val))
+	}
+	line("STACK", v.Namespace+"/"+v.Name)
+	line("STATE", v.State)
+	line("REASON", v.Reason)
+	line("DERIVED_REQUEST", v.Request.State)
+	if v.Request.Sequence != nil {
+		line("REQUEST_UID", v.Request.UID)
+		line("REQUEST_SEQUENCE", fmt.Sprint(*v.Request.Sequence))
+	}
+	if a := v.Request.WaitingFor; a != nil {
+		line("WAITING_FOR", fmt.Sprintf("%s/%s (execution %d, UID %s)", a.Namespace, a.Name, a.Sequence, a.UID))
+	}
+	if l := v.Last; l != nil {
+		line("LAST_ACCEPTED", fmt.Sprintf("%s #%d -> %s", l.UID, l.Sequence, l.Workflow))
+	}
+	if w := v.Workflow; w != nil {
+		line("WORKFLOW", w.Namespace+"/"+w.Name)
+		line("WORKFLOW_UID", v.Execution.WorkflowUID)
+	}
+	if v.Execution.Sequence > 0 {
+		line("EXECUTION_SEQUENCE", fmt.Sprint(v.Execution.Sequence))
+	}
+	line("EXECUTION_PHASE", v.Execution.Phase)
+	line("TRIGGER", v.Execution.Trigger)
+	line("APPROVAL", v.Execution.ApprovalState)
+	if p := v.Execution.Policy; p != nil {
+		line("EXECUTION_POLICY", p.Decision)
+		line("POLICY_REASON", p.Reason)
+		line("POLICY_REPORT", p.ReportRef)
+	}
+	_, err := io.WriteString(out, table.String())
+	return err
+}

@@ -3,15 +3,19 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.3.0)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
-**Kubernetes reconciliation for your Terraform and OpenTofu workflows.**
+**A consistent way to request, approve, and track infrastructure changes.**
+
+IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
+
+Reuse your modules and state backend. Each registered workflow owns its tools, policies and approvals. The controller owns scheduling and status; external callers can request reconciliation through Kubernetes, not approve a change by sending an event.
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
 ## What is IaC Stack Controller?
 
-IaC Stack Controller is a **Kubernetes controller written in Go** that manages the lifecycle of Terraform and OpenTofu stacks. It uses Argo Workflows to run your pipeline, from the first provisioning request declared in an `IaCStack` to ongoing reconciliation, including drift checks when configured.
+IaC Stack Controller manages the operational lifecycle around an `IaCStack`, from the first provisioning request to Day-2 operations. The stack declares intent, the Go controller coordinates eligible runs and tracks outcomes, and Argo Workflows runs the registered pipeline. The workflow defines its stages, policies, approvals, and tools.
 
 ### The problem it solves
 
@@ -24,12 +28,12 @@ You can bring an existing Terraform or OpenTofu pipeline into continuous reconci
 ![An IaCStack goes from the Kubernetes API through the controller and Argo to Terraform or OpenTofu. Argo reports the execution result, the controller updates the stack status, and drift checks bring the stack back through the same loop.](docs/diagrams/continuous-reconciliation.svg)
 
 1. **Declare the desired state.** An `IaCStack` points to the module and revision, supplies inputs, and selects a registered workflow alias. The controller watches the stack and starts an eligible run in Argo.
-2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run Terraform or OpenTofu, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
+2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run the tools selected by the workflow, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
 3. **Keep reconciling after apply.** Changes to the declaration can trigger a new run. If drift checks are configured, the controller also starts runs to compare the actual infrastructure with the desired state. The workflow decides whether to correct drift directly, require approval before applying the correction, or report it without applying.
 
 ### Operate stacks from the terminal
 
-With [v0.3.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.3.0), use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
+Start with `kubectl iacstack status STACK -n NAMESPACE` in v0.4.0 to see the recorded attempt and any reconcile request. It needs no Argo read permission; use `-o json` for scripts. Then use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
 
 ### From intent to EC2 in 42 seconds
 
@@ -39,9 +43,9 @@ With [v0.3.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.3
 
 ## Install and create a stack
 
-The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) takes you from an empty local cluster to your first IaCStack with the `0.3.0` Helm chart. It shows which commands install Argo and the controller, which apply the workflow and stack YAMLs, and how to verify the ConfigMap created by the runner. No cloud credentials are needed.
+The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) takes you from an empty local cluster to your first IaCStack with the `0.4.0` Helm chart. It shows which commands install Argo and the controller, which apply the workflow and stack YAMLs, and how to verify the ConfigMap created by the runner. No cloud credentials are needed.
 
-Already have Kubernetes and Argo Workflows? Follow [the Helm installation guide](https://iacstack.io/docs/getting-started/helm/). The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use the tag `v0.3.0`.
+Already have Kubernetes and Argo Workflows? Follow [the Helm installation guide](https://iacstack.io/docs/getting-started/helm/). The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use the tag `v0.4.0`.
 
 ## Hands-on scenarios
 

@@ -14,9 +14,14 @@ on:
         type: string
         required: true
       evidence_run_id:
-        description: Full Kind run ID for package; successful package run ID for promote
+        description: Exact qualification run ID for package; successful package run ID for promote
         type: string
         required: true
+      kind_profile:
+        description: For package only; use full unless qualifying exactly v0.4.0 with Terraform
+        type: choice
+        options: [full, terraform-v040]
+        default: full
       accepted_manifest_sha256:
         description: For promote only, SHA-256 of the candidate manifest reviewed at acceptance
         type: string
@@ -45,6 +50,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERSION: ${{ inputs.version }}
       EVIDENCE_RUN_ID: ${{ inputs.evidence_run_id }}
+      KIND_PROFILE: ${{ inputs.kind_profile }}
     steps:
       - uses: actions/checkout@v4
         with:

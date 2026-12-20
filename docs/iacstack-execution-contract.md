@@ -105,3 +105,54 @@ Os nomes estão em [controller-config.yaml](../config/controller/controller-conf
 ## Observabilidade e limites do contrato
 
 O controller deriva sua telemetria das transições de reconciliação e do status persistido. `status.execution.scheduledAt`, `status.lastSuccessTime` e `status.driftPending` são mantidos pelo controller e não são novos outputs do executor. `driftDetected` continua opcional: sua ausência não significa que o executor comprovou ausência de drift. A pipeline mantém seus diagnósticos próprios; o controller não interpreta ferramentas, steps ou mensagens livres. Não copie parâmetros, tokens, planos ou state para logs, Events ou labels de métricas. [Operação e catálogo de métricas](operations.md#observabilidade-operacional).
+
+## Diagnóstico opcional de política
+
+O workflow pode publicar a decisão nos campos existentes de progresso ou
+resultado. Exemplo de trecho de um resultado de recusa, além da identidade
+obrigatória do envelope:
+
+```json
+{
+  "outcome": "Blocked",
+  "reason": "PolicyDenied",
+  "details": {
+    "policyDecision": "Deny",
+    "policyWorkflowUID": "b755dd3f-4349-4f05-969e-5558566bfd1a",
+    "policyReportRef": "policy-report"
+  }
+}
+```
+
+Use o UID real do Workflow (por exemplo, `{{workflow.uid}}` no Argo) e o nome
+de um artefato de revisão publicável. Nunca envie URL assinada, credenciais,
+token, plano integral ou state. A referência é opcional e segue a validação
+de nome do comando `artifacts` e os limites de `details`. A decisão pode ser
+`Deny`, `RequireApproval` ou `AutoApply`. A pipeline define a política e
+publica um código curto em `reason`. Ao atualizar a decisão, publique o
+diagnóstico completo, pois os detalhes do resultado complementam o progresso.
+
+O adapter valida a identidade dos envelopes. O controller limpa `status.result`
+ao reservar a próxima tentativa. A consulta `status -o json` só projeta
+`execution.policy` quando o UID declarado coincide com o Workflow identificado
+na execução exibida. Sem essa evidência, a decisão fica ausente. O motivo da
+condição da stack continua independente do motivo de política. Uma decisão de
+A nunca constitui decisão sobre um pedido B pendente. Cron, retry e pedido
+manual preservam as verificações de aprovação humana e autorização técnica.
+
+## Compatibilidade operacional
+
+- A API continua em `iacstack.io/v1alpha1`. O diagnóstico derivado pertence à
+  CLI. A ausência de campos antigos de status deixa os respectivos fatos
+  desconhecidos, inclusive drift e identidade do Workflow.
+- Os pares de mapeamentos `state`/`executionProgress`,
+  `authorization`/`authorizationRequest`, `result`/`executionResult` e
+  `resolvedSource`/`executionBinding` mantêm os mesmos envelopes. Se os dois
+  nomes forem configurados, os valores devem coincidir.
+- Preserve a integração registrada na tentativa em andamento, inclusive
+  namespace e ServiceAccount. Uma instalação com namespace fixo e uma
+  integração local à stack seguem o mesmo contrato. Observar várias stacks
+  não concede novas permissões aos respectivos Workflows.
+- Atualizações compatíveis preservam os aliases e as tentativas reservadas.
+  Documente a migração antes de descontinuar uma interface. Esta etapa não
+  altera o contrato do runner nem requer migração de CRDs.

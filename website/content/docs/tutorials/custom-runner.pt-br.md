@@ -11,7 +11,7 @@ A imagem do controller não é o runner. O Argo cria um Pod para cada step de ex
 Crie um Dockerfile em um diretório de build novo (fora dos arquivos baixados do quickstart). Por exemplo, adicione curl ao runner OpenTofu. Para estender Terraform, use a imagem Terraform correspondente.
 
 ```dockerfile
-FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.3.0
+FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.4.0
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \

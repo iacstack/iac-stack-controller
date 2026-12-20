@@ -4,6 +4,8 @@ weight: 30
 aliases: ["/docs/tutorials/opa-governance/"]
 ---
 
+**AWS sandbox · Requer configuração EKS, role para OPA e acesso ao Argo · Reserve 20–30 min.**
+
 ## O que você vai testar
 
 Você pode executar este cenário logo após o setup. O OPA usa as regras de `policy.rego` para selecionar um de três caminhos a partir do plano Terraform. Um bucket privado segue automaticamente, um bucket público é bloqueado e uma nova VPC aguarda revisão humana.

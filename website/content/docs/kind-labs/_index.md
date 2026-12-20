@@ -6,6 +6,8 @@ toc_hide: true
 hide_summary: true
 ---
 
+**Local · No AWS · Kind quickstart complete · Set aside 10–15 min per exercise.**
+
 [All hands-on labs]({{< relref "/docs/labs" >}})
 
 
@@ -17,6 +19,8 @@ Run these exercises in the disposable cluster from [Quickstart with Kind]({{< re
 | [Manual approval](#1-manual-approval) | A human reviews the saved plan and chooses whether to apply it; no OPA evaluation. |
 | [OPA governance](#2-opa-governance) | Rego allows one planned ConfigMap and denies another. |
 | [Drift](#3-change-a-configmap-outside-the-workflow) | An out-of-band edit is corrected on the next periodic check. |
+
+These scenarios use the v0.4.0 runner and chart. For a first stack on the current release, start with [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
 ## Prepare the workflow examples
 
@@ -31,7 +35,7 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
 }
 kubectl get storageclass
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.3.0
+CHART_VERSION=0.4.0
 {{< lab-assets "consumer" >}}
 {{< lab-assets "kind-lab" >}}
 kubectl apply -k consumer

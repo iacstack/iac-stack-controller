@@ -4,23 +4,37 @@ weight: 10
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
-## What you will try
+**AWS sandbox · EKS quickstart complete · Set aside 10–15 min for the Security Group example.**
 
-Create an empty security group in the lab VPC. Watch Terraform propose one resource and Argo automatically proceed to apply.
+Apply the manifest prepared in the [EKS setup guide]({{< relref "/docs/eks-labs" >}}). This scenario creates a security group in your sandbox VPC without waiting for human approval.
 
-## 1. Check EKS and the workflow
-
-Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs" >}}). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
+## 1. Submit and verify the stack
 
 ```bash
 kubectl config current-context
-kubectl -n argo-workflows get workflowtemplate iacstack-direct-aws-sg
-cat rendered/direct-stack.yaml
+kubectl apply --dry-run=server -f rendered/direct-stack.yaml
+kubectl apply -f rendered/direct-stack.yaml
+kubectl -n platform-system wait --for=condition=Ready iacstack/direct-apply-security-group --timeout=5m
+kubectl -n platform-system get iacstack direct-apply-security-group
 ```
 
-![Terraform execution flow]({{< site-asset "diagrams/workflow-direct.en.svg" >}})
+Verify the resource in AWS using the same sandbox session as setup:
 
-### Where is this scenario’s pipeline?
+```bash
+bash lab-aws.sh ec2 describe-security-groups \
+  --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-sg" \
+  --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
+```
+
+Expect one row for `iacstack-lab-sg`, with an `sg-…` ID and the lab VPC.
+
+## 2. Clean up or explore
+
+To remove the resource, follow the [Terraform cleanup]({{< relref "/docs/eks-labs/cleanup" >}}). The stack uses `Retain`: deleting just the CR does not remove the security group. Keep the cluster, runner access and state until you verify deletion.
+
+Want to review the plan before apply? See the [approval scenario]({{< relref "/docs/eks-labs/manual-approval" >}}).
+
+## How intent reaches Terraform
 
 **Request:** [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) · **Alias registration:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Full pipeline:** [direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}).
 
@@ -56,51 +70,3 @@ spec:
 In the `plan` step of the direct workflow, the runner reads `.intent.inputs.vpc_id`, checks it against the allowed sandbox VPC, and exports `TF_VAR_vpc_id`. The Terraform root in `terraform/security-group/main.tf` passes `var.vpc_id` to the module. The controller forwards the inputs; the workflow defines how they map to Terraform variables.
 
 To use your own module, set `sourceRef` to your repository, path and revision, and select a WorkflowTemplate that accepts it. That workflow can map your `spec.inputs` to Terraform variables and use your runner, backend and permissions. The lab template deliberately checks the repository, path and stack names, so editing only `sourceRef` won't work with this specific template. See [Bring your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}) for an adaptable example.
-
-## 2. Submit the request
-
-```bash
-kubectl apply --dry-run=server -f rendered/direct-stack.yaml
-kubectl apply -f rendered/direct-stack.yaml
-kubectl -n platform-system get iacstack direct-apply-security-group -w
-```
-
-When the attempt appears, stop watching with Ctrl+C. Copy the name returned below and open that workflow in the Argo list.
-
-```bash
-STACK=direct-apply-security-group
-WF=$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.status.execution.workflow}')
-kubectl -n argo-workflows get workflow "$WF"
-```
-
-## 3. Read the plan in Argo
-
-In the graph, open **Terraform-Plan → Logs → main**. On the first run, look for `Plan: 1 to add, 0 to change, 0 to destroy.` and confirm that the proposed resource is a security group in the lab VPC. This scenario uses only the native Terraform log. The manual approval lab introduces the HTML report.
-
-Argo continues to **Terraform-Apply** without pausing. When there are no changes, the stack reports `NoChanges` and Apply is skipped.
-
-## 4. Verify the effect in AWS
-
-1. Wait for **Terraform-Apply** to finish in Argo. Check the stack for `Verified`:
-
-   ```bash
-   kubectl -n platform-system get iacstack "$STACK" -o json | jq '.status'
-   ```
-
-2. In the AWS session you used for setup, list security groups with the expected name in the lab VPC. The first column shows the new ID (starting with `sg-`):
-
-   ```bash
-   bash lab-aws.sh ec2 describe-security-groups \
-     --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-sg" \
-     --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
-   ```
-
-3. Expect one row with the name `iacstack-lab-sg` and your VPC ID. To verify the group by ID, use the value returned above:
-
-   ```bash
-   read -r -p 'Security group ID returned by AWS: ' SG_ID
-   bash lab-aws.sh ec2 describe-security-groups --group-ids "$SG_ID" \
-     --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
-   ```
-
-[2. Apply with approval]({{< relref "/docs/eks-labs/manual-approval" >}}) · [Lab teardown]({{< relref "/docs/eks-labs/cleanup" >}})

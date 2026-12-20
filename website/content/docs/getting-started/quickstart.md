@@ -4,29 +4,24 @@ description: Try the published release in a disposable local Kubernetes cluster.
 weight: 10
 ---
 
-Use Kind for a reproducible first experience, without AWS credentials or source image builds. Kind runs Kubernetes nodes in containers. Create a cluster and reconcile a ConfigMap with direct apply. Then use the same cluster for manual approval, OPA and drift. None of these steps requires EKS or AWS credentials. The example defaults to OpenTofu; you can choose Terraform in step 3.
+**Local · No AWS · Set aside 10–15 min with prerequisites installed.**
 
-## 1. Prepare the local cluster
+Create your first `IaCStack` in Kind: Argo runs a workflow that creates a ConfigMap. No AWS account or local image build needed.
 
-Prerequisites: a running Docker or compatible Kind container provider, Kind, kubectl, Helm 3 or later, curl, and a Bash-compatible shell. Use Linux/amd64 nodes for the initial release.
+**Prerequisites:** Docker or another Kind runtime, Kind, kubectl, Helm 3+, curl and Bash. Use Linux/amd64 nodes.
+
+## 1. Prepare the cluster and install
 
 ```bash
 kind create cluster --name iacstack-quickstart
 kubectl config use-context kind-iacstack-quickstart
-kubectl get nodes
 ```
-
-## 2. Install Argo Workflows and the controller
-
-Install Argo Workflows and wait for its Kubernetes APIs:
 
 ```bash
 {{< quickstart-command "argo" >}}
 ```
 
-Download the quickstart files and install the published controller chart. Stay in the same terminal and in the `quickstart` directory for the rest of this walkthrough.
-
-**Download the YAML and runner script.** These commands only save local files. They do not execute the runner script or create cluster resources.
+Install the controller with the example alias:
 
 ```bash
 {{< quickstart-command "files" >}}
@@ -34,92 +29,37 @@ Download the quickstart files and install the published controller chart. Stay i
 
 ```bash
 cd quickstart
-```
-
-**Select the version and install the controller.** The `controller-config.yaml` file registers the `direct` alias. On a fresh install, Helm installs the controller and the CRDs bundled in the selected chart, but not the pipeline. Direct apply uses only the `IaCStack` resource. On an existing release, follow the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}) before upgrading; Helm does not update CRDs.
-
-```bash
-{{< quickstart-command "versions" >}}
-```
-
-```bash
+CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
+CHART_VERSION=0.4.0
+APP_VERSION=v0.4.0
 {{< quickstart-command "install" >}}
 ```
 
-## 3. Create your first ConfigMap
+## 2. Create and verify the ConfigMap
 
-**Render the YAML locally.** Kustomize copies the runner script into a ConfigMap and updates the WorkflowTemplate reference. This does not apply anything.
+The chart installs the controller; the commands below install the workflow and submit the intent in `stack.yaml`.
 
 ```bash
 {{< quickstart-command "render" >}}
-```
-
-**Choose one engine.** Run either the first command for OpenTofu or the second for Terraform. They only set the runner image and, for Terraform, the value of `IAC_ENGINE`. Open `workflow-release.yaml` to inspect what will be applied.
-
-```bash
 {{< quickstart-command "runner" >}}
+{{< quickstart-command "apply-workflow" >}}
+{{< quickstart-command "apply-stack" >}}
+{{< quickstart-command "first" >}}
 ```
+
+Expect `Succeeded` and `Hello from IaCStack`. This uses OpenTofu. To use Terraform, replace only the `sed` command in the previous block with:
 
 ```bash
 {{< quickstart-command "terraform" >}}
 ```
 
-**Install the workflow.** This applies the WorkflowTemplate, ServiceAccount, lab permissions and script ConfigMap. It does not create a stack.
+## 3. Continue or clean up
 
-```bash
-{{< quickstart-command "apply-workflow" >}}
-```
+**Next step: [Set up managed approval from the terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md).** This advanced guide configures a workflow with plan review. It’s different from the native Argo pause in the [Kind labs]({{< relref "/docs/kind-labs" >}}).
 
-**Submit the intent.** Open `stack.yaml`. The alias is in `spec.workflowRef.name` and the message is in `spec.inputs.message`. Applying this file creates one `IaCStack` resource, not another CRD. The controller then starts the Argo workflow.
+Optional: use the [status plugin to diagnose a run]({{< relref "/docs/operations/troubleshooting#stack-status" >}}). The first result above needs only built-in `kubectl`.
 
-```bash
-{{< quickstart-command "apply-stack" >}}
-```
-
-Check the Workflow and resulting ConfigMap:
-
-```bash
-{{< quickstart-command "first" >}}
-```
-
-Expected: the Argo Workflow is `Succeeded` and the ConfigMap prints `Hello from IaCStack`.
-
-The `stack.yaml` file selects the `direct` alias in `controller-config.yaml`. That alias points to the WorkflowTemplate installed from `workflow-release.yaml`. The runner validates, plans and applies the ConfigMap in the same Argo node, with no approval or OPA evaluation.
-
-Open [workflow.yaml]({{< site-asset "examples/quickstart/workflow.yaml" >}}) to see how Argo calls [validate-plan-apply.sh]({{< site-asset "examples/quickstart/scripts/validate-plan-apply.sh" >}}). The [kustomization.yaml]({{< site-asset "examples/quickstart/kustomization.yaml" >}}) packages the script into a ConfigMap that the pod mounts read-only. The node log is enough here: there is no custom HTML or OPA.
-
-## 4. Change the intent and verify the new execution
-
-Change `spec.inputs.message` on the IaCStack, not the ConfigMap. Wait for the controller to observe the new generation and report `Ready=True` again.
-
-```bash
-{{< quickstart-command "patch" >}}
-```
-
-```bash
-{{< quickstart-command "second" >}}
-```
-
-Expected: `Before` and `After` show different Workflow names, the new Workflow is `Succeeded`, and the ConfigMap prints `Hello from my first update`. If the names still match, give the controller time to register the change and check again.
-
-### If the stack doesn't become ready
-
-```bash
-kubectl -n platform-system describe iacstack hello-stack
-kubectl -n argo-workflows get workflows,pods
-```
-
-No Workflow? Check the stack events and confirm the `iacstack-quickstart-direct` WorkflowTemplate is in `argo-workflows`. Workflow failed? Open its failed node in the [Argo UI]({{< relref "/docs/operations/argo-ui" >}}) or check the pod logs. For `ImagePullBackOff`, check GHCR access and Linux/amd64 node compatibility.
-
-Kind regression log excerpts: the first apply created the ConfigMap; a later workflow updated its message. The automated test uses a different second message. [GitHub Actions run](https://github.com/iacstack/iac-stack-controller/actions/runs/46930491127/job/143637524707).
-
-![Two succeeded workflows: the first created the ConfigMap and the second changed its message]({{< site-asset "diagrams/kind-quickstart-evidence.en.svg" >}})
-
-## 5. Continue or clean up
-
-Keep the same cluster to [try approval, OPA, and drift]({{< relref "/docs/kind-labs" >}}), [add a step to your workflow]({{< relref "/docs/tutorials/create-workflow" >}}), or [sync a stack from Git]({{< relref "/docs/tutorials/sync-from-git" >}}).
-
-When finished, delete only the disposable cluster created in this guide:
+When finished, delete only this guide’s disposable cluster:
 
 ```bash
 kind delete cluster --name iacstack-quickstart

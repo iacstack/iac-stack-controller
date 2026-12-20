@@ -30,4 +30,4 @@ action counts and groups logical resource names. It omits instance keys and
 attribute values; use the normal plan log to review the full diff. Keep the
 original saved plan in the protected execution workspace for the actual apply.
 
-The v0.1.1 Terraform and OpenTofu runner images include this command. If you use a custom runner, include a matching version of the `iacstack` CLI.
+The published v0.4.0 Terraform and OpenTofu runner images include this command. If you use a custom runner, include a matching version of the `iacstack` CLI.

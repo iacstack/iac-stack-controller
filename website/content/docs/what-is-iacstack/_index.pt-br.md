@@ -7,7 +7,7 @@ weight: 1
 
 Uma pipeline de Terraform ou OpenTofu consegue criar infraestrutura. O desafio de Platform Engineering é oferecer uma forma comum de pedir mudanças e acompanhar o resultado, sem que cada time precise montar e operar sua própria pipeline. E o apply, por si só, não acompanha se a infraestrutura continua igual ao que foi pedido.
 
-O IaC Stack Controller liga essas duas partes. Uma `IaCStack` registra no Kubernetes a infraestrutura desejada e mostra ali o resultado. Quando a declaração muda ou chega a hora de uma checagem de drift, o controller dispara o workflow registrado para aquela stack.
+O IaC Stack liga essas duas partes por meio de um contrato comum de execução. Uma `IaCStack` registra a intenção no Kubernetes e mostra ali o resultado. O controller coordena as execuções elegíveis; o Argo Workflows roda o workflow registrado. O workflow pode provisionar com Terraform ou OpenTofu, manter configurações com Ansible ou executar scripts de Day 2. Um agendamento ou um pedido de reconciliação pela API do Kubernetes pode disparar uma execução, sem pular as políticas nem as aprovações configuradas.
 
 ## Por que usar?
 
@@ -25,7 +25,7 @@ O Kubernetes aprende o tipo `IaCStack` por meio de uma CustomResourceDefinition,
 | **Controller em Go** | Observa as stacks, avalia dependências e suspensão, agenda execuções e checagens de drift e registra os resultados. |
 | **Argo Workflows** | É o motor de workflow. Executa a pipeline escolhida, coordena os passos, os Pods e as aprovações configuradas pela equipe. |
 | **Runner** | É o container que executa os scripts e ferramentas escolhidos no workflow. |
-| **Sua pipeline** | Define como resolver a fonte e o backend, gerar o plano, avaliar política, pedir aprovação e aplicar com Terraform ou OpenTofu. |
+| **Sua pipeline** | Define as etapas, os controles de política e aprovação, as ferramentas e as saídas. Uma pipeline de Terraform ou OpenTofu pode resolver a fonte e o backend, planejar e aplicar. |
 
 O operador cadastra as pipelines como integrações. Uma stack escolhe uma delas com `spec.workflowRef.name`. Você pode usar um workflow de exemplo ou registrar uma pipeline própria com as imagens, etapas e controles da sua equipe. [Configuração de workflows no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Responsabilidades por componente]({{< relref "/docs/architecture" >}})
 
@@ -44,11 +44,13 @@ O binário em Go `iacstack` ajuda a pipeline a ler a intenção e produzir o res
 | Fluxo | O que acontece |
 | --- | --- |
 | **Criar ou atualizar** | O controller inicia uma tentativa para a nova intenção. O workflow executa validate e plan, passa pelos controles configurados e aplica o plano quando permitido. |
-| **Detectar drift** | No intervalo configurado, o controller agenda uma checagem. O workflow compara o estado desejado com o recurso atual e pode reportar uma diferença, como uma alteração feita no console. |
+| **Detectar drift** | O controller agenda a checagem pelo intervalo ou cron configurado. O workflow compara o estado desejado com o recurso atual e pode reportar uma diferença, como uma alteração feita no console. |
 | **Corrigir drift** | Se a política permitir, o workflow corrige automaticamente e verifica o resultado. Uma política que exige revisão mantém a alteração pendente até a aprovação. |
 
 Imagine uma stack declarando três instâncias. Na criação, a pipeline calcula o plano e cria as três. Se alguém remover uma delas fora do IaC, a próxima checagem pode detectar a diferença. Um workflow governado pode restaurar a instância automaticamente ou pausar para que a equipe revise o plano de correção.
 
-[Primeiros passos]({{< relref "/docs/getting-started" >}}) · [Experimente no Kind]({{< relref "/docs/getting-started/quickstart" >}})
+**Próximo passo: [Crie sua primeira stack no Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) e [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) para entender como essa interface se encaixa em GitOps, Backstage e plataformas internas.
+
+O IaC Stack ainda é pré-1.0: avalie a compatibilidade da API e dos workflows antes de adotá-lo em produção.

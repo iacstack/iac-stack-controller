@@ -1,5 +1,10 @@
 ---
 title: IaC Stack Controller
+description: Controller Kubernetes para orquestrar provisionamento e operações de Day 2 com Terraform, OpenTofu, Ansible e scripts.
 ---
 
-Traga sua infraestrutura, código IaC e automação para um ciclo de vida declarativo no Kubernetes.
+**Um jeito consistente de pedir, aprovar e acompanhar mudanças de infraestrutura.**
+
+IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
+
+Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.

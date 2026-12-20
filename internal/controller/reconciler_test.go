@@ -83,6 +83,15 @@ func current(t *testing.T, r *Reconciler) *unstructured.Unstructured {
 }
 func workflowStatus(t *testing.T, r *Reconciler, phase, progress, outcome, token string) {
 	t.Helper()
+	var result M
+	if outcome != "" {
+		result = M{"outcome": outcome, "reason": "FixtureDiagnostic"}
+	}
+	workflowOutputs(t, r, phase, progress, result, token)
+}
+
+func workflowOutputs(t *testing.T, r *Reconciler, phase, progress string, result M, token string) {
+	t.Helper()
 	w := current(t, r)
 	run := getRun(t, r)
 	names := r.Engines[r.DefaultWorkflow].(*argo.Adapter).Config.Parameters.Output
@@ -99,8 +108,8 @@ func workflowStatus(t *testing.T, r *Reconciler, phase, progress, outcome, token
 	if progress != "" {
 		add(names.State, M{"phase": progress})
 	}
-	if outcome != "" {
-		add(names.Result, M{"outcome": outcome, "reason": "FixtureDiagnostic"})
+	if result != nil {
+		add(names.Result, result)
 	}
 	if token != "" {
 		add(names.Authorization, M{"token": token})
@@ -895,5 +904,34 @@ func TestExecutionLookupDoesNotFollowCurrentAlias(t *testing.T) {
 	if next := getRun(t, r); next["workflow"] == old["workflow"] || next["workflowUID"] != nil ||
 		obj(next["integration"])["namespace"] != b.Config.Namespace {
 		t.Fatal(next)
+	}
+}
+
+func TestPolicyDiagnosticsStayWithDeniedAttempt(t *testing.T) {
+	r, _ := fixture(t)
+	tick(t, r, 3)
+	w := current(t, r)
+	w.SetUID("workflow-a")
+	if err := r.Update(t.Context(), w); err != nil {
+		t.Fatal(err)
+	}
+	workflowOutputs(t, r, "Succeeded", "", M{
+		"outcome": "Blocked", "reason": "PolicyDenied",
+		"details": M{"policyDecision": "Deny", "policyReportRef": "report", "policyWorkflowUID": string(w.GetUID())},
+	}, "")
+	tick(t, r, 1)
+	status := obj(getStack(t, r).Object["status"])
+	result := obj(status["result"])
+	details := obj(result["details"])
+	if reason(t, r) != "ExecutionBlocked" || result["reason"] != "PolicyDenied" ||
+		details["policyDecision"] != "Deny" || details["policyReportRef"] != "report" || details["policyWorkflowUID"] != obj(status["execution"])["workflowUID"] {
+		t.Fatal("policy diagnostic missing or misattributed")
+	}
+	requestRetry(t, r)
+	tick(t, r, 1)
+	status = obj(getStack(t, r).Object["status"])
+	next := obj(status["execution"])
+	if next["trigger"] != "ManualRetry" || len(obj(status["result"])) != 0 || next["authorization"] != nil || next["acceptedApproval"] != nil {
+		t.Fatal("retry inherited policy, approval or authorization")
 	}
 }

@@ -21,7 +21,8 @@ type Reconciler struct {
 	Reader          client.Reader // Leitura consistente antes de decisões de autorização.
 	Engines         map[string]execengine.Engine
 	DefaultWorkflow string
-	StackNamespace  string
+	StackNamespace     string
+	WatchAllNamespaces bool
 	Now             func() time.Time
 	Observer        *observability.Observer
 }
@@ -113,7 +114,7 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 func again(e error) (ctrl.Result, error) { return ctrl.Result{Requeue: true}, e }
 func done(e error) (ctrl.Result, error)  { return ctrl.Result{}, e }
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	if req.Namespace != r.StackNamespace {
+	if !r.watchesNamespace(req.Namespace) {
 		return done(nil)
 	}
 	o := stackObject()

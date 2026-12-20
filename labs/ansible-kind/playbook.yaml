@@ -81,7 +81,7 @@
 
     - name: Record whether the desired page required a mutation
       ansible.builtin.copy:
-        content: "{{ ('create' if page.status == 404 else ('repair' if (page.json.data | default({})).get('index.html', '') != desired_data['index.html'] else 'noop')) + '\\n' }}"
+        content: "{{ 'create' if page.status == 404 else ('repair' if (page.json.data | default({})).get('index.html', '') != desired_data['index.html'] else 'noop') }}"
         dest: /tmp/ansible-outcome
         mode: '0600'
       changed_when: false

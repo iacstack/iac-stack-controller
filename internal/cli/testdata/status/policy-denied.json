@@ -1,0 +1,29 @@
+{
+  "namespace": "team",
+  "name": "stack",
+  "state": "blocked",
+  "condition": "ReconcileBlocked",
+  "reason": "ExecutionBlocked",
+  "conditionCurrent": true,
+  "workflow": {
+    "namespace": "argo",
+    "name": "work"
+  },
+  "observedAt": "2026-01-01T00:02:00Z",
+  "requestReadStatus": "Found",
+  "request": {
+    "state": "Pending",
+    "uid": "slot",
+    "sequence": 2
+  },
+  "execution": {
+    "sequence": 8,
+    "phase": "Blocked",
+    "workflowUID": "wf-a",
+    "policy": {
+      "decision": "Deny",
+      "reason": "PolicyDenied",
+      "reportRef": "policy-report"
+    }
+  }
+}

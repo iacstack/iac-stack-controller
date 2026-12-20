@@ -26,6 +26,7 @@ import (
 const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   list [-n NAMESPACE | -A] [-l SELECTOR] [--state STATE] [-o json]
                                         summarize IaCStacks visible to the current Kubernetes identity
+  status [-o json]                      show stack and derived request status
   plan                                  fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
   steps                                 list nodes in the current Workflow
@@ -40,8 +41,8 @@ Fetches use IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
 `
 
 type operatorOptions struct {
-	action, stack, namespace, step, node, artifact, container string
-	decisionArgs                                              []string
+	action, stack, namespace, step, node, artifact, container, output string
+	decisionArgs                                                      []string
 }
 
 func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
@@ -72,6 +73,11 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		switch key {
 		case "-n", "--namespace":
 			key, opt.namespace = "namespace", value
+		case "-o", "--output":
+			if opt.action != "status" || (value != "json" && value != "table") {
+				return opt, invalid
+			}
+			key, opt.output = "output", value
 		case "--step":
 			opt.step = value
 		case "--node":
@@ -98,7 +104,7 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		return opt, invalid
 	}
 	switch opt.action {
-	case "plan", "steps":
+	case "status", "plan", "steps":
 		if opt.step+opt.node+opt.artifact+opt.container != "" || len(opt.decisionArgs) != 0 {
 			return opt, invalid
 		}
@@ -173,6 +179,17 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 	kube := func(ctx context.Context, input io.Reader, output io.Writer, args ...string) error {
 		cmd := exec.CommandContext(ctx, "kubectl", args...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, stderr
+		if len(args) > 3 && args[3] == requestResource {
+			// Keep kubectl diagnostics out of the structured response. Only
+			// the API error category is relevant, never the message text.
+			var diagnostic bytes.Buffer
+			cmd.Stderr = &diagnostic
+			err := cmd.Run()
+			if err != nil && strings.Contains(diagnostic.String(), "Error from server (Forbidden)") {
+				return errRequestForbidden
+			}
+			return err
+		}
 		return cmd.Run()
 	}
 	if args[0] == "list" {
@@ -231,6 +248,9 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 		if len(validation.IsDNS1123Label(opt.namespace)) != 0 {
 			return errors.New("invalid current context namespace")
 		}
+	}
+	if opt.action == "status" {
+		return runStackStatus(ctx, opt, kube, out, time.Now())
 	}
 	raw, err := captureKube(ctx, kube, "-n", opt.namespace, "get", "iacstacks.iacstack.io", opt.stack, "-o", "json")
 	if err != nil {

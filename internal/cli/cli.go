@@ -23,7 +23,7 @@ const (
 )
 
 const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
-  kubectl plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
+  kubectl status|plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
   report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO

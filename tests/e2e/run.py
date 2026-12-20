@@ -176,6 +176,13 @@ class Lab:
         self.install_via_helm = (self.quickstart_image is not None or self.multinamespace or
                                  "reconciliation-triggers" in (args.scenario or ()))
         self.images_built = False
+        self.cli_dir = tempfile.TemporaryDirectory(prefix="iacstack-cli-")
+
+    def cli(self, *args):
+        binary = Path(self.cli_dir.name) / "iacstack"
+        if not binary.exists():
+            command("go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/iacstack")
+        return command("env", f"KUBECONFIG={self.kubeconfig}", binary, "kubectl", *args).stdout
 
     def kubectl(self, *args, **kwargs):
         return command("kubectl", "--kubeconfig", self.kubeconfig, *args, **kwargs)
@@ -1144,8 +1151,19 @@ def managed_approval(lab):
         require(not lab.execution(direct).get("approval"), "unnecessary human gate")
     opa = start("opa", "review-me")
     opa_gate = wait_gate(opa)["approval"]
+    lab.apply({"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackReconcileRequest",
+               "metadata": {"name": opa, "namespace": STACKS},
+               "spec": {"stackUID": lab.stack(opa)["metadata"]["uid"], "sequence": 1}})
+    view = stack_status_cli(lab, opa)
+    require(view["state"] == "approval" and view["execution"]["approvalState"] == "Pending" and
+            view["request"]["state"] == "WaitingForExecution" and
+            view["request"]["waitingFor"]["uid"] == opa_gate["workflowUID"] and
+            "lastReconcileRequest" not in view, "New request changed or bypassed managed approval.")
     lab.kubectl(as_user("reviewer"), "create", "-f", "-", data=yaml.safe_dump(decision(opa, opa_gate, "Reject")))
     expect(opa, "ReconcileBlocked")
+    view = stack_status_cli(lab, opa)
+    require(view["state"] == "blocked" and view["request"]["state"] == "Pending" and
+            "waitingFor" not in view["request"], "Rejected attempt still appears active.")
     require(not lab.get("iacstack-quickstart", "cm", opa, missing=True), "rejected plan was applied")
     # OPA denial must not open a gate or replace an already applied ConfigMap.
     combo = "compose-combined"
@@ -1290,6 +1308,35 @@ def s3_state(lab):
             "unexpected state key or leftover lock")
 
 
+def stack_status_cli(lab, name):
+    output = lab.cli("status", name, "-n", STACKS, "-o", "json")
+    require("private-fleet-fixture-not-for-display" not in output, "Status leaked a private annotation.")
+    view = json.loads(output)
+    require(view["requestReadStatus"] == "Found" and view["observedAt"].endswith("Z"),
+            "Status must identify the request read and UTC observation time.")
+    return view
+
+
+def check_request_cli(lab, name, state):
+    view = stack_status_cli(lab, name)
+    slot = lab.get(STACKS, "iacstackreconcilerequests.iacstack.io", name)
+    status = lab.stack(name)["status"]
+    attempt = status["execution"]
+    request = view["request"]
+    require(request["state"] == state and request["uid"] == slot["metadata"]["uid"] and
+            request["sequence"] == 2 and view["lastReconcileRequest"] == status["lastReconcileRequest"],
+            "CLI disagrees with the request slot or receipt.")
+    if state == "WaitingForExecution":
+        workflow = lab.get(WORKFLOWS, "workflow", attempt["workflow"])
+        require(view["state"] == "waiting" and view["execution"]["phase"] == "Waiting" and
+                request["waitingFor"] == {"sequence": attempt["sequence"], "namespace": WORKFLOWS,
+                                          "name": attempt["workflow"], "uid": workflow["metadata"]["uid"]},
+                "CLI did not identify the exact active Workflow or confused waiting with approval.")
+    else:
+        require("waitingFor" not in request and view["workflow"]["name"] == attempt["workflow"],
+                "Accepted request still points to the previous attempt.")
+
+
 def check_fleet_cli(lab, waiting, suspended, workflow):
     # Reuse stacks that already exist in this scenario and the host's kubectl
     # pointing at this disposable cluster. The native Argo gate is not a
@@ -1299,26 +1346,21 @@ def check_fleet_cli(lab, waiting, suspended, workflow):
     lab.kubectl("-n", STACKS, "label", "iacstack", waiting, suspended, selector)
     lab.kubectl("-n", STACKS, "annotate", "iacstack", waiting, f"e2e.iacstack.io/private={private}")
 
-    with tempfile.TemporaryDirectory(prefix="iacstack-fleet-cli-") as directory:
-        binary = Path(directory) / "iacstack"
-        command("go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/iacstack")
+    def fleet(*args):
+        output = lab.cli("list", "-n", STACKS, "-l", selector, "-o", "json", *args)
+        require(private not in output, "Fleet CLI exposes a private stack annotation.")
+        return json.loads(output)
 
-        def fleet(*args):
-            output = command("env", f"KUBECONFIG={lab.kubeconfig}", binary, "kubectl", "list",
-                             "-n", STACKS, "-l", selector, "-o", "json", *args).stdout
-            require(private not in output, "Fleet CLI exposes a private stack annotation.")
-            return json.loads(output)
-
-        rows = fleet()
-        require({(row["namespace"], row["name"], row["state"]) for row in rows} ==
-                {(STACKS, waiting, "waiting"), (STACKS, suspended, "suspended")},
-                "Fleet CLI did not limit its results to the namespaced label selection.")
-        rows = fleet("--state", "waiting")
-        require(len(rows) == 1 and rows[0]["name"] == waiting and rows[0]["conditionCurrent"] is True
-                and rows[0]["workflow"] == {"namespace": WORKFLOWS, "name": workflow},
-                "The waiting row did not identify the current stack and its exact Workflow.")
-        require(fleet("--state", "approval") == [],
-                "Fleet CLI incorrectly classified a native workflow wait as managed approval.")
+    rows = fleet()
+    require({(row["namespace"], row["name"], row["state"]) for row in rows} ==
+            {(STACKS, waiting, "waiting"), (STACKS, suspended, "suspended")},
+            "Fleet CLI did not limit its results to the namespaced label selection.")
+    rows = fleet("--state", "waiting")
+    require(len(rows) == 1 and rows[0]["name"] == waiting and rows[0]["conditionCurrent"] is True
+            and rows[0]["workflow"] == {"namespace": WORKFLOWS, "name": workflow},
+            "The waiting row did not identify the current stack and its exact Workflow.")
+    require(fleet("--state", "approval") == [],
+            "Fleet CLI incorrectly classified a native workflow wait as managed approval.")
 
 
 def reconciliation_triggers(lab):
@@ -1403,6 +1445,9 @@ def reconciliation_triggers(lab):
                 current["metadata"]["generation"] == stack["metadata"]["generation"] and
                 not current.get("status", {}).get("lastReconcileRequest") and not lab.workflows(deferred),
                 f"Deferred request was launched or acknowledged: {deferred}.")
+        expected = "Suspended" if deferred == other else "WaitingForDependencies"
+        require(stack_status_cli(lab, deferred)["request"]["state"] == expected,
+                f"CLI did not report {reason} for {deferred}.")
 
     lab.external_change(name)
     request(1)
@@ -1412,11 +1457,14 @@ def reconciliation_triggers(lab):
     require_cidr(lab, name, EXTERNAL)
     request(1)
     request(2)
+    lab.wait("espera antes do reinício", lambda: lab.reason(name) == "Waiting")
+    check_request_cli(lab, name, "WaitingForExecution")
     lab.rollout_controller()
     lab.wait("mesma aprovação após reinício", lambda: lab.gate(name) == gate)
     require(len(lab.workflows(name)) == 2, "Another execution overlapped a pending approval.")
     lab.wait("estado de espera visível no IaCStack", lambda: lab.reason(name) == "Waiting")
     check_fleet_cli(lab, name, other, gate[0])
+    check_request_cli(lab, name, "WaitingForExecution")
     require(lab.get(STACKS, resource, name)["spec"]["sequence"] == 2 and
             lab.stack(name)["status"]["lastReconcileRequest"]["sequence"] == 1,
             "The operator cannot distinguish newer input from the in-flight acknowledgement.")
@@ -1430,6 +1478,7 @@ def reconciliation_triggers(lab):
     require(ack["uid"] == slot["metadata"]["uid"] and ack["sequence"] == 2 and
             ack["workflow"] == followup["workflow"] and followup["workflowUID"],
             "The request acknowledgement did not match its final Workflow identity.")
+    check_request_cli(lab, name, "Accepted")
     require("scheduledFor" not in followup and "triggerSchedule" not in followup,
             "An API request must not masquerade as a periodic slot.")
     require(lab.reason(name) == "NoChanges", "No-op was not distinguishable on the stack.")
@@ -1667,6 +1716,7 @@ def main():
             lab.kubectl("get", "crd", "workflows.argoproj.io")
             print("PASS helm-uninstall", flush=True)
     finally:
+        lab.cli_dir.cleanup()
         if lab.created:
             try:
                 lab.collect()

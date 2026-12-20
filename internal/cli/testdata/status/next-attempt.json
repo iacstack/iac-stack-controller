@@ -1,0 +1,31 @@
+{
+  "namespace": "team",
+  "name": "stack",
+  "state": "running",
+  "condition": "Reconciling",
+  "reason": "Running",
+  "conditionCurrent": true,
+  "workflow": {
+    "namespace": "argo",
+    "name": "retry"
+  },
+  "observedAt": "2026-01-01T00:02:00Z",
+  "requestReadStatus": "Found",
+  "request": {
+    "state": "WaitingForExecution",
+    "uid": "slot",
+    "sequence": 2,
+    "waitingFor": {
+      "sequence": 9,
+      "namespace": "argo",
+      "name": "retry",
+      "uid": "wf-b"
+    }
+  },
+  "execution": {
+    "sequence": 9,
+    "phase": "Running",
+    "trigger": "ManualRetry",
+    "workflowUID": "wf-b"
+  }
+}

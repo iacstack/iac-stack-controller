@@ -59,17 +59,25 @@ func parseFleetOptions(args []string) (fleetOptions, error) {
 }
 
 type fleetStack struct {
-	Metadata struct {
-		Name, Namespace string
-		Generation      int64
+	Kind, APIVersion string
+	Metadata         struct {
+		Name, Namespace, UID string
+		Generation           int64
 	}
 	Status struct {
+		LastReconcileRequest *requestReceipt
+		Result               struct {
+			Reason  string
+			Details struct{ PolicyDecision, PolicyReportRef, PolicyWorkflowUID string }
+		}
 		Conditions   []metav1.Condition
 		DriftPending *bool
 		Execution    struct {
-			Workflow, FinishedAt, ApprovalState string
-			Integration                         struct{ Namespace string }
-			Approval                            struct{ Pending bool }
+			Workflow, WorkflowUID, FinishedAt, ApprovalState, Phase, Trigger string
+			Sequence                                                         int64
+			Intent                                                           struct{ UID string }
+			Integration                                                      struct{ Namespace string }
+			Approval                                                         struct{ Pending bool }
 		}
 	}
 }

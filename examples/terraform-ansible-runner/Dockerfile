@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG TERRAFORM_RUNNER=ghcr.io/iacstack/iacstack-runner-terraform:v0.3.0
+ARG TERRAFORM_RUNNER=ghcr.io/iacstack/iacstack-runner-terraform@sha256:eb9ddaeb41a3d9fd4e8a06cd5242c1ecbca821121063dbc9339065d57a87bade
 FROM ${TERRAFORM_RUNNER} AS verify-session-manager
 USER root
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -20,7 +20,7 @@ RUN set -eux; \
     gpg --batch --import /tmp/aws-session-manager-signer.asc; \
     gpg --batch --status-fd 1 --verify /tmp/session-manager-plugin.deb.sig /tmp/session-manager-plugin.deb \
       | grep -E '^\[GNUPG:\] VALIDSIG 7959637124CE093AD501D47A2C4D4AFF6F6757EE '; \
-    test "$(dpkg-deb --field /tmp/session-manager-plugin.deb Version)" = "1.2.896.0"
+    test "$(dpkg-deb --field /tmp/session-manager-plugin.deb Version)" = "1.2.896.0-1"
 
 FROM ${TERRAFORM_RUNNER}
 USER root

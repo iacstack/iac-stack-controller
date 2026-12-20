@@ -1,0 +1,79 @@
+{{- if .Values.awsSimple.enabled }}
+{{- $cfg := .Values.awsSimple }}
+{{- $ns := required "awsSimple.namespace is required when enabling the example" $cfg.namespace }}
+{{- $sa := required "awsSimple.serviceAccountName must name an existing ServiceAccount" $cfg.serviceAccountName }}
+{{- $script := .Files.Get "files/aws-simple.sh" }}
+{{- $name := printf "%s-aws-simple" .Release.Name }}
+{{- $scripts := printf "%s-%s" $name ($script | sha256sum | trunc 10) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $scripts | quote }}
+  namespace: {{ $ns | quote }}
+immutable: true
+data:
+  run.sh: |-
+{{ $script | indent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name | quote }}
+  namespace: {{ $ns | quote }}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name | quote }}
+  namespace: {{ $ns | quote }}
+subjects:
+  - {kind: ServiceAccount, name: {{ $sa | quote }}, namespace: {{ $ns | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name | quote }}}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: {{ $name | quote }}
+  namespace: {{ $ns | quote }}
+spec:
+  entrypoint: direct
+  serviceAccountName: {{ $sa | quote }}
+  arguments:
+    parameters:
+      - name: intent
+  volumes:
+    - name: scripts
+      configMap:
+        name: {{ $scripts | quote }}
+  templates:
+    - name: direct
+      activeDeadlineSeconds: 600
+      container:
+        image: {{ default (printf "ghcr.io/iacstack/iacstack-runner-terraform:%s" .Chart.AppVersion) $cfg.runnerImage | quote }}
+        command: [bash, /lab/scripts/run.sh]
+        env:
+          - name: INTENT
+            value: {{ "{{workflow.parameters.intent}}" | quote }}
+          - name: WORKFLOW
+            value: {{ "{{workflow.name}}" | quote }}
+          - name: AWS_SIMPLE_STATE_BUCKET
+            value: {{ required "awsSimple.state.bucket is required" $cfg.state.bucket | quote }}
+          - name: AWS_SIMPLE_STATE_REGION
+            value: {{ required "awsSimple.state.region is required" $cfg.state.region | quote }}
+          - name: AWS_SIMPLE_STATE_PREFIX
+            value: {{ required "awsSimple.state.prefix is required" $cfg.state.prefix | quote }}
+        volumeMounts:
+          - {name: scripts, mountPath: /lab/scripts, readOnly: true}
+      outputs:
+        parameters:
+          - name: resolved-source
+            globalName: resolved-source
+            valueFrom: {path: /tmp/resolved-source, default: ""}
+          - name: execution-result
+            globalName: execution-result
+            valueFrom: {path: /tmp/execution-result, default: ""}
+{{- end }}

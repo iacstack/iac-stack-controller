@@ -223,7 +223,7 @@ argo -n argo-workflows get "$WF"
 argo -n argo-workflows logs "$WF"
 ```
 
-No Argo, selecione o nó suspenso `approval`, informe explicitamente `Approve` no parâmetro `approval` e retome aquele nó. Use `Reject` para impedir a alteração; não confunda retomar um Workflow com aprovar. O exemplo espera `Verified` após aplicar e verificar a mudança.
+No Argo, selecione o nó suspenso `approval`, informe explicitamente `Approve` no parâmetro `approval` e retome aquele nó. Use `Reject` para impedir a alteração; não confunda retomar um Workflow com aprovar. Após aplicar e verificar a mudança, o **resultado do workflow** é `Verified`. Na IaCStack, isso vira `status.execution.result: Ready` e `status.execution.reason: Verified`.
 
 ```bash
 kubectl -n argo-workflows get workflow "$WF" -o jsonpath='{.status.outputs.parameters}'

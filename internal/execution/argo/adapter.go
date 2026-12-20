@@ -19,6 +19,7 @@ type M = execution.Data
 
 const uidLabel = "iacstack.io/stack-uid"
 const stackNameKey = "iacstack.io/stack-name"
+const stackNamespaceKey = "iacstack.io/stack-namespace"
 const workflowLabel = "iacstack.io/workflow"
 const workflowLabelValue = "iacstack"
 
@@ -73,8 +74,9 @@ func (a *Adapter) body(req execution.Request) (*unstructured.Unstructured, error
 	w.SetName(req.Workflow)
 	w.SetNamespace(a.Config.Namespace)
 	labels := map[string]string{
-		workflowLabel: workflowLabelValue,
-		uidLabel:      req.Intent.UID,
+		workflowLabel:     workflowLabelValue,
+		uidLabel:          req.Intent.UID,
+		stackNamespaceKey: req.Intent.Namespace,
 	}
 	if len(req.Intent.Stack) <= 63 {
 		labels[stackNameKey] = req.Intent.Stack
@@ -107,6 +109,7 @@ func (a *Adapter) valid(w *unstructured.Unstructured, req execution.Request) boo
 	if w.GetName() != req.Workflow || w.GetNamespace() != a.Config.Namespace ||
 		labels[workflowLabel] != workflowLabelValue ||
 		labels[uidLabel] != req.Intent.UID || stackName(w) != req.Intent.Stack ||
+		(labels[stackNamespaceKey] != "" && labels[stackNamespaceKey] != req.Intent.Namespace) ||
 		spec["serviceAccountName"] != a.Config.ServiceAccountName ||
 		obj(spec["workflowTemplateRef"])["name"] != a.Config.TemplateRef.Name ||
 		obj(spec["workflowTemplateRef"])["clusterScope"] == true {

@@ -18,13 +18,13 @@ const retryAnnotation = "iacstack.io/retry-execution"
 
 type Reconciler struct {
 	client.Client
-	Reader          client.Reader // Leitura consistente antes de decisões de autorização.
-	Engines         map[string]execengine.Engine
-	DefaultWorkflow string
+	Reader             client.Reader // Leitura consistente antes de decisões de autorização.
+	Engines            map[string]execengine.Engine
+	DefaultWorkflow    string
 	StackNamespace     string
 	WatchAllNamespaces bool
-	Now             func() time.Time
-	Observer        *observability.Observer
+	Now                func() time.Time
+	Observer           *observability.Observer
 }
 
 // resolveEngine uses only installation-authorized aliases. It never mutates the

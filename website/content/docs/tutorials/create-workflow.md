@@ -231,3 +231,44 @@ kubectl -n iacstack-quickstart get configmap compose-my-manual -o jsonpath='{.da
 ```
 
 Watch reconciliation with `kubectl -n platform-system get iacstack compose-my-manual -w` and check when it completes. The ConfigMap should contain `Hello from my approved workflow`. To add another workflow, keep the template and registry in separate files, and reuse the pattern with the right identity and permissions. See also [using your own runner]({{< relref "/docs/tutorials/custom-runner" >}}).
+ 
+
+## Alternative: keep your scripts in Git
+
+The example above uses a ConfigMap for readability. Choose where workflow code lives: a **ConfigMap** for small scripts, a **shared volume** to carry files between Pods, the **runner image** when you want to package and version everything together, or **Git in the first step** when the scripts live in a team-owned repository. For the last case, I'd start with Git: a reviewed revision, only the directory you need, and one copy shared by Plan and Apply.
+
+The following is an **implementation variant**, not a step in the lab above. Adapt it to your template. In `prepare`, pin the URL and reviewed SHA **in platform-owned configuration**, not in IaCStack `inputs`. Use a runner with Git and network access to the repository. The partial fetch avoids downloading the full history; archiving fetches the files under the scripts directory. The example uses a public repository and needs no credentials.
+
+```sh
+# Run in the initial Argo template, with "workspace" mounted at /workspace.
+set -euo pipefail
+umask 077
+SCRIPTS_URL=https://github.com/iacstack/iac-stack-controller.git
+SCRIPTS_SHA=08e91a5a8000691cdda6c7180a99ac1f8a3a18b8
+checkout="$(mktemp -d)"
+trap 'rm -rf -- "$checkout"' EXIT
+
+git -C "$checkout" init -q
+git -C "$checkout" remote add origin "$SCRIPTS_URL"
+git -C "$checkout" config remote.origin.promisor true
+git -C "$checkout" config remote.origin.partialclonefilter blob:none
+git -C "$checkout" fetch --depth=1 --filter=blob:none origin "$SCRIPTS_SHA"
+test "$(git -C "$checkout" rev-parse FETCH_HEAD)" = "$SCRIPTS_SHA"
+git -C "$checkout" archive --format=tar \
+  "$SCRIPTS_SHA:examples/composable-pipeline/scripts" > /workspace/workflow-scripts.tar
+sha256sum /workspace/workflow-scripts.tar | cut -d' ' -f1 > /tmp/scripts-sha256
+```
+
+Declare `scripts-sha256` as a `prepare` output (`valueFrom.path: /tmp/scripts-sha256`) and pass `{{steps.prepare.outputs.parameters.scripts-sha256}}` to Plan and Apply. Both mount the same `workspace`; don't make it accessible to other attempts. Keep the private PVC alive while the workflow is suspended (`OnWorkflowCompletion` cleans up afterward). Before **each** step that runs scripts, verify the original digest, extract to a Pod-local directory, and run the intended entrypoint:
+
+```sh
+set -euo pipefail
+# SCRIPT_DIGEST is an input mapped from the Prepare step's output.
+[[ "$SCRIPT_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+printf '%s  %s\n' "$SCRIPT_DIGEST" /workspace/workflow-scripts.tar | sha256sum -c -
+scripts="$(mktemp -d)"
+tar -xf /workspace/workflow-scripts.tar -C "$scripts"
+bash "$scripts/plan.sh" # In Apply, use apply.sh instead.
+```
+
+Take `SCRIPT_DIGEST` from the Argo output, not from a second file on the same volume. If verification fails or the snapshot disappears during review, stop rather than fetching a moving branch. This SHA versions **the workflow scripts**. `resolved-source` still reports **the IaC module and state binding** resolved for the stack's intent; don't substitute the scripts SHA. The authorization contract and saved plan stay unchanged.

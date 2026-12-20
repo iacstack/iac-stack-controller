@@ -10,7 +10,7 @@ weight: 65
 
 The [Kind Quickstart]({{< relref "/docs/getting-started/quickstart" >}}) is a reference, not a repository you need to change. Compare the [direct Quickstart template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) with the [complete manual template](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/examples/composable-pipeline/manual/workflow.yaml). The latter already separates the steps and carries the saved plan between Pods. Use it as your starting point.
 
-Use a **disposable Kind cluster** with Argo Workflows, the controller, and the Quickstart runner RBAC already in place. The commands assume v0.2.0, with the controller in `platform-system`, Argo in `argo-workflows`, and the example target in `iacstack-quickstart`. Have Git, Python 3, `kubectl`, and the `argo` CLI for inspecting the workflow. In your own repository, choose a directory for the example. Step 3 copies the example into `my-workflows/`. The original Quickstart stays unchanged.
+Use a **disposable Kind cluster** with Argo Workflows, the controller, and the Quickstart runner RBAC already in place. At the Quickstart version selection step, set `CHART_VERSION=0.2.0` and `APP_VERSION=v0.2.0` **before installing**, rather than using the older sample value. If your disposable cluster already runs a different version, prepare a new Kind cluster with these versions. The commands assume this installation, with the controller in `platform-system`, Argo in `argo-workflows`, and the example target in `iacstack-quickstart`. Have Git, Python 3, `kubectl`, and the `argo` CLI for inspecting the workflow. In your own repository, choose a directory for the example. Step 3 copies the example into `my-workflows/`. The original Quickstart stays unchanged.
 
 
 ## 2. Read the template from top to bottom
@@ -79,6 +79,14 @@ This fragment of the `plan` template shows how a Pod runs a command and returns 
 The `container` is your runner. `image` points at the reference runner, `command` and `args` select a script, and `env` maps Argo values to variables the script reads. You can supply your own runner, commands, and variables while keeping the contract. `outputs.parameters.valueFrom.path` reads a file from the Pod. The template publishes signals that the controller needs at Workflow scope using `globalName`; step-local outputs such as `plan-exit` and `plan-token` wire the example together.
 
 This is **one** design, not an IaC Stack constraint. You can use `steps` or a DAG, add checks and policies, replace the runner image and scripts, and define your own parameters, environment variables, and artifacts. These are Argo choices; IaC Stack only needs the contract signals, including enforcement of technical authorization when enabled. Identity, permissions, and storage still follow platform rules. Explore Argo's [WorkflowTemplate guide](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [field reference](https://argo-workflows.readthedocs.io/en/release-3.7/fields/), and [DAG guide](https://argo-workflows.readthedocs.io/en/release-3.7/walk-through/dag/).
+
+### Three ConfigMaps with different jobs
+
+| ConfigMap | Who uses it and why |
+|---|---|
+| Registry (`controller-config.yaml`) | The **IaC Stack Controller** reads it at startup. It tells the controller **which** WorkflowTemplate to call for each alias. |
+| Scripts (`iacstack-compose-scripts`) | **Argo** mounts scripts as files in the runner Pod. They tell the runner **how** to run the example. Neither the ConfigMap nor its script names is a contract requirement; you can bake the scripts into the runner image and remove the volume. |
+| Settings (`iacstack-compose-settings`) | The Pod uses `envFrom` to read lab runtime settings such as engine and backend. It doesn't register aliases and isn't a place for credentials. |
 
 ### Which signals are part of the contract?
 

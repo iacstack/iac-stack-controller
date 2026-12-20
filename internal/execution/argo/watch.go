@@ -18,7 +18,10 @@ func stackName(o client.Object) string {
 }
 
 func (a *Adapter) WatchHandler(stackNamespace string) handler.EventHandler {
-	return WatchHandlerForNamespaces(stackNamespace, ma// WatchHandlerForNamespaces preserves the fixed-namespace watch contract.
+	return WatchHandlerForNamespaces(stackNamespace, map[string]bool{a.Config.Namespace: true})
+}
+
+// WatchHandlerForNamespaces preserves the fixed-namespace watch contract.
 func WatchHandlerForNamespaces(stackNamespace string, namespaces map[string]bool) handler.EventHandler {
 	return WatchHandlerForScope(stackNamespace, false, namespaces, false)
 }

@@ -8,7 +8,7 @@ Crie sua primeira `IaCStack` em Kind: o Argo roda o workflow e cria um ConfigMap
 
 **Pré-requisitos:** Docker ou outro runtime Kind, Kind, kubectl, Helm 3+, curl e Bash. Use nós Linux/amd64.
 
-## 1. Crie o cluster e instale o Argo
+## 1. Prepare o cluster e instale
 
 ```bash
 kind create cluster --name iacstack-quickstart
@@ -19,7 +19,7 @@ kubectl config use-context kind-iacstack-quickstart
 {{< quickstart-command "argo" >}}
 ```
 
-## 2. Instale o IaC Stack
+Instale o controller com o alias de exemplo:
 
 ```bash
 {{< quickstart-command "files" >}}
@@ -33,7 +33,7 @@ APP_VERSION=v0.4.0
 {{< quickstart-command "install" >}}
 ```
 
-## 3. Crie e confira o ConfigMap
+## 2. Crie e verifique o ConfigMap
 
 O chart instala o controller; o bloco abaixo instala o workflow e envia a intenção em `stack.yaml`.
 
@@ -51,9 +51,11 @@ O Workflow deve terminar em `Succeeded` e o ConfigMap mostrar `Hello from IaCSta
 {{< quickstart-command "terraform" >}}
 ```
 
-## 4. Continue ou limpe o ambiente
+## 3. Continue ou limpe o ambiente
 
-Mantenha o cluster para [testar aprovação, OPA e drift]({{< relref "/docs/kind-labs" >}}) ou [criar seu workflow]({{< relref "/docs/tutorials/create-workflow" >}}). Algo não funcionou? Veja [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}).
+**Próximo passo: [Configure aprovação gerenciada pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md).** É um guia avançado para um workflow próprio com revisão de plano; não é a pausa nativa do Argo usada nos [laboratórios Kind]({{< relref "/docs/kind-labs" >}}).
+
+Opcional: consulte o [diagnóstico com o plugin]({{< relref "/docs/operations/troubleshooting#stack-status" >}}). O primeiro resultado acima usa apenas `kubectl`, sem plugin.
 
 Se terminou, exclua somente o cluster descartável deste guia:
 

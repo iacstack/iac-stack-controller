@@ -51,7 +51,7 @@ kubectl apply -k my-workflows
 | `execution-result` | The workflow returns a result such as `Verified`, `NoChanges`, or `Blocked`. |
 | `authorization-request` | With `contract.authorization: true`, the workflow requests authorization for the reviewed plan and the runner claims the grant before applying. Approval decides **whether** to apply; the grant confirms **which attempt** may still apply. |
 
-Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Names can change if you update the alias mapping. If a trusted integration disables authorization, omit the grant request and claim, not the other three signals. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
+Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and values are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit the grant request and claim, not the other three signals. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
 **Editing an existing template doesn't require a Helm upgrade or restart.** To add a new alias, the platform team updates the controller registry. In v0.2.0 it loads at startup and isn't hot-reloaded. On Kind, with older attempts finished, copy the effective configuration:
 

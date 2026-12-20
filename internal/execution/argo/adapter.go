@@ -37,6 +37,18 @@ func arr(v any) []any  { a, _ := v.([]any); return a }
 func (a *Adapter) Validate() error { return a.Config.Validate() }
 func (a *Adapter) Snapshot() M     { return a.Config.Snapshot() }
 
+// ForStackNamespace returns a dedicated adapter with a concrete execution binding.
+func (a *Adapter) ForStackNamespace(namespace string) (execution.Engine, error) {
+	if !a.Config.UsesStackNamespace() {
+		return a, nil
+	}
+	config, err := a.Config.ForStackNamespace(namespace)
+	if err != nil {
+		return nil, err
+	}
+	return &Adapter{Client: a.Client, Reader: a.Reader, Config: config}, nil
+}
+
 func WorkflowObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
 	o.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Workflow"})

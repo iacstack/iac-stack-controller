@@ -1,5 +1,6 @@
-iac_home_headline: Terraform e OpenTofu pela API do Kubernetes
-iac_home_summary: Os times declaram o que precisam e acompanham o resultado no Kubernetes. O controller continua acompanhando a stack depois do apply, e seu workflow no Argo continua definindo como planejar, aprovar e aplicar.
+iac_home_headline: Um jeito consistente de pedir, aprovar e acompanhar mudanças de infraestrutura.
+iac_home_summary: IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
+iac_home_benefit: Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.
 iac_start: Primeiros passos
 iac_tutorials: Explorar workflows
 iac_explore: O que você quer fazer?
@@ -26,13 +27,13 @@ iac_start_kind: Teste localmente com Kind
 iac_start_eks: Explore os labs no EKS
 iac_flow_sync: Entregue a partir do Git
 iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.
-iac_flow_label: Do Git à execução do Terraform
+iac_flow_label: Da intenção declarada à execução
 iac_choose_lab: Explore os laboratórios
 iac_home_scope: O quickstart no Kind não precisa de AWS. O projeto está em alpha.
 iac_path_try: Rodar um laboratório
 iac_path_try_desc: Comece no Kind sem AWS ou teste Terraform em um EKS de sandbox que você já tem.
 iac_path_learn: Entender o produto
-iac_path_learn_desc: Veja o que o controller acrescenta ao Terraform e onde o GitOps entra.
+iac_path_learn_desc: Veja o que o controller coordena e como os workflows executam.
 iac_path_integrate: Trazer sua pipeline
 iac_path_integrate_desc: Reaproveite scripts, módulos e state e conecte seu workflow pelo contrato de execução.
 iac_path_operate: Operar e diagnosticar

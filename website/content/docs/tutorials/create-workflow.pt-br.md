@@ -1,132 +1,223 @@
 ---
 title: Crie seu próprio workflow
-description: Conecte um WorkflowTemplate do Argo a uma IaCStack.
+description: Crie um WorkflowTemplate do Argo com plan, aprovação e apply e conecte-o a uma IaCStack.
 weight: 65
 ---
 
-A IaCStack escolhe um alias. O alias aponta para um WorkflowTemplate do Argo, que inicia o pod do runner. Veja [Como funciona]({{< relref "/docs/how-it-works" >}}) para acompanhar o caminho completo.
+O **IaC Stack recebe a intenção e acompanha a execução**. O **Argo executa as etapas que você escreveu**. Neste guia, uma IaCStack escolhe o alias `my-manual`, que aponta para um WorkflowTemplate com três fases: **Plan → Aprovação → Apply**. O exemplo usa OpenTofu no Kind; não precisa de credenciais de nuvem.
 
-## 1. Clone um WorkflowTemplate que já funciona
+undefined
 
-Depois do [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}), continue no diretório `quickstart` e no mesmo terminal. Salve uma cópia do template instalado, sem alterar o original:
+O [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) é um ponto de partida, não um repositório que você precisa alterar. Compare o [template direto do Quickstart](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/website/static/examples/quickstart/workflow.yaml) com o [template manual completo](https://github.com/iacstack/iac-stack-controller/blob/v0.2.0/examples/composable-pipeline/manual/workflow.yaml). O segundo já separa os passos e conserva o plano entre os Pods. Use-o como base.
 
-```bash
-kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct -o yaml > my-workflow.yaml
-```
+Parta de um **Kind descartável** com Argo Workflows, o controller e o RBAC do runner já configurados no Quickstart. Os comandos abaixo partem da instalação v0.2.0, com o controller em `platform-system`, o Argo em `argo-workflows` e o recurso de teste em `iacstack-quickstart`. Use um shell com Git, Python 3, `kubectl` e, para inspecionar o Argo, a CLI `argo`. No seu repositório, escolha onde guardar o exemplo. O exemplo será copiado para `my-workflows/` no passo 3. Nada muda no Quickstart original.
 
-Abra `my-workflow.yaml` no editor. Em `metadata`, deixe só `name: my-direct` e `namespace: argo-workflows`. Apague o bloco `status`, se existir. Mantenha o `spec` completo: ali ficam o runner da versão que você instalou, a ServiceAccount e o script. O trecho a seguir é só para orientar a leitura, não para substituir o arquivo.
+
+## 2. Leia o template de cima para baixo
+
+Comece pelo cabeçalho. O YAML completo vem do template manual de referência; estes trechos são comentados e não substituem o arquivo.
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
-  name: my-direct
+  name: my-manual
   namespace: argo-workflows
 spec:
-  entrypoint: direct
+  entrypoint: pipeline
   serviceAccountName: iacstack-quickstart
   arguments:
     parameters:
       - name: intent
-  templates:
-    - name: direct
-      volumes:
-        - name: lab-scripts
-          configMap:
-            name: iacstack-lab-direct-script
+      - name: runner-image
+        value: ghcr.io/iacstack/iacstack-runner-opentofu:v0.2.0
+      - name: approval-mode
+        value: native
+```
+
+- `apiVersion` e `kind` declaram um **WorkflowTemplate do Argo**, não uma IaCStack. `metadata` dá nome e namespace ao objeto reutilizável. O nome não precisa ser igual ao alias.
+- `spec.entrypoint: pipeline` aponta para o template inicial em `spec.templates`. Dentro dele, `steps` e `when` definem ordem e condições; não é o controller quem decide a sequência. **Plan** valida a origem, fixa a revisão e grava um plano binário. Plano sem mudanças retorna `NoChanges`. Se houver mudança, **Aprovação** pausa no nó Argo `approval`; rejeição ou timeout não chega ao apply. Em **Apply**, o workflow solicita autorização técnica, verifica e reivindica a permissão do plano exato, aplica o plano salvo e checa o resultado. As três fases incluem passos auxiliares explícitos no YAML.
+- `spec.serviceAccountName` é a identidade dos Pods de execução. O alias é administrado pela plataforma e vincula a identidade permitida; quem cria a IaCStack não escolhe uma ServiceAccount privilegiada no CR.
+- `spec.arguments.parameters` declara entradas do workflow. `intent` é o JSON entregue pelo controller. `runner-image`, `approval-mode` e os demais argumentos deste exemplo pertencem ao template, não ao contrato obrigatório.
+
+O Argo transforma o `WorkflowTemplate` em um `Workflow` a cada execução. Cada lista externa de `steps` é um grupo sequencial; itens na mesma lista interna podem rodar em paralelo. Aqui o plano precisa terminar antes da decisão. O branch de apply só roda se o nó `approval` devolver `Approve`. Veja [parâmetros em etapas suspensas no Argo](https://argo-workflows.readthedocs.io/en/release-3.7/intermediate-inputs/).
+
+```yaml
+# Fragment of the review template; see the full file for other branches.
+steps:
+  - - name: approval
+      template: approval
+  - - name: apply-approved
+      template: apply-approved
+      when: '{{steps.approval.outputs.parameters.approval}} == Approve'
+```
+
+Veja o trecho do template `plan` para entender como o Pod executa e devolve dados:
+
+```yaml
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.1.1
+        image: '{{workflow.parameters.runner-image}}'
         command: [bash]
-        args: ["/lab/scripts/validate-plan-apply.sh"]
+        args: [/lab/scripts/plan.sh]
         env:
-          - {name: INTENT, value: "{{workflow.parameters.intent}}"}
-          - {name: WORKFLOW, value: "{{workflow.name}}"}
-          - {name: IAC_ENGINE, value: tofu}
+          - name: INTENT
+            value: '{{workflow.parameters.intent}}'
+        envFrom:
+          - configMapRef: {name: iacstack-compose-settings}
         volumeMounts:
           - {name: lab-scripts, mountPath: /lab/scripts, readOnly: true}
+          - {name: workspace, mountPath: /workspace}
       outputs:
         parameters:
           - name: resolved-source
             globalName: resolved-source
-            valueFrom: {path: /tmp/resolved-source, default: ""}
-          - name: execution-result
-            globalName: execution-result
-            valueFrom: {path: /tmp/execution-result, default: ""}
+            valueFrom: {path: /tmp/resolved-source}
 ```
 
-**Você decide:** nomes do template e das etapas, ordem, imagem do runner e comandos. **Preserve o contrato:** aceite o parâmetro mapeado de `intent`. O runner usa `iacstack intent read` e publica os outputs mapeados de `resolved-source` e `execution-result`. Se renomear esses parâmetros, ajuste o workflow e o mapeamento do alias. Consulte o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) antes de habilitar a autorização ou trocar a implementação do runner.
+`spec.volumes` (`lab-scripts`) lê o ConfigMap de scripts. O Kustomize empacota os arquivos de `scripts/` nele e monta uma cópia somente leitura em `/lab/scripts`. O ConfigMap de `settings.env` alimenta `envFrom` com opções do lab, como o engine e o backend. O PVC `workspace`, declarado no workflow, é outra coisa: ele transporta a revisão e o plano salvo de um Pod ao outro. Use armazenamento compatível no seu ambiente; não coloque state, credenciais ou o plano inteiro em parâmetros do Argo.
 
-Valide o YAML com o cluster. Se não houver erro, aplique o arquivo e confira o nome do template:
+O `container` é o runner. `image` aponta para o runner de referência, `command` e `args` escolhem um script, e `env` liga valores do Argo às variáveis que o script lê. Você pode usar seu próprio runner, comandos e variáveis, desde que mantenha o contrato. O `outputs.parameters.valueFrom.path` lê um arquivo do Pod. Se o output deve ser visto pelo controller no Workflow, o exemplo o publica com `globalName`; `plan-exit` e `plan-token` sem `globalName` servem à lógica interna dos passos.
+
+### O que é contrato e o que é do exemplo?
+
+| Sinal | Responsabilidade |
+|---|---|
+| `intent` | **Controller → workflow.** JSON com operação, origem desejada, inputs e identidade da tentativa. O runner de referência lê com `iacstack intent read`. |
+| `resolved-source` | **Workflow → controller.** Origem realmente resolvida e vínculo com o destino/state, emitidos por `iacstack resolve`. É parte do contrato, não o retorno do comando de plan. |
+| `execution-result` | **Workflow → controller.** Resultado funcional, como `Verified`, `NoChanges` ou `Blocked`, emitido por `iacstack result`. Um Pod com exit code zero, sozinho, não substitui esse sinal. |
+| `authorization-request` | **Workflow → controller com autorização habilitada.** O token identifica a mudança revisada. O controller só concede para a tentativa válida; o runner aguarda e reivindica o grant antes de aplicar. |
+| `execution-state` e `approval-request` | Sinais adicionais. O primeiro expõe progresso, por exemplo espera de aprovação. O segundo é para aprovação **gerenciada pelo IaC Stack**; a pausa Argo nativa deste guia não exige esse envelope. |
+
+Mantenha `contract.authorization: true` neste guia. **Aprovação humana** responde “aceito esta mudança?”; **autorização técnica** responde “esta tentativa ainda pode executar esta mudança exata?”. Uma não substitui a outra. Se uma integração confiável usar `false`, retire o pedido de autorização, o mapeamento `output.authorization` e a reivindicação do grant no runner (neste exemplo, mude também `AUTHORIZATION_ENABLED`). Não retire `intent`, `resolved-source` nem `execution-result` e não apague a aprovação humana só por dispensar o grant. Veja o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}).
+
+## 3. Crie o template no seu repositório
+
+Os comandos copiam o template **junto com os scripts e as configurações de suporte**. A lista `resources` é reduzida ao cenário manual e o RBAC técnico fica restrito à nova stack.
 
 ```bash
-kubectl apply --dry-run=server -f my-workflow.yaml
+LAB_REF=v0.2.0
+REF_DIR="$(mktemp -d)"
+git clone --depth 1 --branch "$LAB_REF" https://github.com/iacstack/iac-stack-controller.git "$REF_DIR"
+mkdir my-workflows
+cp -R "$REF_DIR/examples/composable-pipeline/." my-workflows/
+SOURCE_SHA="$(git -C "$REF_DIR" rev-parse HEAD)"
+
+# Use only the manual WorkflowTemplate; leave the original examples untouched.
+python3 - <<'PY'
+from pathlib import Path
+root = Path("my-workflows")
+k = root / "kustomization.yaml"
+yaml = k.read_text()
+start, end = yaml.index("resources:\n"), yaml.index("configurations:\n")
+k.write_text(yaml[:start] + "resources:\n- claim-rbac.yaml\n- manual/workflow.yaml\n" + yaml[end:])
+workflow = root / "manual/workflow.yaml"
+workflow.write_text(workflow.read_text()
+    .replace("name: iacstack-compose-manual", "name: my-manual")
+    .replace("iacstack-runner-opentofu:compose-dev", "ghcr.io/iacstack/iacstack-runner-opentofu:v0.2.0"))
+rbac = root / "claim-rbac.yaml"
+rbac.write_text(rbac.read_text().replace("iacstack-compose-claim", "my-manual-claim")
+    .replace("  - compose-manual\n  - compose-opa\n  - compose-checkov\n  - compose-combined", "  - compose-my-manual"))
+PY
+
+kubectl kustomize my-workflows > /tmp/my-workflow-rendered.yaml
+kubectl apply --dry-run=server -f /tmp/my-workflow-rendered.yaml
+kubectl apply -f /tmp/my-workflow-rendered.yaml
+kubectl -n argo-workflows get workflowtemplate my-manual
 ```
+
+## 4. Registre um alias sem reinstalar o controller
+
+**Editar etapas de um template já registrado** é operação do Argo: publique o YAML do WorkflowTemplate no GitOps do time. Não precisa reiniciar o controller se alias e vínculo não mudarem. Preserve os arquivos e ConfigMaps que as execuções ainda usam. **Adicionar outro alias** é operação da plataforma: o controller v0.2.0 lê o registry na inicialização. Não existe API dinâmica de registro nem hot reload. Mantenha a configuração junto ao deployment da plataforma, separada dos YAMLs dos times.
+
+Neste lab, um administrador copia a configuração efetiva para um **novo ConfigMap gerenciado pela plataforma**. Não edite o ConfigMap gerado por Helm. Preserve `controller`, `defaultWorkflow` e todos os itens já registrados:
 
 ```bash
-kubectl apply -f my-workflow.yaml
-kubectl -n argo-workflows get workflowtemplate my-direct
+NS=platform-system
+DEPLOY=iacstack-controller
+PREVIOUS_CM="$(kubectl -n "$NS" get deploy "$DEPLOY" \
+  -o jsonpath='{.spec.template.spec.volumes[?(@.name=="controller-config")].configMap.name}')"
+test -n "$PREVIOUS_CM"
+kubectl -n "$NS" get cm "$PREVIOUS_CM" \
+  -o jsonpath='{.data.controller-config\.yaml}' > my-workflows/controller-config.yaml
 ```
 
-## 2. Registre o alias
-
-Rode `helm get values iacstack-controller -n platform-system -o yaml > custom-values.yaml`. Acrescente o item abaixo à lista `workflows` existente, sem remover os outros aliases. Aplique quando não houver tentativas em execução.
+No arquivo, acrescente o seguinte item **dentro da lista `workflows:`**. Para adicionar mais workflows, repita o padrão com nomes únicos. O default e os aliases antigos continuam válidos.
 
 ```yaml
-  - name: my-direct
-    namespace: argo-workflows
-    templateRef: {name: my-direct}
-    serviceAccountName: iacstack-quickstart
-    contract: {authorization: false}
-    parameters:
-      input: {intent: intent}
-      output: {resolvedSource: resolved-source, result: execution-result}
+- name: my-manual
+  namespace: argo-workflows
+  templateRef: {name: my-manual}
+  serviceAccountName: iacstack-quickstart
+  contract: {authorization: true}
+  parameters:
+    input: {intent: intent}
+    output:
+      resolvedSource: resolved-source
+      result: execution-result
+      state: execution-state
+      authorization: authorization-request
 ```
+
+Em Kind, com as tentativas existentes concluídas, monte o novo ConfigMap. Em uso contínuo, declare o ConfigMap e este patch do volume na mesma camada GitOps/Kustomize que gerencia a implantação, por exemplo sobre o Helm renderizado. O patch abaixo é a variante manual para o lab; outro reconciliador ou futuro Helm upgrade pode reapontar o Deployment se a composição não fizer parte da sua fonte de verdade.
 
 ```bash
-helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
-  -n platform-system -f custom-values.yaml --wait
+REGISTRY_CM=iacstack-workflow-registry
+kubectl -n "$NS" create configmap "$REGISTRY_CM" \
+  --from-file=controller-config.yaml=my-workflows/controller-config.yaml \
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n "$NS" patch deploy "$DEPLOY" --type=strategic \
+  -p "{\"spec\":{\"template\":{\"spec\":{\"volumes\":[{\"name\":\"controller-config\",\"configMap\":{\"name\":\"$REGISTRY_CM\"}}]}}}}"
+kubectl -n "$NS" rollout status "deployment/$DEPLOY" --timeout=120s
 ```
 
-A autorização fica desabilitada apenas neste exemplo isolado de apply direto. Mantenha a ServiceAccount restrita ao lab.
+O primeiro patch troca o nome do volume e provoca um rollout. Se depois você alterar o conteúdo mantendo o mesmo nome, o rollout precisa ser explícito (`kubectl -n "$NS" rollout restart deployment/"$DEPLOY"`) ou disparado pela sua composição declarativa. Para voltar no lab, aplique o mesmo patch usando `$PREVIOUS_CM` como nome de origem, aguarde o rollout e só então remova o ConfigMap separado se ele não for mais usado. Faça mudanças de registry em uma janela planejada, não reative uma tentativa alterando seu alias enquanto ela roda.
 
-## 3. Use o alias na IaCStack
+### Identidades e RBAC
 
-Salve o manifesto abaixo como `custom-stack.yaml` para ter um ConfigMap e um state separados. No manifesto, `spec.workflowRef.name` seleciona `my-direct`, `sourceRef` continua apontando para o módulo de IaC e `spec.inputs.message` carrega o novo valor.
+- **Runner:** precisa de permissões do executor Argo para publicar `workflowtaskresults` (normalmente `create`/`patch` no namespace da execução), e apenas o necessário para o backend e o alvo. O Quickstart já provisiona a ServiceAccount do lab e suas permissões para o backend Kubernetes e o ConfigMap de teste. Em produção, use a identidade e o backend aprovados para o seu alvo.
+- **Autorização do IaC Stack:** a cópia de `claim-rbac.yaml` dá ao runner apenas `get` em `iacstacks` e `patch` em `iacstacks/status` para `compose-my-manual`, no namespace da stack. Isso permite ler e reivindicar o grant, não autoriza alterar o spec ou aprovar em nome de alguém.
+- **Controllers e revisor:** a ServiceAccount do Argo observa e executa Workflows; a do IaC Stack observa IaCStacks e submete/acompanha Workflows. Nenhuma delas substitui a identidade do runner. Para aprovar pelo Argo, use uma identidade de revisão com acesso autorizado ao Workflow e à evidência; não conceda ao runner direito de decidir o próprio gate.
 
-```yaml
+## 5. Declare a intenção, aprove e confira
+
+O CR seleciona o **alias**, não o nome de um Pod ou de um workflow em execução. `sourceRef` seleciona o módulo e a revisão imutável; `inputs.message` é um dado desse módulo. O nome `compose-my-manual` coincide com o RBAC restrito e com a regra de nomes do script do lab. Use um nome novo para que recurso e state não sejam compartilhados com o Quickstart.
+
+```bash
+cat > my-workflows/stack.yaml <<EOF
 apiVersion: iacstack.io/v1alpha1
 kind: IaCStack
 metadata:
-  name: custom-stack
+  name: compose-my-manual
   namespace: platform-system
 spec:
   sourceRef:
     repository: https://github.com/iacstack/iac-stack-controller.git
     path: website/static/examples/quickstart/module
-    version: main
+    version: "$SOURCE_SHA"
   workflowRef:
-    name: my-direct
+    name: my-manual
   inputs:
-    message: Hello from custom workflow
+    message: Hello from my approved workflow
   lifecycle:
     deletionPolicy: Retain
+EOF
+kubectl apply -f my-workflows/stack.yaml
 ```
+
+Quando `status.execution.workflow` estiver preenchido, veja as etapas e reveja a proposta de mudança. Os logs do plano deste lab contêm apenas dados de teste; para mudanças reais publique uma evidência privada e autorizada.
 
 ```bash
-kubectl apply -f custom-stack.yaml
-kubectl -n platform-system get iacstack custom-stack -w
+WF="$(kubectl -n platform-system get iacstack compose-my-manual \
+  -o jsonpath='{.status.execution.workflow}')"
+argo -n argo-workflows get "$WF"
+argo -n argo-workflows logs "$WF"
 ```
 
-**Veja o resultado que o workflow devolveu.** Primeiro obtenha o nome da execução na stack:
+No Argo, selecione o nó suspenso `approval`, informe explicitamente `Approve` no parâmetro `approval` e retome aquele nó. Use `Reject` para impedir a alteração; não confunda retomar um Workflow com aprovar. O exemplo espera `Verified` após aplicar e verificar a mudança.
 
 ```bash
-WORKFLOW=$(kubectl -n platform-system get iacstack custom-stack -o jsonpath='{.status.execution.workflow}')
+kubectl -n argo-workflows get workflow "$WF" -o jsonpath='{.status.outputs.parameters}'
+kubectl -n iacstack-quickstart get configmap compose-my-manual -o jsonpath='{.data.message}'
 ```
 
-Depois veja os outputs do Argo. O resultado aparece em `execution-result`; o controller o lê e atualiza o status da stack.
-
-```bash
-kubectl -n argo-workflows get workflow "$WORKFLOW" -o jsonpath='{.status.outputs.parameters}'
-```
-
-Depois da reconciliação, confira o ConfigMap: `kubectl -n iacstack-quickstart get configmap custom-stack -o jsonpath='{.data.message}'`. O valor esperado é `Hello from custom workflow`. Guarde `my-workflow.yaml` se quiser [testar um runner próprio]({{< relref "/docs/tutorials/custom-runner" >}}) depois.
+Acompanhe a reconciliação com `kubectl -n platform-system get iacstack compose-my-manual -w` e confira quando terminar. O ConfigMap deve conter `Hello from my approved workflow`. Para outro fluxo, mantenha o template e o registry como arquivos distintos e reutilize o padrão com identidade e permissões adequadas. Veja também [runner próprio]({{< relref "/docs/tutorials/custom-runner" >}}).

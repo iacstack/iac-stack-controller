@@ -50,10 +50,11 @@ kubectl apply -k my-workflows
 |---|---|
 | `intent` | The controller sends the stack's operation, source, and inputs to the workflow. |
 | `resolved-source` | If intent requests `infra/s3` on `main`, the runner returns the module's actual commit and the state binding used for the plan. It isn't the scripts SHA. |
+| `execution-state` | Progress reported by the workflow, such as waiting for approval. It is neither Terraform state nor the final result. |
 | `execution-result` | The workflow returns a result such as `Verified`, `NoChanges`, or `Blocked`. |
 | `authorization-request` | With `contract.authorization: true`, the workflow requests authorization for the reviewed plan and the runner claims the grant before applying. Approval decides **whether** to apply; the grant confirms **which attempt** may still apply. |
 
-Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and payload format are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit the grant request and claim, not the other three signals. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
+Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and payload format are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit only the authorization request and the grant claim. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
 To register the alias, update the controller's startup configuration. Once active runs have finished, copy the current configuration:
 

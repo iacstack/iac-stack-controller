@@ -184,7 +184,7 @@ O primeiro patch troca o nome do volume e provoca um rollout. Se depois você al
 
 ### Identidades e RBAC
 
-- **Runner:** precisa de permissões do executor Argo para publicar `workflowtaskresults` (normalmente `create`/`patch` no namespace da execução), e apenas o necessário para o backend e o alvo. O Quickstart já provisiona a ServiceAccount do lab e suas permissões para o backend Kubernetes e o ConfigMap de teste. Em produção, use a identidade e o backend aprovados para o seu alvo.
+- **Runner:** precisa de permissões do executor Argo para publicar `workflowtaskresults` (normalmente `create`/`patch` no namespace da execução), e apenas o necessário para o backend e o alvo. O Quickstart já provisiona a ServiceAccount do lab: no namespace `iacstack-quickstart`, a Role permite gerenciar o ConfigMap alvo, os Secrets de state e os Leases para lock do backend Kubernetes. Em produção, use a identidade e o backend aprovados para o seu alvo.
 - **Autorização do IaC Stack:** a cópia de `claim-rbac.yaml` dá ao runner apenas `get` em `iacstacks` e `patch` em `iacstacks/status` para `compose-my-manual`, no namespace da stack. Isso permite ler e reivindicar o grant, não autoriza alterar o spec ou aprovar em nome de alguém.
 - **Controllers e revisor:** a ServiceAccount do Argo observa e executa Workflows; a do IaC Stack observa IaCStacks e submete/acompanha Workflows. Nenhuma delas substitui a identidade do runner. Para aprovar pelo Argo, use uma identidade de revisão com acesso autorizado ao Workflow e à evidência; não conceda ao runner direito de decidir o próprio gate.
 

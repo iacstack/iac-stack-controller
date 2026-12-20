@@ -355,6 +355,9 @@ class Lab:
             alias = dict(original[f"compose-{base}"])
             alias.update(name=f"compose-{template}", namespace=self.ns, serviceAccountName=self.sa,
                          templateRef={"name": f"iacstack-compose-{template}"})
+            if template == "aws":
+                alias.pop("namespace", None)
+                alias["namespaceMode"] = "stack"
             values["workflows"].append(alias)
         dest = self.output / "suite-values.yaml"
         dest.write_text(yaml.safe_dump(values))
@@ -912,6 +915,16 @@ class Lab:
         name = "compose-aws-state"
         self.new(name, "aws", aws=True)
         run = self.gate(name)
+        workflow = self.workflow(run)
+        require(workflow["metadata"]["namespace"] == self.ns and
+                workflow["spec"]["serviceAccountName"] == self.sa,
+                "AWS workflow did not use the stack namespace and runner ServiceAccount")
+        pods = json.loads(self.k("get", "pods", "-l",
+                                 f"workflows.argoproj.io/workflow={run['workflow']}",
+                                 "-o", "json").stdout)["items"]
+        require(pods and all(p["metadata"]["namespace"] == self.ns and
+                             p["spec"]["serviceAccountName"] == self.sa for p in pods),
+                "AWS plan pods did not use the stack namespace and runner ServiceAccount")
         require(not self.security_groups(name), "AWS resources created before approval")
         self.submit(name, run)
         stable = self.done(name)

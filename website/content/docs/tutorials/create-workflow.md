@@ -18,43 +18,41 @@ for file in workflow.yaml claim-rbac.yaml kustomization.yaml alias.yaml stack.ya
 done
 ```
 
-Open [workflow.yaml]({{< site-asset "examples/workflow-authoring/workflow.yaml" >}}). In the header, `apiVersion` and `kind` identify an Argo WorkflowTemplate; `metadata` names it and sets its namespace. In `spec`, find:
+Open [workflow.yaml]({{< site-asset "examples/workflow-authoring/workflow.yaml" >}}). `apiVersion` and `kind` select the Argo API; `metadata` names the WorkflowTemplate and sets its namespace. In `spec`, `entrypoint: main` points to the local `main` template, which contains the graph. It is neither a parameter nor the Git branch. In `steps`, groups run in order, and steps in one group can run in parallel. `arguments` declares inputs; `serviceAccountName` gives the Pods an identity. Each `container` selects its image and command and passes data through `args` and `env`.
 
-```yaml
-spec:
-  entrypoint: main
-  serviceAccountName: iacstack-quickstart
-  arguments:
-    parameters:
-      - name: intent
-  templates:
-    - name: main
-      steps: # the example defines the graph here
-```
+{{< workflow-authoring-yaml "Full WorkflowTemplate YAML (including outputs)" >}}
 
-`entrypoint: main` tells Argo to start with the local template named `main`, which contains the graph. **It isn't a parameter** or the Git branch name: rename the local template if you also update the entrypoint. `arguments` declares inputs, and `serviceAccountName` is the Pods' identity. Each template's `container.image`, `command`, `args`, and `env` select and invoke a runner.
+### Follow the execution in the YAML
 
-The helper step `prepare` reads the `main` branch **once per execution**, records its SHA, and saves only the scripts directory on the Workflow's private volume. Plan and Apply check the digest and use that same copy even if `main` moves during review. A new execution picks up the new revision; a commit does not itself start the workflow. IaC Stack's public URL is **illustrative and may change without notice**. Copy the scripts into your organization's repository and set `scripts-repository` and `scripts-path` in your template. Use a protected, reviewed `main`. For the lab, the public reference lets you repeat the example without credentials.
+| Argo step | What it does and why |
+|---|---|
+| `prepare` | Reads the **scripts** `main` once per run, records its SHA in `scripts-revision`, and saves a tar on the private `workspace` PVC. The shell helper checks `scripts-digest` before extracting and running each step's script; Apply does not fetch Git again. |
+| `validate` | Reads intent, checks out the exact **IaC module** commit, and validates formatting and configuration without opening the backend. This separates source validation from access to state. |
+| `plan` | Opens the stack backend, publishes `resolved-source` (**contract**), and saves the binary plan on the PVC. It passes the plan's identity, `plan-id`, to later steps. It exports `plan-exit`: `0` goes to `no-changes`, which calls `report-result` with `NoChanges`; `2` calls `review`. Other exit codes fail rather than reaching approval. |
+| `review` → `mark-waiting` → `approval` | `mark-waiting` publishes `execution-state` (**optional progress**) so the controller can show that it is waiting. `approval` suspends in Argo for the reviewer's decision. Rejection or timeout follows `rejected`, which calls `report-result` with `Blocked` without running Apply. |
+| `authorize` → `apply` | Only `Approve` reaches this path. `authorize` emits an `authorization-request` (**required with authorization**) for the reviewed `plan-id`. `apply` checks the revision and plan identity, claims the grant, applies the saved plan, and runs another plan to check that no changes remain. Successful verification emits the `execution-result` (**contract**) with `Verified`. |
 
-Plan resolves the module and saves the plan; it returns `NoChanges` when there is nothing to do. For a change, Argo pauses at `approval`; only `Approve` leads to technical authorization and applying the saved plan. You can change the steps, conditions, runner, environment, and artifacts, use steps or a DAG, or keep scripts in the image, a ConfigMap, or a volume. None of those choices is imposed by the controller. See Argo's [WorkflowTemplate guide](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [field reference](https://argo-workflows.readthedocs.io/en/release-3.7/fields/), and [Suspend approval](https://argo-workflows.readthedocs.io/en/release-3.7/intermediate-inputs/).
+The PVC carries **scripts and plan**, not persistent state: in this lab state lives in the Kubernetes backend, and Argo deletes the PVC on Workflow completion. Review uses the test logs; this example does not publish review artifacts. In another environment, you can publish private review evidence without exposing state or the binary plan in parameters.
+
+The graph and runner are yours to design; preserve the contract below. The public scripts URL is illustrative and can change without notice: point `scripts-repository` and `scripts-path` at your organization's repository with a protected, reviewed `main`. The next run reads the new revision; a commit does not itself start the stack. See [WorkflowTemplate](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [Argo field reference](https://argo-workflows.readthedocs.io/en/release-3.7/fields/), and [Suspend](https://argo-workflows.readthedocs.io/en/release-3.7/intermediate-inputs/).
 
 ```bash
 kubectl apply -k my-workflows
 ```
 
-{{< workflow-authoring-yaml "Full WorkflowTemplate YAML (including outputs)" >}}
-
 ## 2. Keep the contract and register the alias
+
+**The minimum:** accept intent and report the resolved source and result. If the alias requires authorization, request and claim the grant for the correct plan before applying. The controller does not require the example's step layout.
 
 | Field | Who uses it |
 |---|---|
 | `intent` | The controller sends the stack's operation, source, and inputs to the workflow. |
 | `resolved-source` | If intent requests `infra/s3` on `main`, the runner returns the module's actual commit and the state binding used for the plan. It isn't the scripts SHA. |
-| `execution-state` | Progress reported by the workflow, such as waiting for approval. It is neither Terraform state nor the final result. |
+| `execution-state` | Optional progress reported by the workflow, such as waiting for approval. It is neither Terraform state nor the final result. |
 | `execution-result` | The workflow returns a result such as `Verified`, `NoChanges`, or `Blocked`. |
 | `authorization-request` | With `contract.authorization: true`, the workflow requests authorization for the reviewed plan and the runner claims the grant before applying. Approval decides **whether** to apply; the grant confirms **which attempt** may still apply. |
 
-Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and payload format are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit only the authorization request and the grant claim. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
+Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and payload format are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit the request, `output.authorization` mapping, and grant claim. Keep the three minimum signals. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
 To register the alias, update the controller's startup configuration. Once active runs have finished, copy the current configuration:
 

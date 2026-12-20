@@ -70,4 +70,3 @@ spec:
 In the `plan` step of the direct workflow, the runner reads `.intent.inputs.vpc_id`, checks it against the allowed sandbox VPC, and exports `TF_VAR_vpc_id`. The Terraform root in `terraform/security-group/main.tf` passes `var.vpc_id` to the module. The controller forwards the inputs; the workflow defines how they map to Terraform variables.
 
 To use your own module, set `sourceRef` to your repository, path and revision, and select a WorkflowTemplate that accepts it. That workflow can map your `spec.inputs` to Terraform variables and use your runner, backend and permissions. The lab template deliberately checks the repository, path and stack names, so editing only `sourceRef` won't work with this specific template. See [Bring your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}) for an adaptable example.
-

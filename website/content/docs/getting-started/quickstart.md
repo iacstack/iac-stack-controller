@@ -4,7 +4,7 @@ description: Try the published release in a disposable local Kubernetes cluster.
 weight: 10
 ---
 
-Use Kind for a reproducible first experience, without AWS credentials or source image builds. Kind runs Kubernetes nodes in containers. Create a cluster and reconcile a ConfigMap with direct apply. Then use the same cluster for manual approval, OPA and drift. None of these steps requires EKS or AWS credentials. The example defaults to OpenTofu; you can choose Terraform in step 3.
+Use Kind to reconcile your first ConfigMap, without AWS credentials or local builds. The controller schedules the run, Argo executes the Workflow, and the runner plans and applies. See [who does what in the architecture]({{< relref "/docs/architecture" >}}). The example defaults to OpenTofu; you can choose Terraform in step 3.
 
 ## 1. Prepare the local cluster
 
@@ -36,7 +36,7 @@ Download the quickstart files and install the published controller chart. Stay i
 cd quickstart
 ```
 
-**Select the version and install the controller.** The `controller-config.yaml` file registers the `direct` alias. On a fresh install, Helm installs the controller and the CRDs bundled in the selected chart, but not the pipeline. The v0.1.1 chart bundles `IaCStack` and `IaCStackApproval`; v0.2.0 adds `IaCStackReconcileRequest` for delegated reconciliation. Direct apply uses only the `IaCStack` resource. On an existing release, follow the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}) before upgrading; Helm does not update CRDs.
+**Select the version and install the controller.** The `controller-config.yaml` file registers the `direct` alias, which connects the stack to its `WorkflowTemplate`. On a fresh install, Helm installs the controller and the CRDs bundled in the selected chart, but not the pipeline. The v0.1.1 chart bundles `IaCStack` and `IaCStackApproval`; v0.2.0 adds `IaCStackReconcileRequest` for delegated reconciliation. Direct apply uses only the `IaCStack` resource. On an existing release, follow the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}) before upgrading; Helm does not update CRDs.
 
 ```bash
 {{< quickstart-command "versions" >}}
@@ -70,7 +70,7 @@ cd quickstart
 {{< quickstart-command "apply-workflow" >}}
 ```
 
-**Submit the intent.** Open `stack.yaml`. The alias is in `spec.workflowRef.name` and the message is in `spec.inputs.message`. Applying this file creates one `IaCStack` resource, not another CRD. The controller then starts the Argo workflow.
+**Submit the intent.** Open `stack.yaml`. The alias is in `spec.workflowRef.name` and the message is in `spec.inputs.message`. Applying this file creates one `IaCStack` resource, not another CRD. The controller then starts the Argo workflow. See other intent fields in the [IaCStack API reference]({{< relref "/docs/reference/iacstack-api" >}}).
 
 ```bash
 {{< quickstart-command "apply-stack" >}}
@@ -84,7 +84,7 @@ Check the Workflow and resulting ConfigMap:
 
 Expected: the Argo Workflow is `Succeeded` and the ConfigMap prints `Hello from IaCStack`.
 
-The `stack.yaml` file selects the `direct` alias in `controller-config.yaml`. That alias points to the WorkflowTemplate installed from `workflow-release.yaml`. The runner validates, plans and applies the ConfigMap in the same Argo node, with no approval or OPA evaluation.
+The runner validates, plans and applies in one Argo node, without approval or OPA. The Kubernetes backend stores state between runs; the resulting ConfigMap is the managed resource, not the state. See [how to preserve state when connecting your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}).
 
 Open [workflow.yaml]({{< site-asset "examples/quickstart/workflow.yaml" >}}) to see how Argo calls [validate-plan-apply.sh]({{< site-asset "examples/quickstart/scripts/validate-plan-apply.sh" >}}). The [kustomization.yaml]({{< site-asset "examples/quickstart/kustomization.yaml" >}}) packages the script into a ConfigMap that the pod mounts read-only. The node log is enough here: there is no custom HTML or OPA.
 
@@ -109,7 +109,7 @@ kubectl -n platform-system describe iacstack hello-stack
 kubectl -n argo-workflows get workflows,pods
 ```
 
-No Workflow? Check the stack events and confirm the `iacstack-quickstart-direct` WorkflowTemplate is in `argo-workflows`. Workflow failed? Open its failed node in the [Argo UI]({{< relref "/docs/operations/argo-ui" >}}) or check the pod logs. For `ImagePullBackOff`, check GHCR access and Linux/amd64 node compatibility.
+No Workflow? Check the stack events and confirm the `iacstack-quickstart-direct` WorkflowTemplate is in `argo-workflows`. Workflow failed? Open its failed node in the [Argo UI]({{< relref "/docs/operations/argo-ui" >}}) or check the pod logs. For `ImagePullBackOff`, check GHCR access and Linux/amd64 node compatibility. For other causes, see [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}).
 
 Kind regression log excerpts: the first apply created the ConfigMap; a later workflow updated its message. The automated test uses a different second message. [GitHub Actions run](https://github.com/iacstack/iac-stack-controller/actions/runs/46930491127/job/143637524707).
 

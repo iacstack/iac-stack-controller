@@ -16,6 +16,8 @@ Use um EKS que você já tem para testar Terraform na AWS. Comece pelo Security 
 
 [1. Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
 
+Este laboratório de referência usa o chart e o runner v0.3.0. Ele demonstra Terraform em uma conta AWS de sandbox; não certifica a v0.4.0 em EKS. Para instalar a versão atual num cluster existente, siga o [guia Helm]({{< relref "/docs/getting-started/helm" >}}).
+
 ## 1. Confira os pré-requisitos
 
 - **EKS de sandbox já rodando**, com nós Linux/amd64. [Criação do cluster na AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).

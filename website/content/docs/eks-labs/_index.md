@@ -16,6 +16,8 @@ Use an existing EKS cluster to try Terraform on AWS. Start with a direct securit
 
 [1. Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. OPA governance]({{< relref "/docs/eks-labs/opa-governance" >}})
 
+This reference lab uses the v0.3.0 chart and runner. It demonstrates Terraform in an AWS sandbox; it is not v0.4.0 EKS qualification. To install the current version on an existing cluster, see the [Helm guide]({{< relref "/docs/getting-started/helm" >}}).
+
 ## 1. Check the prerequisites
 
 - **A running sandbox EKS cluster** with Linux/amd64 nodes. [Create a cluster with AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).

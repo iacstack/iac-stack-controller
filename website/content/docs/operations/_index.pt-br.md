@@ -5,6 +5,7 @@ weight: 40
 
 Use esta seção para inspecionar uma execução, investigar uma falha ou integrar a telemetria do controller à sua plataforma.
 
+- [Diagnóstico de uma stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) usa `kubectl iacstack status` sem acesso de leitura ao Argo.
 - [Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) segue uma stack da configuração e do status até o Workflow, os Pods e os logs.
 - [UI do Argo Workflows]({{< relref "/docs/operations/argo-ui" >}}) mostra como acessar o Argo, ler o grafo e consultar o que a pipeline publicou para revisão.
 - [Observabilidade]({{< relref "/docs/operations/observability" >}}) explica as métricas, os logs, os eventos e como coletá-los.
@@ -12,7 +13,7 @@ Use esta seção para inspecionar uma execução, investigar uma falha ou integr
 - [Segurança das releases]({{< relref "/docs/operations/release-security" >}}) explica os scans, gates e exceções upstream.
 - [Suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}) fornece um ambiente descartável com workflows de exemplo.
 
-- [Aprovação gerenciada via terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) descreve o modo opcional da v0.1.1, os artefatos e as permissões necessárias.
+- [Aprovação gerenciada via terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) descreve o modo opcional, os artefatos e as permissões necessárias.
 
 {{< alpha-guide "operations/terminal-approval" >}}
 

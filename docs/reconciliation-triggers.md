@@ -2,7 +2,7 @@
 
 The controller owns all triggers and starts the same registered Argo workflow.
 Triggers never grant workflow authorization or human approval. A stack may
-use its existing interval, or opt in to calendar-based drift checks:
+use its existing interval (`driftCheckInterval`) or opt in to calendar-based drift checks (`driftCheckSchedule`):
 
 ```yaml
 spec:
@@ -63,7 +63,7 @@ cannot start a check may be coalesced into one check for the latest sequence.
 Independent producers must coordinate sequence allocation or use an
 optimistic concurrency precondition when updating the same slot.
 
-The request is orthogonal to periodic checks. It does not change the stack
+The request is independent of periodic drift checks. An external system may update its authorized request slot through Kubernetes; the controller does not subscribe to event buses or cloud events. It does not change the stack
 spec, interrupt an active workflow, unblock a deleted or suspended stack, or
 replace the existing retry procedure for failed or blocked intents. The
 controller processes a pending request once the stack is ready and its
@@ -122,7 +122,7 @@ the command. Reading the slot requires neither a fleet listing nor access to Arg
 
 ### Public status contract
 
-Use `-o json` for scripts and integrations. The table is intended for people.
+Use `-o json` for scripts and integrations. The human-readable view is a list of labeled values, including `STATE`, `DERIVED_REQUEST`, and `WORKFLOW` when it is known.
 Exit code `0` means the CLI read the stack and produced a response, including
 when approval is pending, the request is inaccessible or its state is
 indeterminate. Invalid arguments return `2`. Failure to read or validate the

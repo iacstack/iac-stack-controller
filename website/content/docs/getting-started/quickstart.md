@@ -39,7 +39,9 @@ cd quickstart
 **Select the version and install the controller.** The `controller-config.yaml` file registers the `direct` alias. On a fresh install, Helm installs the controller and the CRDs bundled in the selected chart, but not the pipeline. Direct apply uses only the `IaCStack` resource. On an existing release, follow the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}) before upgrading; Helm does not update CRDs.
 
 ```bash
-{{< quickstart-command "versions" >}}
+CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
+CHART_VERSION=0.4.0
+APP_VERSION=v0.4.0
 ```
 
 ```bash

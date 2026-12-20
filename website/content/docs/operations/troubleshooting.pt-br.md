@@ -8,6 +8,21 @@ Comece pela stack afetada. O status mostra o que o controller observou, e o Work
 
 Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja [atualizações com Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
+## Leia o diagnóstico de uma stack {#stack-status}
+
+Com o plugin da v0.4.0, consulte uma stack e o slot de reconciliação de mesmo nome:
+
+```bash
+kubectl iacstack status hello-stack -n platform-system
+kubectl iacstack status hello-stack -n platform-system -o json
+```
+
+O texto mostra campos como `STACK`, `STATE`, `REASON`, `DERIVED_REQUEST` e, quando há evidência, `WORKFLOW`, `APPROVAL` ou `EXECUTION_POLICY`. Use JSON em scripts. Código `0` significa que a leitura da stack produziu uma resposta, não que a stack esteja pronta; `2` indica argumentos inválidos e `5`, falha na leitura/validação da stack ou na saída. Se o slot estiver inacessível, a resposta ainda pode sair com `0` e indicar `Forbidden`.
+
+Conceda `get` apenas na `iacstack` e, para diagnosticar pedidos, também no `iacstackreconcilerequest` de mesmo nome, no namespace da stack (`resourceNames` na Role). O comando não consulta o Argo. Para ver passos, logs ou artefatos, use as permissões de leitura apropriadas; um Workflow registrado no status pode já não existir. `Accepted` confirma que um pedido foi aceito, não que a execução terminou nem que recebeu aprovação.
+
+[Campos JSON, estados de pedidos e exemplos](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md#inspect-one-request)
+
 <!-- alpha3-crd-upgrade -->
 ## Upgrade da alpha.2 para a v0.1.0 {#upgrade-alpha2-alpha3}
 

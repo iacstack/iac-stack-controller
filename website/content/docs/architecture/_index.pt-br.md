@@ -10,6 +10,8 @@ A `IaCStack` é uma declaração persistente na API do Kubernetes. O IaC Stack C
 
 As setas contínuas mostram o caminho da intenção e da execução. As tracejadas mostram o resultado voltando pelo Argo e o controller atualizando o status da stack. O adapter Argo faz parte do controller, não é um serviço instalado à parte.
 
+A figura mostra Terraform/OpenTofu como exemplo de execução. Um workflow registrado também pode usar Ansible ou scripts próprios; o controller não instala nem executa esses motores. Gatilhos por intervalo, cron ou pedido pela API entram no mesmo ciclo.
+
 ## Separação de responsabilidades
 
 | Componente | Responsabilidade |

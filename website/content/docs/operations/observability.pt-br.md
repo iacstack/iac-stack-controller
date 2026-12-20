@@ -15,6 +15,8 @@ Use a API do Kubernetes para saber o estado atual de uma stack, os logs para inv
 
 Para seguir uma stack específica entre esses sinais, use o [guia de troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}).
 
+
+Para investigar uma stack específica, comece pelo [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 ## Consulte as métricas e a saúde do processo
 
 Para inspecionar uma réplica localmente, encaminhe as portas do Deployment.

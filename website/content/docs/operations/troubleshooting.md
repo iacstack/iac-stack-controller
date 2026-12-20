@@ -8,6 +8,21 @@ Start with the affected stack. Its status shows what the controller observed. Th
 
 On an existing installation, the new columns require the updated CRD. See [Helm upgrades]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
+## Read one stack’s diagnostics {#stack-status}
+
+Use the v0.4.0 plugin to inspect a stack and its same-name reconcile request slot:
+
+```bash
+kubectl iacstack status hello-stack -n platform-system
+kubectl iacstack status hello-stack -n platform-system -o json
+```
+
+Text mode shows fields such as `STACK`, `STATE`, `REASON`, `DERIVED_REQUEST` and, when available, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
+
+Grant named `get` access to the stack and, to diagnose requests, its same-name request slot in the stack namespace (`resourceNames` in the Role). The command never queries Argo. Inspecting steps, logs or artifacts has separate read permissions, and a Workflow recorded in status may no longer exist. `Accepted` means a request was accepted, not that it finished or received approval.
+
+[JSON fields, request states, and examples](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md#inspect-one-request)
+
 <!-- alpha3-crd-upgrade -->
 ## Upgrade from alpha.2 to v0.1.0 {#upgrade-alpha2-alpha3}
 

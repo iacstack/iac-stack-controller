@@ -53,7 +53,7 @@ kubectl apply -k my-workflows
 
 Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and payload format are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit the grant request and claim, not the other three signals. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
-**Editing an existing template doesn't require a Helm upgrade or restart.** To add a new alias, the platform team updates the controller registry. In v0.2.0 it loads at startup and isn't hot-reloaded. On Kind, with older attempts finished, copy the effective configuration:
+To register the alias, update the controller's startup configuration. Once active runs have finished, copy the current configuration:
 
 ```bash
 NS=platform-system
@@ -64,7 +64,7 @@ kubectl -n "$NS" get cm "$PREVIOUS_CM" \
   -o jsonpath='{.data.controller-config\.yaml}' > my-workflows/controller-config.yaml
 ```
 
-Insert the item from `my-workflows/alias.yaml` **under `workflows:`**, preserving the default and existing aliases. As a convention, give the alias and the `WorkflowTemplate` the same name. They may differ; matching names just makes the template easier to find. Mount a separate ConfigMap for the registry instead of editing the Helm-generated one:
+Insert the item from `my-workflows/alias.yaml` **under `workflows:`**, preserving the default and existing aliases. As a convention, give the alias and the `WorkflowTemplate` the same name. Mount a separate ConfigMap for the registry instead of editing the Helm-generated one:
 
 ```bash
 REGISTRY_CM=iacstack-workflow-registry

@@ -20,8 +20,14 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- end -}}
 
 {{- define "iacstack.config" -}}
+{{- $workflows := .Values.workflows -}}
+{{- if .Values.awsSimple.enabled -}}
+  {{- $cfg := .Values.awsSimple -}}
+  {{- $integration := dict "name" "aws-simple" "namespace" (required "awsSimple.namespace is required" $cfg.namespace) "templateRef" (dict "name" (printf "%s-aws-simple" .Release.Name)) "serviceAccountName" (required "awsSimple.serviceAccountName is required" $cfg.serviceAccountName) "contract" (dict "authorization" false) "parameters" (dict "input" (dict "intent" "intent") "output" (dict "resolvedSource" "resolved-source" "result" "execution-result")) -}}
+  {{- $workflows = append $workflows $integration -}}
+{{- end -}}
 {{- $names := dict -}}
-{{- range .Values.workflows -}}
+{{- range $workflows -}}
   {{- if hasKey $names .name -}}
     {{- fail (printf "duplicate workflow alias %q" .name) -}}
   {{- end -}}
@@ -40,7 +46,7 @@ controller:
   leaderElection: {{ .Values.controller.leaderElection }}
 defaultWorkflow: {{ $default | quote }}
 workflows:
-{{- toYaml .Values.workflows | nindent 2 }}
+{{- toYaml $workflows | nindent 2 }}
 {{- end -}}
 
 {{- define "iacstack.configName" -}}

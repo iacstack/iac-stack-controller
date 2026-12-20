@@ -28,6 +28,20 @@ type Reconciler struct {
 
 // resolveEngine uses only installation-authorized aliases. It never mutates the
 // reconciler: concurrent stacks may use different integrations.
+// resolveStackEngine pins an optional namespace-aware integration before taking its snapshot.
+func (r *Reconciler) resolveStackEngine(name, namespace string) (string, execengine.Engine, error) {
+	alias, engine, err := r.resolveEngine(name)
+	if err != nil {
+		return alias, nil, err
+	}
+	if resolver, ok := engine.(interface {
+		ForStackNamespace(string) (execengine.Engine, error)
+	}); ok {
+		engine, err = resolver.ForStackNamespace(namespace)
+	}
+	return alias, engine, err
+}
+
 func (r *Reconciler) resolveEngine(name string) (string, execengine.Engine, error) {
 	if name == "" {
 		name = r.DefaultWorkflow
@@ -138,7 +152,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if s.WorkflowRef != nil {
 		desiredRef = s.WorkflowRef.Name
 	}
-	desiredName, desiredEngine, desiredErr := r.resolveEngine(desiredRef)
+	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(desiredRef, o.GetNamespace())
 	// Retain removes only the finalizer; it does not require an executor.
 	if !active && e == nil && d["operation"] != string(execengine.Retain) && desiredErr != nil {
 		return done(r.report(ctx, o, "ReconcileBlocked", "UnknownWorkflow", "Integração solicitada não cadastrada ou inválida.", M{}))
@@ -154,7 +168,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		// Legacy attempts without an alias can only use the current default
 		// and must still match their persisted integration snapshot.
 		var selectionErr error
-		selectedName, engine, selectionErr = r.resolveEngine(selectedName)
+		selectedName, engine, selectionErr = r.resolveStackEngine(selectedName, o.GetNamespace())
 		if selectionErr != nil {
 			return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Integração da tentativa indisponível; restaurar configuração anterior.", M{}))
 		}

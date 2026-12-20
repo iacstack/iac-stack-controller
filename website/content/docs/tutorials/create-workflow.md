@@ -47,11 +47,11 @@ kubectl apply -k my-workflows
 | Field | Who uses it |
 |---|---|
 | `intent` | The controller sends the stack's operation, source, and inputs to the workflow. |
-| `resolved-source` | The runner returns the **IaC module** and state binding actually resolved, not the scripts SHA. |
+| `resolved-source` | If intent requests `infra/s3` on `main`, the runner returns the module's actual commit and the state binding used for the plan. It isn't the scripts SHA. |
 | `execution-result` | The workflow returns a result such as `Verified`, `NoChanges`, or `Blocked`. |
 | `authorization-request` | With `contract.authorization: true`, the workflow requests authorization for the reviewed plan and the runner claims the grant before applying. Approval decides **whether** to apply; the grant confirms **which attempt** may still apply. |
 
-Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and values are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit the grant request and claim, not the other three signals. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
+Argo reads the files named in `outputs.parameters.valueFrom.path` and publishes those with `globalName` on the Workflow. Argo names are configurable; contract keys and payload format are not. For example, set `output.resolvedSource: source-info` in the alias and `globalName: source-info` in Argo. `output.result` maps the output name, not values such as `Verified`. If a trusted integration disables authorization, omit the grant request and claim, not the other three signals. See the [full execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
 **Editing an existing template doesn't require a Helm upgrade or restart.** To add a new alias, the platform team updates the controller registry. In v0.2.0 it loads at startup and isn't hot-reloaded. On Kind, with older attempts finished, copy the effective configuration:
 

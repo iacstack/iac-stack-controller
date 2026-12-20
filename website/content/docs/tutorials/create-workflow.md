@@ -223,7 +223,7 @@ argo -n argo-workflows get "$WF"
 argo -n argo-workflows logs "$WF"
 ```
 
-In Argo, select the suspended `approval` node, explicitly supply `Approve` for the `approval` parameter, and resume that node. Use `Reject` to prevent the change; resuming a Workflow is not in itself approval. The expected result after apply and verification is `Verified`.
+In Argo, select the suspended `approval` node, explicitly supply `Approve` for the `approval` parameter, and resume that node. Use `Reject` to prevent the change; resuming a Workflow is not in itself approval. After apply and verification, the **workflow outcome** is `Verified`. IaC Stack records that as `status.execution.result: Ready` and `status.execution.reason: Verified` on the stack.
 
 ```bash
 kubectl -n argo-workflows get workflow "$WF" -o jsonpath='{.status.outputs.parameters}'

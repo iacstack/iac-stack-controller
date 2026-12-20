@@ -1,0 +1,62 @@
+name: v0.4.0 focused Terraform Kind qualification
+on:
+  push:
+    branches: [test/v040-kind-terraform]
+    paths: [.github/workflows/v040-kind-terraform.yml]
+permissions:
+  contents: read
+concurrency:
+  group: v040-kind-terraform
+  cancel-in-progress: false
+jobs:
+  qualification:
+    name: Kind / terraform / operational contract
+    if: github.ref == 'refs/heads/test/v040-kind-terraform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: eebb463e19d26fb6c48561fda566c9610878c6a8
+          persist-credentials: false
+      - name: Check exact homologation revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = eebb463e19d26fb6c48561fda566c9610878c6a8
+          test "$(git rev-parse HEAD^{tree})" = cc1137608f4bd618110a04735ce08d990f6b8763
+          test "$(git ls-remote origin refs/heads/test/release-homologation | cut -f1)" = eebb463e19d26fb6c48561fda566c9610878c6a8
+          printf 'Candidate: `%s`\n\nEngine: Terraform only\n' "$(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify the public CLI contract
+        run: go test -count=1 ./internal/cli
+      - name: Install the same Kind and Python tooling as the main suite
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/iacstack-venv"
+          "$RUNNER_TEMP/iacstack-venv/bin/pip" install PyYAML
+          kubectl version --client
+          helm version --short
+      - name: Reconciliation requests, managed approval and namespace isolation
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/iacstack-diagnostics"
+          "$RUNNER_TEMP/iacstack-venv/bin/python" -u tests/e2e/run.py \
+            --engine terraform --timeout 420 \
+            --scenario reconciliation-triggers --scenario managed-approval --scenario multinamespace \
+            --diagnostics "$RUNNER_TEMP/iacstack-diagnostics" \
+            2>&1 | tee "$RUNNER_TEMP/iacstack-diagnostics/run.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v040-terraform-kind
+          path: |
+            ${{ runner.temp }}/iacstack-diagnostics/run.log
+            ${{ runner.temp }}/iacstack-diagnostics/**/events.txt
+          if-no-files-found: ignore
+          retention-days: 3

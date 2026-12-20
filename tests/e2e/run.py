@@ -1503,6 +1503,12 @@ def multinamespace(lab):
     local = copy.deepcopy(next(item for item in values["workflows"] if item["name"] == "iacstack-independent"))
     local.pop("namespace")
     local.update(name=alias, namespaceMode="stack", templateRef={"name": alias}, serviceAccountName=executor)
+    # Keep the original aliases untouched; this local alias exercises the new mapping keys.
+    output_names = local["parameters"]["output"]
+    for legacy, modern in (("state", "executionProgress"), ("authorization", "authorizationRequest"),
+                           ("result", "executionResult"), ("resolvedSource", "executionBinding")):
+        if legacy in output_names:
+            output_names[modern] = output_names.pop(legacy)
     values["workflows"].append(local)
     values["controller"]["watchAllNamespaces"] = True
     values_path.write_text(yaml.safe_dump(values))

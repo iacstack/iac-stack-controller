@@ -4,9 +4,9 @@ description: Instale o controller por um chart OCI e configure um workflow em um
 weight: 20
 ---
 
-Esta é a instalação Helm comum para Kind e qualquer cluster Kubernetes existente compatível. O Argo Workflows é necessário; instale-o na etapa 1 se estiver ausente. O chart do IaC Stack Controller instala o controller, sua configuração, os CRDs incluídos na release e as permissões nos namespaces configurados. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
+Esta é a instalação Helm comum para Kind e qualquer cluster Kubernetes existente compatível. O Argo Workflows é necessário; instale-o na etapa 1 se estiver ausente. O chart do IaC Stack Controller instala o controller, sua configuração, os CRDs incluídos na release e o RBAC do controller. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
 
-Os comandos usam a versão `v0.1.1` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Para um laboratório completo em um cluster descartável, siga [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}). Para builds locais, consulte a [suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
+Os comandos usam a versão `v0.3.0` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Para um laboratório completo em um cluster descartável, siga [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}). Para builds locais, consulte a [suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 ## Requisitos do cluster Kubernetes
 
@@ -44,7 +44,7 @@ O comando instala o [Argo Workflows v4.1.7](https://github.com/argoproj/argo-wor
 cd quickstart
 ```
 
-**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. Em uma instalação nova, o Helm instala o controller e os CRDs incluídos no chart selecionado, mas não instala a pipeline. O chart da v0.1.1 inclui `IaCStack` e `IaCStackApproval`; a v0.2.0 acrescenta `IaCStackReconcileRequest` para reconciliação delegada. O apply direto usa apenas o recurso `IaCStack`. Se já existe uma release instalada, siga o [guia de ciclo de vida do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) antes de atualizá-la; o Helm não atualiza os CRDs.
+**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. Em uma instalação nova, o Helm instala o controller e os CRDs incluídos no chart selecionado, mas não instala a pipeline. O apply direto usa apenas o recurso `IaCStack`. Se já existe uma release instalada, siga o [guia de ciclo de vida do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) antes de atualizá-la; o Helm não atualiza os CRDs.
 
 ```bash
 {{< quickstart-command "versions" >}}
@@ -54,7 +54,9 @@ cd quickstart
 {{< quickstart-command "install" >}}
 ```
 
-Para usar seu próprio workflow, declare cada alias em `workflows` com namespace, template, ServiceAccount e os [outputs do contrato]({{< relref "/docs/reference/execution-contract" >}}). Crie os namespaces de destino antes. O chart dá acesso ao namespace das stacks e a cada namespace de execução cadastrado. Ao cadastrar vários workflows, indique em `defaultWorkflow` o alias usado por stacks sem `spec.workflowRef.name`.
+Cadastre seus aliases em `workflows` com template, ServiceAccount e os [outputs do contrato]({{< relref "/docs/reference/execution-contract" >}}). Ao usar vários aliases, configure `defaultWorkflow` para stacks que omitem `spec.workflowRef.name`.
+
+A partir da v0.3.0, `controller.watchAllNamespaces: true` é o padrão; use `false` para observar apenas `controller.stackNamespace` (ou o namespace da release, se vazio). O alias padrão do chart usa `namespaceMode: stack`: o Workflow e seus Pods rodam no namespace do CR. Nesse namespace, instale o WorkflowTemplate e a ServiceAccount de execução, configure as permissões de task results do Argo e os acessos de claim (quando habilitado), backend e infraestrutura. O controller do Argo precisa observar esse namespace. Para manter execução centralizada, conserve os aliases com `namespace` explícito; esse destino fixo não muda no upgrade. Não confunda o escopo de observação do controller com o namespace de execução do alias.
 
 ## 3. Rode o workflow direto
 

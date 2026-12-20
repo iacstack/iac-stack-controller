@@ -15,11 +15,15 @@ type InputParameters struct {
 	Intent string `json:"intent"`
 }
 type OutputParameters struct {
-	State           string `json:"state"`
-	Authorization   string `json:"authorization"`
-	Result          string `json:"result"`
-	ResolvedSource  string `json:"resolvedSource"`
-	ApprovalRequest string `json:"approvalRequest,omitempty"`
+	State                string `json:"state"`
+	Authorization        string `json:"authorization"`
+	Result               string `json:"result"`
+	ResolvedSource       string `json:"resolvedSource,omitempty"`
+	ExecutionProgress    string `json:"executionProgress,omitempty"`
+	AuthorizationRequest string `json:"authorizationRequest,omitempty"`
+	ExecutionResult      string `json:"executionResult,omitempty"`
+	ExecutionBinding     string `json:"executionBinding,omitempty"`
+	ApprovalRequest      string `json:"approvalRequest,omitempty"`
 }
 type Parameters struct {
 	Input  InputParameters  `json:"input"`
@@ -88,6 +92,36 @@ func (w WorkflowConfig) ForStackNamespace(namespace string) (WorkflowConfig, err
 	return w, nil
 }
 
+// outputNames normalizes configurable Argo labels to a single set of roles.
+// The execution payload and persisted attempt snapshot retain their existing shape.
+func (p OutputParameters) outputNames() (OutputParameters, error) {
+	for _, pair := range []struct {
+		modern, legacy, modernValue, legacyValue string
+	}{
+		{"executionProgress", "state", p.ExecutionProgress, p.State},
+		{"authorizationRequest", "authorization", p.AuthorizationRequest, p.Authorization},
+		{"executionResult", "result", p.ExecutionResult, p.Result},
+		{"executionBinding", "resolvedSource", p.ExecutionBinding, p.ResolvedSource},
+	} {
+		if pair.modernValue != "" && pair.legacyValue != "" && pair.modernValue != pair.legacyValue {
+			return OutputParameters{}, fmt.Errorf("workflow.parameters.output.%s and %s must name the same output when both are set", pair.modern, pair.legacy)
+		}
+	}
+	preferred := func(modern, legacy string) string {
+		if modern != "" {
+			return modern
+		}
+		return legacy
+	}
+	return OutputParameters{
+		State:           preferred(p.ExecutionProgress, p.State),
+		Authorization:   preferred(p.AuthorizationRequest, p.Authorization),
+		Result:          preferred(p.ExecutionResult, p.Result),
+		ResolvedSource:  preferred(p.ExecutionBinding, p.ResolvedSource),
+		ApprovalRequest: p.ApprovalRequest,
+	}, nil
+}
+
 func (w WorkflowConfig) Validate() error {
 	switch w.NamespaceMode {
 	case "":
@@ -110,7 +144,10 @@ func (w WorkflowConfig) Validate() error {
 	if e := validName("workflow.parameters.input.intent", w.Parameters.Input.Intent, false); e != nil {
 		return e
 	}
-	p := w.Parameters.Output
+	p, err := w.Parameters.Output.outputNames()
+	if err != nil {
+		return err
+	}
 	outputs := []string{p.Result, p.ResolvedSource}
 	if p.State != "" {
 		outputs = append(outputs, p.State)
@@ -128,14 +165,19 @@ func (w WorkflowConfig) Validate() error {
 }
 
 func (w WorkflowConfig) Snapshot() execution.Data {
+	p, err := w.Parameters.Output.outputNames()
+	if err != nil {
+		return nil
+	}
 	snapshot := execution.Data{
 		"namespace": w.Namespace, "templateRef": w.TemplateRef.Name, "serviceAccountName": w.ServiceAccountName,
-		"intent": w.Parameters.Input.Intent, "state": w.Parameters.Output.State,
-		"authorization": w.Parameters.Output.Authorization, "result": w.Parameters.Output.Result,
-		"resolvedSource": w.Parameters.Output.ResolvedSource,
+		"intent": w.Parameters.Input.Intent, "state": p.State,
+		"authorization": p.Authorization, "result": p.Result,
+		// Keep the persisted snapshot key stable for older attempts and rollbacks.
+		"resolvedSource": p.ResolvedSource,
 	}
-	if w.Parameters.Output.ApprovalRequest != "" {
-		snapshot["approvalRequest"] = w.Parameters.Output.ApprovalRequest
+	if p.ApprovalRequest != "" {
+		snapshot["approvalRequest"] = p.ApprovalRequest
 	}
 	if !w.RequiresAuthorization() {
 		snapshot["authorizationRequired"] = false

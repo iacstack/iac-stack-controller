@@ -3,7 +3,7 @@ title: Contrato de execução e CLI
 weight: 20
 ---
 
-Configure no controller um alias de workflow, o namespace do Argo, o nome do template, a ServiceAccount e o mapeamento dos parâmetros. O controller envia a intenção como JSON. O workflow resolve a fonte efetiva e o alvo antes de publicar os resultados.
+Configure no controller um alias de workflow, o modo de namespace, o nome do template, a ServiceAccount e o mapeamento dos parâmetros. O controller envia a intenção como JSON. O workflow resolve a fonte efetiva e o alvo antes de publicar os resultados.
 
 | Sinal | Significado |
 | --- | --- |
@@ -12,6 +12,17 @@ Configure no controller um alias de workflow, o namespace do Argo, o nome do tem
 | `execution-state` | Progresso, espera e observação de drift quando disponíveis. |
 | `authorization-request` | Token associado à mudança revisada quando a integração usa autorização. |
 | `execution-result` | Resultado funcional, como `NoChanges`, `Verified`, `Blocked` ou `Cancelled`. |
+
+## Chaves de mapeamento do alias
+
+| Chave de saída do alias (v0.3.0+) | Chave anterior (ainda aceita) | `globalName` de referência no Argo |
+| --- | --- | --- |
+| `executionBinding` | `resolvedSource` | `resolved-source` |
+| `executionProgress` | `state` | `execution-state` |
+| `authorizationRequest` | `authorization` | `authorization-request` |
+| `executionResult` | `result` | `execution-result` |
+
+As chaves acima são do registro (`workflows[].parameters.output`), não do WorkflowTemplate. Use qualquer nome de parâmetro Argo que corresponda ao `globalName` publicado. Se informar as duas chaves de um par, elas devem apontar para o mesmo nome; a configuração rejeita nomes conflitantes. Os nomes de referência, os envelopes JSON e os valores de resultado não mudaram. `parameters.input.intent` e `parameters.output.approvalRequest` também não mudaram.
 
 ## Aprovação e autorização
 

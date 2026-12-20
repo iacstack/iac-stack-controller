@@ -199,6 +199,10 @@ func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters,
 		return invalid("InvalidNativePhase", "")
 	}
 
+	names, err := names.outputNames()
+	if err != nil {
+		return invalid("InvalidOutputMapping", "")
+	}
 	outputs := map[string]string{}
 	for _, p := range arr(obj(status["outputs"])["parameters"]) {
 		param := obj(p)

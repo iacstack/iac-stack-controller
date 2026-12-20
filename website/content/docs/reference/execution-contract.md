@@ -3,7 +3,7 @@ title: Execution contract and CLI
 weight: 20
 ---
 
-Configure the controller with a workflow alias, the Argo namespace, the template name, the workflow ServiceAccount, and a transport mapping. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals.
+Configure the controller with a workflow alias, the namespace mode, the template name, the workflow ServiceAccount, and a transport mapping. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals.
 
 | Signal | Meaning |
 | --- | --- |
@@ -12,6 +12,17 @@ Configure the controller with a workflow alias, the Argo namespace, the template
 | `execution-state` | Optional progress, waiting and drift observations. |
 | `authorization-request` | Token associated with the reviewed change when the integration uses authorization. |
 | `execution-result` | Functional outcome such as `NoChanges`, `Verified`, `Blocked` or `Cancelled`. |
+
+## Alias mapping keys
+
+| Alias output key (v0.3.0+) | Legacy key (still accepted) | Reference Argo `globalName` |
+| --- | --- | --- |
+| `executionBinding` | `resolvedSource` | `resolved-source` |
+| `executionProgress` | `state` | `execution-state` |
+| `authorizationRequest` | `authorization` | `authorization-request` |
+| `executionResult` | `result` | `execution-result` |
+
+These keys belong to the alias registry (`workflows[].parameters.output`), not the WorkflowTemplate. Map them to the Argo `globalName` you publish. If you set both keys in a pair, they must name the same parameter; conflicting names are rejected. Reference names, JSON envelopes and result values are unchanged. `parameters.input.intent` and `parameters.output.approvalRequest` are unchanged.
 
 ## Approval and authorization
 

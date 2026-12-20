@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 trap 'printf "Acceptance assertion failed at script line %s (exit %s)\n" "$LINENO" "$?" >&2' ERR
 : "${GITHUB_WORKSPACE:?}" "${GITHUB_STEP_SUMMARY:?}"
-[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ && "$VERSION" != v0.2.0 && "$ENGINE" =~ ^(terraform|tofu)$ && "$MODE" =~ ^(install|upgrade)$ ]]
+[[ "$VERSION" == v0.4.0 && "$ENGINE" == terraform && "$MODE" =~ ^(install|upgrade)$ ]]
 [[ "$EVIDENCE_RUN_ID" =~ ^[0-9]+$ && "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ && "$ACCEPTED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
 ref="$CANDIDATE_SHA"
 tree="$(git -C "$GITHUB_WORKSPACE/candidate" rev-parse 'HEAD^{tree}')"
@@ -189,6 +189,8 @@ EOF
   kubectl -n "$ns" create role acceptance-request --verb=get,patch \
     --resource=iacstackreconcilerequests.iacstack.io --resource-name="$slot"
   kubectl -n "$ns" create role acceptance-fleet --verb=list --resource=iacstacks.iacstack.io
+  kubectl -n "$ns" create role acceptance-status --verb=get --resource=iacstacks.iacstack.io --resource-name="$slot"
+  kubectl -n "$ns" create rolebinding acceptance-status --role=acceptance-status --serviceaccount="$ns:$account"
   kubectl -n "$ns" create rolebinding acceptance-request --role=acceptance-request --serviceaccount="$ns:$account"
   kubectl -n "$ns" create rolebinding acceptance-fleet --role=acceptance-fleet --serviceaccount="$ns:$account"
   (umask 077; kubectl config view --raw --minify -o json | jq 'del(.users)' >"$config")
@@ -233,7 +235,14 @@ EOF
       .[0].state == "ready" and .[0].conditionCurrent == true and
       (.[0].workflow.name | length) > 0
     ' >/dev/null
-  echo "Scoped on-demand request and packaged namespace-default fleet CLI: PASS" >> "$GITHUB_STEP_SUMMARY"
+  KUBECONFIG="$config" "$image_cli" kubectl status "$slot" -n "$ns" -o json |
+    jq -e --arg ns "$ns" --arg name "$slot" --arg uid "$request_uid" '
+      .namespace == $ns and .name == $name and .state == "ready" and
+      .requestReadStatus == "Found" and .request.state == "Accepted" and
+      .request.uid == $uid and .request.sequence == 1 and
+      ((.observedAt | type) == "string") and (has("derivedRequest") | not)
+    ' >/dev/null
+  echo "Scoped on-demand request and packaged fleet/status CLI without Argo read: PASS" >> "$GITHUB_STEP_SUMMARY"
 }
 approval_stack() { kubectl -n "$ns" get iacstack compose-manual -o json; }
 approval_workflow() { kubectl -n argo-workflows get workflow "$approval_wf" -o json; }
@@ -336,17 +345,19 @@ if [[ "$MODE" == install ]]; then
   check_runner_pod "$candidate_runner" || { echo "Candidate runner image did not finish successfully" >&2; exit 1; }
   state_metadata >/dev/null
   assert_no_state_lock || { echo "Backend state lock was not released" >&2; exit 1; }
+  check_scoped_request_and_fleet
+  assert_no_state_lock
   echo "Packaged fresh install with modern output aliases, controller, runner, resource and state: PASS" >> "$GITHUB_STEP_SUMMARY"
 else
   base_chart=oci://ghcr.io/iacstack/charts/iacstack-controller
-  [[ "$(git -C "$GITHUB_WORKSPACE/published" rev-parse HEAD)" == 08e91a5a8000691cdda6c7180a99ac1f8a3a18b8 ]]
-  [[ "$(git -C "$GITHUB_WORKSPACE/published" rev-parse 'HEAD^{tree}')" == d38051441291fc421e484a5e2fbceda7fc71c4ad ]]
-  pull_evidence="$(helm pull "$base_chart" --version 0.2.0 --destination "$work" 2>&1)"
-  grep -Fxq 'Digest: sha256:795201abfcf2637b66896128a141caa5c9afc1746c8c40be150bc7c2591f29bc' <<<"$pull_evidence"
-  helm show chart "$work/iacstack-controller-0.2.0.tgz" | grep -Fxq 'version: 0.2.0'
-  baseline_runner="ghcr.io/iacstack/iacstack-runner-$runner:v0.2.0"
+  [[ "$(git -C "$GITHUB_WORKSPACE/published" rev-parse HEAD)" == c89d8d3dbc939f7a26eacf1542475d0435365572 ]]
+  [[ "$(git -C "$GITHUB_WORKSPACE/published" rev-parse 'HEAD^{tree}')" == 755ccd19fc6bd061be943958e415bfa6146ed1bf ]]
+  pull_evidence="$(helm pull "$base_chart" --version 0.3.0 --destination "$work" 2>&1)"
+  grep -Fxq 'Digest: sha256:83f8abbbb211fe375fa4bd99f8b2d817b72385314f7c0f13df973a361fff979f' <<<"$pull_evidence"
+  helm show chart "$work/iacstack-controller-0.3.0.tgz" | grep -Fxq 'version: 0.3.0'
+  baseline_runner="ghcr.io/iacstack/iacstack-runner-$runner:v0.3.0"
   register_native_approval_fixture
-  install_chart install "$work/iacstack-controller-0.2.0.tgz" ghcr.io/iacstack/iacstack-controller v0.2.0 IfNotPresent
+  install_chart install "$work/iacstack-controller-0.3.0.tgz" ghcr.io/iacstack/iacstack-controller v0.3.0 IfNotPresent
   wait_candidate_crds
   render_workflow "$baseline_runner"
   apply_native_workflow
@@ -390,6 +401,6 @@ else
   assert_no_state_lock
   check_scoped_request_and_fleet
   assert_no_state_lock
-  echo "Published v0.2.0 to packaged $VERSION upgrade, live CRDs and existing state retained, fresh reconciliation with modern output aliases: PASS" >> "$GITHUB_STEP_SUMMARY"
+  echo "Published v0.3.0 to packaged $VERSION upgrade, live CRDs and existing state retained, fresh reconciliation with modern output aliases: PASS" >> "$GITHUB_STEP_SUMMARY"
   echo "Managed approval across upgrade: not exercised by the native Argo fixture." >> "$GITHUB_STEP_SUMMARY"
 fi

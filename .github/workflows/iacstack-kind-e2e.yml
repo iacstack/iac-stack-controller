@@ -31,14 +31,41 @@ permissions:
 jobs:
   evidence:
     runs-on: ubuntu-latest
+    outputs:
+      reuse_release_pr: ${{ steps.release-pr.outputs.verified }}
     permissions:
       contents: read
       actions: read
     env:
+      RELEASE_PR: ${{
+        github.event_name == 'pull_request' &&
+        github.repository == 'iacstack/iac-stack-controller' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.head.ref == 'test/release-homologation' &&
+        github.event.pull_request.base.ref == 'main' &&
+        github.event.pull_request.base.sha == 'c89d8d3dbc939f7a26eacf1542475d0435365572'
+        }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
       PROFILE: ${{ inputs.profile || 'full' }}
     steps:
+      - uses: actions/checkout@v4
+        if: env.RELEASE_PR == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require exact Terraform qualification for the v0.4.0 promotion PR
+        if: env.RELEASE_PR == 'true'
+        id: release-pr
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+        run: |
+          bash .github/ci/release-pr-kind.sh
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
       - name: Validate profile and optional regression evidence
         run: |
           set -euo pipefail
@@ -62,7 +89,7 @@ jobs:
           echo "Reusing all 12 successful regression jobs for exact SHA $GITHUB_SHA from run $REUSE_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
   kind-e2e:
     needs: evidence
-    if: inputs.reuse_run_id == '' || inputs.reuse_run_id == null
+    if: needs.evidence.outputs.reuse_release_pr != 'true' && (inputs.reuse_run_id == '' || inputs.reuse_run_id == null)
     name: Kind / ${{ matrix.engine }} / ${{ matrix.group }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
@@ -123,12 +150,13 @@ jobs:
     env:
       EVIDENCE: ${{ needs.evidence.result }}
       MATRIX_RESULT: ${{ needs.kind-e2e.result }}
+      REUSE_RELEASE_PR: ${{ needs.evidence.outputs.reuse_release_pr }}
       REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
     steps:
       - name: Require successful regression or verified equivalent evidence
         run: |
           test "$EVIDENCE" = success
-          if [[ -n "$REUSE_RUN_ID" ]]; then
+          if [[ -n "$REUSE_RUN_ID" || "$REUSE_RELEASE_PR" == true ]]; then
             test "$MATRIX_RESULT" = skipped
           else
             test "$MATRIX_RESULT" = success

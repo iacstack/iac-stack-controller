@@ -70,6 +70,11 @@ if args[:2] == ["run", "download"]:
     pass  # Fixture files are already present.
 elif "/git/commits/" in " ".join(args):
     print(os.environ["MOCK_TREE"])
+elif "/actions/workflows/" in " ".join(args):
+    result = {"id": 123, "head_sha": os.environ["MOCK_KIND_SHA"],
+              "head_branch": "test/release-homologation",
+              "event": "workflow_dispatch", "conclusion": "success"}
+    print(json.dumps([{"workflow_runs": [] if os.environ.get("MISSING_RUN") else [result]}]))
 elif "/jobs?" in " ".join(args):
     if os.environ.get("MOCK_KIND"):
         jobs = [{"name": f"Kind / {e} / {g}", "conclusion": "success"}
@@ -168,6 +173,49 @@ else:
         ):
             with self.subTest(overrides=overrides):
                 self.assertNotEqual(self.invoke("verify-kind", **(exact | overrides)).returncode, 0)
+
+    def test_promotion_pr_reuses_only_exact_scoped_evidence(self):
+        self.mock("git", """#!/usr/bin/env python3
+import os, sys
+args = sys.argv[1:]
+if args[0] == "diff":
+    print(os.environ.get("MOCK_DIFF", "internal/cli/status.go"))
+else:
+    print({"HEAD": os.environ["GITHUB_SHA"],
+           "HEAD^1": os.environ["PR_BASE_SHA"],
+           "HEAD^2": os.environ["PR_HEAD_SHA"],
+           "HEAD^{tree}": os.environ.get("MERGE_TREE", "d" * 40),
+           os.environ["PR_HEAD_SHA"] + "^{tree}": "d" * 40}[args[1]])
+""")
+        changelog = self.root / "CHANGELOG.md"
+        changelog.write_text("## v0.4.0 — Operational contract\n")
+        exact = {
+            "MOCK_KIND": "1", "FOCUSED": "1", "GITHUB_EVENT_NAME": "pull_request",
+            "PR_HEAD_REPOSITORY": "iacstack/iac-stack-controller",
+            "PR_HEAD_BRANCH": "test/release-homologation", "PR_BASE_BRANCH": "main",
+            "PR_BASE_SHA": "c89d8d3dbc939f7a26eacf1542475d0435365572",
+            "PR_HEAD_SHA": "b" * 40, "GITHUB_SHA": "c" * 40,
+        }
+
+        def verify(**overrides):
+            return subprocess.run(["bash", str(SCRIPT.with_name("release-pr-kind.sh"))],
+                                  capture_output=True, text=True, cwd=self.root,
+                                  env=self.env | exact | overrides)
+
+        result = verify()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for overrides in (
+            {"PR_HEAD_REPOSITORY": "fork/iac-stack-controller"},
+            {"PR_HEAD_BRANCH": "test/other"}, {"PR_BASE_BRANCH": "dev"},
+            {"PR_BASE_SHA": "0" * 40}, {"MERGE_TREE": "0" * 40},
+            {"MOCK_DIFF": "internal/controller/reconciler.go"},
+            {"MOCK_KIND_SHA": "0" * 40}, {"GATE_RESULT": "failed"},
+            {"MISSING_RUN": "1"},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertNotEqual(verify(**overrides).returncode, 0)
+        changelog.write_text("## v0.4.1 — Wrong release\n")
+        self.assertNotEqual(verify().returncode, 0)
 
 
 if __name__ == "__main__":

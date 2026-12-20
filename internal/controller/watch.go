@@ -43,7 +43,7 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		}
 		// O índice de dependências pertence ao cache, inclusive para objetos unstructured.
 		list := stackList()
-		if e := m.GetCache().List(ctx, list, client.InNamespace(r.StackNamespace), client.MatchingFields{dependencyIndex: o.GetName()}); e != nil {
+		if e := m.GetCache().List(ctx, list, client.InNamespace(o.GetNamespace()), client.MatchingFields{dependencyIndex: o.GetName()}); e != nil {
 			log.FromContext(ctx).Error(e, "index de dependências")
 			return nil
 		}
@@ -61,7 +61,7 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		}
 		reqs := []reconcile.Request{}
 		for _, name := range names {
-			reqs = append(reqs, reconcile.Request{NamespacedName: client.ObjectKey{Namespace: r.StackNamespace, Name: name}})
+			reqs = append(reqs, reconcile.Request{NamespacedName: client.ObjectKey{Namespace: o.GetNamespace(), Name: name}})
 		}
 		return reqs
 	})

@@ -21,6 +21,10 @@ import (
 
 const dependencyIndex = "iacstack.dependsOn"
 
+func (r *Reconciler) watchesNamespace(namespace string) bool {
+	return namespace != "" && (r.WatchAllNamespaces || namespace == r.StackNamespace)
+}
+
 func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObject client.Object, executionHandler handler.EventHandler, tracer trace.Tracer) error {
 	ctx := context.Background()
 	if e := m.GetFieldIndexer().IndexField(ctx, stackObject(), dependencyIndex, func(o client.Object) []string {
@@ -38,7 +42,7 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 	}
 	// Eventos de dependências acionam também os pais (teardown reverso).
 	neighbors := handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []reconcile.Request {
-		if o.GetNamespace() != r.StackNamespace {
+		if !r.watchesNamespace(o.GetNamespace()) {
 			return nil
 		}
 		// O índice de dependências pertence ao cache, inclusive para objetos unstructured.
@@ -71,7 +75,7 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		return e.ObjectOld.GetResourceVersion() != e.ObjectNew.GetResourceVersion()
 	}}
 	requests := handler.EnqueueRequestsFromMapFunc(func(_ context.Context, o client.Object) []reconcile.Request {
-		if o.GetNamespace() != r.StackNamespace {
+		if !r.watchesNamespace(o.GetNamespace()) {
 			return nil
 		}
 		return []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(o)}}

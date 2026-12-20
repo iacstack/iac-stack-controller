@@ -12,14 +12,14 @@ hide_summary: true
 
 ## O que você vai testar
 
-Use um EKS que você já tem para testar Terraform na AWS. Comece pelo Security Group direto, depois veja o que muda com aprovação e OPA. Cada cenário roda sozinho.
+Use um EKS que você já tem para testar Terraform na AWS. Comece pelo Security Group direto, depois veja o que muda com aprovação e OPA. Cada cenário roda sozinho. Se for sua primeira execução, escolha o apply direto e [remova o recurso]({{< relref "/docs/eks-labs/cleanup" >}}) ao terminar.
 
 [1. Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
 
 ## 1. Confira os pré-requisitos
 
 - **EKS de sandbox já rodando**, com nós Linux/amd64. [Criação do cluster na AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).
-- **Bucket S3 privado** para state e artefatos do lab. [Criação do bucket na AWS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html).
+- **Bucket S3 privado** para state e artefatos do lab. [Como criar o bucket](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html) · [Como o Terraform usa o S3 para state e lock](https://developer.hashicorp.com/terraform/language/backend/s3).
 - **EKS Pod Identity** disponível no cluster. Você associa as funções dos pods no passo 3. [Configurar Pod Identity na AWS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
 
 Use Bash, curl, AWS CLI, kubectl, Helm e jq. Os labs criam recursos reais que podem gerar custos. Use só uma conta de sandbox e mantenha o state até terminar a [limpeza]({{< relref "/docs/eks-labs/cleanup" >}}).
@@ -46,7 +46,7 @@ helm upgrade --install argo-workflows argo-workflows \
   --namespace argo-workflows --create-namespace --wait --timeout 5m
 ```
 
-Instale as contas de serviço e as permissões Kubernetes dos exemplos:
+Instale as contas de serviço e as permissões Kubernetes dos exemplos. O [RBAC do Argo](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-rbac/) permite que os Pods publiquem resultados; a role IAM abaixo é separada e dá acesso à AWS:
 
 ```bash
 kubectl wait --for=condition=Established \
@@ -60,7 +60,7 @@ kubectl -n argo-workflows create role iacstack-quickstart-results \
 
 Crie as roles IAM na conta sandbox e use [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html) para associar cada role à ServiceAccount abaixo, no namespace `argo-workflows`. Use as políticas renderizadas como exemplos e preencha a relação de confiança em [`pod-trust.json`]({{< site-asset "examples/eks-lab/pod-trust.json" >}}).
 
-O alias em [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) liga o pedido da stack ao WorkflowTemplate (`templateRef.name`) e à ServiceAccount (`serviceAccountName`). O Argo usa essa conta no pod do runner, que recebe as permissões da role IAM. O controller não usa essas permissões.
+O alias em [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) liga o pedido da stack ao WorkflowTemplate (`templateRef.name`) e à ServiceAccount (`serviceAccountName`). O Argo usa essa conta no pod do runner, que recebe as permissões da role IAM. O controller não usa essas permissões. Veja [quem faz o quê na arquitetura]({{< relref "/docs/architecture" >}}).
 
 | Lab | ServiceAccount | Política de exemplo |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ Para o leitor de HTML, confira o nome da ServiceAccount do servidor com `kubectl
 
 ## 4. Instale o controller e os workflows
 
-Use uma instalação dedicada: os values registram os aliases dos labs e substituem a lista de aliases existente.
+Use uma instalação dedicada: os values registram os aliases dos labs e substituem a lista existente. Para outro cluster ou upgrade, consulte a [instalação Helm]({{< relref "/docs/getting-started/helm" >}}) e o [ciclo de vida do chart]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
@@ -103,7 +103,7 @@ Entre em [https://localhost:2746](https://localhost:2746) com o token temporári
 
 ## Onde editar {#como-ler-os-arquivos-do-lab}
 
-- **Pedido e entradas:** [`direct-stack.yaml`]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}), em `spec.inputs` e `spec.workflowRef.name`.
+- **Pedido e entradas:** [`direct-stack.yaml`]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}), em `spec.inputs` e `spec.workflowRef.name`. Veja os campos na [referência da API]({{< relref "/docs/reference/iacstack-api" >}}).
 - **Alias, identidade e outputs:** [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}). Preserve o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) ao editar os outputs.
 - **Workflow e etapas:** [`workflows/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}) define a sequência; [`workflows/steps/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/steps/direct.yaml" >}}) define a imagem do runner e chama [o script de plan]({{< site-asset "examples/eks-lab/scripts/security-group/plan.sh" >}}). Consulte o [guia de WorkflowTemplates do Argo](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/) para criar os seus.
 

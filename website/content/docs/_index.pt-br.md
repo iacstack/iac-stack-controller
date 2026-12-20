@@ -12,8 +12,9 @@ O IaC Stack Controller acrescenta reconciliação ao Terraform e ao OpenTofu sem
 
 ## Siga uma trilha
 
-- **Primeira execução:** [Crie e atualize um ConfigMap no Kind]({{< relref "/docs/getting-started/quickstart" >}}). Depois, escolha aprovação, OPA ou drift no [catálogo de labs]({{< relref "/docs/labs" >}}).
-- **Hora de customizar:** [Crie e registre seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}), [sincronize uma stack a partir do Git]({{< relref "/docs/tutorials/sync-from-git" >}}) ou [consulte os guias por tarefa]({{< relref "/docs/tutorials" >}}).
+- **Primeira execução:** [Crie e atualize um ConfigMap no Kind]({{< relref "/docs/getting-started/quickstart" >}}).
+- **Seu próprio workflow:** [Monte e registre um fluxo com plan, aprovação e apply]({{< relref "/docs/tutorials/create-workflow" >}}).
+- **Na hora de personalizar:** [Consulte o contrato de execução e a CLI]({{< relref "/docs/reference/execution-contract" >}}). Para praticar outros cenários, veja o [catálogo de labs]({{< relref "/docs/labs" >}}).
 - **Avaliando adoção:** veja [o que o controller faz]({{< relref "/docs/what-is-iacstack" >}}), [quem cuida de cada componente]({{< relref "/docs/architecture" >}}) e [como os modelos de execução se comparam]({{< relref "/docs/concepts/choosing-a-controller" >}}). O projeto está em fase pré-1.0.
 
 [Instale em um cluster existente]({{< relref "/docs/getting-started/helm" >}}) · [Referência da API e de execução]({{< relref "/docs/reference" >}})

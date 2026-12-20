@@ -165,6 +165,34 @@ class AnsibleLab(Lab):
         return (deploy["metadata"]["generation"], pods[0]["metadata"]["uid"],
                 [c["restartCount"] for c in pods[0]["status"]["containerStatuses"]])
 
+    def wait_execution(self, outcome, after=0):
+        def probe():
+            run = self.execution(NAME)
+            if run.get("sequence", 0) <= after or not run.get("finishedAt"):
+                return None
+            if run.get("result") == "Ready" and run.get("reason") == outcome:
+                return run
+            raise AssertionError(f"Execution completed with {run.get('result')} / {run.get('reason')}; expected {outcome}")
+
+        return self.wait(f"{NAME} -> {outcome} after {after}", probe)
+
+    def emit_failure(self):
+        stack = self.stack(NAME) or {}
+        status = stack.get("status", {})
+        print("Lab stack conditions:",
+              [(c.get("type"), c.get("reason")) for c in status.get("conditions", [])], flush=True)
+        for workflow in self.workflows(NAME)[-3:]:
+            name = workflow["metadata"]["name"]
+            print(f"Workflow {name}: {workflow.get('status', {}).get('phase')}", flush=True)
+            pods = self.get(WORKFLOWS, "pods", selector=f"workflows.argoproj.io/workflow={name}")["items"]
+            for pod in pods:
+                print("Pod containers:",
+                      [(c.get("name"), c.get("state")) for c in pod.get("status", {}).get("containerStatuses", [])],
+                      flush=True)
+                logs = self.kubectl("--request-timeout=10s", "-n", WORKFLOWS, "logs",
+                                    pod["metadata"]["name"], "-c", "main", "--tail=35", check=False)
+                print(logs.stdout, flush=True)
+
     def scenario(self):
         require(self.page(missing=True) is None, "The ConfigMap must be absent before Ansible runs")
         self.apply(manifest("IaCStack", NAME, STACKS, api="iacstack.io/v1alpha1", spec={
@@ -172,7 +200,7 @@ class AnsibleLab(Lab):
             "workflowRef": {"name": NAME},
             "lifecycle": {"deletionPolicy": "Retain"},
         }))
-        first = self.terminal(NAME, "Ready", reason="Verified")
+        first = self.wait_execution("Verified")
         self.assert_execution(first, "create")
         created = self.page()
         require(DESIRED in created["data"]["index.html"], "Ansible did not create the expected page")
@@ -191,7 +219,7 @@ class AnsibleLab(Lab):
                      "-p", json.dumps({"data": {"index.html": DRIFT}}))
         self.http(DRIFT)
         request(1)
-        repaired = self.terminal(NAME, "Ready", after=first["sequence"], reason="Verified")
+        repaired = self.wait_execution("Verified", after=first["sequence"])
         self.assert_execution(repaired, "repair")
         self.http(DESIRED)
         updated = self.page()
@@ -199,7 +227,7 @@ class AnsibleLab(Lab):
         require(self.nginx_identity() == original, "Drift repair restarted or replaced Nginx")
 
         request(2)
-        noop = self.terminal(NAME, "Ready", after=repaired["sequence"], reason="NoChanges")
+        noop = self.wait_execution("NoChanges", after=repaired["sequence"])
         self.assert_execution(noop, "noop")
         require(self.page()["metadata"]["resourceVersion"] == updated["metadata"]["resourceVersion"],
                 "No-op wrote to the ConfigMap")
@@ -224,6 +252,7 @@ def main():
     except Exception:
         try:
             lab.collect()
+            lab.emit_failure()
         except Exception as error:
             print(f"Diagnostic collection unavailable: {error}", file=sys.stderr)
         raise

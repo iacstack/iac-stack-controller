@@ -34,9 +34,9 @@ spec:
 
 `entrypoint: main` diz ao Argo para começar no template local chamado `main`, que contém o grafo. **Não é um parâmetro** nem é o nome da branch Git: você pode renomear o template se atualizar o `entrypoint`. `arguments` declara parâmetros de entrada e `serviceAccountName` é a identidade dos Pods. Dentro de cada template, `container.image`, `command`, `args` e `env` definem o runner e como invocá-lo.
 
-O passo auxiliar `prepare` lê a branch `main` **uma vez por execução**, grava o SHA e guarda só o diretório de scripts no volume privado do Workflow. Plan e Apply conferem o digest e usam aquela mesma cópia, mesmo se `main` mudar durante a aprovação. Uma nova execução pega a nova revisão; o commit sozinho não dispara o workflow. A URL pública do IaC Stack é **só ilustrativa e pode mudar sem aviso**. Copie os scripts para o repositório da sua organização e configure `scripts-repository` e `scripts-path` no template. Use uma `main` protegida, com revisão. Para o lab, a referência pública permite repetir o exemplo sem credenciais.
+O passo auxiliar `prepare` lê a branch `main` **uma vez por execução**, grava o SHA e guarda só o diretório de scripts no volume privado do Workflow. Plan e Apply conferem o digest e usam aquela mesma cópia, mesmo se `main` mudar durante a aprovação. Uma nova execução pega a nova revisão; o commit sozinho não dispara o workflow. A URL pública do IaC Stack é **só ilustrativa e pode mudar sem aviso**. Copie os scripts para o repositório da sua organização e configure `scripts-repository` e `scripts-path` no template. Use uma `main` protegida, com revisão.
 
-O Plan resolve o módulo, salva o plano e, sem mudanças, retorna `NoChanges`. Quando há mudança, o Argo pausa em `approval`; só `Approve` leva à autorização técnica e ao apply do plano salvo. Você pode mudar passos, condições, runner, variáveis e artefatos, usar `steps` ou DAG, ou guardar os scripts na imagem, num ConfigMap ou num volume. O desenho não é imposto pelo controller. Veja [WorkflowTemplate](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [campos do Argo](https://argo-workflows.readthedocs.io/en/release-3.7/fields/) e [aprovação com Suspend](https://argo-workflows.readthedocs.io/en/release-3.7/intermediate-inputs/).
+O Plan resolve o módulo, salva o plano e, sem mudanças, retorna `NoChanges`. Quando há mudança, o Argo pausa em `approval`; só `Approve` leva à autorização técnica e ao apply do plano salvo. Você pode mudar passos, condições, runner, variáveis e artefatos, usar `steps` ou DAG, ou guardar os scripts na imagem, num ConfigMap ou num volume. Veja [WorkflowTemplate](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [campos do Argo](https://argo-workflows.readthedocs.io/en/release-3.7/fields/) e [aprovação com Suspend](https://argo-workflows.readthedocs.io/en/release-3.7/intermediate-inputs/).
 
 ```bash
 kubectl apply -k my-workflows
@@ -53,7 +53,7 @@ kubectl apply -k my-workflows
 
 O Argo lê os arquivos declarados em `outputs.parameters.valueFrom.path` e publica no Workflow os que têm `globalName`. Os nomes no Argo são livres; as chaves e o formato do contrato, não. Exemplo: use `output.resolvedSource: source-info` no alias e `globalName: source-info` no Argo. `output.result` mapeia o nome do output, não valores como `Verified`. Com autorização desligada em uma integração confiável, retire pedido e reivindicação do grant, não os outros três sinais. Veja o [contrato completo]({{< relref "/docs/reference/execution-contract" >}}).
 
-**Editar um template existente não exige Helm upgrade ou restart.** Para criar um novo alias, o time de plataforma atualiza o registry do controller. Na v0.2.0, ele é lido na inicialização; não há hot reload. No Kind, com execuções antigas concluídas, copie a configuração efetiva:
+Para registrar o alias, atualize a configuração de inicialização do controller. Com as execuções em andamento concluídas, copie a configuração atual:
 
 ```bash
 NS=platform-system
@@ -64,7 +64,7 @@ kubectl -n "$NS" get cm "$PREVIOUS_CM" \
   -o jsonpath='{.data.controller-config\.yaml}' > my-workflows/controller-config.yaml
 ```
 
-Acrescente o item de `my-workflows/alias.yaml` **dentro de `workflows:`**, mantendo o default e os aliases anteriores. Por convenção, use o mesmo nome para o alias e para o `WorkflowTemplate`. Eles podem ser diferentes; a convenção só facilita encontrar o template. Monte um ConfigMap separado para o registry, sem editar o ConfigMap gerado pelo Helm:
+Acrescente o item de `my-workflows/alias.yaml` **dentro de `workflows:`**, mantendo o default e os aliases anteriores. Por convenção, use o mesmo nome para o alias e para o `WorkflowTemplate`. Monte um ConfigMap separado para o registry, sem editar o ConfigMap gerado pelo Helm:
 
 ```bash
 REGISTRY_CM=iacstack-workflow-registry

@@ -23,7 +23,7 @@ aws eks create-pod-identity-association --region "$REGION" --cluster-name "$CLUS
   --namespace sandbox --service-account iacstack-aws-simple --role-arn "$ROLE_ARN"
 ```
 
-Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a associação. No cluster, confira se o Pod Identity Agent está disponível conforme a configuração do EKS e valide a identidade no runner com uma checagem autenticada, por exemplo `aws sts get-caller-identity` em um pod de teste com a mesma ServiceAccount e AWS CLI.
+Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a associação. No EKS comum, confirme que o agente de Pod Identity está disponível nos nós do runner; no EKS Auto Mode, [o agente já vem integrado](https://docs.aws.amazon.com/eks/latest/best-practices/autosecure.html). Se sua organização já usa IRSA, reaproveite a ServiceAccount configurada via OIDC e não crie uma segunda associação. Em qualquer caso, valide a identidade no runner com uma checagem autenticada, por exemplo `aws sts get-caller-identity` em um pod de teste com a mesma ServiceAccount e AWS CLI.
 
 ## 2. Habilite o Workflow de exemplo
 

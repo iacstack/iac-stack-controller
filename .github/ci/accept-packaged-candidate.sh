@@ -138,9 +138,12 @@ get_state_uid() {
   kubectl -n iacstack-quickstart get secret tfstate-default-hello-stack -o jsonpath='{.metadata.uid}'
 }
 assert_no_state_lock() {
-  local listing
-  listing="$(kubectl -n iacstack-quickstart get leases -o name)"
-  [[ -z "$listing" ]]
+  # Both Kubernetes backends unlock by clearing holderIdentity and lock-info;
+  # the Lease object normally persists. This test must reject a held lock.
+  kubectl -n iacstack-quickstart get leases -o json |
+    jq -e 'all(.items[] | select(.metadata.name | startswith("lock-tfstate-"));
+      (.spec.holderIdentity == null) and
+      ((.metadata.annotations // {}) | has("app.terraform.io/lock-info") | not))' >/dev/null
 }
 check_runner_pod() {
   local img="$1" deadline=$((SECONDS+90))

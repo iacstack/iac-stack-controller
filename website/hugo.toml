@@ -9,12 +9,12 @@ label = 'English'
 weight = 1
 
 [[languages.en.menu.main]]
-name = 'Documentation'
+name = 'Docs'
 pageRef = '/docs'
 weight = 10
 
 [[languages.en.menu.main]]
-name = 'Hands-on Labs'
+name = 'Labs'
 pageRef = '/docs/labs'
 weight = 15
 
@@ -34,12 +34,12 @@ label = 'Português'
 weight = 2
 
 [[languages.pt-br.menu.main]]
-name = 'Documentação'
+name = 'Docs'
 pageRef = '/docs'
 weight = 10
 
 [[languages.pt-br.menu.main]]
-name = 'Laboratórios'
+name = 'Labs'
 pageRef = '/docs/labs'
 weight = 15
 

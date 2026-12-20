@@ -4,22 +4,35 @@ description: Escolha um lab local sem conta de nuvem ou rode Terraform na AWS em
 weight: 10
 ---
 
-Escolha primeiro o ambiente e depois o que quer observar. As duas trilhas são independentes. Se é seu primeiro contato com o controller, comece no Kind.
+Rode uma receita para ver o que acontece em um workflow. Escolha **Kind** para usar um cluster local descartável ou **AWS** se você já tem um EKS de sandbox. As trilhas são independentes.
 
-| Ambiente | O que você precisa | Primeiro resultado |
-| --- | --- | --- |
-| [Kind: sem AWS]({{< relref "/docs/kind-labs" >}}) | Runtime de containers, Kind, kubectl e Helm. As imagens da release são Linux/amd64. | Crie um ConfigMap, altere um input e veja o controller reconciliar a mudança. |
-| [EKS: Terraform na AWS]({{< relref "/docs/eks-labs" >}}) | EKS de sandbox já criado, identidade para os pods e um bucket S3 privado. O guia de preparação lista os acessos. | Crie um Security Group e confirme pela AWS CLI. |
+**Primeira execução: [Comece pelo quickstart em Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
 
-## Escolha o fluxo que quer testar
+## Labs locais com Kind
 
-| Quero ver… | Kind | EKS |
-| --- | --- | --- |
-| Aplicar uma mudança sem parar | [Apply direto]({{< relref "/docs/getting-started/quickstart" >}}) | [Validate, Plan, Apply]({{< relref "/docs/eks-labs/direct-apply" >}}) |
-| Revisar antes de aplicar | [Pausar, aprovar ou rejeitar]({{< relref "/docs/kind-labs" >}}#1-aprovação-manual) | [Revisar o HTML e aprovar ou rejeitar]({{< relref "/docs/eks-labs/manual-approval" >}}) |
-| Deixar a política decidir | [Comparar permissão e bloqueio]({{< relref "/docs/kind-labs" >}}#2-governança-com-opa) | [Comparar apply automático, bloqueio e revisão manual]({{< relref "/docs/eks-labs/opa-governance" >}}) |
-| Corrigir uma mudança fora da pipeline | [Alterar um ConfigMap e ver a correção]({{< relref "/docs/kind-labs" >}}#3-altere-um-configmap-fora-do-workflow) | [Observar drift com governança]({{< relref "/docs/eks-labs/opa-governance" >}}) |
+**Pré-requisitos:** runtime de containers, Kind, kubectl, Helm 3+, curl e Bash. Use nós Linux/amd64. O quickstart não exige conta AWS nem build local de imagens.
 
-Depois de uma execução local, você pode [acrescentar uma etapa ao seu workflow]({{< relref "/docs/tutorials/create-workflow" >}}) ou [entregar a stack a partir do Git]({{< relref "/docs/tutorials/sync-from-git" >}}). São extensões opcionais, não pré-requisitos.
+| Quero… | Receita |
+| --- | --- |
+| Rodar a primeira stack | [Crie um ConfigMap e confira o resultado]({{< relref "/docs/getting-started/quickstart" >}}) com OpenTofu ou Terraform. |
+| Revisar um plano no Argo | [Pause e aprove ou rejeite]({{< relref "/docs/kind-labs" >}}#1-aprovação-manual). É a aprovação nativa do Argo. |
+| Aplicar uma política | [Compare decisões de permissão e bloqueio do OPA]({{< relref "/docs/kind-labs" >}}#2-governança-com-opa). |
+| Observar drift e reconciliação | [Altere um ConfigMap fora do workflow]({{< relref "/docs/kind-labs" >}}#3-altere-um-configmap-fora-do-workflow) e veja a correção. |
+| Disparar outra execução | [Reconcilie um ConfigMap por agenda ou pela API do Kubernetes]({{< relref "/docs/kind-labs" >}}reconciliation-triggers/). O pedido não pula aprovação; não é um gatilho nativo de eventos externos. |
+
+**A aprovação gerenciada é outro modo.** [Revise e aprove pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) com workflow configurado explicitamente, um repositório privado de artefatos do Argo e permissões de aprovação. Não é a pausa nativa do laboratório local.
+
+**Nginx e Ansible (prévia separada):** o [laboratório independente em Kind](https://github.com/iacstack/iac-stack-controller/tree/lab/ansible-kind) configura Nginx com um ConfigMap. Usa a versão anterior v0.3 e não foi homologado na v0.4. A receita de drift acima usa Terraform ou OpenTofu, não Ansible.
+
+## Labs na AWS com EKS
+
+**Pré-requisitos:** EKS de sandbox já criado, com nós Linux/amd64, EKS Pod Identity, bucket S3 privado e ferramentas e permissões do [guia de preparação do EKS]({{< relref "/docs/eks-labs" >}}). As receitas usam Terraform, criam recursos reais e podem gerar custos. Elas não foram revalidadas em EKS nesta release.
+
+- [Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}): crie um Security Group sem regras de entrada e confira pela AWS CLI.
+- [Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}): revise o plano HTML antes de liberar o apply.
+- [Governança com OPA e drift]({{< relref "/docs/eks-labs/opa-governance" >}}): compare apply automático, bloqueio e revisão manual.
+- [Limpe os recursos do laboratório]({{< relref "/docs/eks-labs/cleanup" >}}) após a execução.
+
+**Sem receita executável publicada:** o vídeo de reconciliação de EC2 é uma demonstração, não a receita do Security Group; configurar EC2 via SSM e automatizar rotinas de Day 2 com AWS CLI e Bash está no plano.
 
 {{< alpha-guide "labs/composable" >}}

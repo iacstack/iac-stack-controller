@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 trap 'printf "Acceptance assertion failed at script line %s (exit %s)\n" "$LINENO" "$?" >&2' ERR
 : "${GITHUB_WORKSPACE:?}" "${GITHUB_STEP_SUMMARY:?}"
-[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ && "$VERSION" != v0.1.1 && "$ENGINE" =~ ^(terraform|tofu)$ && "$MODE" =~ ^(install|upgrade)$ ]]
+[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ && "$VERSION" != v0.2.0 && "$ENGINE" =~ ^(terraform|tofu)$ && "$MODE" =~ ^(install|upgrade)$ ]]
 [[ "$EVIDENCE_RUN_ID" =~ ^[0-9]+$ && "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ && "$ACCEPTED_MANIFEST_SHA256" =~ ^[a-f0-9]{64}$ ]]
 ref="$CANDIDATE_SHA"
 tree="$(git -C "$GITHUB_WORKSPACE/candidate" rev-parse 'HEAD^{tree}')"
@@ -124,8 +124,16 @@ wait_result() {
 configmap() { kubectl -n iacstack-quickstart get configmap hello-stack -o json; }
 stack() { kubectl -n "$ns" get iacstack hello-stack -o json; }
 crd_identities() {
-  kubectl get crd iacstacks.iacstack.io iacstackapprovals.iacstack.io -o json |
+  kubectl get crd iacstacks.iacstack.io iacstackapprovals.iacstack.io iacstackreconcilerequests.iacstack.io -o json |
     jq -cS '[.items[] | {name:.metadata.name, uid:.metadata.uid}] | sort_by(.name)' | sha256sum
+}
+assert_helm_crd_ownership() {
+  local crd
+  for crd in iacstacks.iacstack.io iacstackapprovals.iacstack.io iacstackreconcilerequests.iacstack.io; do
+    kubectl get crd "$crd" -o json --show-managed-fields |
+      jq -e 'any(.metadata.managedFields[];
+        .manager=="helm" and .operation=="Apply" and (.fieldsV1["f:spec"] | has("f:versions")))' >/dev/null
+  done
 }
 state_metadata() {
   local name
@@ -306,7 +314,20 @@ reject_native_gate() {
   return 1
 }
 
+enable_direct_output_aliases() {
+  # Leave the legacy compose-manual mapping intact while migrating direct.
+  local values="$example/controller-config.yaml"
+  grep -qx '^  - name: direct$' "$values"
+  sed -i '/^  - name: direct$/,/^  - name: compose-manual$/{
+    s/^        resolvedSource: /        executionBinding: /
+    s/^        result: /        executionResult: /
+  }' "$values"
+  grep -qx '        executionBinding: resolved-source' "$values"
+  grep -qx '        executionResult: execution-result' "$values"
+}
+
 if [[ "$MODE" == install ]]; then
+  enable_direct_output_aliases
   install_chart install "$chart" iacstack-controller "$VERSION" Never
   wait_candidate_crds
   render_workflow "$candidate_runner"
@@ -315,14 +336,18 @@ if [[ "$MODE" == install ]]; then
   check_runner_pod "$candidate_runner" || { echo "Candidate runner image did not finish successfully" >&2; exit 1; }
   state_metadata >/dev/null
   assert_no_state_lock || { echo "Backend state lock was not released" >&2; exit 1; }
-  echo "Packaged fresh install, controller, runner, resource and state: PASS" >> "$GITHUB_STEP_SUMMARY"
+  echo "Packaged fresh install with modern output aliases, controller, runner, resource and state: PASS" >> "$GITHUB_STEP_SUMMARY"
 else
   base_chart=oci://ghcr.io/iacstack/charts/iacstack-controller
-  helm pull "$base_chart" --version 0.1.1 --destination "$work"
-  baseline_runner="ghcr.io/iacstack/iacstack-runner-$runner:v0.1.1"
+  [[ "$(git -C "$GITHUB_WORKSPACE/published" rev-parse HEAD)" == 08e91a5a8000691cdda6c7180a99ac1f8a3a18b8 ]]
+  [[ "$(git -C "$GITHUB_WORKSPACE/published" rev-parse 'HEAD^{tree}')" == d38051441291fc421e484a5e2fbceda7fc71c4ad ]]
+  pull_evidence="$(helm pull "$base_chart" --version 0.2.0 --destination "$work" 2>&1)"
+  grep -Fxq 'Digest: sha256:795201abfcf2637b66896128a141caa5c9afc1746c8c40be150bc7c2591f29bc' <<<"$pull_evidence"
+  helm show chart "$work/iacstack-controller-0.2.0.tgz" | grep -Fxq 'version: 0.2.0'
+  baseline_runner="ghcr.io/iacstack/iacstack-runner-$runner:v0.2.0"
   register_native_approval_fixture
-  install_chart install "$work/iacstack-controller-0.1.1.tgz" ghcr.io/iacstack/iacstack-controller v0.1.1 IfNotPresent
-  wait_crds
+  install_chart install "$work/iacstack-controller-0.2.0.tgz" ghcr.io/iacstack/iacstack-controller v0.2.0 IfNotPresent
+  wait_candidate_crds
   render_workflow "$baseline_runner"
   apply_native_workflow
   create_stack
@@ -337,20 +362,20 @@ else
   pending_before="$(native_gate_snapshot)"
   # This disposable fixture is Helm-owned. Do not take fields from another manager
   # or delete/recreate a CRD. Verify the existing owner and dry-run the exact apply.
-  kubectl get crd iacstacks.iacstack.io -o json --show-managed-fields |
-    jq -e 'any(.metadata.managedFields[];
-      .manager=="helm" and .operation=="Apply" and (.fieldsV1["f:spec"] | has("f:versions")))' >/dev/null
+  assert_helm_crd_ownership
   helm show crds "$chart" > "$work/candidate-crds.yaml"
   kubectl apply --server-side --field-manager=helm --dry-run=server -f "$work/candidate-crds.yaml"
   kubectl apply --server-side --field-manager=helm -f "$work/candidate-crds.yaml"
   wait_candidate_crds
   render_workflow "$candidate_runner"
+  enable_direct_output_aliases
   install_chart upgrade "$chart" iacstack-controller "$VERSION" Never
   wait_candidate_crds
   check_controller_pod
   [[ "$(native_gate_snapshot)" == "$pending_before" ]]
   reject_native_gate
   [[ "$(crd_identities)" == "$crds_before" ]]
+  assert_helm_crd_ownership
   [[ "$(stack | jq -er .metadata.uid)" == "$stack_uid" && "$(configmap | jq -er .metadata.uid)" == "$cm_uid" ]]
   [[ "$(state_metadata)" == "$state_before" ]]
   [[ "$(stack | jq -er .spec.reconciliation.driftCheckInterval)" == 24h ]]
@@ -365,6 +390,6 @@ else
   assert_no_state_lock
   check_scoped_request_and_fleet
   assert_no_state_lock
-  echo "Published v0.1.1 to packaged $VERSION upgrade, live CRDs and existing state retained, new reconciled change: PASS" >> "$GITHUB_STEP_SUMMARY"
+  echo "Published v0.2.0 to packaged $VERSION upgrade, live CRDs and existing state retained, fresh reconciliation with modern output aliases: PASS" >> "$GITHUB_STEP_SUMMARY"
   echo "Managed approval across upgrade: not exercised by the native Argo fixture." >> "$GITHUB_STEP_SUMMARY"
 fi

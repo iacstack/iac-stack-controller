@@ -63,7 +63,18 @@
           },
           "serviceAccountName": { "type": "string", "minLength": 1 },
           "contract": { "type": "object" },
-          "parameters": { "type": "object" }
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "output": {
+                "type": "object",
+                "properties": {
+                  "resolvedSource": { "type": "string" },
+                  "executionBinding": { "type": "string" }
+                }
+              }
+            }
+          }
         }
       }
     }

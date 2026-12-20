@@ -15,11 +15,12 @@ type InputParameters struct {
 	Intent string `json:"intent"`
 }
 type OutputParameters struct {
-	State           string `json:"state"`
-	Authorization   string `json:"authorization"`
-	Result          string `json:"result"`
-	ResolvedSource  string `json:"resolvedSource"`
-	ApprovalRequest string `json:"approvalRequest,omitempty"`
+	State            string `json:"state"`
+	Authorization    string `json:"authorization"`
+	Result           string `json:"result"`
+	ResolvedSource   string `json:"resolvedSource,omitempty"`
+	ExecutionBinding string `json:"executionBinding,omitempty"`
+	ApprovalRequest  string `json:"approvalRequest,omitempty"`
 }
 type Parameters struct {
 	Input  InputParameters  `json:"input"`
@@ -88,6 +89,15 @@ func (w WorkflowConfig) ForStackNamespace(namespace string) (WorkflowConfig, err
 	return w, nil
 }
 
+// executionBindingName is the Argo output label, not the execution payload.
+// resolvedSource remains a backwards-compatible registry key.
+func (p OutputParameters) executionBindingName() string {
+	if p.ExecutionBinding != "" {
+		return p.ExecutionBinding
+	}
+	return p.ResolvedSource
+}
+
 func (w WorkflowConfig) Validate() error {
 	switch w.NamespaceMode {
 	case "":
@@ -111,7 +121,10 @@ func (w WorkflowConfig) Validate() error {
 		return e
 	}
 	p := w.Parameters.Output
-	outputs := []string{p.Result, p.ResolvedSource}
+	if p.ExecutionBinding != "" && p.ResolvedSource != "" && p.ExecutionBinding != p.ResolvedSource {
+		return fmt.Errorf("workflow.parameters.output.executionBinding and resolvedSource must name the same output when both are set")
+	}
+	outputs := []string{p.Result, p.executionBindingName()}
 	if p.State != "" {
 		outputs = append(outputs, p.State)
 	}
@@ -132,7 +145,8 @@ func (w WorkflowConfig) Snapshot() execution.Data {
 		"namespace": w.Namespace, "templateRef": w.TemplateRef.Name, "serviceAccountName": w.ServiceAccountName,
 		"intent": w.Parameters.Input.Intent, "state": w.Parameters.Output.State,
 		"authorization": w.Parameters.Output.Authorization, "result": w.Parameters.Output.Result,
-		"resolvedSource": w.Parameters.Output.ResolvedSource,
+		// Keep the persisted snapshot key stable for older attempts and rollbacks.
+		"resolvedSource": w.Parameters.Output.executionBindingName(),
 	}
 	if w.Parameters.Output.ApprovalRequest != "" {
 		snapshot["approvalRequest"] = w.Parameters.Output.ApprovalRequest

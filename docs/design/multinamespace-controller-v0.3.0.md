@@ -11,6 +11,10 @@ Status: development; these are acceptance requirements, not v0.2.0 capabilities.
 - Dependencies and approval/reconciliation requests stay namespace-local. Use Kubernetes namespace, name and UID when routing workflow and trigger events; validate the concrete execution binding before any cancellation, claim or authorization. Do not expand tenant permissions or cloud credential access merely because controller watch scope expands.
 - A global controller requires scoped ClusterRole rules for the resources it actually watches/manages, not cluster-admin. Keep leader election scoped and design its transition so that legacy and new instances never reconcile the same stack concurrently during upgrade. In scoped mode retain namespaced roles. Keep Helm and Kustomize permission contracts equivalent for the modes they expose.
 
+## Execution binding alias
+
+Use `parameters.output.executionBinding` to map the Argo output that reports the resolved revision and state binding. `parameters.output.resolvedSource` remains supported. If both keys are set, they must name the same Argo output; the controller rejects conflicting values. For example, `executionBinding: resolved-source` retains the existing Argo output name. The workflow payload and the persisted attempt snapshot format do not change.
+
 ## Infrastructure ownership
 
 Namespaces isolate Kubernetes object identities and permissions, not remote Terraform/OpenTofu state or cloud resources. Domains can share a cloud account while owning disjoint states and resources. A shared state lock only serializes access to that state; it does not make two independent controllers or configurations safe owners. Distinct state keys do not protect against both configurations managing the same resource. Document and verify state keys and resource ownership independently of namespace scope.

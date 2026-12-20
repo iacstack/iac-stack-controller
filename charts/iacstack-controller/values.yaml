@@ -48,4 +48,6 @@ workflows:
         state: execution-state
         authorization: authorization-request
         result: execution-result
+        # executionBinding is an alternative registry key for resolvedSource.
+        # If both are set, they must name the same Argo output.
         resolvedSource: resolved-source

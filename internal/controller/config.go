@@ -22,7 +22,8 @@ type NamedWorkflow struct {
 	argo.WorkflowConfig
 }
 type ControllerConfig struct {
-	StackNamespace string `json:"stackNamespace"`
+	StackNamespace      string `json:"stackNamespace"`
+	WatchAllNamespaces  bool   `json:"watchAllNamespaces,omitempty"`
 	Workers        int    `json:"workers"`
 	LeaderElection *bool  `json:"leaderElection"`
 }

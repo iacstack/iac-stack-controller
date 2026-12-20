@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"os"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
 	"github.com/iacstack/iac-stack-controller/internal/observability"
+	"go.opentelemetry.io/otel/trace"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -48,7 +50,11 @@ func main() {
 	renew := 10 * time.Second
 	retry := 2 * time.Second
 	manager, e := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-		Cache:          cache.Options{ByObject: map[client.Object]cache.ByObject{controller.StackObject(): {Namespaces: map[string]cache.Config{stackNS: {}}}, argo.WorkflowObject(): {Namespaces: workflowNamespaces}}},
+		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
+			controller.StackObject():            {Namespaces: map[string]cache.Config{stackNS: {}}},
+			controller.ReconcileRequestObject(): {Namespaces: map[string]cache.Config{stackNS: {}}},
+			argo.WorkflowObject():               {Namespaces: workflowNamespaces},
+		}},
 		LeaderElection: leader, LeaderElectionID: "iacstack-controller.iacstack.io", LeaderElectionNamespace: stackNS, LeaseDuration: &lease, RenewDeadline: &renew, RetryPeriod: &retry,
 		Metrics: metricsserver.Options{BindAddress: ":8080"}, HealthProbeBindAddress: ":8081",
 	})
@@ -63,7 +69,16 @@ func main() {
 	metrics.Registry.MustRegister(observability.NewHealthCollector(manager.GetCache(), stackNS))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
 	r := &controller.Reconciler{Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, Engines: engines, DefaultWorkflow: defaultWorkflow}
-	if e = r.SetupWithManager(manager, workers, argo.WorkflowObject(), argo.WatchHandlerForNamespaces(stackNS, watchedNamespaces)); e != nil {
+	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))
+	if e != nil {
+		logger.Error(e, "tracing configuration")
+		os.Exit(1)
+	}
+	var tracer trace.Tracer
+	if provider != nil {
+		tracer = provider.Tracer("iacstack/controller")
+	}
+	if e = r.SetupWithManager(manager, workers, argo.WorkflowObject(), argo.WatchHandlerForNamespaces(stackNS, watchedNamespaces), tracer); e != nil {
 		logger.Error(e, "controller")
 		os.Exit(1)
 	}
@@ -76,7 +91,15 @@ func main() {
 		os.Exit(1)
 	}
 	logger.Info("controller configured", "event", "controller.configured", "stackNamespace", stackNS, "defaultWorkflow", defaultWorkflow, "integrations", len(integrations), "workers", workers, "leaderElection", leader)
-	if e = manager.Start(ctrl.SetupSignalHandler()); e != nil {
+	e = manager.Start(ctrl.SetupSignalHandler())
+	if provider != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		if err := provider.Shutdown(ctx); err != nil {
+			logger.Info("trace exporter did not drain before shutdown", "event", "tracing.shutdown_incomplete")
+		}
+		cancel()
+	}
+	if e != nil {
 		logger.Error(e, "manager encerrado")
 		os.Exit(1)
 	}

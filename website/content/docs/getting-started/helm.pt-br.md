@@ -4,7 +4,7 @@ description: Instale o controller por um chart OCI e configure um workflow em um
 weight: 20
 ---
 
-Esta é a instalação Helm comum para Kind e qualquer cluster Kubernetes existente compatível. O Argo Workflows é necessário; instale-o na etapa 1 se estiver ausente. O chart do IaC Stack Controller instala o controller, sua configuração, os CRDs `IaCStack` e `IaCStackApproval` e as permissões nos namespaces configurados. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
+Esta é a instalação Helm comum para Kind e qualquer cluster Kubernetes existente compatível. O Argo Workflows é necessário; instale-o na etapa 1 se estiver ausente. O chart do IaC Stack Controller instala o controller, sua configuração, os CRDs incluídos na release e as permissões nos namespaces configurados. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
 
 Os comandos usam a versão `v0.1.1` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Para um laboratório completo em um cluster descartável, siga [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}). Para builds locais, consulte a [suíte de testes em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
 
@@ -44,7 +44,7 @@ O comando instala o [Argo Workflows v4.1.7](https://github.com/argoproj/argo-wor
 cd quickstart
 ```
 
-**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. O Helm instala o controller e os dois CRDs, `IaCStack` e `IaCStackApproval`, mas não instala a pipeline. O apply direto só usa o recurso `IaCStack`.
+**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. Em uma instalação nova, o Helm instala o controller e os CRDs incluídos no chart selecionado, mas não instala a pipeline. O chart da v0.1.1 inclui `IaCStack` e `IaCStackApproval`; a v0.2.0 acrescenta `IaCStackReconcileRequest` para reconciliação delegada. O apply direto usa apenas o recurso `IaCStack`. Se já existe uma release instalada, siga o [guia de ciclo de vida do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) antes de atualizá-la; o Helm não atualiza os CRDs.
 
 ```bash
 {{< quickstart-command "versions" >}}

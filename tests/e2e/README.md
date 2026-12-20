@@ -15,6 +15,7 @@ Há dois workflows reais. A referência usa o runner e os módulos OPA da fixtur
 
 | Cenário | Aceite |
 | --- | --- |
+| `reconciliation-triggers` | Agenda cron e reconciliação sob demanda: aceite Kubernetes, RBAC por destino, aprovação, deduplicação e reinício. |
 | `quickstart` | Manifests do quickstart: criação, atualização e correção de drift no ConfigMap; upgrade, rollback e desinstalação do chart. |
 | `governed` | Criação por AutoApply, atualização aprovada, NoChanges, drift com remediação automática e com aprovação, Deny, substituição no diff e verificação do log, do artefato e do resumo do plan. |
 | `independent` | Apply, drift automático e mudança permitida por template sem OPA, além de uma variante com claim. |

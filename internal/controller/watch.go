@@ -4,6 +4,9 @@ import (
 	"context"
 	"slices"
 
+	"github.com/iacstack/iac-stack-controller/internal/observability"
+	"go.opentelemetry.io/otel/trace"
+
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -18,7 +21,7 @@ import (
 
 const dependencyIndex = "iacstack.dependsOn"
 
-func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObject client.Object, executionHandler handler.EventHandler) error {
+func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObject client.Object, executionHandler handler.EventHandler, tracer trace.Tracer) error {
 	ctx := context.Background()
 	if e := m.GetFieldIndexer().IndexField(ctx, stackObject(), dependencyIndex, func(o client.Object) []string {
 		s, e := specOf(o.(*unstructured.Unstructured))
@@ -67,9 +70,16 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 	changed := predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
 		return e.ObjectOld.GetResourceVersion() != e.ObjectNew.GetResourceVersion()
 	}}
+	requests := handler.EnqueueRequestsFromMapFunc(func(_ context.Context, o client.Object) []reconcile.Request {
+		if o.GetNamespace() != r.StackNamespace {
+			return nil
+		}
+		return []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(o)}}
+	})
 	return ctrl.NewControllerManagedBy(m).Named("iacstack").
 		For(stackObject(), builder.WithPredicates(changed)).
 		Watches(stackObject(), neighbors, builder.WithPredicates(changed)).
 		Watches(executionObject, executionHandler, builder.WithPredicates(changed)).
-		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(r)
+		Watches(ReconcileRequestObject(), requests, builder.WithPredicates(changed)).
+		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(observability.TraceReconciler(r, tracer))
 }

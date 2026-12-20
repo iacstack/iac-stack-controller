@@ -75,6 +75,10 @@ spec:
 
 The `deletionPolicy` field uses `Retain` as the safe default and `Destroy` to request governed teardown upon deletion. Setting `destroy: true` expresses explicit destruction intent while the stack resource still exists. Neither setting bypasses workflow governance or grants implicit authorization to modify infrastructure.
 
+## Reconciliation triggers
+
+Use an interval or opt in to five-field cron with a separate IANA time zone. A named request slot can request a check of an existing stack independently of its schedule. See [reconciliation triggers](reconciliation-triggers.md) for RBAC, scheduling semantics and upgrade requirements.
+
 ## Input mapping
 
 The controller passes the declared inputs to the execution workflow. It does not interpret them as Terraform variables or enforce a specific infrastructure configuration model.

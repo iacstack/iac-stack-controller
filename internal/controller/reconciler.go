@@ -8,7 +8,6 @@ import (
 
 	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/observability"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -121,9 +120,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if e == nil {
 		e = se
 	}
-	var interval time.Duration
-	if e == nil && d["operation"] != "retain" && s.Reconciliation.DriftCheckInterval != "" {
-		interval, e = duration(s.Reconciliation.DriftCheckInterval)
+	var drift driftSchedule
+	if e == nil && d["operation"] != "retain" {
+		drift, e = newDriftSchedule(s.Reconciliation.DriftCheckInterval, s.Reconciliation.DriftCheckSchedule)
 	}
 	if e == nil && deleting && status["deletionIntent"] != nil {
 		// A geração acompanha os controles operacionais, como suspend.
@@ -217,12 +216,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		o.SetFinalizers(append(o.GetFinalizers(), finalizer))
 		return again(r.Update(ctx, o))
 	}
-	// Leitura direta das dependências antes de autorizar; watches continuam event-driven.
-	all := stackList()
-	if e := r.Reader.List(ctx, all, client.InNamespace(r.StackNamespace)); e != nil {
-		return done(e)
+	operation := str(d["operation"])
+	dependency := ""
+	// Retain does not consult the dependency graph. Other operations still
+	// need a fresh namespace snapshot before making execution decisions.
+	if operation != string(execengine.Retain) {
+		all := stackList()
+		if e := r.Reader.List(ctx, all, client.InNamespace(r.StackNamespace)); e != nil {
+			return done(e)
+		}
+		dependency = dependencyReason(all.Items, o, s, operation)
 	}
-	dependency := dependencyReason(all.Items, o, s, str(d["operation"]))
 	eligible := dependency == ""
 	logger.V(1).Info("dependencies evaluated", "event", "dependency.evaluated", "eligible", eligible, "reason", dependency)
 	changed := !equal(d, run["intent"]) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
@@ -231,193 +235,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if active && (changed || suspended || !eligible) && !canCancel {
 		logger.V(1).Info("active execution preserved", "event", "execution.preserved", "workflowRef", selectedName, "workflow", str(run["workflow"]), "authorizationRequired", requiresAuthorization)
 	}
+	dispatch := attemptConditions{changed: changed, suspended: suspended, dependency: dependency, manualRetry: manualRetry}
 	if active {
-		switch {
-		case w == nil:
-			if yes(run["created"]) || yes(run["launchAttempted"]) || applying {
-				// A claim and this status update compete on the same resourceVersion.
-				if !canCancel && !manualRetry {
-					return done(r.report(ctx, o, "Failed", "ExecutionMissing", "Confirme o encerramento do executor antes de solicitar retry.", M{}))
-				}
-				delete(run, "authorization")
-				run["finishedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), "Failed", "ExecutionMissing", string(execengine.Failed)
-				return again(r.report(ctx, o, "Failed", "ExecutionMissing", request.Workflow, M{"execution": run, "lastCheckTime": r.stamp()}))
-			}
-			if !eligible && !changed && !suspended {
-				run["dependencyInterrupted"] = true
-			}
-			if !changed && !suspended && eligible && !yes(run["cancelling"]) {
-				if !requiresAuthorization {
-					// Write ahead before submitting: if submission is ambiguous or
-					// the Workflow disappears, fail closed instead of replaying it.
-					run["launchAttempted"] = true
-					if err := r.report(ctx, o, "Reconciling", "Submitting", request.Workflow, M{"execution": run}); err != nil {
-						return done(err)
-					}
-				}
-				err := engine.Create(ctx, request)
-				if apierrors.IsAlreadyExists(err) {
-					return again(nil)
-				}
-				return again(err)
-			}
-		case !w.Phase.Terminal() && (changed || suspended || !eligible || yes(run["cancelling"])) && canCancel:
-			if !yes(run["cancelling"]) {
-				run["created"], run["cancelling"] = true, true
-				if !eligible && !changed && !suspended {
-					run["dependencyInterrupted"] = true
-				}
-				delete(run, "authorization")
-				return again(r.report(ctx, o, "ReconcilePending", "Cancelling", request.Workflow, M{"execution": run}))
-			}
-			return done(engine.Cancel(ctx, request))
-		}
-
-		contractError := w != nil && (w.ContractError || !resolutionCurrent(run, w))
-		if w != nil && !w.Phase.Terminal() && contractError {
-			if canCancel && !yes(run["cancelling"]) {
-				run["created"], run["cancelling"], run["invalidContract"] = true, true, true
-				delete(run, "authorization")
-				return again(r.report(ctx, o, "ReconcileBlocked", "InvalidExecutionContract", request.Workflow, M{"execution": run}))
-			}
-			if canCancel {
-				return done(engine.Cancel(ctx, request))
-			}
-			if !requiresAuthorization {
-				run["invalidContract"] = true
-				return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecutionContract", request.Workflow, M{"execution": run}))
-			}
-		}
-		values := M{"execution": run, "result": diagnostics(w)}
-		if w != nil {
-			run["created"] = true
-		}
-		if w != nil && !contractError && w.Resolution != nil {
-			resolved := M{"reference": w.Resolution.Reference, "binding": w.Resolution.Binding}
-			run["resolvedSource"] = resolved
-			values["resolvedSource"] = resolved
-		}
-		if w != nil && w.Progress != nil && w.Progress.DriftDetected && !yes(run["drift"]) && !contractError {
-			run["drift"] = true
-			values["lastDriftTime"] = r.stamp()
-			if !w.Phase.Terminal() {
-				return again(r.report(ctx, o, "DriftDetected", "ExternalChange", request.Workflow, values))
-			}
-		}
-		if w != nil && !w.Phase.Terminal() && !contractError && !changed && !suspended && eligible && !applying &&
-			(w.ApprovalExpected || yes(run["approvalExpected"])) {
-			handled, result, err := r.reconcileApproval(ctx, o, run, engine, request, w)
-			if handled {
-				return result, err
-			}
-		}
-		if w != nil && !w.Phase.Terminal() {
-			phase, kind, reason := w.Phase, "Reconciling", "Running"
-			switch {
-			case applying:
-				phase, reason = execengine.Applying, "Applying"
-			case requiresAuthorization && !contractError && !changed && !suspended && eligible && w.Phase == execengine.AuthorizationRequested && w.Authorization != "" && canAuthorizeApproval(run, w):
-				run["authorization"] = w.Authorization
-				phase, reason = execengine.AuthorizationRequested, "AuthorizationRequested"
-			case phase == execengine.Waiting:
-				delete(run, "authorization")
-				kind, reason = "ExecutionWaiting", "Waiting"
-			default:
-				delete(run, "authorization")
-			}
-			run["phase"] = string(phase)
-			return done(r.report(ctx, o, kind, reason, request.Workflow, values))
-		}
-
-		if w != nil && w.Result != nil && w.Result.Outcome == execengine.OutcomeBlocked {
-			delete(run, "dependencyInterrupted")
-		}
-		kind, reason, phase := terminalResult(run, w, applying, contractError)
-		run["finishedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), kind, reason, string(phase)
-		values["lastCheckTime"] = r.stamp()
-		if changed {
-			kind, reason = "ReconcilePending", "PreviousExecutionFinished"
-		}
-		return again(r.report(ctx, o, kind, reason, request.Workflow, values))
+		observed := activeExecution{engine: engine, request: request, workflow: w, applying: applying, requiresAuthorization: requiresAuthorization}
+		return r.reconcileActiveExecution(ctx, o, run, observed, dispatch)
 	}
-
-	if d["operation"] == "retain" {
-		o.SetFinalizers(slices.DeleteFunc(o.GetFinalizers(), func(v string) bool { return v == finalizer }))
-		return done(r.Update(ctx, o))
-	}
-	if suspended {
-		return done(r.report(ctx, o, "ReconcilePending", "Suspended", "Novas execuções suspensas.", M{}))
-	}
-	if !eligible {
-		return done(r.report(ctx, o, "ReconcilePending", dependency, "Verifique o grafo e o estado das stacks do namespace.", M{}))
-	}
-	trigger := "GitOps"
-	attempt := int64(0)
-	if !changed {
-		if deleting && run["result"] == "Destroyed" {
-			o.SetFinalizers(slices.DeleteFunc(o.GetFinalizers(), func(v string) bool { return v == finalizer }))
-			return done(r.Update(ctx, o))
-		}
-		finished, err := time.Parse(time.RFC3339, str(run["finishedAt"]))
-		if err != nil {
-			return done(err)
-		}
-		switch {
-		case manualRetry && (run["result"] == "Failed" || run["result"] == "ReconcileBlocked"):
-			trigger = "ManualRetry"
-		case run["reason"] == "Cancelled" && yes(run["dependencyInterrupted"]):
-			trigger, attempt = "DependencyReady", num(run["attempt"])
-		case run["result"] == "Ready":
-			if interval == 0 {
-				return done(nil)
-			}
-			if remaining := finished.Add(interval).Sub(r.clock()); remaining > 0 {
-				return ctrl.Result{RequeueAfter: remaining}, nil
-			}
-			trigger = "DriftCheck"
-		case run["result"] == "Failed":
-			delay, err := retryDelay(s.Reconciliation.RetryPolicy, num(run["attempt"]))
-			if err != nil {
-				return done(err)
-			}
-			if delay == 0 {
-				delete(run, "nextRetryAt")
-				return done(r.report(ctx, o, "Failed", "RetriesExhausted", "Novas tentativas exigem intervenção.", M{"execution": run}))
-			}
-			deadline := finished.Add(delay)
-			if remaining := deadline.Sub(r.clock()); remaining > 0 {
-				run["nextRetryAt"] = deadline.Format(time.RFC3339)
-				err := r.report(ctx, o, "Failed", "RetryScheduled", str(run["workflow"]), M{"execution": run})
-				return ctrl.Result{RequeueAfter: remaining}, err
-			}
-			trigger, attempt = "Retry", num(run["attempt"])+1
-		default:
-			return done(nil)
-		}
-	}
-	next := execution(d, run, trigger, attempt)
-	next["integration"] = desiredEngine.Snapshot()
-	if desiredName != "" {
-		next["workflowRef"] = desiredName
-	}
-	resolved := obj(status["resolvedSource"])
-	if binding := str(resolved["binding"]); binding != "" {
-		next["binding"] = binding
-	}
-	if !changed {
-		ref := str(obj(run["resolvedSource"])["reference"])
-		if ref == "" {
-			ref = str(run["pinnedReference"])
-		}
-		if ref != "" {
-			next["pinnedReference"] = ref
-		}
-	} else if d["operation"] == string(execengine.Destroy) {
-		if ref := str(resolved["reference"]); ref != "" {
-			next["pinnedReference"] = ref
-		}
-	}
-	return again(r.report(ctx, o, "Reconciling", "Scheduling", str(next["workflow"]), M{"execution": next, "claim": nil, "result": M{}}))
+	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
+	return r.scheduleNextAttempt(ctx, o, status, run, target, dispatch)
 }
 
 func resolutionCurrent(run M, w *execengine.Run) bool {

@@ -1,0 +1,38 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: iacstackreconcilerequests.iacstack.io
+spec:
+  group: iacstack.io
+  scope: Namespaced
+  names:
+    kind: IaCStackReconcileRequest
+    plural: iacstackreconcilerequests
+    singular: iacstackreconcilerequest
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [stackUID, sequence]
+              properties:
+                stackUID:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: The stack binding cannot be changed.
+                sequence:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                  x-kubernetes-validations:
+                    - rule: self >= oldSelf
+                      message: The request sequence cannot decrease.

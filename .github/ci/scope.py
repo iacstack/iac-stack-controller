@@ -4,6 +4,7 @@ import argparse
 import sys
 
 KEYS = ("go", "contract", "helm", "docs", "smoke", "images", "security", "workflow")
+KIND_WORKFLOW = ".github/workflows/iacstack-kind-e2e.yml"
 def classify(paths, full=False):
     result = dict.fromkeys(KEYS, bool(full))
     def mark(*names):
@@ -44,6 +45,12 @@ def classify(paths, full=False):
             mark(*KEYS)
     return result
 
+def kind_profile(paths, *, full=False):
+    # Preserve the former standalone PR trigger, but select a single Kind profile.
+    if full or any(path.startswith("tests/e2e/") or path == KIND_WORKFLOW for path in paths):
+        return "full"
+    return "smoke"
+
 def self_test():
     cases = [
         (["README.md", "CONTRIBUTING.md"], set()),
@@ -59,6 +66,13 @@ def self_test():
     for paths, expected in cases:
         assert {k for k, v in classify(paths).items() if v} == expected, paths
     assert all(classify([], full=True).values())
+    assert not classify(["docs/product-roadmap.md"])["smoke"]
+    assert not classify(["website/content/docs/tutorials/create-workflow.md"])["smoke"]
+    for paths in (["tests/e2e/run.py"], [KIND_WORKFLOW], ["docs/roadmap.md", "tests/e2e/fixture.yaml"]):
+        assert classify(paths)["smoke"] and kind_profile(paths) == "full", paths
+    assert kind_profile(["internal/controller/controller.go"]) == "smoke"
+    assert kind_profile(["website/static/examples/quickstart/stack.yaml"]) == "smoke"
+    assert kind_profile([], full=True) == "full"
 
 def main():
     parser = argparse.ArgumentParser()
@@ -71,6 +85,7 @@ def main():
     paths = [p.decode("utf-8", errors="surrogateescape") for p in sys.stdin.buffer.read().split(b"\0") if p]
     for key, value in classify(paths, args.full).items():
         print(f"{key}={'true' if value else 'false'}")
+    print(f"kind_profile={kind_profile(paths, full=args.full)}")
 
 if __name__ == "__main__":
     main()

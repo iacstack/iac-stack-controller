@@ -2,6 +2,10 @@
 set -euo pipefail
 umask 077
 export TF_IN_AUTOMATION=1
+case "${AWS_SIMPLE_APPROVAL:-Reject}" in
+  Approve) ;;
+  *) iacstack result --outcome Blocked; exit 0 ;;
+esac
 : "${AWS_SIMPLE_STATE_BUCKET:?Configure the existing backend bucket}"
 : "${AWS_SIMPLE_STATE_REGION:?Configure the backend region}"
 : "${AWS_SIMPLE_STATE_PREFIX:?Configure a dedicated state prefix for this lab}"

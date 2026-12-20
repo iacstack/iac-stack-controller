@@ -19,7 +19,7 @@ Use an existing EKS cluster to try Terraform on AWS. Start with a direct securit
 ## 1. Check the prerequisites
 
 - **A running sandbox EKS cluster** with Linux/amd64 nodes. [Create a cluster with AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).
-- **A private S3 bucket** for lab state and artifacts. [Create a bucket with AWS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html).
+- **A private S3 bucket** for lab state and artifacts. [Create a bucket](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html) · [How Terraform uses S3 for state and locking](https://developer.hashicorp.com/terraform/language/backend/s3).
 - **EKS Pod Identity** available in the cluster. You associate IAM roles with pods in step 3. [Set up Pod Identity with AWS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
 
 Use Bash, curl, the AWS CLI, kubectl, Helm, and jq. These labs create real resources that can incur charges. Use a sandbox account and keep the state until [cleanup]({{< relref "/docs/eks-labs/cleanup" >}}) is complete.

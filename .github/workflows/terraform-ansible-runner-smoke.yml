@@ -26,10 +26,10 @@ jobs:
           set -euo pipefail
           src=ghcr.io/iacstack/iacstack-runner-terraform
           digest="$(docker buildx imagetools inspect "$src:v0.3.0" | awk '$1 == "Digest:" && !found {print $2; found=1}')"
-          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$digest" == "sha256:eb9ddaeb41a3d9fd4e8a06cd5242c1ecbca821121063dbc9339065d57a87bade" ]]
           printf 'Published base: `%s@%s`\n' "$src" "$digest" | tee -a "$GITHUB_STEP_SUMMARY"
           docker pull --platform linux/amd64 "$src@$digest"
-          docker build --platform linux/amd64 --build-arg "TERRAFORM_RUNNER=$src@$digest" \
+          docker build --platform linux/amd64 \
             -t iacstack-terraform-ansible:example examples/terraform-ansible-runner
           base_bytes="$(docker image inspect "$src@$digest" --format '{{.Size}}')"
           image_bytes="$(docker image inspect iacstack-terraform-ansible:example --format '{{.Size}}')"

@@ -2,20 +2,70 @@
 
 Guia de sandbox. A ideia é chegar ao primeiro apply em poucos passos depois que o EKS, o Argo Workflows, o bucket de state e a identidade estiverem prontos. EC2 e armazenamento podem gerar custos. **A instalação Helm não cria recursos AWS nem IAM.** O apply começa somente quando você enviar o CR de exemplo.
 
-## 1. Prepare o ambiente
+## Antes de começar
 
 - Use um EKS e um Argo Workflows que observe o namespace escolhido (por exemplo, `sandbox`). O runner precisa alcançar o GitHub, o Terraform Registry, S3 e as APIs AWS usadas pelo provider.
 - Escolha uma **subnet existente** no sandbox e uma **AMI da mesma região**, compatível com o tipo da instância (por padrão, `t3.micro`, x86-64). A demo não habilita IP público nem SSH. O módulo cria um grupo sem regras de entrada nem saída para a VM.
 - Separe um **bucket S3 existente** ou crie um dedicado ao backend antes de instalar o exemplo. Ative bloqueio de acesso público e versionamento. Use um prefixo exclusivo por lab/cluster: o workflow acrescenta `<namespace>/<stack>/terraform.tfstate`. O bucket não é gerenciado pela stack da EC2.
 - A role do runner precisa de leitura do bucket/prefixo e leitura/escrita do state. Também precisa criar, ler e remover o arquivo de lock nativo do S3 (`.tflock`). O lock não fica numa tabela DynamoDB. Se o bucket usar uma chave KMS gerenciada pelo cliente, verifique a política da chave. A mesma role precisa das permissões EC2/volumes/security group/tagging necessárias para o test e a limpeza. Confirme políticas de bucket, organização e conta conforme o ambiente.
 
-### Role e ServiceAccount
+## 1. Reutilize ou crie o bucket de state
+
+**Já tem um bucket aprovado?** Anote nome, região e um prefixo exclusivo para o lab. Pule os comandos de criação. O bucket precisa aceitar leitura/gravação da role do runner no prefixo escolhido, além das operações do arquivo de lock indicadas acima.
+
+**Não tem bucket?** Use um nome globalmente único e um perfil AWS autorizado na conta de testes:
+
+```bash
+STATE_BUCKET=SUBSTITUA-POR-UM-NOME-GLOBALMENTE-UNICO
+STATE_REGION=us-east-1
+aws s3 mb "s3://$STATE_BUCKET" --region "$STATE_REGION"
+aws s3api put-public-access-block --bucket "$STATE_BUCKET" --region "$STATE_REGION" \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+aws s3api put-bucket-versioning --bucket "$STATE_BUCKET" --region "$STATE_REGION" \
+  --versioning-configuration Status=Enabled
+```
+
+## 2. Reutilize ou crie a role do runner
 
 Use a role aprovada na sua organização ou, **somente num sandbox descartável**, crie uma separada para a demonstração. O exemplo de política ampla é opcional: `arn:aws:iam::aws:policy/PowerUserAccess` não é um requisito do IaC Stack nem uma recomendação para produção. Prefira uma política limitada ao lab quando disponível. O controller IaC Stack não assume a role.
 
 A trust policy de EKS Pod Identity confia em `pods.eks.amazonaws.com` para `sts:AssumeRole` e `sts:TagSession`; restrinja a role ao cluster, namespace e ServiceAccount autorizados. A AWS documenta [a configuração e os pré-requisitos de Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html). Use um perfil administrativo autorizado para criar a role e conferi-la; não forneça chaves estáticas ao Workflow.
 
-Com uma role já existente, selecione o contexto Kubernetes do sandbox e rode o bootstrap a partir do checkout desta documentação:
+**Já tem uma role compatível?** Anote o ARN e pule a criação. Confira se a trust da identidade escolhida permite a ServiceAccount do passo 3. Verifique permissões S3 para o backend do passo 1 e EC2 para criar, consultar e destruir a instância e os recursos do módulo. Uma bucket policy, SCP ou chave KMS pode exigir ajustes mesmo com uma política gerenciada anexada.
+
+**Não tem role?** Exemplo manual para um sandbox EKS na partição AWS comercial, com Pod Identity e tags de sessão ativas. Ele precisa de um operador autorizado a criar/anexar a role. Use uma política específica do lab no lugar de `PowerUserAccess` quando disponível.
+
+```bash
+CLUSTER=SEU-CLUSTER-EKS-DE-TESTE
+REGION=us-east-1
+ROLE_NAME=iacstack-aws-simple-sandbox
+CLUSTER_ARN="$(aws eks describe-cluster --name "$CLUSTER" --region "$REGION" --query cluster.arn --output text)"
+jq -n --arg cluster "$CLUSTER_ARN" '{
+  Version: "2012-10-17",
+  Statement: [{
+    Effect: "Allow",
+    Principal: {Service: "pods.eks.amazonaws.com"},
+    Action: ["sts:AssumeRole", "sts:TagSession"],
+    Condition: {StringEquals: {
+      "aws:RequestTag/eks-cluster-arn": $cluster,
+      "aws:RequestTag/kubernetes-namespace": "sandbox",
+      "aws:RequestTag/kubernetes-service-account": "iacstack-aws-simple"
+    }}
+  }]
+}' > pod-identity-trust.json
+ROLE_ARN="$(aws iam create-role --role-name "$ROLE_NAME" \
+  --assume-role-policy-document file://pod-identity-trust.json --query Role.Arn --output text)"
+aws iam attach-role-policy --role-name "$ROLE_NAME" \
+  --policy-arn arn:aws:iam::aws:policy/PowerUserAccess
+```
+
+Não substitua a trust de uma role compartilhada. Para outras formas de associação e restrições, consulte [trust de EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html).
+
+## 3. Configure a ServiceAccount do runner
+
+**Já tem uma ServiceAccount com Pod Identity ou IRSA e a role certa?** Reutilize-a. Não execute o bootstrap nem adicione outro mecanismo de identidade.
+
+**Precisa de uma nova?** Selecione o kubecontext do sandbox e rode o bootstrap a partir do checkout desta documentação:
 
 ```bash
 bash website/static/examples/aws-simple/connect-eks-identity.sh "$CLUSTER" "$REGION" "$ROLE_ARN"
@@ -25,7 +75,7 @@ O script confere se o kubecontext corresponde ao cluster informado, cria ou reut
 
 Se o namespace ou a ServiceAccount já existir, reutilize-o. Não duplique a associação. No EKS comum, confirme que o agente de Pod Identity está disponível nos nós do runner; no EKS Auto Mode, [o agente já vem integrado](https://docs.aws.amazon.com/eks/latest/best-practices/autosecure.html). Se sua organização já usa IRSA, reaproveite a ServiceAccount configurada via OIDC e não crie uma segunda associação. Em qualquer caso, valide a identidade no runner com uma checagem autenticada, por exemplo `aws sts get-caller-identity` em um pod de teste com a mesma ServiceAccount e AWS CLI.
 
-## 2. Habilite o Workflow de exemplo
+## 4. Habilite o Workflow e envie o CR
 
 Adicione aos valores do seu chart. As imagens e o módulo precisam referenciar a versão homologada da demo. Em uma instalação com escopo restrito, o namespace configurado de stacks deve observar `sandbox`; em escopo cluster use os valores de watch da sua instalação.
 
@@ -42,7 +92,7 @@ awsSimple:
 
 Instale ou atualize o Helm com esses valores. O chart registra o alias `aws-simple`, instala um WorkflowTemplate e os recursos Kubernetes auxiliares para publicar o resultado do Workflow. Não modifica o workflow padrão da plataforma, não cria credenciais, não cria a ServiceAccount e não aplica nenhuma stack.
 
-## 3. Crie a intenção e confira a instância
+### Envie a intenção
 
 Escolha uma subnet **do sandbox**; não dependa de uma VPC padrão. Se não tiver uma AMI homologada, resolva o ID público x86-64 do Amazon Linux 2023 **uma vez** na região escolhida com o perfil de bootstrap:
 
@@ -63,8 +113,24 @@ kubectl -n sandbox get iacstack aws-simple-demo -w
 kubectl -n sandbox get workflows -l iacstack.io/stack-name=aws-simple-demo
 ```
 
-O apply do alias é direto e explícito, voltado a sandbox. Veja o ID da instância no log do Workflow e confirme no console da região escolhida. O Argo executa no namespace do exemplo usando a identidade do runner, não a do IaC Stack.
+### Aprove e confira o resultado
 
-## 4. Limpe o lab
+A pipeline pausa no passo `approval`. Confira a conta, a região, a subnet, a AMI e o alvo do CR antes de liberar. **Este quickstart aprova a intenção antes de rodar Terraform**, não um plano previamente apresentado. O runner só faz plan/apply após receber `Approve`. Para uma revisão de plano antes do apply, use um workflow governado.
 
-O CR de exemplo tem `lifecycle.deletionPolicy: Destroy`. Remova apenas o CR descartável que você criou e aguarde o Workflow de destroy terminar. Confirme na AWS que a instância e os recursos dependentes foram removidos. **Não apague state, role ou associação antes do destroy terminar.** Se criou bucket/role/associação exclusivamente para este lab, remova-os separadamente depois da confirmação, de acordo com a política de retenção. Nunca remova o backend compartilhado por outras stacks.
+Na UI do Argo, selecione o nó `approval`, informe `Approve` no parâmetro `approval` e retome. Para usar a CLI com uma identidade autorizada:
+
+```bash
+WF=COLE-O-NOME-DO-WORKFLOW-DA-STACK
+NODE="$(kubectl -n sandbox get workflow "$WF" -o json |
+  jq -er '[.status.nodes | to_entries[] |
+    select(.value.type == "Suspend" and .value.phase == "Running") | .key] |
+    if length == 1 then .[0] else error("expected one pending approval") end')"
+argo -n sandbox node set "$WF" --node-field-selector "id=$NODE,phase=Running" \
+  --output-parameter approval=Approve --phase Succeeded
+```
+
+Use `Reject` para bloquear sem rodar Terraform. Veja o ID da instância no log do Workflow e confirme no console da região escolhida. O Argo executa no namespace do exemplo usando a identidade do runner, não a do IaC Stack.
+
+## 5. Limpe o lab
+
+O CR de exemplo tem `lifecycle.deletionPolicy: Destroy`. Remova apenas o CR descartável que você criou e confira a intenção de destroy, aprove-a no novo Workflow e aguarde terminar. Confirme na AWS que a instância e os recursos dependentes foram removidos. **Não apague state, role ou associação antes do destroy terminar.** Se criou bucket/role/associação exclusivamente para este lab, remova-os separadamente depois da confirmação, de acordo com a política de retenção. Nunca remova o backend compartilhado por outras stacks.

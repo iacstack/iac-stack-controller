@@ -1461,6 +1461,7 @@ def multinamespace(lab):
     require(lab.install_via_helm, "Multinamespace requires Helm-managed controller permissions.")
     domain_a, domain_b = "e2e-faturas", "e2e-cartoes"
     name, alias, executor = "same-domain-stack", "e2e-domain", "domain-executor"
+    approver = "domain-approver"
     for namespace in (domain_a, domain_b):
         lab.kubectl("create", "namespace", namespace)
         lab.kubectl("-n", namespace, "create", "serviceaccount", executor)
@@ -1478,6 +1479,7 @@ def multinamespace(lab):
         }
         template = independent_template(alias, False, lab.runner_image, lab.args.engine)
         template["metadata"]["namespace"] = namespace
+        template["spec"]["suspend"] = True
         script = (HERE / "independent.sh").read_text()
         script = script.replace('mode="$(jq -er .intent.operation <<<"$intent")"',
                                 'mode="$(jq -er .intent.operation <<<"$intent")"\ndomain="$(jq -er .intent.namespace <<<"$intent")"')
@@ -1489,6 +1491,11 @@ def multinamespace(lab):
                   configmap(f"control-{name}", namespace, {"mode": "run"}))
         lab.kubectl("-n", namespace, "create", "rolebinding", executor, f"--role={executor}",
                     f"--serviceaccount={namespace}:{executor}")
+        lab.kubectl("-n", namespace, "create", "serviceaccount", approver)
+        lab.kubectl("-n", namespace, "create", "role", approver, "--verb=get,patch",
+                    "--resource=workflows.argoproj.io")
+        lab.kubectl("-n", namespace, "create", "rolebinding", approver, f"--role={approver}",
+                    f"--serviceaccount={namespace}:{approver}")
 
     values_path = lab.diagnostics / "controller-values.yaml"
     values = yaml.safe_load(values_path.read_text())
@@ -1510,6 +1517,36 @@ def multinamespace(lab):
         }
 
     lab.apply(stack(domain_a, name, BASELINE), stack(domain_b, name, CHANGE))
+
+    def suspended_workflow(namespace):
+        current = lab.get(namespace, "iacstack", name).get("status", {}).get("execution", {})
+        workflow_name = current.get("workflow")
+        if not workflow_name:
+            return None
+        wf = lab.get(namespace, "workflow", workflow_name, missing=True)
+        if not wf:
+            return None
+        spec = wf.get("spec", {})
+        stored = wf.get("status", {}).get("storedWorkflowSpec", {})
+        if spec.get("suspend") is True or stored.get("suspend") is True:
+            return workflow_name
+        return None
+
+    pending = {ns: lab.wait(f"native suspend {ns}/{name}", lambda ns=ns: suspended_workflow(ns))
+               for ns in (domain_a, domain_b)}
+    for ns in pending:
+        require(lab.get(ns, "configmap", name, missing=True) is None, "Apply ran before resume.")
+
+    def resume(actor_namespace, target_namespace, *, check=True):
+        identity = f"system:serviceaccount:{actor_namespace}:{approver}"
+        return lab.kubectl("-n", target_namespace, "patch", "workflow", pending[target_namespace],
+                           "--type=merge", "-p", '{"spec":{"suspend":false}}',
+                           "--as", identity, check=check)
+
+    foreign = resume(domain_a, domain_b, check=False)
+    require(foreign.returncode != 0 and "forbidden" in foreign.stderr.lower(),
+            "The Faturas approver was not denied when attempting to resume the Cartoes workflow.")
+    resume(domain_a, domain_a)
     state_uids = []
     for namespace, other, cidr in ((domain_a, domain_b, BASELINE), (domain_b, domain_a, CHANGE)):
         def finished():
@@ -1529,6 +1566,11 @@ def multinamespace(lab):
                   if s["metadata"]["name"].startswith("tfstate-")}
         require(states, "No namespace-local backend state.")
         state_uids.append(states)
+        if namespace == domain_a:
+            require(suspended_workflow(domain_b) == pending[domain_b]
+                    and lab.get(domain_b, "configmap", name, missing=True) is None,
+                    "Resuming Faturas changed the Cartoes gate or target.")
+            resume(domain_b, domain_b)
         identity = f"system:serviceaccount:{namespace}:{executor}"
         for verb, resource in (("get", "secrets"), ("create", "iacstackapprovals"),
                                ("patch", "iacstackreconcilerequests")):

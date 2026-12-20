@@ -64,7 +64,7 @@ kubectl -n "$NS" get cm "$PREVIOUS_CM" \
   -o jsonpath='{.data.controller-config\.yaml}' > my-workflows/controller-config.yaml
 ```
 
-Acrescente o item de `my-workflows/alias.yaml` **dentro de `workflows:`**, mantendo o default e os aliases anteriores. Cada novo workflow pode ter seu próprio alias. Monte um ConfigMap separado para o registry, sem editar o ConfigMap gerado pelo Helm:
+Acrescente o item de `my-workflows/alias.yaml` **dentro de `workflows:`**, mantendo o default e os aliases anteriores. Por convenção, use o mesmo nome para o alias e para o `WorkflowTemplate`. Eles podem ser diferentes; a convenção só facilita encontrar o template. Monte um ConfigMap separado para o registry, sem editar o ConfigMap gerado pelo Helm:
 
 ```bash
 REGISTRY_CM=iacstack-workflow-registry

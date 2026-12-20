@@ -79,6 +79,7 @@ jobs:
             argo -n argo-workflows node set "$wf" --node-field-selector "id=$node,phase=Running" \
             --output-parameter approval=Approve --phase Succeeded
           kubectl -n platform-system wait --for=condition=Ready iacstack/compose-my-manual --timeout=5m
-          [[ "$(kubectl -n platform-system get iacstack compose-my-manual -o jsonpath='{.status.execution.result}')" == Verified ]]
+          kubectl -n platform-system get iacstack compose-my-manual -o json |
+            jq -e '.status.execution.result == "Ready" and .status.execution.reason == "Verified"'
           [[ "$(kubectl -n iacstack-quickstart get cm compose-my-manual -o jsonpath='{.data.message}')" == "Hello from my approved workflow" ]]
           echo "Tutorial accepted: retained Quickstart alias, separate registry, native approval, technical grant, and verified apply."

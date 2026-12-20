@@ -46,6 +46,9 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name | quot
 {{- range .Values.workflows }}
 {{- $_ := set $namespaces .namespace true }}
 {{- end }}
+{{- if .Values.awsSimple.enabled }}
+{{- $_ := set $namespaces (required "awsSimple.namespace is required" .Values.awsSimple.namespace) true }}
+{{- end }}
 {{- range $namespace := keys $namespaces | sortAlpha }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1

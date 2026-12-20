@@ -5,7 +5,7 @@
   {{- if .IsDir -}}
     {{- $body = printf "%smkdir -p %q\n%s" $body $path (partial "lab-downloads.html" $path) -}}
   {{- else -}}
-    {{- $body = printf "%scurl -fsSL %q -o %q\n" $body (absURL (printf "examples/%s" $path)) $path -}}
+    {{- $body = printf "%scurl -fsSL %q -o %q\n" $body (printf "https://raw.githubusercontent.com/iacstack/iac-stack-controller/main/website/static/examples/%s" $path) $path -}}
   {{- end -}}
 {{- end -}}
 {{- return $body -}}

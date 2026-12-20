@@ -94,8 +94,11 @@ wait_candidate_crds() {
   kubectl wait --for=condition=Established crd/iacstackreconcilerequests.iacstack.io --timeout=120s
 }
 create_stack() {
-  sed "s|version: main$|version: $ref|" "$example/stack.yaml" | kubectl apply -f -
-  kubectl -n "$ns" patch iacstack hello-stack --type=merge -p '{"spec":{"reconciliation":{"driftCheckInterval":"24h"}}}'
+  # Set the long interval in the first generation. A second spec write can
+  # supersede the initial apply and make the visible result NoChanges.
+  sed -e "s|version: main$|version: $ref|" \
+    -e '/^spec:$/a\  reconciliation:\n    driftCheckInterval: 24h' \
+    "$example/stack.yaml" | kubectl apply -f -
   wait_result 0
   [[ "$(stack | jq -er .status.resolvedSource.reference)" == "$ref" ]]
   assert_no_state_lock
@@ -110,6 +113,7 @@ wait_result() {
     fi
     sleep 4
   done
+  printf 'Expected a finished Ready/Verified execution with sequence > %s\n' "$after" >&2
   return 1
 }
 configmap() { kubectl -n iacstack-quickstart get configmap hello-stack -o json; }
@@ -305,6 +309,7 @@ else
   base_chart=oci://ghcr.io/iacstack/charts/iacstack-controller
   helm pull "$base_chart" --version 0.1.1 --destination "$work"
   baseline_runner="ghcr.io/iacstack/iacstack-runner-$runner:v0.1.1"
+  register_native_approval_fixture
   install_chart install "$work/iacstack-controller-0.1.1.tgz" ghcr.io/iacstack/iacstack-controller v0.1.1 IfNotPresent
   wait_crds
   render_workflow "$baseline_runner"
@@ -314,6 +319,10 @@ else
   cm_uid="$(configmap | jq -er .metadata.uid)"
   state_before="$(state_metadata)"
   crds_before="$(crd_identities)"
+  kubectl apply -f "$work/compose/manual/stack.yaml"
+  wait_at_native_gate
+  approval_seq="$(approval_stack | jq -er .status.execution.sequence)"
+  pending_before="$(native_gate_snapshot)"
   # Helm leaves installed CRDs untouched on upgrade: apply candidate packaged CRDs in place first.
   helm show crds "$chart" | kubectl apply --server-side -f -
   wait_candidate_crds
@@ -321,6 +330,8 @@ else
   install_chart upgrade "$chart" iacstack-controller "$VERSION" Never
   wait_candidate_crds
   check_controller_pod
+  [[ "$(native_gate_snapshot)" == "$pending_before" ]]
+  reject_native_gate
   [[ "$(crd_identities)" == "$crds_before" ]]
   [[ "$(stack | jq -er .metadata.uid)" == "$stack_uid" && "$(configmap | jq -er .metadata.uid)" == "$cm_uid" ]]
   [[ "$(state_metadata)" == "$state_before" ]]
@@ -337,5 +348,5 @@ else
   check_scoped_request_and_fleet
   assert_no_state_lock
   echo "Published v0.1.1 to packaged $VERSION upgrade, live CRDs and existing state retained, new reconciled change: PASS" >> "$GITHUB_STEP_SUMMARY"
-  echo "Active approval across upgrade: not exercised by this direct workflow fixture." >> "$GITHUB_STEP_SUMMARY"
+  echo "Managed approval across upgrade: not exercised by the native Argo fixture." >> "$GITHUB_STEP_SUMMARY"
 fi

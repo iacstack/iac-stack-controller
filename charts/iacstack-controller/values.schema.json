@@ -69,6 +69,12 @@
               "output": {
                 "type": "object",
                 "properties": {
+                  "state": { "type": "string" },
+                  "executionProgress": { "type": "string" },
+                  "authorization": { "type": "string" },
+                  "authorizationRequest": { "type": "string" },
+                  "result": { "type": "string" },
+                  "executionResult": { "type": "string" },
                   "resolvedSource": { "type": "string" },
                   "executionBinding": { "type": "string" }
                 }

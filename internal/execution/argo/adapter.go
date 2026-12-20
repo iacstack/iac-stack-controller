@@ -199,7 +199,10 @@ func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters,
 		return invalid("InvalidNativePhase", "")
 	}
 
-	bindingName := names.executionBindingName()
+	names, err := names.outputNames()
+	if err != nil {
+		return invalid("InvalidOutputMapping", "")
+	}
 	outputs := map[string]string{}
 	for _, p := range arr(obj(status["outputs"])["parameters"]) {
 		param := obj(p)
@@ -208,7 +211,7 @@ func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters,
 			continue
 		}
 		switch key {
-		case names.State, names.Authorization, names.Result, bindingName:
+		case names.State, names.Authorization, names.Result, names.ResolvedSource:
 			value, ok := param["value"].(string)
 			if _, exists := outputs[key]; exists || !ok {
 				return invalid("DuplicateOrNonStringOutput", key)
@@ -217,11 +220,11 @@ func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters,
 		}
 	}
 
-	if raw := outputs[bindingName]; raw != "" {
+	if raw := outputs[names.ResolvedSource]; raw != "" {
 		var source execution.ResolvedSource
 		if !execution.DecodeOutput(raw, &source) || source.Identity != req.Identity ||
 			!req.AcceptsResolution(source.Resolution) {
-			return invalid("InvalidResolvedSource", bindingName)
+			return invalid("InvalidResolvedSource", names.ResolvedSource)
 		}
 		out.Resolution = &source.Resolution
 	}

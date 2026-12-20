@@ -3,7 +3,7 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.1)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.3.0)
 
 **Kubernetes reconciliation for your Terraform and OpenTofu workflows.**
 
@@ -29,7 +29,7 @@ You can bring an existing Terraform or OpenTofu pipeline into continuous reconci
 
 ### Operate stacks from the terminal
 
-With [v0.1.1](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.1), use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
+With [v0.3.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.3.0), use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
 
 ### From intent to EC2 in 42 seconds
 
@@ -39,9 +39,9 @@ With [v0.1.1](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1
 
 ## Install and create a stack
 
-The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) takes you from an empty local cluster to your first IaCStack with the `0.1.1` Helm chart. It shows which commands install Argo and the controller, which apply the workflow and stack YAMLs, and how to verify the ConfigMap created by the runner. No cloud credentials are needed.
+The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) takes you from an empty local cluster to your first IaCStack with the `0.3.0` Helm chart. It shows which commands install Argo and the controller, which apply the workflow and stack YAMLs, and how to verify the ConfigMap created by the runner. No cloud credentials are needed.
 
-Already have Kubernetes and Argo Workflows? Follow [the Helm installation guide](https://iacstack.io/docs/getting-started/helm/). The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use the tag `v0.1.1`.
+Already have Kubernetes and Argo Workflows? Follow [the Helm installation guide](https://iacstack.io/docs/getting-started/helm/). The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use the tag `v0.3.0`.
 
 ## Hands-on scenarios
 

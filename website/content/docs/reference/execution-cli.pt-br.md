@@ -72,6 +72,8 @@ outputs:
 
 Configure os mesmos nomes no alias dos values Helm. Para progresso e autorização, mapeie `/tmp/execution-state` e `/tmp/authorization-request` da mesma forma nos steps produtores. Sinais opcionais não devem virar inputs obrigatórios em integrações que os omitem. Os outputs são observados quando o Argo os publica; gravar um arquivo não notifica imediatamente o controller.
 
+A partir da v0.3.0, o registro também aceita `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult`. O YAML abaixo mantém as chaves anteriores, válidas nas duas versões. Os arquivos da CLI e os `globalName` dos exemplos não mudaram. Consulte o [mapeamento e as regras de compatibilidade]({{< relref "/docs/reference/execution-contract" >}}).
+
 ## 4. Workflow com autorização habilitada
 
 A aprovação humana ou por política decide se uma mudança é aceitável. A autorização do controller verifica a identidade e a intenção vigentes. São controles distintos.

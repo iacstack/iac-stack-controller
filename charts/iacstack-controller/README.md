@@ -2,15 +2,15 @@
 
 <img src="../../website/static/brand/logo.svg" alt="IaC Stack Controller" width="300" />
 
-This chart installs the IaCStack CRD, controller Deployment, immutable configuration, controller ServiceAccount, namespace-scoped RBAC, and ClusterIP metrics Service. Install Argo Workflows independently and ensure it watches the namespaces declared in `workflows`. Apply your WorkflowTemplates and executor identities separately.
+This chart installs the IaCStack CRD, controller Deployment, immutable configuration, controller ServiceAccount, controller RBAC, and ClusterIP metrics Service. Install Argo Workflows independently and ensure it watches the namespaces declared in `workflows`. Apply your WorkflowTemplates and executor identities separately.
 
 ## Install
 
-Use the chart's version and the corresponding images from the same release. These commands use the alpha release `v0.1.0-alpha.2`. Release images target Linux/amd64.
+Use the chart's version and the corresponding images from the same release. These commands use the release `v0.3.0`. Release images target Linux/amd64.
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.1.0-alpha.2 --namespace platform-system --create-namespace \
+  --version 0.3.0 --namespace platform-system --create-namespace \
   --values values.yaml --wait --timeout 4m
 ```
 
@@ -21,12 +21,13 @@ Supply your integrations in `values.yaml`. The shipped default references an `ia
 | `image.repository`, `image.tag`, `image.digest` | The tag defaults to `appVersion`. Set a digest to pull by digest. |
 | `image.pullPolicy`, `imagePullSecrets` | Configure how the controller Pod pulls its image and which registry Secrets it uses. |
 | `replicaCount`, `controller.workers`, `controller.leaderElection` | Set deployment size, concurrency, and leader election. Keep election enabled when using multiple replicas. |
-| `controller.stackNamespace` | Namespace watched for stacks. Defaults to the release namespace. Create it first when it differs. |
+| `controller.watchAllNamespaces` | Defaults to `true` in v0.3.0. Set `false` to watch only the stack namespace. |
+| `controller.stackNamespace` | Watched namespace in restricted mode and location of the leader-election lease in either mode. Defaults to the release namespace. Create it first when it differs. |
 | `workflows`, `defaultWorkflow` | Register aliases with namespaces, WorkflowTemplates, execution identities, and execution contracts. With one alias the default can be implicit. |
 | `serviceAccount.create`, `serviceAccount.name` | Use the release name by default or bind an existing controller ServiceAccount in the release namespace. |
 | `resources`, `logLevel` | Set container requests and limits and the controller log level. |
 
-The chart creates the RBAC in the watched stack namespace and in each configured workflow namespace. The execution ServiceAccount belongs to the workflow installation and needs permissions for the selected target and state. Metrics are served at `<release>-metrics:8080/metrics` inside the cluster.
+With cluster-wide observation the chart grants the controller cluster-scoped stack access; restricted mode grants it access in `controller.stackNamespace`. The default alias uses `namespaceMode: stack`. Argo must watch those namespaces, and each must have the referenced WorkflowTemplate and runner ServiceAccount with task-result, backend, target and applicable authorization-claim access. Explicit `namespace` entries continue to run in their fixed namespaces. Observation scope does not change the configured execution namespace. Metrics are served at `<release>-metrics:8080/metrics` inside the cluster.
 
 ## Manage the CRD and upgrades
 

@@ -45,6 +45,8 @@ workflows:
       input:
         intent: intent
       output:
+        # Alternative keys: executionProgress, authorizationRequest, executionResult, executionBinding.
+        # If paired with a legacy key, both must name the same Argo output.
         state: execution-state
         authorization: authorization-request
         result: execution-result

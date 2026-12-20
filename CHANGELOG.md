@@ -4,6 +4,13 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+### v0.3.0 candidate — Multi-namespace execution
+
+- Watch IaCStacks cluster-wide by default in the Helm chart; opt out with `controller.watchAllNamespaces: false` to preserve the previous watch scope.
+- By default the chart’s workflow alias executes in the stack namespace (`namespaceMode: stack`). An explicitly registered workflow namespace remains fixed. Set up Argo, WorkflowTemplates and runner identities in execution namespaces before enrolling them.
+- Accept new registry output keys `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` as aliases of `resolvedSource`, `state`, `authorization` and `result`. Reject conflicting pairs; Argo parameter names and payloads are unchanged. `intent` and `approvalRequest` are unchanged.
+- Upgrade: review the watch scope and keep existing fixed aliases, namespaces and backend state unless intentionally migrating. See the [Helm lifecycle guide](https://iacstack.io/docs/operations/helm-lifecycle/).
+
 ## v0.2.0 — Reconciliation triggers
 
 - Add opt-in calendar-based drift checks with five-field cron and a named IANA time zone, as an alternative to the existing drift interval. Existing interval manifests retain their behavior.

@@ -117,7 +117,9 @@ Trechos dos logs do teste automatizado em Kind: o primeiro apply criou o ConfigM
 
 ## 5. Continue ou limpe o ambiente
 
-Continue no mesmo cluster para [aprovação, OPA e drift]({{< relref "/docs/kind-labs" >}}), [adicione uma etapa ao workflow]({{< relref "/docs/tutorials/create-workflow" >}}) ou [sincronize a stack a partir do Git]({{< relref "/docs/tutorials/sync-from-git" >}}).
+**Próximo passo:** [Crie e registre seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}) e veja como Argo, runner e IaC Stack se conectam num fluxo com aprovação.
+
+No mesmo cluster, você também pode [testar aprovação, OPA e drift]({{< relref "/docs/kind-labs" >}}) ou [sincronizar a stack a partir do Git]({{< relref "/docs/tutorials/sync-from-git" >}}).
 
 Se terminou, exclua somente o cluster descartável criado neste guia:
 

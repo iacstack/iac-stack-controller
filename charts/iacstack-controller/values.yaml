@@ -47,3 +47,14 @@ workflows:
         authorization: authorization-request
         result: execution-result
         resolvedSource: resolved-source
+
+# Off by default. Install the example workflow, never AWS infrastructure or IAM.
+awsSimple:
+  enabled: false
+  namespace: ""
+  serviceAccountName: ""
+  runnerImage: ""
+  state:
+    bucket: ""
+    region: ""
+    prefix: ""

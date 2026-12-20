@@ -117,7 +117,9 @@ Kind regression log excerpts: the first apply created the ConfigMap; a later wor
 
 ## 5. Continue or clean up
 
-Keep the same cluster to [try approval, OPA, and drift]({{< relref "/docs/kind-labs" >}}), [add a step to your workflow]({{< relref "/docs/tutorials/create-workflow" >}}), or [sync a stack from Git]({{< relref "/docs/tutorials/sync-from-git" >}}).
+**Next step:** [Create and register your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}) to see how Argo, the runner, and IaC Stack work together in an approval flow.
+
+You can also use the same cluster to [try approval, OPA, and drift]({{< relref "/docs/kind-labs" >}}) or [sync a stack from Git]({{< relref "/docs/tutorials/sync-from-git" >}}).
 
 When finished, delete only the disposable cluster created in this guide:
 

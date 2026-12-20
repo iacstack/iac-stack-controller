@@ -42,6 +42,8 @@ Plan resolves the module and saves the plan; it returns `NoChanges` when there i
 kubectl apply -k my-workflows
 ```
 
+{{< workflow-authoring-yaml "Full WorkflowTemplate YAML (including outputs)" >}}
+
 ## 2. Keep the contract and register the alias
 
 | Field | Who uses it |

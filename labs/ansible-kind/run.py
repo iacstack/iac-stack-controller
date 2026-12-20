@@ -2,6 +2,8 @@
 """Run the isolated Ansible integration against a published IaC Stack release."""
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
+from shutil import which
+from tempfile import gettempdir
 import json
 import re
 import sys
@@ -18,8 +20,8 @@ SA = "iacstack-ansible-lab"
 DESIRED = "managed-by-ansible"
 DRIFT = "manually-drifted"
 REPO = "https://github.com/iacstack/iac-stack-controller.git"
-BASELINE = "v0.2.0"
-CHART_DIGEST = "sha256:795201abfcf2637b66896128a141caa5c9afc1746c8c40be150bc7c2591f29bc"
+BASELINE = "v0.3.0"
+V020_CHART_DIGEST = "sha256:795201abfcf2637b66896128a141caa5c9afc1746c8c40be150bc7c2591f29bc"
 NGINX = "docker.io/library/nginx:1.28.0-alpine"
 
 
@@ -29,6 +31,9 @@ def manifest(kind, name, namespace=WORKFLOWS, *, api="v1", **fields):
 
 class AnsibleLab(Lab):
     def setup(self):
+        missing = [name for name in ("docker", "git", "helm", "kind", "kubectl") if not which(name)]
+        require(not missing, f"Missing prerequisites on PATH: {', '.join(missing)}")
+        print(f"Starting disposable Kind cluster {self.cluster} (IaC Stack {self.args.release})", flush=True)
         self.diagnostics.mkdir(parents=True, mode=0o700)
         self.revision = command("git", "rev-parse", "HEAD").stdout.strip()
         require(re.fullmatch(r"[0-9a-f]{40}", self.revision), "Expected a checked-out commit")
@@ -89,8 +94,8 @@ class AnsibleLab(Lab):
         pulled = command("helm", "pull", chart_uri, "--version", version, "--destination", self.diagnostics)
         digest = re.search(r"(?m)^Digest: (sha256:[a-f0-9]{64})$", pulled.stderr + pulled.stdout)
         require(digest and chart.is_file(), "Published chart download or digest missing")
-        if self.args.release == BASELINE:
-            require(digest[1] == CHART_DIGEST, "Published v0.2.0 chart digest differs from the expected release")
+        if self.args.release == "v0.2.0":
+            require(digest[1] == V020_CHART_DIGEST, "Published v0.2.0 chart digest differs from the expected release")
         metadata = yaml.safe_load(command("helm", "show", "chart", chart).stdout)
         require(str(metadata["version"]) == version and
                 str(metadata["appVersion"]).removeprefix("v") == version,
@@ -206,6 +211,10 @@ class AnsibleLab(Lab):
         require(DESIRED in created["data"]["index.html"], "Ansible did not create the expected page")
         self.nginx()
         self.http(DESIRED)
+        if self.args.profile == "first":
+            require(len(self.workflows(NAME)) == 1, "Expected exactly one workflow for the first visit")
+            print(f"PASS First Nginx with Ansible on {self.args.release}", flush=True)
+            return
         original = self.nginx_identity()
 
         self.apply(manifest("IaCStackReconcileRequest", NAME, STACKS, api="iacstack.io/v1alpha1",
@@ -239,16 +248,26 @@ class AnsibleLab(Lab):
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("--diagnostics", required=True)
-    parser.add_argument("--release", default=BASELINE, help="Exact published stable tag (default: v0.2.0)")
+    parser.add_argument("--diagnostics", default=str(Path(gettempdir()) / "iacstack-ansible"),
+                        help="Directory for lab logs and the isolated kubeconfig")
+    parser.add_argument("--release", default=BASELINE, help=f"Exact published stable tag (default: {BASELINE})")
+    parser.add_argument("--profile", choices=("first", "full"), default="first",
+                        help="First HTTP page only, or also run drift repair and idempotence")
+    parser.add_argument("--keep-cluster", action="store_true",
+                        help="Leave the throwaway cluster for local inspection; delete it manually afterwards")
     args = parser.parse_args()
     if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", args.release):
         parser.error("--release must be an exact stable version, e.g. v0.2.0")
     lab = AnsibleLab(Namespace(engine="tofu", scenario=["ansible"], timeout=300,
-                               diagnostics=args.diagnostics, keep_cluster=False, release=args.release))
+                               diagnostics=args.diagnostics, keep_cluster=args.keep_cluster,
+                               release=args.release, profile=args.profile))
     try:
         lab.setup()
         lab.scenario()
+        if args.keep_cluster:
+            print("Local preview (open http://127.0.0.1:8080 in your browser):", flush=True)
+            print(f'  kubectl --kubeconfig "{lab.kubeconfig}" -n {WORKFLOWS} '
+                  f'port-forward deployment/{NAME} 8080:80 --address 127.0.0.1', flush=True)
     except Exception:
         try:
             lab.collect()
@@ -258,6 +277,9 @@ def main():
         raise
     finally:
         lab.close()
+        if args.keep_cluster and lab.kubeconfig.exists():
+            print(f'Remove the retained cluster: kind delete cluster --name "{lab.cluster}" '
+                  f'--kubeconfig "{lab.kubeconfig}"', flush=True)
 
 
 if __name__ == "__main__":

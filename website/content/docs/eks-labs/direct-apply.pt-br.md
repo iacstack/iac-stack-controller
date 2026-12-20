@@ -4,23 +4,35 @@ weight: 10
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
-## O que você vai testar
+Aplique o manifesto preparado no [guia EKS]({{< relref "/docs/eks-labs" >}}). Este cenário cria um Security Group na VPC de sandbox sem aguardar aprovação humana.
 
-Crie um Security Group vazio na VPC do laboratório. Você verá o Terraform propor um recurso e o Argo seguir automaticamente até o apply.
-
-## 1. Confira o EKS e o workflow
-
-Conclua [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}). No diretório eks-lab com os arquivos renderizados, confira o contexto e leia o manifesto antes de enviá-lo.
+## 1. Envie e confira a stack
 
 ```bash
 kubectl config current-context
-kubectl -n argo-workflows get workflowtemplate iacstack-direct-aws-sg
-cat rendered/direct-stack.yaml
+kubectl apply --dry-run=server -f rendered/direct-stack.yaml
+kubectl apply -f rendered/direct-stack.yaml
+kubectl -n platform-system wait --for=condition=Ready iacstack/direct-apply-security-group --timeout=5m
+kubectl -n platform-system get iacstack direct-apply-security-group
 ```
 
-![Fluxo de execução do Terraform]({{< site-asset "diagrams/workflow-direct.pt-br.svg" >}})
+Confira o recurso na AWS na mesma sessão usada no setup:
 
-### Onde está a pipeline deste cenário?
+```bash
+bash lab-aws.sh ec2 describe-security-groups \
+  --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-sg" \
+  --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
+```
+
+Espere uma linha para `iacstack-lab-sg`, com ID `sg-…` e a VPC do lab.
+
+## 2. Limpe ou explore
+
+Para remover o recurso, siga a [limpeza pelo Terraform]({{< relref "/docs/eks-labs/cleanup" >}}). A stack usa `Retain`: apagar só o CR não apaga o Security Group. Mantenha o cluster, o acesso do runner e o state até confirmar a remoção.
+
+Quer revisar o plano antes do apply? Veja o [cenário com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}).
+
+## Como a intenção chega ao Terraform
 
 **Pedido:** [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) · **Registro do alias:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Pipeline completa:** [direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}).
 
@@ -57,50 +69,3 @@ No passo `plan` do workflow direto, o runner lê `.intent.inputs.vpc_id`, confer
 
 Para usar seu próprio módulo, aponte `sourceRef` para seu repositório, caminho e revisão e selecione um WorkflowTemplate que o aceite. Esse workflow pode mapear seus `spec.inputs` para variáveis do Terraform e usar seu runner, backend e permissões. O template do lab confere de propósito o repositório, o caminho e os nomes das stacks, então não basta trocar só o `sourceRef` nesse template. Veja [Traga sua própria pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}) para adaptar o exemplo.
 
-## 2. Solicite a execução
-
-```bash
-kubectl apply --dry-run=server -f rendered/direct-stack.yaml
-kubectl apply -f rendered/direct-stack.yaml
-kubectl -n platform-system get iacstack direct-apply-security-group -w
-```
-
-Quando a tentativa aparecer, encerre o watch com Ctrl+C. Copie o nome retornado abaixo e abra o workflow com esse nome na lista do Argo.
-
-```bash
-STACK=direct-apply-security-group
-WF=$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.status.execution.workflow}')
-kubectl -n argo-workflows get workflow "$WF"
-```
-
-## 3. Leia o plano no Argo
-
-No grafo, abra **Terraform-Plan → Logs → main**. Na primeira execução, procure `Plan: 1 to add, 0 to change, 0 to destroy.` e confirme que o recurso proposto é um Security Group na VPC do lab. Este cenário usa só o log nativo do Terraform. O relatório HTML entra no lab de aprovação manual.
-
-O Argo segue para **Terraform-Apply** sem pausa. Se o plano não tiver mudanças, a stack informa `NoChanges` e o Apply não roda.
-
-## 4. Confira o efeito na AWS
-
-1. Aguarde **Terraform-Apply** terminar no Argo. Confira `Verified` na stack:
-
-   ```bash
-   kubectl -n platform-system get iacstack "$STACK" -o json | jq '.status'
-   ```
-
-2. Na mesma sessão AWS do setup, liste os Security Groups com o nome esperado na VPC do lab. A primeira coluna mostra o ID criado (prefixo `sg-`):
-
-   ```bash
-   bash lab-aws.sh ec2 describe-security-groups \
-     --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-sg" \
-     --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
-   ```
-
-3. O esperado é uma linha com o nome `iacstack-lab-sg` e o ID da sua VPC. Se você já tem o ID retornado acima, pode confirmar o grupo diretamente:
-
-   ```bash
-   read -r -p 'ID do Security Group retornado pela AWS: ' SG_ID
-   bash lab-aws.sh ec2 describe-security-groups --group-ids "$SG_ID" \
-     --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
-   ```
-
-[2. Apply com aprovação]({{< relref "/docs/eks-labs/manual-approval" >}}) · [Encerrar o laboratório]({{< relref "/docs/eks-labs/cleanup" >}})

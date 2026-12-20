@@ -1,7 +1,7 @@
 ---
 title: Quickstart no EKS
 linkTitle: Labs no EKS
-description: Prepare um EKS isolado e execute três cenários de Terraform na AWS.
+description: Crie e confira seu primeiro Security Group com Terraform no EKS.
 weight: 12
 aliases: ["/docs/getting-started/eks/"]
 toc_hide: true
@@ -12,11 +12,9 @@ hide_summary: true
 
 ## O que você vai testar
 
-Use um EKS que você já tem para testar Terraform na AWS. Comece pelo Security Group direto, depois veja o que muda com aprovação e OPA. Cada cenário roda sozinho.
+Em um EKS de sandbox já disponível, crie um Security Group sem regras de entrada. Você não precisa abrir a interface do Argo para esse primeiro teste.
 
-[1. Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
-
-Este laboratório de referência usa o chart e o runner v0.3.0. Ele demonstra Terraform em uma conta AWS de sandbox; não certifica a v0.4.0 em EKS. Para instalar a versão atual num cluster existente, siga o [guia Helm]({{< relref "/docs/getting-started/helm" >}}).
+Este guia usa chart e runner v0.4.0. Essa versão não foi requalificada no EKS.
 
 ## 1. Confira os pré-requisitos
 
@@ -60,17 +58,17 @@ kubectl -n argo-workflows create role iacstack-quickstart-results \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-Crie as roles IAM na conta sandbox e use [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-association.html) para associar cada role à ServiceAccount abaixo, no namespace `argo-workflows`. Use as políticas renderizadas como exemplos e preencha a relação de confiança em [`pod-trust.json`]({{< site-asset "examples/eks-lab/pod-trust.json" >}}).
+No cenário direto, reutilize uma role autorizada ou crie uma com `rendered/sg-permissions.json` e a [trust policy]({{< site-asset "examples/eks-lab/pod-trust.json" >}}). Ela precisa acessar o state, o lock e os artefatos do lab no S3 e criar/remover o Security Group na VPC do lab. Associe a role à ServiceAccount `iacstack-aws-sg` em `argo-workflows` via Pod Identity. A identidade AWS é do runner, não do controller.
 
-O alias em [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) liga o pedido da stack ao WorkflowTemplate (`templateRef.name`) e à ServiceAccount (`serviceAccountName`). O Argo usa essa conta no pod do runner, que recebe as permissões da role IAM. O controller não usa essas permissões.
+Se for criar a role, substitua `LAB_CLUSTER_NAME` pelo nome do cluster e `LAB_SERVICE_ACCOUNT` por `iacstack-aws-sg` na trust policy antes de salvá-la. Use `rendered/sg-permissions.json` como política de permissões da role.
 
-| Lab | ServiceAccount | Política de exemplo |
-| --- | --- | --- |
-| Direto e manual | `iacstack-aws-sg` | `sg-permissions.json` |
-| OPA | `iacstack-opa-aws` | `opa-permissions.json` |
-| Para ler HTML no manual e no OPA | A ServiceAccount do servidor Argo | `reader-permissions.json` |
+```bash
+bash lab-aws.sh eks create-pod-identity-association \
+  --cluster-name YOUR_CLUSTER_NAME --namespace argo-workflows \
+  --service-account iacstack-aws-sg --role-arn YOUR_ROLE_ARN
+```
 
-Para o leitor de HTML, confira o nome da ServiceAccount do servidor com `kubectl -n argo-workflows get deployment argo-workflows-server -o jsonpath="{.spec.template.spec.serviceAccountName}"`.
+Se a associação já existe com a role correta, pule esse comando.
 
 ## 4. Instale o controller e os workflows
 
@@ -78,7 +76,7 @@ Use uma instalação dedicada: os values registram os aliases dos labs e substit
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.3.0 --namespace platform-system --create-namespace \
+  --version 0.4.0 --namespace platform-system --create-namespace \
   --values rendered/controller-values.yaml --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
 kubectl apply --dry-run=server -k rendered &&
@@ -87,7 +85,13 @@ kubectl -n argo-workflows get workflowtemplate \
   iacstack-direct-aws-sg iacstack-manual-aws-sg iacstack-governed-opa-aws
 ```
 
-## 5. Abra o Argo
+## 5. Crie e confira o primeiro recurso
+
+[Envie a stack, confira o Security Group na AWS e faça a limpeza]({{< relref "/docs/eks-labs/direct-apply" >}}).
+
+## Opcional: prepare aprovação e OPA
+
+Para OPA, associe `opa-permissions.json` à role de `iacstack-opa-aws`. Para ler HTML, associe uma role com `reader-permissions.json` à ServiceAccount do Argo Server.
 
 Se você já tem acesso à interface, use-o. Para um Argo dedicado ao lab, configure o acesso por token e TLS:
 

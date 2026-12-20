@@ -75,6 +75,10 @@ elif "/jobs?" in " ".join(args):
         jobs = [{"name": f"Kind / {e} / {g}", "conclusion": "success"}
                 for e in ("tofu", "terraform")
                 for g in ("governance", "independent", "lifecycle", "recovery", "active-execution", "adoption")]
+        if os.environ.get("FOCUSED"):
+            jobs = [{"name": "Kind / terraform / v0.4.0-operational-contract",
+                     "conclusion": os.environ.get("FOCUSED_RESULT", "success")},
+                    {"name": "Regression gate", "conclusion": os.environ.get("GATE_RESULT", "success")}]
         if os.environ.get("INCOMPLETE"):
             jobs.pop()
     else:
@@ -85,7 +89,7 @@ elif "/actions/runs/" in " ".join(args):
     workflow = "iacstack-kind-e2e" if kind else "release-candidate"
     sha = os.environ["MOCK_KIND_SHA" if kind else "MOCK_SOURCE"]
     print(json.dumps({"event": "workflow_dispatch", "conclusion": "success",
-                      "head_branch": "test/release-homologation",
+                      "head_branch": os.environ.get("MOCK_BRANCH", "test/release-homologation"),
                       "head_repository": {"full_name": os.environ["GITHUB_REPOSITORY"]},
                       "path": f".github/workflows/{workflow}.yml", "head_sha": sha}))
 else:
@@ -146,6 +150,24 @@ else:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotEqual(self.invoke("verify-kind", MOCK_KIND="1", INCOMPLETE="1").returncode, 0)
         self.assertNotEqual(self.invoke("verify-kind", MOCK_KIND="1", MOCK_KIND_SHA="f" * 40).returncode, 0)
+
+    def test_focused_v040_requires_explicit_version_bound_exact_evidence(self):
+        exact = {"MOCK_KIND": "1", "FOCUSED": "1", "KIND_PROFILE": "terraform-v040", "VERSION": "v0.4.0"}
+        result = self.invoke("verify-kind", **exact)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for overrides in (
+            {"VERSION": "v0.4.1"},
+            {"KIND_PROFILE": "full"},
+            {"KIND_PROFILE": "unknown"},
+            {"MOCK_KIND_SHA": "f" * 40},
+            {"MOCK_BRANCH": "test/another-branch"},
+            {"FOCUSED_RESULT": "failure"},
+            {"GATE_RESULT": "skipped"},
+            {"INCOMPLETE": "1"},
+            {"FOCUSED": ""},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertNotEqual(self.invoke("verify-kind", **(exact | overrides)).returncode, 0)
 
 
 if __name__ == "__main__":

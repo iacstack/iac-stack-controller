@@ -44,7 +44,7 @@ pageRef = '/docs/labs'
 weight = 15
 
 [[languages.pt-br.menu.main]]
-name = 'Guias'
+name = 'Guides'
 pageRef = '/docs/tutorials'
 weight = 17
 

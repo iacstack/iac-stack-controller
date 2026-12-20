@@ -50,10 +50,11 @@ kubectl apply -k my-workflows
 |---|---|
 | `intent` | O controller envia operação, origem e inputs da stack ao workflow. |
 | `resolved-source` | Se a intenção pede o módulo `infra/s3` em `main`, o runner devolve o commit efetivo do módulo e o vínculo de state usados no plano. Não é o SHA dos scripts. |
+| `execution-state` | Andamento informado pelo workflow, como espera por aprovação. Não é o state do Terraform nem o resultado final. |
 | `execution-result` | O workflow devolve o resultado funcional, como `Verified`, `NoChanges` ou `Blocked`. |
 | `authorization-request` | Com `contract.authorization: true`, o workflow pede a autorização do plano revisado e o runner reivindica o grant antes de aplicar. A aprovação decide **se** aplicar; o grant confirma **qual tentativa** ainda pode aplicar. |
 
-O Argo lê os arquivos declarados em `outputs.parameters.valueFrom.path` e publica no Workflow os que têm `globalName`. Os nomes no Argo são livres; as chaves e o formato do contrato, não. Exemplo: use `output.resolvedSource: source-info` no alias e `globalName: source-info` no Argo. `output.result` mapeia o nome do output, não valores como `Verified`. Com autorização desligada em uma integração confiável, retire pedido e reivindicação do grant, não os outros três sinais. Veja o [contrato completo]({{< relref "/docs/reference/execution-contract" >}}).
+O Argo lê os arquivos declarados em `outputs.parameters.valueFrom.path` e publica no Workflow os que têm `globalName`. Os nomes no Argo são livres; as chaves e o formato do contrato, não. Exemplo: use `output.resolvedSource: source-info` no alias e `globalName: source-info` no Argo. `output.result` mapeia o nome do output, não valores como `Verified`. Com autorização desligada em uma integração confiável, omita só o pedido de autorização e a reivindicação do grant. Veja o [contrato completo]({{< relref "/docs/reference/execution-contract" >}}).
 
 Para registrar o alias, atualize a configuração de inicialização do controller. Com as execuções em andamento concluídas, copie a configuração atual:
 

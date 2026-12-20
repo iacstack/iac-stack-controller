@@ -21,6 +21,8 @@ Faça estes exercícios no cluster descartável do [Quickstart com Kind]({{< rel
 
 ## Prepare os exemplos de workflow
 
+Tenha o Git instalado para baixar os exemplos da branch padrão (`main`).
+
 Para os exercícios de aprovação e OPA, fique no diretório `quickstart` da instalação e mantenha o contexto `kind-iacstack-quickstart`. Você precisa de `jq` pra consultar o status do Argo e de uma StorageClass padrão pra provisionar o PVC de trabalho. Aguarde o fim do apply direto antes de atualizar o chart. O exercício de drift usa só o workflow direto e não depende dessa preparação.
 
 ```bash
@@ -30,7 +32,7 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
 }
 kubectl get storageclass
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.1.1
+CHART_VERSION=0.3.0
 {{< lab-assets "consumer" >}}
 {{< lab-assets "kind-lab" >}}
 kubectl apply -k consumer

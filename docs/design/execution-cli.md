@@ -1,6 +1,6 @@
 # IaC Stack CLI — Execution Contract Client
 
-**Status:** Implemented in the [POC runner](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f/docs/flows/iacstack-execution-cli.md). Standalone extraction and distribution remain open.  
+**Status:** Implemented and distributed in the standalone IaC Stack runner. See the [current CLI guide](../iacstack-execution-cli.md).
 **Scope:** Standalone IaC Stack Controller, after extraction from the Platform Engineering proof of concept.  
 **Related:** [Planned evolutions](../planned-evolutions.md#evolution-002--execution-contract-cli) · [Product overview](../../README.md)
 

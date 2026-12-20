@@ -78,6 +78,8 @@ This fragment of the `plan` template shows how a Pod runs a command and returns 
 
 The `container` is your runner. `image` points at the reference runner, `command` and `args` select a script, and `env` maps Argo values to variables the script reads. You can supply your own runner, commands, and variables while keeping the contract. `outputs.parameters.valueFrom.path` reads a file from the Pod. The template publishes signals that the controller needs at Workflow scope using `globalName`; step-local outputs such as `plan-exit` and `plan-token` wire the example together.
 
+This is **one** design, not an IaC Stack constraint. You can use `steps` or a DAG, add checks and policies, replace the runner image and scripts, and define your own parameters, environment variables, and artifacts. These are Argo choices; IaC Stack only needs the contract signals, including enforcement of technical authorization when enabled. Identity, permissions, and storage still follow platform rules. Explore Argo's [WorkflowTemplate guide](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [field reference](https://argo-workflows.readthedocs.io/en/release-3.7/fields/), and [DAG guide](https://argo-workflows.readthedocs.io/en/release-3.7/walk-through/dag/).
+
 ### Which signals are part of the contract?
 
 | Signal | Responsibility |

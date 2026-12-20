@@ -3,7 +3,7 @@ title: Integration and customization guides
 linkTitle: Guides
 description: Integrate Git, adapt workflows, and bring your own runner.
 weight: 30
-aliases: ["/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-security-review/", "/docs/tutorials/infracost-review/"]
+aliases: ["/guides/", "/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-security-review/", "/docs/tutorials/infracost-review/"]
 ---
 
 If you have not run your first stack, [start in Kind]({{< relref "/docs/getting-started/quickstart" >}}). Come back here to adapt a pipeline, connect Git, or evaluate adoption.

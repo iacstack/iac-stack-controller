@@ -2,6 +2,7 @@
 title: Hands-on Labs
 description: Choose a local lab without a cloud account or run Terraform against AWS in an existing EKS sandbox.
 weight: 10
+aliases: ["/labs/"]
 ---
 
 Pick an environment first, then choose what to observe. The two tracks are independent. If this is your first time with the controller, start with Kind.

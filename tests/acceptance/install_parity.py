@@ -87,6 +87,8 @@ class InstallParityTest(unittest.TestCase):
         script = next(d["data"]["run.sh"] for d in resources
                       if d["kind"] == "ConfigMap" and "run.sh" in d["data"])
         subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+        subprocess.run(["bash", "-n", str(ROOT / "website/static/examples/aws-simple/connect-eks-identity.sh")],
+                       check=True)
 
 
 if __name__ == "__main__":

@@ -43,6 +43,8 @@ kubectl -n platform-system get iacstack
 
 Helm installs the selected chart’s bundled CRDs on a fresh install and leaves existing CRDs in place. If another application manages them, let it apply the selected version of all bundled CRDs first and then pass `--skip-crds` to Helm on installation. [Helm CRD lifecycle](https://helm.sh/docs/topics/charts/#limitations-on-crds)
 
+For v0.2.0 to v0.3.0 upgrades, set `controller.watchAllNamespaces: false` explicitly if you want to keep the previous watch scope. Preserve `controller.stackNamespace`, aliases with a fixed `namespace`, templates, ServiceAccounts and backend state. Do not let two controllers watch the same stack. To adopt per-domain execution later, install the prerequisites from the [installation guide]({{< relref "/docs/getting-started/helm" >}}) in each namespace and verify with a test stack before moving aliases. Enabling cluster scope does not require moving CRs or changing their backends.
+
 ## Roll back the release
 
 Use `helm history iacstack-controller -n platform-system` to identify the previous compatible revision. For example, restore revision 1 with:

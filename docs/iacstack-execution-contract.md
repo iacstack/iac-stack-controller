@@ -65,6 +65,17 @@ O resultado aceita `NoChanges` sem alteração para `apply`, `Verified` após al
 
 Os diagnósticos opcionais são `reason`, `message` e `details` como mapa curto de strings. Códigos técnicos, hashes adequados para consulta e mensagens curtas são aceitos. Mantenha segredos, planos, state e configuração sensível fora dos parâmetros e do status. A lógica de autorização usa os campos tipados. O adapter recusa envelopes incompatíveis, duplicados, maiores que 4 KiB, de identidade divergente ou com resultados contraditórios.
 
+Desde a v0.3.0, o registro de aliases aceita as seguintes chaves equivalentes, sem mudar o protocolo:
+
+| Chave de saída do alias (v0.3.0+) | Chave anterior (ainda aceita) | `globalName` de referência no Argo |
+| --- | --- | --- |
+| `executionBinding` | `resolvedSource` | `resolved-source` |
+| `executionProgress` | `state` | `execution-state` |
+| `authorizationRequest` | `authorization` | `authorization-request` |
+| `executionResult` | `result` | `execution-result` |
+
+O registro rejeita chaves equivalentes mapeadas para nomes diferentes. O nome configurado deve corresponder ao `globalName` do WorkflowTemplate. `parameters.input.intent`, `parameters.output.approvalRequest` e os envelopes JSON permanecem como antes.
+
 ## Estados, autorização e claim
 
 Com `contract.authorization` ausente ou `true`, o controller registra `Pending` no agendamento e observa `Running`, `Waiting` e `AuthorizationRequested` pelo adapter. Confere identidade, intenção vigente, dependências, suspensão e cancelamento antes de gravar `status.execution.authorization`. O executor espera o token correspondente, verifica a intenção na API e registra somente o claim.

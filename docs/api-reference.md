@@ -75,6 +75,10 @@ spec:
 
 The `deletionPolicy` field uses `Retain` as the safe default and `Destroy` to request governed teardown upon deletion. Setting `destroy: true` expresses explicit destruction intent while the stack resource still exists. Neither setting bypasses workflow governance or grants implicit authorization to modify infrastructure.
 
+## Namespaces
+
+An IaCStack is namespaced; stacks with the same name in different namespaces are separate resources. Dependencies still resolve within the stack namespace. Starting with v0.3.0, the controller Helm chart watches all namespaces by default; set `controller.watchAllNamespaces: false` to restrict it to `controller.stackNamespace`. A registered workflow alias uses its fixed `namespace` when specified, or the stack namespace with `namespaceMode: stack`. This choice does not isolate Terraform/OpenTofu state or cloud resources; configure distinct backend keys and target ownership where appropriate.
+
 ## Reconciliation triggers
 
 Use an interval or opt in to five-field cron with a separate IANA time zone. A named request slot can request a check of an existing stack independently of its schedule. See [reconciliation triggers](reconciliation-triggers.md) for RBAC, scheduling semantics and upgrade requirements.

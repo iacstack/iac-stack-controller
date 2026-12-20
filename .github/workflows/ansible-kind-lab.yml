@@ -1,0 +1,65 @@
+name: Ansible lab on Kind
+
+on:
+  push:
+    branches: ['lab/ansible-kind']
+    paths:
+      - 'labs/ansible-kind/**'
+      - '.github/workflows/ansible-kind-lab.yml'
+  pull_request:
+    paths:
+      - 'labs/ansible-kind/**'
+      - '.github/workflows/ansible-kind-lab.yml'
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Exact published IaC Stack release
+        required: true
+        default: v0.2.0
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ansible-kind-lab-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  ansible:
+    name: Kind / Ansible / Nginx
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      IACSTACK_LAB_RELEASE: ${{ inputs.release || 'v0.2.0' }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare Kind and Python
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/ansible-lab-venv"
+          "$RUNNER_TEMP/ansible-lab-venv/bin/pip" install PyYAML==6.0.3
+      - name: Run Ansible lab
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/ansible-kind"
+          "$RUNNER_TEMP/ansible-lab-venv/bin/python" -u labs/ansible-kind/run.py \
+            --release "$IACSTACK_LAB_RELEASE" --diagnostics "$RUNNER_TEMP/ansible-kind" \
+            2>&1 | tee "$RUNNER_TEMP/ansible-kind/run.log"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ansible-kind-diagnostics
+          path: |
+            ${{ runner.temp }}/ansible-kind
+            !${{ runner.temp }}/ansible-kind/**/kubeconfig
+            !${{ runner.temp }}/ansible-kind/**/*.tgz
+          retention-days: 7

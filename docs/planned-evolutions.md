@@ -1,4 +1,6 @@
-# Planned evolutions
+# Planned evolutions: design history
+
+> For current priorities and delivery status, use the [product roadmap](product-roadmap.md). The entries below preserve the original proposals, identifiers, and design details; their historical checklists are not a second roadmap.
 
 **Status as of 2026-11-30.** Checked items are implemented in the [POC baseline](https://github.com/DavidFerreira21/platform-engineering-poc/tree/a96650935c67f0a14e4858608c9d7d53f52e476f). Open items track standalone delivery, future design or acceptance evidence. The official repository currently contains the product and design documentation.
 

@@ -15,7 +15,7 @@ on:
       release:
         description: Exact published IaC Stack release
         required: true
-        default: v0.2.0
+        default: v0.3.0
         type: string
 
 permissions:
@@ -27,11 +27,16 @@ concurrency:
 
 jobs:
   ansible:
-    name: Kind / Ansible / Nginx
+    name: Kind / Ansible / Nginx / ${{ matrix.profile }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [first, full]
     env:
-      IACSTACK_LAB_RELEASE: ${{ inputs.release || 'v0.2.0' }}
+      IACSTACK_LAB_RELEASE: ${{ inputs.release || 'v0.3.0' }}
+      IACSTACK_LAB_PROFILE: ${{ matrix.profile }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -52,12 +57,12 @@ jobs:
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/ansible-kind"
           "$RUNNER_TEMP/ansible-lab-venv/bin/python" -u labs/ansible-kind/run.py \
-            --release "$IACSTACK_LAB_RELEASE" --diagnostics "$RUNNER_TEMP/ansible-kind" \
+            --release "$IACSTACK_LAB_RELEASE" --profile "$IACSTACK_LAB_PROFILE" --diagnostics "$RUNNER_TEMP/ansible-kind" \
             2>&1 | tee "$RUNNER_TEMP/ansible-kind/run.log"
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: ansible-kind-diagnostics
+          name: ansible-kind-diagnostics-${{ matrix.profile }}
           path: |
             ${{ runner.temp }}/ansible-kind
             !${{ runner.temp }}/ansible-kind/**/kubeconfig

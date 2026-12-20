@@ -335,8 +335,14 @@ else
   wait_at_native_gate
   approval_seq="$(approval_stack | jq -er .status.execution.sequence)"
   pending_before="$(native_gate_snapshot)"
-  # Helm leaves installed CRDs untouched on upgrade: apply candidate packaged CRDs in place first.
-  helm show crds "$chart" | kubectl apply --server-side -f -
+  # This disposable fixture is Helm-owned. Do not take fields from another manager
+  # or delete/recreate a CRD. Verify the existing owner and dry-run the exact apply.
+  kubectl get crd iacstacks.iacstack.io -o json --show-managed-fields |
+    jq -e 'any(.metadata.managedFields[];
+      .manager=="helm" and .operation=="Apply" and (.fieldsV1["f:spec"] | has("f:versions")))' >/dev/null
+  helm show crds "$chart" > "$work/candidate-crds.yaml"
+  kubectl apply --server-side --field-manager=helm --dry-run=server -f "$work/candidate-crds.yaml"
+  kubectl apply --server-side --field-manager=helm -f "$work/candidate-crds.yaml"
   wait_candidate_crds
   render_workflow "$candidate_runner"
   install_chart upgrade "$chart" iacstack-controller "$VERSION" Never

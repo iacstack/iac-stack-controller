@@ -1,0 +1,263 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: my-manual
+  namespace: argo-workflows
+spec:
+  entrypoint: main
+  serviceAccountName: iacstack-quickstart
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+    - name: intent
+    - name: runner-image
+      value: ghcr.io/iacstack/iacstack-runner-opentofu:v0.2.0
+    - name: scripts-repository
+      value: https://github.com/iacstack/iac-stack-controller.git
+    - name: scripts-path
+      value: examples/composable-pipeline/scripts
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+  - metadata:
+      name: workspace
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources:
+        requests:
+          storage: 1Gi
+  templates:
+  - name: main
+    steps:
+    - - name: prepare
+        template: prepare
+    - - name: validate
+        template: validate
+        arguments:
+          parameters:
+          - name: scripts-digest
+            value: '{{steps.prepare.outputs.parameters.scripts-digest}}'
+    - - name: plan
+        template: plan
+        arguments:
+          parameters:
+          - name: scripts-digest
+            value: '{{steps.prepare.outputs.parameters.scripts-digest}}'
+    - - name: no-changes
+        template: report-result
+        when: '{{steps.plan.outputs.parameters.plan-exit}} == 0'
+        arguments:
+          parameters:
+          - {name: outcome, value: NoChanges}
+          - {name: reason, value: NoChanges}
+    - - name: review
+        template: review
+        when: '{{steps.plan.outputs.parameters.plan-exit}} == 2'
+        arguments:
+          parameters:
+          - name: plan-id
+            value: '{{steps.plan.outputs.parameters.plan-id}}'
+          - name: scripts-digest
+            value: '{{steps.prepare.outputs.parameters.scripts-digest}}'
+
+  - name: prepare
+    activeDeadlineSeconds: 120
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      command: [bash, -euc]
+      args:
+      - |
+        umask 077
+        checkout="$(mktemp -d)"
+        trap 'rm -rf -- "$checkout"' EXIT
+        git -C "$checkout" init -q
+        git -C "$checkout" remote add origin "$SCRIPTS_REPOSITORY"
+        git -C "$checkout" config remote.origin.promisor true
+        git -C "$checkout" config remote.origin.partialclonefilter blob:none
+        git -C "$checkout" fetch --depth=1 --filter=blob:none origin refs/heads/main
+        revision="$(git -C "$checkout" rev-parse --verify 'FETCH_HEAD^{commit}')"
+        git -C "$checkout" archive --format=tar "$revision:$SCRIPTS_PATH" > /workspace/scripts.tar
+        printf '%s\n' "$revision" > /tmp/scripts-revision
+        sha256sum /workspace/scripts.tar | cut -d' ' -f1 > /tmp/scripts-digest
+      env:
+      - {name: SCRIPTS_REPOSITORY, value: '{{workflow.parameters.scripts-repository}}'}
+      - {name: SCRIPTS_PATH, value: '{{workflow.parameters.scripts-path}}'}
+      volumeMounts:
+      - {name: workspace, mountPath: /workspace}
+    outputs:
+      parameters:
+      - name: scripts-revision
+        globalName: scripts-revision
+        valueFrom: {path: /tmp/scripts-revision}
+      - name: scripts-digest
+        valueFrom: {path: /tmp/scripts-digest}
+
+  - name: validate
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters: [{name: scripts-digest}]
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      command: [bash, -euc]
+      args:
+      - &run-versioned-script |
+        set -o pipefail
+        [[ "$SCRIPT_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+        printf '%s  %s\n' "$SCRIPT_DIGEST" /workspace/scripts.tar | sha256sum -c -
+        scripts="$(mktemp -d)"
+        trap 'rm -rf -- "$scripts"' EXIT
+        tar -xf /workspace/scripts.tar -C "$scripts"
+        bash "$scripts/$SCRIPT_NAME"
+      env:
+      - {name: SCRIPT_NAME, value: validate.sh}
+      - {name: SCRIPT_DIGEST, value: '{{inputs.parameters.scripts-digest}}'}
+      - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+      - {name: WORKFLOW, value: '{{workflow.name}}'}
+      - {name: IAC_ENGINE, value: tofu}
+      - {name: IACSTACK_BACKEND, value: kubernetes}
+      volumeMounts:
+      - {name: workspace, mountPath: /workspace}
+
+  - name: plan
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters: [{name: scripts-digest}]
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      command: [bash, -euc]
+      args: [*run-versioned-script]
+      env:
+      - {name: SCRIPT_NAME, value: plan.sh}
+      - {name: SCRIPT_DIGEST, value: '{{inputs.parameters.scripts-digest}}'}
+      - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+      - {name: WORKFLOW, value: '{{workflow.name}}'}
+      - {name: IAC_ENGINE, value: tofu}
+      - {name: IACSTACK_BACKEND, value: kubernetes}
+      volumeMounts:
+      - {name: workspace, mountPath: /workspace}
+    outputs:
+      parameters:
+      - name: resolved-source
+        globalName: resolved-source
+        valueFrom: {path: /tmp/resolved-source}
+      - name: plan-exit
+        valueFrom: {path: /tmp/plan-exit}
+      - name: plan-id
+        valueFrom: {path: /tmp/plan-token}
+
+  - name: review
+    inputs:
+      parameters: [{name: plan-id}, {name: scripts-digest}]
+    steps:
+    - - name: mark-waiting
+        template: mark-waiting
+    - - name: approval
+        template: approval
+    - - name: rejected
+        template: report-result
+        when: '{{steps.approval.outputs.parameters.approval}} != Approve'
+        arguments:
+          parameters:
+          - {name: outcome, value: Blocked}
+          - {name: reason, value: ApprovalRejected}
+    - - name: authorize
+        template: authorize
+        when: '{{steps.approval.outputs.parameters.approval}} == Approve'
+        arguments:
+          parameters:
+          - {name: plan-id, value: '{{inputs.parameters.plan-id}}'}
+    - - name: apply
+        template: apply
+        when: '{{steps.approval.outputs.parameters.approval}} == Approve'
+        arguments:
+          parameters:
+          - {name: plan-id, value: '{{inputs.parameters.plan-id}}'}
+          - {name: scripts-digest, value: '{{inputs.parameters.scripts-digest}}'}
+
+  - name: mark-waiting
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      command: [iacstack]
+      args: [progress, --phase, Waiting, --reason, ManualApproval]
+      env:
+      - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+      - {name: WORKFLOW, value: '{{workflow.name}}'}
+    outputs:
+      parameters:
+      - name: execution-state
+        globalName: execution-state
+        valueFrom: {path: /tmp/execution-state}
+
+  - name: approval
+    suspend: {duration: 1h}
+    inputs:
+      parameters:
+      - name: approval
+        enum: [Reject, Approve]
+        default: Reject
+        description: Review the saved plan before approving.
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom: {supplied: {}, default: Reject}
+
+  - name: authorize
+    inputs:
+      parameters: [{name: plan-id}]
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      command: [iacstack]
+      args: [authorization, request, --token, '{{inputs.parameters.plan-id}}']
+      env:
+      - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+      - {name: WORKFLOW, value: '{{workflow.name}}'}
+    outputs:
+      parameters:
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom: {path: /tmp/authorization-request}
+
+  - name: apply
+    activeDeadlineSeconds: 900
+    inputs:
+      parameters: [{name: plan-id}, {name: scripts-digest}]
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      command: [bash, -euc]
+      args: [*run-versioned-script]
+      env:
+      - {name: SCRIPT_NAME, value: apply.sh}
+      - {name: SCRIPT_DIGEST, value: '{{inputs.parameters.scripts-digest}}'}
+      - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+      - {name: WORKFLOW, value: '{{workflow.name}}'}
+      - {name: IAC_ENGINE, value: tofu}
+      - {name: IACSTACK_BACKEND, value: kubernetes}
+      - {name: AUTHORIZATION_ENABLED, value: 'true'}
+      - {name: TOKEN, value: '{{inputs.parameters.plan-id}}'}
+      volumeMounts:
+      - {name: workspace, mountPath: /workspace}
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom: {path: /tmp/execution-result}
+
+  - name: report-result
+    inputs:
+      parameters: [{name: outcome}, {name: reason}]
+    container:
+      image: '{{workflow.parameters.runner-image}}'
+      command: [iacstack]
+      args: [result, --outcome, '{{inputs.parameters.outcome}}', --reason, '{{inputs.parameters.reason}}']
+      env:
+      - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+      - {name: WORKFLOW, value: '{{workflow.name}}'}
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom: {path: /tmp/execution-result}

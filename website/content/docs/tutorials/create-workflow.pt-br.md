@@ -43,7 +43,7 @@ spec:
 O Argo transforma o `WorkflowTemplate` em um `Workflow` a cada execução. Cada lista externa de `steps` é um grupo sequencial; itens na mesma lista interna podem rodar em paralelo. Aqui o plano precisa terminar antes da decisão. O branch de apply só roda se o nó `approval` devolver `Approve`. Veja [parâmetros em etapas suspensas no Argo](https://argo-workflows.readthedocs.io/en/release-3.7/intermediate-inputs/).
 
 ```yaml
-# Fragment of the review template; see the full file for other branches.
+# Trecho do template review; consulte o arquivo completo para as demais condições.
 steps:
   - - name: approval
       template: approval
@@ -77,6 +77,8 @@ Veja o trecho do template `plan` para entender como o Pod executa e devolve dado
 `spec.volumes` (`lab-scripts`) lê o ConfigMap de scripts. O Kustomize empacota os arquivos de `scripts/` nele e monta uma cópia somente leitura em `/lab/scripts`. O ConfigMap de `settings.env` alimenta `envFrom` com opções do lab, como o engine e o backend. O PVC `workspace`, declarado no workflow, é outra coisa: ele transporta a revisão e o plano salvo de um Pod ao outro. Use armazenamento compatível no seu ambiente; não coloque state, credenciais ou o plano inteiro em parâmetros do Argo.
 
 O `container` é o runner. `image` aponta para o runner de referência, `command` e `args` escolhem um script, e `env` liga valores do Argo às variáveis que o script lê. Você pode usar seu próprio runner, comandos e variáveis, desde que mantenha o contrato. O `outputs.parameters.valueFrom.path` lê um arquivo do Pod. Se o output deve ser visto pelo controller no Workflow, o exemplo o publica com `globalName`; `plan-exit` e `plan-token` sem `globalName` servem à lógica interna dos passos.
+
+Este é **um** desenho, não uma exigência do IaC Stack. Você pode usar `steps` ou um DAG, adicionar verificações e políticas, trocar a imagem e os scripts do runner, definir seus próprios parâmetros, variáveis e artefatos. O Argo oferece essas opções; o IaC Stack só precisa receber os sinais do contrato e, quando configurada, a autorização técnica precisa ser respeitada. As escolhas de identidade, permissões e armazenamento continuam sujeitas às regras da plataforma. Para explorar as opções, veja [WorkflowTemplate](https://argo-workflows.readthedocs.io/en/release-3.7/workflow-templates/), [referência de campos](https://argo-workflows.readthedocs.io/en/release-3.7/fields/) e [DAGs](https://argo-workflows.readthedocs.io/en/release-3.7/walk-through/dag/) do Argo.
 
 ### O que é contrato e o que é do exemplo?
 

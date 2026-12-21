@@ -22,7 +22,7 @@ Rode uma receita para ver o que acontece em um workflow. Escolha **Kind** para u
 
 **A aprovação gerenciada é outro modo.** [Revise e aprove pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) com workflow configurado explicitamente, um repositório privado de artefatos do Argo e permissões de aprovação. Não é a pausa nativa do laboratório local.
 
-**Nginx e Ansible (prévia separada):** o [laboratório independente em Kind](https://github.com/iacstack/iac-stack-controller/blob/lab/ansible-kind/labs/ansible-kind/README.pt-BR.md) configura Nginx com um ConfigMap. Usa a versão anterior v0.3 e não foi homologado na v0.4. A receita de drift acima usa Terraform ou OpenTofu, não Ansible.
+**Nginx e Ansible (prévia separada):** o [laboratório independente em Kind](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.pt-BR.md) configura Nginx com um ConfigMap. Usa a versão anterior v0.3 e não foi homologado na v0.4. A receita de drift acima usa Terraform ou OpenTofu, não Ansible.
 
 ## Labs na AWS com EKS
 

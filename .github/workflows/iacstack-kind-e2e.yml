@@ -10,10 +10,6 @@ on:
         type: choice
         options: [full, terraform-v040]
         default: full
-  pull_request:
-    paths:
-      - 'tests/e2e/**'
-      - '.github/workflows/iacstack-kind-e2e.yml'
   workflow_call:
     inputs:
       profile:

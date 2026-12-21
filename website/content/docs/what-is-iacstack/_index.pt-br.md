@@ -9,6 +9,14 @@ Uma pipeline de Terraform ou OpenTofu consegue criar infraestrutura. O desafio d
 
 O IaC Stack liga essas duas partes por meio de um contrato comum de execução. Uma `IaCStack` registra a intenção no Kubernetes e mostra ali o resultado. O controller coordena as execuções elegíveis; o Argo Workflows roda o workflow registrado. O workflow pode provisionar com Terraform ou OpenTofu, manter configurações com Ansible ou executar scripts de Day 2. Um agendamento ou um pedido de reconciliação pela API do Kubernetes pode disparar uma execução, sem pular as políticas nem as aprovações configuradas.
 
+## Em dois minutos
+
+- **O que faz:** permite declarar, reconciliar e acompanhar mudanças de infraestrutura pelo Kubernetes.
+- **O que instalar:** IaC Stack Controller e Argo Workflows no Kubernetes. O Argo Workflows é o motor de execução suportado; Argo CD é opcional. O quickstart em Kind não exige conta em nuvem.
+- **O que você mantém:** módulos, backend de state e scripts existentes. GitHub Actions ou GitLab CI podem pedir reconciliação se autorizados, mas não são motores de execução do IaC Stack. Adapte as etapas para um WorkflowTemplate do Argo, sem migrar o state.
+
+[Rode a primeira stack em Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [Avalie a adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}})
+
 ## Por que usar?
 
 O time de plataforma mantém os módulos, o backend de state e as regras de execução. Quem pede infraestrutura informa os inputs e escolhe um workflow cadastrado, sem recriar essa automação. O workflow pode aplicar direto, esperar revisão ou consultar uma política. Se uma checagem de drift encontrar uma mudança feita por fora, o workflow define se vai reportar, pedir aprovação ou corrigir a diferença.

@@ -35,6 +35,8 @@ Grant named `get` access to the stack and, to diagnose requests, its same-name r
 
 [JSON fields, request states, and examples](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md#inspect-one-request)
 
+If you see `ExecutionMissing`, confirm the previous Workflow and executor have stopped before requesting another run. If technical authorization is disabled in the workflow, the controller cannot use that control to fence an apply that may still be running. Check the target for partial changes and verify the state lock.
+
 <!-- alpha3-crd-upgrade -->
 ## Upgrade from alpha.2 to v0.1.0 {#upgrade-alpha2-alpha3}
 
@@ -164,6 +166,8 @@ kubectl -n "$WORKFLOW_NS" logs "$POD" -c "$CONTAINER" --timestamps
 ```
 
 For a restarted container use `--previous`. If no Pod is returned, check whether it was cleaned up or whether you chose a node without a Pod. Use archived logs only if your Argo installation keeps them. This guide needs read access to IaCStacks, Workflows, Pods and `pods/log` in their respective namespaces; it requires no permission to update a Workflow. Logs and HTML reports are not copied into IaCStack status.
+
+See [approval modes and their permissions]({{< relref "/docs/operations/approval" >}}).
 
 {{< alpha-guide "operations/terminal-approval" >}}
 

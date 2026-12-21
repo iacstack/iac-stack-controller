@@ -3,6 +3,32 @@ title: API da IaCStack
 weight: 10
 ---
 
+## Da primeira stack ao resultado
+
+No [quickstart em Kind]({{< relref "/docs/getting-started/quickstart" >}}), a stack `hello-stack` escolhe `spec.workflowRef.name: direct`. O [registro do exemplo](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/controller-config.yaml) liga `direct` ao `WorkflowTemplate/iacstack-quickstart-direct`. Na sua instalação, `governed` também só funciona se estiver registrado; o template escolhido é que define as políticas e aprovações.
+
+
+```bash
+kubectl iacstack status hello-stack -n platform-system
+kubectl get iacstack hello-stack -n platform-system -o yaml
+```
+
+Na CLI, espere `STATE ready` e `REASON Verified`. O segundo comando mostra o recurso bruto do Kubernetes. Exemplo abreviado da seção `status` após a primeira execução:
+
+```yaml
+status:
+  observedGeneration: 1
+  execution:
+    workflowRef: direct
+    phase: Succeeded
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Verified
+```
+
+Confira se `observedGeneration` acompanha `metadata.generation`. Em caso de falha, procure a condição verdadeira, como `Failed` com motivo `ExecutionFailed`. Quando presente, `driftPending: true` indica drift reportado e ainda não confirmado como reconciliado; campo ausente significa desconhecido, não “sem drift”. [Consultar status e interpretar falhas]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
+
 ## Declarar a stack
 
 Use `apiVersion: iacstack.io/v1alpha1` e `kind: IaCStack`. No exemplo, o workflow mapeia os inputs diretamente para variáveis do módulo.
@@ -76,7 +102,9 @@ spec:
     deletionPolicy: Retain
 ```
 
-O workflow pode usar `entity`, `environment` e `region` para resolver configuração, alvo e backend. O controller encaminha os valores e o workflow define como validá-los e convertê-los. Mantenha credenciais em mecanismos de secrets adequados ao ambiente.
+O workflow pode usar `entity`, `environment` e `region` para resolver configuração, alvo e backend. O controller encaminha os valores e o workflow define como validá-los e convertê-los.
+
+Em `v1alpha1`, o schema de `spec.inputs` aceita apenas valores string: o controller os encaminha sem presumir tipos de Terraform, OpenTofu ou Ansible. Passe números e booleanos entre aspas. Para listas e mapas, seu workflow pode aceitar uma string com JSON e decodificá-la, ou receber uma referência a um arquivo de configuração versionado. O controller não faz essa conversão. Nunca passe segredos em `inputs`, inclusive dentro de JSON. [Identidade e credenciais do runner]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}).
 
 `deletionPolicy: Retain` preserva a infraestrutura quando a stack é removida. `Destroy` solicita teardown ao excluir o recurso. `lifecycle.destroy: true` solicita destruição explícita mantendo a declaração até a conclusão. Os controles de governança continuam no workflow.
 

@@ -25,10 +25,12 @@ A figura mostra Terraform/OpenTofu como exemplo de execução. Um workflow regis
 
 ## Da declaração ao apply
 
-1. O controller observa uma nova geração, um agendamento de drift ou outra tentativa elegível e resolve o alias de workflow.
-2. O adapter envia a intenção ao Argo. O workflow reporta a revisão efetiva e o vínculo com o alvo.
-3. O workflow gera o plano e avalia política ou aprovação. Nas integrações autorizadas, solicita um grant para a tentativa vigente e confirma o claim imediatamente antes do apply.
+1. O controller recebe uma mudança, um pedido de reconciliação ou um horário de drift. Ele usa o alias, o nome pelo qual a stack escolhe seu WorkflowTemplate.
+2. O adapter entrega a intenção ao Argo. O workflow informa qual revisão Git realmente usou e qual destino e state vai operar.
+3. O workflow produz o plano e avalia política ou aprovação. Se a autorização técnica estiver habilitada, ele pede permissão ao controller e confirma que pode aplicar naquela tentativa, imediatamente antes do apply. Isso não substitui aprovação humana.
 4. O workflow verifica o resultado. O controller registra o desfecho e avalia o próximo evento do ciclo de vida.
+
+[Detalhes de autorização técnica, grant e claim]({{< relref "/docs/reference/execution-contract" >}}).
 
 O plano aprovado pertence ao workflow. Restrinja o acesso, confira a integridade e invalide a aprovação quando a intenção mudar. O controller mantém uma tentativa ativa por stack. O backend precisa de proteção própria para o state, com um único escritor por destino.
 

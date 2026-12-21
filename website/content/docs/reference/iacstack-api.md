@@ -3,6 +3,32 @@ title: IaCStack API
 weight: 10
 ---
 
+## From the first stack to its result
+
+In the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}), `hello-stack` selects `spec.workflowRef.name: direct`. The [example registration](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/controller-config.yaml) maps `direct` to `WorkflowTemplate/iacstack-quickstart-direct`. In your installation, `governed` also needs a registered entry; its template defines the policies and approvals.
+
+
+```bash
+kubectl iacstack status hello-stack -n platform-system
+kubectl get iacstack hello-stack -n platform-system -o yaml
+```
+
+In the CLI, expect `STATE ready` and `REASON Verified`. The second command shows the raw Kubernetes resource. Abbreviated `status` after the first run:
+
+```yaml
+status:
+  observedGeneration: 1
+  execution:
+    workflowRef: direct
+    phase: Succeeded
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Verified
+```
+
+Compare `observedGeneration` with `metadata.generation`. For failures, check the true condition, such as `Failed` with reason `ExecutionFailed`. When present, `driftPending: true` means drift was reported and reconciliation has not been confirmed; absence means unknown, not “no drift”. [Inspect status and diagnose failures]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
+
 ## Direct module inputs
 
 The following stack supplies string values that a registered workflow maps to IaC module variables. Choose a repository, revision, and workflow alias configured in your installation.
@@ -98,6 +124,8 @@ inputs:
   enable_monitoring: "true"
 ```
 
-The workflow is responsible for validation and any conversion to the types expected by the IaC tool. Credentials and sensitive values should be obtained through authorized secret mechanisms, not embedded in the stack inputs.
+The workflow is responsible for validation and any conversion to the types expected by the IaC tool.
+
+In `v1alpha1`, the `spec.inputs` schema accepts only string values. The controller forwards them without assuming Terraform, OpenTofu, or Ansible types. Quote numbers and booleans. For lists and maps, design your workflow to decode a JSON string or accept a reference to a versioned configuration file. The controller does not perform that conversion. Never include secrets in `inputs`, even inside JSON. [Runner identity and credentials]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}).
 
 [Operations]({{< relref "/docs/operations" >}}) · [Workflow tutorials]({{< relref "/docs/tutorials" >}})

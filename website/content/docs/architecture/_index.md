@@ -25,10 +25,12 @@ The diagram uses Terraform/OpenTofu as an execution example. A registered workfl
 
 ## From declaration to apply
 
-1. The reconciler observes a new generation, drift schedule or eligible retry and resolves the workflow alias.
-2. The adapter submits the intent to Argo. The workflow reports the effective source revision and target binding.
-3. The workflow builds a plan and makes the policy or approval decision. For an authorized workflow, it requests a grant for the current attempt and claims it immediately before apply.
+1. The controller sees a change, a reconciliation request, or a scheduled drift check. It uses the alias, the name the stack uses to select its WorkflowTemplate.
+2. The adapter hands the intent to Argo. The workflow reports the Git revision it actually resolved and the target and state it will operate on.
+3. The workflow plans and evaluates policy or approval. If technical authorization is enabled, it asks the controller for permission and confirms it for that run just before apply. This does not replace human approval.
 4. The workflow verifies the outcome. The controller records the result and evaluates the next lifecycle event.
+
+[Technical authorization, grant, and claim details]({{< relref "/docs/reference/execution-contract" >}}).
 
 The approved plan belongs to the workflow. Store it with restricted access, check its integrity and reject stale approval when an intent changes. One active attempt per stack is a controller guarantee. Protect backend state separately and assign one writer per state target.
 

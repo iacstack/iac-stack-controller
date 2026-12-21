@@ -8,6 +8,8 @@ Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) para i
 
 ## Atualize o controller e os CRDs
 
+A [política de compatibilidade](https://github.com/iacstack/iac-stack-controller/blob/main/RELEASE_PROCESS.md#contract-compatibility-policy) explica qual caminho de upgrade é testado a cada release e como o projeto avisa sobre mudanças incompatíveis.
+
 Da v0.3.0 para a v0.4.0, o schema dos CRDs não muda. Numa instalação v0.3.0 íntegra, preserve os CRDs, os valores Helm, os namespaces e o state; rode `helm upgrade` para o chart `0.4.0` e confirme uma stack existente. Se pinou a imagem do controller nos valores, atualize esse pin separadamente. Não habilite novos namespaces como efeito colateral da atualização.
 
 Para atualizar da alpha.2 para a v0.1.0, siga a [migração específica das CRDs em Troubleshooting]({{< relref "/docs/operations/troubleshooting#upgrade-alpha2-alpha3" >}}).

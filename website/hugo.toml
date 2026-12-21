@@ -34,17 +34,17 @@ label = 'Português'
 weight = 2
 
 [[languages.pt-br.menu.main]]
-name = 'Docs'
+name = 'Documentação'
 pageRef = '/docs'
 weight = 10
 
 [[languages.pt-br.menu.main]]
-name = 'Labs'
+name = 'Laboratórios'
 pageRef = '/docs/labs'
 weight = 15
 
 [[languages.pt-br.menu.main]]
-name = 'Guides'
+name = 'Guias'
 pageRef = '/docs/tutorials'
 weight = 17
 

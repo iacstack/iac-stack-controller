@@ -6,7 +6,9 @@ weight: 5
 
 **Arquitetura de referência.** O exemplo usa um domínio com duas contas AWS: Produção e Não produção. O mesmo padrão pode ser repetido por domínio (Domínio 1, Domínio 2), quando cada um tem contas próprias. A decisão é onde o IaC Stack e o Argo Workflows executam, não onde o Terraform guarda o state. Nos dois modelos, cada stack mantém a propriedade do seu state, com backend e chave explícitos e locking quando suportado.
 
-![Comparação: Git central alimenta um EKS executor com roles distintas nas contas de Produção e Não produção, ou dois EKS executores com roles locais.](/media/iac-stack-multi-account-pt-br.svg)
+[![Comparação: Git central alimenta um EKS executor com roles distintas nas contas de Produção e Não produção, ou dois EKS executores com roles locais.](/media/iac-stack-multi-account-pt-br.svg)](/media/iac-stack-multi-account-pt-br.svg)
+
+[Abrir diagrama em tamanho real](/media/iac-stack-multi-account-pt-br.svg). Nos dois modelos, use o mesmo catálogo Git, mas fixe a revisão de workflows e políticas por ambiente. Promova em Não produção primeiro; um merge no catálogo não precisa mudar Produção.
 
 ## Modelo A: execução centralizada
 

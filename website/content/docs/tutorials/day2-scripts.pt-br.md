@@ -12,4 +12,6 @@ Mantenha a rotina no seu runner ou no Git. O IaC Stack decide quando reconciliar
 
 São padrões de integração, não evidência de qualificação de ações por AWS SSM ou CLI nesta release.
 
+Para encadear o start com configuração via SSM, veja [o exemplo de EC2 com EventBridge e Ansible]({{< relref "/docs/tutorials/ansible#ec2-eventbridge-ssm" >}}).
+
 **Próximo passo:** [Teste uma checagem agendada e sob demanda no Kind]({{< relref "/docs/kind-labs/reconciliation-triggers" >}}).

@@ -8,6 +8,8 @@ aliases: ["/guides/", "/docs/tutorials/consumer-examples/", "/docs/tutorials/che
 
 Start here when you have run a stack and want to adapt it to your tools or team. If you haven't run one yet, use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) first.
 
+**[Explore usage patterns]({{< relref "/docs/tutorials/usage-patterns" >}}).** Find an architecture worth trying before choosing a step-by-step guide.
+
 **Start with [Create and register your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}).**
 
 [Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}}): operational cost, cluster scope, recovery, and credentials.

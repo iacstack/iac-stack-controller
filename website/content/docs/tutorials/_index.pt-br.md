@@ -8,6 +8,8 @@ aliases: ["/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-securit
 
 Use estes guias depois de rodar uma stack, quando quiser adaptar o workflow às ferramentas e aos controles do time. Se ainda não rodou uma, use primeiro o [quickstart em Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
+**[Explore os padrões de uso]({{< relref "/docs/tutorials/usage-patterns" >}}).** Escolha uma ideia para o seu cenário antes de ir para um passo a passo.
+
 **Comece por [criar e registrar seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}).**
 
 [Avalie a adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}): custo operacional, escopo por cluster, recuperação e credenciais.

@@ -8,6 +8,14 @@ For new release candidates, use the [manual qualification flow](docs/release-qua
 
 Use `vMAJOR.MINOR.PATCH[-alpha.N|-beta.N|-rc.N]` for Git tags, GitHub Releases and images; the chart omits the leading v. Keep the chart's appVersion, documented release selection and example runner tags consistent. The CRD API version is independent. No silent breaking changes; explain alpha API changes explicitly.
 
+## Contract compatibility policy
+
+IaC Stack preserves its documented contracts across patch and minor releases even while the API is `v1alpha1`. Breaking changes are allowed only in minor releases, with prior notice and migration instructions; patch releases do not break existing contracts.
+
+- **CLI:** Preserve existing JSON field names, types, and meanings in `kubectl iacstack status`. Add only optional fields. Rename or remove fields only under the minor-release rule above. Distinguish `Forbidden` from `NotFound`, return `0` for valid partial responses, and keep the documented meanings of exit codes `0`, `2`, and `5`. Consumers should tolerate unknown fields.
+- **Helm and API:** Before promoting a packaged candidate, test an upgrade in Kind from the latest published non-prerelease version with an existing `IaCStack`. Verify the same stack UID, backend and state key, and a successful new reconciliation after upgrade. Record how the CRDs were checked and, if needed, updated explicitly in place by their owner. This gate covers that upgrade path, not arbitrary older versions.
+- **Validation cadence:** The path-aware [PR workflow](.github/workflows/validate.yml) runs the Go suite, including CLI contract and golden tests, on changes to the CLI, Go API or controller code, dependency inputs, and other paths selected by the [CI scope rules](.github/ci/scope.py). Purely editorial PRs skip the Go suite. Record the [packaged upgrade evidence](docs/release-artifact-promotion.md) before release; a smoke test is not a substitute.
+
 ## Prepare
 
 1. Open a release PR with version changes, changelog entry, release notes, compatibility and migration notes. Verify license ownership, Go dependency/base image attribution, exact engine licenses, distribution permissions, and outstanding security exceptions.

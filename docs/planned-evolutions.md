@@ -1,4 +1,6 @@
-# Planned evolutions
+# Planned evolutions: design history
+
+> For current priorities and delivery status, see the [product roadmap](product-roadmap.md). The entries below preserve the original EVO identifiers, proposals and design details. Their historical checklists are not a second roadmap.
 
 **Status as of 2026-11-30.** Checked items are implemented in the original Platform Engineering POC baseline. Open items track standalone delivery, future design or acceptance evidence. The official repository currently contains the product and design documentation.
 

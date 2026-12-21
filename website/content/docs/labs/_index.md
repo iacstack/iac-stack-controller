@@ -23,7 +23,7 @@ Run a recipe to see what happens in a real workflow. Choose **Kind** for a dispo
 
 **Managed approval is a different mode.** [Review and approve from the terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) with an explicitly configured workflow, a private Argo artifact repository, and approval permissions. This is not the default Argo pause in the local lab.
 
-**Nginx and Ansible (separate preview):** the [independent Kind lab](https://github.com/iacstack/iac-stack-controller/blob/lab/ansible-kind/labs/ansible-kind/README.md) configures Nginx with a ConfigMap. It uses the earlier v0.3 baseline and is not v0.4-qualified. The ConfigMap drift recipe above uses Terraform or OpenTofu, not Ansible.
+**Nginx and Ansible (separate preview):** the [independent Kind lab](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.md) configures Nginx with a ConfigMap. It uses the earlier v0.3 baseline and is not v0.4-qualified. The ConfigMap drift recipe above uses Terraform or OpenTofu, not Ansible.
 
 ## AWS labs on EKS
 

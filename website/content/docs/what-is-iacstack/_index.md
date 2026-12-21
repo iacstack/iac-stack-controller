@@ -13,7 +13,10 @@ IaC Stack connects the two through a common execution contract. An `IaCStack` re
 
 The platform team keeps its existing modules, state backend, and rules for executing changes. A team requesting infrastructure specifies inputs and selects a registered workflow instead of rebuilding that automation. The workflow can apply directly, wait for a review, or use a policy to decide. If a drift check finds an out-of-band change, the workflow determines whether to report it, request approval, or correct it.
 
-The controller doesn't replace Terraform, OpenTofu, or your state backend. It uses Argo Workflows to run the pipeline you register. If you use GitHub Actions today, you can reuse the underlying scripts and tools, but the workflow itself needs to be adapted.
+## What it does not replace
+
+- **Your tools and state.** IaC Stack coordinates reconciliation and records the result. Terraform or OpenTofu still manages your infrastructure through its own backend. The team keeps its modules, state, and locking configuration.
+- **Your workflow engine or general-purpose CI.** Argo Workflows executes the pipeline you register and follows the policies and approvals you configure. You can reuse scripts from GitHub Actions, but you must adapt the workflow to Argo. If you only need CI on a pull request, or cannot run Argo Workflows, IaC Stack is not the right fit today.
 
 ## Main components
 

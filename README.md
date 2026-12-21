@@ -13,6 +13,45 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
+## What a stack looks like
+
+This `IaCStack` from the [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) points to a Terraform module, passes an input, and selects the `direct` workflow alias. The workflow creates a ConfigMap locally, without an AWS account.
+
+```yaml
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: hello-stack
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/quickstart/module
+    version: main
+  workflowRef:
+    name: direct
+  inputs:
+    message: Hello from IaCStack
+  lifecycle:
+    deletionPolicy: Retain
+```
+
+After the quickstart installs the CLI and applies the example, check its status:
+
+```sh
+kubectl iacstack status hello-stack -n platform-system
+```
+
+The first lines after the stack is verified:
+
+```text
+STACK                platform-system/hello-stack
+STATE                ready
+REASON               Verified
+```
+
+The status command reads Kubernetes resources without requiring read access to Argo Workflows. For scripts, use `-o json`.
+
 ## What is IaC Stack Controller?
 
 IaC Stack Controller manages the operational lifecycle around an `IaCStack`, from the first provisioning request to Day-2 operations. The stack declares intent, the Go controller coordinates eligible runs and tracks outcomes, and Argo Workflows runs the registered pipeline. The workflow defines its stages, policies, approvals, and tools.

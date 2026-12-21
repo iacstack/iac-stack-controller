@@ -58,6 +58,8 @@ APP_VERSION=v0.4.0
 
 Register your aliases in `workflows` with the template, ServiceAccount and [contract outputs]({{< relref "/docs/reference/execution-contract" >}}). With multiple aliases, set `defaultWorkflow` for stacks that omit `spec.workflowRef.name`.
 
+### RBAC and namespaces {#rbac-and-namespaces}
+
 Starting with v0.3.0, `controller.watchAllNamespaces: true` is the default; set it to `false` to watch only `controller.stackNamespace` (or the release namespace if blank). The chart’s default alias uses `namespaceMode: stack`: the Workflow and its Pods run in the CR’s namespace. Install the WorkflowTemplate and runner ServiceAccount there, and configure Argo task-result permissions plus claim access (when enabled), backend access and infrastructure permissions. The Argo controller must watch that namespace. To keep centralized execution, preserve aliases with an explicit `namespace`; that fixed target does not change on upgrade. The controller’s watch scope and the alias’s execution namespace are independent.
 
 ## 3. Run the direct workflow

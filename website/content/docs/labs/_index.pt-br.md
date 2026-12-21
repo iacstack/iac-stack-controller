@@ -20,7 +20,7 @@ Rode uma receita para ver o que acontece em um workflow. Escolha **Kind** para u
 | Observar drift e reconciliação | [Altere um ConfigMap fora do workflow]({{< relref "/docs/kind-labs" >}}#3-altere-um-configmap-fora-do-workflow) e veja a correção. |
 | Disparar outra execução | [Reconcilie um ConfigMap por agenda ou pela API do Kubernetes]({{< relref "/docs/kind-labs/reconciliation-triggers" >}}). O pedido não pula aprovação; não é um gatilho nativo de eventos externos. |
 
-**A aprovação gerenciada é outro modo.** [Revise e aprove pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) com workflow configurado explicitamente, um repositório privado de artefatos do Argo e permissões de aprovação. Não é a pausa nativa do laboratório local.
+**A aprovação gerenciada é outro modo.** [Revise e aprove pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) (em inglês) com workflow configurado explicitamente, um repositório privado de artefatos do Argo e permissões de aprovação. Não é a pausa nativa do laboratório local.
 
 **Nginx e Ansible (prévia separada):** o [laboratório independente em Kind](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.pt-BR.md) configura Nginx com um ConfigMap. Usa a versão anterior v0.3 e não foi homologado na v0.4. A receita de drift acima usa Terraform ou OpenTofu, não Ansible.
 

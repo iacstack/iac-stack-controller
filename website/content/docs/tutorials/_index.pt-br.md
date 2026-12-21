@@ -31,6 +31,6 @@ Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts"
 
 - [Sincronize uma stack do Git com o Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}). O sync entrega a declaração; não substitui a aprovação em um workflow que a exige.
 - [Teste aprovação manual ou OPA em Kind]({{< relref "/docs/kind-labs" >}}) ou [personalize a experiência de revisão no Argo]({{< relref "/docs/argo-customization" >}}).
-- [Configure aprovação gerenciada pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) quando o workflow estiver preparado explicitamente para ela.
+- [Configure aprovação gerenciada pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) (em inglês) quando o workflow estiver preparado explicitamente para ela.
 
 Para validação automatizada, veja a [suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).

@@ -6,7 +6,9 @@ weight: 5
 
 **Reference architecture.** This example uses one domain with two AWS accounts: Production and Non-production. The same pattern can be repeated for Domain 1, Domain 2, and so on when they own separate accounts. The choice is where IaC Stack and Argo Workflows run, not where Terraform stores state. In either model, each stack retains ownership of its state with an explicit backend and key, and locking where supported.
 
-![Comparison: a central Git repository feeds either one execution EKS cluster using separate roles in the Production and Non-production accounts or two execution EKS clusters using local roles.](/media/iac-stack-multi-account-en.svg)
+[![Comparison: a central Git repository feeds either one execution EKS cluster using separate roles in the Production and Non-production accounts or two execution EKS clusters using local roles.](/media/iac-stack-multi-account-en.svg)](/media/iac-stack-multi-account-en.svg)
+
+[Open full-size diagram](/media/iac-stack-multi-account-en.svg). In both models, use a shared Git catalog but pin workflow and policy revisions per environment. Promote to Non-production first; a catalog merge does not need to change Production.
 
 ## Model A: centralized execution
 

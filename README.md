@@ -50,7 +50,32 @@ STATE                ready
 REASON               Verified
 ```
 
-The status command reads Kubernetes resources without requiring read access to Argo Workflows. For scripts, use `-o json`.
+The status command reads Kubernetes resources without requiring read access to Argo Workflows.
+
+<details>
+<summary>See the JSON for scripts and integrations</summary>
+
+```sh
+kubectl iacstack status hello-stack -n platform-system -o json
+```
+
+Example excerpt after the stack is verified, with no reconcile request present:
+
+```json
+{
+  "namespace": "platform-system",
+  "name": "hello-stack",
+  "state": "ready",
+  "reason": "Verified",
+  "observedAt": "2026-01-01T00:02:00Z",
+  "requestReadStatus": "NotFound",
+  "request": { "state": "NotFound" }
+}
+```
+
+`observedAt` is when the CLI read the stack, not when the stack last changed. `requestReadStatus` distinguishes a missing request (`NotFound`) from a request the caller cannot read (`Forbidden`). See the [status contract](docs/reconciliation-triggers.md#public-status-contract) for all fields and exit codes.
+
+</details>
 
 ## What is IaC Stack Controller?
 

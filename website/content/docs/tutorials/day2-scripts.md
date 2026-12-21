@@ -12,4 +12,6 @@ Put the routine in your own runner or Git repository. IaC Stack decides when to 
 
 These are integration patterns, not evidence that an AWS SSM or CLI mutation was qualified for this release.
 
+To follow a start with SSM-based configuration, see [the EC2, EventBridge, and Ansible example]({{< relref "/docs/tutorials/ansible#ec2-eventbridge-ssm" >}}).
+
 **Next:** [Run a scheduled and on-demand check in Kind]({{< relref "/docs/kind-labs/reconciliation-triggers" >}}).

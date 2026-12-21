@@ -8,6 +8,8 @@ Quer saber se o IaC Stack resolve uma dor do seu time? Comece por estes padrões
 
 Quer experimentar do zero? Vá para [Laboratórios]({{< relref "/docs/labs" >}}). Quer aprender a adaptar um workflow? Use os [Guias]({{< relref "/docs/tutorials" >}}).
 
+**[Compare as arquiteturas para múltiplas contas]({{< relref "/docs/tutorials/multi-account-execution" >}}).** Escolha entre um executor central e um cluster por conta.
+
 ## Planeje uma mudança em vários ambientes {#plan-fleet}
 
 Antes de promover uma revisão de módulo, descubra o impacto em cada ambiente sem aplicar nada.

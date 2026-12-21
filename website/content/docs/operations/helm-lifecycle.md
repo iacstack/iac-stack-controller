@@ -12,8 +12,6 @@ The [contract compatibility policy](https://github.com/iacstack/iac-stack-contro
 
 The CRD schemas are unchanged from v0.3.0 to v0.4.0. On an intact v0.3.0 installation, preserve the CRDs, Helm values, namespaces and state; run `helm upgrade` with chart `0.4.0` and verify an existing stack. If you override the controller image, update that pin separately. Do not expand watch scope as a side effect of updating.
 
-For the alpha.2 to v0.1.0 transition, use the [version-specific CRD migration in Troubleshooting]({{< relref "/docs/operations/troubleshooting#upgrade-alpha2-alpha3" >}}).
-
 For an upgrade from v0.1.0 to v0.1.1, the bundled CRDs are unchanged; skip the manual CRD update and go straight to `helm upgrade` with your saved values. [Kind upgrade tests](https://github.com/iacstack/iac-stack-controller/actions/runs/49851679971) passed with Terraform and OpenTofu and verified preservation of existing stacks and backend state.
 
 1. Inspect the stacks and active workflows. Let active attempts finish before changing an alias, WorkflowTemplate, ServiceAccount, or contract. Keep the current chart version, values, and CRD revision available for recovery.

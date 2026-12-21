@@ -12,8 +12,6 @@ A [política de compatibilidade](https://github.com/iacstack/iac-stack-controlle
 
 Da v0.3.0 para a v0.4.0, o schema dos CRDs não muda. Numa instalação v0.3.0 íntegra, preserve os CRDs, os valores Helm, os namespaces e o state; rode `helm upgrade` para o chart `0.4.0` e confirme uma stack existente. Se pinou a imagem do controller nos valores, atualize esse pin separadamente. Não habilite novos namespaces como efeito colateral da atualização.
 
-Para atualizar da alpha.2 para a v0.1.0, siga a [migração específica das CRDs]({{< relref "/docs/operations/troubleshooting#upgrade-alpha2-alpha3" >}}).
-
 Na atualização da v0.1.0 para a v0.1.1, as CRDs do chart não mudaram. Pule a atualização manual das CRDs e siga direto para o `helm upgrade` com seus valores. Os [testes de upgrade em Kind](https://github.com/iacstack/iac-stack-controller/actions/runs/49851679971) passaram com Terraform e OpenTofu e confirmaram a preservação das stacks e do state do backend.
 
 1. Inspecione as stacks e os workflows ativos. Deixe as tentativas em andamento terminarem antes de mudar aliases, WorkflowTemplates, ServiceAccounts ou o contrato. Guarde a versão do chart, os valores e a revisão atual do CRD para recuperação.

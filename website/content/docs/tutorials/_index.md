@@ -10,6 +10,8 @@ Start here when you have run a stack and want to adapt it to your tools or team.
 
 **Start with [Create and register your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}).**
 
+[Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}}): operational cost, cluster scope, recovery, and credentials.
+
 ## Bring Terraform or OpenTofu
 
 - [Bring your existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}): keep your modules, backend, and scripts; adapt the steps to the registered Argo template.

@@ -1,5 +1,5 @@
 ---
-title: Troubleshooting
+title: Diagnóstico e solução de problemas
 description: Investigue uma IaCStack do status do recurso até a etapa que falhou no Argo.
 weight: 5
 ---
@@ -34,6 +34,8 @@ O texto mostra campos como `STACK`, `STATE`, `REASON`, `DERIVED_REQUEST` e, quan
 Conceda `get` apenas na `iacstack` e, para diagnosticar pedidos, também no `iacstackreconcilerequest` de mesmo nome, no namespace da stack (`resourceNames` na Role). O comando não consulta o Argo. Para ver passos, logs ou artefatos, use as permissões de leitura apropriadas; um Workflow registrado no status pode já não existir. `Accepted` confirma que um pedido foi aceito, não que a execução terminou nem que recebeu aprovação.
 
 [Campos JSON, estados de pedidos e exemplos](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md#inspect-one-request)
+
+Se aparecer `ExecutionMissing`, confirme que o Workflow e o executor anterior realmente pararam antes de pedir outra execução. Sem autorização técnica no workflow, o controller não pode usar esse controle para impedir um apply que ainda esteja rodando. Confira também se houve mudança parcial no destino e valide o lock do state.
 
 <!-- alpha3-crd-upgrade -->
 ## Upgrade da alpha.2 para a v0.1.0 {#upgrade-alpha2-alpha3}
@@ -164,6 +166,8 @@ kubectl -n "$WORKFLOW_NS" logs "$POD" -c "$CONTAINER" --timestamps
 ```
 
 Se o container reiniciou, use `--previous`. Se não aparecer Pod, confira se ele já foi removido ou se o nó escolhido não cria Pod. Consulte logs arquivados apenas se o seu Argo estiver configurado pra guardá-los. Esse fluxo só precisa de acesso de leitura a IaCStacks, Workflows, Pods e `pods/log` nos respectivos namespaces. Não precisa editar Workflows. Os logs e relatórios HTML não são copiados pro status da stack.
+
+Veja [os modos de aprovação e suas permissões]({{< relref "/docs/operations/approval" >}}).
 
 {{< alpha-guide "operations/terminal-approval" >}}
 

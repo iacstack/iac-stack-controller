@@ -1,5 +1,5 @@
 ---
-title: Workspace e artifacts
+title: Área de trabalho e artefatos
 description: Transporte planos entre Pods isolados de workflow.
 weight: 90
 ---

@@ -119,4 +119,4 @@ Com o manifesto intacto, o esperado é **Synced + Degraded**. Depois da correç�
 
 [Health checks do Argo CD](https://argo-cd.readthedocs.io/en/stable/operator-manual/health/#custom-health-checks)
 
-[Troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}) · [UI do Argo Workflows]({{< relref "/docs/operations/argo-ui" >}})
+[Diagnóstico e solução de problemas]({{< relref "/docs/operations/troubleshooting" >}}) · [Interface do Argo Workflows]({{< relref "/docs/operations/argo-ui" >}})

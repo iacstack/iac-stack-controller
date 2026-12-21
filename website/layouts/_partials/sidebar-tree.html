@@ -9,7 +9,8 @@
     (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Core concepts"))))
   (dict "title" (cond $pt "Operação e CLI" "Operations and CLI") "items" (slice
     (dict "path" "/docs/operations/troubleshooting" "fragment" "#stack-status" "label" (cond $pt "Diagnóstico com a CLI" "Status CLI"))
-    (dict "path" "/docs/operations/troubleshooting" "label" "Troubleshooting")
+    (dict "path" "/docs/operations/troubleshooting" "label" (cond $pt "Solução de problemas" "Troubleshooting"))
+    (dict "path" "/docs/operations/approval" "label" (cond $pt "Aprovação e permissões" "Approval and permissions"))
     (dict "path" "/docs/operations/helm-lifecycle" "label" (cond $pt "Atualização e rollback" "Upgrade and rollback"))))
   (dict "title" (cond $pt "Referência técnica" "Technical reference") "items" (slice
     (dict "path" "/docs/reference/iacstack-api" "label" "API / CRD")

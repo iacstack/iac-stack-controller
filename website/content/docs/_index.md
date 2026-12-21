@@ -12,6 +12,8 @@ IaC Stack coordinates infrastructure changes from intents in the Kubernetes API.
 
 **[Create your first stack in Kind]({{< relref "/docs/getting-started/quickstart" >}})**
 
+[Evaluate the adoption requirements]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
+
 ## Operations and CLI
 
 [Diagnose a stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) or see the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}).

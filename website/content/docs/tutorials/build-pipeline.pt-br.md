@@ -50,7 +50,7 @@ outputs:
         path: /tmp/resolved-source
 ```
 
-Exemplo salva workspace e plano binário em PVC por workflow. Token vincula hash do plano, revisão, binding, hash de intent e engine. OPA lê documento pequeno de decisão, não state. Consulte [Workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
+Exemplo salva workspace e plano binário em PVC por workflow. Token vincula hash do plano, revisão, binding, hash de intent e engine. OPA lê documento pequeno de decisão, não state. Consulte [Área de trabalho e artefatos]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
 
 ## 5. Aprovação não é autorização
 

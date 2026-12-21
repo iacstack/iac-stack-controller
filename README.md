@@ -13,6 +13,8 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
+**Requirements:** Kubernetes and Argo Workflows. Reuse your existing modules, state, and scripts, but adapt execution steps to a registered Argo WorkflowTemplate. The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) uses neither AWS nor Argo CD.
+
 ## What a stack looks like
 
 This `IaCStack` from the [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) points to a Terraform module, passes an input, and selects the `direct` workflow alias. The workflow creates a ConfigMap locally, without an AWS account.

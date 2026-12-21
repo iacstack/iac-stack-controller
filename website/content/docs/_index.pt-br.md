@@ -12,6 +12,8 @@ O IaC Stack coordena mudanças de infraestrutura a partir de intenções na API 
 
 **[Crie sua primeira stack no Kind]({{< relref "/docs/getting-started/quickstart" >}})**
 
+[Avalie os requisitos de adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
+
 ## Operação e CLI
 
 [Diagnostique uma stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) ou consulte o [ciclo de vida do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).

@@ -4,6 +4,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 
 def cleanup(bucket, account, session, aws):
@@ -30,7 +32,11 @@ def cleanup(bucket, account, session, aws):
     for group in (versions, markers):
         for start in range(0, len(group), 1000):
             chunk = group[start:start + 1000]
-            reply = aws("delete-objects", "--delete", json.dumps({"Objects": chunk, "Quiet": True}))
+            # A full S3 batch can exceed Linux's single-argument limit.
+            with tempfile.TemporaryDirectory(prefix="iacstack-eks-s3-") as directory:
+                request = Path(directory) / "delete.json"
+                request.write_text(json.dumps({"Objects": chunk, "Quiet": True}), encoding="utf-8")
+                reply = aws("delete-objects", "--delete", f"file://{request}")
             if reply.get("Errors"):
                 raise RuntimeError("S3 rejected one or more workspace version deletions.")
     remaining = list_versions()

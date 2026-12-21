@@ -15,7 +15,7 @@
   (dict "title" (cond $pt "Referência técnica" "Technical reference") "items" (slice
     (dict "path" "/docs/reference/iacstack-api" "label" "API / CRD")
     (dict "path" "/docs/reference/execution-contract" "label" (cond $pt "Contrato de execução" "Execution contract"))
-    (dict "path" "/docs/getting-started/helm" "label" (cond $pt "RBAC e namespaces" "RBAC and namespaces"))
+    (dict "path" "/docs/getting-started/helm" "fragment" "#rbac-and-namespaces" "label" (cond $pt "RBAC e namespaces" "RBAC and namespaces"))
     (dict "path" "/docs/operations/release-security" "label" (cond $pt "Segurança da release" "Release security")))) -}}
 <div id="td-sidebar-menu" class="td-sidebar__inner">
   <form class="td-sidebar__search d-flex align-items-center">

@@ -42,7 +42,6 @@ This is the first full distribution of IaC Stack Controller, based on the alpha.
 
 - Review plans, follow steps and logs, retrieve artifacts, and approve the exact plan from the terminal without opening Argo Workflows UI.
 - Keep Argo Workflows as the execution engine and preserve the optional governance and manual approval paths for Terraform and OpenTofu.
-- For an existing alpha.2 installation, follow the version-specific migration in Troubleshooting: preserve the existing IaCStack CRD and state, establish the IaCStackApproval CRD, and then update Helm.
 
 Acceptance of the final `v0.1.0` packages is tracked separately. The alpha.3 test results are historical evidence, not a claim that the versioned `v0.1.0` artifacts have passed.
 

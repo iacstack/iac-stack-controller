@@ -8,6 +8,8 @@ Wondering whether IaC Stack fits a problem your team has? Start with these patte
 
 Want a hands-on starting point? Go to [Labs]({{< relref "/docs/labs" >}}). Want to adapt a workflow? Use the [Guides]({{< relref "/docs/tutorials" >}}).
 
+**[Compare multi-account architectures]({{< relref "/docs/tutorials/multi-account-execution" >}}).** Choose between a central execution cluster and one per account.
+
 ## Plan a change across environments {#plan-fleet}
 
 Before promoting a module revision, see what would change in each environment without applying it.

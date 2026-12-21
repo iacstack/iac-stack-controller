@@ -14,7 +14,7 @@ Before promoting a module revision, see what would change in each environment wi
 
 **Flow:** An external job selects authorized stacks → plan workflows → a report per environment.
 
-IaC Stack coordinates runs and records status. Your automation selects targets and aggregates reports; use a **plan-only** workflow with an explicit code revision and backend for each target.
+There is no native plan-only mode in the controller. Register a dedicated workflow alias that runs plan and publishes a report, never apply. Your automation selects the stacks and aggregates the reports. Pin the code revision and use the intended backend for each target. A plan report is not a successful apply or evidence of `NoChanges` when the plan found changes.
 
 ## Configure an EC2 instance when ready {#external-event}
 
@@ -68,6 +68,6 @@ The portal is your integration. Restrict what each team can request and keep PR 
 
 Avoid manually copying endpoints, regions, and resource names after an apply.
 
-**Flow:** Workflow verifies infrastructure → publishes non-sensitive metadata to Parameter Store → a configuration integration syncs it to the application.
+**Flow:** Workflow verifies infrastructure → publishes non-sensitive metadata to Parameter Store → External Secrets Operator (ESO), for example, syncs that metadata to the application.
 
 IaC Stack records the outcome; your workflow and integrations handle publishing and syncing. Keep metadata separate from credentials and scope publishers and readers.

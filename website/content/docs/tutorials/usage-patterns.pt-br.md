@@ -14,7 +14,7 @@ Antes de promover uma revisão de módulo, descubra o impacto em cada ambiente s
 
 **Fluxo:** Uma automação seleciona stacks autorizadas → workflows de plan → relatório por ambiente.
 
-O IaC Stack coordena as tentativas e registra o status. Sua automação lista os alvos e agrega relatórios; seu workflow precisa ser de **somente plan**, com revisão de código e backend explícitos por alvo.
+O controller não tem um modo nativo de somente plan. Registre um alias dedicado para um workflow que roda o plan e publica o relatório, sem executar apply. Sua automação seleciona as stacks e consolida os relatórios. Fixe a revisão do código e use o backend correspondente a cada alvo. Um relatório de plan não é um apply bem-sucedido nem comprova `NoChanges` quando o plano encontrou mudanças.
 
 ## Configure uma EC2 assim que estiver pronta {#external-event}
 
@@ -68,6 +68,6 @@ O portal é uma integração sua. Limite o que cada time pode solicitar e separe
 
 Evite copiar endpoint, região ou nome de recurso na mão depois do apply.
 
-**Fluxo:** Workflow verifica a infraestrutura → publica metadados não sensíveis no Parameter Store → integração de configuração sincroniza para a aplicação.
+**Fluxo:** Workflow verifica a infraestrutura → publica metadados não sensíveis no Parameter Store → External Secrets Operator (ESO), por exemplo, sincroniza esses metadados para a aplicação.
 
 O IaC Stack registra o resultado; publicação e sincronização pertencem ao seu workflow e às integrações. Separe metadados das credenciais e restrinja quem publica e quem lê.

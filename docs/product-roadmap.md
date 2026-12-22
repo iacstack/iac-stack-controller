@@ -11,6 +11,115 @@ IaC Stack is a Kubernetes controller for orchestrating provisioning and Day-2 op
 
 The current resource is `IaCStack` in `iacstack.io/v1alpha1`. Read the [contract compatibility policy](../RELEASE_PROCESS.md#contract-compatibility-policy) for patch and minor releases and the packaged upgrade gate. The API and product version are separate; this policy does not declare a stable v1 API. The [EVO identifiers and original proposals](planned-evolutions.md) remain available as design history.
 
+## Q1 2027 — Road to v1.0: IaC Stack and IaC Policy Gate
+
+**Status:** planned roadmap, not a statement of shipped support. The releases above establish the Controller baseline; the independent [IaC Policy Gate v1.1.0](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.1.0) is the Gate baseline. The target is to complete as much as possible by **March 10, 2027**, with March 10 as the release go/no-go. March 11–31 is a maintenance and feedback window, not a dependency for the release. IaC Stack v1.0 is quality-gated; Policy Gate keeps its own versioning.
+
+> Execution, governance and continuous infrastructure operations with predictable contracts, regardless of whether humans or AI agents authored the code.
+
+- **IaC Stack Controller:** coordinate provisioning and Day-2 operations with Kubernetes intent, reconciliation and governed workflows.
+- **IaC Policy Gate:** evaluate Terraform/OpenTofu changes before apply using versioned policies, structured findings, decisions and evidence.
+- **MCP:** give development agents access to structured evaluation and read-only operational diagnostics.
+- **Backstage:** provide a platform experience for discovery and visibility across domains.
+
+The products stay independent. The official integration is optional, workflow-first and does not put a policy engine into the controller or require a new HTTP API on the Gate.
+
+### Sprint 1 — January 4–15: contracts, architecture and initial integration
+
+- [x] Record the [RFC-001 integration proposal](design/rfc-001-iac-policy-gate-integration.md) in the repository.
+- [ ] Finalize the RFC's evidence and acceptance contract: stack UID, attempt, immutable revision, Workflow UID, intent/plan digests, pinned policy-pack revision and content digest, deployment policy/context digests, profile, decision, reason, trigger and any available approval evidence. Publish a sanitized review snapshot before approval and link terminal evidence to the same plan and attempt.
+- [ ] Design the summary in existing status and JSON CLI output, preserving the current attempt/Workflow UID binding, reason, artifact reference and compatibility guarantees. Do not expand the CRD or Go binaries unless a proven limitation requires it.
+- [ ] Create the optional official `policy-governed` WorkflowTemplate, initially for Terraform and then OpenTofu. Evaluate the full JSON plan with a pinned Gate, preserve `Allow` → `AutoApply`, `RequireApproval`, and `Deny` routing, fail closed on technical failures, and retain mandatory authorization and saved-plan integrity checks.
+- [ ] Consolidate public messaging for both products without losing the provisioning and Day-2 positioning. Fix the Quickstart wording in the Portuguese Policy Gate Labs page and add clear cross-product integration calls to action on both home pages.
+- [ ] Run the first integrated local Kind scenario; keep claims about released capabilities and planned work distinct.
+
+**Deliverable:** documented contract, working reference workflow and first integrated Kind execution.
+
+### Sprint 2 — January 18–29: integrated governance and Day-2 evidence
+
+- [ ] Qualify Terraform and OpenTofu → Policy Gate → decision/review/apply → traceable evidence end to end. Cover auto-apply, approval and rejection, policy denial, errors, no-change, plan tampering, drift, retry isolation, diagnostic continuity and RBAC as specified in RFC-001.
+- [ ] Repeat the Ansible/Nginx Kind lab on the current release; distinguish the older v0.3.0 independent result from new validation.
+- [ ] Validate Terraform-provisioned EC2 and Ansible configuration over SSM in an AWS sandbox, including reachability, Nginx HTTP health, correction of configuration drift and idempotence.
+- [ ] Demonstrate external reconciliation requests through the Kubernetes API. An EventBridge or monitoring integration can issue the request; it does not by itself grant approval or authorization.
+- [ ] Validate an AWS CLI/Bash scheduled start/stop workflow against scoped lab instances, including no-op and suspension. If timing is tight, move this example to the next available slot; it must not block Sprint 3.
+- [ ] Invite two or three external lab testers by January 29. Seek one or two unassisted cold installs in late January or early February with the released Kind quickstart and standalone Policy Gate fixture, capturing the first blocker and whether waiting/blocked reasons were understandable.
+
+**Deliverable:** evidence for the principal use cases. Kind uses real local resources; AWS EC2.19 may be demonstrated separately with an offline synthetic plan, not represented as live AWS provisioning.
+
+### Sprint 3 — February 1–12: agent-friendly Policy Gate
+
+- [ ] Evolve the findings JSON with rule ID, severity, resource address, affected attribute, reason, remediation hint and profile where supported by actual evidence. Preserve existing names, types and semantics; new fields must be optional.
+- [ ] Provide deterministic, actionable feedback for humans and agents without inventing a fix or automatically changing infrastructure.
+- [ ] Implement native SARIF output. Validate its schema and verify a real displayed GitHub code-scanning alert for a finding with an evidence-backed source mapping. Never invent file paths or line numbers for a plan-derived finding; preserve unmappable findings in JSON and the CI summary rather than silently dropping them.
+- [ ] Add automated contract tests for JSON, SARIF, inconclusive evidence, and mapped/unmapped findings.
+- [ ] Publish the guide: code authored by a human or agent → evaluation by Gate → review → governed execution by Stack. Reuse the published, searchable 54-control [AWS FSBP catalog](https://policygate.iacstack.io/aws/#catalog) as the basis for rule and remediation documentation.
+- [ ] Capture early external tester feedback and fix onboarding blockers; ask an available tester to repeat an integrated candidate before the final freeze.
+
+**Deliverable:** Policy Gate provides structured, trustworthy, actionable feedback for engineers and agents.
+
+### Sprint 4 — February 15–26: MCP, observability and platform experience
+
+- [ ] Policy Gate MCP: local, read-only evaluation and structured feedback; no mutation of source code or infrastructure by the server.
+- [ ] IaC Stack MCP: read-only status, block and drift diagnostics, pending approval, workflow steps, logs and authorized artifact references. Preserve Kubernetes RBAC and protect sensitive artifacts. Neither MCP may approve or execute changes autonomously in this phase.
+- [ ] Add contract tests for the MCP surfaces and their authorization/error behavior.
+- [ ] Pilot the Backstage plugin v0.1 as read-only: stacks, drift, failures, pending approvals and policy decision/report by domain. Existing POC preview is not live integration evidence.
+- [ ] Provide optional Prometheus/Grafana dashboards grounded in actual controller metrics; no Grafana dependency in the controller.
+- [ ] Validate a mixed-state fleet of 100 stacks: queue, latency, stability, filters, namespace boundaries, restart/recovery and no duplicate applies. Increase execution concurrency gradually; 100 stacks do not imply 100 simultaneous applies.
+
+**Deliverable:** products accessible through CLI/API, agent tools and the platform portal, with measured operational behavior.
+
+### Sprint 5 — March 1–10: stability, adoption and release qualification
+
+- [ ] Freeze public contracts targeted by the IaC Stack v1.0 candidate; document API version and product stability separately. Review remaining compatibility risks and migration guidance.
+- [ ] Qualify the packaged clean install and Helm/CRD upgrade from the latest published release, preserving the existing stack UID, backend and state key, and successful reconciliation after upgrade. Handle CRD updates explicitly.
+- [ ] Repeat critical concurrency, restart, interruption, authorization, failure, security and supported recovery scenarios. Verify no duplicate or unauthorized applies; document recovery and rollback limits rather than implying infrastructure changes can automatically be undone.
+- [ ] Review vulnerabilities, namespace isolation, RBAC, credentials, operational documentation and support boundaries.
+- [ ] Collect feedback from the two or three external lab pilots, including an integrated-candidate rerun where available. Record friction and resolve important issues before the freeze, rather than beginning all pilot recruitment in March.
+- [ ] Record the Terraform + Policy Gate, Ansible/Day-2 and, if ready, MCP diagnostic demos; include the operator walkthroughs "What happened to my stack?" and "Which stacks need attention?".
+- [ ] Prepare release notes, English/Portuguese documentation, community announcement and reproducible technical examples.
+- [ ] On March 10, publish v1.0 only if the stability gate passes; otherwise publish an explicitly labeled candidate if its safety and qualification permit, and defer stable release until the remaining blockers are resolved.
+
+**Deliverable:** qualified candidate, real demonstrations and a coordinated launch when the evidence supports it.
+
+### March 11–31: low-touch maintenance and feedback
+
+Monitor feedback and address necessary fixes without depending on complex new acceptance work. Schedule larger changes for the next planned release. Do not use the maintenance window to bypass the March 10 quality decision.
+
+### v1.0 release gate
+
+The core Controller stability gate requires evidence of:
+
+- Documented and tested API, CLI and execution contracts, including the existing [patch/minor compatibility policy](../RELEASE_PROCESS.md#contract-compatibility-policy).
+- Reproducible installation and upgrade without recreation of existing stacks or loss of state identity.
+- Reliable continuous reconciliation, exclusive attempts, authorization, approval, failure handling and recovery.
+- Optional official Policy Gate workflow with audit-ready evidence and independent products.
+- Qualified Terraform and OpenTofu workflows and the principal announced Ansible/Day-2 scenarios. Scheduled start/stop is a valuable but independently deferrable example.
+- Security, least-privilege RBAC, namespace isolation and documented operational limits.
+- Recorded mixed-state scale tests and current bilingual documentation.
+- Useful external lab feedback about installation, diagnosis and real adoption friction.
+
+MCP, SARIF and Backstage remain ambitious Q1 objectives with their own maturity and testing criteria; they must not delay the Controller's stable v1.0 when the core gate is met. Do not promote an integration's maturity merely because the Controller is stable.
+
+### Parallel or post-v1.0 opportunities
+
+- Backstage write actions (run/retry/request/approval) through existing API and RBAC with explicit authorization.
+- Brownfield adoption without resource recreation, staged agent rollout, emergency observe-only operation and additional Day-2 recipes.
+- Port, Tekton and other adapters when justified by adopter feedback.
+- Mutating MCP operations only after explicit authorization design, audit, security and contract review.
+
+### Working agreements and public launch
+
+- Small, independently reviewable PRs. Agree on contracts before implementing them and use automated contract tests and independent review.
+- Maintain English/Portuguese documentation alongside implemented features. Keep reference patterns distinct from executable, qualified labs. Preserve the existing docs-only CI scope.
+- Keep Kind, AWS sandbox, release upgrade, scale and community feedback evidence separate. Reuse validations where appropriate rather than repeating expensive batteries for documentation-only changes.
+- Review the roadmap weekly and adjust priorities against evidence; concentrate maintainer effort on product/architecture decisions, real-world qualification and community feedback.
+- Public positioning: **declare, verify, execute and track infrastructure changes**, preserving existing modules, state, tools and team-owned policies. AI-assisted development amplifies the experience; it does not replace deterministic governance, nor is AI adoption required.
+- Demonstrate a governed Terraform change from intent to verified outcome, a Day-2 configuration lifecycle, and (when ready) an agent or portal explaining the result. Invite users to install, test labs and contribute.
+
+## Detailed implementation and acceptance backlog
+
+The following sections preserve the existing post-v0.4 product roadmap, including prior design detail and acceptance recipes. Q1 ordering and release criteria above take precedence; these details remain useful for implementation and later iterations.
+
 ## 1. Operational contract and stability
 
 - **Diagnostics and fleet:** build on the released CLI. Make remaining block reasons actionable, correlate the trigger, attempt and exact Workflow with supported logs, plan or report, and distinguish unevaluated results from no drift. Reuse existing status where possible. Keep execution history and large or sensitive artifacts out of CR status; document retention and access. Retain the 100-stack mixed-state validation target from EVO-003, including combined filters, namespace isolation, stale or expired decisions and recovery.

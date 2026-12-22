@@ -850,13 +850,14 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
     border-radius: .3rem;
   }
   :is(.td-section,.td-page) .td-content .td-click-to-copy {
-    color: #b5c8dd;
+    --bs-btn-color: #b5c8dd;
+    color: #b5c8dd !important; // Docsy overrides copy controls with an important rule.
     opacity: 1;
   }
   :is(.td-section,.td-page) .td-content .td-click-to-copy:hover,
   :is(.td-section,.td-page) .td-content .td-click-to-copy:focus-visible {
     background: #173b5c;
-    color: #f1f7ff;
+    color: #f1f7ff !important;
   }
   .td-home :is(.td-navbar,.iac-home) .iac-search__input {
     background: #10243a;

@@ -1,7 +1,8 @@
 {{ define "main" }}
+<div class="iac-home">
 <section class="iac-hero">
   <div class="iac-shell iac-hero__grid">
-    <div>
+    <div class="iac-hero__copy">
       <p class="iac-hero__eyebrow">{{ T "iac_product_name" }}</p>
       <h1>{{ T "iac_home_headline" }}</h1>
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
@@ -10,11 +11,8 @@
         <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_start_kind" }} <span aria-hidden="true">→</span></a>
         <a class="iac-button" href="{{ (site.GetPage "/docs/labs").RelPermalink }}">{{ T "iac_choose_lab" }}</a>
       </div>
-      <div class="iac-hero__note">
+      <div class="iac-hero__note iac-hero__context">
         <p>{{ T "iac_home_argo_requirement" }} <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a></p>
-        <p>{{ T "iac_home_kind_requirements" }}</p>
-        <pre><code>kind create cluster --name iacstack-quickstart</code></pre>
-        <p>{{ T "iac_home_kind_next" }} <code>hello-stack</code> (<code>Hello from IaCStack</code>).</p>
         <p>{{ T "iac_home_release_status" }}</p>
       </div>
       <div class="iac-hero__topic-links">
@@ -23,15 +21,31 @@
         <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_path_integrate" }}</a>
       </div>
     </div>
+    <div class="iac-home-flow-panel">
+      <p class="iac-home-flow-label">{{ T "iac_flow_label" }}</p>
     <ol class="iac-hero__flow" aria-label="{{ T "iac_flow_label" }}">
       {{ range slice "sync" "declare" "reconcile" "execute" }}
-        <li class="iac-flow-node">
+        <li class="iac-flow-node iac-flow-node--{{ . }}">
           <span class="iac-flow-node__marker" aria-hidden="true"></span>
           <div><strong>{{ T (printf "iac_flow_%s" .) }}</strong><span>{{ T (printf "iac_flow_%s_desc" .) }}</span></div>
         </li>
       {{ end }}
     </ol>
+    </div>
     <div class="iac-mobile-search d-lg-none">{{ partial "search-input.html" . }}</div>
+  </div>
+</section>
+<section class="iac-shell iac-home-quickstart" aria-labelledby="iac-home-quickstart">
+  <div>
+    <p class="iac-home-kicker">Kind / Kubernetes</p>
+    <h2 id="iac-home-quickstart">{{ T "iac_start_kind" }}</h2>
+    <p>{{ T "iac_home_kind_requirements" }}</p>
+    <a class="iac-home-inline-link" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_start_kind" }} <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="iac-home-terminal">
+    <div class="iac-home-terminal__bar"><span aria-hidden="true"></span> Bash</div>
+    <pre><code>kind create cluster --name iacstack-quickstart</code></pre>
+    <p>{{ T "iac_home_kind_next" }} <code>hello-stack</code> (<code>Hello from IaCStack</code>).</p>
   </div>
 </section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-usage-title">
@@ -61,4 +75,5 @@
     {{ end }}
   </div>
 </section>
+</div>
 {{ end }}

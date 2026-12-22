@@ -1,6 +1,6 @@
 # RFC-001 — Integração oficial entre IaC Stack Controller e IaC Policy Gate
 
-- **Status:** Proposta para avaliação
+- **Status:** Aceite técnico local reforçado aprovado em 2026-12-22; disponibilização da referência oficial reforçada e publicação pendentes
 - **Roadmap:** Q1 2027 · Sprint 1
 - **Baseline:** IaC Stack Controller v0.4.0 e IaC Policy Gate v1.1.0
 
@@ -356,3 +356,58 @@ A integração será considerada entregue quando:
 - [Aprovação gerenciada](../managed-approval.md)
 - [Roadmap do produto](../product-roadmap.md)
 - [Deployment policy do IaC Policy Gate v1.1.0](https://github.com/iacstack/iac-policy-gate/blob/v1.1.0/docs/deployment-policy.md)
+
+
+## 16. Registro de qualificação — 2026-12-22
+
+O perfil reforçado passou pela matriz normativa em Kind com os dois motores e por revisão independente de código/evidência. Isso aprova o escopo técnico local descrito abaixo; **esta RFC não está encerrada como entregue** enquanto a referência oficial reforçada não estiver disponibilizada/documentada e os PRs de entrega não tiverem concluído revisão, checks e publicação.
+
+A adoção possui dois níveis, sem alterar os critérios de segurança desta RFC:
+
+1. [Guia de aprendizado EN](../../website/content/docs/tutorials/policy-gate.md) / [PT-BR](../../website/content/docs/tutorials/policy-gate.pt-br.md): workflow completo e opt-in para aprender Plan → Gate → decisão → apply/revisão/bloqueio. Usa aprovação nativa Argo, plano salvo e autorização técnica. Não oferece a evidência imutável nem a aprovação gerenciada do perfil reforçado; não é certificado por esta matriz.
+2. [Segurança EN](../../website/content/docs/tutorials/secure-workflows.md) / [PT-BR](../../website/content/docs/tutorials/secure-workflows.pt-br.md): controles de integridade, evidência, aprovação, isolamento e confiança. A implementação reforçada executável e a evidência detalhada permanecem na trilha de laboratório sob revisão do mantenedor. Um fragmento ilustrativo de ConfigMap não substitui esse workflow completo.
+
+O pacote de aprendizado é disponibilizado em `website/static/examples/policy-gate/source.zip`; o manifesto e o ZIP são conferidos byte a byte contra o YAML/scripts renderizados pelo Hugo. Seu resultado de consumo real é registrado em [rfc-001-validation.md](rfc-001-validation.md), separado da matriz reforçada.
+
+### Resultado do perfil reforçado
+
+**28/28 casos** (14 Terraform + 14 OpenTofu), **30/30 vínculos de recibos**, **6/6 negativos live adicionais de evidência**. A revisão independente recalculou o digest de 53 fontes, conferiu scripts/políticas/hooks efetivos, os 24 pares finais de revisão/terminal, aprovação/claim/status, 78 hashes de recibos preservados e cleanup. Sete testes offline de contrato/coleta passaram; testes puros não são contados como cenários live.
+
+Fonte executada: SHA-256 `f0fff76187d79f585d86dcdc75055e7ae3ee8e83bef23f9ad7bcf16b1bf1414b`. O snapshot anterior `a72907fe792d19fa107913036cb5c991a993647e19982a389c394e1baf03b09a` permanece reprovado no requisito de imutabilidade, apesar de suas contagens originais. Uma execução interrompida após perda do artifact store também foi invalidada. O aceite usa somente a nova execução limpa, sem completar recibos com outro snapshot.
+
+| L001 | Critério observado em ambos os motores | Resultado |
+| --- | --- | --- |
+| 01 | Allow, claim do plano exato, ConfigMap real e Verified | PASS |
+| 02 | RequireApproval, aprovação gerenciada explícita, apply e verificação | PASS |
+| 03 | Rejeição gerenciada, sem claim/apply e alvo inalterado | PASS |
+| 04 | Deny, sem claim/apply e alvo inalterado | PASS |
+| 05 | Gate com erro técnico real (exit 2), sem claim/apply | PASS |
+| 06 | NoChanges, sem novo apply e resourceVersion inalterado | PASS |
+| 07 | Drift real corrigido pelo caminho Allow | PASS |
+| 08 | Drift real encaminhado à aprovação e verificado | PASS |
+| 09 | Drift real negado, sem correção indevida | PASS |
+| 10 | Plano binário adulterado após avaliação: bloqueado antes do claim | PASS |
+| 11 | Novo Workflow/Plan ID, sem decisão/aprovação obsoleta | PASS |
+| 12 | CLI/status vinculados ao mesmo Workflow durante espera e terminal | PASS |
+| 13 | Leitura de status, artifact e aprovação com identidades separadas | PASS |
+| 14 | Restart do Controller com claim ativo, mesmo Workflow e um apply | PASS |
+
+Negativos adicionais: runner sem patch/update/delete de evidência, create duplicado recusado, API immutable aplicada, reader e workflow recusando revisão excluída ou recriada com outro UID após revisão. Ausência/recriação não produziram claim, Pod apply ou alvo novo.
+
+### Decisões concretas de evidência
+
+- Revisão autoritativa: ConfigMap immutable por Workflow UID, contendo JSON sanitizado e manifesto de hashes; runner somente create/get no namespace de evidência.
+- Plan ID: `SHA256(SHA256(bytes(binding.sha256)) + "\n" + ConfigMapUID + "\n")`. O manifesto inclui os digests de plano binário, JSON avaliado, relatório, políticas/contexto, fonte e revisão. O UID impede tratar uma recriação de mesmo nome como o objeto revisado.
+- Reader exige schema conhecido, RequireApproval atual, identidade stack/intenção/Workflow, UID/digest/Plan ID correspondentes. O apply repete a integridade antes da autorização e antes do claim.
+- Terminal: segundo ConfigMap immutable, publicado antes do resultado, vinculado à revisão, Plan ID e tentativa; UID/ref conferidos com o status. A coleta exige ambos os registros Kubernetes. A cópia de artifact é conveniente, sem ser autoridade isolada.
+- Resultado sanitizado e escopo reproduzível: [registro de validação](rfc-001-validation.md). Os dados brutos continuam privados; nenhum plano/state, kubeconfig, credencial ou log bruto é publicado.
+
+### Limites e critérios que não foram fechados
+
+Runner/workflow, administradores e control plane são confiáveis. Permissão de patch em status não é uma política de admission claim-only. Não foi homologado executor malicioso, IAM/WORM cloud, backup fora do cluster ou recuperação após perda de etcd/node/backend/engine durante apply. O restart testado mantém o runner ativo; não promete exactly-once para sistemas externos. Sem audit log autenticado, ator humano não é inferido a partir do CR.
+
+O Argo desta baseline traduz Kubernetes Forbidden na rota de artifact em HTTP 500. A prova de isolamento exigiu o Forbidden real no servidor e a recusa API, além de HTTP 200 para o leitor autorizado sem acesso a Secret; um 500 genérico não foi aceito como prova. Action/schema/decisão ausentes são exercitados por testes de parser/reader; o erro técnico do Gate é live.
+
+Cleanup do run reforçado aprovado: cluster ausente, zero containers/volumes próprios remanescentes e zero deltas não classificados de volumes/redes; clusters concorrentes preservados. Imagens/build/downloads verificados ficam como cache declarado. Sem AWS, EKS, custos cloud, mudança de produto Go/CRD/Helm ou nova release/tag.
+
+**Pendências de entrega mantidas:** disponibilizar/documentar o artefato oficial reforçado portátil, revalidar qualquer adaptação desse artefato, concluir os checks/revisão dos PRs e publicar a documentação pelo processo normal. O exemplo didático não é usado para marcar esses critérios como concluídos. Alterações no site do Policy Gate, demo gravada e pilotos externos não foram executados nesta tarefa.

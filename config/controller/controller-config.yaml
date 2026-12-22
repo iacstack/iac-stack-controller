@@ -17,7 +17,7 @@ workflows:
       input:
         intent: intent
       output:
-        state: execution-state
-        authorization: authorization-request
-        result: execution-result
-        resolvedSource: resolved-source
+        executionProgress: execution-state
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: resolved-source

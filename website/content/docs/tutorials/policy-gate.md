@@ -1,163 +1,123 @@
 ---
 title: Add IaC Policy Gate to your workflow
 linkTitle: IaC Policy Gate
-description: Plan once, evaluate policy, then apply, review or stop.
+description: One plan, one decision and three easy paths to follow.
 weight: 35
 ---
 
-Start with one ConfigMap. Create it automatically when policy allows it, ask a person before changing it, and block it when the required owner is missing. The same workflow runs with Terraform or OpenTofu.
+Already using IaC Stack and Argo? Put Gate between **plan** and **apply**. In this example, creating an owned ConfigMap is allowed; updating it asks for review; removing the owner blocks the change.
 
 {{< policy-gate-flow >}}
 
-**Who does what?** IaC Stack coordinates the attempt and records its status. [IaC Policy Gate](https://policygate.iacstack.io/) evaluates the full plan JSON. Argo Workflows follows the decision. Terraform/OpenTofu applies the saved plan. The Controller stays independent of the policy engine.
+There are three objects: **WorkflowTemplate → alias → IaCStack**. The Controller coordinates the attempt, [IaC Policy Gate](https://policygate.iacstack.io/) evaluates the full plan, and the workflow follows its decision.
 
-This is a **learning example**, using the native Argo approval gate and local Kubernetes resources. It is not the reinforced RFC-001 audit profile or a production security baseline. When you adapt it for a team, continue with [Keeping your workflows secure]({{< relref "/docs/tutorials/secure-workflows" >}}).
+[Download the complete manifests and scripts]({{< site-asset "examples/policy-gate/source.zip" >}}) and extract the directory. Static Terraform and OpenTofu variants are included. The Bash commands below assume the example runner and permissions are ready. If you need those or a disposable cluster, open the [optional setup]({{< relref "/docs/tutorials/policy-gate-setup" >}}).
 
-## 1. Prepare a disposable example
+## 1. WorkflowTemplate: plan → Gate → decision
 
-You need Linux/WSL, Docker, Kind, kubectl, Helm, Python 3, curl and Git. Use Linux/amd64 images for this example. For the CLI route in step 4, also install an **Argo CLI compatible with the Argo installed by setup**; the UI route does not require that CLI. The setup creates its own Kind cluster and kubeconfig; it does not use an existing cluster or AWS.
+This is the part that selects the path. `apply-change` runs **authorize → apply → verify** with the saved plan. `review-change` opens that path only after an **explicit Approve**.
 
-[Download the complete example]({{< site-asset "examples/policy-gate/source.zip" >}}), extract it, and open a Bash terminal in that directory. Choose one engine:
+{{< policy-gate-flow-source >}}
+
+No changes finishes with NoChanges. A Gate error or invalid decision fails before apply. Gate exit 0 alone does not mean Allow.
+
+Read the complete YAML and install your chosen variant:
+
+{{< policy-gate-file "workflow-terraform.yaml" >}}
+{{< policy-gate-file "workflow-opentofu.yaml" >}}
 
 ```bash
 set -euo pipefail
-ENGINE=terraform                 # or opentofu
-EXAMPLE_REVISION={{< policy-gate-revision >}}
-IMAGE=iacstack-policy-example:${ENGINE}-${EXAMPLE_REVISION:0:12}
-RUN=policy-gate-$(date -u +%Y%m%d%H%M%S)
-
-bash build-runner.sh "$ENGINE" "$IMAGE" "$EXAMPLE_REVISION"
-bash kind-example.sh up "$RUN" "$ENGINE" "$IMAGE" "$EXAMPLE_REVISION"
-source "${TMPDIR:-/tmp}/iacstack-policy-examples-$(id -u)/$RUN/use.sh"
+ENGINE=terraform # or opentofu
+kubectl apply -f "workflow-$ENGINE.yaml"
 ```
 
-The runner adds the verified **Gate v1.1.0** binary to the published **IaC Stack v0.4.0** runner. It bundles this example's module, small scripts and policies; no product source is rebuilt and no image is pushed. The setup installs pinned Argo and Controller charts, the template and narrowly scoped example permissions.
+The template's `runner-image` is the image prepared by your team. The [optional setup]({{< relref "/docs/tutorials/policy-gate-setup" >}}) builds and loads that image in Kind.
 
-{{< policy-gate-file "Dockerfile" >}}
+## 2. Alias: connect outputs to the Controller
 
-## 2. Read the workflow
+Add the alias to the values your installation already uses and apply them through your usual Helm procedure. Preserve your existing aliases.
 
-The entrypoint is the sequence you are learning:
+{{< policy-gate-alias-source >}}
 
-```text
-prepare → plan → evaluate-policy
-                    ├─ Allow → authorize → apply → verify
-                    ├─ RequireApproval → review → approve / reject
-                    └─ Deny → Blocked
-```
+Keys on the left identify contract roles; values on the right match YAML `globalName` values. `intent` is the input. These names do not rename JSON or API status fields. For OpenTofu, the complete file already includes `policy-example-opentofu`.
 
-`plan` writes one binary plan and derives the full JSON from it. `evaluate-policy` runs Gate and reads `deployment_decision.action`: **exit 0 alone is not approval**. A technical error, missing decision or unknown action stops before apply. NoChanges finishes without an apply step.
+{{< policy-gate-file "controller-values.yaml" >}}
 
-{{< policy-gate-file "workflow.yaml" >}}
+## 3. IaCStack: select the workflow
 
-| Input/output | Responsibility |
-| --- | --- |
-| `intent` | The Controller supplies intent through the Helm alias. |
-| `resolved-source` | The workflow identifies the revision and target used. |
-| `execution-state` | The workflow publishes progress and the policy decision. |
-| `authorization-request` | Requests technical authorization for the saved plan. |
-| `execution-result` | Records Verified, NoChanges or Blocked; an operational failure remains a failure. |
+The stack selects the alias and supplies desired configuration:
 
-These envelopes belong to the [execution contract]({{< relref "/docs/reference/execution-contract" >}}). The module, policy and native Argo approval are choices of this pipeline.
+{{< policy-gate-file "stack-terraform.yaml" "open" >}}
 
+For OpenTofu, use [stack-opentofu.yaml]({{< site-asset "examples/policy-gate/stack-opentofu.yaml" >}}).
 
-The YAML is the source used by the example; `render.py` substitutes only engine name, image and source revision. Its YAML anchor shares container plumbing, not decision rules. The named scripts are short and can be read independently.
+## See the three results
 
-## 3. Run the Allow path
-
-Inspect the complete IaCStack, then apply it:
+### Allow: create and verify
 
 ```bash
-cat "$IACSTACK_EXAMPLE_DIR/stack.yaml"
-kubectl apply -f "$IACSTACK_EXAMPLE_DIR/stack.yaml"
-kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+STACK=policy-example-$ENGINE
+kubectl apply -f "stack-$ENGINE.yaml"
+kubectl -n platform-system wait "iacstack/$STACK" \
   --for=jsonpath='{.status.execution.reason}'=Verified --timeout=300s
-kubectl iacstack status "policy-example-$ENGINE" -n platform-system -o json
-kubectl -n infrastructure get configmap "policy-example-$ENGINE" -o jsonpath='{.data.message}'
+kubectl iacstack status "$STACK" -n platform-system
+kubectl -n infrastructure get configmap "$STACK" -o jsonpath='{.data.message}'
 ```
 
-The first plan creates an owned ConfigMap. The example policy returns Allow. The workflow maps that to `AutoApply`, requests technical authorization, claims that exact saved plan, applies it and verifies the result. Status ends at Verified.
+**Result:** Verified and `Hello from a governed ConfigMap`. The workflow evaluated the saved plan, obtained authorization and a claim, applied and verified the real resource.
 
-{{< policy-gate-file "stack.yaml" >}}
+### RequireApproval: wait for your decision
 
-## 4. Change it and review
-
-An update to existing configuration requires a review: These commands wait for the new intent generation and an actually suspended `review` node before querying or approving. If a wait expires, inspect status and stop this sequence; do not approve an earlier attempt.
+Change the message. The Bash helper waits for the new attempt and a suspended `review` node before returning its name:
 
 ```bash
-GENERATION=$(kubectl -n platform-system patch iacstack "policy-example-$ENGINE" \
-  --type merge -p '{"spec":{"inputs":{"message":"Configuration reviewed by the platform team"}}}' -o jsonpath='{.metadata.generation}')
-kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
-  --for="jsonpath={.status.execution.intent.generation}=$GENERATION" --timeout=300s
-kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
-  --for=jsonpath='{.status.execution.phase}'=Waiting --timeout=300s
-WORKFLOW=$(kubectl -n platform-system get iacstack "policy-example-$ENGINE" -o jsonpath='{.status.execution.workflow}')
-python3 - "$WORKFLOW" <<'PY'
-import json, subprocess, sys, time
-deadline = time.monotonic() + 300
-while time.monotonic() < deadline:
-    workflow = json.loads(subprocess.check_output([
-        "kubectl", "-n", "argo-workflows", "get", "workflow", sys.argv[1], "-o", "json"]))
-    if any(node.get("templateName") == "review" and node.get("type") == "Suspend"
-           and node.get("phase") == "Running"
-           for node in workflow.get("status", {}).get("nodes", {}).values()):
-        break
-    time.sleep(2)
-else:
-    raise SystemExit("The review node did not become ready; inspect status before continuing.")
-PY
-kubectl iacstack status "policy-example-$ENGINE" -n platform-system -o json
-kubectl iacstack steps "policy-example-$ENGINE" -n platform-system
-kubectl iacstack logs "policy-example-$ENGINE" -n platform-system --step evaluate-policy
+GENERATION=$(kubectl -n platform-system patch iacstack "$STACK" --type merge \
+  -p '{"spec":{"inputs":{"message":"Configuration reviewed by the platform team"}}}' \
+  -o jsonpath='{.metadata.generation}')
+WORKFLOW=$(bash wait-for-review.sh "$STACK" "$GENERATION")
+kubectl iacstack status "$STACK" -n platform-system
 ```
 
-The policy step prints only the decision and findings summary. The full plan stays in the workflow's private workspace. While the `review` node is suspended, the ConfigMap remains unchanged.
+**Result:** Waiting / RequireApproval; the ConfigMap stays unchanged. In the [Argo UI]({{< relref "/docs/operations/argo-ui" >}}), select `review`, choose Approve or Reject, then resume. That guide's viewer is read-only; approval requires a laboratory identity already authorized to update the Workflow, without expanding the viewer's access.
 
-The UI guide’s `argo-workflow-viewer` identity is **read-only and cannot approve**. UI approval requires a laboratory identity already authorized to update this Workflow. The CLI route below uses the dedicated kubeconfig exported by setup. Keep the viewer’s permissions unchanged.
-
-Open the [Argo UI]({{< relref "/docs/operations/argo-ui" >}}), select `review`, set `approval` to **Approve**, then resume. Or use an authorized Argo CLI:
+Or use an **Argo CLI compatible** with the installed runtime, with your authorized kubeconfig identity:
 
 ```bash
-WORKFLOW=$(kubectl -n platform-system get iacstack "policy-example-$ENGINE" -o jsonpath='{.status.execution.workflow}')
+DECISION=Approve # or Reject
 argo -n argo-workflows node set "$WORKFLOW" \
-  --node-field-selector displayName=review --output-parameter approval=Approve
+  --node-field-selector displayName=review --output-parameter "approval=$DECISION"
 argo -n argo-workflows resume "$WORKFLOW" --node-field-selector displayName=review
-kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
-  --for=jsonpath='{.status.execution.reason}'=Verified --timeout=300s
+kubectl -n platform-system wait "iacstack/$STACK" \
+  --for=jsonpath='{.status.execution.finishedAt}' --timeout=300s
+kubectl iacstack status "$STACK" -n platform-system
 ```
 
-Choose **Reject** instead to finish Blocked without apply. On that path, use `approval=Reject` and wait for `--for=jsonpath='{.status.execution.phase}'=Blocked` instead of waiting for Verified. Resuming without an explicit Approve also uses Reject; the gate expires after 30 minutes. This example uses **native Argo approval**. `kubectl iacstack approve` is for the separate managed-approval profile, described in the security guide. Approval does not replace the technical authorization/claim immediately before mutation.
+**Approve → Verified. Reject → Blocked, without apply.** Resuming without an explicit Approve also blocks. This example uses native Argo approval; managed approval is a separate profile.
 
-## 5. See a policy denial
-
-Remove the required owner from the desired configuration:
+### Deny: block and preserve the resource
 
 ```bash
-GENERATION=$(kubectl -n platform-system patch iacstack "policy-example-$ENGINE" \
-  --type merge -p '{"spec":{"inputs":{"owner":""}}}' -o jsonpath='{.metadata.generation}')
-kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+GENERATION=$(kubectl -n platform-system patch iacstack "$STACK" --type merge \
+  -p '{"spec":{"inputs":{"owner":""}}}' -o jsonpath='{.metadata.generation}')
+kubectl -n platform-system wait "iacstack/$STACK" \
   --for="jsonpath={.status.execution.intent.generation}=$GENERATION" --timeout=300s
-kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+kubectl -n platform-system wait "iacstack/$STACK" \
   --for=jsonpath='{.status.execution.phase}'=Blocked --timeout=300s
-kubectl iacstack status "policy-example-$ENGINE" -n platform-system -o json
+kubectl iacstack status "$STACK" -n platform-system
 ```
 
-Gate returns Deny, the workflow records Blocked, and the existing ConfigMap is untouched. A denial is not converted to a review request. Restore `owner: platform-team` when you want a new valid intention.
+**Result:** Deny / Blocked; no apply and the ConfigMap is unchanged. Restore `owner: platform-team` before a new valid change.
 
-{{< policy-gate-file "policies/policy-gate.yaml" >}}
-{{< policy-gate-file "policies/owner.rego" >}}
-{{< policy-gate-file "policies/deploy.rego" >}}
-
-The rule is a small team policy about ownership, not a complete security framework. Replace it deliberately when adapting your own module and checks.
-
-## 6. Finish and adapt
+Follow any attempt with:
 
 ```bash
-bash kind-example.sh down "$RUN"
+kubectl iacstack steps "$STACK" -n platform-system
+kubectl iacstack logs "$STACK" -n platform-system --step evaluate-policy
 ```
 
-This removes only this example's Kind cluster. Local runner images/downloads are retained as cache. For your own runtime, start with the full [Helm alias configuration]({{< site-asset "examples/policy-gate/controller-values.yaml" >}}), [RBAC]({{< site-asset "examples/policy-gate/rbac.yaml" >}}) and scripts in the download. Preserve the [execution outputs]({{< relref "/docs/reference/execution-contract" >}}); customize the source, state, target and policy in your workflow.
+The policy log shows the decision and findings summary without printing the full plan.
 
 {{< policy-gate-validation >}}
 
-Next: [Keeping your workflows secure]({{< relref "/docs/tutorials/secure-workflows" >}}) — immutable review evidence, exact plan identity, least privilege and managed approval.
+This is a learning example, not the reinforced RFC-001 profile or a production security baseline. When adapting it, continue with [Keeping your workflows secure]({{< relref "/docs/tutorials/secure-workflows" >}}). Images, namespaces, RBAC and teardown are in the [optional setup]({{< relref "/docs/tutorials/policy-gate-setup" >}}).

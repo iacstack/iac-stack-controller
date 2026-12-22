@@ -144,10 +144,10 @@ spec:
           name: iacstack-compose-settings
     outputs:
       parameters:
-      - name: resolved-source
+      - name: execution-binding
         valueFrom:
           path: /tmp/resolved-source
-        globalName: resolved-source
+        globalName: execution-binding
       - name: plan-exit
         valueFrom:
           path: /tmp/plan-exit

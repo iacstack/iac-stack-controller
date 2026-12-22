@@ -16,5 +16,5 @@ workflows:
       input:
         intent: intent
       output:
-        resolvedSource: resolved-source
-        result: execution-result
+        executionBinding: execution-binding
+        executionResult: execution-result

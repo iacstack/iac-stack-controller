@@ -8,7 +8,10 @@ iac-policy-gate evaluate --plan /workspace/plan.json \
   --format json > /workspace/gate-report.json
 [[ $(jq -er .plan_digest /workspace/gate-report.json) == "sha256:$(hash_file /workspace/plan.json)" ]]
 bash /opt/policy/scripts/read-decision.sh /workspace/gate-report.json > /workspace/decision
-cp /workspace/decision /tmp/decision
+# Keep policy's decision for status; use NoChanges only as a workflow route.
+route=$(cat /workspace/decision)
+if [[ $(cat /workspace/plan-exit) == 0 && "$route" != Deny ]]; then route=NoChanges; fi
+printf '%s' "$route" > /tmp/route
 diagnostics
 iacstack progress --phase Running --reason PolicyEvaluated "${details[@]}"
 # A short, deliberately published diagnostic. The complete plan stays private.

@@ -7,7 +7,7 @@ from pathlib import Path
 import zipfile
 root=Path(__file__).resolve().parents[1]/'static/examples/policy-gate'
 p=argparse.ArgumentParser();p.add_argument('--check',action='store_true');a=p.parse_args()
-names=['Dockerfile','README.md','build-runner.sh','kind-example.sh','render.py','workflow.yaml','stack.yaml','controller-values.yaml','namespaces.yaml','rbac.yaml']
+names=['Dockerfile','README.md','build-runner.sh','kind-example.sh','wait-for-review.sh','workflow-terraform.yaml','workflow-opentofu.yaml','stack-terraform.yaml','stack-opentofu.yaml','controller-values.yaml','namespaces.yaml','rbac.yaml']
 for directory in ['scripts','policies','module']:
  names += [f.relative_to(root).as_posix() for f in sorted((root/directory).iterdir()) if f.is_file() and f.suffix in ['.sh','.yaml','.rego','.tf']]
 manifest={name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in sorted(names)}

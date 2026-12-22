@@ -45,7 +45,7 @@ For example, migrate a GitHub Actions plan/apply job by extracting its shell log
 ## Wire the contract
 
 - Read `INTENT` and `WORKFLOW`; validate the requested source, operation, target and existing binding.
-- Resolve the immutable revision and backend/target binding, then publish `resolved-source`.
+- Resolve the immutable revision and backend/target binding, then publish `execution-binding`.
 - Run plan with detailed exit codes (0 = no change, 2 = change, 1 = error). A no-change apply reports `NoChanges` without mutating. Destroy must be verified and report `Verified`, even if the target is already absent.
 - For an authorization-enabled integration, run policy/approval, publish the request from a completed step, verify the reviewed plan and binding in the mutation step, then claim before applying.
 - Apply the saved plan and verify the outcome before reporting `Verified`. A functional rejection reports `Blocked`; a deliberate cancellation without mutation reports `Cancelled`. Operational errors fail the Argo step. Do not turn a failed apply into a successful result.

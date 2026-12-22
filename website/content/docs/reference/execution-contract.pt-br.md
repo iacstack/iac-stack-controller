@@ -8,21 +8,21 @@ Configure no controller um alias de workflow, o modo de namespace, o nome do tem
 | Sinal | Significado |
 | --- | --- |
 | `intent` | Entrada enviada pelo controller com a operação, a fonte, os inputs e a identidade da tentativa. |
-| `resolved-source` | Revisão efetiva e vínculo com o alvo identificados pelo workflow. |
-| `execution-state` | Progresso, espera e observação de drift quando disponíveis. |
+| `execution-binding` | Revisão efetiva e vínculo com o alvo identificados pelo workflow. |
+| `execution-progress` | Progresso, espera e observação de drift quando disponíveis. |
 | `authorization-request` | Token associado à mudança revisada quando a integração usa autorização. |
 | `execution-result` | Resultado funcional, como `NoChanges`, `Verified`, `Blocked` ou `Cancelled`. |
 
 ## Chaves de mapeamento do alias
 
-| Chave de saída do alias (v0.3.0+) | Chave anterior (ainda aceita) | `globalName` de referência no Argo |
-| --- | --- | --- |
-| `executionBinding` | `resolvedSource` | `resolved-source` |
-| `executionProgress` | `state` | `execution-state` |
-| `authorizationRequest` | `authorization` | `authorization-request` |
-| `executionResult` | `result` | `execution-result` |
+| Chave de saída do alias | `globalName` de referência no Argo |
+| --- | --- |
+| `executionBinding` | `execution-binding` |
+| `executionProgress` | `execution-progress` |
+| `authorizationRequest` | `authorization-request` |
+| `executionResult` | `execution-result` |
 
-As chaves acima são do registro (`workflows[].parameters.output`), não do WorkflowTemplate. Use qualquer nome de parâmetro Argo que corresponda ao `globalName` publicado. Se informar as duas chaves de um par, elas devem apontar para o mesmo nome; a configuração rejeita nomes conflitantes. Os nomes de referência, os envelopes JSON e os valores de resultado não mudaram. `parameters.input.intent` e `parameters.output.approvalRequest` também não mudaram.
+Essas chaves pertencem a `workflows[].parameters.output`. Mapeie cada uma para o `globalName` publicado pelo template. `parameters.input.intent` e o `parameters.output.approvalRequest` separado da aprovação gerenciada permanecem iguais. O registro não renomeia envelopes JSON, arquivos da CLI ou campos persistidos de status.
 
 ## Aprovação e autorização
 

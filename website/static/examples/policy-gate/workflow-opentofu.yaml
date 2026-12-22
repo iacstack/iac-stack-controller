@@ -1,0 +1,177 @@
+# Learning reference: saved plan + policy + native Argo approval.
+# This is not the reinforced RFC-001 audit/production-security profile.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-policy-opentofu
+  namespace: argo-workflows
+spec:
+  entrypoint: pipeline
+  serviceAccountName: policy-runner
+  securityContext: {runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true, fsGroup: 10001}
+  arguments:
+    parameters:
+    - {name: intent}
+    - {name: runner-image, value: iacstack-policy-example-opentofu:example}
+  volumeClaimGC: {strategy: OnWorkflowCompletion}
+  volumeClaimTemplates:
+  - metadata: {name: workspace}
+    spec:
+      accessModes: [ReadWriteOnce]
+      resources: {requests: {storage: 1Gi}}
+  templates:
+  # Read this order first. Only the two explicit allowed paths reach apply-change.
+  # learning-flow-start
+  - name: pipeline
+    steps:
+    - - {name: prepare, template: prepare}
+    - - {name: plan, template: plan}
+    - - {name: evaluate-policy, template: evaluate-policy}
+    - - name: no-changes
+        template: result
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == NoChanges'
+        arguments:
+          parameters: [{name: outcome, value: NoChanges}, {name: reason, value: NoChanges}]
+    - - name: deny
+        template: result
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == Deny'
+        arguments:
+          parameters: [{name: outcome, value: Blocked}, {name: reason, value: PolicyDenied}]
+    - - name: auto-apply
+        template: apply-change
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == Allow'
+        arguments:
+          parameters: [{name: plan-id, value: '{{steps.plan.outputs.parameters.plan-id}}'}]
+    - - name: review-change
+        template: review-change
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == RequireApproval'
+        arguments:
+          parameters: [{name: plan-id, value: '{{steps.plan.outputs.parameters.plan-id}}'}]
+
+  # learning-flow-end
+
+  - name: review-change
+    inputs: {parameters: [{name: plan-id}]}
+    steps:
+    - - {name: waiting, template: waiting}
+    - - {name: review, template: review}
+    - - {name: read-review-decision, template: read-review-decision}
+    - - name: reject
+        template: result
+        when: '{{steps.read-review-decision.outputs.parameters.decision}} != Approve'
+        arguments:
+          parameters: [{name: outcome, value: Blocked}, {name: reason, value: ApprovalRejected}]
+    - - name: approved
+        template: apply-change
+        when: '{{steps.read-review-decision.outputs.parameters.decision}} == Approve'
+        arguments:
+          parameters: [{name: plan-id, value: '{{inputs.parameters.plan-id}}'}]
+
+  # Only an explicit Approve reaches apply. The next step normalizes missing output.
+  - name: review
+    suspend: {duration: 30m}
+    inputs:
+      parameters: [{name: approval, enum: [Approve, Reject], default: Reject}]
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom: {supplied: {}, default: Reject}
+
+  - name: apply-change
+    inputs: {parameters: [{name: plan-id}]}
+    steps:
+    - - name: authorize
+        template: authorize
+        arguments: {parameters: [{name: plan-id, value: '{{inputs.parameters.plan-id}}'}]}
+    - - name: apply
+        template: apply
+        arguments: {parameters: [{name: plan-id, value: '{{inputs.parameters.plan-id}}'}]}
+    - - {name: verify, template: verify}
+
+  # Standard YAML anchor shares only image, transport and workspace plumbing.
+  - name: prepare
+    container: &runner
+      image: '{{workflow.parameters.runner-image}}'
+      imagePullPolicy: IfNotPresent
+      command: [bash]
+      args: [/opt/policy/scripts/prepare.sh]
+      env:
+      - {name: INTENT, value: '{{workflow.parameters.intent}}'}
+      - {name: WORKFLOW, value: '{{workflow.name}}'}
+      - {name: WORKFLOW_UID, value: '{{workflow.uid}}'}
+      volumeMounts: [{name: workspace, mountPath: /workspace}]
+    outputs:
+      parameters:
+      - name: execution-binding
+        globalName: execution-binding
+        valueFrom: {path: /tmp/resolved-source}
+  # Argo resume may leave a supplied output unset. Read it without a template
+  # reference to that optional value; absence becomes Reject, never an implicit Allow.
+  - name: read-review-decision
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/read-review-decision.sh]
+    outputs:
+      parameters:
+      - {name: decision, valueFrom: {path: /tmp/review-decision}}
+  - name: plan
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/plan.sh]
+    outputs:
+      parameters:
+      - {name: plan-id, valueFrom: {path: /tmp/plan-id}}
+  - name: evaluate-policy
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/evaluate-policy.sh]
+    outputs:
+      parameters:
+      - {name: route, valueFrom: {path: /tmp/route}}
+      - name: execution-progress
+        globalName: execution-progress
+        valueFrom: {path: /tmp/execution-state}
+  - name: waiting
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/request-review.sh]
+    outputs:
+      parameters:
+      - name: execution-progress
+        globalName: execution-progress
+        valueFrom: {path: /tmp/execution-state}
+  # Policy and native approval are separate from technical authorization.
+  - name: authorize
+    inputs: {parameters: [{name: plan-id}]}
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/authorize.sh, '{{inputs.parameters.plan-id}}']
+    outputs:
+      parameters:
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom: {path: /tmp/authorization-request}
+  - name: apply
+    inputs: {parameters: [{name: plan-id}]}
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/apply.sh, '{{inputs.parameters.plan-id}}']
+  - name: verify
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/verify.sh]
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom: {path: /tmp/execution-result}
+  - name: result
+    inputs: {parameters: [{name: outcome}, {name: reason}]}
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/result.sh, '{{inputs.parameters.outcome}}', '{{inputs.parameters.reason}}']
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom: {path: /tmp/execution-result}

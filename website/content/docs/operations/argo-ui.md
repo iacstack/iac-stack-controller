@@ -96,7 +96,7 @@ Argo reads logs from the Pod's stdout and stderr. To display a structured summar
 | --- | --- |
 | Short summary | Writes a file and references it in `outputs.parameters[].valueFrom.path`. Use `globalName` when the summary should also appear in the Workflow's `status.outputs.parameters`, as with `plan-summary`. |
 | Detailed report | Writes the file and declares it in `outputs.artifacts`. Configure an artifact repository and give Argo the access required to write and serve the file. The governed lab uses this for `plan-review`. |
-| Controller result | Publishes the global parameters defined by the integration's [execution contract]({{< relref "/docs/reference/execution-contract" >}}). The direct quickstart publishes `resolved-source` and `execution-result`. |
+| Controller result | Publishes the global parameters defined by the integration's [execution contract]({{< relref "/docs/reference/execution-contract" >}}). The direct quickstart publishes `execution-binding` and `execution-result`. |
 
 This fragment shows how the plan node declares its outputs. Match the paths to the files the runner writes.
 

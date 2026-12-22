@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Disposable consumer setup only. The workflow and its decisions are in workflow.yaml.
+# Disposable consumer setup only. The workflow and its decisions are in the static workflow-terraform.yaml / workflow-opentofu.yaml files.
 set -euo pipefail
 umask 077
 action=${1:?Usage: kind-example.sh up|down RUN_ID [ENGINE IMAGE REVISION]}
@@ -33,9 +33,12 @@ for resource in containers volumes networks; do
     networks) docker network ls -q > "$dir/$resource-before";;
   esac
 done
-python3 "$here/render.py" workflow.yaml --engine "$engine" --image "$image" --revision "$revision" > "$dir/workflow.yaml"
-python3 "$here/render.py" controller-values.yaml --engine "$engine" --image "$image" --revision "$revision" > "$dir/controller-values.yaml"
-python3 "$here/render.py" stack.yaml --engine "$engine" --image "$image" --revision "$revision" > "$dir/stack.yaml"
+case "$engine" in terraform|opentofu) ;; *) echo 'Choose terraform or opentofu' >&2; exit 2;; esac
+[[ "$image" =~ ^[a-zA-Z0-9._/:@-]+$ && "$revision" =~ ^[a-f0-9]{40}$ ]]
+# Select the static variant. Only the configurable runner image is substituted.
+sed "s|iacstack-policy-example-$engine:example|$image|" "$here/workflow-$engine.yaml" > "$dir/workflow.yaml"
+cp "$here/controller-values.yaml" "$dir/controller-values.yaml"
+cp "$here/stack-$engine.yaml" "$dir/stack.yaml"
 curl -fsSL --retry 3 https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz -o "$dir/argo.tgz"
 printf 'df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5  %s\n' "$dir/argo.tgz" | sha256sum -c -
 helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version 0.4.0 --destination "$dir"

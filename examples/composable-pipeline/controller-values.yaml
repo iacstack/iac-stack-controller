@@ -14,8 +14,8 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      result: execution-result
+      executionBinding: execution-binding
+      executionResult: execution-result
 - name: compose-manual
   namespace: argo-workflows
   templateRef:
@@ -27,11 +27,11 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      result: execution-result
-      state: execution-state
+      executionBinding: execution-binding
+      executionResult: execution-result
+      executionProgress: execution-progress
       approvalRequest: approval-request
-      authorization: authorization-request
+      authorizationRequest: authorization-request
 - name: compose-opa
   namespace: argo-workflows
   templateRef:
@@ -43,11 +43,11 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      result: execution-result
-      state: execution-state
+      executionBinding: execution-binding
+      executionResult: execution-result
+      executionProgress: execution-progress
       approvalRequest: approval-request
-      authorization: authorization-request
+      authorizationRequest: authorization-request
 - name: compose-checkov
   namespace: argo-workflows
   templateRef:
@@ -59,9 +59,9 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      result: execution-result
-      authorization: authorization-request
+      executionBinding: execution-binding
+      executionResult: execution-result
+      authorizationRequest: authorization-request
 - name: compose-combined
   namespace: argo-workflows
   templateRef:
@@ -73,8 +73,8 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      result: execution-result
-      state: execution-state
+      executionBinding: execution-binding
+      executionResult: execution-result
+      executionProgress: execution-progress
       approvalRequest: approval-request
-      authorization: authorization-request
+      authorizationRequest: authorization-request

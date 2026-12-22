@@ -6,5 +6,5 @@ code=0
 "$IAC_ENGINE" plan -input=false -detailed-exitcode -out=/workspace/change.plan > /workspace/plan.log 2>&1 || code=$?
 [[ "$code" == 0 || "$code" == 2 ]]
 "$IAC_ENGINE" show -json /workspace/change.plan > /workspace/plan.json
-printf '%s' "$code" > /tmp/plan-exit
+printf '%s' "$code" > /workspace/plan-exit
 plan_id > /tmp/plan-id

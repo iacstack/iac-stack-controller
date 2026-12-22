@@ -2,17 +2,29 @@ replicaCount: 1
 image:
   digest: sha256:0681a4b5de186c75e57fe9b5c8d030e6477d6f1a41fc2d39b7a1e7e0ac5265d7
 controller: {stackNamespace: platform-system, watchAllNamespaces: false}
-defaultWorkflow: policy-example-__ENGINE__
+defaultWorkflow: policy-example-terraform
 workflows:
-- name: policy-example-__ENGINE__
+- name: policy-example-terraform
   namespace: argo-workflows
-  templateRef: {name: iacstack-policy-__ENGINE__}
+  templateRef: {name: iacstack-policy-terraform}
   serviceAccountName: policy-runner
   contract: {authorization: true}
   parameters:
     input: {intent: intent}
     output:
-      resolvedSource: resolved-source
-      state: execution-state
-      authorization: authorization-request
-      result: execution-result
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      authorizationRequest: authorization-request
+      executionResult: execution-result
+- name: policy-example-opentofu
+  namespace: argo-workflows
+  templateRef: {name: iacstack-policy-opentofu}
+  serviceAccountName: policy-runner
+  contract: {authorization: true}
+  parameters:
+    input: {intent: intent}
+    output:
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      authorizationRequest: authorization-request
+      executionResult: execution-result

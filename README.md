@@ -113,6 +113,8 @@ The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) take
 
 Already have Kubernetes and Argo Workflows? Follow [the Helm installation guide](https://iacstack.io/docs/getting-started/helm/). The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use the tag `v0.4.0`.
 
+Workflow registrations use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` under `workflows[].parameters.output`. Map them to the template’s published Argo outputs; `intent` and managed `approvalRequest` keep their roles. See the [execution contract](docs/iacstack-execution-contract.md).
+
 ## Hands-on scenarios
 
 **Kind** needs no AWS account or local image build. **EKS** demonstrates the same three execution patterns with Terraform in an AWS sandbox.

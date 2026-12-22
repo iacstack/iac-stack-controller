@@ -3,7 +3,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
-  name: iacstack-policy-__ENGINE__
+  name: iacstack-policy-terraform
   namespace: argo-workflows
 spec:
   entrypoint: pipeline
@@ -12,7 +12,7 @@ spec:
   arguments:
     parameters:
     - {name: intent}
-    - {name: runner-image, value: __RUNNER_IMAGE__}
+    - {name: runner-image, value: iacstack-policy-example-terraform:example}
   volumeClaimGC: {strategy: OnWorkflowCompletion}
   volumeClaimTemplates:
   - metadata: {name: workspace}
@@ -20,7 +20,8 @@ spec:
       accessModes: [ReadWriteOnce]
       resources: {requests: {storage: 1Gi}}
   templates:
-  # Read this order first. Only the two explicit allowed paths reach mutate.
+  # Read this order first. Only the two explicit allowed paths reach apply-change.
+  # learning-flow-start
   - name: pipeline
     steps:
     - - {name: prepare, template: prepare}
@@ -28,24 +29,26 @@ spec:
     - - {name: evaluate-policy, template: evaluate-policy}
     - - name: no-changes
         template: result
-        when: '{{steps.plan.outputs.parameters.plan-exit}} == 0 && {{steps.evaluate-policy.outputs.parameters.decision}} != Deny'
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == NoChanges'
         arguments:
           parameters: [{name: outcome, value: NoChanges}, {name: reason, value: NoChanges}]
     - - name: deny
         template: result
-        when: '{{steps.evaluate-policy.outputs.parameters.decision}} == Deny'
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == Deny'
         arguments:
           parameters: [{name: outcome, value: Blocked}, {name: reason, value: PolicyDenied}]
     - - name: auto-apply
-        template: mutate
-        when: '{{steps.plan.outputs.parameters.plan-exit}} == 2 && {{steps.evaluate-policy.outputs.parameters.decision}} == Allow'
+        template: apply-change
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == Allow'
         arguments:
           parameters: [{name: plan-id, value: '{{steps.plan.outputs.parameters.plan-id}}'}]
     - - name: review-change
         template: review-change
-        when: '{{steps.plan.outputs.parameters.plan-exit}} == 2 && {{steps.evaluate-policy.outputs.parameters.decision}} == RequireApproval'
+        when: '{{steps.evaluate-policy.outputs.parameters.route}} == RequireApproval'
         arguments:
           parameters: [{name: plan-id, value: '{{steps.plan.outputs.parameters.plan-id}}'}]
+
+  # learning-flow-end
 
   - name: review-change
     inputs: {parameters: [{name: plan-id}]}
@@ -59,7 +62,7 @@ spec:
         arguments:
           parameters: [{name: outcome, value: Blocked}, {name: reason, value: ApprovalRejected}]
     - - name: approved
-        template: mutate
+        template: apply-change
         when: '{{steps.read-review-decision.outputs.parameters.decision}} == Approve'
         arguments:
           parameters: [{name: plan-id, value: '{{inputs.parameters.plan-id}}'}]
@@ -74,7 +77,7 @@ spec:
       - name: approval
         valueFrom: {supplied: {}, default: Reject}
 
-  - name: mutate
+  - name: apply-change
     inputs: {parameters: [{name: plan-id}]}
     steps:
     - - name: authorize
@@ -99,8 +102,8 @@ spec:
       volumeMounts: [{name: workspace, mountPath: /workspace}]
     outputs:
       parameters:
-      - name: resolved-source
-        globalName: resolved-source
+      - name: execution-binding
+        globalName: execution-binding
         valueFrom: {path: /tmp/resolved-source}
   # Argo resume may leave a supplied output unset. Read it without a template
   # reference to that optional value; absence becomes Reject, never an implicit Allow.
@@ -117,7 +120,6 @@ spec:
       args: [/opt/policy/scripts/plan.sh]
     outputs:
       parameters:
-      - {name: plan-exit, valueFrom: {path: /tmp/plan-exit}}
       - {name: plan-id, valueFrom: {path: /tmp/plan-id}}
   - name: evaluate-policy
     container:
@@ -125,9 +127,9 @@ spec:
       args: [/opt/policy/scripts/evaluate-policy.sh]
     outputs:
       parameters:
-      - {name: decision, valueFrom: {path: /tmp/decision}}
-      - name: execution-state
-        globalName: execution-state
+      - {name: route, valueFrom: {path: /tmp/route}}
+      - name: execution-progress
+        globalName: execution-progress
         valueFrom: {path: /tmp/execution-state}
   - name: waiting
     container:
@@ -135,8 +137,8 @@ spec:
       args: [/opt/policy/scripts/request-review.sh]
     outputs:
       parameters:
-      - name: execution-state
-        globalName: execution-state
+      - name: execution-progress
+        globalName: execution-progress
         valueFrom: {path: /tmp/execution-state}
   # Policy and native approval are separate from technical authorization.
   - name: authorize

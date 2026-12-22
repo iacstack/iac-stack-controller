@@ -44,8 +44,8 @@ Valide repositório/path e binding existente, respeite pinnedReference, resolva 
 ```yaml
 outputs:
   parameters:
-    - name: resolved-source
-      globalName: resolved-source
+    - name: execution-binding
+      globalName: execution-binding
       valueFrom:
         path: /tmp/resolved-source
 ```

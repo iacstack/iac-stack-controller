@@ -44,7 +44,6 @@ Adicione o alias aos values que sua instalação já utiliza e aplique-os pelo s
 
 As chaves à esquerda identificam o contrato; os valores à direita correspondem aos `globalName` do YAML. `intent` é a entrada. Esses nomes não renomeiam campos JSON ou status da API. Para OpenTofu, o arquivo completo já inclui o alias `policy-example-opentofu`.
 
-{{< policy-gate-file "controller-values.yaml" >}}
 
 ## 3. IaCStack: escolha o workflow
 

@@ -32,6 +32,10 @@ source "${TMPDIR:-/tmp}/iacstack-policy-examples-$(id -u)/$RUN/use.sh"
 
 Setup selects the engine's static manifest and substitutes only the configurable image. It installs verified Argo/Controller versions, creates an exclusive kubeconfig and waits for readiness. It uses no AWS, previous cluster or renderer. Keep run files outside the site and Git.
 
+This general lab uses the published defaults: `replicaCount: 2` and `controller.watchAllNamespaces: true`. Leader election coordinates the replicas. Namespace-restricted or single-replica experiments require an intentional override; retain suitable RBAC for the namespaces you use.
+
+{{< policy-gate-file "controller-values.yaml" >}}
+
 The environment supplies `policy-runner` and scoped transport, target and state permissions. The runner is trusted platform code; status patch access is not claim-only admission. [Complete RBAC]({{< site-asset "examples/policy-gate/rbac.yaml" >}}).
 
 Return to [step 1 of the guide]({{< relref "/docs/tutorials/policy-gate" >}}) to read/install the objects and exercise the three paths. Install a compatible Argo CLI if choosing the CLI approval route.

@@ -44,7 +44,6 @@ Add the alias to the values your installation already uses and apply them throug
 
 Keys on the left identify contract roles; values on the right match YAML `globalName` values. `intent` is the input. These names do not rename JSON or API status fields. For OpenTofu, the complete file already includes `policy-example-opentofu`.
 
-{{< policy-gate-file "controller-values.yaml" >}}
 
 ## 3. IaCStack: select the workflow
 

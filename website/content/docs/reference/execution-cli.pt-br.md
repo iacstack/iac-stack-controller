@@ -26,8 +26,8 @@ A CLI valida o envelope, incluindo a identidade do workflow/intenção. `WORKFLO
 | --- | --- |
 | `intent read` | Envelope JSON validado em stdout |
 | `intent get PATH` | Valor relativo a `intent`; strings em texto, demais valores em JSON |
-| `resolve --reference REV --binding BINDING` | `resolved-source` |
-| `progress --phase Running\|Waiting [--drift-detected]` | `execution-state` |
+| `resolve --reference REV --binding BINDING` | `/tmp/resolved-source` |
+| `progress --phase Running\|Waiting [--drift-detected]` | `/tmp/execution-state` |
 | `authorization request --token TOKEN` | `authorization-request` |
 | `authorization claim --token TOKEN [--timeout 30s]` | Claim atômico no status da IaCStack pela API Kubernetes |
 | `result --outcome Verified\|NoChanges\|Blocked\|Cancelled` | `execution-result` |
@@ -58,8 +58,8 @@ Criar um arquivo no Pod não basta: o template deve expô-lo com parâmetro glob
 ```yaml
 outputs:
   parameters:
-    - name: resolved-source
-      globalName: resolved-source
+    - name: execution-binding
+      globalName: execution-binding
       valueFrom:
         path: /tmp/resolved-source
         default: ""
@@ -72,7 +72,7 @@ outputs:
 
 Configure os mesmos nomes no alias dos values Helm. Para progresso e autorização, mapeie `/tmp/execution-state` e `/tmp/authorization-request` da mesma forma nos steps produtores. Sinais opcionais não devem virar inputs obrigatórios em integrações que os omitem. Os outputs são observados quando o Argo os publica; gravar um arquivo não notifica imediatamente o controller.
 
-A partir da v0.3.0, o registro também aceita `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult`. O YAML abaixo mantém as chaves anteriores, válidas nas duas versões. Os arquivos da CLI e os `globalName` dos exemplos não mudaram. Consulte o [mapeamento e as regras de compatibilidade]({{< relref "/docs/reference/execution-contract" >}}).
+Use `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult` no registro. Os nomes Argo são configuráveis; os arquivos escritos pela CLI v0.4.0 têm seus nomes próprios. O mapeamento abaixo conecta essas duas partes sem alterar os envelopes ou o status.
 
 ## 4. Workflow com autorização habilitada
 
@@ -87,10 +87,10 @@ parameters:
   input:
     intent: intent
   output:
-    resolvedSource: resolved-source
-    state: execution-state
-    authorization: authorization-request
-    result: execution-result
+    executionBinding: execution-binding
+    executionProgress: execution-progress
+    authorizationRequest: authorization-request
+    executionResult: execution-result
 ```
 
 Depois de resolução, plan e política/aprovação, derive um token do plano revisado e contexto exatos (incluindo binding do backend). Execute em um step dedicado ao pedido:

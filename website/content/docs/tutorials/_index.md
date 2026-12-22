@@ -34,3 +34,5 @@ Follow [Run Day-2 scripts and CLIs]({{< relref "/docs/tutorials/day2-scripts" >}
 - [Set up managed approval in the terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) when the workflow is explicitly configured for it.
 
 For automated validation, see the [Kind regression suite]({{< relref "/docs/operations/kind-test-suite" >}}).
+
+- [Add IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): learn Plan → Gate → apply, review or deny; [harden your workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) separately.

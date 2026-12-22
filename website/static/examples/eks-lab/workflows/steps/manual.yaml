@@ -106,8 +106,8 @@ spec:
         s3:
           key: artifacts/aws-sg/{{workflow.uid}}/plan-review.html
       parameters:
-      - name: resolved-source
-        globalName: resolved-source
+      - name: execution-binding
+        globalName: execution-binding
         valueFrom:
           path: /tmp/resolved-source
       - name: execution-result
@@ -120,8 +120,8 @@ spec:
       - name: plan-token
         valueFrom:
           path: /tmp/plan-token
-      - name: execution-state
-        globalName: execution-state
+      - name: execution-progress
+        globalName: execution-progress
         valueFrom:
           path: /tmp/execution-state
       - name: stack

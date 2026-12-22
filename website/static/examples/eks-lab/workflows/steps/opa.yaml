@@ -66,8 +66,8 @@ spec:
         s3:
           key: artifacts/opa-aws/{{workflow.uid}}/plan-review.html
       parameters:
-      - name: resolved-source
-        globalName: resolved-source
+      - name: execution-binding
+        globalName: execution-binding
         valueFrom:
           path: /tmp/resolved-source
       - name: plan-token
@@ -156,8 +156,8 @@ spec:
       args: ["/lab/scripts/progress.sh"]
     outputs:
       parameters:
-      - name: execution-state
-        globalName: execution-state
+      - name: execution-progress
+        globalName: execution-progress
         valueFrom:
           path: /tmp/execution-state
     annotations:

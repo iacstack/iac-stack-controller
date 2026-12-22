@@ -17,28 +17,28 @@ O [controller-config.yaml](../config/controller/controller-config.yaml) é manti
 O CR pode selecionar uma integração por `spec.workflowRef.name`. Sem esse campo, usa o default. O alias precisa existir na configuração; não é acesso arbitrário a um WorkflowTemplate. A configuração base registra a integração `iacstack` com autorização habilitada. Para adicionar uma integração, registre um WorkflowTemplate compatível, configure sua identidade e acrescente uma entrada na lista. Não há tipos fixos de pipeline nem seleção automática por ferramenta ou módulo.
 
 ```yaml
-# Exemplo ilustrativo de instalação com duas integrações, com aliases distintos.
+# Exemplo ilustrativo: estes templates da plataforma publicam os globalName abaixo.
 controller:
   stackNamespace: platform-system
   workers: 4
   leaderElection: true
-defaultWorkflow: iacstack
+defaultWorkflow: platform
 workflows:
-  - name: iacstack
+  - name: platform
     namespace: argo-workflows
     templateRef:
-      name: iacstack
-    serviceAccountName: iacstack-executor
+      name: platform-workflow
+    serviceAccountName: platform-executor
     contract:
       authorization: true
     parameters:
       input:
         intent: intent
       output:
-        state: execution-state
-        authorization: authorization-request
-        result: execution-result
-        resolvedSource: resolved-source
+        executionProgress: execution-progress
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: execution-binding
   - name: custom
     namespace: argo-workflows
     templateRef:
@@ -50,9 +50,9 @@ workflows:
       input:
         intent: intent
       output:
-        state: execution-state
-        result: execution-result
-        resolvedSource: resolved-source
+        executionProgress: execution-progress
+        executionResult: execution-result
+        executionBinding: execution-binding
 ```
 
 ```yaml
@@ -61,7 +61,7 @@ workflowRef:
   name: custom
 ```
 
-`contract.authorization` é opcional e seu default é `true`. Quando `false`, a pipeline compatível não solicita autorização nem claim; `parameters.output.authorization` pode ser omitido. Alterar esse campo não modifica os steps do WorkflowTemplate: a pipeline de referência atual exige o handshake e permanece com `true`. OPA, aprovação humana e scanners são independentes e pertencem à implementação do Workflow. Os outputs de resolução e resultado continuam obrigatórios para sucesso; o progresso é opcional.
+`contract.authorization` é opcional e seu default é `true`. Quando `false`, a pipeline compatível não solicita autorização nem claim; `parameters.output.authorizationRequest` pode ser omitido. Alterar esse campo não modifica os steps do WorkflowTemplate: a pipeline de referência atual exige o handshake e permanece com `true`. OPA, aprovação humana e scanners são independentes e pertencem à implementação do Workflow. Os outputs de resolução e resultado continuam obrigatórios para sucesso; o progresso é opcional.
 
 O Helm e o Kustomize publicam a configuração em um ConfigMap imutável. O chart atualiza o Deployment quando a configuração muda. Veja a [referência do chart](../charts/iacstack-controller/README.md) e o [guia de upgrade, rollback e desinstalação](https://iacstack.io/pt-br/docs/operations/helm-lifecycle/). Cada tentativa conserva o alias em `status.execution.workflowRef` e o snapshot da integração. Drene as execuções antes de mudar o default, remover uma integração, alterar o contrato ou atualizar os templates. Uma tentativa ativa não muda de integração. Sem autorização, uma execução já submetida não é cancelada automaticamente por mudança de spec, suspensão ou dependência; o controller aguarda o término. Sem handshake, o controller registra `launchAttempted` antes de submeter; se o Workflow desaparecer ou a submissão ficar ambígua, o controller bloqueia novas execuções até investigação e recuperação. Com handshake, também bloqueia quando perde um Workflow já criado ou com claim. O lock do backend continua necessário; exclusividade por CR não protege dois CRs distintos que apontem para o mesmo state.
 

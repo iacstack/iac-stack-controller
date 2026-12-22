@@ -46,15 +46,15 @@ spec:
           - {name: lab-scripts, mountPath: /lab/scripts, readOnly: true}
       outputs:
         parameters:
-          - name: resolved-source
-            globalName: resolved-source
+          - name: execution-binding
+            globalName: execution-binding
             valueFrom: {path: /tmp/resolved-source, default: ""}
           - name: execution-result
             globalName: execution-result
             valueFrom: {path: /tmp/execution-result, default: ""}
 ```
 
-**Você decide:** nomes do template e das etapas, ordem, imagem do runner e comandos. **Preserve o contrato:** aceite o parâmetro mapeado de `intent`. O runner usa `iacstack intent read` e publica os outputs mapeados de `resolved-source` e `execution-result`. Se renomear esses parâmetros, ajuste o workflow e o mapeamento do alias. Consulte o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) antes de habilitar a autorização ou trocar a implementação do runner.
+**Você decide:** nomes do template e das etapas, ordem, imagem do runner e comandos. **Preserve o contrato:** aceite o parâmetro mapeado de `intent`. O runner usa `iacstack intent read` e publica os outputs mapeados de `execution-binding` e `execution-result`. Se renomear esses parâmetros, ajuste o workflow e o mapeamento do alias. Consulte o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) antes de habilitar a autorização ou trocar a implementação do runner.
 
 Valide o YAML com o cluster. Se não houver erro, aplique o arquivo e confira o nome do template:
 
@@ -79,7 +79,7 @@ Rode `helm get values iacstack-controller -n platform-system -o yaml > custom-va
     contract: {authorization: false}
     parameters:
       input: {intent: intent}
-      output: {resolvedSource: resolved-source, result: execution-result}
+      output: {executionBinding: execution-binding, executionResult: execution-result}
 ```
 
 ```bash

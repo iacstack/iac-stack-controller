@@ -46,8 +46,8 @@ As saídas são strings JSON com `workflow` e `intentHash` iguais aos da solicit
 
 | Nome | Campos específicos | Semântica |
 | --- | --- | --- |
-| `resolved-source` | `reference`, `binding` | Identificadores imutáveis e opacos. Publicar antes de progresso, pedido de autorização ou sucesso |
-| `execution-state` | `phase` (`Running` ou `Waiting`), `driftDetected` opcional, diagnósticos | Sinaliza atividade ou espera por condição externa e informa drift detectado |
+| `execution-binding` | `reference`, `binding` | Identificadores imutáveis e opacos. Publicar antes de progresso, pedido de autorização ou sucesso |
+| `execution-progress` | `phase` (`Running` ou `Waiting`), `driftDetected` opcional, diagnósticos | Sinaliza atividade ou espera por condição externa e informa drift detectado |
 | `authorization-request` | `token` | Valor opaco que identifica a alteração autorizada pela pipeline; somente quando `contract.authorization: true` |
 | `execution-result` | `outcome`, diagnósticos | Resultado funcional terminal da tentativa |
 
@@ -65,16 +65,16 @@ O resultado aceita `NoChanges` sem alteração para `apply`, `Verified` após al
 
 Os diagnósticos opcionais são `reason`, `message` e `details` como mapa curto de strings. Códigos técnicos, hashes adequados para consulta e mensagens curtas são aceitos. Mantenha segredos, planos, state e configuração sensível fora dos parâmetros e do status. A lógica de autorização usa os campos tipados. O adapter recusa envelopes incompatíveis, duplicados, maiores que 4 KiB, de identidade divergente ou com resultados contraditórios.
 
-Desde a v0.3.0, o registro de aliases aceita as seguintes chaves equivalentes, sem mudar o protocolo:
+Configure os papéis de saída do registro com as chaves abaixo, disponíveis na v0.4.0:
 
-| Chave de saída do alias (v0.3.0+) | Chave anterior (ainda aceita) | `globalName` de referência no Argo |
-| --- | --- | --- |
-| `executionBinding` | `resolvedSource` | `resolved-source` |
-| `executionProgress` | `state` | `execution-state` |
-| `authorizationRequest` | `authorization` | `authorization-request` |
-| `executionResult` | `result` | `execution-result` |
+| Chave de saída do alias | `globalName` de referência no Argo |
+| --- | --- |
+| `executionBinding` | `execution-binding` |
+| `executionProgress` | `execution-progress` |
+| `authorizationRequest` | `authorization-request` |
+| `executionResult` | `execution-result` |
 
-O registro rejeita chaves equivalentes mapeadas para nomes diferentes. O nome configurado deve corresponder ao `globalName` do WorkflowTemplate. `parameters.input.intent`, `parameters.output.approvalRequest` e os envelopes JSON permanecem como antes.
+O nome configurado deve corresponder ao `globalName` do WorkflowTemplate. `parameters.input.intent`, `parameters.output.approvalRequest`, os envelopes JSON e os campos de status permanecem com sua semântica implementada. Formatos de registro de versões anteriores continuam sendo uma questão de compatibilidade do binário, sem alterar os exemplos atuais.
 
 ## Estados, autorização e claim
 
@@ -145,10 +145,7 @@ manual preservam as verificações de aprovação humana e autorização técnic
 - A API continua em `iacstack.io/v1alpha1`. O diagnóstico derivado pertence à
   CLI. A ausência de campos antigos de status deixa os respectivos fatos
   desconhecidos, inclusive drift e identidade do Workflow.
-- Os pares de mapeamentos `state`/`executionProgress`,
-  `authorization`/`authorizationRequest`, `result`/`executionResult` e
-  `resolvedSource`/`executionBinding` mantêm os mesmos envelopes. Se os dois
-  nomes forem configurados, os valores devem coincidir.
+- Os quatro papéis atuais do registro preservam os envelopes e a normalização de configurações compatíveis de versões anteriores.
 - Preserve a integração registrada na tentativa em andamento, inclusive
   namespace e ServiceAccount. Uma instalação com namespace fixo e uma
   integração local à stack seguem o mesmo contrato. Observar várias stacks

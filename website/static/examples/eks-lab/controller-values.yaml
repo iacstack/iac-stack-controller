@@ -15,8 +15,8 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      result: execution-result
+      executionBinding: execution-binding
+      executionResult: execution-result
 - name: direct-aws-sg
   namespace: argo-workflows
   templateRef:
@@ -28,9 +28,9 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      authorization: authorization-request
-      result: execution-result
+      executionBinding: execution-binding
+      authorizationRequest: authorization-request
+      executionResult: execution-result
 - name: manual-aws-sg
   namespace: argo-workflows
   templateRef:
@@ -42,10 +42,10 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      state: execution-state
-      authorization: authorization-request
-      result: execution-result
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      authorizationRequest: authorization-request
+      executionResult: execution-result
 - name: governed-opa-aws
   namespace: argo-workflows
   templateRef:
@@ -57,7 +57,7 @@ workflows:
     input:
       intent: intent
     output:
-      resolvedSource: resolved-source
-      state: execution-state
-      authorization: authorization-request
-      result: execution-result
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      authorizationRequest: authorization-request
+      executionResult: execution-result

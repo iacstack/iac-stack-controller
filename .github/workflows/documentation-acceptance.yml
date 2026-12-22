@@ -37,6 +37,7 @@ jobs:
         run: |
           python -m pip install 'PyYAML==6.0.3'
           python tests/acceptance/lab-assets.py
+          python tests/acceptance/execution-mappings.py
   checkov:
     runs-on: ubuntu-latest
     timeout-minutes: 20

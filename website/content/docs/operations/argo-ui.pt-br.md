@@ -96,7 +96,7 @@ O Argo obtém os logs de stdout e stderr do Pod. Para exibir um resumo estrutura
 | --- | --- |
 | Resumo curto | Grava um arquivo e o referencia em `outputs.parameters[].valueFrom.path`. Use `globalName` quando o resumo também precisar aparecer em `status.outputs.parameters` do Workflow, como `plan-summary`. |
 | Relatório detalhado | Grava o arquivo e o declara em `outputs.artifacts`. Configure o repositório de artefatos e o acesso do Argo para gravar e disponibilizar o arquivo. O lab governado usa isso para `plan-review`. |
-| Resultado para o controller | Publica os parâmetros globais definidos no [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}), conforme a integração. O quickstart direto publica `resolved-source` e `execution-result`. |
+| Resultado para o controller | Publica os parâmetros globais definidos no [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}), conforme a integração. O quickstart direto publica `execution-binding` e `execution-result`. |
 
 Este trecho do template do nó de plano ilustra a publicação. Os caminhos devem corresponder aos arquivos produzidos pelo runner.
 

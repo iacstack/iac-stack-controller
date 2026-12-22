@@ -29,7 +29,7 @@ O controller preenche intent. ServiceAccount precisa de acesso a alvo/backend e 
 | --- | --- | --- |
 | plan | Validar intenção, resolver Git e binding, init, validate, salvar plano | resolve e token |
 | policy | OPA avalia documento derivado do plan | Resultado Argo |
-| progress | Reportar necessidade de aprovação | execution-state |
+| progress | Reportar necessidade de aprovação | execution-progress |
 | approval | Suspend opcional, Reject padrão | Output supplied Argo |
 | authorize | Decisão, pedido de token ou resultado terminal | authorization-request/result |
 | apply | Conferir token, claim, apply do plano salvo, verificar | claim e Verified |
@@ -44,8 +44,8 @@ Valide repositório/path e binding existente, respeite pinnedReference, resolva 
 ```yaml
 outputs:
   parameters:
-    - name: resolved-source
-      globalName: resolved-source
+    - name: execution-binding
+      globalName: execution-binding
       valueFrom:
         path: /tmp/resolved-source
 ```
@@ -69,3 +69,5 @@ Use steps distintos de pedido e mutação. Apply sem mudanças reporta NoChanges
 Os [values Helm completos]({{< site-asset "examples/consumer/controller-values.yaml" >}}) registram alias e mapeiam sinais. Três manifests de stack exercitam decisões com mesmo workflow. Para aprender a registrar o alias e testar uma intenção, siga [Crie um WorkflowTemplate]({{< relref "/docs/tutorials/create-workflow" >}}). Compare os resultados de política no [laboratório de OPA]({{< relref "/docs/labs" >}}). Produção exige integridade de workspace, proveniência, validação de alvo, locking e admissão mais fortes que o lab educacional.
 
 Próximo passo: [Migre GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}).
+
+- [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.

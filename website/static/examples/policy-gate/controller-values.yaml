@@ -1,0 +1,31 @@
+# General lab: preserve the published Controller defaults (HA and all namespaces).
+replicaCount: 2
+image:
+  digest: sha256:0681a4b5de186c75e57fe9b5c8d030e6477d6f1a41fc2d39b7a1e7e0ac5265d7
+controller: {stackNamespace: platform-system, watchAllNamespaces: true}
+defaultWorkflow: policy-example-terraform
+workflows:
+- name: policy-example-terraform
+  namespace: argo-workflows
+  templateRef: {name: iacstack-policy-terraform}
+  serviceAccountName: policy-runner
+  contract: {authorization: true}
+  parameters:
+    input: {intent: intent}
+    output:
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      authorizationRequest: authorization-request
+      executionResult: execution-result
+- name: policy-example-opentofu
+  namespace: argo-workflows
+  templateRef: {name: iacstack-policy-opentofu}
+  serviceAccountName: policy-runner
+  contract: {authorization: true}
+  parameters:
+    input: {intent: intent}
+    output:
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      authorizationRequest: authorization-request
+      executionResult: execution-result

@@ -1,0 +1,446 @@
+{
+  "schema": 1,
+  "dateUTC": "2026-12-22",
+  "scope": "Current output-role documentation and static learning workflow; isolated Kind only. Separate from reinforced RFC qualification.",
+  "controllerVersion": "v0.4.0",
+  "gateVersion": "v1.1.0",
+  "sourceRevision": "a1c108f6ce233fc734401c89fc4486c17d7a1dde",
+  "moduleRevision": "d0e4157e51a74a120e8a77da1945613f74d8ddf9",
+  "sourceFileCount": 27,
+  "zipSHA256": "15569753e9d7fb274204a798a8d1853d05f33b0fc38a817ac59da3ff33606e9b",
+  "manifestSHA256": "bce2fc562bf758833b8d76d0af4971fb8aaba922d273e3908e3a0005b6645302",
+  "baselineLiveCases": 16,
+  "finalConfigurationChecks": 12,
+  "finalMetadataNegatives": 2,
+  "offlineRouteGuardCases": 25,
+  "currentRegistryMappings": 27,
+  "engines": [
+    {
+      "engine": "terraform",
+      "version": "1.17.2",
+      "baseline": {
+        "sourceRevision": "bcac7ec0c86e6d59da3902045d3c0b747038b71e",
+        "replicaCount": 1,
+        "watchAllNamespaces": false,
+        "matrixSHA256": "ff5b8c42ef0b284150f7278ba7e0061ee4e16b477224517258fc379f0fc936a3",
+        "cases": [
+          {
+            "engine": "terraform",
+            "case": "allow-create",
+            "status": "PASS",
+            "observed": "Real ConfigMap created; AutoApply; matching technical claim and Verified"
+          },
+          {
+            "engine": "terraform",
+            "case": "no-changes",
+            "status": "PASS",
+            "observed": "NoChanges; no apply Pod; exact target resourceVersion/content unchanged"
+          },
+          {
+            "engine": "terraform",
+            "case": "review-approve",
+            "status": "PASS",
+            "observed": "Explicit Approve; saved-plan routing and real target verified"
+          },
+          {
+            "engine": "terraform",
+            "case": "review-reject",
+            "status": "PASS",
+            "observed": "Explicit Reject; saved-plan routing and real target verified"
+          },
+          {
+            "engine": "terraform",
+            "case": "resume-without-approve",
+            "status": "PASS",
+            "observed": "Resume without Approve; saved-plan routing and real target verified"
+          },
+          {
+            "engine": "terraform",
+            "case": "policy-deny",
+            "status": "PASS",
+            "observed": "Gate Deny; no approval gate or apply; target unchanged"
+          },
+          {
+            "engine": "terraform",
+            "case": "gate-technical-error",
+            "status": "PASS",
+            "observed": "Published Gate binary with deliberately invalid policy (private test overlay); workflow failed before apply; target unchanged"
+          },
+          {
+            "engine": "terraform",
+            "case": "recover-noop",
+            "status": "PASS",
+            "observed": "Restored valid policy; new intent reached NoChanges without mutation"
+          }
+        ]
+      },
+      "finalConfiguration": {
+        "sourceRevision": "a1c108f6ce233fc734401c89fc4486c17d7a1dde",
+        "replicaCount": 2,
+        "watchAllNamespaces": true,
+        "cases": [
+          {
+            "engine": "terraform",
+            "case": "ha-health",
+            "status": "PASS",
+            "replicas": 2,
+            "readyReplicas": 2,
+            "watchAllNamespaces": true,
+            "leaderLeasePresent": true
+          },
+          {
+            "engine": "terraform",
+            "case": "ha-allow-create",
+            "status": "PASS",
+            "outcome": "Verified",
+            "applyPods": 1,
+            "claimMatchesWorkflow": true,
+            "targetVerified": true
+          },
+          {
+            "engine": "terraform",
+            "case": "ha-review-leader-failover",
+            "status": "PASS",
+            "outcome": "Verified",
+            "approvalExplicit": true,
+            "leaderChanged": true,
+            "leaderBeforeSHA256": "d77ef12faea66f08fabd775b9d1546c1b3892067e52fb2c0ef304f1bf9b1185f",
+            "leaderAfterSHA256": "ecdac8f022c22deaf73819334095444676a7140e65a8afd5a8c7d929a22a99ae",
+            "sameWorkflowUID": true,
+            "applyPods": 1,
+            "readyReplicas": 2
+          },
+          {
+            "engine": "terraform",
+            "case": "ha-deny",
+            "status": "PASS",
+            "decision": "Deny",
+            "applyPods": 0,
+            "targetUnchanged": true
+          },
+          {
+            "engine": "terraform",
+            "case": "ha-no-changes",
+            "status": "PASS",
+            "outcome": "NoChanges",
+            "applyPods": 0,
+            "targetUnchanged": true
+          },
+          {
+            "engine": "terraform",
+            "case": "ha-all-namespace-observation",
+            "status": "PASS",
+            "differentNamespace": true,
+            "suspendedStatusObserved": true,
+            "workflows": 0,
+            "applyPods": 0
+          }
+        ],
+        "metadataNegative": {
+          "engine": "terraform",
+          "test": "missing-plan-exit",
+          "status": "PASS",
+          "workflowPhase": "Failed",
+          "mainExitCodes": [
+            0,
+            0,
+            1
+          ],
+          "failureCause": "missing-plan-exit",
+          "claim": false,
+          "applyPods": 0,
+          "targetUnchanged": true,
+          "overlay": "private test-only image; published Gate unchanged"
+        },
+        "negativeWorkflowUIDSHA256": "d5ae2b381ae6e04911ce3b4370885233a6d3522b1fdba9e224cf6f8427042286",
+        "observedRunnerImageIDs": [
+          "sha256:94b27cd7652e69a38f8c6de57d5e593c74245f402014567dac29983b1cf8504e"
+        ],
+        "imageRevision": "a1c108f6ce233fc734401c89fc4486c17d7a1dde",
+        "privateSnapshotSHA256": {
+          "deployment": "69a95a39f41936556e8f8e9c0324b8182bdda6277d271f09d71736aa0f7f0e97",
+          "effective-config": "42be8a082db364b359bbae8168973830101daaaeebab587c2ae7bb3a8ec0ed88",
+          "pods": "c7a517ff14aca8b88b90842437fb87cba96ec0ad349ebc0c44f7eed93955d4f5",
+          "external-namespace-stack": "ee7225662b3ab94448ce856d1b3367527d3c9e97e5b6d248ab39009204c77e70",
+          "lease-final": "5bdfa0ba1bd30f7a211845e9a6457052977117577a6da3c997fcaf79c11a6455",
+          "workflows-final": "d75cf3b3ef3235f2f422833464de7dde785db6fc6324a6cd6db1cb6dd4594ebb"
+        },
+        "builtImageID": "sha256:f039913a1420b4316bbaae654d57c1f5cedba5f01331c60bf2f015121af90841"
+      },
+      "gateBinarySHA256": "468fd9d4db27f5691b63885c426c394ef2b7a93125c8da3087a906d39816ea8a",
+      "cleanup": {
+        "status": "PASS",
+        "ownedContainers": 0,
+        "ownedVolumes": 0,
+        "newNetworks": 0,
+        "readerTeardownEntryPoint": true,
+        "sharedKindNetworkAndImageCacheRetained": true
+      }
+    },
+    {
+      "engine": "opentofu",
+      "version": "1.13.11",
+      "baseline": {
+        "sourceRevision": "bcac7ec0c86e6d59da3902045d3c0b747038b71e",
+        "replicaCount": 1,
+        "watchAllNamespaces": false,
+        "matrixSHA256": "6a35a7340fb55207b565d3c2ed66e9249933e7ffbaf1e5c97fdfbec6e5bd7901",
+        "cases": [
+          {
+            "engine": "opentofu",
+            "case": "allow-create",
+            "status": "PASS",
+            "observed": "Real ConfigMap created; AutoApply; matching technical claim and Verified"
+          },
+          {
+            "engine": "opentofu",
+            "case": "no-changes",
+            "status": "PASS",
+            "observed": "NoChanges; no apply Pod; exact target resourceVersion/content unchanged"
+          },
+          {
+            "engine": "opentofu",
+            "case": "review-approve",
+            "status": "PASS",
+            "observed": "Explicit Approve; saved-plan routing and real target verified"
+          },
+          {
+            "engine": "opentofu",
+            "case": "review-reject",
+            "status": "PASS",
+            "observed": "Explicit Reject; saved-plan routing and real target verified"
+          },
+          {
+            "engine": "opentofu",
+            "case": "resume-without-approve",
+            "status": "PASS",
+            "observed": "Resume without Approve; saved-plan routing and real target verified"
+          },
+          {
+            "engine": "opentofu",
+            "case": "policy-deny",
+            "status": "PASS",
+            "observed": "Gate Deny; no approval gate or apply; target unchanged"
+          },
+          {
+            "engine": "opentofu",
+            "case": "gate-technical-error",
+            "status": "PASS",
+            "observed": "Published Gate binary with deliberately invalid policy (private test overlay); workflow failed before apply; target unchanged"
+          },
+          {
+            "engine": "opentofu",
+            "case": "recover-noop",
+            "status": "PASS",
+            "observed": "Restored valid policy; new intent reached NoChanges without mutation"
+          }
+        ]
+      },
+      "finalConfiguration": {
+        "sourceRevision": "a1c108f6ce233fc734401c89fc4486c17d7a1dde",
+        "replicaCount": 2,
+        "watchAllNamespaces": true,
+        "cases": [
+          {
+            "engine": "opentofu",
+            "case": "ha-health",
+            "status": "PASS",
+            "replicas": 2,
+            "readyReplicas": 2,
+            "watchAllNamespaces": true,
+            "leaderLeasePresent": true
+          },
+          {
+            "engine": "opentofu",
+            "case": "ha-allow-create",
+            "status": "PASS",
+            "outcome": "Verified",
+            "applyPods": 1,
+            "claimMatchesWorkflow": true,
+            "targetVerified": true
+          },
+          {
+            "engine": "opentofu",
+            "case": "ha-review-leader-failover",
+            "status": "PASS",
+            "outcome": "Verified",
+            "approvalExplicit": true,
+            "leaderChanged": true,
+            "leaderBeforeSHA256": "6685c8dbb4f2f9f4488990224aa60df35049025cad03a77c9bda5ea97e1069b8",
+            "leaderAfterSHA256": "c799dd59d5d22583ffe6977f949ebb9d6e525a600da1a93d80c6c2404df0814f",
+            "sameWorkflowUID": true,
+            "applyPods": 1,
+            "readyReplicas": 2
+          },
+          {
+            "engine": "opentofu",
+            "case": "ha-deny",
+            "status": "PASS",
+            "decision": "Deny",
+            "applyPods": 0,
+            "targetUnchanged": true
+          },
+          {
+            "engine": "opentofu",
+            "case": "ha-no-changes",
+            "status": "PASS",
+            "outcome": "NoChanges",
+            "applyPods": 0,
+            "targetUnchanged": true
+          },
+          {
+            "engine": "opentofu",
+            "case": "ha-all-namespace-observation",
+            "status": "PASS",
+            "differentNamespace": true,
+            "suspendedStatusObserved": true,
+            "workflows": 0,
+            "applyPods": 0
+          }
+        ],
+        "metadataNegative": {
+          "engine": "opentofu",
+          "test": "missing-plan-exit",
+          "status": "PASS",
+          "workflowPhase": "Failed",
+          "mainExitCodes": [
+            0,
+            0,
+            1
+          ],
+          "failureCause": "missing-plan-exit",
+          "claim": false,
+          "applyPods": 0,
+          "targetUnchanged": true,
+          "overlay": "private test-only image; published Gate unchanged"
+        },
+        "negativeWorkflowUIDSHA256": "09b6932bf6b8aadedee3dc22a5679cdcccdc972b8109faff897093717465221f",
+        "observedRunnerImageIDs": [
+          "sha256:bf39596858236827dfb5987e71aa194173cf9a2edbd3480fdb5dc858fa05a0b8"
+        ],
+        "imageRevision": "a1c108f6ce233fc734401c89fc4486c17d7a1dde",
+        "privateSnapshotSHA256": {
+          "deployment": "bfb085fce605ee766543d0df9bc02c71f3671bc86cda959eeef9533181686b31",
+          "effective-config": "dcfca016243f60224fad62b70e65fb04da190dd5bf60e1960bcbbfa699e9f5dd",
+          "pods": "f1289e7b650cb797772319e3c3c67cf80a5928c35fbf230f29aec700e301c129",
+          "external-namespace-stack": "eb6e434b2327adfed21b125cae8040445e0fdaed7fe3ce9bc41499a395730959",
+          "lease-final": "eb858e0fec39a1af941dd34eb5bed8422d4a6c94a7509d1da526aff72bfacdd6",
+          "workflows-final": "39ac9fddeb03209ffc646c482b213c3f50133b775a0ae0d832b6e61f48484a22"
+        },
+        "builtImageID": "sha256:86bf2a3b33ff2c68495c9c7789e81f7d24ec5927faa55e8d95061ff61fc2fea8"
+      },
+      "gateBinarySHA256": "468fd9d4db27f5691b63885c426c394ef2b7a93125c8da3087a906d39816ea8a",
+      "cleanup": {
+        "status": "PASS",
+        "ownedContainers": 0,
+        "ownedVolumes": 0,
+        "newNetworks": 0,
+        "readerTeardownEntryPoint": true,
+        "sharedKindNetworkAndImageCacheRetained": true
+      }
+    }
+  ],
+  "generalGuideConsumers": [
+    {
+      "engine": "terraform",
+      "exitCode": 0,
+      "passedAssertions": [
+        "PASS hello-stack -> Ready Verified",
+        "PASS hello-stack -> Ready Verified",
+        "PASS Getting started and Direct apply",
+        "PASS hello-stack -> Ready ",
+        "PASS hello-stack -> Ready Verified",
+        "PASS Direct drift remediation",
+        "PASS consumer-auto -> Ready Verified",
+        "PASS consumer-deny -> ReconcileBlocked ExecutionBlocked",
+        "PASS consumer-manual -> ReconcileBlocked ExecutionBlocked",
+        "PASS consumer-manual -> Ready Verified",
+        "PASS Manual approval and OPA governance"
+      ],
+      "sourceHashes": {
+        "governed-release.yaml": "bdc45b977a890b832bc014d82a455db845423c121166d9ab1370978b01982246",
+        "workflow-release.yaml": "96a77909b21f44c71ce0105ca10e80c4b7674664e30e2a094db2b7a01abae583",
+        "kind-lab/controller-values.yaml": "f9858332481c130019d71d5202d9fb0471ef26970b8339504912db29bec54324",
+        "quickstart/controller-config.yaml": "43568f0856b3f65791a13fb18a4332febbee8b4c2258ba5051f7eb626a4c7efd",
+        "consumer/controller-values.yaml": "f66031b0177e8c00016c6ff84c91ceb2409b20a24a0d07f52c054427f7b95871"
+      },
+      "cleanup": {
+        "remainingOwnedContainers": 0,
+        "remainingOwnedVolumes": 0,
+        "newNetworks": 0
+      }
+    },
+    {
+      "engine": "tofu",
+      "exitCode": 0,
+      "passedAssertions": [
+        "PASS hello-stack -> Ready Verified",
+        "PASS hello-stack -> Ready Verified",
+        "PASS Getting started and Direct apply",
+        "PASS hello-stack -> Ready ",
+        "PASS hello-stack -> Ready Verified",
+        "PASS Direct drift remediation",
+        "PASS consumer-auto -> Ready Verified",
+        "PASS consumer-deny -> ReconcileBlocked ExecutionBlocked",
+        "PASS consumer-manual -> ReconcileBlocked ExecutionBlocked",
+        "PASS consumer-manual -> Ready Verified",
+        "PASS Manual approval and OPA governance"
+      ],
+      "sourceHashes": {
+        "governed-release.yaml": "b4205c464146668be123ff71d55ee1c039e674f4c96fa65b21eb0a97248a3cc7",
+        "workflow-release.yaml": "3ea097bba2ec20525ad10c327746b02f6302f29df41cc56f2726811a8add052d",
+        "kind-lab/controller-values.yaml": "f9858332481c130019d71d5202d9fb0471ef26970b8339504912db29bec54324",
+        "quickstart/controller-config.yaml": "43568f0856b3f65791a13fb18a4332febbee8b4c2258ba5051f7eb626a4c7efd",
+        "consumer/controller-values.yaml": "f66031b0177e8c00016c6ff84c91ceb2409b20a24a0d07f52c054427f7b95871"
+      },
+      "cleanup": {
+        "remainingOwnedContainers": 0,
+        "remainingOwnedVolumes": 0,
+        "newNetworks": 0
+      }
+    }
+  ],
+  "genericKindBase": {
+    "sourceSHA256": "6d8888a3380b1cbe0d9c00f6cde268e458bfb4090525fde45acbc0e9588839e5",
+    "observed": {
+      "ready": true,
+      "replicas": 2,
+      "readyReplicas": 2,
+      "watchAllNamespaces": true,
+      "leaderLeasePresent": true,
+      "differentNamespaceObserved": true,
+      "suspendedProbeWorkflows": 0,
+      "engineImagesLoaded": [
+        "terraform",
+        "opentofu"
+      ]
+    },
+    "cleanup": {
+      "clusterAbsent": true,
+      "ownedContainers": 0,
+      "ownedVolumes": 0,
+      "newNetworks": 0
+    }
+  },
+  "excludedAttempts": [
+    {
+      "scope": "first static alias package",
+      "sourceRevision": "8a2eb04",
+      "status": "NOT_QUALIFIED",
+      "reason": "Independent review found setup tag mismatch and missing-plan-metadata guard; corrected in bcac. No results transferred."
+    },
+    {
+      "scope": "first OpenTofu general-guide installation",
+      "status": "BLOCKED",
+      "reason": "DNS failure downloading Argo before scenarios; clean teardown followed by separate successful run."
+    }
+  ],
+  "harnessCorrections": "Precondition assertions originally assumed a flag/environment variable and a nonexistent Pod label. Corrected to inspect the referenced ConfigMap and Deployment selector. Continuation preserved the current suspended Workflow UID; failures and checkpoints remain private, no case was waived.",
+  "notVerified": [
+    "AWS/EKS cloud execution",
+    "reinforced portable official template publication",
+    "recovery after lost etcd/node/backend during apply"
+  ],
+  "independentReview": "APPROVED_INCREMENTAL_SCOPE: final two-replica/all-namespace representative validation; baseline 16-case source remains separate. Normal CI/publication gate required.",
+  "resultSHA256": "1eaad02c0517eb87b06bf88c15843e3395614f13a2c663fc2f54ea9ab7072d64"
+}

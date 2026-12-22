@@ -183,8 +183,8 @@ This step must depend on actual successful verification. The same pattern can be
 
 | Message | Default output file | Standard global parameter |
 | --- | --- | --- |
-| Resolved source | `/tmp/resolved-source` | `resolved-source` |
-| Progress | `/tmp/execution-state` | `execution-state` |
+| Resolved source | `/tmp/resolved-source` | `execution-binding` |
+| Progress | `/tmp/execution-state` | `execution-progress` |
 | Authorization request | `/tmp/authorization-request` | `authorization-request` |
 | Result | `/tmp/execution-result` | `execution-result` |
 

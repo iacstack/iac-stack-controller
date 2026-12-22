@@ -5,6 +5,8 @@ description: Learn the components and the flows for creation, drift detection, a
 weight: 1
 ---
 
+IaC Stack Controller is a Kubernetes controller written in Go that orchestrates infrastructure provisioning and Day-2 operations. It extends the Kubernetes API with the `IaCStack` resource, watches the declared intent, and coordinates its reconciliation through workflows executed by Argo Workflows.
+
 A Terraform or OpenTofu pipeline can provision infrastructure. The platform engineering challenge is offering a common way for teams to request changes and track them without making every team build and operate its own pipeline. An apply also doesn't, on its own, keep track of whether the infrastructure still matches what was requested.
 
 IaC Stack connects the two through a common execution contract. An `IaCStack` records the intent in Kubernetes and shows the outcome there. The controller coordinates eligible runs; Argo Workflows executes the registered workflow. That workflow can provision infrastructure with Terraform or OpenTofu, maintain configuration with Ansible, or run scripts for Day-2 operations. A schedule or a reconciliation request through the Kubernetes API can trigger a run, but does not bypass the workflow's configured policies or approvals.

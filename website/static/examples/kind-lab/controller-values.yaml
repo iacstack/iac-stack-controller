@@ -16,8 +16,8 @@ workflows:
       input:
         intent: intent
       output:
-        resolvedSource: resolved-source
-        result: execution-result
+        executionBinding: execution-binding
+        executionResult: execution-result
   - name: governed-lab
     namespace: argo-workflows
     templateRef:
@@ -29,10 +29,10 @@ workflows:
       input:
         intent: intent
       output:
-        resolvedSource: resolved-source
-        state: execution-state
-        authorization: authorization-request
-        result: execution-result
+        executionBinding: execution-binding
+        executionProgress: execution-progress
+        authorizationRequest: authorization-request
+        executionResult: execution-result
   - name: manual-lab
     namespace: argo-workflows
     templateRef:
@@ -44,7 +44,7 @@ workflows:
       input:
         intent: intent
       output:
-        resolvedSource: resolved-source
-        state: execution-state
-        authorization: authorization-request
-        result: execution-result
+        executionBinding: execution-binding
+        executionProgress: execution-progress
+        authorizationRequest: authorization-request
+        executionResult: execution-result

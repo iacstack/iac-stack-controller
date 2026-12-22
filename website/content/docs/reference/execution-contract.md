@@ -8,21 +8,21 @@ Configure the controller with a workflow alias, the namespace mode, the template
 | Signal | Meaning |
 | --- | --- |
 | `intent` | Controller input with the stack operation, source, inputs and attempt identity. |
-| `resolved-source` | Effective source revision and binding identified by the workflow. |
-| `execution-state` | Optional progress, waiting and drift observations. |
+| `execution-binding` | Effective source revision and binding identified by the workflow. |
+| `execution-progress` | Optional progress, waiting and drift observations. |
 | `authorization-request` | Token associated with the reviewed change when the integration uses authorization. |
 | `execution-result` | Functional outcome such as `NoChanges`, `Verified`, `Blocked` or `Cancelled`. |
 
 ## Alias mapping keys
 
-| Alias output key (v0.3.0+) | Legacy key (still accepted) | Reference Argo `globalName` |
-| --- | --- | --- |
-| `executionBinding` | `resolvedSource` | `resolved-source` |
-| `executionProgress` | `state` | `execution-state` |
-| `authorizationRequest` | `authorization` | `authorization-request` |
-| `executionResult` | `result` | `execution-result` |
+| Alias output key | Reference Argo `globalName` |
+| --- | --- |
+| `executionBinding` | `execution-binding` |
+| `executionProgress` | `execution-progress` |
+| `authorizationRequest` | `authorization-request` |
+| `executionResult` | `execution-result` |
 
-These keys belong to the alias registry (`workflows[].parameters.output`), not the WorkflowTemplate. Map them to the Argo `globalName` you publish. If you set both keys in a pair, they must name the same parameter; conflicting names are rejected. Reference names, JSON envelopes and result values are unchanged. `parameters.input.intent` and `parameters.output.approvalRequest` are unchanged.
+These keys belong to `workflows[].parameters.output`. Map each one to the `globalName` published by the template. `parameters.input.intent` and the separate managed-approval `parameters.output.approvalRequest` remain unchanged. Registry mapping does not rename JSON envelopes, CLI files or persisted status fields.
 
 ## Approval and authorization
 

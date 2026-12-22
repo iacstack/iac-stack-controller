@@ -1,0 +1,4 @@
+{{- $source := readFile "static/examples/policy-gate/controller-values.yaml" -}}
+{{- $entries := index (split $source "workflows:\n") 1 -}}
+{{- $first := index (split $entries "- name: policy-example-opentofu") 0 -}}
+{{- highlight (printf "workflows:\n%s" $first) "yaml" "" -}}

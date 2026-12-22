@@ -36,8 +36,8 @@ This is the setup order used by the [Kind quickstart]({{< relref "/docs/getting-
          input:
            intent: intent
          output:
-           resolvedSource: resolved-source
-           result: execution-result
+           executionBinding: execution-binding
+           executionResult: execution-result
    ```
 
    The alias `direct` is what the stack selects. The output mapping tells the controller which global Argo parameters contain the resolved source and the functional result. This isolated example has no technical authorization or human approval.
@@ -66,7 +66,7 @@ The same manifest can be applied with `kubectl` or delivered through GitOps. [AP
 
 1. **The controller sees the stack.** It checks whether the stack is eligible, including the alias, dependencies and suspension. It creates an attempt and submits a Workflow in Argo from the registered template, with the stack's operation, source, inputs and attempt identity in `intent`.
 2. **Argo creates the pod.** It runs the configured image and script as the runner's ServiceAccount. In the direct lab, the script uses `iacstack intent read` to validate and read the intent, resolves the module to a commit, and runs OpenTofu validate, plan and apply when there is a change.
-3. **The result comes back through Argo.** The runner uses the Go CLI `iacstack` to write the contract files. Argo publishes them as `resolved-source` and `execution-result`; the controller watches the Workflow and updates the stack's status. The CLI is a ready-made way to speak the contract; you can use a different runner or implement the same contract yourself.
+3. **The result comes back through Argo.** The runner uses the Go CLI `iacstack` to write the contract files. Argo publishes them as `execution-binding` and `execution-result`; the controller watches the Workflow and updates the stack's status. The CLI is a ready-made way to speak the contract; you can use a different runner or implement the same contract yourself.
 4. **Optional gates live in the workflow.** A manual flow saves the plan and waits for a person to accept or reject it. OPA can add a policy decision. If technical authorization is enabled, the workflow requests an authorization for the current attempt and claims it before apply. The reviewer approves the change; the controller authorizes the attempt. A rejected plan never reaches apply.
 
 [Execution contract]({{< relref "/docs/reference/execution-contract" >}}) · [CLI reference]({{< relref "/docs/reference/execution-cli" >}}) · [Argo integration]({{< relref "/docs/how-it-works/argo-workflows" >}})

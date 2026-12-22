@@ -883,3 +883,27 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
     color: #8ecaff;
   }
 }
+
+/* Optional Policy Gate learning diagram; no global layout overrides. */
+.iac-policy-flow { margin:1.5rem 0 2rem; padding:1.4rem; border:1px solid #b8cce3; border-radius:1rem; background:#f5f9ff; color:#17304e; }
+.iac-policy-flow__spine { display:flex; flex-wrap:wrap; align-items:center; gap:.8rem; margin-bottom:1rem; color:#12335a; }
+.iac-policy-flow__spine strong { padding:.7rem 1rem; border:1px solid #b8cce3; background:white; border-radius:.6rem; }
+.iac-policy-flow__choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.65rem; }
+.iac-policy-flow__choices button { padding:.8rem; border:1px solid #b8cce3; border-radius:.6rem; background:white; color:#17304e; font-weight:700; text-align:left; }
+.iac-policy-flow__choices button span { display:block; margin-top:.2rem; font-size:.85rem; font-weight:400; }
+.iac-policy-flow__choices button[aria-pressed=true] { background:#12335a; color:white; border-color:#12335a; }
+.iac-policy-flow__choices button:focus-visible { outline:3px solid #e3a008; outline-offset:3px; }
+.iac-policy-flow__panel { margin-top:1rem; padding:1rem; border-left:4px solid #2979bd; background:white; border-radius:.4rem; }
+.iac-policy-flow__panel h3 { margin:0 0 .6rem; font-size:1.15rem; }
+.iac-policy-flow__panel p { margin:0; }
+.iac-policy-flow__outcomes { display:flex; flex-wrap:wrap; gap:.6rem; margin-top:.8rem; font-size:.9rem; }
+.iac-policy-flow__outcomes span { border:1px solid #b8cce3; padding:.45rem .6rem; border-radius:.4rem; }
+.iac-policy-flow__caption { margin:.9rem 0 0; font-size:.82rem; color:#465d74; }
+.iac-policy-source { margin:1rem 0 1.5rem; border:1px solid #b8cce3; border-radius:.5rem; padding:.8rem 1rem; }
+.iac-policy-source summary { cursor:pointer; font-weight:650; }
+.iac-policy-source[open] summary { margin-bottom:.8rem; }
+@media(max-width:640px) { .iac-policy-flow__choices { grid-template-columns:1fr; } .iac-policy-flow { padding:1rem; } }
+
+.iac-policy-flow :is(h3,p,strong,span) { color:inherit; }
+.iac-policy-flow__caption { color:#465d74 !important; }
+.td-content .iac-policy-flow__panel h3 { color:#17304e !important; }

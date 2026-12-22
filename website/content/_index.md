@@ -16,3 +16,5 @@ Reuse your modules and state backend. Keep approvals and diagnostics in the same
 - **Seamless Adoption.** Reuse existing modules, state and automation after validating state ownership and locking.
 - **Workflow Freedom.** Define your runner, stages, policy and approvals in Argo Workflows.
 - **Declarative Lifecycle.** Reconcile desired state, coordinate drift checks and track each stack through the Kubernetes API.
+
+- [Add IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): learn Plan → Gate → apply, review or deny; [harden your workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) separately.

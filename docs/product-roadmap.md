@@ -31,7 +31,7 @@ The products stay independent. The official integration is optional, workflow-fi
 - [ ] Design the summary in existing status and JSON CLI output, preserving the current attempt/Workflow UID binding, reason, artifact reference and compatibility guarantees. Do not expand the CRD or Go binaries unless a proven limitation requires it.
 - [ ] Create the optional official `policy-governed` WorkflowTemplate, initially for Terraform and then OpenTofu. Evaluate the full JSON plan with a pinned Gate, preserve `Allow` → `AutoApply`, `RequireApproval`, and `Deny` routing, fail closed on technical failures, and retain mandatory authorization and saved-plan integrity checks.
 - [ ] Consolidate public messaging for both products without losing the provisioning and Day-2 positioning. Fix the Quickstart wording in the Portuguese Policy Gate Labs page and add clear cross-product integration calls to action on both home pages.
-- [ ] Run the first integrated local Kind scenario; keep claims about released capabilities and planned work distinct.
+- [x] Run the first integrated local Kind scenario; keep claims about released capabilities and planned work distinct. [RFC-001 technical record](design/rfc-001-iac-policy-gate-integration.md#16-registro-de-qualificação--2026-12-22): independently reviewed reinforced Kind scope on both engines, 2026-12-22; official reinforced-template availability/publication remains pending.
 
 **Deliverable:** documented contract, working reference workflow and first integrated Kind execution.
 

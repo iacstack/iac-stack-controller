@@ -45,7 +45,7 @@ Por exemplo, extraia a lógica shell dos jobs de plan/apply do GitHub Actions pa
 ## Conecte o contrato
 
 - Leia `INTENT` e `WORKFLOW`; valide fonte, operação, alvo e binding existente.
-- Resolva revisão imutável e binding de backend/alvo; publique `resolved-source`.
+- Resolva revisão imutável e binding de backend/alvo; publique `execution-binding`.
 - Execute plan com detailed exit codes (0 = sem mudança, 2 = mudança, 1 = erro). Um apply sem mudança reporta `NoChanges`, sem mutação. Destroy deve ser verificado e reportar `Verified`, mesmo se o alvo já estiver ausente.
 - Com autorização habilitada, execute política/aprovação, publique o pedido num step concluído, verifique plano e binding no step de mutação e faça o claim antes do apply.
 - Aplique o plano salvo e verifique o resultado antes de reportar `Verified`. Uma recusa funcional reporta `Blocked`; um cancelamento deliberado sem mutação reporta `Cancelled`. Erros operacionais falham o step Argo. Não transforme falhas de apply em sucesso.

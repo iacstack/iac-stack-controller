@@ -178,7 +178,9 @@ class IaCStackContractTest(unittest.TestCase):
         self.assertEqual(cleanup_step["continueOn"], {"failed": True, "error": True})
         self.assertEqual(templates["cleanup"]["container"]["args"], ["cleanup"])
         confirmed = {p.get("globalName") for p in templates["prepare"]["outputs"]["parameters"]}
-        self.assertIn(transport["output"]["resolvedSource"], confirmed)
+        binding_output = transport["output"].get("executionBinding", transport["output"].get("resolvedSource"))
+        self.assertIsInstance(binding_output, str)
+        self.assertIn(binding_output, confirmed)
         for name in ["resolve", "prepare", "init", "validate", "plan", "apply", "verify", "cleanup"]:
             self.assertEqual(templates[name]["container"]["image"], "iacstack-runner:local")
 

@@ -92,3 +92,10 @@ The canonical website is [https://iacstack.io/](https://iacstack.io/). Hugo uses
 ## Product branding
 
 The approved vector logo and symbol are in `static/brand/`. The navbar explicitly renders the square mark using a CSS pseudo-element with an embedded SVG data URI in `assets/scss/_styles_project.scss`, independently of Docsy’s optional navbar logo markup. The site favicon uses `static/favicon.svg`. Keep the embedded SVG and favicon synchronized with `static/brand/mark.svg`. The main GitHub README references the full wordmark directly.
+
+
+## Policy Gate example source
+
+`static/examples/policy-gate/` is the static source rendered by the bilingual learning guide and used to build its runner. Keep the learning workflow separate from the reinforced RFC-001 evidence profile. Do not add test hooks or raw runtime files here.
+
+After changing its executable files, run `python3 website/scripts/package-policy-gate.py` from the repository root, commit the source, then set `website/data/policyGateExample.json` to that immutable source commit. Build both engine images with that example revision (the module has a separate pinned revision) and validate the exact downloaded ZIP before setting `learningValidated: true`. The documentation CI checks the source manifest and ZIP equality with `--check`. A docs-only wording/style change does not require a new runner revision.

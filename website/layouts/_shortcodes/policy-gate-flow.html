@@ -1,0 +1,23 @@
+{{ $pt := eq .Site.Language.Lang "pt-br" }}
+<section class="iac-policy-flow" aria-label="{{ if $pt }}Explore a decisão de política{{ else }}Explore the policy decision{{ end }}">
+  <div class="iac-policy-flow__spine"><strong>Plan</strong><span aria-hidden="true">→</span><strong>IaC Policy Gate</strong><span aria-hidden="true">→</span><span>{{ if $pt }}Escolha uma decisão{{ else }}Choose a decision{{ end }}</span></div>
+  <div class="iac-policy-flow__choices" role="group" aria-label="{{ if $pt }}Decisão{{ else }}Decision{{ end }}">
+    <button type="button" data-policy-choice="allow" aria-pressed="true">Allow <span>→ apply</span></button>
+    <button type="button" data-policy-choice="review" aria-pressed="false">RequireApproval <span>→ {{ if $pt }}revisão{{ else }}review{{ end }}</span></button>
+    <button type="button" data-policy-choice="deny" aria-pressed="false">Deny <span>→ {{ if $pt }}bloqueio{{ else }}block{{ end }}</span></button>
+  </div>
+  <div class="iac-policy-flow__panel" data-policy-panel="allow">
+    <h3>Allow → {{ if $pt }}autorizar → aplicar → verificar{{ else }}authorize → apply → verify{{ end }}</h3>
+    <p>{{ if $pt }}A política permite a mudança. O workflow solicita autorização técnica, confere o plano salvo e só então aplica.{{ else }}The policy permits the change. The workflow requests technical authorization, checks the saved plan, then applies it.{{ end }}</p>
+  </div>
+  <div class="iac-policy-flow__panel" data-policy-panel="review" hidden>
+    <h3>RequireApproval → {{ if $pt }}aprovar ou rejeitar{{ else }}approve or reject{{ end }}</h3>
+    <p>{{ if $pt }}O recurso continua como estava enquanto o workflow aguarda. Aprovar libera o caminho de autorização; rejeitar encerra sem apply.{{ else }}The resource stays unchanged while the workflow waits. Approve opens the authorization path; reject finishes without apply.{{ end }}</p>
+    <div class="iac-policy-flow__outcomes"><span>Approve → authorize → apply</span><span>Reject → Blocked</span></div>
+  </div>
+  <div class="iac-policy-flow__panel" data-policy-panel="deny" hidden>
+    <h3>Deny → {{ if $pt }}sem apply{{ else }}no apply{{ end }}</h3>
+    <p>{{ if $pt }}O workflow registra Blocked. Uma recusa não vira pedido de aprovação. Erro técnico ou decisão inválida também interrompe o fluxo antes da mutação.{{ else }}The workflow records Blocked. A denial does not become an approval request. Technical errors and invalid decisions also stop before mutation.{{ end }}</p>
+  </div>
+  <p class="iac-policy-flow__caption">{{ if $pt }}Explore as opções: esta ilustração não executa infraestrutura.{{ else }}Explore the options: this illustration does not execute infrastructure.{{ end }}</p>
+</section>

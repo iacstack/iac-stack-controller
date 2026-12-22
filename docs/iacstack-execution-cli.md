@@ -8,8 +8,8 @@ O binário `iacstack` implementa o lado do workflow no contrato de execução. A
 | --- | --- |
 | `iacstack intent read` | Valida e imprime o envelope recebido. Capture a saída em uma variável ou arquivo privado. |
 | `iacstack intent get sourceRef.repository` | Lê um caminho relativo a `intent`. Strings saem como texto e os demais valores saem em JSON. |
-| `iacstack resolve --reference REV --binding BINDING` | Grava `resolved-source` com a revisão e o vínculo resolvidos pelo workflow. |
-| `iacstack progress --phase Waiting` | Grava `execution-state`. Aceita `Running`, `Waiting` e a opção `--drift-detected`. |
+| `iacstack resolve --reference REV --binding BINDING` | Grava `/tmp/resolved-source` com a revisão e o vínculo resolvidos pelo workflow. |
+| `iacstack progress --phase Waiting` | Grava `/tmp/execution-state`. Aceita `Running`, `Waiting` e a opção `--drift-detected`. |
 | `iacstack authorization request --token TOKEN` | Grava `authorization-request` para a mutação proposta. |
 | `iacstack authorization claim --token TOKEN` | Aguarda a autorização correspondente e registra o claim no status do CR. |
 | `iacstack result --outcome Verified` | Grava `execution-result`. Aceita também `NoChanges`, `Blocked` e `Cancelled`. |

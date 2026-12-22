@@ -100,7 +100,7 @@ spec:
         args: ["/lab/scripts/plan.sh"]
       outputs:
         parameters:
-          - {name: resolved-source, globalName: resolved-source, valueFrom: {path: /tmp/resolved-source}}
+          - {name: execution-binding, globalName: execution-binding, valueFrom: {path: /tmp/resolved-source}}
           - {name: plan-token, valueFrom: {path: /tmp/plan-token}}
     - name: policy
       activeDeadlineSeconds: 60
@@ -133,7 +133,7 @@ spec:
         args: ["/lab/scripts/progress.sh"]
       outputs:
         parameters:
-          - {name: execution-state, globalName: execution-state, valueFrom: {path: /tmp/execution-state}}
+          - {name: execution-progress, globalName: execution-progress, valueFrom: {path: /tmp/execution-state}}
     - name: approval
       suspend:
         duration: "24h"

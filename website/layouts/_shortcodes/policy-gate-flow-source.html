@@ -1,0 +1,3 @@
+{{- $source := readFile "static/examples/policy-gate/workflow-terraform.yaml" -}}
+{{- $flow := index (split (index (split $source "  # learning-flow-start\n") 1) "  # learning-flow-end") 0 -}}
+{{- highlight $flow "yaml" "" -}}

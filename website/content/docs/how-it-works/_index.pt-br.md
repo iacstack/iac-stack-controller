@@ -36,8 +36,8 @@ Esta é a ordem do [quickstart com Kind]({{< relref "/docs/getting-started/quick
          input:
            intent: intent
          output:
-           resolvedSource: resolved-source
-           result: execution-result
+           executionBinding: execution-binding
+           executionResult: execution-result
    ```
 
    A stack escolhe o alias `direct`. O mapeamento de saída diz ao controller quais parâmetros globais do Argo carregam a fonte resolvida e o resultado da execução. Neste exemplo isolado não há autorização técnica nem aprovação humana.
@@ -66,7 +66,7 @@ O mesmo manifesto pode ser aplicado com `kubectl` ou entregue por GitOps. [Refer
 
 1. **O controller vê a stack.** Ele verifica se a stack pode executar, incluindo alias, dependências e suspensão. Cria uma tentativa e dispara no Argo um Workflow a partir do template registrado. A operação, a fonte, os inputs e a identidade da tentativa vão em `intent`.
 2. **O Argo sobe o pod.** Ele executa a imagem e o script configurados com o ServiceAccount do runner. No lab direto, o script chama `iacstack intent read` para validar e ler a intenção, resolve o módulo para um commit e roda validate, plan e apply do OpenTofu quando há mudança.
-3. **O resultado volta pelo Argo.** O runner usa a CLI em Go `iacstack` para escrever os arquivos do contrato. O Argo publica `resolved-source` e `execution-result`; o controller observa o Workflow e atualiza o status da stack. A CLI facilita a integração, mas você pode usar outro runner ou implementar o mesmo contrato.
+3. **O resultado volta pelo Argo.** O runner usa a CLI em Go `iacstack` para escrever os arquivos do contrato. O Argo publica `execution-binding` e `execution-result`; o controller observa o Workflow e atualiza o status da stack. A CLI facilita a integração, mas você pode usar outro runner ou implementar o mesmo contrato.
 4. **Controles opcionais ficam no workflow.** Um fluxo manual salva o plano e espera alguém aprovar ou rejeitar. OPA pode acrescentar uma decisão de política. Se a autorização técnica estiver habilitada, o workflow pede autorização para a tentativa atual e confirma o direito de executar antes do apply. A pessoa aprova a mudança; o controller autoriza a tentativa. Um plano rejeitado não chega ao apply.
 
 [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) · [Referência da CLI]({{< relref "/docs/reference/execution-cli" >}}) · [Integração com Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})

@@ -91,8 +91,8 @@ spec:
         s3:
           key: artifacts/aws-sg/{{workflow.uid}}/workspace.tgz
       parameters:
-      - name: resolved-source
-        globalName: resolved-source
+      - name: execution-binding
+        globalName: execution-binding
         valueFrom:
           path: /tmp/resolved-source
       - name: execution-result

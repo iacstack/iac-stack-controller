@@ -54,16 +54,16 @@ spec:
     - - {name: review, template: review}
     - - name: reject
         template: result
-        when: '{{steps.review.outputs.parameters.approval}} != Approve'
+        when: "{{=steps.review.outputs.parameters.approval != 'Approve'}}"
         arguments:
           parameters: [{name: outcome, value: Blocked}, {name: reason, value: ApprovalRejected}]
     - - name: approved
         template: mutate
-        when: '{{steps.review.outputs.parameters.approval}} == Approve'
+        when: "{{=steps.review.outputs.parameters.approval == 'Approve'}}"
         arguments:
           parameters: [{name: plan-id, value: '{{inputs.parameters.plan-id}}'}]
 
-  # Native Argo gate: resuming alone uses Reject. Explicit Approve is required.
+  # Only an explicit Approve reaches apply. Missing output/timeout takes reject.
   - name: review
     suspend: {duration: 30m}
     inputs:

@@ -22,5 +22,5 @@
   "scripts/result.sh": "e963c534a8ef419fa4af5fedadbc2f254e7f6bdaf5ce39024252763e2b64428c",
   "scripts/verify.sh": "f2dcbee42fdd722bb36f3448d7b2b8af19dffaae86b7f43a252a3be7c6cea7a8",
   "stack.yaml": "8a8513994be76317bb8e38999b31595eec74c1cacf0b185fbc6fc03d5c779d46",
-  "workflow.yaml": "ba42e2196421c9cb19267e2b0f5b7db58c8c85be8de9e78b08bc8514faa56e37"
+  "workflow.yaml": "67f42daae6b5c1f4002c2f667315cf6076fbd0e552e040330067fa187f80b7d1"
 }

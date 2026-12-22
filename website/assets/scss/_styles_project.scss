@@ -589,3 +589,16 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   .iac-home .iac-home-quickstart { margin-top: 1.6rem; }
   .iac-home .iac-doc-map { padding-top: 2rem; }
 }
+
+/* Docsy's home container/section margins are intended for its stock blocks.
+ * Keep the custom homepage full-bleed and avoid stacking two hero paddings. */
+.td-home > .td-outer { padding-inline: 0; }
+.iac-home .iac-hero { padding-block: 0; }
+.iac-home #reconciliation-demo { grid-template-rows: min-content 1fr; }
+@media (min-width: 992px) {
+  .iac-home .iac-hero__grid { padding-block: clamp(2.75rem, 4.9vw, 4.5rem); }
+  .iac-home .iac-hero h1 { font-size: clamp(2.6rem, 3.85vw, 3.35rem); max-width: 24ch; }
+}
+@media (max-width: 767.98px) {
+  .iac-home #reconciliation-demo { grid-template-rows: auto; }
+}

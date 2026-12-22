@@ -9,8 +9,11 @@ iac-policy-gate evaluate --plan /workspace/plan.json \
 [[ $(jq -er .plan_digest /workspace/gate-report.json) == "sha256:$(hash_file /workspace/plan.json)" ]]
 bash /opt/policy/scripts/read-decision.sh /workspace/gate-report.json > /workspace/decision
 # Keep policy's decision for status; use NoChanges only as a workflow route.
+plan_exit=$(cat /workspace/plan-exit)
+[[ "$plan_exit" == 0 || "$plan_exit" == 2 ]]
 route=$(cat /workspace/decision)
-if [[ $(cat /workspace/plan-exit) == 0 && "$route" != Deny ]]; then route=NoChanges; fi
+[[ "$route" == Allow || "$route" == RequireApproval || "$route" == Deny ]]
+if [[ "$plan_exit" == 0 && "$route" != Deny ]]; then route=NoChanges; fi
 printf '%s' "$route" > /tmp/route
 diagnostics
 iacstack progress --phase Running --reason PolicyEvaluated "${details[@]}"

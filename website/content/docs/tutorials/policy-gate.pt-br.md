@@ -5,11 +5,13 @@ description: Um plano, uma decisão e três caminhos fáceis de acompanhar.
 weight: 35
 ---
 
+O **IaC Policy Gate** é uma ferramenta CLI escrita em Go, com OPA integrado, que avalia o JSON de planos Terraform e OpenTofu usando regras e perfis versionados. Ele atua entre plan e apply e devolve Allow, RequireApproval ou Deny; não executa apply nem substitui a aprovação. A [documentação do Policy Gate](https://policygate.iacstack.io/pt/) explica regras, perfis e comandos.
+
 Você já usa IaC Stack e Argo? Acrescente o Gate entre **plan** e **apply**. Neste exemplo, criar um ConfigMap com responsável é permitido; alterá-lo pede revisão; remover o responsável bloqueia a mudança.
 
 {{< policy-gate-flow >}}
 
-São três objetos: **WorkflowTemplate → alias → IaCStack**. O Controller coordena a tentativa, o [IaC Policy Gate](https://policygate.iacstack.io/) avalia o plano completo e o workflow segue a decisão.
+São três objetos: **WorkflowTemplate → alias → IaCStack**. O Controller coordena a tentativa, o [IaC Policy Gate](https://policygate.iacstack.io/pt/) avalia o plano completo e o workflow segue a decisão.
 
 [Baixe os manifests e scripts completos]({{< site-asset "examples/policy-gate/source.zip" >}}) e extraia a pasta. Há variantes estáticas para Terraform e OpenTofu. Os comandos abaixo usam Bash e pressupõem o runner e as permissões do exemplo já preparados. Se precisar deles ou de um cluster descartável, abra o [setup opcional]({{< relref "/docs/tutorials/policy-gate-setup" >}}).
 

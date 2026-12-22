@@ -2,6 +2,8 @@
 """Current examples use role aliases and publish their mapped Argo names."""
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +50,33 @@ for engine in ["terraform", "opentofu"]:
     assert set(alias["parameters"]["output"].values()) <= outputs
     assert alias["parameters"]["input"]["intent"] in {p["name"] for p in workflow["spec"]["arguments"]["parameters"]}
     assert not list(base.glob("*.py")), "reader bundle contains a Python renderer"
+
+# Run the actual classification block, replacing only its private file paths.
+script = (base / "scripts/evaluate-policy.sh").read_text()
+start = script.index("plan_exit=")
+fragment = script[start:script.index("\ndiagnostics\n", start)]
+route_cases = 0
+with tempfile.TemporaryDirectory(prefix="policy-route-") as directory:
+    temp = Path(directory)
+    code = "set -euo pipefail\n" + fragment.replace("/workspace/", str(temp) + "/").replace("/tmp/route", str(temp / "route"))
+    for metadata in ["0", "2", "99", "", None]:
+        for action in ["Allow", "RequireApproval", "Deny", "Unknown", ""]:
+            exit_file = temp / "plan-exit"
+            if metadata is None: exit_file.unlink(missing_ok=True)
+            else: exit_file.write_text(metadata)
+            (temp / "decision").write_text(action)
+            (temp / "route").unlink(missing_ok=True)
+            result = subprocess.run(["bash", "-c", code], capture_output=True, text=True)
+            if metadata in ["0", "2"] and action in ["Allow", "RequireApproval", "Deny"]:
+                expected = "NoChanges" if metadata == "0" and action != "Deny" else action
+                assert result.returncode == 0 and (temp / "route").read_text() == expected
+            else:
+                assert result.returncode != 0 and not (temp / "route").exists()
+            route_cases += 1
+for lang in ["", ".pt-br"]:
+    setup = (ROOT / ("website/content/docs/tutorials/policy-gate-setup" + lang + ".md")).read_text()
+    assert "IMAGE=iacstack-policy-example-${ENGINE}:example" in setup
+print(f"PASS: {route_cases} actual route-guard cases and static setup/reapply image coherence")
 
 assert checked
 print(f"PASS: {len(checked)} current registry mappings; static engine variants match their Argo outputs")

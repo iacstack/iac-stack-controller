@@ -23,7 +23,7 @@ Pré-requisitos: Bash, Linux/WSL amd64, Docker, Kind, kubectl, Helm, curl e Git 
 set -euo pipefail
 ENGINE=terraform # ou opentofu
 EXAMPLE_REVISION={{< policy-gate-revision >}}
-IMAGE=iacstack-policy-example-${ENGINE}:${EXAMPLE_REVISION:0:12}
+IMAGE=iacstack-policy-example-${ENGINE}:example
 RUN=policy-gate-$(date -u +%Y%m%d%H%M%S)
 bash build-runner.sh "$ENGINE" "$IMAGE" "$EXAMPLE_REVISION"
 bash kind-example.sh up "$RUN" "$ENGINE" "$IMAGE" "$EXAMPLE_REVISION"

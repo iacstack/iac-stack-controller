@@ -13,7 +13,7 @@
   "scripts/apply.sh": "59f292fdb3af16968e498fea1a32038c2aac52f7821780089d2884ebf7cf0a5d",
   "scripts/authorize.sh": "7d4c19c786233003f536d193c5bb7576c047dace6b6ffe394e8dc065993c7bcc",
   "scripts/common.sh": "eb61aa2610b324eb4da2071ad2dd34b6ec43b4f8be184a5b89f3bfcb83dd0f1f",
-  "scripts/evaluate-policy.sh": "947b0eb46027a9aeeaa4090931d4c45c53d8bab368a631868f59ce6c8b537951",
+  "scripts/evaluate-policy.sh": "a4b4f99e058d19daf50aef4df35180227704da98f3b977ceca9e040c5368699c",
   "scripts/plan.sh": "b25fe5a9c5e14dfbf5fbbfe16b51e03de8e87300320d19709bf7574fbe23f3c7",
   "scripts/prepare.sh": "b6ffae41181a0e0a443e04fb1ec8e5728c84232dbd32389524db738ee444bea0",
   "scripts/read-decision.sh": "43219ac945b5cad4a3b4e1db766e5374ebb577b984102914cb84a8dabe61c39f",

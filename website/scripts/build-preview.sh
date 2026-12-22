@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ -z "${CF_PAGES_BRANCH:-}" || "$CF_PAGES_BRANCH" == main ]]; then
-  echo 'This script is for non-main documentation previews only.' >&2
+if [[ -z "${CF_PAGES_BRANCH:-}" ]]; then
+  echo 'CF_PAGES_BRANCH is required for a Cloudflare Pages build.' >&2
   exit 1
 fi
 
 preview_url="${IACSTACK_PREVIEW_URL:-${CF_PAGES_URL:-}}"
 args=()
-if [[ "$CF_PAGES_BRANCH" =~ ^dev/v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
+# Preserve the configured command while keeping stable-origin navigation.
+if [[ "$CF_PAGES_BRANCH" == main || "$CF_PAGES_BRANCH" == docs-preview ]]; then
+  if [[ -n "${IACSTACK_PREVIEW_URL:-}" ]]; then
+    echo 'IACSTACK_PREVIEW_URL is only supported for alpha previews.' >&2
+    exit 1
+  fi
+  preview_url=https://iac-stack-controller.pages.dev
+  if [[ "$CF_PAGES_BRANCH" == docs-preview ]]; then
+    preview_url=https://docs-preview.iac-stack-controller.pages.dev
+  fi
+elif [[ "$CF_PAGES_BRANCH" =~ ^dev/v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]; then
   if [[ ! "$preview_url" =~ ^https://([a-z0-9-]+\.)?[a-z0-9-]+\.pages\.dev/?$ && "$preview_url" != https://preview.iacstack.io && "$preview_url" != https://preview.iacstack.io/ ]]; then
     echo 'Development preview requires a Pages URL or https://preview.iacstack.io.' >&2
     exit 1
@@ -30,8 +40,8 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 npm ci --ignore-scripts
 hugo --baseURL "$preview_url" --gc --minify --panicOnWarning --cleanDestinationDir "${args[@]}"
 
-# The Cloudflare project can call this its production branch. It is still a
-# public development preview, so explicitly prevent search indexing.
+# Cloudflare is a public mirror/preview; iacstack.io remains the official site.
+# Preserve noindex on main, development branches and pull request previews.
 printf '/*\n  X-Robots-Tag: noindex, nofollow\n' >> public/_headers
 
 # Verify both documentation roots and the preview origin in the generated site.

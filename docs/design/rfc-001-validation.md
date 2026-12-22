@@ -16,7 +16,7 @@ The exact ZIP served by Hugo was downloaded, its 25 file hashes checked, and bot
 
 - Source revision: [`d0e4157e51a74a120e8a77da1945613f74d8ddf9`](https://github.com/iacstack/iac-stack-controller/commit/d0e4157e51a74a120e8a77da1945613f74d8ddf9).
 - Download ZIP SHA-256: `862abaaa8be199532bb5dee1f1c5fb6d2ac8b6a5367cdef4a24eb5bc8e795530`.
-- Sanitized result SHA-256: `de6f1e87682dd34acae1b93ffeb6a9514b373818c699391732db662405ab125c`.
+- Sanitized result SHA-256: `26eaf10d4d7d7e76fd43ec71170b1e8854f3b912ecae2afdbd6972a8112687fb`.
 - [Sanitized machine-readable evidence](evidence/rfc-001-learning.json): matrix, attempt identities, outcomes, snapshot hashes, runtime versions/image IDs, source manifest and cleanup counts.
 
 | Learning path | Terraform | OpenTofu |

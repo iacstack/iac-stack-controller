@@ -369,14 +369,28 @@
       "engineVersion": "1.17.2",
       "gateBinarySHA256": "468fd9d4db27f5691b63885c426c394ef2b7a93125c8da3087a906d39816ea8a",
       "sourceRevision": "d0e4157e51a74a120e8a77da1945613f74d8ddf9",
-      "runnerImageIDs": []
+      "runnerImageIDs": {
+        "learning": [
+          "sha256:eb31fb8df54a60a017c4eaa71348568b055e5a8296b44c559499535cfc9d34d7"
+        ],
+        "policy-error-test": [
+          "sha256:84a5e27394f17d7b452dcd5e77fc758149de0db9ebe6cb2c9952b34c34ca3013"
+        ]
+      }
     },
     {
       "engine": "opentofu",
       "engineVersion": "1.13.11",
       "gateBinarySHA256": "468fd9d4db27f5691b63885c426c394ef2b7a93125c8da3087a906d39816ea8a",
       "sourceRevision": "d0e4157e51a74a120e8a77da1945613f74d8ddf9",
-      "runnerImageIDs": []
+      "runnerImageIDs": {
+        "learning": [
+          "sha256:dc2927b9084d1dd644ae4c6c37aa96410c67aac2b1766d9a9d4c822f22f10ecb"
+        ],
+        "policy-error-test": [
+          "sha256:58ddbb8109446cd41037fbcac6322ccc170587cc3e73344e73c199579a11d271"
+        ]
+      }
     }
   ],
   "cleanup": [
@@ -405,5 +419,5 @@
     "argoChart": "2.0.20",
     "kindNode": "v1.35.0"
   },
-  "resultSHA256": "de6f1e87682dd34acae1b93ffeb6a9514b373818c699391732db662405ab125c"
+  "resultSHA256": "26eaf10d4d7d7e76fd43ec71170b1e8854f3b912ecae2afdbd6972a8112687fb"
 }

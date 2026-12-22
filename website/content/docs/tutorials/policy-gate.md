@@ -15,11 +15,12 @@ This is a **learning example**, using the native Argo approval gate and local Ku
 
 ## 1. Prepare a disposable example
 
-You need Linux/WSL, Docker, Kind, kubectl, Helm, Python 3, curl and Git. Use Linux/amd64 images for this example. The setup creates its own Kind cluster and kubeconfig; it does not use an existing cluster or AWS.
+You need Linux/WSL, Docker, Kind, kubectl, Helm, Python 3, curl and Git. Use Linux/amd64 images for this example. For the CLI route in step 4, also install an **Argo CLI compatible with the Argo installed by setup**; the UI route does not require that CLI. The setup creates its own Kind cluster and kubeconfig; it does not use an existing cluster or AWS.
 
 [Download the complete example]({{< site-asset "examples/policy-gate/source.zip" >}}), extract it, and open a Bash terminal in that directory. Choose one engine:
 
 ```bash
+set -euo pipefail
 ENGINE=terraform                 # or opentofu
 EXAMPLE_REVISION={{< policy-gate-revision >}}
 IMAGE=iacstack-policy-example:${ENGINE}-${EXAMPLE_REVISION:0:12}
@@ -69,6 +70,8 @@ Inspect the complete IaCStack, then apply it:
 ```bash
 cat "$IACSTACK_EXAMPLE_DIR/stack.yaml"
 kubectl apply -f "$IACSTACK_EXAMPLE_DIR/stack.yaml"
+kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+  --for=jsonpath='{.status.execution.reason}'=Verified --timeout=300s
 kubectl iacstack status "policy-example-$ENGINE" -n platform-system -o json
 kubectl -n infrastructure get configmap "policy-example-$ENGINE" -o jsonpath='{.data.message}'
 ```
@@ -79,17 +82,38 @@ The first plan creates an owned ConfigMap. The example policy returns Allow. The
 
 ## 4. Change it and review
 
-An update to existing configuration requires a review:
+An update to existing configuration requires a review: These commands wait for the new intent generation and an actually suspended `review` node before querying or approving. If a wait expires, inspect status and stop this sequence; do not approve an earlier attempt.
 
 ```bash
-kubectl -n platform-system patch iacstack "policy-example-$ENGINE" \
-  --type merge -p '{"spec":{"inputs":{"message":"Configuration reviewed by the platform team"}}}'
+GENERATION=$(kubectl -n platform-system patch iacstack "policy-example-$ENGINE" \
+  --type merge -p '{"spec":{"inputs":{"message":"Configuration reviewed by the platform team"}}}' -o jsonpath='{.metadata.generation}')
+kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+  --for="jsonpath={.status.execution.intent.generation}=$GENERATION" --timeout=300s
+kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+  --for=jsonpath='{.status.execution.phase}'=Waiting --timeout=300s
+WORKFLOW=$(kubectl -n platform-system get iacstack "policy-example-$ENGINE" -o jsonpath='{.status.execution.workflow}')
+python3 - "$WORKFLOW" <<'PY'
+import json, subprocess, sys, time
+deadline = time.monotonic() + 300
+while time.monotonic() < deadline:
+    workflow = json.loads(subprocess.check_output([
+        "kubectl", "-n", "argo-workflows", "get", "workflow", sys.argv[1], "-o", "json"]))
+    if any(node.get("templateName") == "review" and node.get("type") == "Suspend"
+           and node.get("phase") == "Running"
+           for node in workflow.get("status", {}).get("nodes", {}).values()):
+        break
+    time.sleep(2)
+else:
+    raise SystemExit("The review node did not become ready; inspect status before continuing.")
+PY
 kubectl iacstack status "policy-example-$ENGINE" -n platform-system -o json
 kubectl iacstack steps "policy-example-$ENGINE" -n platform-system
 kubectl iacstack logs "policy-example-$ENGINE" -n platform-system --step evaluate-policy
 ```
 
 The policy step prints only the decision and findings summary. The full plan stays in the workflow's private workspace. While the `review` node is suspended, the ConfigMap remains unchanged.
+
+The UI guide’s `argo-workflow-viewer` identity is **read-only and cannot approve**. UI approval requires a laboratory identity already authorized to update this Workflow. The CLI route below uses the dedicated kubeconfig exported by setup. Keep the viewer’s permissions unchanged.
 
 Open the [Argo UI]({{< relref "/docs/operations/argo-ui" >}}), select `review`, set `approval` to **Approve**, then resume. Or use an authorized Argo CLI:
 
@@ -98,17 +122,23 @@ WORKFLOW=$(kubectl -n platform-system get iacstack "policy-example-$ENGINE" -o j
 argo -n argo-workflows node set "$WORKFLOW" \
   --node-field-selector displayName=review --output-parameter approval=Approve
 argo -n argo-workflows resume "$WORKFLOW" --node-field-selector displayName=review
+kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+  --for=jsonpath='{.status.execution.reason}'=Verified --timeout=300s
 ```
 
-Choose **Reject** instead to finish Blocked without apply. Resuming without an explicit Approve also uses Reject; the gate expires after 30 minutes. This example uses **native Argo approval**. `kubectl iacstack approve` is for the separate managed-approval profile, described in the security guide. Approval does not replace the technical authorization/claim immediately before mutation.
+Choose **Reject** instead to finish Blocked without apply. On that path, use `approval=Reject` and wait for `--for=jsonpath='{.status.execution.phase}'=Blocked` instead of waiting for Verified. Resuming without an explicit Approve also uses Reject; the gate expires after 30 minutes. This example uses **native Argo approval**. `kubectl iacstack approve` is for the separate managed-approval profile, described in the security guide. Approval does not replace the technical authorization/claim immediately before mutation.
 
 ## 5. See a policy denial
 
 Remove the required owner from the desired configuration:
 
 ```bash
-kubectl -n platform-system patch iacstack "policy-example-$ENGINE" \
-  --type merge -p '{"spec":{"inputs":{"owner":""}}}'
+GENERATION=$(kubectl -n platform-system patch iacstack "policy-example-$ENGINE" \
+  --type merge -p '{"spec":{"inputs":{"owner":""}}}' -o jsonpath='{.metadata.generation}')
+kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+  --for="jsonpath={.status.execution.intent.generation}=$GENERATION" --timeout=300s
+kubectl -n platform-system wait iacstack/"policy-example-$ENGINE" \
+  --for=jsonpath='{.status.execution.phase}'=Blocked --timeout=300s
 kubectl iacstack status "policy-example-$ENGINE" -n platform-system -o json
 ```
 

@@ -1,0 +1,11 @@
+schema_version: "1"
+policies:
+  configuration.owner:
+    file: owner.rego
+    query: data.configuration.owner.check
+    severity: high
+modules:
+  configuration: [configuration.owner]
+profiles:
+  configuration:
+    include_modules: [configuration]

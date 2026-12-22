@@ -1,0 +1,15 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: policy-example-__ENGINE__
+  namespace: platform-system
+spec:
+  workflowRef: {name: policy-example-__ENGINE__}
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/policy-gate/module
+    version: __SOURCE_REVISION__
+  inputs:
+    message: Hello from a governed ConfigMap
+    owner: platform-team
+  lifecycle: {deletionPolicy: Retain}

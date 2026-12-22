@@ -16,7 +16,7 @@ Build the static preview with `hugo --source website --gc --minify`. The output 
 
 ## Preview documentation pull requests
 
-The public website stays on GitHub Pages. Use a separate Cloudflare Pages project for reviews so that a PR cannot replace the official site. No GitHub Actions deployment token or production DNS change is needed.
+The official website stays on GitHub Pages at `https://iacstack.io/`. The existing Cloudflare project serves main at `https://iac-stack-controller.pages.dev/`, development at `https://docs-preview.iac-stack-controller.pages.dev/`, and separate pull request previews. No DNS, production branch, security setting or deployment permission change is needed for this build routing.
 
 ### One-time maintainer setup
 
@@ -25,7 +25,7 @@ In Cloudflare **Workers & Pages**, create a **Pages** project using [GitHub inte
 | Setting | Value |
 | --- | --- |
 | Framework preset | None |
-| Production branch | `main`; disable automatic production deployments under **Settings → Build → Branch control** |
+| Production branch | `main`; preserve the existing project branch configuration |
 | Preview branches | All non-production branches (or exclude `dependabot/*` with custom branches) |
 | Root directory | Repository root, so Hugo can read `docs/diagrams/` |
 | Build command | `bash website/scripts/build-preview.sh` |
@@ -34,11 +34,11 @@ In Cloudflare **Workers & Pages**, create a **Pages** project using [GitHub inte
 | Build watch paths (include) | `website/*` and `docs/diagrams/*` |
 | Custom domain | None; do not attach `iacstack.io` |
 
-If setup attempts an initial build of `main`, there should be no preview: the script rejects it. Disable automatic production deployments before verifying the first PR build. Keep the Cloudflare check out of required branch protection; non-site PRs and forks do not get a hosted preview. The existing GitHub CI gate continues to run independently.
+The historical `build-preview.sh` command now supports main and docs-preview as stable mirrors. Their builds use the permanent project/branch origin even when Cloudflare supplies a hashed CF_PAGES_URL. Both exclude drafts and preserve noindex. Other branches retain isolated deployment URLs; only the explicit alpha branches include drafts. IACSTACK_PREVIEW_URL remains exclusive to alpha previews. The official GitHub Pages publication and all existing CI/publication gates are unchanged.
 
 ### Review a change
 
-Open a PR from a branch in this repository and change a watched path. Once the Cloudflare Pages check passes, open its preview URL from the PR or the Cloudflare deployment list. The branch URL follows the latest deployed commit; use the unique deployment URL if you need to review or share a specific revision. Reviews should cover the English and Portuguese menus, language switcher, search, diagrams and downloadable examples. Confirm that navigation stays on the preview host.
+Open a PR from a branch in this repository and change a watched path. Once the Cloudflare Pages check passes, open its preview URL from the PR or the Cloudflare deployment list. Use `https://docs-preview.iac-stack-controller.pages.dev/` for ongoing development review; its alias follows the latest successful deployment of docs-preview. Keep that branch in sync through normal reviewed changes. Unique deployment URLs identify immutable snapshots rather than the permanent address. Reviews should cover the English and Portuguese menus, language switcher, search, diagrams and downloadable examples. Confirm that navigation stays on the preview host.
 
 Cloudflare preview URLs are public by default, even though they are [marked `noindex`](https://developers.cloudflare.com/pages/configuration/preview-deployments/). Publish only content that is safe to share before merge. Do not use previews for secrets or unpublished security fixes. Fork PRs can use the local build above and the GitHub Actions artifact instead. To stop previews, disable the Cloudflare preview builds; the GitHub Pages publication process is unaffected.
 

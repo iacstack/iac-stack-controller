@@ -46,3 +46,19 @@ jobs:
           name: documentation-preview
           path: website/public
           if-no-files-found: error
+      - name: Build permanent main mirror with stable links
+        env:
+          CF_PAGES_BRANCH: main
+          CF_PAGES_URL: https://fixture.iacstack-docs.pages.dev
+        run: bash website/scripts/build-preview.sh
+      - name: Upload permanent-mirror build
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentation-pages-main
+          path: website/public
+          if-no-files-found: error
+      - name: Build stable docs-preview branch alias
+        env:
+          CF_PAGES_BRANCH: docs-preview
+          CF_PAGES_URL: https://fixture.iacstack-docs.pages.dev
+        run: bash website/scripts/build-preview.sh

@@ -6,6 +6,10 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata: {name: policy-runner, namespace: argo-workflows}
 rules:
+# Read only the native review output; no Workflow mutation permission.
+- apiGroups: [argoproj.io]
+  resources: [workflows]
+  verbs: [get]
 - apiGroups: [argoproj.io]
   resources: [workflowtaskresults]
   verbs: [create, patch]

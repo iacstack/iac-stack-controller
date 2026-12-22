@@ -39,6 +39,9 @@ O trecho ilustra o armazenamento; não é um registro de revisão completo para 
 
 Um artefato do Argo pode continuar como cópia conveniente. Ele não é autoridade se o leitor não o conferir contra o registro imutável. Publique recibo terminal ligado ao mesmo digest de revisão, plano, Workflow UID e aprovação aceita, quando houver. Preserve evidência parcial após interrupção; não invente Verified.
 
+
+O perfil reforçado também grava o recibo terminal em um segundo ConfigMap imutável, antes de publicar o resultado. Preserve o UID desse registro e seu vínculo com a revisão no status; a coleta deve conferir os dois registros. Isso resiste à perda da cópia no artifact store, mas não é backup fora do cluster nem proteção contra a perda do etcd.
+
 ## Separe consulta, aprovação e execução
 
 Use aprovação gerenciada quando o operador precisar decidir sem editar Workflows:

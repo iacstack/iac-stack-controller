@@ -49,6 +49,17 @@ prepare → plan → evaluate-policy
 
 {{< policy-gate-file "workflow.yaml" >}}
 
+| Entrada/saída | Responsabilidade |
+| --- | --- |
+| `intent` | O Controller entrega a intenção pelo alias Helm. |
+| `resolved-source` | O workflow identifica revisão e destino usados. |
+| `execution-state` | O workflow publica progresso e decisão da política. |
+| `authorization-request` | Solicita autorização técnica do plano salvo. |
+| `execution-result` | Registra Verified, NoChanges ou Blocked; falha operacional continua falha. |
+
+Esses envelopes pertencem ao [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}). O módulo, a política e a aprovação nativa Argo são escolhas desta esteira.
+
+
 O YAML é a fonte usada no exemplo; `render.py` substitui apenas motor, imagem e revisão. A âncora YAML reutiliza a configuração do container, sem esconder regras de decisão. Os scripts nomeados são pequenos e podem ser lidos separadamente.
 
 ## 3. Execute o caminho Allow
@@ -103,6 +114,7 @@ kubectl iacstack status "policy-example-$ENGINE" -n platform-system -o json
 
 O Gate retorna Deny, o workflow registra Blocked e o ConfigMap existente continua intacto. Uma recusa não vira pedido de aprovação. Restaure `owner: platform-team` quando quiser uma nova intenção válida.
 
+{{< policy-gate-file "policies/policy-gate.yaml" >}}
 {{< policy-gate-file "policies/owner.rego" >}}
 {{< policy-gate-file "policies/deploy.rego" >}}
 

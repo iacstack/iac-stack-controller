@@ -52,18 +52,19 @@ spec:
     steps:
     - - {name: waiting, template: waiting}
     - - {name: review, template: review}
+    - - {name: read-review-decision, template: read-review-decision}
     - - name: reject
         template: result
-        when: "{{=steps.review.outputs.parameters.approval != 'Approve'}}"
+        when: '{{steps.read-review-decision.outputs.parameters.decision}} != Approve'
         arguments:
           parameters: [{name: outcome, value: Blocked}, {name: reason, value: ApprovalRejected}]
     - - name: approved
         template: mutate
-        when: "{{=steps.review.outputs.parameters.approval == 'Approve'}}"
+        when: '{{steps.read-review-decision.outputs.parameters.decision}} == Approve'
         arguments:
           parameters: [{name: plan-id, value: '{{inputs.parameters.plan-id}}'}]
 
-  # Only an explicit Approve reaches apply. Missing output/timeout takes reject.
+  # Only an explicit Approve reaches apply. The next step normalizes missing output.
   - name: review
     suspend: {duration: 30m}
     inputs:
@@ -101,6 +102,15 @@ spec:
       - name: resolved-source
         globalName: resolved-source
         valueFrom: {path: /tmp/resolved-source}
+  # Argo resume may leave a supplied output unset. Read it without a template
+  # reference to that optional value; absence becomes Reject, never an implicit Allow.
+  - name: read-review-decision
+    container:
+      <<: *runner
+      args: [/opt/policy/scripts/read-review-decision.sh]
+    outputs:
+      parameters:
+      - {name: decision, valueFrom: {path: /tmp/review-decision}}
   - name: plan
     container:
       <<: *runner

@@ -39,6 +39,9 @@ This fragment illustrates the storage mechanism; it is not a complete review rec
 
 An Argo artifact may remain a convenient copy. It is not the authority unless the reader verifies it against the immutable record. Publish a terminal receipt linked to the same review digest, plan, Workflow UID and any accepted approval. Keep partial evidence when interrupted; never manufacture a Verified result.
 
+
+The reinforced profile also writes the terminal receipt into a second immutable ConfigMap before publishing the result. Preserve that record’s UID and review binding in status; collection must verify both records. This survives loss of the artifact-store copy, but is not an off-cluster backup or protection against losing etcd.
+
 ## Separate viewing, approval and execution
 
 Use managed approval when an operator should decide without editing Workflows:

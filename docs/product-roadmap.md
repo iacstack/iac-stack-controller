@@ -14,7 +14,7 @@ The current resource is `IaCStack` in `iacstack.io/v1alpha1`. Read the [contract
 ## 1. Operational contract and stability
 
 - **Diagnostics and fleet:** build on the released CLI. Make remaining block reasons actionable, correlate the trigger, attempt and exact Workflow with supported logs, plan or report, and distinguish unevaluated results from no drift. Reuse existing status where possible. Keep execution history and large or sensitive artifacts out of CR status; document retention and access. Retain the 100-stack mixed-state validation target from EVO-003, including combined filters, namespace isolation, stale or expired decisions and recovery.
-- **Governance:** standardize a policy summary with a reason and report reference where needed. Keep human approval separate from technical authorization. OPA, IaC Policy Gate, Checkov/Trivy and Infracost belong in reference workflows, not in the controller.
+- **Governance:** standardize a policy summary with a reason and report reference where needed. Keep human approval separate from technical authorization. OPA, IaC Policy Gate, Checkov/Trivy and Infracost belong in reference workflows, not in the controller. The [RFC-001 proposal](design/rfc-001-iac-policy-gate-integration.md) defines the optional Policy Gate reference workflow, evidence lifecycle and acceptance criteria for Q1 2027.
 - **Observability:** provide optional dashboards for an existing Grafana/Prometheus installation, without adding a Grafana dependency to the controller.
 - **Compatibility:** enforce the policy on CLI, Helm and API changes. Preserve legacy aliases and active attempts on upgrade. Set criteria for a v1beta1 API and a stable product release independently; evolve the schema for concrete needs.
 

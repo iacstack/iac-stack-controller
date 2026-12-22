@@ -1,0 +1,10 @@
+{{- $file := .Get 0 -}}
+{{- $allowed := slice "workflow.yaml" "stack.yaml" "controller-values.yaml" "Dockerfile" "policies/deploy.rego" "policies/owner.rego" "policies/policy-gate.yaml" -}}
+{{- if not (in $allowed $file) -}}{{ errorf "Unsupported policy-gate example file: %s" $file }}{{- end -}}
+{{- $language := "yaml" -}}{{- if hasSuffix $file ".rego" -}}{{- $language = "rego" -}}{{- end -}}
+{{- if eq $file "Dockerfile" -}}{{- $language = "dockerfile" -}}{{- end -}}
+<details class="iac-policy-source">
+  <summary>{{ if eq .Site.Language.Lang "pt-br" }}Código completo{{ else }}Complete source{{ end }}: <code>{{ $file }}</code></summary>
+  <p><a href="{{ printf "examples/policy-gate/%s" $file | relURL }}" download>{{ if eq .Site.Language.Lang "pt-br" }}Baixar este arquivo{{ else }}Download this file{{ end }}</a></p>
+  {{ highlight (readFile (printf "static/examples/policy-gate/%s" $file)) $language "" }}
+</details>

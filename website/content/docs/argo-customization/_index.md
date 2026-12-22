@@ -185,3 +185,5 @@ The actual authorize validation runs after Resume. Reject produces Blocked/Appro
 **Human approval** in Argo records the reviewer’s decision. **Controller authorization** gates execution of the plan: after validation, the pipeline requests authorization and claims it before applying. Clicking `Approve` on the form does not authorize apply by itself.
 
 **To add another field**, such as Cost-Center, add an input and supplied output on the gate, forward it in arguments.parameters, declare the input on authorize and bind it to COST_CENTER. Define validation there and include it in the audit JSON if required. Test a new attempt with a value, one without a value and an automatic run that skips the gate.
+
+- [Add IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): learn Plan → Gate → apply, review or deny; [harden your workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) separately.

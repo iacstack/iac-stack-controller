@@ -185,3 +185,5 @@ A validação real em authorize ocorre após Resume. Reject gera Blocked/Approva
 A aprovação **humana** no Argo registra a decisão do revisor. A **autorização do controller** é o controle de execução do plano: após as checagens, a pipeline solicita autorização e faz o claim antes de aplicar. Um `Approve` no formulário, sozinho, não autoriza o apply.
 
 **Para acrescentar outro campo**, por exemplo Cost-Center, adicione input e output supplied no gate, encaminhe o output em arguments.parameters, declare a entrada em authorize e associe-a a COST_CENTER. Defina ali a regra de validação e inclua o valor no JSON de auditoria se necessário. Teste uma nova tentativa com valor, outra sem valor e uma execução automática que pula o gate.
+
+- [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.

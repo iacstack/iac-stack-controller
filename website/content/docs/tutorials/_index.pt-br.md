@@ -34,3 +34,5 @@ Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts"
 - [Configure aprovação gerenciada pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) (em inglês) quando o workflow estiver preparado explicitamente para ela.
 
 Para validação automatizada, veja a [suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
+
+- [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.

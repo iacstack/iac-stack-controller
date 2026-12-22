@@ -69,3 +69,5 @@ Use steps distintos de pedido e mutação. Apply sem mudanças reporta NoChanges
 Os [values Helm completos]({{< site-asset "examples/consumer/controller-values.yaml" >}}) registram alias e mapeiam sinais. Três manifests de stack exercitam decisões com mesmo workflow. Para aprender a registrar o alias e testar uma intenção, siga [Crie um WorkflowTemplate]({{< relref "/docs/tutorials/create-workflow" >}}). Compare os resultados de política no [laboratório de OPA]({{< relref "/docs/labs" >}}). Produção exige integridade de workspace, proveniência, validação de alvo, locking e admissão mais fortes que o lab educacional.
 
 Próximo passo: [Migre GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}).
+
+- [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.

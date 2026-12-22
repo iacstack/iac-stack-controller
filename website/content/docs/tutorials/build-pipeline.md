@@ -69,3 +69,5 @@ Use distinct request and mutation steps. No-change apply reports NoChanges; deni
 The [complete Helm values]({{< site-asset "examples/consumer/controller-values.yaml" >}}) register the alias and map all signals. Three stack manifests exercise policy decisions with the same workflow. To register the alias and test an intent, follow [Create a WorkflowTemplate]({{< relref "/docs/tutorials/create-workflow" >}}). Compare policy outcomes in the [OPA labs]({{< relref "/docs/labs" >}}). Production requires stronger workspace integrity, provenance, target validation, locking and admission rules than this educational lab.
 
 Next: [Migrate GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}).
+
+- [Add IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): learn Plan → Gate → apply, review or deny; [harden your workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) separately.

@@ -20,7 +20,6 @@ release=https://github.com/iacstack/iac-policy-gate/releases/download/v1.1.0
 curl -fsSL --retry 3 "$release/iac-policy-gate_v1.1.0_linux_amd64.tar.gz" -o "$context/gate.tar.gz"
 printf '2e99ba5138802fd2121e3351c2eb8392cb960ea08d6c5a22691873df3533e5ce  %s\n' "$context/gate.tar.gz" | sha256sum -c -
 tar -xzf "$context/gate.tar.gz" -C "$context" iac-policy-gate
-curl -fsSL --retry 3 https://raw.githubusercontent.com/iacstack/iac-policy-gate/08850bd29f99559e9c30b859d5949fee2582eebb/LICENSE -o "$context/gate.LICENSE"
 docker build --build-arg "RUNNER_BASE=$base" --build-arg "ENGINE=$executable" \
   --build-arg "SOURCE_REVISION=$revision" --label "org.opencontainers.image.revision=$revision" \
   -t "$image" "$context"

@@ -53,4 +53,10 @@ helm upgrade --install iacstack-controller "$dir/iacstack-controller-0.4.0.tgz" 
   --kubeconfig "$KUBECONFIG" --kube-context "kind-$run" -n platform-system \
   -f "$dir/controller-values.yaml" --wait --timeout 4m
 kubectl wait --for=condition=Ready nodes --all --timeout=120s
-printf 'Ready. Export KUBECONFIG=%q; inspect then apply %q\n' "$KUBECONFIG" "$dir/stack.yaml"
+mkdir -p "$dir/bin"
+docker run --rm --label "iacstack.io/example-run=$run" --user 0 --entrypoint cat "$image" /usr/local/bin/iacstack > "$dir/bin/iacstack"
+chmod 755 "$dir/bin/iacstack"
+printf '#!/usr/bin/env bash\nexec %q kubectl "$@"\n' "$dir/bin/iacstack" > "$dir/bin/kubectl-iacstack"
+chmod 755 "$dir/bin/kubectl-iacstack"
+printf 'export KUBECONFIG=%q\nexport IACSTACK_EXAMPLE_DIR=%q\nexport PATH=%q:"$PATH"\n' "$KUBECONFIG" "$dir" "$dir/bin" > "$dir/use.sh"
+printf 'Ready. Run: source %q\nThen inspect and apply %q\n' "$dir/use.sh" "$dir/stack.yaml"

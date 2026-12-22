@@ -29,7 +29,7 @@ The controller fills the intent. The ServiceAccount needs target/backend permiss
 | --- | --- | --- |
 | plan | Validate intent, resolve Git and binding, init, validate, save plan | resolve and plan token |
 | policy | OPA evaluates a small plan-derived document | Argo step result |
-| progress | Report whether approval is needed | execution-state |
+| progress | Report whether approval is needed | execution-progress |
 | approval | Optional suspend, Reject default | Argo supplied output |
 | authorize | Policy decision, request token or terminal result | authorization-request/result |
 | apply | Verify token, claim, apply saved plan, verify | claim and Verified |

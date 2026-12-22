@@ -39,7 +39,7 @@ func fixture(t *testing.T) (*Reconciler, *unstructured.Unstructured) {
 	o.SetAnnotations(map[string]string{revision: strings.Repeat("a", 40)})
 	o.Object["spec"] = M{"sourceRef": M{"repository": "https://example.org/stacks.git", "path": "foundation/stacks/simulator"}, "inputs": M{"arbitrary-key": "arbitrary-value"}}
 	cl := fake.NewClientBuilder().WithScheme(runtime.NewScheme()).WithStatusSubresource(stackObject(), argo.WorkflowObject()).WithObjects(o).Build()
-	config, e := LoadConfig("../../config/controller/controller-config.yaml")
+	config, e := LoadConfig("testdata/controller-config.yaml")
 	if e != nil {
 		t.Fatal(e)
 	}

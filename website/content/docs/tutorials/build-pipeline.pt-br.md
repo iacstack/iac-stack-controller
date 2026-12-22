@@ -29,7 +29,7 @@ O controller preenche intent. ServiceAccount precisa de acesso a alvo/backend e 
 | --- | --- | --- |
 | plan | Validar intenção, resolver Git e binding, init, validate, salvar plano | resolve e token |
 | policy | OPA avalia documento derivado do plan | Resultado Argo |
-| progress | Reportar necessidade de aprovação | execution-state |
+| progress | Reportar necessidade de aprovação | execution-progress |
 | approval | Suspend opcional, Reject padrão | Output supplied Argo |
 | authorize | Decisão, pedido de token ou resultado terminal | authorization-request/result |
 | apply | Conferir token, claim, apply do plano salvo, verificar | claim e Verified |

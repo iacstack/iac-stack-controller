@@ -411,3 +411,7 @@ O Argo desta baseline traduz Kubernetes Forbidden na rota de artifact em HTTP 50
 Cleanup do run reforçado aprovado: cluster ausente, zero containers/volumes próprios remanescentes e zero deltas não classificados de volumes/redes; clusters concorrentes preservados. Imagens/build/downloads verificados ficam como cache declarado. Sem AWS, EKS, custos cloud, mudança de produto Go/CRD/Helm ou nova release/tag.
 
 **Pendências de entrega mantidas:** disponibilizar/documentar o artefato oficial reforçado portátil, revalidar qualquer adaptação desse artefato, concluir os checks/revisão dos PRs e publicar a documentação pelo processo normal. O exemplo didático não é usado para marcar esses critérios como concluídos. Alterações no site do Policy Gate, demo gravada e pilotos externos não foram executados nesta tarefa.
+
+### Atualização de documentação e aliases atuais — 2026-12-22
+
+O [checkpoint de aliases e exemplo estático](rfc-001-alias-validation.md) registra a nova identidade do pacote de aprendizado e sua validação nos dois motores, incluindo os padrões2/true do Controller. As matrizes anteriores permanecem imutáveis e os escopos reforçado/didático continuam separados. Essa atualização não fecha a pendência de disponibilização da referência oficial reforçada.

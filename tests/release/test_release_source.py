@@ -100,6 +100,25 @@ class SourceArchive(unittest.TestCase):
             with self.assertRaises(SOURCE.SourceBlocked):
                 SOURCE.verify(self.manifest, "iacstack")
 
+    def test_source_copy_uses_destination_scoped_registry_config(self):
+        config = str(self.bundle / "ephemeral-registry.json")
+        calls = []
+        def oras(arguments, env=None):
+            calls.append(arguments)
+            if arguments[:2] == ["manifest", "fetch"]:
+                self.assertEqual(arguments[2:4], ["--registry-config", config])
+                return types.SimpleNamespace(returncode=1, stderr=b"MANIFEST_UNKNOWN")
+            # ORAS 1.2.3 rejects the unary flag on its binary-target cp command.
+            if "--registry-config" in arguments:
+                return types.SimpleNamespace(returncode=1, stderr=b"Error: unknown flag: --registry-config")
+            self.assertEqual(arguments[0:2], ["cp", "--from-oci-layout"])
+            self.assertEqual(arguments[3:5], ["--to-registry-config", config])
+            self.assertEqual(arguments[-1], "ghcr.io/iacstack/iacstack-controller:source-v0.0.0")
+            return types.SimpleNamespace(returncode=0)
+        with patch.object(SOURCE, "run_oras", side_effect=oras):
+            SOURCE.copy_source(self.bundle, self.data, "iacstack", ["--registry-config", config])
+        self.assertEqual(2, len(calls))
+
     def test_existing_source_tag_cannot_be_replaced(self):
         mismatch = types.SimpleNamespace(returncode=0, stdout=json.dumps({"digest": "sha256:"+"f"*64}).encode())
         with patch.object(SOURCE.subprocess, "run"), patch.object(SOURCE, "run_oras", return_value=mismatch) as registry:

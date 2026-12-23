@@ -167,7 +167,9 @@ def copy_source(bundle, data, owner, options=(), env=None):
         require(json.loads(existing.stdout)["digest"] == data["source_oci_digest"], "Source tag already points to different content")
     else:
         require(re.search(rb"MANIFEST_UNKNOWN|NAME_UNKNOWN|404\s*Not\s*Found|manifest unknown|name unknown|: not found", existing.stderr), "Cannot preflight source destination")
-        copied = run_oras(["cp", "--from-oci-layout", str(bundle / "source-oci") + "@" + data["source_oci_digest"], *options, ref], env)
+        # ORAS cp uses target-prefixed auth flags; manifest fetch is unary.
+        copy_options = ["--to-registry-config" if item == "--registry-config" else item for item in options]
+        copied = run_oras(["cp", "--from-oci-layout", str(bundle / "source-oci") + "@" + data["source_oci_digest"], *copy_options, ref], env)
         require(copied.returncode == 0, "Source publication failed")
 
 

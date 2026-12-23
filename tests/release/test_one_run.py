@@ -159,6 +159,35 @@ class OneRun(unittest.TestCase):
         self.assertNotIn('SENSITIVE_SENTINEL', output.getvalue())
         self.assertIn('SENSITIVE_SENTINEL', (self.root / 'release-evidence/private-terraform-install.log').read_text())
 
+    def test_cri_queries_put_flags_before_one_reference_and_keep_exact_config(self):
+        lines = (ROOT / '.github/ci/accept-packaged-candidate.sh').read_text().splitlines()
+        positions = [i for i, line in enumerate(lines) if 'crictl inspecti' in line]
+        self.assertEqual(3, len(positions))
+        controller = 'iacstack-controller:v0.5.0'
+        runner = 'iacstack-runner-terraform:v0.5.0'
+        published = 'ghcr.io/iacstack/iacstack-controller@sha256:' + 'd' * 64
+        references = ['docker.io/library/' + controller, 'docker.io/library/' + runner, published]
+        fake = r'''docker() {
+          [[ "$1" == exec && "$2" == owned-node && "$3" == crictl && "$4" == inspecti ]] || return 65
+          shift 4
+          [[ "$#" == 3 && "$1" == -o && "$2" == json && "$3" == "$expected_ref" ]] || return 64
+          printf '{"status":{"id":"%s"}}' "$observed_config"
+        }
+'''
+        for case, position in enumerate(positions):
+            snippet = lines[position]
+            if 'image_proof=' in snippet:
+                snippet += '\n' + lines[position + 1]
+            for observed, succeeds in [('sha256:' + 'a' * 64, True), ('sha256:' + 'b' * 64, False)]:
+                with self.subTest(case=case, matches=succeeds):
+                    env = dict(os.environ, node='owned-node', controller=published if case == 2 else controller,
+                        candidate_runner=runner, expected_ref=references[case], observed_config=observed,
+                        controller_config='sha256:' + 'a' * 64, runner_config='sha256:' + 'a' * 64,
+                        expected_config='sha256:' + 'a' * 64)
+                    result = subprocess.run(['bash', '-c', fake + '\nprobe() {\n' + snippet + '\n}\nprobe'],
+                        env=env, capture_output=True, text=True)
+                    self.assertEqual(succeeds, result.returncode == 0, result.stderr)
+
     def test_only_sanitized_metadata_precedes_the_actual_release_guard(self):
         workflow = (ROOT / '.github/workflows/release-candidate.yml').read_text()
         modern = workflow.split('  verified_package:\n', 1)[1].split('  promote_verified:\n', 1)[0]

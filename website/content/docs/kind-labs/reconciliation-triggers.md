@@ -62,4 +62,4 @@ A trigger asks for a check. It does not bypass authorization, approval, or the p
 
 **Next:** [Reuse an existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}).
 
-For the candidate workflow that waits for individual operations instead of automatic create/edit/drift checks, use [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Its immutable [RunRequest contract]({{< relref "/docs/reference/run-requests" >}}) is separate from the coalescing slot in this lab.
+For the workflow that waits for individual operations instead of automatic create/edit/drift checks, use [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Its immutable [RunRequest contract]({{< relref "/docs/reference/run-requests" >}}) is separate from the coalescing slot in this lab.

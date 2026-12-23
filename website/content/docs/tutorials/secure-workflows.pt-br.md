@@ -82,7 +82,7 @@ O registro detalhado de qualificação e escopo do perfil reforçado fica na [RF
 
 O [exemplo OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}) salva o contexto da ação sobre um alvo local realmente cadastrado. Ao adaptar, trate inputs como dados, valide domínio/cadastro e UID real do alvo, vincule ação salva e identidade do alvo ao token de autorização. Confira novamente antes do claim e use precondições UID/resourceVersion na escrita. Identificador válido por regex não é permissão para operar o recurso.
 
-Use alias com autorização e CLI candidata compatível; passe `IACSTACK_WORKFLOW_UID` do Argo `{{workflow.uid}}`. Preserve UID do pedido, digests base/efetivo e inputs congelados no retry. Outro pedido é outra operação; Submitted/Pending não é aprovação de negócio nem autorização técnica. Mantenha política/aprovação humana quando necessárias, antes da autorização e mutação.
+Use alias com autorização e CLI v0.5.0 compatível; passe `IACSTACK_WORKFLOW_UID` do Argo `{{workflow.uid}}`. Preserve UID do pedido, digests base/efetivo e inputs congelados no retry. Outro pedido é outra operação; Submitted/Pending não é aprovação de negócio nem autorização técnica. Mantenha política/aprovação humana quando necessárias, antes da autorização e mutação.
 
 Restrinja criação de pedidos aos mantenedores até instalar e testar autorização efetiva de alvos. Create Kubernetes com resourceNames não restringe stackRef de registro novo. Não distribua Role genérico como autorização por Stack. Separe solicitante, aprovador, leitor e runner; atores declarados pelo cliente não são atribuição autenticada.
 

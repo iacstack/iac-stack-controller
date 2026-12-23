@@ -11,13 +11,16 @@ A análise técnica de proveniência e empacotamento não é uma auditoria jurí
 
 ## Perguntas práticas sobre a AGPL {#license-faq}
 
-**Minha empresa pode usar a ferramenta internamente, inclusive para fins comerciais?**  
+**Minha empresa pode usar a ferramenta internamente, inclusive para fins comerciais?**
+
 Sim, a AGPL permite uso comercial. Executar um programa independente e sem modificações na CI ou no cluster não exige, por si só, publicar seus módulos de infraestrutura, playbooks Ansible, código de aplicações, segredos ou state. Confira a licença da revisão ou do artefato que vai usar e a política de open source da sua empresa.
 
-**E se modificarmos a ferramenta ou distribuirmos um binário?**  
+**E se modificarmos a ferramenta ou distribuirmos um binário?**
+
 A distribuição e redistribuição têm as obrigações das seções 4 a 6, inclusive disponibilizar o código-fonte correspondente ao código objeto coberto. Pela seção 13, uma versão modificada que permite interação remota em rede deve oferecer gratuitamente o código-fonte correspondente aos usuários que interagem com ela. A combinação ou integração de código precisa de avaliação caso a caso; rodar uma ferramenta separada não equivale a incorporar seu código.
 
-**A AGPL impede um serviço pago ou um fork?**  
+**A AGPL impede um serviço pago ou um fork?**
+
 Não. Ela preserva as liberdades de usar, modificar, redistribuir e vender o software nos termos aplicáveis. A cláusula de rede busca manter disponíveis aos usuários as melhorias das versões modificadas cobertas e acessadas por rede. A licença não é uma licença de marca nem proíbe serviços concorrentes.
 
 Esta é uma orientação prática, não um parecer jurídico nem uma garantia de aprovação pela empresa. Consulte o [texto oficial da AGPL](https://www.gnu.org/licenses/agpl-3.0.html) e os avisos da release que pretende utilizar.

@@ -15,6 +15,7 @@ Há dois workflows reais. A referência usa o runner e os módulos OPA da fixtur
 
 | Cenário | Aceite |
 | --- | --- |
+| `ondemand-governance` | Candidata RFC-003: OnDemand sem execução implícita; seis pedidos individuais com OPA/plan real, Allow, Deny, Reject, aprovação correta, replay de decisões antigas e NoChanges. Compara UID/resourceVersion/dados do alvo e vínculo RequestUID/WorkflowUID/intent/claim. |
 | `reconciliation-triggers` | Agenda cron e reconciliação sob demanda: aceite Kubernetes, RBAC por destino, aprovação, deduplicação e reinício. |
 | `quickstart` | Manifests do quickstart: criação, atualização e correção de drift no ConfigMap; upgrade, rollback e desinstalação do chart. |
 | `governed` | Criação por AutoApply, atualização aprovada, NoChanges, drift com remediação automática e com aprovação, Deny, substituição no diff e verificação do log, do artefato e do resumo do plan. |
@@ -45,6 +46,23 @@ kubectl --kubeconfig CAMINHO -n argo-workflows port-forward svc/argo-workflows-s
 ```
 
 Para inspeção visual, abra `https://localhost:2746` com a autenticação de cliente da instalação. A automação confere a saída do nó e o artefato pela API. A aparência do gate continua sendo um aceite visual. O ensaio no EKS cobre em separado Pod Identity, S3 AWS, roles e rede.
+
+## Governança individual da candidata RFC-003
+
+O cenário `ondemand-governance` exige Controller/CLI candidatos com `IaCStackRunRequest`; não se aplica à v0.4.0. Reutiliza o YAML, scripts de plano salvo/integridade e políticas da fixture `governed`, sem modificá-los. Um overlay exclusivo de teste acrescenta o anúncio de aprovação gerenciada, seu envelope no Suspend e `IACSTACK_WORKFLOW_UID` no claim. Nenhum hook entra nos exemplos públicos.
+
+```bash
+python3 tests/e2e/run.py --engine terraform --scenario ondemand-governance
+python3 tests/e2e/run.py --engine tofu --scenario ondemand-governance
+```
+
+O cenário preserva o bootstrap original: o recorte manual usa uma réplica e namespace restrito como fixture explícita; a bateria completa usa os seus caminhos Helm existentes. Não é um teste de HA nem altera os defaults do produto (duas réplicas/watch global).
+
+O alias Gov é registrado no bootstrap somente quando o cenário participa da seleção (inclusive no default). Ele entra nos values antes de instalar Helm; o ConfigMap imutável e seu hash continuam sob controle do chart e sobrevivem a upgrade/rollback. O cenário confere o registro efetivo e instala seu template/script, sem editar o ConfigMap do controller ou reiniciar seu Deployment.
+
+O campo permitido para override é apenas `cidr`, limitado por enum e pattern; source, policy, workflow e controles continuam fixos. A criação dos pedidos usa o administrador do lab. O reviewer recebe apenas leitura de stack e criação de decisões, sem alterar Workflow, ler Secrets ou criar RunRequest. Duas cópias de decisões antigas (Reject e Approve) precisam ser recusadas pelo novo WorkflowUID; só o administrador remove esses registros inválidos de teste antes da decisão correta.
+
+`ondemand-governance.json` registra os sete checkpoints e identidades/hashes sanitizados. Nos caminhos sem apply, exige nodes explicitamente Skipped/Omitted e o mesmo UID/resourceVersion/hash de dados do alvo. No sucesso, exige um único Workflow por RequestUID, um Apply Pod bem-sucedido e claim do hash exato do plano. Isso evidencia as execuções observadas; não promete efeitos externos exatamente uma vez. As assertions offline são testadas antes do Kind no CI. Resultados do perfil stock de outra revisão não são herdados por esta revisão.
 
 ## Evoluir a bateria
 

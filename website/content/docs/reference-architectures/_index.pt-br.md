@@ -26,7 +26,7 @@ São duas perspectivas complementares: **onde a plataforma opera** e **para que 
 | [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) | Jornada da solicitação ao serviço com GitOps; o plugin oficial do IaC Stack permanece em proposta. |
 | [Event-Driven e OnDemand]({{< relref "/docs/reference-architectures/patterns/event-driven" >}}) | Um adaptador autenticado converte um alerta ou webhook em uma solicitação de execução individual. |
 
-Os diagramas são exemplos conceituais de arquitetura, não uma matriz de certificação de ambientes. Cada página explica o fluxo, os repositórios, as responsabilidades, os trade-offs e fornece links para os guias de implementação. Os nomes de repositórios e recursos de cloud são ilustrativos.
+Selecione um diagrama para abri-lo em tamanho completo. Os diagramas são exemplos conceituais de arquitetura, não uma matriz de certificação de ambientes. Cada página explica o fluxo, os repositórios, as responsabilidades, os trade-offs e fornece links para os guias de implementação. Os nomes de repositórios e recursos de cloud são ilustrativos.
 
 Por exemplo, uma equipe que adota a [topologia Hub-and-Spoke]({{< relref "/docs/reference-architectures/platform/hub-and-spoke" >}}) pode publicar um [template do Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) que abre um PR de banco de dados no repositório de um spoke. O [workflow Terraform ou OpenTofu]({{< relref "/docs/reference-architectures/patterns/terraform-opentofu" >}}) do spoke provisiona o banco com a identidade do domínio.
 

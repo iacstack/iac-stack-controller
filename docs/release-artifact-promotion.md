@@ -11,7 +11,10 @@ The first official release, [v0.1.0](https://github.com/iacstack/iac-stack-contr
 1. Transfer the reviewed candidate to `test/release-homologation` and freeze it. Add its version,
    changelog and compatibility notes **before** freezing. Record the candidate SHA. Run the
    full [Kind regression](../.github/workflows/iacstack-kind-e2e.yml) manually on that revision
-   and complete cumulative EKS qualification using the protected lab. Confirm cleanup.
+   and complete cumulative EKS qualification using the protected lab, except for the
+   [explicit v0.5.0 Kind-only scope](../RELEASE_PROCESS.md#scoped-v050-kind-only-qualification).
+   For that version record EKS NOT_RUN/deferred; keep the full Kind profile and all existing
+   core/security/distribution gates. Confirm cleanup.
 2. Run [Release candidate bundle](../.github/workflows/release-candidate.yml) on
    `test/release-homologation` with operation `package`, version, and the **full Kind run ID**.
    The workflow verifies the exact SHA and all 12 Kind jobs, runs the existing core
@@ -88,8 +91,14 @@ In a separate cluster, upgrade from the last supported published version using
 this same chart and the candidate images, following its CRD migration notes. Keep
 the before/after stack, resource and state evidence. Tear down the test clusters.
 
+For v0.5.0, also exercise the supported quiescent legacy-fixture rollback described in the
+[scope decision](../RELEASE_PROCESS.md#scoped-v050-kind-only-qualification); preserve CRDs and
+resource/state identities and record limits. The historical v0.4.0-only acceptance profile
+is not valid for v0.5.0. Use the generic exact-bundle path above; any version-specific test
+helper must be generalized and reviewed separately before claiming acceptance.
+
 Record the install, upgrade, browser result (or meaningful not applicable reason),
-EKS runs and cleanup, manifest hash and digests in one evidence record. Publish a
+EKS runs (or the approved v0.5.0 NOT_RUN/deferred scope) and cleanup, manifest hash and digests in one evidence record. Publish a
 sanitized evidence URL in this repository without plans, credentials or raw state.
 
 ## 3. Promote without rebuilding

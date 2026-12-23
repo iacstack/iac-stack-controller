@@ -7,8 +7,10 @@ flowchart TD
     A["Release branch and change scope"] --> B["Implement changes and extend regression coverage"]
     B --> C["Manual start: fast smoke on Kind"]
     C --> D["Full applicable Kind matrix"]
-    D --> E["AWS EKS: cumulative scenarios on Terraform and OpenTofu"]
-    E --> P["Package candidate once; record OCI digests"]
+    D --> S{"Approved release scope?"}
+    S -->|v0.5.0 Kind-only| P["Package candidate once; record OCI digests"]
+    S -->|Default cumulative scope| E["AWS EKS: cumulative scenarios on Terraform and OpenTofu"]
+    E --> P
     P --> Q["Clean install and upgrade the candidate packages"]
     Q --> F{"Does this release require browser acceptance?"}
     F -->|Yes| G["Manual Argo acceptance"]
@@ -29,9 +31,17 @@ Keep tests cumulative **by behavior**. Every release retains the previously requ
 
 1. On explicit request, run the short Kind smoke **locally from the candidate checkout**: `python3 -u tests/e2e/run.py --engine tofu --scenario quickstart --timeout 420`. The [existing change-aware PR checks](ci-validation.md) are separate and do not count as starting release qualification. If the smoke fails, stop and fix before spending on EKS.
 2. Use **IaCStack E2E em Kind → Run workflow** for the full applicable regression on **Terraform and OpenTofu**. The current button runs the full 12-job matrix; it does not offer a short-smoke choice. Check the actual run SHA and record results for the baseline and new behavior. The EKS workflow has its own separate smoke option.
-3. After EKS qualification, [package the candidate once](release-artifact-promotion.md#1-build-the-candidate-once). Qualify a **clean installation** of the candidate chart and images on a new cluster. On a separate fixture, start from the last supported published version with a real stack/state, perform the upgrade and verify that stack, managed resource and state remain intact and a new change reconciles. A smoke rollback against the same chart is not evidence of a version-to-version upgrade. Record starting and target versions and engine results. Schedule install/upgrade at the end of acceptance if needed, but do not publish without them. EKS-specific migration checks are additional where applicable.
+3. After the environment qualification required by the release scope (EKS by default; the explicit v0.5.0 scope below is Kind-only), [package the candidate once](release-artifact-promotion.md#1-build-the-candidate-once). Qualify a **clean installation** of the candidate chart and images on a new cluster. On a separate fixture, start from the last supported published version with a real stack/state, perform the upgrade and verify that stack, managed resource and state remain intact and a new change reconciles. A smoke rollback against the same chart is not evidence of a version-to-version upgrade. Record starting and target versions and engine results. Schedule install/upgrade at the end of acceptance if needed, but do not publish without them. EKS-specific migration checks are additional where applicable.
+
+### Scoped v0.5.0 Kind-only acceptance
+
+The [maintainer-approved v0.5.0 scope](../RELEASE_PROCESS.md#scoped-v050-kind-only-qualification) defers EKS to a future Labs session. Retain the full two-engine, 12-job Kind gate on the exact frozen candidate and all core/security/licensing/distribution checks. Do not select the v0.4.0-only profile or reuse a PR/local run as package evidence when its event, branch or SHA does not match the existing guard.
+
+Accept the exact packaged install, v0.4.0 upgrade and supported legacy-fixture rollback with preserved state/identity, relevant browser checks and cleanup. Record EKS as NOT_RUN/deferred for this approved scope, with no AWS support claim. Existing workflow permissions, dispatch/provenance checks and the normal procedure for other versions are unchanged.
 
 ## 3. Run the AWS baseline on one disposable EKS lab
+
+This is the default cumulative path; only the explicit v0.5.0 scope above defers it. A missing or failed EKS session does not itself authorize a scope exception.
 
 Manually dispatch `up`, `test`, and `down` against one protected session for the candidate SHA. Run the smoke when validating a fresh environment or investigating setup, then manually run the cumulative full suite for each engine. A timeout or failure does not authorize automatic retries. The **default is two separate runs** on the same EKS session: Terraform, confirm its cleanup, then OpenTofu, confirm its cleanup. Each gets its own 100-minute limit in the alpha.3 workflow. The combined `both` option is valid when timings demonstrate a safe margin for both motors and cleanup; it is not a bypass for separate results. Do not launch concurrent runs against the same lab; a future parallel mode would need isolated sessions and verified coordination.
 
@@ -63,7 +73,7 @@ Open the exact workflow in the browser. Inspect the graph and logs, open a real 
 
 ## 5. Review, package and publish
 
-- Review the PR, release notes and migration instructions. Link the SHA-bound results from Kind, EKS and browser acceptance, plus install/upgrade and cleanup. Don't merge or publish on a failed, missing or pending required gate.
+- Review the PR, release notes and migration instructions. Link the SHA-bound results from Kind, EKS and browser acceptance, plus install/upgrade and cleanup. For the approved v0.5.0 scope, link the scope decision and EKS NOT_RUN/deferred row, and include the supported rollback evidence. Don't merge or publish on a failed, missing or pending required gate.
 - Merge via the normal protected flow. Record the exact source SHA on `main`. Reuse only evidence with the scope and revision the relevant gate supports. If code, charts, runners or test inputs changed since qualification, rerun affected scenarios; don't treat previous candidate runs as proof for new bytes. A documented docs-only delta is not equivalent to exact-SHA CI.
 - Use [artifact promotion](release-artifact-promotion.md) for the new path: copy accepted OCI digests to GHCR without rebuilding, create a draft tied to the promotion run, and run consumer acceptance against the actual packages before clicking **Publish**. GHCR publication precedes the draft and may already be public. The legacy workflow used for v0.1.0 rebuilds; never describe it as exact-artifact promotion. Do not overwrite a published version to fix a defect.
 - After publication, verify the release page, chart and image pulls, relevant docs and known limitations. Retain the evidence and link it from the release record.

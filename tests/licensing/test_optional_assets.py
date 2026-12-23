@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Guard disabled optional features and preserve every other output byte."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 import importlib.util
 from pathlib import Path
 import tempfile

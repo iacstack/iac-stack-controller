@@ -1,33 +1,16 @@
-# AGPL-3.0-only migration matrix
+# Current Apache-2.0 transition matrix
 
-This proposal changes current project-owned source/documentation prospectively. It does not rewrite tags or revoke earlier grants. See [scope and review limits](../docs/licensing.md).
+The maintainer selected Apache-2.0 for current project-owned material on 23 December 2026. This is a prospective change from the preceding AGPL source revision. Earlier grants, artifacts and upstream terms remain intact. See [scope](../docs/licensing.md) and [rationale](apache-transition.md).
 
-| Area | Proposed treatment | Evidence or remaining condition |
+| Area | Current treatment | Preserved boundary |
 | --- | --- | --- |
-| Own source and docs | Official FSF text, explicit AGPL-3.0-only project choice | Root LICENSE/NOTICE; README, contributing and localized legal pages |
-| Third-party code and notices | Retain original terms and module-relative notices | LICENSES/, THIRD_PARTY_NOTICES.md, linked-module and frontend inventories |
-| Historical refs and downloads | Preserve bytes and original grants; no retroactive relabeling | historical-snapshots.json; preserved-file hashes |
-| Future Go binaries | Pair legal files with exact committed source, vendor and full upstream module archives | Source revision/version/toolchain, archive checksums, offline rebuild |
-| Build inputs | Reject tracked changes and untracked/ignored source inputs | check-source-inputs.py; isolated regression test |
-| Future releases | Refuse publication until artifact-specific review is resolved and bound to inputs | release-review.json remains **blocked** |
-| Runtime and compatibility | No Go/API/CRD/policy behavior change or new runtime enforcement | Functional source and dependency versions preserved |
-| Sites and metadata | Update own license and retain upstream asset scope | Strict bilingual Hugo builds and localized footer/legal links |
+| Own source/docs/chart | Official unmodified Apache-2.0 text, own SPDX/NOTICE/metadata | No runtime or execution-contract change |
+| Earlier own-source grants | Keep prior AGPL text/notice and existing Apache history | No tag, release, qualified ZIP or evidence rewrite |
+| Third-party code/notices | Preserve exact licenses, module-relative root/nested notices and inventories | No blanket compatibility or redistribution conclusion |
+| Own binary source publication | Not required by Apache-2.0 | No AGPL network-source or MPL file-source condition added |
+| Paired-source pipeline | Retained project release/provenance policy | Existing integrity/order/input-binding and protected CI remain |
+| Engines/base/frontend | Apply each actual shipped component's terms | Upstream source conditions and Terraform BUSL review remain |
+| Historical Gate download/private extensions | Separate opt-in/test artifact scopes | Not represented as embedded in official product images |
+| Release review | Remains blocked on actual artifact-specific conditions | No synthetic approval or automatic legal conclusion |
 
-## Reproduction
-
-Run normal legal checks and the isolated boundary regression with:
-
-```sh
-python3 scripts/check-license.py
-python3 tests/licensing/test_source_inputs.py
-```
-
-On a clean committed checkout with the pinned Go toolchain and required public module archives cached:
-
-```sh
-bash scripts/package-corresponding-source.sh /absolute/fresh/output v0.0.0
-```
-
-Inspect SOURCE_REVISION, SOURCE_VERSION, SOURCE_TOOLCHAIN and SOURCE_BUILD_NOTES inside the archive. Extract it into a fresh directory and follow its project-specific build command with GOPROXY=off. The test version v0.0.0 is local packaging evidence, not a release or tag. Binary architecture checks do not imply native arm64 execution.
-
-Technical validation does not resolve ownership of external works, complete base-image/frontend distribution obligations, business-specific BUSL conditions, or the actual public source-delivery method. Those remain explicit release blockers. Neither the project SPDX identifier nor an inventory is a complete legal audit.
+Normal checks: `python3 scripts/check-license.py` and the licensing/release tests. `--release` must still refuse the real blocked record. The unchanged source packager entry point remains available for private provenance preparation; do not interpret its output as complete compliance for all aggregated components.

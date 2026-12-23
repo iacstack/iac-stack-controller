@@ -14,7 +14,7 @@
       <div class="iac-hero__note iac-hero__context">
         <p>{{ T "iac_home_argo_requirement" }} <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a></p>
         <p>{{ T "iac_home_release_status" }}</p>
-        <p>{{ if eq site.Language.Lang "pt-br" }}Última release{{ else }}Latest release{{ end }}: <a href="https://github.com/iacstack/iac-stack-controller/releases/tag/v0.4.0">v0.4.0</a> · {{ with site.GetPage "/docs/legal" }}<a href="{{ .RelPermalink }}">{{ if eq site.Language.Lang "pt-br" }}Código-fonte atual{{ else }}Current source{{ end }}: AGPL-3.0-only</a>{{ end }}</p>
+        <p>{{ if eq site.Language.Lang "pt-br" }}Última release{{ else }}Latest release{{ end }}: <a href="https://github.com/iacstack/iac-stack-controller/releases/tag/v0.4.0">v0.4.0</a> · {{ with site.GetPage "/docs/legal" }}<a href="{{ .RelPermalink }}">{{ if eq site.Language.Lang "pt-br" }}Código-fonte atual{{ else }}Current source{{ end }}: Apache-2.0</a>{{ end }}</p>
       </div>
       <div class="iac-hero__topic-links">
         <a href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}#how-it-works">{{ T "iac_home_how" }}</a>

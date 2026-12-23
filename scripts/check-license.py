@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify legal files and keep unresolved release reviews fail-closed."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-LICENSE_SHA256='0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0'
+LICENSE_SHA256='cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
 p=argparse.ArgumentParser();p.add_argument('--release',action='store_true');p.add_argument('--review-input-digest',action='store_true');a=p.parse_args()
 def review_digest():
  subprocess.run(['python3',str(ROOT/'scripts/check-source-inputs.py')],cwd=ROOT,check=True)
@@ -17,8 +17,8 @@ def review_digest():
  return hashlib.sha256(json.dumps(files,sort_keys=True,separators=(',',':')).encode()).hexdigest()
 if a.review_input_digest:
  print(review_digest());raise SystemExit(0)
-assert hashlib.sha256((ROOT/'LICENSE').read_bytes()).hexdigest()==LICENSE_SHA256,'Official AGPL text changed'
-assert 'AGPL-3.0-only' in (ROOT/'NOTICE').read_text()
+assert hashlib.sha256((ROOT/'LICENSE').read_bytes()).hexdigest()==LICENSE_SHA256,'Official Apache text changed'
+assert 'Apache-2.0' in (ROOT/'NOTICE').read_text()
 for file in ['THIRD_PARTY_NOTICES.md','LICENSES/Apache-2.0.txt','docs/licensing.md','scripts/collect-licenses.sh','scripts/package-corresponding-source.sh']:
  assert (ROOT/file).is_file(),file
 review=json.loads((ROOT/'licensing/release-review.json').read_text())
@@ -27,7 +27,7 @@ for file,key in [('go.mod','goModSHA256'),('go.sum','goSumSHA256')]:
  assert hashlib.sha256((ROOT/file).read_bytes()).hexdigest()==inventory[key],'Linked-module inventory is stale: '+file
 frontend=json.loads((ROOT/'licensing/frontend-components.json').read_text())
 assert hashlib.sha256((ROOT/'website/package-lock.json').read_bytes()).hexdigest()==frontend['packageLockSHA256'],'Frontend inventory is stale'
-assert review['projectLicense']=='AGPL-3.0-only'
+assert review['projectLicense']=='Apache-2.0'
 assert review['status'] in ['blocked','approved']
 for file,expected in review['preservedFiles'].items():
  assert hashlib.sha256((ROOT/file).read_bytes()).hexdigest()==expected,'Preserved third-party/history file changed: '+file
@@ -39,4 +39,4 @@ if a.release and (review['status']!='approved' or review['unresolved']):
  raise SystemExit('RELEASE BLOCKED: complete the artifact-specific rights, notices, source-availability and redistribution review in licensing/release-review.json')
 if a.release and review.get('reviewedInputsSHA256')!=review_digest():
  raise SystemExit('RELEASE BLOCKED: approval does not bind the current tracked source/legal/build inputs; refresh the review input digest')
-print('PASS: AGPL-3.0-only text/scope and preserved licenses; release review '+review['status'])
+print('PASS: Apache-2.0 text/scope and preserved licenses; release review '+review['status'])

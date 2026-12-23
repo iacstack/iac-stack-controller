@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exclude unused optional assets only from guarded official Hugo build output."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 import argparse
 import json
 from pathlib import Path

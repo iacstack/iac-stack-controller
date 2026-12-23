@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Package, validate and verify the exact source paired with release artifacts."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 import argparse
 import hashlib
 import json

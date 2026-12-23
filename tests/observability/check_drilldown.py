@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise actual table-expression variable variants with promtool fixtures."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import argparse,json
 p=argparse.ArgumentParser();p.add_argument('--query-rules',required=True,type=Path);a=p.parse_args()

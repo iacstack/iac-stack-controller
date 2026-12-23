@@ -1,8 +1,5 @@
-IaC Stack Controller — local Day-2 reference example
+IaC Stack Controller — OnDemand Day-2 example
+Copyright 2026 The IaC Stack Controller contributors
 
-The project-owned manifests and scripts in this directory are licensed under
-GNU Affero General Public License version 3 only (SPDX: AGPL-3.0-only).
-See the complete, unmodified license in LICENSE.
-
-External executables are not included and retain their original licenses.
-This notice does not alter earlier grants or third-party terms.
+SPDX-License-Identifier: Apache-2.0
+Project-authored example source in this revision is offered under the Apache License, Version 2.0. Prior grants and qualified executable YAML snapshots are unchanged. External tools and dependencies retain their own terms. This notice does not license their executables or approve a new binary distribution.

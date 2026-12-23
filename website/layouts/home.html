@@ -14,6 +14,7 @@
       <div class="iac-hero__note iac-hero__context">
         <p>{{ T "iac_home_argo_requirement" }} <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a></p>
         <p>{{ T "iac_home_release_status" }}</p>
+        <p>{{ if eq site.Language.Lang "pt-br" }}Última release{{ else }}Latest release{{ end }}: <a href="https://github.com/iacstack/iac-stack-controller/releases/tag/v0.4.0">v0.4.0</a> · {{ with site.GetPage "/docs/legal" }}<a href="{{ .RelPermalink }}">{{ if eq site.Language.Lang "pt-br" }}Código-fonte atual{{ else }}Current source{{ end }}: AGPL-3.0-only</a>{{ end }}</p>
       </div>
       <div class="iac-hero__topic-links">
         <a href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}#how-it-works">{{ T "iac_home_how" }}</a>
@@ -57,6 +58,31 @@
   </div>
   <p class="iac-hero__note">{{ T "iac_home_optional_controls" }}</p>
   <p class="iac-hero__note">{{ T "iac_home_status_intro" }} <code>kubectl iacstack status network-uat -n platform-system</code>. <a href="{{ (site.GetPage "/docs/operations/troubleshooting").RelPermalink }}#stack-status">{{ T "iac_home_status_link" }}</a></p>
+</section>
+<section class="iac-shell iac-doc-map" aria-labelledby="iac-ecosystem-title">
+  {{ if eq site.Language.Lang "pt-br" }}
+  <p class="iac-home-kicker">ECOSSISTEMA IAC STACK</p>
+  <h2 id="iac-ecosystem-title">Duas ferramentas. Uma esteira governada.</h2>
+  <p>O IaC Stack orquestra o ciclo de vida. O <a href="https://policygate.iacstack.io/pt/">IaC Policy Gate</a> avalia o plan de Terraform ou OpenTofu com as regras da sua empresa. Cada ferramenta funciona de forma independente; integrar as duas é opcional.</p>
+  <div class="iac-pillar-grid">
+    <div class="iac-doc-card"><strong class="iac-doc-card__heading">01 · Terraform / OpenTofu</strong><span>O workflow gera o plan e sua representação JSON.</span></div>
+    <a class="iac-doc-card" href="https://policygate.iacstack.io/pt/"><strong class="iac-doc-card__heading">02 · IaC Policy Gate <span aria-hidden="true">↗</span></strong><span>Avalia as políticas versionadas e devolve Allow, RequireApproval ou Deny.</span></a>
+    <div class="iac-doc-card"><strong class="iac-doc-card__heading">03 · IaC Stack + Argo</strong><span>O workflow aplica se autorizado, espera revisão ou bloqueia. O controller acompanha a execução e as próximas reconciliações.</span></div>
+  </div>
+  <p class="iac-hero__note">O Gate não executa apply nem substitui a aprovação humana. O workflow controla a autorização e o próximo passo.</p>
+  <div class="iac-actions"><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/policy-gate").RelPermalink }}">Veja o workflow de integração →</a><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/evaluating-adoption").RelPermalink }}#compare-approaches">Compare as abordagens</a></div>
+  {{ else }}
+  <p class="iac-home-kicker">IAC STACK ECOSYSTEM</p>
+  <h2 id="iac-ecosystem-title">Two tools. One governed workflow.</h2>
+  <p>IaC Stack orchestrates the lifecycle. <a href="https://policygate.iacstack.io/">IaC Policy Gate</a> evaluates Terraform or OpenTofu plans against your organization's rules. Each tool works independently; using them together is optional.</p>
+  <div class="iac-pillar-grid">
+    <div class="iac-doc-card"><strong class="iac-doc-card__heading">01 · Terraform / OpenTofu</strong><span>The workflow creates the plan and its JSON representation.</span></div>
+    <a class="iac-doc-card" href="https://policygate.iacstack.io/"><strong class="iac-doc-card__heading">02 · IaC Policy Gate <span aria-hidden="true">↗</span></strong><span>Evaluates versioned policy and returns Allow, RequireApproval or Deny.</span></a>
+    <div class="iac-doc-card"><strong class="iac-doc-card__heading">03 · IaC Stack + Argo</strong><span>The workflow applies if authorized, waits for review or blocks. The controller tracks execution and later reconciliations.</span></div>
+  </div>
+  <p class="iac-hero__note">The Gate does not perform an apply or replace human approval. The workflow controls authorization and the next step.</p>
+  <div class="iac-actions"><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/policy-gate").RelPermalink }}">See the integration workflow →</a><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/evaluating-adoption").RelPermalink }}#compare-approaches">Compare approaches</a></div>
+  {{ end }}
 </section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-demo-title">
   <h2 id="iac-demo-title">{{ T "iac_reconciliation_demo_link" }}</h2>

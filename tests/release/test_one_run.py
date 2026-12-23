@@ -133,6 +133,74 @@ class OneRun(unittest.TestCase):
         with patch.object(M, 'gh_json', return_value=dict(current, status='completed', conclusion='success')), self.assertRaises(ValueError):
             M.verify_producer()
 
+    def test_retry_requires_actual_successful_original_producer_and_exact_artifact(self):
+        os.environ.update(GITHUB_JOB='promote_verified', IACSTACK_PROMOTION_MODE='approved-producer',
+                          PRODUCER_RUN_ID='122', PRODUCER_RUN_ATTEMPT='2', ACCEPTED_MANIFEST_SHA256='c' * 64)
+        event = self.root / 'event.json'
+        event.write_text(json.dumps(dict(inputs=dict(operation='promote-verified', version=M.VERSION,
+            evidence_run_id='122', producer_run_attempt='2', accepted_manifest_sha256='c' * 64))))
+        os.environ['GITHUB_EVENT_PATH'] = str(event)
+        current = dict(id=123, run_attempt=1, event='workflow_dispatch', head_branch='main', head_sha='a' * 40,
+            head_repository={'full_name': M.REPO}, repository={'full_name': M.REPO},
+            path='.github/workflows/release-candidate.yml', status='in_progress', conclusion=None)
+        original = dict(current, id=122, run_attempt=2, head_sha='b' * 40, status='completed', conclusion='failure')
+        jobs = [dict(name='Build, verify and publish approved source', status='completed', conclusion='success', run_attempt=2),
+                dict(name='Promote verified OCI bundle to GHCR', status='completed', conclusion='failure', run_attempt=2)]
+        artifacts = [dict(name='release-candidate-bundle-2', expired=False, workflow_run=dict(id=122, head_sha='b' * 40))]
+        def check(run=original, joblist=jobs, artifactlist=artifacts, relation='ahead'):
+            def api(endpoint):
+                self.assertTrue(endpoint.startswith('repos/' + M.REPO + '/'))
+                endpoint = endpoint.removeprefix('repos/' + M.REPO + '/')
+                if endpoint == 'actions/runs/123': return current
+                if endpoint == 'actions/runs/122': return run
+                self.assertEqual('compare/' + 'b' * 40 + '...' + 'a' * 40, endpoint)
+                return dict(status=relation)
+            def output(args, **options):
+                endpoint = args[-1]
+                self.assertIn('/actions/runs/122/', endpoint)
+                return json.dumps([dict(jobs=joblist)] if '/jobs?' in endpoint else [dict(artifacts=artifactlist)])
+            with patch.object(M, 'gh_json', side_effect=api), patch.object(M.subprocess, 'check_output', side_effect=output):
+                return M.verify_producer()
+        self.assertEqual(dict(runID='122', runAttempt='2', workflowSHA='b' * 40), check())
+        failures = [dict(run=dict(original, run_attempt=1)), dict(run=dict(original, conclusion='cancelled')),
+                    dict(joblist=[dict(jobs[0], conclusion='failure'), jobs[1]]),
+                    dict(joblist=[jobs[0], dict(jobs[1], name='Security')]),
+                    dict(joblist=jobs + [dict(jobs[1], name='Unknown job', conclusion='cancelled')]),
+                    dict(artifactlist=[dict(artifacts[0], expired=True)]), dict(artifactlist=artifacts * 2),
+                    dict(artifactlist=[dict(artifacts[0], workflow_run=dict(id=121, head_sha='b' * 40))]),
+                    dict(relation='diverged')]
+        for changes in failures:
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                check(**changes)
+        os.environ['ACCEPTED_MANIFEST_SHA256'] = 'd' * 64
+        with self.assertRaises(ValueError):
+            check()
+
+    def test_retry_promotion_receipt_preserves_original_control_and_records_current_execution(self):
+        original = dict(self.manifest, control_plane_sha='b' * 40)
+        (self.bundle / 'manifest.json').write_text(json.dumps(original))
+        before = (self.bundle / 'manifest.json').read_bytes()
+        script = (ROOT / '.github/ci/promote-verified-bundle.sh').read_text()
+        command = 'jq --arg main' + script.rsplit('\njq --arg main', 1)[1].split('\nrm --', 1)[0]
+        promotion = self.root / 'promotion.json'
+        env = dict(os.environ, producer=json.dumps(dict(runID='122', runAttempt='2', workflowSHA='b' * 40)),
+                   source_delivery='{}', ACCEPTANCE_URL='https://github.com/' + M.REPO + '/actions/runs/123',
+                   ACCEPTED_MANIFEST_SHA256=M.sha(self.bundle / 'manifest.json'), PROMOTION=str(promotion))
+        result = subprocess.run(['bash', '-c', command], env=env, capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        value = json.loads(promotion.read_text())
+        self.assertEqual('b' * 40, value['control_plane_sha'])
+        self.assertEqual('a' * 40, value['promotion_workflow_sha'])
+        self.assertEqual('a' * 40, value['main_sha'])
+        self.assertEqual('122', value['candidate_run_id'])
+        self.assertEqual('2', value['run_attempt'])
+        self.assertEqual('123', value['promotion_run_id'])
+        self.assertEqual('1', value['promotion_run_attempt'])
+        self.assertEqual(before, (self.bundle / 'manifest.json').read_bytes())
+        self.assertIn('oras cp --to-registry-config', script)
+        self.assertNotIn('oras cp --registry-config', script)
+        self.assertIn('--producer-run-id "$PRODUCER_RUN_ID" --producer-run-attempt "$PRODUCER_RUN_ATTEMPT"', script)
+
     def test_all_four_cluster_aliases_fit_kind_and_node_hostname_bounds(self):
         script = (ROOT / '.github/ci/accept-packaged-candidate.sh').read_text()
         assignment = next(line for line in script.splitlines() if line.startswith('cluster='))

@@ -18,7 +18,7 @@ docker run --rm --entrypoint bash "$RUNNER_IMAGE" -euc \
   'command -v jq kubectl sha256sum >/dev/null; iacstack kubectl run --help >/dev/null'
 ```
 
-Em um lab Kind descartável, carregue primeiro essa mesma imagem com tag no **cluster dedicado do lab**. Mantenha o kubeconfig isolado. O template usa IfNotPresent; não exige Never. [Quickstart Kind existente]({{< relref "/docs/getting-started/quickstart" >}}).
+Disponibilize a imagem exata para os nós do Kubernetes antes de solicitar a stack, pelo registry autorizado ou pelo mecanismo de distribuição de imagens do seu cluster. Isole o exemplo em namespaces dedicados, confirme o contexto atual do kubeconfig e configure a mesma referência no template. O template usa IfNotPresent; não exige Never. Se precisar de um ambiente descartável, use o [quickstart local]({{< relref "/docs/getting-started/quickstart" >}}).
 
 Inicialize uma vez os namespaces e alvos dedicados do exemplo:
 

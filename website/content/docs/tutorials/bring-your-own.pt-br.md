@@ -14,13 +14,13 @@ Reaproveite módulos, backend, runner e governança de uma pipeline existente, i
 | Identidade, alvo, backend e lock do state. | Um vínculo consistente com o alvo e um único escritor do state. Isso é responsabilidade da pipeline e do backend. |
 | Quando revisar um plano, corrigir drift ou bloquear um apply. | A intenção e os resultados no formato do contrato. Se o alias exige autorização, publique o pedido e faça o claim antes de aplicar. Aprovação humana não substitui isso. |
 
-Quer ver uma alteração antes de migrar? [Adicione uma etapa real no Kind]({{< relref "/docs/tutorials/create-workflow" >}}). Para adoção de um state existente, siga o roteiro abaixo.
+Quer ver uma alteração antes de migrar? [Adicione uma etapa real ao workflow]({{< relref "/docs/tutorials/create-workflow" >}}). Para adoção de um state existente, siga o roteiro abaixo.
 
 ## Conecte uma pipeline existente
 
 1. Identifique os passos de resolução de fonte e alvo, plan, revisão e apply.
 2. Empacote as dependências do runner e a CLI `iacstack` versionada. Você também pode implementar o transporte descrito no contrato de execução.
-3. Dê ao workflow uma ServiceAccount para o alvo e o state. Registre o alias, o template e a configuração do contrato no controller. Selecione o alias com `spec.workflowRef.name`.
+3. Dê ao workflow uma ServiceAccount dedicada e configure separadamente o acesso Kubernetes e ao provedor para o alvo e state. Veja [RBAC e identidade]({{< relref "/docs/operations/rbac-identity" >}}). Registre o alias, o template e a configuração do contrato no controller. Selecione o alias com `spec.workflowRef.name`.
 4. Confira identidade do alvo, vínculo com o backend, locking e propriedade do state. Desabilite escritas pela pipeline anterior durante a transição.
 5. Rode o primeiro plan em um ambiente controlado. Se a configuração for idêntica, a adoção deve reportar `NoChanges` e preservar a identidade do recurso. Teste uma mudança controlada de input antes do uso regular.
 

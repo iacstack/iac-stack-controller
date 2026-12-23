@@ -10,7 +10,7 @@ O IaC Stack coordena mudanças de infraestrutura a partir de intenções na API 
 
 [Entenda o IaC Stack]({{< relref "/docs/what-is-iacstack" >}}) e veja se atende ao que você precisa. Quando quiser testar:
 
-**[Crie sua primeira stack no Kind]({{< relref "/docs/getting-started/quickstart" >}})**
+**[Crie sua primeira stack no Kubernetes]({{< relref "/docs/getting-started" >}})**
 
 [Avalie os requisitos de adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 

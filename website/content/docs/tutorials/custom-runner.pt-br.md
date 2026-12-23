@@ -50,7 +50,7 @@ USER 10001:10001
 ENTRYPOINT ["bash"]
 ```
 
-A maneira mais simples de integrar sua pipeline ao controller é usar a CLI `iacstack`. Ela lê a intenção e escreve os sinais do contrato; o workflow expõe esses arquivos como parâmetros globais no Argo. A opção mais rápida para obter o binário já compilado é copiar `/usr/local/bin/iacstack` de um runner oficial da mesma versão em um estágio Docker separado. A release não publica o binário como um download separado no GitHub. Nos dois casos, forneça um diretório de saída gravável (padrão `/tmp`) e a identidade necessária para requisições à API do Kubernetes se houver autorização.
+A maneira mais simples de integrar sua pipeline ao controller é usar a CLI `iacstack`. Ela lê a intenção e escreve os sinais do contrato; o workflow expõe esses arquivos como parâmetros globais no Argo. A opção mais rápida para obter o binário já compilado é copiar `/usr/local/bin/iacstack` de um runner oficial da mesma versão em um estágio Docker separado. A release não publica o binário como um download separado no GitHub. Nos dois casos, forneça um diretório de saída gravável (padrão `/tmp`) e a identidade necessária para requisições à API do Kubernetes se houver autorização. Consulte [RBAC e identidade]({{< relref "/docs/operations/rbac-identity" >}}) para credenciais Kubernetes e do provedor.
 
 ## Construa, verifique e publique
 

@@ -10,10 +10,10 @@ A new Argo Pod does not inherit the previous Pod's files or environment. The con
 | --- | --- |
 | emptyDir | Containers in the same Pod only |
 | Per-workflow PVC | Sequential steps at identical paths; needs dynamic storage |
-| Argo artifacts / S3 | Cross-Pod transport and retained evidence; configure repository and identity |
+| Private Argo artifact repository | Cross-Pod transport and retained evidence; configure repository and identity |
 | Existing external store | Workflow owns download, verification and access |
 
-The [example pipeline template]({{< site-asset "examples/consumer/workflow.yaml" >}}) uses a PVC mounted at /workspace and volumeClaimGC. The IaC state remains in the Kubernetes backend. For EKS, the recommended reference is S3 artifacts plus a separate S3 state backend, not a shared PVC. See [EKS lab setup]({{< relref "/docs/eks-labs" >}}).
+The [example pipeline template]({{< site-asset "examples/consumer/workflow.yaml" >}}) uses a PVC mounted at /workspace and volumeClaimGC. The IaC state remains in the Kubernetes backend. For environments that use object storage, configure a private Argo artifact repository separately from the IaC state backend. Choose a driver compatible with your environment; avoid sharing a writable workspace across unrelated executions. See [RBAC and artifact access]({{< relref "/docs/operations/rbac-identity" >}}).
 
 ```yaml
 volumeClaimTemplates:
@@ -26,7 +26,7 @@ volumeClaimTemplates:
           storage: 1Gi
 ```
 
-For an already configured S3-compatible artifact repository, declare an output and matching input artifact:
+For an already configured private artifact repository supported by Argo, declare an output and matching input artifact:
 
 ```yaml
 # Plan template

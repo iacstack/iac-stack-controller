@@ -6,11 +6,13 @@ weight: 30
 aliases: ["/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-security-review/", "/docs/tutorials/infracost-review/"]
 ---
 
-Use estes guias depois de rodar uma stack, quando quiser adaptar o workflow às ferramentas e aos controles do time. Se ainda não rodou uma, use primeiro o [quickstart em Kind]({{< relref "/docs/getting-started/quickstart" >}}).
+Use estes guias depois de rodar uma stack, quando quiser adaptar o workflow às ferramentas e aos controles do time. Se ainda não rodou uma, use primeiro o [guia de instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}). Os guias usam um cluster Kubernetes compatível, com os workflows, identidades e acessos necessários; um ambiente de exemplo descartável é opcional.
 
 **[Explore os padrões de uso]({{< relref "/docs/tutorials/usage-patterns" >}}).** Escolha uma ideia para o seu cenário antes de ir para um passo a passo.
 
 **Comece por [criar e registrar seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}).**
+
+[Configure RBAC e workload identity]({{< relref "/docs/operations/rbac-identity" >}}) para seus workflows.
 
 [Avalie a adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}): custo operacional, escopo por cluster, recuperação e credenciais.
 
@@ -27,15 +29,14 @@ Siga [Execute um playbook Ansible]({{< relref "/docs/tutorials/ansible" >}}) e u
 
 Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts" >}}). [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) para devolver resultados. Traga as ferramentas e permissões de que o job precisa; os runners oficiais de Terraform e OpenTofu não incluem a AWS CLI. Uma receita de Day 2 com AWS CLI e Bash está no plano.
 
+- [Agende ou solicite uma reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure checagens periódicas ou solicite execução pela API do Kubernetes.
 - [Execute Day 2 sob demanda]({{< relref "/docs/tutorials/ondemand-day2" >}}): cadastre uma vez, peça install/verify e consulte o resultado local (candidata).
 
 ## Conecte GitOps e governança
 
 - [Sincronize uma stack do Git com o Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}). O sync entrega a declaração; não substitui a aprovação em um workflow que a exige.
-- [Teste aprovação manual ou OPA em Kind]({{< relref "/docs/kind-labs" >}}) ou [personalize a experiência de revisão no Argo]({{< relref "/docs/argo-customization" >}}).
+- [Entenda os modos de aprovação]({{< relref "/docs/operations/approval" >}}) ou [personalize a experiência de revisão no Argo]({{< relref "/docs/argo-customization" >}}).
 - [Configure aprovação gerenciada pelo terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) (em inglês) quando o workflow estiver preparado explicitamente para ela.
-
-Para validação automatizada, veja a [suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 - [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.
 

@@ -22,7 +22,7 @@ spec:
       - name: intent
 ```
 
-O controller preenche intent. ServiceAccount precisa de acesso a alvo/backend e task results Argo; autorização acrescenta get na IaCStack e patch no status. Lab restringe a três stacks nomeadas; produção também exige admissão restrita ao claim.
+O controller preenche intent. Configure as permissões Kubernetes de task results do runner; autorização acrescenta get na IaCStack e patch no status para o claim. Configure acesso ao alvo/backend separadamente pela identidade do provedor apropriado. Veja [RBAC e identidade]({{< relref "/docs/operations/rbac-identity" >}}). Lab restringe a três stacks nomeadas; produção também exige admissão restrita ao claim.
 
 ## 2. Desenhe etapas
 | Step | Responsabilidade | Contrato |

@@ -22,7 +22,7 @@ spec:
       - name: intent
 ```
 
-The controller fills the intent. The ServiceAccount needs target/backend permissions and Argo task-result permissions; authorization adds get on IaCStack and patch on status. The lab restricts this to three named stacks; production also needs claim-only admission enforcement.
+The controller fills the intent. Configure the runner's Kubernetes task-result permissions; authorization adds get on IaCStack and patch on status for the claim. Configure target/backend access separately through the relevant provider identity. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}). The lab restricts this to three named stacks; production also needs claim-only admission enforcement.
 
 ## 2. Design stages
 | Step | Responsibility | Contract |

@@ -1,11 +1,11 @@
 ---
 title: Prepare the Policy Gate example environment
 linkTitle: Optional Gate setup
-description: Runner, Kind, namespaces and permissions separate from learning the workflow.
+description: Prepare the runner, namespaces and permissions on Kubernetes.
 weight: 37
 ---
 
-The [integration guide]({{< relref "/docs/tutorials/policy-gate" >}}) starts with the workflow. This page prepares optional infrastructure to run it without using an existing cluster.
+The [integration guide]({{< relref "/docs/tutorials/policy-gate" >}}) starts with the workflow. This page explains how to prepare the example in your existing Kubernetes cluster or an optional disposable environment.
 
 ## Example runner
 
@@ -15,7 +15,11 @@ The runner includes Terraform or OpenTofu, IaC Stack CLI v0.4.0, Gate v1.1.0, ku
 
 For your own runtime, preserve the output contract and adapt `runner-image`, source, backend and permissions. The bundled module is pinned to a Git revision; the image/example revision is recorded separately.
 
-## Disposable Kind
+## Existing Kubernetes cluster
+
+In an authorized cluster, confirm the controller and Argo are installed and Argo watches the execution namespace. Download the example package, build the selected runner using `build-runner.sh`, and make the image available through your registry or your cluster's image distribution mechanism. Set `runner-image` in the WorkflowTemplate to the reference available to the nodes. Apply the package's namespace and RBAC manifests only in example namespaces you own, review the runner ServiceAccount, and preserve existing aliases when registering the new alias. The bundled module uses Kubernetes ConfigMaps; for real cloud infrastructure, configure workflow identities, backend and network access. Return to the [integration guide]({{< relref "/docs/tutorials/policy-gate" >}}) to install the template, register the alias and create the stack.
+
+## Disposable local environment with Kind (optional)
 
 Prerequisites: Bash, Linux/WSL amd64, Docker, Kind, kubectl, Helm, curl and Git in PATH. [Download the package]({{< site-asset "examples/policy-gate/source.zip" >}}), extract it and run in that directory:
 

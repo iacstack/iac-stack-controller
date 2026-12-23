@@ -5,7 +5,7 @@ weight: 10
 
 ## From the first stack to its result
 
-In the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}), `hello-stack` selects `spec.workflowRef.name: direct`. The [example registration](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/controller-config.yaml) maps `direct` to `WorkflowTemplate/iacstack-quickstart-direct`. In your installation, `governed` also needs a registered entry; its template defines the policies and approvals.
+In the [Kubernetes installation example]({{< relref "/docs/getting-started/helm" >}}), `hello-stack` selects `spec.workflowRef.name: direct`. The [example registration](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/controller-config.yaml) maps `direct` to `WorkflowTemplate/iacstack-quickstart-direct`. In your installation, `governed` also needs a registered entry; its template defines the policies and approvals.
 
 
 ```bash

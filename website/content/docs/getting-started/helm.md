@@ -4,15 +4,15 @@ description: Install the controller from an OCI chart and configure a workflow o
 weight: 20
 ---
 
-This is the common Helm-based installation for Kind and any compatible existing Kubernetes cluster. Argo Workflows is required; install it in step 1 if it is missing. The IaC Stack Controller chart installs the controller, its configuration, the release’s bundled CRDs, and controller RBAC. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
+Use this Helm-based installation on a compatible Kubernetes cluster. Argo Workflows is required; install it in step 1 if it is missing. The IaC Stack Controller chart installs the controller, its configuration, the release’s bundled CRDs, and controller RBAC. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
 
-The commands below use release `v0.4.0` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. For a complete disposable-cluster walkthrough, follow [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}). For local builds, see the [Kind test suite]({{< relref "/docs/operations/kind-test-suite" >}}).
+The commands below use release `v0.4.0` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. If you do not have a cluster, use the [local quickstart]({{< relref "/docs/getting-started/quickstart" >}}).
 
 ## Kubernetes cluster requirements
 
-The installation is distribution-independent and works conceptually in managed or self-managed Kubernetes environments. No Kind commands or AWS credentials are required to install the controller. Use an authorized sandbox context, compatible Kubernetes/Argo versions, Linux/amd64 schedulable nodes, registry access and permissions to install CRDs, RBAC and workloads. The example also needs access to its source repository and IaC provider registry.
+The installation targets the Kubernetes API in managed or self-managed environments. The controller does not require a cloud account; your workflows may require provider credentials and network access. Use an authorized sandbox context, compatible Kubernetes/Argo versions, Linux/amd64 schedulable nodes, registry access and permissions to install CRDs, RBAC and workloads. The example also needs access to its source repository and IaC provider registry.
 
-Use isolated namespaces and a separate release if another controller or stack already owns these resources. For multi-step PVC examples, provision an appropriate StorageClass. For actual cloud resources, configure identity, backend and network access in the workflow, not in the controller. See [EKS lab setup]({{< relref "/docs/eks-labs" >}}).
+Use isolated namespaces and a separate release if another controller or stack already owns these resources. For multi-step PVC examples, provision an appropriate StorageClass. For actual cloud resources, configure identity, backend and network access in the workflow, not in the controller. See [RBAC and workload identity]({{< relref "/docs/operations/rbac-identity" >}}).
 
 ## 1. Check your Argo installation
 
@@ -24,7 +24,7 @@ kubectl get namespace argo-workflows
 kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io
 ```
 
-If Argo is missing, install it in the selected sandbox cluster (do not run the Kind creation or context-selection commands):
+If Argo is missing, install it in the selected sandbox cluster (using its authorized Kubernetes context):
 
 ```bash
 {{< quickstart-command "argo" >}}
@@ -60,7 +60,7 @@ Register your aliases in `workflows` with the template, ServiceAccount and [cont
 
 ### RBAC and namespaces {#rbac-and-namespaces}
 
-Starting with v0.3.0, `controller.watchAllNamespaces: true` is the default; set it to `false` to watch only `controller.stackNamespace` (or the release namespace if blank). The chart’s default alias uses `namespaceMode: stack`: the Workflow and its Pods run in the CR’s namespace. Install the WorkflowTemplate and runner ServiceAccount there, and configure Argo task-result permissions plus claim access (when enabled), backend access and infrastructure permissions. The Argo controller must watch that namespace. To keep centralized execution, preserve aliases with an explicit `namespace`; that fixed target does not change on upgrade. The controller’s watch scope and the alias’s execution namespace are independent.
+Starting with v0.3.0, `controller.watchAllNamespaces: true` is the default; set it to `false` to watch only `controller.stackNamespace` (or the release namespace if blank). The chart’s default alias uses `namespaceMode: stack`: the Workflow and its Pods run in the CR’s namespace. Install the WorkflowTemplate and runner ServiceAccount there, and configure Argo task-result permissions plus claim access (when enabled), backend access and infrastructure permissions. The Argo controller must watch that namespace. To keep centralized execution, preserve aliases with an explicit `namespace`; that fixed target does not change on upgrade. The controller’s watch scope and the alias’s execution namespace are independent. See [RBAC, identities and permissions]({{< relref "/docs/operations/rbac-identity" >}}) to configure the runner and its cloud access separately.
 
 ## 3. Run the direct workflow
 
@@ -100,6 +100,6 @@ Once the stack is ready, check the Workflow and the target.
 
 The output should be `Hello from IaCStack`.
 
-The example automatically applies changes in its lab namespace. If you created a Kind cluster, return to [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}) for cleanup. In an existing cluster, follow the [upgrade and uninstall guide]({{< relref "/docs/operations/helm-lifecycle" >}}) and remove only resources you own.
+The example automatically applies changes in its lab namespace. If you created a disposable cluster using the local quickstart, return to [its cleanup instructions]({{< relref "/docs/getting-started/quickstart" >}}) for cleanup. In an existing cluster, follow the [upgrade and uninstall guide]({{< relref "/docs/operations/helm-lifecycle" >}}) and remove only resources you own.
 
 Continue with the [workflow guides]({{< relref "/docs/tutorials" >}}) using the same authorized sandbox context; do not delete an existing Kubernetes cluster to clean up a lab.

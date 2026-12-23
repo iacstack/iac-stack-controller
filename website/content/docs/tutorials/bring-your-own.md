@@ -14,13 +14,13 @@ You can reuse the modules, backend, runner and governance from an existing pipel
 | Identity, target, backend, and state lock. | A consistent target binding and a single state writer. The pipeline and backend are responsible for those. |
 | When to review plans, remediate drift, or block apply. | Intent and results in the execution contract format. If the alias requires authorization, request and claim it before apply. Human approval is separate. |
 
-Want to see a change before migrating? [Add a real step in Kind]({{< relref "/docs/tutorials/create-workflow" >}}). For adopting existing state, follow the sequence below.
+Want to see a change before migrating? [Add a real step to a workflow]({{< relref "/docs/tutorials/create-workflow" >}}). For adopting existing state, follow the sequence below.
 
 ## Connect an existing pipeline
 
 1. Identify where the old pipeline resolves source and target, plans, reviews and applies.
 2. Package the runner dependencies and the versioned `iacstack` CLI. Alternatively, implement the transport defined in the execution contract.
-3. Give the workflow a ServiceAccount for its target and state. Register its alias, template and contract settings in the controller. Select it with `spec.workflowRef.name`.
+3. Give the workflow a dedicated ServiceAccount and configure its Kubernetes and provider access separately for the target and state. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}). Register its alias, template and contract settings in the controller. Select it with `spec.workflowRef.name`.
 4. Check target identity, backend binding, locking and state ownership. Disable writes from the old pipeline during the handoff.
 5. Run the first plan in a controlled environment. An adoption with identical configuration should report `NoChanges` and preserve resource identities. Exercise a controlled input change before regular use.
 

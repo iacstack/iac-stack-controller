@@ -39,7 +39,7 @@ O parâmetro `intent` carrega a solicitação da stack. O runner lê a intençã
 3. **Cadastre a integração.** Informe alias, WorkflowTemplate, namespace, ServiceAccount e parâmetros do contrato no controller. Configure o modo de autorização e selecione o alias na stack.
 4. **Publique o resultado.** Informe a fonte resolvida, o vínculo com o alvo, o progresso observado e o desfecho. Quando a autorização estiver habilitada, o workflow solicita e registra o claim antes de aplicar. Uma aprovação humana pode ser modelada como uma etapa de suspensão no Argo.
 
-Depois de aplicar os manifests do laboratório Kind, consulte o template e suas execuções:
+Depois de aplicar os manifests do exemplo de instalação no Kubernetes, consulte o template e suas execuções. Ajuste os nomes e namespaces para sua instalação:
 
 ```bash
 kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct

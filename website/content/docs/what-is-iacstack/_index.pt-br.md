@@ -14,10 +14,10 @@ O IaC Stack liga essas duas partes por meio de um contrato comum de execução. 
 ## Em dois minutos
 
 - **O que faz:** permite declarar, reconciliar e acompanhar mudanças de infraestrutura pelo Kubernetes.
-- **O que instalar:** IaC Stack Controller e Argo Workflows no Kubernetes. O Argo Workflows é o motor de execução suportado; Argo CD é opcional. O quickstart em Kind não exige conta em nuvem.
+- **O que instalar:** IaC Stack Controller e Argo Workflows no Kubernetes. O Argo Workflows é o motor de execução suportado; Argo CD é opcional. Você pode usar seu cluster Kubernetes existente; o quickstart local descartável não exige conta em nuvem.
 - **O que você mantém:** módulos, backend de state e scripts existentes. GitHub Actions ou GitLab CI podem pedir reconciliação se autorizados, mas não são motores de execução do IaC Stack. Adapte as etapas para um WorkflowTemplate do Argo, sem migrar o state.
 
-[Rode a primeira stack em Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [Avalie a adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}})
+[Rode a primeira stack no Kubernetes]({{< relref "/docs/getting-started/helm" >}}) · [Avalie a adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}})
 
 ## Por que usar?
 
@@ -62,7 +62,7 @@ O binário em Go `iacstack` ajuda a pipeline a ler a intenção e produzir o res
 
 Imagine uma stack declarando três instâncias. Na criação, a pipeline calcula o plano e cria as três. Se alguém remover uma delas fora do IaC, a próxima checagem pode detectar a diferença. Um workflow governado pode restaurar a instância automaticamente ou pausar para que a equipe revise o plano de correção.
 
-**Próximo passo: [Crie sua primeira stack no Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
+**Próximo passo: [Crie sua primeira stack no Kubernetes]({{< relref "/docs/getting-started" >}}).**
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) e [Integração com Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}}) para entender como essa interface se encaixa em GitOps, Backstage e plataformas internas.
 

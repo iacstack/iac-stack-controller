@@ -1,5 +1,7 @@
 # RFC-001 qualification record — 2026-12-22
 
+> **Closure note (2026-12-22):** This record preserves the qualification and publication status at the time of testing. The maintainer subsequently closed RFC-001 with the validated public learning workflow; publication of the separate reinforced profile is not required. Its security guarantees and evidence remain scoped to the Labs qualification, as documented in the [RFC](rfc-001-iac-policy-gate-integration.md#16-registro-de-qualificação--2026-12-22).
+
 This is the technical record, separate from the bilingual learning guide. It distinguishes the reinforced laboratory profile from the portable learning example. No cloud/AWS qualification or new product release is claimed.
 
 ## Reinforced local profile

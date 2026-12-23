@@ -1,6 +1,6 @@
 # RFC-001 — Integração oficial entre IaC Stack Controller e IaC Policy Gate
 
-- **Status:** Aceite técnico local reforçado aprovado em 2026-12-22; disponibilização da referência oficial reforçada e publicação pendentes
+- **Status:** Concluída em 2026-12-22 (escopo de integração e aprendizado); perfil reforçado homologado em laboratório
 - **Roadmap:** Q1 2027 · Sprint 1
 - **Baseline:** IaC Stack Controller v0.4.0 e IaC Policy Gate v1.1.0
 
@@ -337,12 +337,12 @@ Essas evoluções serão tratadas nas respectivas etapas do Roadmap 2027.
 
 ## 15. Critérios de conclusão
 
-A integração será considerada entregue quando:
+A integração foi considerada entregue no escopo inicial quando:
 
-- O WorkflowTemplate oficial estiver disponível e documentado.
+- Os WorkflowTemplates didáticos oficiais estiverem disponíveis e documentados.
 - As decisões do Policy Gate forem corretamente interpretadas pelo workflow.
 - A aplicação respeitar a política, aprovação e autorização técnica.
-- As evidências forem vinculadas ao plano e à tentativa corretos.
+- A vinculação das evidências ao plano e à tentativa corretos estiver homologada no perfil de laboratório.
 - O status e a CLI exibirem a decisão sem informações obsoletas.
 - O fluxo completo estiver validado em Kind com Terraform e OpenTofu.
 - A documentação permitir que outro usuário reproduza a integração.
@@ -360,7 +360,7 @@ A integração será considerada entregue quando:
 
 ## 16. Registro de qualificação — 2026-12-22
 
-O perfil reforçado passou pela matriz normativa em Kind com os dois motores e por revisão independente de código/evidência. Isso aprova o escopo técnico local descrito abaixo; **esta RFC não está encerrada como entregue** enquanto a referência oficial reforçada não estiver disponibilizada/documentada e os PRs de entrega não tiverem concluído revisão, checks e publicação.
+O perfil reforçado passou pela matriz normativa em Kind com os dois motores e por revisão independente de código/evidência. Os guias didáticos completos foram publicados em inglês e português. Em 2026-12-22, o mantenedor encerrou a RFC-001 no escopo da integração homologada e do exemplo público reproduzível. A publicação de um segundo workflow com controles avançados não é requisito desta entrega.
 
 A adoção possui dois níveis, sem alterar os critérios de segurança desta RFC:
 
@@ -410,8 +410,8 @@ O Argo desta baseline traduz Kubernetes Forbidden na rota de artifact em HTTP 50
 
 Cleanup do run reforçado aprovado: cluster ausente, zero containers/volumes próprios remanescentes e zero deltas não classificados de volumes/redes; clusters concorrentes preservados. Imagens/build/downloads verificados ficam como cache declarado. Sem AWS, EKS, custos cloud, mudança de produto Go/CRD/Helm ou nova release/tag.
 
-**Pendências de entrega mantidas:** disponibilizar/documentar o artefato oficial reforçado portátil, revalidar qualquer adaptação desse artefato, concluir os checks/revisão dos PRs e publicar a documentação pelo processo normal. O exemplo didático não é usado para marcar esses critérios como concluídos. Alterações no site do Policy Gate, demo gravada e pilotos externos não foram executados nesta tarefa.
+**Decisão de encerramento (2026-12-22):** a integração foi homologada com Terraform e OpenTofu em Kind e os exemplos didáticos foram publicados. O perfil reforçado e suas evidências permanecem no Labs como referência técnica; não se exige publicação de seu pacote portátil. A homologação AWS, demonstração gravada e pilotos externos seguem como entregas independentes do roadmap. Esta decisão não altera os resultados, limites de segurança ou identidades dos artefatos testados.
 
 ### Atualização de documentação e aliases atuais — 2026-12-22
 
-O [checkpoint de aliases e exemplo estático](rfc-001-alias-validation.md) registra a nova identidade do pacote de aprendizado e sua validação nos dois motores, incluindo os padrões2/true do Controller. As matrizes anteriores permanecem imutáveis e os escopos reforçado/didático continuam separados. Essa atualização não fecha a pendência de disponibilização da referência oficial reforçada.
+O [checkpoint de aliases e exemplo estático](rfc-001-alias-validation.md) registra a nova identidade do pacote de aprendizado e sua validação nos dois motores, incluindo os padrões2/true do Controller. As matrizes anteriores permanecem imutáveis e os escopos reforçado/didático continuam separados. Essa atualização conclui a publicação didática; a disponibilização de um pacote reforçado separado deixou de ser requisito de encerramento por decisão do mantenedor.

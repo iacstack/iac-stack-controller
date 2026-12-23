@@ -13,10 +13,10 @@ RDS and S3 are illustrative AWS services; the topology is not tied to a cloud pr
 ## From request to running application
 
 1. The platform team reviews a PR requesting a new domain or environment in its central Git repository. The Hub's Argo CD syncs `IaCStack` declarations to the Hub cluster.
-2. IaC Stack and a registered workflow provision the required network, cluster foundation and identities. The workflow applies the configured policy and approval before changing resources. [IaC Policy Gate](https://policygate.iacstack.io/) can evaluate provisioning plans before apply.
+2. IaC Stack creates an Argo Workflow from the registered template. Its runner provisions the required network, cluster foundation and identities. The workflow applies the configured policy and approval before changing resources. [IaC Policy Gate](https://policygate.iacstack.io/) can evaluate provisioning plans before apply.
 3. An explicit bootstrap process registers the provisioned cluster, installs and configures Argo CD, IaC Stack, Argo Workflows, and required security and observability components. The Hub itself needs an existing or separately bootstrapped cluster; a newly created cluster needs working connectivity and credentials before it becomes a delivery target.
 4. Once a Spoke is ready, the domain team commits its own infrastructure intents and application manifests. The Spoke's Argo CD syncs local declarations, IaC Stack coordinates local infrastructure workflows, and the domain-specific runner provisions application resources such as databases and storage.
-5. The application's CI tests and builds the image, publishes it to a registry, and opens a version-update PR in the domain's GitOps repository. The Spoke promotes the release after required resources and secrets are available, then verifies workload readiness and endpoint health.
+5. The application's CI tests and builds the image, publishes it to an OCI registry, and opens a PR pinning the image digest in the domain's GitOps repository. Domain reviewers merge the promotion once the resources and secret references are ready. The Spoke’s Argo CD syncs the manifest to the workload cluster. Check pod readiness and call the application endpoint there.
 
 Cluster registration, installation and handoff between Hub and Spoke belong to the platform's bootstrap workflow. They are not automatic behavior of IaC Stack Controller.
 
@@ -28,7 +28,7 @@ platform-config/           # platform team
   blueprints/              # versioned cluster bootstrap
   workflows/               # protected reference templates
   policies/
-cards-gitops/            # Cards domain
+cards-gitops/              # Cards domain
   uat/infra/
   uat/apps/
   prd/infra/

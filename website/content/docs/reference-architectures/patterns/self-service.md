@@ -11,9 +11,9 @@ A squad should be able to ask for a capability such as a database or an applicat
 ## How the architecture works
 
 1. A [Backstage Software Template](https://backstage.io/docs/features/software-templates/) asks for the environment, capability and permitted business inputs. A catalog entity records ownership and links to the relevant repositories.
-2. The template renders one or more IaCStack declarations and opens a PR. A reviewer checks the requested capability, environment and inputs. After merge, Argo CD syncs the declarations to the appropriate Kubernetes cluster.
+2. The team configures a scaffolder action with permission to open a PR in the infrastructure repository. The template renders the IaCStack declarations and uses that action to propose the change. A reviewer checks the requested capability, environment and inputs. After merge, Argo CD syncs the declarations to the appropriate Kubernetes cluster.
 3. IaC Stack coordinates the registered workflows. Terraform/OpenTofu provisions infrastructure and, if configured, [IaC Policy Gate](https://policygate.iacstack.io/) evaluates the plan. Human approval and technical authorization remain separate from Git approval.
-4. A trusted workflow publishes approved connection metadata and secret references. The application delivery process uses its own CI build, artifact and GitOps promotion path, and deploys only when the required infrastructure is verified. Argo CD syncs the application manifests; health checks confirm availability.
+4. A trusted workflow publishes approved connection metadata and secret references. The application delivery process uses its own CI build, OCI image digest and release PR, and deploys only when the required infrastructure is verified. Argo CD syncs the application manifests; health checks confirm availability.
 
 A catalog entry identifies an owner; it is not authorization to alter infrastructure. The portal is not the execution engine.
 

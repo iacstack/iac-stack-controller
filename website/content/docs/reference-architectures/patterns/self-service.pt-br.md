@@ -11,9 +11,9 @@ Uma squad deveria conseguir solicitar uma capacidade, como um banco de dados ou 
 ## Como a arquitetura funciona
 
 1. Um [Software Template do Backstage](https://backstage.io/docs/features/software-templates/) pergunta o ambiente, a capacidade e os inputs de negócio permitidos. Uma entidade de catálogo registra a responsabilidade e aponta para os repositórios relevantes.
-2. O template gera uma ou mais declarações IaCStack e abre um PR. A revisão verifica a capacidade solicitada, ambiente e inputs. Após o merge, Argo CD sincroniza as declarações com o cluster Kubernetes apropriado.
+2. A equipe configura uma ação do Scaffolder com permissão para abrir um PR no repositório de infraestrutura. O template gera as declarações IaCStack e usa essa ação para propor a mudança. A revisão verifica a capacidade solicitada, ambiente e inputs. Após o merge, Argo CD sincroniza as declarações com o cluster Kubernetes apropriado.
 3. O IaC Stack coordena os workflows registrados. Terraform/OpenTofu provisiona a infraestrutura e, se configurado, o [IaC Policy Gate](https://policygate.iacstack.io/pt/) avalia o plano. Aprovação humana e autorização técnica permanecem distintas da aprovação no Git.
-4. Um workflow confiável publica metadados de conexão aprovados e referências de segredos. A entrega da aplicação usa sua própria trilha de CI, artefato e promoção GitOps, implantando quando a infraestrutura necessária é verificada. Argo CD sincroniza os manifestos da aplicação; verificações de saúde confirmam sua disponibilidade.
+4. Um workflow confiável publica metadados de conexão aprovados e referências de segredos. A entrega da aplicação usa seu próprio build de CI, digest de imagem OCI e PR de promoção, implantando quando a infraestrutura necessária é verificada. Argo CD sincroniza os manifestos da aplicação; verificações de saúde confirmam sua disponibilidade.
 
 Uma entrada de catálogo identifica o responsável; não constitui autorização para modificar infraestrutura. O portal não é o motor de execução.
 

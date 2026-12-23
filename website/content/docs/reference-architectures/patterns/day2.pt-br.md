@@ -13,9 +13,9 @@ Nem toda tarefa de infraestrutura é uma mudança Terraform. A plataforma pode d
 1. A plataforma versiona a rotina, registra um WorkflowTemplate e seu alias, e declara a IaCStack descrevendo a operação e os alvos permitidos.
 2. Escolha um gatilho com o ciclo de vida adequado. Stacks Continuous suportam verificações periódicas de reconciliação por intervalo ou cron. A partir da v0.5.0, uma stack OnDemand aguarda uma `IaCStackRunRequest` individual e explícita (pela CLI ou por um agendador externo). OnDemand não aceita agendas de drift contínuo.
 3. O controller coordena a tentativa. O workflow resolve o alvo, valida escopo e estado atual, aplica política e aprovação quando exigidas, obtém a autorização e o claim vinculado à tentativa quando aplicáveis, e roda a rotina autorizada.
-4. Verifique o efeito e publique o resultado pelo contrato de execução. Por exemplo, parar uma instância que já está parada pode resultar em `NoChanges`, enquanto uma parada bem-sucedida e verificada resulta em `Verified`. Consulte o status da solicitação e da stack para conhecer o resultado real.
+4. Verifique o efeito e publique o resultado pelo contrato de execução. Por exemplo, parar uma instância que já está parada pode resultar em `NoChanges`, enquanto uma parada bem-sucedida e verificada resulta em `Verified`. Para uma solicitação individual, consulte a fase e o motivo no status. Uma parada verificada pode resultar em fase `Succeeded` e motivo `Verified`, enquanto a stack volta a `Idle`. Esse registro se refere à parada daquela instância.
 
-Um gatilho nunca é uma autorização para alterar recursos. Receber confirmação de envio da solicitação não significa que a operação foi bem-sucedida.
+A integração registrada para solicitações individuais precisa habilitar autorização. Antes da alteração, vincule o claim ao UID observado do Workflow Argo.
 
 ## Exemplo de organização dos repositórios
 

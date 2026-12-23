@@ -15,7 +15,7 @@ Algumas automações de infraestrutura precisam reagir a uma mudança em vez de 
 3. O adaptador envia uma `IaCStackRunRequest` imutável e namespaced, com um nome estável derivado do evento e os dados atuais da stack: nome, UID, generation e anotação exata de revisão. Os overrides são strings restritas pelas regras declaradas. Use validação estrita dos campos. Se uma nova tentativa encontrar um registro existente, compare a spec imutável; só o nome não confirma inputs idênticos.
 4. O controller valida e reserva a solicitação quando elegível. O workflow confiável valida novamente o alvo, aplica política e aprovação quando apropriadas, obtém a autorização técnica e o claim vinculado à tentativa antes da alteração, executa a operação, verifica o efeito e reporta o resultado. O status da solicitação reflete aquela tentativa; a próxima solicitação utiliza os inputs-base originais e seus próprios overrides permitidos.
 
-O adaptador precisa de permissões limitadas para ler a stack mapeada e criar solicitações individuais, não para editar a spec, executar workflows Argo diretamente ou aprovar operações.
+Restrinja a identidade Kubernetes do adaptador à leitura da stack mapeada e à criação de solicitações no namespace. Ela também precisa ler a solicitação existente para comparar a spec em caso de duplicata. Reserve a aprovação e a execução dos workflows a identidades distintas.
 
 ## Exemplo de organização dos repositórios
 
@@ -25,7 +25,7 @@ O adaptador precisa de permissões limitadas para ler a stack mapeada e criar so
 | `operations-workflows` | Plataforma/operações: rotina aprovada, validação do alvo e verificação. |
 | `payments-operations` | Squad: declarações OnDemand e inputs permitidos por ambiente, versionados. |
 
-Os PRs governam declarações duráveis; os eventos criam registros distintos de execução. Mantenha deduplicação além da exclusão do registro Kubernetes no adaptador, se necessário. Nunca coloque credenciais em payloads ou overrides.
+Os PRs governam declarações duráveis; os eventos criam registros distintos de execução. Mantenha deduplicação além da exclusão do registro Kubernetes no adaptador, se necessário. Nunca coloque credenciais em payloads ou overrides. O pedido pode expirar ou ser rejeitado antes de iniciar um workflow. Use uma operação idempotente para lidar com reentregas e novas tentativas.
 
 ## Trade-offs
 

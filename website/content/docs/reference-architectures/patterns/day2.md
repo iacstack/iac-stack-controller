@@ -13,9 +13,9 @@ Not every infrastructure task is a Terraform change. A platform can expose a reu
 1. The platform versions the routine, registers a WorkflowTemplate and alias, and declares an IaCStack describing the permitted operation and targets.
 2. Choose a trigger with the lifecycle that matches the operation. Continuous stacks support periodic interval or cron reconciliation checks. With v0.5.0, an OnDemand stack waits for an explicit, individual `IaCStackRunRequest` (from the CLI or an external scheduler). OnDemand rejects continuous drift schedules.
 3. The controller coordinates the attempt. The workflow resolves the target, validates scope and current state, applies any required policy or approval, obtains authorization and the attempt-bound claim where required, and runs the approved routine.
-4. Verify the effect and report the outcome through the execution contract. For example, stopping an already stopped instance may yield `NoChanges`, while a successful verified stop reports `Verified`. Inspect the request and stack status for the actual result.
+4. Verify the effect and report the outcome through the execution contract. For example, stopping an already stopped instance may yield `NoChanges`, while a successful verified stop reports `Verified`. For an individual request, inspect its phase and reason. A verified stop can yield request phase `Succeeded` and reason `Verified` while the stack returns to `Idle`. This records the stop of that instance.
 
-A trigger is never authorization to mutate. Do not interpret a successful request submission as a successful operation.
+For individual requests, the registered integration must enable authorization. Bind the claim to the observed Argo Workflow UID before changing the target.
 
 ## Example repository boundaries
 

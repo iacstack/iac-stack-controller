@@ -11,11 +11,11 @@ Use this pattern when you already manage infrastructure with Terraform or OpenTo
 ## How the architecture works
 
 1. A squad opens a pull request with an `IaCStack`, selecting an approved module revision, inputs and workflow alias. Argo CD can deliver the merged manifest to Kubernetes.
-2. IaC Stack Controller reconciles the intent and starts the registered Argo WorkflowTemplate. The workflow's runner uses the identity, backend and target configured for that environment.
+2. IaC Stack Controller reconciles the intent and creates an Argo Workflow referencing the template mapped to that alias. The workflow's runner uses the identity, backend and target configured for that environment.
 3. Terraform or OpenTofu prepares a plan. An optional [IaC Policy Gate](https://policygate.iacstack.io/) evaluates the plan: Allow, RequireApproval or Deny. A protected workflow verifies policy and approval, obtains technical authorization and the attempt-bound claim, then applies the saved plan.
 4. The workflow verifies the result and reports it through the [execution contract]({{< relref "/docs/reference/execution-contract" >}}). IaC Stack records status and can trigger later drift checks. A no-change result does not require an apply.
 
-A Git merge or Argo CD sync means the desired manifest was delivered; it does not prove provisioning finished.
+A merge records the desired revision. Argo CD sync delivers it to Kubernetes. To confirm provisioning, inspect the stack status and the functional result for that revision.
 
 ## Example repository boundaries
 

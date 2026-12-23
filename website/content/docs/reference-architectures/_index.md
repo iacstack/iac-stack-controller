@@ -24,9 +24,11 @@ There are two complementary perspectives: **where the platform runs** and **what
 | [Terraform / OpenTofu + Ansible]({{< relref "/docs/reference-architectures/patterns/terraform-ansible" >}}) | How provisioning and configuration can share a single workflow or connect through trusted outputs and dependencies. |
 | [Day 2 operations]({{< relref "/docs/reference-architectures/patterns/day2" >}}) | Run reusable playbooks, scripts, and CLIs against existing resources. |
 | [Self-service with Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) | A request-to-service journey with GitOps; the official IaC Stack plugin remains a proposal. |
-| [Event-driven and OnDemand]({{< relref "/docs/reference-architectures/patterns/event-driven" >}}) | An external, authenticated adapter submits governed, typed run requests. |
+| [Event-driven and OnDemand]({{< relref "/docs/reference-architectures/patterns/event-driven" >}}) | An authenticated adapter maps an alert or webhook to an individual run request. |
 
 The diagrams are conceptual design examples, not a deployment certification matrix. Each page describes the flow, repository and ownership boundaries, trade-offs and links to relevant implementation guides. The sample repository names and cloud resources are illustrative.
+
+For example, a team using the [Hub-and-Spoke topology]({{< relref "/docs/reference-architectures/platform/hub-and-spoke" >}}) can publish a [Backstage template]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) that opens a database PR in a spoke’s repository. The spoke’s [Terraform or OpenTofu workflow]({{< relref "/docs/reference-architectures/patterns/terraform-opentofu" >}}) provisions the database under that domain’s identity.
 
 ## Shared principles
 

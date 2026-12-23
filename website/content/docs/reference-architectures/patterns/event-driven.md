@@ -15,7 +15,7 @@ Infrastructure automation sometimes needs to respond to a change rather than wai
 3. The adapter submits an immutable namespaced `IaCStackRunRequest`, using a stable event-derived name and the stack's current name, UID, generation and exact revision annotation. Overrides are strings constrained by declared allowlists. Use strict field validation. If a retry hits an existing request, compare the immutable spec; the name alone does not prove identical input.
 4. The controller validates and reserves the request when eligible. The trusted workflow independently validates the target, applies policy and approval where appropriate, obtains technical authorization and the attempt-bound claim before mutation, performs the operation, verifies the effect and reports the outcome. Request status reflects the particular attempt; a later request uses the original base inputs plus its own permitted overrides.
 
-The adapter needs limited permissions to read the mapped stack and create individual request objects, not to patch the stack spec, directly run Argo workflows or approve operations.
+Scope the adapter’s Kubernetes identity to reading the mapped stack and creating requests in its namespace. It also needs to read the existing request to compare the spec on a duplicate. Keep approval and workflow execution under separate identities.
 
 ## Example repository boundaries
 
@@ -25,7 +25,7 @@ The adapter needs limited permissions to read the mapped stack and create indivi
 | `operations-workflows` | Platform/operations team: approved routine, target validation and verification. |
 | `payments-operations` | Squad: versioned OnDemand stack declarations and allowed inputs by environment. |
 
-PRs govern durable declarations; events create separate runtime records. Keep deduplication beyond Kubernetes request deletion in the adapter if needed. Never put credentials in payloads or overrides.
+PRs govern durable declarations; events create separate runtime records. Keep deduplication beyond Kubernetes request deletion in the adapter if needed. A request may expire or be rejected before any workflow starts. Keep credentials out of payloads and overrides. Make the operation idempotent so redelivery or a workflow retry is safe.
 
 ## Trade-offs
 

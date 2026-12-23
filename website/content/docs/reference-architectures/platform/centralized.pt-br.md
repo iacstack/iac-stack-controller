@@ -15,8 +15,8 @@ RDS e S3 aparecem como exemplos de serviços da AWS; a topologia não depende de
 1. A squad abre um pull request no repositório GitOps de infraestrutura, declarando a `IaCStack` desejada, a versão do módulo, os inputs e o alias de workflow registrado. O CI valida a declaração; a revisão e o merge registram a mudança aceita no Git.
 2. O Argo CD lê a declaração aprovada e a sincroniza no cluster de gerenciamento. O IaC Stack Controller observa o recurso e coordena a execução com o Argo Workflows.
 3. O workflow resolve o módulo e a identidade do destino, gera o plano, avalia as políticas ou a aprovação, aplica a mudança autorizada e informa o resultado. O runner acessa somente o ambiente e o backend definidos. Para decisões automatizadas de política, utilize o [IaC Policy Gate](https://policygate.iacstack.io/pt/).
-4. Em paralelo, o código da aplicação segue seu próprio CI: testes, build e publicação de uma imagem versionada em um registry OCI. A pipeline de CI ou automação de release abre um PR no repositório GitOps de aplicações com a versão ou digest da imagem.
-5. Quando a infraestrutura necessária estiver pronta e as informações de conexão ou secrets estiverem disponíveis, promova o manifesto da aplicação. O Argo CD sincroniza o deployment no cluster de workload escolhido; as verificações de prontidão e saúde confirmam o funcionamento da aplicação.
+4. Em paralelo, o código da aplicação segue seu próprio CI: testes, build e publicação de uma imagem versionada em um registry OCI. A pipeline de CI ou automação de release abre um PR no repositório GitOps de aplicações com o digest da imagem publicada.
+5. Quando a infraestrutura necessária estiver pronta e as informações de conexão ou secrets estiverem disponíveis, promova o manifesto da aplicação. O Argo CD sincroniza o deployment no cluster de workload escolhido; o workload baixa a imagem do registry. Verifique a prontidão dos pods e teste o endpoint do serviço nesse ambiente antes de promover o mesmo digest para produção.
 
 Fazer merge de um PR, sincronizar uma Application do Argo CD e aprovar um plano de infraestrutura são eventos diferentes. A plataforma pode exigir prontidão antes de promover a aplicação; o controller não ordena implicitamente deployments de aplicações independentes.
 
@@ -32,7 +32,7 @@ infra-gitops/            # solicitações das squads, revisão e governança
   cards/prd/
   payments/uat/
   payments/prd/
-cards-api/             # squad: código, testes, build
+cards-api/               # squad: código, testes, build
 apps-gitops/             # manifestos por ambiente e promoção de releases
   cards/uat/
   cards/prd/

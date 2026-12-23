@@ -13,10 +13,10 @@ RDS e S3 aparecem como exemplos de serviços da AWS; a topologia não depende de
 ## Da solicitação à aplicação funcionando
 
 1. A equipe de plataforma revisa um PR que solicita um novo domínio ou ambiente no repositório central. O Argo CD do Hub sincroniza as declarações `IaCStack` no cluster do Hub.
-2. O IaC Stack e um workflow registrado provisionam a rede necessária, a base dos clusters e as identidades. O workflow aplica as políticas e aprovações configuradas antes de alterar recursos. O [IaC Policy Gate](https://policygate.iacstack.io/pt/) pode avaliar os planos de provisionamento antes do apply.
+2. O IaC Stack cria um Workflow Argo a partir do template registrado. O runner provisiona a rede necessária, a base dos clusters e as identidades. O workflow aplica as políticas e aprovações configuradas antes de alterar recursos. O [IaC Policy Gate](https://policygate.iacstack.io/pt/) pode avaliar os planos de provisionamento antes do apply.
 3. Um processo explícito de bootstrap registra o cluster provisionado, instala e configura o Argo CD, IaC Stack, Argo Workflows e demais componentes de segurança e observabilidade. O Hub precisa de um cluster existente ou inicializado separadamente; um cluster recém-criado precisa de conectividade e credenciais antes de receber deployments.
 4. Com o Spoke pronto, a equipe do domínio faz commits de suas próprias intenções de infraestrutura e manifestos de aplicação. O Argo CD do Spoke sincroniza as declarações locais; o IaC Stack coordena os workflows locais e o runner do domínio provisiona os recursos das aplicações, como bancos de dados e storage.
-5. O CI da aplicação executa testes, gera a imagem, publica no registry e abre um PR para atualização da versão no repositório GitOps do domínio. O Spoke promove a release após a disponibilização dos recursos e secrets necessários, verificando a prontidão do workload e a saúde do endpoint.
+5. O CI da aplicação executa testes, gera a imagem, publica em um registry OCI e abre um PR com o digest da imagem no repositório GitOps do domínio. Os revisores do domínio aprovam a promoção quando os recursos e as referências aos secrets estão disponíveis. O Argo CD do Spoke sincroniza o manifesto com o cluster de workload. Verifique a prontidão dos pods e teste o endpoint da aplicação nesse cluster.
 
 O registro de clusters, instalação e transição entre Hub e Spoke pertencem ao workflow de bootstrap da plataforma. Esse não é um comportamento automático do IaC Stack Controller.
 

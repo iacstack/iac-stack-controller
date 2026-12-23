@@ -12,7 +12,7 @@ Os comandos usam a versão `v0.4.0` e seu chart OCI correspondente. As imagens d
 
 A instalação usa a API do Kubernetes em ambientes gerenciados ou autogerenciados. O controller não exige conta em nuvem; seus workflows podem precisar de credenciais de providers e acesso de rede. Use contexto sandbox autorizado, versões Kubernetes/Argo compatíveis, nodes Linux/amd64 disponíveis, acesso ao registry e permissões para CRDs, RBAC e workloads. O exemplo também precisa acessar a fonte Git e o registry de providers IaC.
 
-Use namespaces isolados e release separada se outro controller ou stack já controlar esses recursos. Para exemplos multi-step com PVC, providencie StorageClass apropriada. Para recursos cloud reais, configure identidade, backend e rede no workflow, não no controller. Veja [identidade e credenciais do runner]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}).
+Use namespaces isolados e release separada se outro controller ou stack já controlar esses recursos. Para exemplos multi-step com PVC, providencie StorageClass apropriada. Para recursos cloud reais, configure identidade, backend e rede no workflow, não no controller. Veja [RBAC e workload identity]({{< relref "/docs/operations/rbac-identity" >}}).
 
 ## 1. Confira a instalação do Argo
 
@@ -60,7 +60,7 @@ Cadastre seus aliases em `workflows` com template, ServiceAccount e os [outputs 
 
 ### RBAC e namespaces {#rbac-and-namespaces}
 
-A partir da v0.3.0, `controller.watchAllNamespaces: true` é o padrão; use `false` para observar apenas `controller.stackNamespace` (ou o namespace da release, se vazio). O alias padrão do chart usa `namespaceMode: stack`: o Workflow e seus Pods rodam no namespace do CR. Nesse namespace, instale o WorkflowTemplate e a ServiceAccount de execução, configure as permissões de task results do Argo e os acessos de claim (quando habilitado), backend e infraestrutura. O controller do Argo precisa observar esse namespace. Para manter execução centralizada, conserve os aliases com `namespace` explícito; esse destino fixo não muda no upgrade. Não confunda o escopo de observação do controller com o namespace de execução do alias.
+A partir da v0.3.0, `controller.watchAllNamespaces: true` é o padrão; use `false` para observar apenas `controller.stackNamespace` (ou o namespace da release, se vazio). O alias padrão do chart usa `namespaceMode: stack`: o Workflow e seus Pods rodam no namespace do CR. Nesse namespace, instale o WorkflowTemplate e a ServiceAccount de execução, configure as permissões de task results do Argo e os acessos de claim (quando habilitado), backend e infraestrutura. O controller do Argo precisa observar esse namespace. Para manter execução centralizada, conserve os aliases com `namespace` explícito; esse destino fixo não muda no upgrade. Não confunda o escopo de observação do controller com o namespace de execução do alias. Consulte [RBAC, identidade e permissões]({{< relref "/docs/operations/rbac-identity" >}}) para configurar o runner e seu acesso cloud separadamente.
 
 ## 3. Rode o workflow direto
 

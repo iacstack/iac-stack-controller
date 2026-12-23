@@ -10,10 +10,10 @@ Um novo Pod Argo não herda arquivos nem ambiente do anterior. O controller tran
 | --- | --- |
 | emptyDir | Containers do mesmo Pod apenas |
 | PVC por workflow | Steps sequenciais nos mesmos caminhos; exige storage dinâmico |
-| Artifacts Argo / S3 | Transporte entre Pods e evidências retidas; configure repository e identidade |
+| Repositório privado de artefatos Argo | Transporte entre Pods e evidências retidas; configure repository e identidade |
 | Storage externo existente | Workflow controla download, verificação e acesso |
 
-O [template de pipeline do exemplo]({{< site-asset "examples/consumer/workflow.yaml" >}}) usa PVC em /workspace e volumeClaimGC. State IaC continua no backend Kubernetes. Para EKS, a referência recomendada é artifacts em S3 e backend de state S3 separado, não PVC compartilhado. Veja [Preparação dos labs no EKS]({{< relref "/docs/eks-labs" >}}).
+O [template de pipeline do exemplo]({{< site-asset "examples/consumer/workflow.yaml" >}}) usa PVC em /workspace e volumeClaimGC. State IaC continua no backend Kubernetes. Em ambientes que usam storage de objetos, configure um repositório privado de artefatos no Argo separado do backend de state IaC. Escolha um driver compatível com seu ambiente; evite compartilhamento de workspace gravável entre execuções independentes. Veja [RBAC e acesso a artefatos]({{< relref "/docs/operations/rbac-identity" >}}).
 
 ```yaml
 volumeClaimTemplates:
@@ -26,7 +26,7 @@ volumeClaimTemplates:
           storage: 1Gi
 ```
 
-Com repository de artifacts S3 compatível já configurado, declare output e input artifact correspondente:
+Com repositório privado de artefatos suportado pelo Argo já configurado, declare output e input artifact correspondente:
 
 ```yaml
 # Plan template

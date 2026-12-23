@@ -12,6 +12,8 @@ Start here when you have run a stack and want to adapt it to your tools or team.
 
 **Start with [Create and register your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}).**
 
+[Configure RBAC and workload identity]({{< relref "/docs/operations/rbac-identity" >}}) for your workflows.
+
 [Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}}): operational cost, cluster scope, recovery, and credentials.
 
 ## Bring Terraform or OpenTofu

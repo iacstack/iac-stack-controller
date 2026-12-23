@@ -7,6 +7,7 @@ Start with stack status. Open the Workflow or Pods only when you need execution 
 
 - **[Diagnose a stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).** Human-readable or JSON output, permissions, and exit codes.
 - [Troubleshoot a failure]({{< relref "/docs/operations/troubleshooting" >}}) or set up [observability]({{< relref "/docs/operations/observability" >}}).
+- **[RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}).** Kubernetes permissions, workload identity and private artifacts.
 - **[Approval and permissions]({{< relref "/docs/operations/approval" >}}).** Compare native Argo approval, managed terminal approval, and policy gates.
 - [Upgrade or roll back Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).
 

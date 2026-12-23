@@ -21,7 +21,7 @@ An existing Workflow and its Pods belong to Argo, not to the IaC Stack Controlle
 ## Runner identity and credentials {#runner-credentials}
 
 - Use a dedicated Kubernetes ServiceAccount per workflow or trust boundary; grant the runner only access to its target, backend state and locking, and required artifact storage.
-- In EKS, use EKS Pod Identity or IRSA for the runner ServiceAccount rather than static AWS keys. Keep state and review-artifact access scoped separately. [EKS setup and prerequisites]({{< relref "/docs/eks-labs" >}}).
+- Prefer the workload identity mechanism supported by your cluster and target provider rather than static credentials. Keep state and review-artifact access scoped separately. [RBAC, identity and permissions]({{< relref "/docs/operations/rbac-identity" >}}).
 - For a secret that cannot be replaced by workload identity, use your existing secret manager or a namespace-scoped Kubernetes Secret referenced by the workflow. Keep credentials out of Git, stack inputs, status and logs. The controller does not provision a secret manager or cloud IAM roles.
 
 

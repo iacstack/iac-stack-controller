@@ -50,7 +50,7 @@ USER 10001:10001
 ENTRYPOINT ["bash"]
 ```
 
-The simplest way to connect a pipeline to the controller is the `iacstack` CLI. It reads intent and writes contract signals; your workflow exposes those files as Argo global output parameters. For a quicker build, copy the prebuilt `/usr/local/bin/iacstack` from an official runner at the same version in a separate Docker stage. The release does not publish a separate executable download on GitHub. Either way, provide a writable output directory (default `/tmp`) and the identity required for Kubernetes API calls if authorization is enabled.
+The simplest way to connect a pipeline to the controller is the `iacstack` CLI. It reads intent and writes contract signals; your workflow exposes those files as Argo global output parameters. For a quicker build, copy the prebuilt `/usr/local/bin/iacstack` from an official runner at the same version in a separate Docker stage. The release does not publish a separate executable download on GitHub. Either way, provide a writable output directory (default `/tmp`) and the identity required for Kubernetes API calls if authorization is enabled. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}) for Kubernetes and provider credentials.
 
 ## Build, verify and publish
 

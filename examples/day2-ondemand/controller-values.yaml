@@ -1,0 +1,14 @@
+# Add this entry to the workflows list your installation already uses.
+# Preserve the other entries and global Controller/Helm values.
+workflows:
+- name: local-day2
+  namespace: day2-operations
+  templateRef: {name: local-day2}
+  serviceAccountName: day2-runner
+  contract: {authorization: true}
+  parameters:
+    input: {intent: intent}
+    output:
+      executionBinding: execution-binding
+      authorizationRequest: authorization-request
+      executionResult: execution-result

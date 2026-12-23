@@ -1,0 +1,5 @@
+{{ $pt := eq .Site.Language.Lang "pt-br" }}
+<section class="iac-policy-flow" aria-label="{{ if $pt }}Fluxo da operação sob demanda{{ else }}On-demand operation flow{{ end }}">
+  <div class="iac-policy-flow__spine"><strong>{{ if $pt }}Pedido{{ else }}Request{{ end }}</strong><span aria-hidden="true">→</span><strong>prepare</strong><span aria-hidden="true">→</span><strong>authorize</strong><span aria-hidden="true">→</span><strong>apply</strong><span aria-hidden="true">→</span><strong>verify</strong></div>
+  <p class="iac-policy-flow__caption">{{ if $pt }}Install: autorizar e obter claim antes de mudar. Verify ou já instalado: apenas conferir → NoChanges.{{ else }}Install: authorize and claim before changing. Verify or already installed: check only → NoChanges.{{ end }}</p>
+</section>

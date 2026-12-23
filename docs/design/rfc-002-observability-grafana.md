@@ -1,6 +1,6 @@
 # RFC-002 — Observabilidade opcional e dashboard de frota
 
-- **Status:** proposta para implementação e homologação; não representa funcionalidade já lançada.
+- **Status:** implementada na candidata, com homologação Kind delimitada em 23/12/2026; publicação da versão e qualificação EKS permanecem separadas e pendentes. Não representa funcionalidade já lançada.
 - **Baseline:** IaC Stack Controller v0.4.0.
 - **Prioridade:** próxima evolução do controller após o encerramento da RFC-001; antecipar a fundação de observabilidade e a validação de escala do roadmap Q1 2027.
 - **Relacionados:** [roadmap](../product-roadmap.md), [contrato de execução](../iacstack-execution-contract.md), [visão da frota](../fleet-overview.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-003](rfc-003-ondemand-overrides.md).
@@ -46,17 +46,21 @@ O [coletor existente](../../internal/observability/metrics.go) já expõe condi�
 | `iacstack_executions_total{phase,trigger}`, `iacstack_execution_duration_seconds{phase}`, `iacstack_cron_reservation_delay_seconds` | Frequência de tentativas, p95 do ciclo e latência de reservas elegíveis. |
 | `iacstack_contract_errors_total`, `iacstack_drift_detected_total{trigger}`, `iacstack_retries_total{trigger}`, `iacstack_retry_attempts`, `iacstack_authorization_requests_total` | Diagnóstico de falhas, drift/retry e autorização. |
 
-### 3.1 Evoluções aditivas propostas
+### 3.1 Evoluções aditivas implementadas na candidata
 
-Nomes de novas métricas abaixo são propostos, a serem congelados após revisar a implementação e seus testes de contrato.
+Nomes e dimensões abaixo estão congelados no [contrato de observabilidade](../observability-contract.md) e nos testes. O inventário anterior permanece compatível.
 
 | Métrica | Tipo | Dimensões limitadas | Semântica |
 | --- | --- | --- | --- |
-| `iacstack_stack_state` | Gauge (0/1 ou série atual) | namespace, stack, state | Estado de frota derivado do mesmo modelo usado pela CLI. Reutilizar métricas existentes se o mesmo resultado puder ser obtido sem duplicar séries. |
-| `iacstack_policy_decision` | Gauge | namespace, stack, decision | Decisão diagnóstica apenas quando vinculada à tentativa atual. Valores enumerados (Allow/AutoApply, RequireApproval, Deny e ausência/Unknown); normalização documentada; erro técnico só quando comprovado, não deduzido da ausência de dados. |
+| `iacstack_stack_state` | Gauge 1; série atual | namespace, stack, state | Estado de frota derivado do mesmo modelo usado pela CLI. Estado desconhecido quando a geração/condição não é atual; Idle não implica Ready nem drift conhecido. |
+| `iacstack_policy_decision` | Gauge | namespace, stack, decision | Decisão diagnóstica apenas quando vinculada à tentativa atual. Valores enumerados AutoApply (Allow), RequireApproval, Deny e Unknown; vínculo exato com UID, geração, revisão, sequência e Workflow UID; erro técnico só quando comprovado, não deduzido da ausência de dados. |
 | `iacstack_policy_decisions_total` | Counter | decision | Transições observadas de decisão da tentativa, sem contar scrapes, reenvios ou mudanças irrelevantes. Não representa uma trilha de auditoria exata. |
 | `iacstack_approval_wait_start_timestamp_seconds` | Gauge | namespace, stack | Momento do início de uma espera gerenciada vigente, quando conhecido; `time() - ...` para alertas e painéis. |
-| `iacstack_approval_wait_duration_seconds` | Histogram (opcional) | outcome limitado | Tempo de espera concluída somente se ambos timestamps e vínculo forem confiáveis; caso contrário, não introduzir a métrica. |
+| `iacstack_run_request_health_available` | Gauge 0/1 | nenhuma | Disponibilidade da leitura do cache de pedidos, separada de contagens vazias. |
+| `iacstack_run_requests` | Gauge | namespace, phase enumerada | Pedidos retidos por fase; sem nome, UID, hash ou inputs nos labels. Retenção altera o total. |
+| `iacstack_run_requests_oldest_pending_timestamp_seconds` | Gauge | namespace | Criação conhecida mais antiga entre os pedidos ainda na fila; ausência não inventa zero/idade. |
+
+`iacstack_approval_wait_duration_seconds`: **não implementado / N/A**. A espera concluída não recebeu histograma sem garantia suficiente de timestamps/vínculo; a candidata usa o início observado da espera gerenciada atual. Não foi acrescentada dimensão inferida de engine.
 
 - Aproveitar a projeção genérica do contrato de política da RFC-001: não importar Policy Gate ou OPA no binário do controller. A decisão é um diagnóstico do workflow, não uma autorização do controller. Não inventar engine a partir de nomes de workflow; só adicionar dimensão por engine se existir campo estruturado limitado e evidência de sua utilidade.
 - Separar snapshot (gauge) de contador/histograma de transições. Não garantir contagem exatamente uma vez após troca de líder ou restart; a auditoria autoritativa está na identidade e evidência da tentativa. Documentar resets e evitar dupla contagem de réplicas.
@@ -65,7 +69,7 @@ Nomes de novas métricas abaixo são propostos, a serem congelados após revisar
 
 ## 4. Dashboard oficial e alertas
 
-Proposta de localização: `examples/observability/grafana-dashboard.json`, `examples/observability/service-monitor.yaml`, `examples/observability/prometheus-rules.yaml`, `examples/observability/alertmanager-routing.example.yaml` e README. Provisionamento/importação convencional, datasource selecionável, sem credenciais, URLs fixas ou plugin de Grafana obrigatório. O dashboard usa a identidade visual do IaC Stack (logo oficial, azul escuro e azul claro, hierarquia de cores acessível e legibilidade em desktop/mobile), sem alterar o tema global do Grafana. Se houver logo em painel de texto, servir a imagem de origem controlada/local e evitar scripts, plugins ou requisições externas obrigatórias. Garantir que o dashboard continue compreensível sem imagem ou em tema claro.
+Artefatos em `examples/observability/`: JSON Grafana completo/importável, ServiceMonitor, regras Prometheus standalone e PrometheusRule equivalentes, exemplo Alertmanager sem destinatário e README. Datasource selecionável, sem URL fixa, credencial, plugin ou dependência obrigatória. O dashboard usa componentes e tema nativos, wordmark textual discreto IaC Stack e hierarquia de azul/âmbar/vermelho; não depende de logo/asset externo ou kit de marca. Cards abrem a tabela com View, namespace e stack preservados. A filtragem acontece depois da qualificação do cache, deduplicação e conflitos entre réplicas. Drifted filtra a flag independente e mantém o State real, inclusive approval. Links relativos à base configurada do Grafana foram exercitados também com `/grafana/`.
 
 Layout, em ordem de uso:
 
@@ -110,3 +114,38 @@ UI nativa, banco de histórico, aprovação por Grafana, controle de ambientes e
 - Métricas novas são aditivas, limitadas e verificadas; nenhuma decisão inexata é publicada como autorização.
 - Evidência de escala e upgrade disponível; nenhuma regressão de segurança ou execução.
 - Publicar documentação visual e concisa; detalhes avançados e matriz de homologação separados da introdução.
+
+## 9. Registro técnico da candidata — 23/12/2026
+
+### Artefatos e limites
+
+Runtime privado testado: fonte `edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6`, tree `39d63c5d1cdbf3d2b10649683f5bdb941bc55b9c`. Dashboard atual: fonte `4af31ee6eb8b507e25978bc448f92151ab72ad83`, SHA-256 `497500b3a6b9ddf8b87b028dc19334308e190e203dce516bb673c53fca3d15a9`. São identidades diferentes: as melhorias de apresentação/drilldown não mudaram Go, API, CRDs, binários ou a matriz dos motores. Snapshots anteriores permanecem históricos, sem reutilizar seu digest como se fosse atual.
+
+Prometheus 3.17.0, Grafana 13.4.0 e Alertmanager 0.35.1 reais em Kind isolado; imagens identificadas por digest. Dois controllers, `watchAllNamespaces: true`; descoberta por Pod e RBAC de leitura no namespace autorizado, sem leitura de secrets ou escrita em stacks/workflows. Nenhuma dependência dessas ferramentas entrou na instalação padrão. Notificações foram entregues apenas a receiver local descartável. A publicação de artefatos continua sujeita aos gates normais, inclusive licenciamento; não há declaração de release nem de execução EKS/AWS neste registro.
+
+### Resultados demonstrados
+
+A revisão independente anterior cobriu a projeção/binário e o snapshot anterior de consultas. As mudanças posteriores de apresentação e drilldown têm identidade própria, os testes abaixo e revisão do PR antes de integrar; não herdam automaticamente o parecer do snapshot antigo.
+
+| Verificação | Resultado delimitado |
+| --- | --- |
+| Projeção compartilhada e segurança dos sinais | Testes de Go/CLI/contrato, limites de labels e revisão técnica independente da projeção/consultas; revisão de bindings após alteração apenas da annotation de revisão. Diagnósticos antigos não passam por atuais. |
+| Importação e consultas atuais | JSON nativo de 31 painéis, 27 consultas reais aprovadas no parser PromQL e nas APIs reais Prometheus/Grafana; 11 variantes View extraídas da expressão real da tabela. |
+| HA, ausência e desconhecidos | Fixtures promtool cobrem conflito entre réplicas antes de filtrar estado, escopos mistos com alvo indisponível, drift sobreposto a approval e mesmos nomes em namespaces distintos. Interrupção controlada da descoberta de scrape distinguiu indisponível de frota vazia e foi restaurada. |
+| Alertas | Regras oficiais carregadas; casos sintéticos temporizados e entrega ao receiver local, separados dos resultados de binding de stacks reais. Nenhum canal externo. |
+| Primeira frota de 100 | Snapshot original com oito grupos de fixture e sete estados projetados mistos e concorrência por semáforo 4. Os quatro holds atingiram depois seus prazos configurados: novo checkpoint explícito registra essa expiração, sem reclassificar o snapshot anterior. |
+| Frota nova com drift real | 100 IaCStacks reconciliados: 50 Ready, 20 Idle, 10 Suspended, 10 Blocked, 6 Failed, 2 Running, 2 Waiting approval. Os mesmos dois approval possuem drift, não são dois estados extras. 50 Ready leram alvos ConfigMap e compararam o valor desejado declarado; dois casos tiveram baseline NoChanges, alteração externa rastreada por UID/resourceVersion sem editar spec e nova checagem normal aguardando aprovação antes de claim. Fixture local sem implementação de apply, separada dos exemplos públicos. |
+| Cards, tabela e filtros | Todos os 100 registros DOM conferidos com CLI e conjuntos Prometheus; dez links de cards e View, escopo namespace/stack, mesmo nome em dois namespaces, Estado approval preservado no filtro Drifted. Desktop nativo 1920×1080/DPR1, mobile Chromium 390×844 sem overflow da página, console sem erro grave. Tabela larga usa rolagem interna; não equivale a teste de telefone físico/Safari. |
+| Grafana em subpath | Instância efêmera 13.4.0 com serve_from_sub_path `/grafana/`, JSON exato e datasource real: click Drifted preservou caminho, namespace, stack, View e tempo, mostrando dois approval com drift. Viewer sem permissão de salvar. Instância e browser removidos depois do teste. |
+| Troca de líder e exclusividade | Dois handoffs reais distintos, coordenados com casos de request após claim e após reserva CAS antes de criar Workflow. Observador read-only preservou as mesmas 100 identidades, 15 pedidos terminados, 54 workflows e 15 efeitos da frota original; dois alvos atuais de scrape/cache confirmados após recuperação. Casos ativos de request possuem seus registros separados. Janelas antigas sem handoff não foram aprovadas. |
+| Upgrade | Candidata instalada após v0.4.0, CRDs explícitos, duas réplicas, reconciliação real posterior com mesmo Stack UID, backend/state key e identidades de recursos. É aceite Kind delimitado, não publicação nem upgrade de ambiente externo. |
+
+As 100 stacks selecionadas emitem **200 séries de `iacstack_stack_state` = 100 × 2 réplicas**. CPU, RSS, scrape e cardinalidade do processo/TSDB também incluem a frota anterior e outros namespaces: os registros antes/depois não atribuem esse custo exclusivamente às 100 novas. Semáforo máximo observado 4; 100 stacks não significa 100 applies concorrentes. Duração p95 inclui pausa humana e deadlines das fixtures, não CPU nem SLO universal. Nenhum status ou métrica foi injetado para compor o dashboard.
+
+### Reprodução e pendências
+
+Os artefatos públicos reproduzíveis estão em [examples/observability](../../examples/observability/README.md), [contrato dos sinais](../observability-contract.md), [fixtures de regras](../../tests/observability/rules.test.yaml), [queries do dashboard](../../tests/observability/dashboard.test.json) e [drilldown](../../tests/observability/drilldown.test.json). Execute os geradores `check_assets.py` e `check_drilldown.py` com arquivos temporários, depois `promtool check rules` e `promtool test rules` com as fixtures e nomes de arquivos correspondentes. Importe o JSON exato no Grafana, selecione datasource/job/namespace/stack e compare cards, View/tabela e `kubectl iacstack list/status`.
+
+Para repetir drift real em ambiente descartável autorizado, use um workflow que leia o alvo e compare com o valor desejado da spec: confirme primeiro NoChanges/Ready, altere somente o alvo com precondition de UID/resourceVersion, solicite uma nova checagem normal e mantenha a decisão antes de claim/apply. Não substitua a spec nem injete status para produzir drift. Faça a carga de estados termináveis antes dos holds, limite concorrência, preserve evidência por snapshot e remova apenas os recursos próprios sem aprovar os holds durante cleanup. A fixture de carga e seus hooks são material de teste, não contrato público de execução.
+
+Pendências fora deste aceite: EKS em sessão própria autorizada, canais reais de alerta, telefone físico/Safari e outros ambientes/versões de Grafana não testados. Não se reivindica CNI NetworkPolicy aplicada no Kind padrão, auditoria exatamente uma vez, escala ilimitada ou conformidade de produção. O histograma de espera concluída permanece N/A; evidência persistida da tentativa continua autoritativa.

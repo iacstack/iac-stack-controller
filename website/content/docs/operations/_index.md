@@ -9,3 +9,5 @@ Start with stack status. Open the Workflow or Pods only when you need execution 
 - [Troubleshoot a failure]({{< relref "/docs/operations/troubleshooting" >}}) or set up [observability]({{< relref "/docs/operations/observability" >}}).
 - **[Approval and permissions]({{< relref "/docs/operations/approval" >}}).** Compare native Argo approval, managed terminal approval, and policy gates.
 - [Upgrade or roll back Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).
+
+- [View the fleet in Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).

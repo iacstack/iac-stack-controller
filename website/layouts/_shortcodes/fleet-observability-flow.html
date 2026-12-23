@@ -1,0 +1,5 @@
+{{- $pt := eq .Page.Language.Lang "pt-br" -}}
+<div class="alert alert-primary my-4" role="img" aria-label="{{ if $pt }}Controller, métricas, Prometheus, Grafana e investigação na CLI{{ else }}Controller, metrics, Prometheus, Grafana and CLI investigation{{ end }}">
+  <strong>IaC Stack Controller</strong> → <code>/metrics</code> → <strong>Prometheus</strong> → <strong>Grafana</strong><br>
+  <small>{{ if $pt }}Observe a frota. Investigue na CLI. Aprovação e execução continuam no workflow autorizado.{{ else }}Observe the fleet. Investigate in the CLI. Approval and execution stay in the authorized workflow.{{ end }}</small>
+</div>

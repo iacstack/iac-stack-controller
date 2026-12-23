@@ -1,0 +1,24 @@
+# Optional defense in depth; requires a CNI that enforces NetworkPolicy.
+# Adjust both namespace and Pod selectors for the authorized collector.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: iacstack-metrics-from-prometheus
+  namespace: platform-system
+spec:
+  podSelector:
+    matchLabels:
+      app: iacstack-controller
+      app.kubernetes.io/instance: iacstack-controller
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 8080

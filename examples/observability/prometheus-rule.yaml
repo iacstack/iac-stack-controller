@@ -1,0 +1,91 @@
+# Requires an existing Prometheus Operator; never installed by the base chart.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: iacstack-fleet
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: iacstack-observability
+spec:
+  groups:
+    - name: iacstack-fleet
+      interval: 1m
+      rules:
+        - record: iacstack:fleet_state
+          expr: >-
+            max by (cluster,job,namespace,stack,state) (iacstack_stack_state{job="iacstack-controller"} and on(cluster,job,instance) ((iacstack_resource_health_available{job="iacstack-controller"} == 1) and on(cluster,job,instance) (up{job="iacstack-controller"} == 1)))
+        - record: iacstack:fleet_conflict
+          expr: >-
+            count by (cluster,job,namespace,stack) (iacstack:fleet_state) > 1
+        - alert: IaCStackMetricsMissing
+          expr: >-
+            absent(up{job="iacstack-controller"}) or ((group by(cluster,job)(present_over_time(iacstack_resource_health_available{job="iacstack-controller"}[24h]))) unless on(cluster,job) (group by(cluster,job)(up{job="iacstack-controller"} == 1))) or (max by (cluster,job) (up{job="iacstack-controller"}) == 0)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Controller scrape targets are missing or all down
+        - alert: IaCStackCacheUnavailable
+          expr: >-
+            max by (cluster,job) (iacstack_resource_health_available{job="iacstack-controller"} and on(cluster,job,instance)(up{job="iacstack-controller"} == 1)) == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: Controller targets respond but no cache is readable
+        - alert: IaCStackReplicaDisagreement
+          expr: >-
+            iacstack:fleet_conflict > 1
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: Controller replicas disagree on a stack state
+        - alert: IaCStackApprovalWaiting
+          expr: >-
+            (time() - max by (cluster,job,namespace,stack) (iacstack_approval_wait_start_timestamp_seconds{job="iacstack-controller"} and on(cluster,job,instance) ((iacstack_resource_health_available{job="iacstack-controller"} == 1) and on(cluster,job,instance) (up{job="iacstack-controller"} == 1))) > 86400) and on (cluster,job,namespace,stack) (iacstack:fleet_state{state="approval"} unless on (cluster,job,namespace,stack) iacstack:fleet_conflict)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: A current managed approval has waited over 24 hours
+        - alert: IaCStackContractErrors
+          expr: >-
+            sum by (cluster,job) (increase(iacstack_contract_errors_total{job="iacstack-controller"}[15m])) > 0
+          for: 1m
+          labels:
+            severity: warning
+          annotations:
+            summary: Observed contract or identity errors require investigation
+        - alert: IaCStackPolicyDenials
+          expr: >-
+            sum by (cluster,job) (rate(iacstack_policy_decisions_total{job="iacstack-controller",decision="Deny"}[15m])) > 0.05
+          for: 5m
+          labels:
+            severity: info
+          annotations:
+            summary: Observed policy denial rate exceeds the example threshold
+        - alert: IaCStackRetryPressure
+          expr: >-
+            sum by (cluster,job) (increase(iacstack_retries_total{job="iacstack-controller"}[15m])) > 3
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Aggregate retries exceed the example threshold
+        - alert: IaCStackDriftPending
+          expr: >-
+            (time() - max by (cluster,job,namespace,stack) (iacstack_last_drift_timestamp_seconds{job="iacstack-controller"} and on(cluster,job,instance) ((iacstack_resource_health_available{job="iacstack-controller"} == 1) and on(cluster,job,instance) (up{job="iacstack-controller"} == 1))) > 3600) and on (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack)(iacstack_drift_pending{job="iacstack-controller"} and on(cluster,job,instance) ((iacstack_resource_health_available{job="iacstack-controller"} == 1) and on(cluster,job,instance) (up{job="iacstack-controller"} == 1))) == 1) and on (cluster,job,namespace,stack) (iacstack:fleet_state{state!="unknown"} unless on (cluster,job,namespace,stack) iacstack:fleet_conflict)
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Reported unresolved drift is older than the example threshold
+        - alert: IaCStackCronReservationDelay
+          expr: >-
+            histogram_quantile(0.95,sum by (cluster,job,le)(rate(iacstack_cron_reservation_delay_seconds_bucket{job="iacstack-controller"}[15m]))) > 30
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: Eligible cron reservation p95 exceeds 30 seconds

@@ -42,6 +42,30 @@ jobs:
           python3 tests/licensing/test_source_notice_discovery.py
           python3 tests/licensing/test_optional_assets.py
           python3 tests/licensing/test_engine_licenses.py
+      - name: Check optional observability examples
+        shell: bash
+        run: |
+          python3 tests/observability/check_assets.py --query-rules "$RUNNER_TEMP/dashboard-queries.json"
+          image='prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c'
+          docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
+            --mount "type=bind,source=$PWD,target=/workspace,readonly" \
+            --mount "type=bind,source=$RUNNER_TEMP,target=/checks,readonly" \
+            "$image" check rules /workspace/examples/observability/prometheus-rules.yaml /checks/dashboard-queries.json
+          docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
+            --mount "type=bind,source=$PWD,target=/workspace,readonly" \
+            --workdir /workspace/tests/observability "$image" test rules rules.test.yaml
+          cp tests/observability/dashboard.test.json "$RUNNER_TEMP/dashboard.test.json"
+          docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
+            --mount "type=bind,source=$RUNNER_TEMP,target=/checks,readonly" \
+            --workdir /checks "$image" test rules dashboard.test.json
+      - name: Check native dashboard drilldown semantics
+        shell: bash
+        run: |
+          python3 tests/observability/check_drilldown.py --query-rules "$RUNNER_TEMP/drilldown-queries.json"
+          cp tests/observability/drilldown.test.json "$RUNNER_TEMP/drilldown.test.json"
+          docker run --rm --network none --user "$(id -u):$(id -g)" --entrypoint /bin/promtool \
+            --mount "type=bind,source=$RUNNER_TEMP,target=/checks,readonly" \
+            --workdir /checks prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c test rules drilldown.test.json
       - name: Verify downloadable Policy Gate source
         run: python3 website/scripts/package-policy-gate.py --check
       - name: Build documentation like a hosted preview

@@ -1,0 +1,23 @@
+# Opt-in. Match namespace, release name and Operator selectors to your cluster.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: iacstack-controller
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: iacstack-observability
+spec:
+  jobLabel: app.kubernetes.io/instance
+  namespaceSelector:
+    matchNames: [platform-system]
+  selector:
+    matchLabels:
+      app: iacstack-controller
+      app.kubernetes.io/instance: iacstack-controller
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 5s
+      # Preserve the stack's namespace label; it is not the Service namespace.
+      honorLabels: true

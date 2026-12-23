@@ -119,7 +119,7 @@ def scan(trivy, archive):
                 need(re.fullmatch('[a-f0-9]{64}', path.name) and sha(path) == path.name, 'Altered OCI scan blob')
             target.add(path, arcname=path.relative_to(layout).as_posix(), recursive=False)
     report = evidence / 'trivy-controller.json'
-    run([str(trivy), 'image', '--input', str(scan_input), '--platform', 'linux/amd64', '--scanners', 'vuln',
+    run([str(trivy), 'image', '--input', str(layout), '--platform', 'linux/amd64', '--scanners', 'vuln',
          '--timeout', '10m', '--format', 'json', '--output', str(report)])
     result = read(report)
     need(result.get('SchemaVersion') == 2 and isinstance(result.get('Results'), list) and result['Results'], 'Missing scanner results')

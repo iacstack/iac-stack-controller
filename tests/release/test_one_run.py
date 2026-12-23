@@ -84,6 +84,34 @@ class OneRun(unittest.TestCase):
         self.assertEqual(before, M.sha(self.bundle / 'manifest.json'))
         self.assertFalse((self.bundle / 'artifact-review.json').exists())
 
+    def test_trivy_receives_the_verified_oci_directory_not_a_docker_archive(self):
+        layout = self.bundle / 'controller'
+        blobs = layout / 'blobs/sha256'
+        blobs.mkdir(parents=True)
+        body = b'{"schemaVersion":2}'
+        digest = M.hashlib.sha256(body).hexdigest()
+        (blobs / digest).write_bytes(body)
+        (layout / 'oci-layout').write_text('{"imageLayoutVersion":"1.0.0"}')
+        (layout / 'index.json').write_text(json.dumps({'manifests': [{'digest': 'sha256:' + digest}]}))
+        self.manifest['digests']['controller'] = 'sha256:' + digest
+        (self.bundle / 'manifest.json').write_text(json.dumps(self.manifest))
+        archive, trivy = self.root / 'trivy-release.tar.gz', self.root / 'trivy'
+        archive.write_bytes(b'isolated pinned-release fixture')
+        trivy.write_bytes(b'not executed')
+        def scanner(args):
+            source = Path(args[args.index('--input') + 1])
+            self.assertEqual(layout, source)
+            self.assertTrue(source.is_dir())
+            self.assertEqual(M.VERSION, self.manifest['version'])
+            Path(args[args.index('--output') + 1]).write_text(json.dumps({'SchemaVersion': 2, 'Results': [{'Vulnerabilities': []}]}))
+        with patch.object(M, 'TRIVY_ARCHIVE', M.sha(archive)), \
+             patch.object(M.subprocess, 'check_output', return_value='Version: 0.76.2\n'), \
+             patch.object(M, 'run', side_effect=scanner):
+            M.scan(trivy, archive)
+        result = M.read(self.bundle / 'release-security.json')
+        self.assertEqual(0, result['images']['controller']['critical'])
+        self.assertEqual(0, result['images']['controller']['highFixable'])
+
     def test_missing_main_review_times_out_without_creating_an_approval(self):
         missing = subprocess.CompletedProcess([], 1, '', 'HTTP 404')
         with patch.object(M.subprocess, 'run', return_value=missing), self.assertRaisesRegex(ValueError, 'pending'):

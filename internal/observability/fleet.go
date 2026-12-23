@@ -34,7 +34,15 @@ func readFleet(o *unstructured.Unstructured, now time.Time) fleetSnapshot {
 	}
 	run := object(status["execution"])
 	intent := object(run["intent"])
-	bound := execution.ValidOpaque(stringValue(run["workflowUID"])) && stringValue(intent["uid"]) == string(o.GetUID()) && o.GetUID() != "" && integer(intent["generation"]) == o.GetGeneration() && integer(run["sequence"]) > 0 && len(validation.IsDNS1123Subdomain(stringValue(run["workflow"]))) == 0 && len(validation.IsDNS1123Label(stringValue(object(run["integration"])["namespace"]))) == 0
+	// Annotation-only revisions and deletion do not necessarily increment
+	// generation. An old attempt must not remain a fresh policy/approval signal.
+	revisionCurrent := stringValue(intent["revisionAnnotation"]) == o.GetAnnotations()["iacstack.io/revision"]
+	deletingCurrent := boolean(intent["deleting"]) == !o.GetDeletionTimestamp().IsZero()
+	if (!revisionCurrent && c.Type != "Idle") || !deletingCurrent {
+		return snapshot
+	}
+	validContract := c.Reason != "InvalidIntent" && c.Reason != "IntegrationChanged" && c.Reason != "UnknownWorkflow" && c.Reason != "InvalidExecutionContract" && c.Reason != "InvalidExecution" && c.Reason != "ExecutionMissing"
+	bound := revisionCurrent && deletingCurrent && validContract && execution.ValidOpaque(stringValue(run["workflowUID"])) && stringValue(intent["uid"]) == string(o.GetUID()) && o.GetUID() != "" && integer(intent["generation"]) == o.GetGeneration() && integer(run["sequence"]) > 0 && len(validation.IsDNS1123Subdomain(stringValue(run["workflow"]))) == 0 && len(validation.IsDNS1123Label(stringValue(object(run["integration"])["namespace"]))) == 0
 	pending := bound && managedApprovalPending(run, now)
 	snapshot.state = fleet.State(*c, pending)
 	if bound && c.Reason != "InvalidExecution" && c.Reason != "ExecutionMissing" {

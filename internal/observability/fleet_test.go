@@ -3,6 +3,7 @@ package observability
 import (
 	"context"
 	"github.com/prometheus/client_golang/prometheus"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -171,5 +172,31 @@ func TestCLIAndMetricsPreferCurrentCondition(t *testing.T) {
 	}
 	if readFleet(o, time.Now()).state != "failed" {
 		t.Fatal("snapshot disagreed")
+	}
+}
+
+func TestAnnotationOnlyRevisionAndDeletionInvalidateAttemptDiagnostics(t *testing.T) {
+	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	stack := fleetFixture()
+	stack.SetAnnotations(map[string]string{"iacstack.io/revision": "old"})
+	object(object(stack.Object["status"])["execution"])["intent"].(map[string]any)["revisionAnnotation"] = "old"
+	if got := readFleet(stack, now); got.state != "approval" || got.decision != "RequireApproval" || got.approvalSince == 0 {
+		t.Fatal(got)
+	}
+	// Kubernetes metadata annotations can change without a generation change.
+	stack.SetAnnotations(map[string]string{"iacstack.io/revision": "new"})
+	if got := readFleet(stack, now); got.state != "unknown" || got.decision != "Unknown" || got.approvalSince != 0 {
+		t.Fatal("stale annotation diagnostics survived", got)
+	}
+	stack.SetAnnotations(map[string]string{"iacstack.io/revision": "old"})
+	stamp := metav1.NewTime(now)
+	stack.SetDeletionTimestamp(&stamp)
+	if got := readFleet(stack, now); got.decision != "Unknown" || got.approvalSince != 0 {
+		t.Fatal("deleting attempt retained apply diagnostics", got)
+	}
+	stack = fleetFixture()
+	object(object(stack.Object["status"])["conditions"].([]any)[0])["reason"] = "IntegrationChanged"
+	if got := readFleet(stack, now); got.decision != "Unknown" || got.approvalSince != 0 {
+		t.Fatal("invalid integration kept diagnostics", got)
 	}
 }

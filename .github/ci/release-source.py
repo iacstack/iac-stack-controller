@@ -160,19 +160,65 @@ def verify(manifest_path, owner):
     return {"reference": reference, "archive": data["source_archive"], "sha256": data["source_archive_sha256"]}
 
 
-def publish(bundle, manifest_path, owner):
-    subprocess.run(["python3", str(ROOT / "scripts/check-license.py"), "--release"], cwd=ROOT, check=True, capture_output=True)
-    data = check(bundle, manifest_path)
+def copy_source(bundle, data, owner, options=(), env=None):
     ref = repository(owner) + ":source-" + data["version"]
-    existing = run_oras(["manifest", "fetch", "--descriptor", ref])
+    existing = run_oras(["manifest", "fetch", *options, "--descriptor", ref], env)
     if existing.returncode == 0:
         require(json.loads(existing.stdout)["digest"] == data["source_oci_digest"], "Source tag already points to different content")
     else:
         require(re.search(rb"MANIFEST_UNKNOWN|NAME_UNKNOWN|404\s*Not\s*Found|manifest unknown|name unknown|: not found", existing.stderr), "Cannot preflight source destination")
-        copied = run_oras(["cp", "--from-oci-layout", str(bundle / "source-oci") + "@" + data["source_oci_digest"], ref])
+        copied = run_oras(["cp", "--from-oci-layout", str(bundle / "source-oci") + "@" + data["source_oci_digest"], *options, ref], env)
         require(copied.returncode == 0, "Source publication failed")
-    # Never authorize non-source copies before an anonymous, content-bound read.
-    return verify(manifest_path, owner)
+
+
+def publish(bundle, manifest_path, owner, source_only=False):
+    arguments = ["python3", "-B", str(ROOT / "scripts/check-license.py"), "--release"]
+    if source_only:
+        require(owner == "iacstack", "Scoped source publication uses only the existing public Controller repository")
+        arguments += ["--source-only", "--bundle", str(bundle.resolve())]
+    authorization = subprocess.run(arguments, cwd=ROOT, check=True, capture_output=True)
+    scoped = json.loads(authorization.stdout) if source_only else None
+    data = check(bundle, manifest_path)
+    if source_only:
+        require(scoped["status"] == "SOURCE_ONLY_AUTHORIZED" and scoped["scope"] == "SOURCE_OCI_ONLY",
+                "No source-only publication authorization")
+        for field, key in [("source_sha", "candidateSHA"), ("source_tree", "candidateTree"), ("version", "version"),
+                           ("source_archive_sha256", "sourceArchiveSHA256"), ("source_oci_digest", "sourceOCIDigest")]:
+            require(data[field] == scoped[key], "Source authorization differs before publication: " + field)
+    if source_only:
+        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        actor = os.environ.get("GITHUB_ACTOR")
+        require(token and actor, "Source publication credentials are unavailable")
+        with tempfile.TemporaryDirectory(prefix="iacstack-source-write-") as temporary:
+            config = Path(temporary) / "registry.json"
+            config.write_text('{"auths":{}}')
+            config.chmod(0o600)
+            env = dict(os.environ, ORAS_REGISTRY_CONFIG=str(config), DOCKER_CONFIG=temporary)
+            login = subprocess.run(["oras", "login", "ghcr.io", "--registry-config", str(config),
+                                    "--username", actor, "--password-stdin"], input=token.encode(),
+                                   capture_output=True, env=env)
+            require(login.returncode == 0, "Source publication login failed")
+            copy_source(bundle, data, owner, ["--registry-config", str(config)], env)
+        # The write credentials/config are already gone before anonymous read.
+    else:
+        copy_source(bundle, data, owner)
+    # Source-only authorization never approves non-source artifacts. Availability
+    # becomes a fact only after the actual credential-free content-bound read.
+    result = verify(manifest_path, owner)
+    if source_only:
+        require(scoped["status"] == "SOURCE_ONLY_AUTHORIZED" and scoped["scope"] == "SOURCE_OCI_ONLY"
+                and result["sha256"] == scoped["sourceArchiveSHA256"]
+                and data["source_oci_digest"] == scoped["sourceOCIDigest"], "Source authorization/proof differs")
+        proof = dict(scoped, schema=1, status="PASS", anonymousRead=True, reference=result["reference"], archive=result["archive"])
+        target = bundle / "source-publication-proof.json"
+        raw = encoded(proof)
+        if target.exists() or target.is_symlink():
+            require(not target.is_symlink() and target.read_bytes() == raw, "Refuse an altered/existing source proof")
+        else:
+            with target.open("xb") as destination:
+                destination.write(raw)
+        return proof
+    return result
 
 
 def main():
@@ -185,14 +231,16 @@ def main():
     parser.add_argument("--tree")
     parser.add_argument("--version")
     parser.add_argument("--owner")
+    parser.add_argument("--source-only", action="store_true", help="Explicit fixed-v0.5 source-form authorization; never binary approval")
     args = parser.parse_args()
     try:
+        require(not args.source_only or args.action == "publish", "Source-only scope is valid only for publication")
         if args.action == "create":
             result = create(args.bundle, args.archive, args.revision, args.tree, args.version)
         elif args.action == "check":
             result = check(args.bundle, args.manifest)
         elif args.action == "publish":
-            result = publish(args.bundle, args.manifest, args.owner)
+            result = publish(args.bundle, args.manifest, args.owner, args.source_only)
         else:
             result = verify(args.manifest, args.owner)
         print(json.dumps(result, sort_keys=True))

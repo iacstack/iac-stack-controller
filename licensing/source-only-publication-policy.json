@@ -1,0 +1,33 @@
+{
+  "authority": "Explicit maintainer instruction on 2026-12-23 to publish the verified original source forms after checks; approval of this policy follows normal main PR review",
+  "authorization": "source-oci-only",
+  "candidateSHA": "441065d5efef9e6b9236f6c97954dec6258b4d0a",
+  "candidateTree": "06bf0c333064b252bfa7a7a770dd098d4289749d",
+  "conditions": [
+    "Preserve project and upstream terms and the recorded own-material authority; no third-party rights inferred",
+    "Exact original source copies, indexed descriptors, notices and normal actual-artifact receipt must pass before source copy",
+    "Unknown or additional rights/distribution issues block both phases",
+    "Source publication does not assert anonymous availability until the exact OCI/source archive is read without credentials",
+    "Full non-source publication additionally requires actual acceptance/security evidence and an exact current-main artifact review for the run"
+  ],
+  "deferredEngineeringItems": [
+    "Final linux/amd64 product artifact inventory and notice verification for Controller, runners, chart and CLI, including actual shipped upstream/base components",
+    "Applicable upstream component source/access and redistribution conditions for the exact final non-Apache payloads; not publication of all own-project source"
+  ],
+  "exclusions": [
+    "Binary, chart or CLI distribution approval",
+    "Changed candidate, engine terms or paid/hosted distribution model",
+    "Optional Gate/Day2/frontend payloads outside the three official images"
+  ],
+  "nonSourcePublicationAuthorized": false,
+  "releaseReviewSHA256": "7c1eea769297adab18bd9942c05dac2e8dfcb25ffbb9be48df00220cc8d2a55c",
+  "schema": 1,
+  "scope": "Prospective public source-form delivery only for the fixed free/self-hosted v0.5.0 candidate; no binary/release approval",
+  "sourceIndexSHA256": "3106d61d9c456637d7ab91451db2be6ce375c35e91ba3a08dd93518090616748",
+  "sourceRepository": "ghcr.io/iacstack/iacstack-controller",
+  "sourceTag": "source-v0.5.0",
+  "terraformDistributionStatement": "Projeto gratuito e self-hosted, sem servi\u00e7o ou suporte pago vinculado nesta distribui\u00e7\u00e3o",
+  "terraformTermsSHA256": "dc4cb9f6140970b69110d82e8f25545135965ae50f6761ddfd6cd7cf9452bfa9",
+  "version": "v0.5.0",
+  "workflowPath": ".github/workflows/release-candidate.yml"
+}

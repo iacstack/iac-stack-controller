@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Offline same-bundle/run binding and pre-approval transport boundaries."""
+import copy
+import importlib.util
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location('one_run', ROOT / '.github/ci/release-one-run.py')
+M = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(M)
+
+
+class OneRun(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.bundle = self.root / 'bundle'
+        self.bundle.mkdir()
+        self.env = dict(GITHUB_REPOSITORY=M.REPO, GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_REF='refs/heads/main',
+            GITHUB_WORKFLOW_REF=M.WORKFLOW, GITHUB_JOB='verified_package', GITHUB_WORKFLOW_SHA='a' * 40,
+            GITHUB_RUN_ID='123', GITHUB_RUN_ATTEMPT='1', RUNNER_TEMP=str(self.root), BUNDLE=str(self.bundle),
+            GITHUB_STEP_SUMMARY=str(self.root / 'summary.md'))
+        self.patch = patch.dict(os.environ, self.env, clear=True)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.manifest = dict(source_sha=M.SOURCE, source_tree=M.TREE, version=M.VERSION, kind_run_id='51326138605',
+            control_plane_sha='a' * 40, digests={'controller': 'sha256:' + 'b' * 64})
+        (self.bundle / 'manifest.json').write_text(json.dumps(self.manifest))
+
+    def receipt(self):
+        return dict(status='PASS', nativeExit=0, assertionsComplete=True, cleanupComplete=True, engine='terraform', mode='install',
+            candidateSHA=M.SOURCE, sourceTree=M.TREE, bundleManifestSHA256=M.sha(self.bundle / 'manifest.json'),
+            controlPlaneSHA='a' * 40, currentWorkflowRunID='123', currentWorkflowRunAttempt='1', job='verified_package')
+
+    def test_failed_missing_cleanup_or_different_artifacts_never_count_as_acceptance(self):
+        value = self.receipt()
+        M.check_case(value, 'terraform', 'install', M.common(self.bundle))
+        changes = {'nativeExit': 1, 'assertionsComplete': False, 'cleanupComplete': False, 'candidateSHA': 'c' * 40,
+                   'sourceTree': 'c' * 40, 'controlPlaneSHA': 'c' * 40, 'currentWorkflowRunID': '122',
+                   'currentWorkflowRunAttempt': '2', 'bundleManifestSHA256': 'c' * 64, 'mode': 'upgrade'}
+        for key, changed in changes.items():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                M.check_case(dict(value, **{key: changed}), 'terraform', 'install', M.common(self.bundle))
+
+    def test_private_binding_preserves_both_sources_and_rejects_symlinks(self):
+        (self.bundle / 'fixture-oci').write_bytes(b'not a distributed test artifact')
+        M.bind()
+        proof = M.read(self.root / 'release-evidence/producer-binding.json')
+        self.assertEqual(M.SOURCE, proof['product_sha'])
+        self.assertEqual('a' * 40, proof['control_plane_sha'])
+        self.assertEqual(M.sha(self.bundle / 'manifest.json'), proof['manifest_sha256'])
+        self.assertTrue(all(path.stat().st_mode & 0o222 == 0 for path in self.bundle.rglob('*') if path.is_file()))
+        self.assertEqual(0, (self.root / 'release-evidence/producer-files.json').stat().st_mode & 0o222)
+        self.assertEqual(0, (self.root / 'release-evidence/producer-binding.json').stat().st_mode & 0o222)
+        (self.bundle / 'linked').symlink_to(self.bundle / 'fixture-oci')
+        with self.assertRaisesRegex(ValueError, 'Linked'):
+            M.bind()
+
+    def test_control_plane_cannot_be_confused_with_the_product(self):
+        altered = dict(self.manifest, control_plane_sha=M.SOURCE)
+        (self.bundle / 'manifest.json').write_text(json.dumps(altered))
+        with self.assertRaises(ValueError):
+            M.manifest(self.bundle)
+
+    def test_pending_request_never_changes_itself_into_approval(self):
+        self.manifest.update(upstream_sources={'source_index_sha256': 'c' * 64}, source_archive_sha256='d' * 64, source_oci_digest='sha256:' + 'e' * 64)
+        (self.bundle / 'manifest.json').write_text(json.dumps(self.manifest))
+        for name in ['release-acceptance.json', 'release-security.json', 'upstream-source-verification.json', 'source-correspondence.json']:
+            (self.bundle / name).write_text(json.dumps({'checks': {'security': {'status': 'PASS'}}}))
+        (self.bundle / 'source-publication-proof.json').write_text(json.dumps(dict(status='PASS', anonymousRead=True, sourceOnlyPolicySHA256='f' * 64)))
+        before = M.sha(self.bundle / 'manifest.json')
+        M.review_request()
+        request = M.read(self.root / 'release-evidence/approval-request.json')
+        self.assertEqual('pending', request['status'])
+        self.assertTrue(request['unresolved'])
+        self.assertEqual(before, M.sha(self.bundle / 'manifest.json'))
+        self.assertFalse((self.bundle / 'artifact-review.json').exists())
+
+    def test_missing_main_review_times_out_without_creating_an_approval(self):
+        missing = subprocess.CompletedProcess([], 1, '', 'HTTP 404')
+        with patch.object(M.subprocess, 'run', return_value=missing), self.assertRaisesRegex(ValueError, 'pending'):
+            M.wait_review(ROOT, 0)
+        self.assertFalse((self.bundle / 'artifact-review.json').exists())
+
+    def test_current_run_uses_a_real_successful_job_not_a_fabricated_run_completion(self):
+        os.environ['GITHUB_JOB'] = 'promote_verified'
+        current = dict(id=123, run_attempt=1, event='workflow_dispatch', head_branch='main', head_sha='a' * 40,
+            head_repository={'full_name': M.REPO}, path='.github/workflows/release-candidate.yml', status='in_progress', conclusion=None)
+        job = dict(name='Build, verify and publish approved source', status='completed', conclusion='success', run_attempt=1)
+        with patch.object(M, 'gh_json', return_value=current), patch.object(M.subprocess, 'check_output', return_value=json.dumps([{'jobs': [job]}])):
+            M.verify_producer()
+        for bad in [dict(job, conclusion='skipped'), dict(job, status='in_progress'), dict(job, run_attempt=2)]:
+            with patch.object(M, 'gh_json', return_value=current), patch.object(M.subprocess, 'check_output', return_value=json.dumps([{'jobs': [bad]}])), self.assertRaises(ValueError):
+                M.verify_producer()
+        with patch.object(M, 'gh_json', return_value=dict(current, status='completed', conclusion='success')), self.assertRaises(ValueError):
+            M.verify_producer()
+
+    def test_only_sanitized_metadata_precedes_the_actual_release_guard(self):
+        workflow = (ROOT / '.github/workflows/release-candidate.yml').read_text()
+        modern = workflow.split('  verified_package:\n', 1)[1].split('  promote_verified:\n', 1)[0]
+        metadata = modern.split('name: Share only review metadata', 1)[1].split('      - name:', 1)[0]
+        self.assertIn('/release-evidence/approval-request.json', metadata)
+        self.assertIn('/release-evidence/sanitized-checks.json', metadata)
+        self.assertNotIn('path: ${{ runner.temp }}/release-candidate', metadata)
+        self.assertNotIn('private-', metadata)
+        guard = modern.index('control-plane/scripts/check-license.py --release')
+        self.assertLess(guard, modern.index('name: Upload the approved candidate bundle'))
+        self.assertLess(modern.index('release-one-run.py accept'), modern.index('release-source.py publish --source-only'))
+        self.assertNotIn('continue-on-error', modern)
+        package = (ROOT / '.github/ci/release-bundle.sh').read_text()
+        legacy_verify = package.split('verify_kind() {', 1)[1].split('layout_digest() {', 1)[0]
+        self.assertIn('[[ "$sha" == "$GITHUB_SHA" ]]', legacy_verify)
+        self.assertNotIn('IACSTACK_PRODUCT_SHA', legacy_verify)
+
+
+if __name__ == '__main__':
+    unittest.main()

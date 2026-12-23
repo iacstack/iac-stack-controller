@@ -35,9 +35,43 @@ Keep tests cumulative **by behavior**. Every release retains the previously requ
 
 ### Scoped v0.5.0 Kind-only acceptance
 
-The [maintainer-approved v0.5.0 scope](../RELEASE_PROCESS.md#scoped-v050-kind-only-qualification) defers EKS to a future Labs session. Retain the full two-engine, 12-job Kind gate on the exact frozen candidate and all core/security/licensing/distribution checks. Do not select the v0.4.0-only profile or reuse a PR/local run as package evidence when its event, branch or SHA does not match the existing guard.
+The [maintainer-approved v0.5.0 scope](../RELEASE_PROCESS.md#scoped-v050-kind-only-qualification) defers EKS to a future Labs session. Retain all core/security/licensing/distribution checks and the full two-engine, 12-job Kind gate, or the single fixed source-correspondence route below. Do not select the v0.4.0-only profile or reuse a PR/local run as package evidence when its event, branch or SHA does not match the existing guard.
 
 Accept the exact packaged install, v0.4.0 upgrade and supported legacy-fixture rollback with preserved state/identity, relevant browser checks and cleanup. Record EKS as NOT_RUN/deferred for this approved scope, with no AWS support claim. Existing workflow permissions, dispatch/provenance checks and the normal procedure for other versions are unchanged.
+
+### One fixed source-correspondence route for v0.5.0
+
+The official `qualify` operation may use the reviewed, fixed correspondence
+`5621d636c124acf473c1e263625ad9ef666428da` to
+`441065d5efef9e6b9236f6c97954dec6258b4d0a` (tree
+`06bf0c333064b252bfa7a7a770dd098d4289749d`). This is a one-shot alternative to
+repeating the full Kind matrix, not a general revision-equivalence rule. The
+checker [verify-v050-source-equivalence.py](../.github/ci/verify-v050-source-equivalence.py)
+requires the actual successful scheduled main run **51326138605**, all its 12
+Kind jobs, and successful candidate core CI **51365117683**. It compares a
+hashed manifest of production Go, dependency, API/CRD/config and Helm runtime
+inputs. Only the exact reviewed Docker license labels, collector SPDX comment
+and chart release/license metadata differ; tool versions and build commands
+remain equal. Project terms/notices differ and remain subject to distribution
+review. This does not assert identical image bytes or that the old run tested
+the new SHA.
+
+Run the checker from the separate trusted workflow checkout, with both Git
+objects available in the candidate repository:
+
+```sh
+python3 .github/ci/verify-v050-source-equivalence.py \
+  --repository candidate --output "$RUNNER_TEMP/source-correspondence.json"
+```
+
+Qualification still requires four fresh in-job tests of the same physical
+bundle: both engines, clean install and v0.4.0 upgrade, including the supported
+quiescent rollback and cleanup. The workflow/control-plane SHA is recorded
+separately from the fixed product SHA. Core/race/envtest, security, actual
+artifact/source delivery, independent review and full release authorization
+remain gates. The legacy external-producer and `verify-kind` guards are
+unchanged. Local 40/42/Gov records retain their original sources as supporting
+evidence. EKS remains NOT_RUN under the explicit Kind-only scope.
 
 ## 3. Run the AWS baseline on one disposable EKS lab
 

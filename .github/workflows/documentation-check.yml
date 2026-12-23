@@ -46,6 +46,8 @@ jobs:
           python3 -B tests/licensing/test_upstream_sources.py
           python3 -B tests/licensing/test_upstream_artifacts.py
           python3 -B tests/licensing/test_go_module_metadata.py
+          python3 -B tests/licensing/test_artifact_release_review.py
+          python3 -B tests/release/test_one_run.py
       - name: Check optional observability examples
         shell: bash
         run: |

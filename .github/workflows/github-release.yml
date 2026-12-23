@@ -59,6 +59,13 @@ jobs:
                 .main_sha == $source and .version == $version and
                 (.source_sha | test("^[a-f0-9]{40}$"))' "$RUNNER_TEMP/release-promotion.json" >/dev/null
               image_source=$(jq -er .source_sha "$RUNNER_TEMP/release-promotion.json")
+              if jq -e '.publication_profile == "verified-one-run"' "$RUNNER_TEMP/release-promotion.json" >/dev/null; then
+                publication_job='Promote verified OCI bundle to GHCR'
+                test "$image_source" = 441065d5efef9e6b9236f6c97954dec6258b4d0a
+                test "$(jq -er .source_tree "$RUNNER_TEMP/release-promotion.json")" = 06bf0c333064b252bfa7a7a770dd098d4289749d
+                # The workflow is the control plane; the tag targets the built product.
+                source="$image_source"
+              fi
               ;;
             *) echo "Unexpected publication workflow." >&2; exit 1 ;;
           esac

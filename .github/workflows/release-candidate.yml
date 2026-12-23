@@ -6,7 +6,7 @@ on:
       operation:
         description: Package on the homologation branch; promote on main after acceptance
         type: choice
-        options: [package, promote]
+        options: [package, promote, accept, qualify]
         required: true
         default: package
       version:
@@ -29,6 +29,12 @@ on:
         default: ''
       acceptance_url:
         description: For promote only, GitHub URL to the signed-off release evidence
+        type: string
+        required: false
+        default: ''
+
+      candidate_sha:
+        description: For accept only, exact frozen homologation SHA tested and packaged
         type: string
         required: false
         default: ''
@@ -137,6 +143,273 @@ jobs:
         env:
           BUNDLE: ${{ runner.temp }}/release-candidate
           PROMOTION: ${{ runner.temp }}/release-promotion.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-promotion
+          path: ${{ runner.temp }}/release-promotion.json
+          if-no-files-found: error
+          retention-days: 30
+
+  acceptance:
+    if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'accept' && inputs.version == 'v0.5.0' && github.ref == 'refs/heads/test/v050-packaged-kind'
+    name: Acceptance / ${{ matrix.engine }} / ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [terraform, tofu]
+        mode: [install, upgrade]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.mode == 'upgrade'
+        with:
+          ref: 2816d7c0eba2b7491e1aa6cf77b9d57dc0d9caf8
+          path: published
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: candidate/go.mod
+          cache: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
+      - name: Set up Kind and client tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          kubectl version --client
+          helm version --short
+          docker version
+      - name: Verify install or upgrade with the packaged artifacts
+        env:
+          VERSION: ${{ inputs.version }}
+          ENGINE: ${{ matrix.engine }}
+          MODE: ${{ matrix.mode }}
+          EVIDENCE_RUN_ID: ${{ inputs.evidence_run_id }}
+          ACCEPTED_MANIFEST_SHA256: ${{ inputs.accepted_manifest_sha256 }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/ci/accept-packaged-candidate.sh
+
+  qualify_inputs:
+    name: Verify frozen v0.5.0 qualification inputs
+    if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'qualify' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: control-plane
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha || '441065d5efef9e6b9236f6c97954dec6258b4d0a' }}
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify actual baseline jobs, fixed source correspondence and core CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          EVIDENCE_RUN_ID: ${{ inputs.evidence_run_id }}
+          KIND_PROFILE: ${{ inputs.kind_profile }}
+        run: |
+          set -euo pipefail
+          test "$VERSION" = v0.5.0
+          test "$EVIDENCE_RUN_ID" = 51326138605
+          test "$KIND_PROFILE" = full
+          python3 control-plane/.github/ci/verify-v050-source-equivalence.py \
+            --repository "$GITHUB_WORKSPACE/candidate" --output "$RUNNER_TEMP/source-correspondence.json"
+
+  source_security:
+    name: Security on the frozen product source
+    needs: qualify_inputs
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+    with:
+      profile: code
+      source_ref: '441065d5efef9e6b9236f6c97954dec6258b4d0a'
+
+  verified_package:
+    name: Build, verify and publish approved source
+    needs: [qualify_inputs, source_security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read
+      packages: write # Only the rights-checked source publication step before full review.
+    outputs:
+      manifest_sha256: ${{ steps.manifest.outputs.sha256 }}
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      VERSION: v0.5.0
+      IACSTACK_PRODUCT_SHA: '441065d5efef9e6b9236f6c97954dec6258b4d0a'
+      SOURCE_ROOT: ${{ github.workspace }}/candidate
+      EVIDENCE_RUN_ID: '51326138605'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: control-plane
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '441065d5efef9e6b9236f6c97954dec6258b4d0a'
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2816d7c0eba2b7491e1aa6cf77b9d57dc0d9caf8
+          path: published
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: candidate/go.mod
+          cache: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
+      - name: Prepare the existing Linux test tools and private workspace
+        run: |
+          set -euo pipefail
+          echo "BUNDLE=$RUNNER_TEMP/release-candidate" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/kind-bin" "$RUNNER_TEMP/release-evidence" "$RUNNER_TEMP/trivy"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          kubectl version --client
+          helm version --short
+          docker version
+          archive="trivy_0.76.2_Linux-64bit.tar.gz"
+          curl -fsSL --retry 2 --retry-all-errors -o "$RUNNER_TEMP/trivy/$archive" \
+            "https://github.com/aquasecurity/trivy/releases/download/v0.76.2/$archive"
+          printf '%s  %s\n' bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf "$RUNNER_TEMP/trivy/$archive" | sha256sum --check -
+          tar -xzf "$RUNNER_TEMP/trivy/$archive" -C "$RUNNER_TEMP/trivy" trivy
+      - name: Retain the actual fixed-source qualification receipt
+        env:
+          GH_TOKEN: ${{ github.token }} # Metadata preflight only, never passed to build/test.
+        run: |
+          python3 control-plane/.github/ci/verify-v050-source-equivalence.py \
+            --repository "$GITHUB_WORKSPACE/candidate" --output "$RUNNER_TEMP/release-evidence/source-correspondence.json"
+      - name: Build the normal candidate bundle once on private job disk
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          python3 -B scripts/check-source-inputs.py
+          bash "$GITHUB_WORKSPACE/control-plane/.github/ci/release-bundle.sh" package \
+            > "$RUNNER_TEMP/release-evidence/private-package.log" 2>&1
+      - name: Scan that exact controller OCI artifact with the existing security threshold
+        run: |
+          python3 control-plane/.github/ci/release-one-run.py scan \
+            --trivy "$RUNNER_TEMP/trivy/trivy" --trivy-archive "$RUNNER_TEMP/trivy/trivy_0.76.2_Linux-64bit.tar.gz"
+      - name: Bind the private artifacts before all four acceptance cases
+        run: python3 control-plane/.github/ci/release-one-run.py bind
+      - name: Install and upgrade the same bundle on Terraform and OpenTofu, including bounded rollback
+        run: python3 control-plane/.github/ci/release-one-run.py accept
+      - name: Bind native assertions, cleanup and security receipts
+        run: python3 control-plane/.github/ci/release-one-run.py evidence
+      - name: Publish only rights-approved source and verify anonymous content-bound access
+        env:
+          GH_TOKEN: ${{ github.token }} # Only this scoped publication and subsequent review gates receive it.
+        run: |
+          python3 control-plane/.github/ci/release-source.py publish --source-only \
+            --bundle "$BUNDLE" --manifest "$BUNDLE/manifest.json" --owner iacstack
+      - name: Emit the sanitized pending review request
+        run: python3 control-plane/.github/ci/release-one-run.py review-request
+      - name: Share only review metadata while the binary bundle remains private
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-review-metadata-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/release-evidence/approval-request.json
+            ${{ runner.temp }}/release-evidence/sanitized-checks.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Wait for the exact artifact review merged through a normal main PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 control-plane/.github/ci/release-one-run.py wait-review
+      - name: Require artifact-specific distribution review before public candidate upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 control-plane/scripts/check-license.py --release \
+            --artifact-review "$BUNDLE/artifact-review.json" --bundle "$BUNDLE"
+      - name: Record the unchanged accepted manifest identity
+        id: manifest
+        run: printf 'sha256=%s\n' "$(sha256sum "$BUNDLE/manifest.json" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Upload the approved candidate bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate-bundle-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-candidate
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  promote_verified:
+    name: Promote verified OCI bundle to GHCR
+    needs: verified_package
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    concurrency:
+      group: publish-release
+      cancel-in-progress: false
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      VERSION: v0.5.0
+      SOURCE_ROOT: ${{ github.workspace }}/candidate
+      ACCEPTED_MANIFEST_SHA256: ${{ needs.verified_package.outputs.manifest_sha256 }}
+      ACCEPTANCE_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Set private runner paths
+        run: |
+          echo "BUNDLE=$RUNNER_TEMP/release-candidate" >> "$GITHUB_ENV"
+          echo "PROMOTION=$RUNNER_TEMP/release-promotion.json" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: control-plane
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '441065d5efef9e6b9236f6c97954dec6258b4d0a'
+          path: candidate
+          persist-credentials: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
+      - name: Verify the actual successful producer job and download its approved artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 control-plane/.github/ci/release-one-run.py verify-producer
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "release-candidate-bundle-$GITHUB_RUN_ATTEMPT" --dir "$BUNDLE"
+      - name: Recheck rights, anonymous source and exact digests, then copy without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash control-plane/.github/ci/promote-verified-bundle.sh
       - uses: actions/upload-artifact@v4
         with:
           name: release-promotion

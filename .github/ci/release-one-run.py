@@ -139,6 +139,28 @@ def scan(trivy, archive):
           digest=data['digests']['controller'], reportSHA256=sha(report), inputArchiveSHA256=sha(scan_input), **counts)}))
 
 
+def safe_failure_status(value):
+    # Cleanup emits this shape; free-form messages and unknown values stay private.
+    if not isinstance(value, dict) or set(value) != {'execution', 'conditions'}:
+        return None
+    if not isinstance(value['execution'], dict) or not isinstance(value['conditions'], list):
+        return None
+    results = {'Ready', 'Failed', 'ReconcileBlocked', 'Destroyed', 'Retained', 'RunSucceeded'}
+    reasons = {'InvalidExecutionContract', 'Cancelled', 'ExecutionBlocked', 'NoChanges', 'Verified', 'ExecutionFailed'}
+    execution = {key: item for key, item in value['execution'].items()
+                 if (key == 'result' and isinstance(item, str) and item in results)
+                 or (key == 'reason' and isinstance(item, str) and item in reasons)
+                 or (key == 'sequence' and type(item) is int and 0 <= item <= 2147483647)}
+    conditions = []
+    for item in value['conditions'][:32]:
+        if isinstance(item, dict) and item.get('type') == 'Ready' and item.get('status') in ('True', 'False', 'Unknown'):
+            condition = dict(type='Ready', status=item['status'])
+            if isinstance(item.get('reason'), str) and item['reason'] in reasons:
+                condition['reason'] = item['reason']
+            conditions.append(condition)
+    return dict(execution=execution, conditions=conditions) if execution or conditions else None
+
+
 def accept(tools):
     bundle, evidence = paths()
     manifest(bundle)
@@ -160,6 +182,13 @@ def accept(tools):
                     match = re.fullmatch(r'Acceptance assertion failed at script line ([1-9][0-9]{0,5}) \(exit ([0-9]{1,3})\)', message)
                     if match and 1 <= int(match[2]) <= 255:
                         print('Acceptance ' + engine + '/' + mode + ': ' + message, file=sys.stderr)
+                    if len(message) <= 8192:
+                        try:
+                            status = safe_failure_status(json.loads(message))
+                        except ValueError:
+                            status = None
+                        if status:
+                            print('Acceptance ' + engine + '/' + mode + ' status: ' + json.dumps(status, sort_keys=True), file=sys.stderr)
             raise
         check_case(read(result), engine, mode, common(bundle))
 

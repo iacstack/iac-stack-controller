@@ -279,9 +279,16 @@ wait_candidate_crds() {
     crd/iacstackrunrequests.iacstack.io --timeout=120s
 }
 create_stack() {
+  # The published quickstart resolves its first version as a branch, not a SHA.
+  local source_branch=test/release-homologation remote_pin
+  remote_pin="$(git -c credential.helper= ls-remote --exit-code \
+    https://github.com/iacstack/iac-stack-controller.git "refs/heads/$source_branch")" || return 1
+  [[ "$remote_pin" == "$ref"$'\t'"refs/heads/$source_branch" ]] || {
+    echo "Quickstart source branch differs from the frozen candidate" >&2; return 1;
+  }
   # Set the long interval in the first generation. A second spec write can
   # supersede the initial apply and make the visible result NoChanges.
-  sed -e "s|version: main$|version: $ref|" \
+  sed -e "s|version: main$|version: $source_branch|" \
     -e '/^spec:$/a\  reconciliation:\n    driftCheckInterval: 24h' \
     "$example/stack.yaml" | kubectl apply -f -
   wait_result 0

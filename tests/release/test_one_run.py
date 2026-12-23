@@ -159,6 +159,61 @@ class OneRun(unittest.TestCase):
         self.assertNotIn('SENSITIVE_SENTINEL', output.getvalue())
         self.assertIn('SENSITIVE_SENTINEL', (self.root / 'release-evidence/private-terraform-install.log').read_text())
 
+    def test_quickstart_branch_is_pinned_before_apply_and_resolved_sha_stays_required(self):
+        script = (ROOT / '.github/ci/accept-packaged-candidate.sh').read_text()
+        function = 'create_stack() {' + script.split('create_stack() {', 1)[1].split('\nwait_result() {', 1)[0]
+        example = self.root / 'example'
+        example.mkdir()
+        (example / 'stack.yaml').write_text('spec:\n  sourceRef:\n    version: main\n')
+        fake = r'''set -euo pipefail
+git() {
+  [[ "$*" == '-c credential.helper= ls-remote --exit-code https://github.com/iacstack/iac-stack-controller.git refs/heads/test/release-homologation' ]] || return 65
+  printf 'remote\n' >> "$events"
+  [[ "$remote_mode" != missing ]] || return 2
+  printf '%s\trefs/heads/test/release-homologation\n' "$remote_sha"
+}
+kubectl() { printf 'apply\n' >> "$events"; cat > "$rendered"; }
+wait_result() { [[ "$1" == 0 ]]; }
+stack() { printf '{"status":{"resolvedSource":{"reference":"%s"}}}' "$resolved_sha"; }
+assert_no_state_lock() { return 0; }
+configmap() { printf '{"data":{"message":"Hello from IaCStack"}}'; }
+'''
+        for case, remote, resolved, succeeds in [('valid', M.SOURCE, M.SOURCE, True),
+                ('moved', 'b' * 40, M.SOURCE, False), ('missing', M.SOURCE, M.SOURCE, False),
+                ('wrong-resolution', M.SOURCE, 'b' * 40, False)]:
+            with self.subTest(case=case):
+                events, rendered = self.root / (case + '.events'), self.root / (case + '.yaml')
+                env = dict(os.environ, ref=M.SOURCE, example=str(example), events=str(events), rendered=str(rendered),
+                           remote_mode=case, remote_sha=remote, resolved_sha=resolved)
+                result = subprocess.run(['bash', '-c', fake + function + '\ncreate_stack'], env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(succeeds, result.returncode == 0, result.stderr)
+                self.assertEqual(['remote'] if case in ('moved', 'missing') else ['remote', 'apply'], events.read_text().splitlines())
+                if rendered.exists():
+                    self.assertIn('version: test/release-homologation', rendered.read_text())
+                    self.assertIn('driftCheckInterval: 24h', rendered.read_text())
+                    self.assertNotIn('version: ' + M.SOURCE, rendered.read_text())
+
+    def test_failed_acceptance_status_exports_only_closed_values(self):
+        output = io.StringIO()
+        status = dict(execution=dict(result='Failed', reason='ExecutionFailed', sequence=1, message='SECRET_SENTINEL'),
+                      conditions=[dict(type='Ready', status='False', reason='ExecutionFailed', message='SECRET_SENTINEL'),
+                                  dict(type='SECRET_SENTINEL', status='True', reason='SECRET_SENTINEL')])
+        def failed(args, **options):
+            options['stdout'].write((json.dumps(status) + '\n' + json.dumps(dict(execution=dict(reason='SECRET_SENTINEL'), conditions=[])) + '\n').encode())
+            raise subprocess.CalledProcessError(1, args)
+        with patch.object(M, 'run', side_effect=failed), contextlib.redirect_stderr(output), self.assertRaises(subprocess.CalledProcessError):
+            M.accept(ROOT)
+        public = output.getvalue()
+        self.assertTrue(public.startswith('Acceptance terraform/install status: '))
+        self.assertEqual(dict(execution=dict(result='Failed', reason='ExecutionFailed', sequence=1),
+                              conditions=[dict(type='Ready', status='False', reason='ExecutionFailed')]),
+                         json.loads(public.split(' status: ', 1)[1]))
+        self.assertNotIn('SECRET_SENTINEL', public)
+        self.assertIn('SECRET_SENTINEL', (self.root / 'release-evidence/private-terraform-install.log').read_text())
+        self.assertIsNone(M.safe_failure_status(dict(execution=dict(sequence=True), conditions=[])))
+        self.assertIsNone(M.safe_failure_status(dict(execution={}, conditions=[], message='SECRET_SENTINEL')))
+
     def test_cri_queries_put_flags_before_one_reference_and_keep_exact_config(self):
         lines = (ROOT / '.github/ci/accept-packaged-candidate.sh').read_text().splitlines()
         positions = [i for i, line in enumerate(lines) if 'crictl inspecti' in line]

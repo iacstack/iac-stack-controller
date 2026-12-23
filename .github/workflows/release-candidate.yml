@@ -6,7 +6,7 @@ on:
       operation:
         description: Package on the homologation branch; promote on main after acceptance
         type: choice
-        options: [package, promote, accept, qualify]
+        options: [package, promote, accept, qualify, promote-verified]
         required: true
         default: package
       version:
@@ -24,6 +24,11 @@ on:
         default: full
       accepted_manifest_sha256:
         description: For promote only, SHA-256 of the candidate manifest reviewed at acceptance
+        type: string
+        required: false
+        default: ''
+      producer_run_attempt:
+        description: For promote-verified only, exact approved producer run attempt
         type: string
         required: false
         default: ''
@@ -366,6 +371,9 @@ jobs:
   promote_verified:
     name: Promote verified OCI bundle to GHCR
     needs: verified_package
+    if: >-
+      ${{ always() && github.repository == 'iacstack/iac-stack-controller' && github.ref == 'refs/heads/main' &&
+          ((inputs.operation == 'qualify' && needs.verified_package.result == 'success') || inputs.operation == 'promote-verified') }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     permissions:
@@ -379,7 +387,10 @@ jobs:
       PYTHONDONTWRITEBYTECODE: '1'
       VERSION: v0.5.0
       SOURCE_ROOT: ${{ github.workspace }}/candidate
-      ACCEPTED_MANIFEST_SHA256: ${{ needs.verified_package.outputs.manifest_sha256 }}
+      IACSTACK_PROMOTION_MODE: ${{ inputs.operation == 'promote-verified' && 'approved-producer' || 'same-run' }}
+      PRODUCER_RUN_ID: ${{ inputs.operation == 'promote-verified' && inputs.evidence_run_id || github.run_id }}
+      PRODUCER_RUN_ATTEMPT: ${{ inputs.operation == 'promote-verified' && inputs.producer_run_attempt || github.run_attempt }}
+      ACCEPTED_MANIFEST_SHA256: ${{ inputs.operation == 'promote-verified' && inputs.accepted_manifest_sha256 || needs.verified_package.outputs.manifest_sha256 }}
       ACCEPTANCE_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Set private runner paths
@@ -404,8 +415,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 control-plane/.github/ci/release-one-run.py verify-producer
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-            --name "release-candidate-bundle-$GITHUB_RUN_ATTEMPT" --dir "$BUNDLE"
+          gh run download "$PRODUCER_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "release-candidate-bundle-$PRODUCER_RUN_ATTEMPT" --dir "$BUNDLE"
       - name: Recheck rights, anonymous source and exact digests, then copy without rebuilding
         env:
           GH_TOKEN: ${{ github.token }}

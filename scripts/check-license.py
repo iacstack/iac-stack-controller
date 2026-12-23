@@ -99,6 +99,59 @@ def workflow_identity(policy):
     return dict(workflowSHA=control,runID=run,runAttempt=attempt)
 
 
+def approved_producer_identity(policy,manifest,current,producer_run,producer_attempt):
+    # Execution identity is current main. Evidence identity remains the original
+    # successful producer; neither the manifest nor its approved receipts change.
+    original,attempt=number(producer_run),number(producer_attempt)
+    require(original!=current['runID'] and os.environ.get('GITHUB_JOB')=='promote_verified'
+            and os.environ.get('IACSTACK_PROMOTION_MODE')=='approved-producer'
+            and os.environ.get('GITHUB_EVENT_NAME')=='workflow_dispatch'
+            and os.environ.get('GITHUB_REF')=='refs/heads/main'
+            and os.environ.get('GITHUB_WORKFLOW_REF')==REPOSITORY+'/'+policy['workflowPath']+'@refs/heads/main',
+            'Original producer is permitted only in the explicit current-main promotion job')
+    event=read(os.environ['GITHUB_EVENT_PATH'])
+    inputs=event.get('inputs',{})
+    require(inputs.get('operation')=='promote-verified' and inputs.get('version')==policy['version']
+            and inputs.get('evidence_run_id')==original and inputs.get('producer_run_attempt')==attempt
+            and inputs.get('accepted_manifest_sha256')==os.environ.get('ACCEPTED_MANIFEST_SHA256')
+            and re.fullmatch('[a-f0-9]{64}',os.environ.get('ACCEPTED_MANIFEST_SHA256','')),
+            'Explicit original producer/attempt/manifest dispatch inputs are required')
+    actual=gh('actions/runs/'+current['runID'])
+    require(number(actual['id'])==current['runID'] and actual['status']=='in_progress' and actual['conclusion'] is None,
+            'Current promotion execution is not the live main workflow')
+    run=gh('actions/runs/'+original)
+    require(number(run['id'])==original and number(run['run_attempt'])==attempt and run['event']=='workflow_dispatch'
+            and run['head_branch']=='main' and run['path'].split('@')[0]==policy['workflowPath']
+            and run['repository']['full_name']==REPOSITORY and run['head_repository']['full_name']==REPOSITORY
+            and run['status']=='completed' and run['conclusion'] in ('success','failure')
+            and re.fullmatch('[a-f0-9]{40}',run['head_sha']) and manifest.get('control_plane_sha')==run['head_sha'],
+            'Original producer source/run is stale, foreign or incomplete')
+    comparison=gh('compare/'+run['head_sha']+'...'+current['workflowSHA'])
+    require(comparison['status'] in ('ahead','identical'),'Original producer is outside current trusted main ancestry')
+    page=gh('actions/runs/'+original+'/jobs?per_page=100&filter=latest')
+    jobs=page['jobs']
+    require(page['total_count']==len(jobs) and 0<len(jobs)<=100
+            and all(number(job['run_attempt'])==attempt and job['status']=='completed' for job in jobs),
+            'Original job list is incomplete, stale or still active')
+    producers=[job for job in jobs if job['name']=='Build, verify and publish approved source']
+    require(len(producers)==1 and producers[0]['conclusion']=='success','Original artifact producer did not succeed')
+    unsuccessful=[job for job in jobs if job['conclusion'] not in ('success','skipped')]
+    if run['conclusion']=='failure':
+        require(len(unsuccessful)==1 and unsuccessful[0]['name']=='Promote verified OCI bundle to GHCR'
+                and unsuccessful[0]['conclusion']=='failure','Original run failed outside the known promotion job')
+    else:
+        require(not unsuccessful,'Successful original workflow has unknown/failed jobs')
+    page=gh('actions/runs/'+original+'/artifacts?per_page=100')
+    artifacts=page['artifacts']
+    require(page['total_count']==len(artifacts) and len(artifacts)<=100,'Original artifact list is incomplete')
+    named=[item for item in artifacts if item['name']=='release-candidate-bundle-'+attempt]
+    require(len(named)==1 and named[0]['expired'] is False
+            and number(named[0]['workflow_run']['id'])==original
+            and named[0]['workflow_run']['head_sha']==run['head_sha'],
+            'Approved producer artifact is absent, expired, ambiguous or from another source')
+    return dict(workflowSHA=run['head_sha'],runID=original,runAttempt=attempt)
+
+
 def load_verifier():
     sys.path.insert(0,str(ROOT/'scripts'))
     spec=importlib.util.spec_from_file_location('scoped_upstream_verifier',ROOT/'scripts/verify-upstream-source-artifacts.py')
@@ -112,7 +165,7 @@ def paired_source_check(bundle):
     item.check(bundle,bundle/'manifest.json')
 
 
-def scoped_inputs(bundle,review):
+def scoped_inputs(bundle,review,producer=None):
     policy=read(CONTROL_ROOT/POLICY)
     require(policy['schema']==1 and policy['authorization']=='source-oci-only'
             and policy['nonSourcePublicationAuthorized'] is False
@@ -134,6 +187,9 @@ def scoped_inputs(bundle,review):
     manifest=read(bundle/'manifest.json')
     require(manifest['source_sha']==policy['candidateSHA'] and manifest['source_tree']==policy['candidateTree']
             and manifest['version']==policy['version'],'Bundle is outside scoped source authorization')
+    if producer is not None:
+        require(sha(bundle/'manifest.json')==os.environ.get('ACCEPTED_MANIFEST_SHA256'),'Accepted original manifest hash differs')
+        identity=approved_producer_identity(policy,manifest,identity,*producer)
     # This validates the normal post-package actual-image receipt, not an
     # alternate/private adapter receipt. It also checks the physical originals.
     verifier=load_verifier()
@@ -248,8 +304,16 @@ def main():
     parser.add_argument('--release',action='store_true');parser.add_argument('--review-input-digest',action='store_true')
     parser.add_argument('--source-only',action='store_true');parser.add_argument('--artifact-review',type=Path)
     parser.add_argument('--bundle',type=Path)
+    parser.add_argument('--producer-run-id');parser.add_argument('--producer-run-attempt')
     args=parser.parse_args()
     try:
+        producer=None
+        if args.producer_run_id is not None or args.producer_run_attempt is not None:
+            require(args.producer_run_id is not None and args.producer_run_attempt is not None
+                    and args.release and args.artifact_review is not None and args.bundle is not None
+                    and not args.source_only and not args.review_input_digest,
+                    'Original producer flags require the full artifact-review gate only')
+            producer=(number(args.producer_run_id),number(args.producer_run_attempt))
         if args.review_input_digest:
             require(not(args.release or args.source_only or args.artifact_review or args.bundle),'Digest mode does not authorize publication')
             print(review_digest());return
@@ -261,12 +325,16 @@ def main():
             clean(ROOT)
         if args.source_only or args.artifact_review:
             require(args.bundle is not None,'Scoped gates require the actual bundle')
-            bundle,manifest,policy,identity=scoped_inputs(args.bundle,review)
+            bundle,manifest,policy,identity=scoped_inputs(args.bundle,review,producer)
             if args.source_only:
                 print(json.dumps(dict(identity,schema=1,status='SOURCE_ONLY_AUTHORIZED',scope='SOURCE_OCI_ONLY'),sort_keys=True));return
             expected=artifact_inputs(bundle,manifest,identity)
             main_sha=trusted_review(args.artifact_review,identity,expected)
-            print(json.dumps(dict(identity,status='FULL_ARTIFACT_REVIEW_APPROVED',reviewMainSHA=main_sha),sort_keys=True));return
+            result=dict(identity,status='FULL_ARTIFACT_REVIEW_APPROVED',reviewMainSHA=main_sha)
+            if producer is not None:
+                result['promotionExecution']=dict(workflowSHA=os.environ['GITHUB_WORKFLOW_SHA'],
+                    runID=number(os.environ['GITHUB_RUN_ID']),runAttempt=number(os.environ['GITHUB_RUN_ATTEMPT']))
+            print(json.dumps(result,sort_keys=True));return
         if args.release and (review['status']!='approved' or review['unresolved']):
             raise ValueError('complete the artifact-specific rights, notices, source-availability and redistribution review in licensing/release-review.json')
         if args.release and review.get('reviewedInputsSHA256')!=review_digest():

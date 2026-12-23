@@ -289,11 +289,51 @@ def verify_producer():
          and result['head_sha'] == ctx['workflowSHA'] and result['head_repository']['full_name'] == REPO
          and result['path'].split('@')[0] == '.github/workflows/release-candidate.yml'
          and result['status'] == 'in_progress' and result['conclusion'] is None, 'Wrong current workflow run')
+    mode = os.environ.get('IACSTACK_PROMOTION_MODE', 'same-run')
+    need(mode in ('same-run', 'approved-producer'), 'Unknown promotion input mode')
+    producer = dict(runID=ctx['runID'], runAttempt=ctx['runAttempt'], workflowSHA=ctx['workflowSHA'])
+    if mode == 'approved-producer':
+        event = read(os.environ['GITHUB_EVENT_PATH'])
+        inputs = event.get('inputs', {})
+        original, attempt = os.environ.get('PRODUCER_RUN_ID', ''), os.environ.get('PRODUCER_RUN_ATTEMPT', '')
+        need(re.fullmatch('[1-9][0-9]*', original) and re.fullmatch('[1-9][0-9]*', attempt)
+             and original != ctx['runID'] and inputs.get('operation') == 'promote-verified'
+             and inputs.get('version') == VERSION and inputs.get('evidence_run_id') == original
+             and inputs.get('producer_run_attempt') == attempt
+             and inputs.get('accepted_manifest_sha256') == os.environ.get('ACCEPTED_MANIFEST_SHA256')
+             and re.fullmatch('[a-f0-9]{64}', os.environ.get('ACCEPTED_MANIFEST_SHA256', '')),
+             'Explicit original producer/attempt/manifest inputs are required')
+        result = gh_json('repos/' + REPO + '/actions/runs/' + original)
+        need(str(result['id']) == original and str(result['run_attempt']) == attempt
+             and result['event'] == 'workflow_dispatch' and result['head_branch'] == 'main'
+             and result['head_repository']['full_name'] == REPO and result['repository']['full_name'] == REPO
+             and result['path'].split('@')[0] == '.github/workflows/release-candidate.yml'
+             and result['status'] == 'completed' and result['conclusion'] in ('success', 'failure')
+             and re.fullmatch('[a-f0-9]{40}', result['head_sha']), 'Original producer run is not a completed trusted main workflow')
+        need(gh_json('repos/' + REPO + '/compare/' + result['head_sha'] + '...' + ctx['workflowSHA'])['status'] in ('ahead', 'identical'),
+             'Original producer is outside the current trusted main lineage')
+        producer = dict(runID=original, runAttempt=attempt, workflowSHA=result['head_sha'])
     pages = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
-        'repos/' + REPO + '/actions/runs/' + ctx['runID'] + '/jobs?per_page=100&filter=latest'], text=True))
-    jobs = [job for page in pages for job in page['jobs'] if job['name'] == 'Build, verify and publish approved source']
+        'repos/' + REPO + '/actions/runs/' + producer['runID'] + '/jobs?per_page=100&filter=latest'], text=True))
+    all_jobs = [job for page in pages for job in page['jobs']]
+    jobs = [job for job in all_jobs if job['name'] == 'Build, verify and publish approved source']
     need(len(jobs) == 1 and jobs[0]['status'] == 'completed' and jobs[0]['conclusion'] == 'success'
-         and str(jobs[0]['run_attempt']) == ctx['runAttempt'], 'Current producer job is not successful')
+         and str(jobs[0]['run_attempt']) == producer['runAttempt'], 'Original/current producer job is not successful')
+    if mode == 'approved-producer':
+        if result['conclusion'] == 'failure':
+            failed = [job for job in all_jobs if job.get('conclusion') not in ('success', 'skipped')]
+            need(len(failed) == 1 and failed[0]['name'] == 'Promote verified OCI bundle to GHCR'
+                 and failed[0]['status'] == 'completed' and failed[0]['conclusion'] == 'failure'
+                 and str(failed[0]['run_attempt']) == producer['runAttempt'], 'Original workflow failed outside promotion')
+        pages = json.loads(subprocess.check_output(['gh', 'api', '--paginate', '--slurp',
+            'repos/' + REPO + '/actions/runs/' + producer['runID'] + '/artifacts?per_page=100'], text=True))
+        artifacts = [item for page in pages for item in page['artifacts']
+                     if item['name'] == 'release-candidate-bundle-' + producer['runAttempt']]
+        need(len(artifacts) == 1 and artifacts[0]['expired'] is False
+             and str(artifacts[0]['workflow_run']['id']) == producer['runID']
+             and artifacts[0]['workflow_run']['head_sha'] == producer['workflowSHA'],
+             'Exact approved producer artifact is absent, expired or ambiguous')
+    return producer
 
 
 def main():
@@ -310,7 +350,7 @@ def main():
     elif args.phase == 'evidence': evidence()
     elif args.phase == 'review-request': review_request()
     elif args.phase == 'wait-review': wait_review(args.tools, args.wait_seconds)
-    else: verify_producer()
+    else: print(json.dumps(verify_producer(), sort_keys=True))
 
 
 if __name__ == '__main__':

@@ -276,5 +276,111 @@ class SourceOnlyPublisher(unittest.TestCase):
             self.assertEqual(result,json.loads((self.bundle/'source-publication-proof.json').read_bytes()))
 
 
+class ApprovedProducerRetry(unittest.TestCase):
+    def setUp(self):
+        self.fixture=ArtifactReview('test_full_only_accepts_exact_actual_evidence_and_current_main_bytes')
+        f=self.fixture;f.setUp();self.addCleanup(f.doCleanups)
+        f.manifest['control_plane_sha']=f.control
+        (f.bundle/'manifest.json').write_text(json.dumps(f.manifest))
+        self.original,self.expected,self.approval,_=f.completed()
+        self.producer_run=self.original['runID'];self.producer_attempt=self.original['runAttempt']
+        self.current_run='29';self.current_control='e'*40
+        self.original_run=dict(f.run_api,id=int(self.producer_run),status='completed',conclusion='failure')
+        self.current_run_api=dict(f.run_api,id=29,run_attempt=1,head_sha=self.current_control,status='in_progress',conclusion=None)
+        self.jobs=[dict(name='Build, verify and publish approved source',run_attempt=int(self.producer_attempt),status='completed',conclusion='success'),
+                   dict(name='Promote verified OCI bundle to GHCR',run_attempt=int(self.producer_attempt),status='completed',conclusion='failure')]
+        self.artifacts=[dict(name='release-candidate-bundle-'+self.producer_attempt,expired=False,
+                       workflow_run=dict(id=int(self.producer_run),head_sha=self.original['workflowSHA']))]
+        self.comparison='ahead'
+        self.event=Path(f.temp.name)/'current-event.json'
+        self.inputs=dict(operation='promote-verified',version='v0.5.0',evidence_run_id=self.producer_run,
+            producer_run_attempt=self.producer_attempt,accepted_manifest_sha256=G.sha(f.bundle/'manifest.json'))
+        self.write_event()
+        f.control=self.current_control;f.main='f'*40
+        self.env=dict(GITHUB_RUN_ID=self.current_run,GITHUB_RUN_ATTEMPT='1',GITHUB_WORKFLOW_SHA=self.current_control,
+            GITHUB_JOB='promote_verified',GITHUB_EVENT_NAME='workflow_dispatch',GITHUB_REF='refs/heads/main',
+            GITHUB_WORKFLOW_REF=G.REPOSITORY+'/'+f.policy['workflowPath']+'@refs/heads/main',
+            GITHUB_EVENT_PATH=str(self.event),IACSTACK_PROMOTION_MODE='approved-producer',
+            ACCEPTED_MANIFEST_SHA256=self.inputs['accepted_manifest_sha256'])
+        context=patch.dict(G.os.environ,self.env);context.start();self.addCleanup(context.stop)
+        context=patch.object(G,'gh',side_effect=self.gh);context.start();self.addCleanup(context.stop)
+
+    def write_event(self):
+        self.event.write_text(json.dumps({'inputs':self.inputs}))
+
+    def gh(self,path):
+        if path=='actions/runs/'+self.current_run:
+            return self.current_run_api
+        if path=='actions/runs/'+self.producer_run:
+            return self.original_run
+        if path=='actions/runs/'+self.producer_run+'/jobs?per_page=100&filter=latest':
+            return dict(total_count=len(self.jobs),jobs=self.jobs)
+        if path=='actions/runs/'+self.producer_run+'/artifacts?per_page=100':
+            return dict(total_count=len(self.artifacts),artifacts=self.artifacts)
+        if path=='compare/'+self.original['workflowSHA']+'...'+self.current_control:
+            return {'status':self.comparison}
+        if path.startswith('compare/'):
+            return {'status':'ahead'}
+        return self.fixture.gh(path)
+
+    def retry(self):
+        f=self.fixture
+        return G.scoped_inputs(f.bundle,G.legal_inputs(),(self.producer_run,self.producer_attempt))
+
+    def test_failed_promotion_with_successful_producer_keeps_all_original_proof_bytes(self):
+        f=self.fixture
+        before={p.name:G.sha(p) for p in f.bundle.iterdir() if p.is_file()}
+        bundle,manifest,_,identity=self.retry()
+        self.assertEqual(identity['workflowSHA'],self.original['workflowSHA'])
+        self.assertEqual(identity['runID'],self.producer_run)
+        self.assertNotEqual(identity['runID'],G.os.environ['GITHUB_RUN_ID'])
+        expected=G.artifact_inputs(bundle,manifest,identity)
+        G.trusted_review(self.approval,identity,expected)
+        self.assertEqual(before,{p.name:G.sha(p) for p in f.bundle.iterdir() if p.is_file()})
+        self.original_run['conclusion']='success';self.jobs[1]['conclusion']='success'
+        self.assertEqual(self.retry()[-1]['runID'],self.producer_run)
+
+    def test_foreign_incomplete_stale_failed_producer_or_ancestry_is_rejected(self):
+        for key,value in [('head_branch','topic'),('run_attempt',3),('status','in_progress'),('conclusion','cancelled'),
+                          ('head_sha','a'*40),('head_repository',{'full_name':'foreign/repo'})]:
+            previous=self.original_run[key];self.original_run[key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):self.retry()
+            self.original_run[key]=previous
+        self.jobs[0]['conclusion']='failure'
+        with self.assertRaises(ValueError):self.retry()
+        self.jobs[0]['conclusion']='success';self.comparison='behind'
+        with self.assertRaises(ValueError):self.retry()
+
+    def test_any_additional_cancelled_timed_out_unknown_or_failed_job_blocks(self):
+        for result in ('cancelled','timed_out','action_required','failure',None):
+            self.jobs.append(dict(name='Unrelated protected job',status='completed',run_attempt=2,conclusion=result))
+            with self.subTest(result=result),self.assertRaises(ValueError):self.retry()
+            self.jobs.pop()
+        self.jobs[1]['name']='A failed acceptance job'
+        with self.assertRaises(ValueError):self.retry()
+
+    def test_expired_missing_duplicate_or_wrong_source_artifact_blocks(self):
+        original=copy.deepcopy(self.artifacts)
+        for values in ([],original*2,[dict(original[0],expired=True)],
+                       [dict(original[0],workflow_run=dict(id=17,head_sha='a'*40))]):
+            self.artifacts=values
+            with self.subTest(values=values),self.assertRaises(ValueError):self.retry()
+
+    def test_current_job_operation_manifest_and_source_only_cannot_reuse_retry_flags(self):
+        with patch.dict(G.os.environ,{'GITHUB_JOB':'verified_package'}),self.assertRaises(ValueError):self.retry()
+        self.current_run_api['status']='completed'
+        with self.assertRaises(ValueError):self.retry()
+        self.current_run_api['status']='in_progress'
+        for key,value in [('operation','qualify'),('evidence_run_id','18'),('producer_run_attempt','1'),
+                          ('accepted_manifest_sha256','a'*64)]:
+            previous=self.inputs[key];self.inputs[key]=value;self.write_event()
+            with self.subTest(key=key),self.assertRaises(ValueError):self.retry()
+            self.inputs[key]=previous;self.write_event()
+        for args in (['--producer-run-id','17'],['--release','--source-only','--bundle',str(self.fixture.bundle),
+                     '--producer-run-id','17','--producer-run-attempt','2'],
+                     ['--review-input-digest','--producer-run-id','17','--producer-run-attempt','2']):
+            with patch.object(sys,'argv',['check-license.py',*args]),self.subTest(args=args),self.assertRaises(SystemExit):G.main()
+
+
 if __name__=='__main__':
     unittest.main()

@@ -9,17 +9,27 @@ import (
 
 type Data = map[string]any
 
+// RunRequestBinding identifies an individually admitted operation. It does not
+// grant authorization; the effective intent, workflow and claim still bind it.
+type RunRequestBinding struct {
+	Name           string `json:"name"`
+	UID            string `json:"uid"`
+	BaseIntentHash string `json:"baseIntentHash"`
+	OverridesHash  string `json:"overridesHash"`
+}
+
 type Intent struct {
-	Stack              string            `json:"stack"`
-	Namespace          string            `json:"namespace"`
-	UID                string            `json:"uid"`
-	Generation         int64             `json:"generation"`
-	RevisionAnnotation string            `json:"revisionAnnotation"`
-	Deleting           bool              `json:"deleting"`
-	WorkflowRef        *api.WorkflowRef  `json:"workflowRef,omitempty"`
-	SourceRef          api.SourceRef     `json:"sourceRef"`
-	Inputs             map[string]string `json:"inputs"`
-	Operation          Operation         `json:"operation"`
+	RunRequest         *RunRequestBinding `json:"runRequest,omitempty"`
+	Stack              string             `json:"stack"`
+	Namespace          string             `json:"namespace"`
+	UID                string             `json:"uid"`
+	Generation         int64              `json:"generation"`
+	RevisionAnnotation string             `json:"revisionAnnotation"`
+	Deleting           bool               `json:"deleting"`
+	WorkflowRef        *api.WorkflowRef   `json:"workflowRef,omitempty"`
+	SourceRef          api.SourceRef      `json:"sourceRef"`
+	Inputs             map[string]string  `json:"inputs"`
+	Operation          Operation          `json:"operation"`
 }
 
 type Operation string

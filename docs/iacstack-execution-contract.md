@@ -40,6 +40,22 @@ O adapter publica um parâmetro global de entrada chamado `intent` na pipeline d
 
 Ao agendar, o controller monta o nome do Workflow a partir do nome do CR, de um trecho do hash da intenção e da sequência. Substitui pontos por hífens e encurta o prefixo quando necessário para respeitar o limite de 63 caracteres da label dos Pods. As tentativas já registradas são acompanhadas pelo nome persistido em `status.execution.workflow`.
 
+### Solicitação individual (candidata v0.5.0)
+
+Uma tentativa de `IaCStackRunRequest` inclui opcionalmente `intent.runRequest`
+com `name`, `uid`, `baseIntentHash` e `overridesHash`. O hash da intenção efetiva
+inclui esse vínculo e os inputs congelados; a configuração base fica separada
+no status. Isso não concede aprovação ou autorização. Envelopes legados omitem
+o campo e preservam seu formato.
+
+O runner de uma solicitação individual precisa da CLI candidata e define
+`IACSTACK_WORKFLOW_UID` com o UID real do Argo (`{{workflow.uid}}`) antes de
+`authorization claim`. O claim confere esse UID, o vínculo do pedido e o
+snapshot base, além dos controles existentes. Uma execução com UID substituído
+não pode completar a tentativa anterior; a reserva fica bloqueada para
+investigação quando seu encerramento é desconhecido. Não há bypass por um
+pedido aceito. Consulte [o contrato dos pedidos](run-request-api.md).
+
 ## Saídas globais
 
 As saídas são strings JSON com `workflow` e `intentHash` iguais aos da solicitação. Na pipeline de referência, os nomes têm este mapeamento.
@@ -151,5 +167,6 @@ manual preservam as verificações de aprovação humana e autorização técnic
   integração local à stack seguem o mesmo contrato. Observar várias stacks
   não concede novas permissões aos respectivos Workflows.
 - Atualizações compatíveis preservam os aliases e as tentativas reservadas.
-  Documente a migração antes de descontinuar uma interface. Esta etapa não
-  altera o contrato do runner nem requer migração de CRDs.
+  Documente a migração antes de descontinuar uma interface. Os envelopes legados não
+  precisam de migração. O recurso individual da candidata requer atualização
+  explícita dos CRDs e runner compatível, como descrito acima.

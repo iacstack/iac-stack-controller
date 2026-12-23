@@ -202,7 +202,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		deadline, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
-		switch err := claim(deadline, client, req, token, time.Second); err {
+		switch err := claim(deadline, client, req, token, time.Second, getenv("IACSTACK_WORKFLOW_UID")); err {
 		case nil:
 			return 0
 		case errClaimRejected:

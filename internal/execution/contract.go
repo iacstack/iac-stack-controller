@@ -64,6 +64,14 @@ func DecodeRequest(raw []byte, workflow string) (Request, error) {
 		return Request{}, errors.New("identidade ou campos obrigatórios da intenção inválidos")
 	}
 
+	if binding := intent.RunRequest; binding != nil {
+		if len(validation.IsDNS1123Subdomain(binding.Name)) != 0 ||
+			!ValidOpaque(binding.UID) || !digest.MatchString(binding.BaseIntentHash) ||
+			!digest.MatchString(binding.OverridesHash) || intent.Operation != Apply || intent.Deleting {
+			return Request{}, errors.New("vínculo da solicitação individual inválido")
+		}
+	}
+
 	// O round trip recusa campos obrigatórios ausentes e null em campos
 	// escalares, que o decoder Go pode converter silenciosamente em zero.
 	canonical, err := json.Marshal(req)

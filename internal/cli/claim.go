@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"time"
@@ -62,7 +64,7 @@ func (s restStacks) PatchClaim(ctx context.Context, name string, patch []byte) (
 	return &stack, err
 }
 
-func claim(ctx context.Context, client stackStatusClient, req execution.Request, token string, poll time.Duration) error {
+func claim(ctx context.Context, client stackStatusClient, req execution.Request, token string, poll time.Duration, workflowUID ...string) error {
 	intent, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&req.Intent)
 	if err != nil {
 		return errClaimUnknown
@@ -83,7 +85,7 @@ func claim(ctx context.Context, client stackStatusClient, req execution.Request,
 		case err != nil:
 			return errClaimUnknown
 		}
-		ready, err := claimable(stack, req, intent, token)
+		ready, err := claimable(stack, req, intent, token, workflowUID...)
 		if err != nil {
 			return err
 		}
@@ -135,7 +137,7 @@ func staleVersion(err error) bool {
 		strings.Contains(message, "/metadata/resourceVersion") && strings.Contains(message, "test failed")
 }
 
-func claimable(stack *unstructured.Unstructured, req execution.Request, intent map[string]any, token string) (bool, error) {
+func claimable(stack *unstructured.Unstructured, req execution.Request, intent map[string]any, token string, workflowUID ...string) (bool, error) {
 	if stack == nil {
 		return false, errClaimUnknown
 	}
@@ -154,6 +156,24 @@ func claimable(stack *unstructured.Unstructured, req execution.Request, intent m
 		run["workflow"] != req.Workflow || run["intentHash"] != req.IntentHash ||
 		!reflect.DeepEqual(run["intent"], intent) {
 		return false, errClaimRejected
+	}
+	if binding := desired.RunRequest; binding != nil {
+		if len(workflowUID) != 1 || !execution.ValidOpaque(workflowUID[0]) ||
+			(run["workflowUID"] != nil && run["workflowUID"] != "" && run["workflowUID"] != workflowUID[0]) ||
+			(run["authorization"] != nil && run["authorization"] != "" && run["workflowUID"] != workflowUID[0]) {
+			return false, errClaimRejected
+		}
+
+		saved, _, err := unstructured.NestedMap(stack.Object, "status", "execution", "runRequest")
+		expected, convertErr := runtime.DefaultUnstructuredConverter.ToUnstructured(binding)
+		base, _, baseErr := unstructured.NestedMap(stack.Object, "status", "execution", "baseIntent")
+		wire, marshalErr := json.Marshal(base)
+		if err != nil || convertErr != nil || baseErr != nil || marshalErr != nil || !reflect.DeepEqual(saved, expected) ||
+			fmt.Sprintf("%x", sha256.Sum256(wire)) != binding.BaseIntentHash || base["uid"] != desired.UID ||
+			base["stack"] != desired.Stack || base["namespace"] != desired.Namespace || base["generation"] != desired.Generation ||
+			base["revisionAnnotation"] != desired.RevisionAnnotation || base["runRequest"] != nil {
+			return false, errClaimRejected
+		}
 	}
 	if desired.Deleting {
 		snapshot, _, err := unstructured.NestedMap(stack.Object, "status", "deletionIntent")

@@ -171,6 +171,11 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	if !eligible {
 		return done(r.report(ctx, o, "ReconcilePending", dependency, "Verifique o grafo e o estado das stacks do namespace.", M{}))
 	}
+	// The additive API may be installed before the individual-request runtime.
+	// Never interpret OnDemand as a legacy GitOps trigger during that rollout.
+	if obj(obj(o.Object["spec"])["reconciliation"])["mode"] == string(api.ReconciliationOnDemand) {
+		return done(r.report(ctx, o, "Idle", "OnDemandIdle", "Aguardando solicitação explícita elegível.", M{}))
+	}
 	trigger := "GitOps"
 	var reconcileRequest M
 	var scheduleKind string

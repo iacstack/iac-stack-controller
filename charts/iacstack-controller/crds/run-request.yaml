@@ -1,0 +1,151 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: iacstackrunrequests.iacstack.io
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  group: iacstack.io
+  scope: Namespaced
+  names:
+    kind: IaCStackRunRequest
+    plural: iacstackrunrequests
+    singular: iacstackrunrequest
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - name: Stack
+          type: string
+          jsonPath: .spec.stackRef.name
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Workflow
+          type: string
+          jsonPath: .status.workflow.name
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [stackRef]
+              description: Immutable identity and non-sensitive per-attempt data. Creation is restricted to maintainers unless an external target-authorizing boundary is configured.
+              x-kubernetes-validations:
+                - rule: self == oldSelf
+                  message: A submitted run request cannot be changed; create a different request.
+              properties:
+                stackRef:
+                  type: object
+                  required: [name, uid, generation]
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 253
+                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                    uid:
+                      type: string
+                      minLength: 1
+                      maxLength: 128
+                    generation:
+                      type: integer
+                      format: int64
+                      minimum: 1
+                    revisionAnnotation:
+                      type: string
+                      maxLength: 256
+                      default: ''
+                      description: Exact expected iacstack.io/revision annotation; absent means empty, never any revision.
+                runtimeOverrides:
+                  type: object
+                  maxProperties: 32
+                  description: Non-sensitive data only. The controller rejects unlisted keys, invalid values or a total UTF-8 key/value budget above 8192 bytes.
+                  x-kubernetes-validations:
+                    - rule: "self.all(k, size(k) >= 1 && size(k) <= 64 && k.matches('^[A-Za-z][A-Za-z0-9_]*$'))"
+                      message: Override names must be ASCII identifiers of 1 to 64 characters.
+                  additionalProperties:
+                    type: string
+                    maxLength: 256
+                    pattern: '^[^\x00-\x1F\x7F]*$'
+            status:
+              type: object
+              properties:
+                observedGeneration:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                phase:
+                  type: string
+                  enum: [Pending, WaitingForDependencies, WaitingForExecution, Accepted, Running, Succeeded, Failed, Blocked, Rejected, Cancelled, Expired]
+                reason:
+                  type: string
+                  maxLength: 64
+                  pattern: '^[A-Za-z][A-Za-z0-9_.-]*$'
+                message:
+                  type: string
+                  maxLength: 256
+                stackRef:
+                  type: object
+                  required: [name, uid, generation]
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                    uid:
+                      type: string
+                      maxLength: 128
+                    generation:
+                      type: integer
+                      format: int64
+                      minimum: 1
+                    revisionAnnotation:
+                      type: string
+                      maxLength: 256
+                workflow:
+                  type: object
+                  required: [name, namespace]
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                    namespace:
+                      type: string
+                      maxLength: 63
+                    uid:
+                      type: string
+                      maxLength: 128
+                sequence:
+                  type: integer
+                  format: int64
+                  minimum: 1
+                attempt:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                baseIntentHash:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                overridesHash:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                intentHash:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
+                acceptedAt:
+                  type: string
+                  format: date-time
+                startedAt:
+                  type: string
+                  format: date-time
+                finishedAt:
+                  type: string
+                  format: date-time

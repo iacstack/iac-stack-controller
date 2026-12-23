@@ -119,7 +119,9 @@ jobs:
         run: |
           chart=charts/iacstack-controller
           helm version --short
-          cmp config/crd/iacstack.yaml "$chart/crds/iacstack.yaml"
+          for crd in config/crd/*.yaml; do
+            cmp "$crd" "$chart/crds/$(basename "$crd")"
+          done
           helm lint "$chart" --strict
           helm template iacstack-controller "$chart" --namespace platform-system \
             --values website/static/examples/quickstart/controller-config.yaml --include-crds >/dev/null

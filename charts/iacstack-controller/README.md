@@ -2,7 +2,7 @@
 
 <img src="../../website/static/brand/logo.svg" alt="IaC Stack Controller" width="300" />
 
-This chart installs the IaCStack CRD, controller Deployment, immutable configuration, controller ServiceAccount, controller RBAC, and ClusterIP metrics Service. Install Argo Workflows independently and ensure it watches the namespaces declared in `workflows`. Apply your WorkflowTemplates and executor identities separately.
+This chart installs the IaCStack, approval, reconcile-slot and individual run-request CRDs, controller Deployment, immutable configuration, controller ServiceAccount, controller RBAC, and ClusterIP metrics Service. Install Argo Workflows independently and ensure it watches the namespaces declared in `workflows`. Apply your WorkflowTemplates and executor identities separately.
 
 ## Install
 
@@ -31,6 +31,6 @@ With cluster-wide observation the chart grants the controller cluster-scoped sta
 
 ## Manage the CRD and upgrades
 
-The canonical CRD is `config/crd/iacstack.yaml` in the repository. Refresh the chart's copy when that source changes. CI compares the files byte for byte.
+The canonical schemas are in `config/crd/`. Refresh every corresponding copy in `charts/iacstack-controller/crds/` when those sources change. CI compares the files byte for byte and verifies installation/RBAC parity.
 
-Helm installs the CRD on a fresh install. Use `--skip-crds` when the CRD is managed separately. When the schema changes, apply the target release CRD explicitly before upgrading the controller. Helm rollback and uninstall preserve the CRD and existing IaCStacks. Drain active workflows before changing integration settings. [Upgrade, rollback, and uninstall guide](https://iacstack.io/docs/operations/helm-lifecycle/)
+Helm installs the CRDs on a fresh install. Use `--skip-crds` when the CRD is managed separately. When schemas change, apply every target release CRD explicitly before upgrading the controller, including `run-request.yaml` for the additive individual-request API. [Request contract and authorization boundary](../../docs/run-request-api.md). Helm rollback and uninstall preserve the CRD and existing IaCStacks. Drain active workflows before changing integration settings. [Upgrade, rollback, and uninstall guide](https://iacstack.io/docs/operations/helm-lifecycle/)

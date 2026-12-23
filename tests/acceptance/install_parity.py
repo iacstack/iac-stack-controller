@@ -19,7 +19,7 @@ def crd_specs(resources):
     crds = {d["metadata"]["name"]: d["spec"] for d in resources
             if d["kind"] == "CustomResourceDefinition"}
     if not {"iacstacks.iacstack.io", "iacstackapprovals.iacstack.io",
-            "iacstackreconcilerequests.iacstack.io"}.issubset(crds):
+            "iacstackreconcilerequests.iacstack.io", "iacstackrunrequests.iacstack.io"}.issubset(crds):
         raise AssertionError(f"Missing controller CRDs in {sorted(crds)}")
     return crds
 
@@ -77,6 +77,8 @@ class InstallParityTest(unittest.TestCase):
                           for rule in cluster_rules}, {
             (("iacstack.io",), ("iacstackapprovals",), ("get",)),
             (("iacstack.io",), ("iacstackreconcilerequests",), ("get", "list", "watch")),
+            (("iacstack.io",), ("iacstackrunrequests",), ("get", "list", "watch")),
+            (("iacstack.io",), ("iacstackrunrequests/status",), ("update",)),
             (("iacstack.io",), ("iacstacks",), ("get", "list", "patch", "update", "watch")),
             (("iacstack.io",), ("iacstacks/status",), ("update",)),
             (("",), ("events",), ("create", "patch")),

@@ -1,0 +1,32 @@
+{
+  "version": "v0.4.0",
+  "source_sha": "2816d7c0eba2b7491e1aa6cf77b9d57dc0d9caf8",
+  "artifacts": {
+    "iacstack/charts/iacstack-controller": {
+      "reference": "ghcr.io/iacstack/charts/iacstack-controller:0.4.0",
+      "digest": "sha256:59604aa363e3c587567635dd0b5c1c2575b5795c8d19241b7bceceaca4235c34",
+      "chart_archive_sha256": "926b10b06a25283ef924407649f951e6e8ddd870dcb40c4d4a7fca96fd0a00c8",
+      "chart_version_verified": true
+    },
+    "iacstack/iacstack-controller": {
+      "reference": "ghcr.io/iacstack/iacstack-controller:v0.4.0",
+      "digest": "sha256:0681a4b5de186c75e57fe9b5c8d030e6477d6f1a41fc2d39b7a1e7e0ac5265d7",
+      "linux_amd64_manifest": "sha256:630eea70fa182aabb783f121875ed7b3e2ecb17f1f1f0e9b0fbe0b17b892e8d5",
+      "linux_amd64_config": "sha256:e14fbdc43bfb13cb833b093a47fd489d71b2e33098e7f0ad2446b786edbec703"
+    },
+    "iacstack/iacstack-runner-terraform": {
+      "reference": "ghcr.io/iacstack/iacstack-runner-terraform:v0.4.0",
+      "digest": "sha256:611730881bb171ec4634b1ad8c2a34891e07e436f528dc56d32d88bbf6c9f9de",
+      "linux_amd64_manifest": "sha256:aaf9baf9aa376bfc5f8106cfd7361ce9d6140fa9a339dcb5f4c67426ace1ee44"
+    },
+    "iacstack/iacstack-runner-opentofu": {
+      "reference": "ghcr.io/iacstack/iacstack-runner-opentofu:v0.4.0",
+      "digest": "sha256:4bf4b9bb0d8cb69f29cc649a5f7c336683c6289e99ce80e13bb993274b646e8a",
+      "linux_amd64_manifest": "sha256:3034c79339d4001d7f61da82f573183adc56c1d7a5236024406e3357b3140dd8"
+    }
+  },
+  "source_tree": "da136d2e718e3e37234d2a885646ea2d218e6dd8",
+  "image_source_sha": "2101f52e51ae04d329909e4eb5189be7cf8b7018",
+  "verified_date": "2026-12-23",
+  "verification": "Anonymous Git tag, GHCR manifest body/header SHA-256, Helm chart layer bytes/Chart.yaml, linux/amd64 image/config descriptors and image revision/version labels. The public tag/fixture revision and OCI build revision are distinct identities. Historical v0.4.0 only, not candidate qualification."
+}

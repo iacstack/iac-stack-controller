@@ -6,7 +6,7 @@ on:
       operation:
         description: Package on the homologation branch; promote on main after acceptance
         type: choice
-        options: [package, promote]
+        options: [package, promote, accept]
         required: true
         default: package
       version:
@@ -29,6 +29,12 @@ on:
         default: ''
       acceptance_url:
         description: For promote only, GitHub URL to the signed-off release evidence
+        type: string
+        required: false
+        default: ''
+
+      candidate_sha:
+        description: For accept only, exact frozen homologation SHA tested and packaged
         type: string
         required: false
         default: ''
@@ -143,3 +149,54 @@ jobs:
           path: ${{ runner.temp }}/release-promotion.json
           if-no-files-found: error
           retention-days: 30
+
+  acceptance:
+    if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'accept' && inputs.version == 'v0.5.0' && github.ref == 'refs/heads/test/v050-packaged-kind'
+    name: Acceptance / ${{ matrix.engine }} / ${{ matrix.mode }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [terraform, tofu]
+        mode: [install, upgrade]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.mode == 'upgrade'
+        with:
+          ref: 2816d7c0eba2b7491e1aa6cf77b9d57dc0d9caf8
+          path: published
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: candidate/go.mod
+          cache: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
+      - name: Set up Kind and client tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/kind-bin"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.31.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          kubectl version --client
+          helm version --short
+          docker version
+      - name: Verify install or upgrade with the packaged artifacts
+        env:
+          VERSION: ${{ inputs.version }}
+          ENGINE: ${{ matrix.engine }}
+          MODE: ${{ matrix.mode }}
+          EVIDENCE_RUN_ID: ${{ inputs.evidence_run_id }}
+          ACCEPTED_MANIFEST_SHA256: ${{ inputs.accepted_manifest_sha256 }}
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/ci/accept-packaged-candidate.sh

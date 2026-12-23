@@ -1,6 +1,6 @@
 # RFC-002 — Observabilidade opcional e dashboard de frota
 
-- **Status:** implementada na candidata, com homologação Kind delimitada em 23/12/2026; publicação da versão e qualificação EKS permanecem separadas e pendentes. Não representa funcionalidade já lançada.
+- **Status:** implementada na candidata, com aceite Kind delimitado em 23/12/2026; RFC ainda não encerrada. Aceites remanescentes e distribuição pendentes; EKS adiado para futura sessão Labs, sem dispensar o processo vigente. Não representa funcionalidade já lançada.
 - **Baseline:** IaC Stack Controller v0.4.0.
 - **Prioridade:** próxima evolução do controller após o encerramento da RFC-001; antecipar a fundação de observabilidade e a validação de escala do roadmap Q1 2027.
 - **Relacionados:** [roadmap](../product-roadmap.md), [contrato de execução](../iacstack-execution-contract.md), [visão da frota](../fleet-overview.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-003](rfc-003-ondemand-overrides.md).
@@ -117,6 +117,8 @@ UI nativa, banco de histórico, aprovação por Grafana, controle de ambientes e
 
 ## 9. Registro técnico da candidata — 23/12/2026
 
+O [registro técnico compacto de 23/12](evidence/rfc-002-003-kind-20261223.md) e seu [JSON](evidence/rfc-002-003-kind-20261223.json) vinculam os snapshots ensaiados à referência pública `09fe1ef`, aos digests dos artefatos e às regressões de 40/42 casos, separando unidade, Kind, fonte e site. Não somam resultados históricos nem qualificam um novo artefato de main.
+
 ### Artefatos e limites
 
 Runtime privado testado: fonte `edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6`, tree `39d63c5d1cdbf3d2b10649683f5bdb941bc55b9c`. Dashboard atual: fonte `4af31ee6eb8b507e25978bc448f92151ab72ad83`, SHA-256 `497500b3a6b9ddf8b87b028dc19334308e190e203dce516bb673c53fca3d15a9`. São identidades diferentes: as melhorias de apresentação/drilldown não mudaram Go, API, CRDs, binários ou a matriz dos motores. Snapshots anteriores permanecem históricos, sem reutilizar seu digest como se fosse atual.
@@ -148,4 +150,4 @@ Os artefatos públicos reproduzíveis estão em [examples/observability](../../e
 
 Para repetir drift real em ambiente descartável autorizado, use um workflow que leia o alvo e compare com o valor desejado da spec: confirme primeiro NoChanges/Ready, altere somente o alvo com precondition de UID/resourceVersion, solicite uma nova checagem normal e mantenha a decisão antes de claim/apply. Não substitua a spec nem injete status para produzir drift. Faça a carga de estados termináveis antes dos holds, limite concorrência, preserve evidência por snapshot e remova apenas os recursos próprios sem aprovar os holds durante cleanup. A fixture de carga e seus hooks são material de teste, não contrato público de execução.
 
-Pendências fora deste aceite: EKS em sessão própria autorizada, canais reais de alerta, telefone físico/Safari e outros ambientes/versões de Grafana não testados. Não se reivindica CNI NetworkPolicy aplicada no Kind padrão, auditoria exatamente uma vez, escala ilimitada ou conformidade de produção. O histograma de espera concluída permanece N/A; evidência persistida da tentativa continua autoritativa.
+Fora deste aceite: EKS adiado pelo mantenedor para futura sessão Labs, sem dispensar o gate vigente de release; canais reais de alerta, telefone físico/Safari e outros ambientes/versões de Grafana não testados. Não se reivindica CNI NetworkPolicy aplicada no Kind padrão, auditoria exatamente uma vez, escala ilimitada ou conformidade de produção. O histograma de espera concluída permanece N/A; evidência persistida da tentativa continua autoritativa.

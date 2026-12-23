@@ -11,6 +11,8 @@ IaC Stack is a Kubernetes controller for orchestrating provisioning and Day-2 op
 
 The current resource is `IaCStack` in `iacstack.io/v1alpha1`. Read the [contract compatibility policy](../RELEASE_PROCESS.md#contract-compatibility-policy) for patch and minor releases and the packaged upgrade gate. The API and product version are separate; this policy does not declare a stable v1 API. The [EVO identifiers and original proposals](planned-evolutions.md) remain available as design history.
 
+**Unreleased candidate checkpoint — December 23, 2026:** RFC-002/003 implementations are in main, with [bounded Kind/source/site evidence](design/evidence/rfc-002-003-kind-20261223.md): separate 40-case and corrected 42-case engine regressions, 14 embedded individual-governance checkpoints, 100 actual stacks/dashboard/drilldown and the fresh suspension/dependency supplement. These are candidate milestones; the RFCs remain open and v0.5.0 is not released. EKS is deferred to a future Labs session; the existing cumulative qualification gate is not waived. Remaining acceptance, final-main artifact and licensing/source-delivery gates remain pending.
+
 ## Q1 2027 — Road to v1.0: IaC Stack and IaC Policy Gate
 
 **Status:** planned roadmap, not a statement of shipped support. The releases above establish the Controller baseline; the independent [IaC Policy Gate v1.1.0](https://github.com/iacstack/iac-policy-gate/releases/tag/v1.1.0) is the Gate baseline. The target is to complete as much as possible by **March 10, 2027**, with March 10 as the release go/no-go. March 11–31 is a maintenance and feedback window, not a dependency for the release. IaC Stack v1.0 is quality-gated; Policy Gate keeps its own versioning.

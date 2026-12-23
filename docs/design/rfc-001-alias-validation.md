@@ -1,5 +1,7 @@
 # RFC-001 — current aliases and static learning example
 
+> **Closure note (2026-12-22):** This record preserves the qualification and publication status at the time of testing. The maintainer subsequently closed RFC-001 with the validated public learning workflow; publication of the separate reinforced profile is not required. Its security guarantees and evidence remain scoped to the Labs qualification, as documented in the [RFC](rfc-001-iac-policy-gate-integration.md#16-registro-de-qualificação--2026-12-22).
+
 Date: 2026-12-22 UTC. Scope: Controller **v0.4.0**, Gate **v1.1.0**, isolated Kind, Terraform **1.17.2** and OpenTofu **1.13.11**. This checkpoint supplements, and does not replace, [the original learning qualification](rfc-001-validation.md) or the reinforced local qualification. It does not close the separate reinforced-template delivery criterion.
 
 ## Identity and observed validation

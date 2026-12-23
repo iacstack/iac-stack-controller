@@ -39,6 +39,23 @@ while IFS=$'\t' read -r module module_version; do
   cp "$source_zip" "$target"
   sha256sum "$target" >> corresponding-source-dependencies/SHA256SUMS
 done < _corresponding-source-legal/go-modules.tsv
+# Only this project's three published linux/amd64 images use this index.
+# Original archives remain opaque; every copy is checked against public pins.
+if [[ "$name" == iac-stack-controller && -f licensing/upstream-source-index.json ]]; then
+  upstream_args=(--index licensing/upstream-source-index.json --output corresponding-source-upstream)
+  if [[ -n "${IACSTACK_UPSTREAM_SOURCE_CACHE:-}" ]]; then
+    upstream_args+=(--cache "$IACSTACK_UPSTREAM_SOURCE_CACHE")
+  fi
+  metadata_args=()
+  case "${IACSTACK_SOURCE_OFFLINE:-0}" in
+    0) upstream_args+=(--fetch);;
+    1) metadata_args+=(--offline);;
+    *) echo 'IACSTACK_SOURCE_OFFLINE must be 0 or 1.' >&2; exit 1;;
+  esac
+  python3 scripts/collect-upstream-sources.py "${upstream_args[@]}"
+  python3 scripts/package-go-module-metadata.py collect --source "$PWD" \
+    --output "$PWD/corresponding-source-module-metadata" "${metadata_args[@]}"
+fi
 printf '%s\n' "$revision" > SOURCE_REVISION
 printf '%s\n' "$release_version" > SOURCE_VERSION
 go version > SOURCE_TOOLCHAIN
@@ -47,7 +64,22 @@ Use the Go version in SOURCE_TOOLCHAIN. From this source directory:
 Controller: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -mod=vendor -trimpath -ldflags='-s -w' -o manager ./cmd
 Controller CLI: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -mod=vendor -trimpath -ldflags='-s -w' -o iacstack ./cmd/iacstack
 Policy Gate (amd64 or arm64): VERSION=$(cat SOURCE_VERSION); CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -mod=vendor -trimpath -ldflags="-X main.version=$VERSION" -o iac-policy-gate ./cmd/iac-policy-gate
-Run the commands for this project only; see go.mod for its name. The repository includes build/install scripts. Full upstream module archives accompany the offline vendor directory. Preserve individual third-party notices; see THIRD_PARTY_NOTICES.md and _corresponding-source-legal/. Unmodified general-purpose tools and system libraries are not vendored here. Website/base-image source and distribution review remains artifact-specific. Separate Terraform/OpenTofu executable sources and complete OS/base-image sources are not included by this packager; see licensing/engine-distribution.md and review those components for the final artifact.
+Run the commands for this project only; see go.mod for its name. The repository includes build/install scripts. Full upstream module archives accompany the offline vendor directory. Preserve individual third-party notices; see THIRD_PARTY_NOTICES.md and _corresponding-source-legal/. Unmodified general-purpose tools and system libraries are not vendored here. Website/base-image source and distribution review remains artifact-specific. For Controller archives with licensing/upstream-source-index.json, corresponding-source-upstream/ contains verified original Terraform/OpenTofu sources, their module archives and the indexed Debian source descriptors/originals/patches. SOURCEINDEX.json identifies exact versions, public origins and hashes; retain each original's terms. This bounded linux/amd64 set is checked against the final three image targets before bundle export. It does not include optional Day2/Policy Gate extensions or claim all toolchain sources, future artifact applicability, legal approval or public availability. See licensing/upstream-source-delivery.md for source access and inventory updates.
 NOTES
+if [[ -d corresponding-source-module-metadata ]]; then
+  cat >> SOURCE_BUILD_NOTES <<'READONLY'
+
+The vendor commands above are functional offline builds. They can differ in
+embedded Go build information from the official -mod=readonly binaries.
+For the matching readonly module profile, first create a NEW file proxy:
+  python3 scripts/package-go-module-metadata.py stage-proxy --source "$PWD" --output /absolute/fresh/proxy
+Then use a fresh GOMODCACHE/GOCACHE, GOPROXY=file:///absolute/fresh/proxy,
+GOSUMDB=off, GOTOOLCHAIN=local, GOWORK=off and the exact SOURCE_TOOLCHAIN.
+Run the Controller/CLI commands above with -mod=readonly instead of -mod=vendor.
+The root go.mod/go.sum and authentic linked-module metadata are preserved;
+this is a reproducible-build profile, not a claim that every host/toolchain or
+source archive from an earlier candidate gives byte-identical binaries.
+READONLY
+fi
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C "$work" -czf "$archive" source
 printf '%s\n' "$archive"

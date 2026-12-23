@@ -9,6 +9,7 @@ sha256='^[a-f0-9]{64}$'
 die() { printf '%s\n' "$*" >&2; exit 1; }
 hash() { sha256sum "$1" | cut -d' ' -f1; }
 source_helper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/release-source.py"
+upstream_helper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../scripts" && pwd)/verify-upstream-source-artifacts.py"
 
 check_version() {
   [[ "${VERSION:-}" =~ ^v${number}\.${number}\.${number}(-(alpha|beta|rc)\.${number})?$ ]] ||
@@ -84,6 +85,9 @@ check_bundle() {
   if [[ -f licensing/release-review.json ]] || jq -e 'has("source_archive")' "$BUNDLE/manifest.json" >/dev/null; then
     python3 "$source_helper" check --bundle "$BUNDLE" --manifest "$BUNDLE/manifest.json" >/dev/null
   fi
+  if jq -e 'has("upstream_sources")' "$BUNDLE/manifest.json" >/dev/null; then
+    python3 "$upstream_helper" check-record --bundle "$BUNDLE" >/dev/null
+  fi
 
 }
 
@@ -131,6 +135,16 @@ package_bundle() (
     '{version:$version,source_sha:$sha,source_tree:$tree,kind_run_id:$kind,
       chart_archive_sha256:$archive,digests:$digests,source_archive:$source_archive,source_archive_sha256:$source_hash,source_oci_digest:$source_digest}' > "$BUNDLE/manifest.json"
   check_bundle
+  if [[ -f licensing/upstream-source-index.json ]]; then
+    # Before the workflow can upload this bundle, inspect its actual images and
+    # source copies. No product image is started; no public registry is written.
+    local upstream
+    upstream=$(python3 "$upstream_helper" verify --bundle "$BUNDLE")
+    jq --argjson upstream "$upstream" '. + {upstream_sources:$upstream}' \
+      "$BUNDLE/manifest.json" > "$BUNDLE/manifest.upstream.tmp"
+    mv "$BUNDLE/manifest.upstream.tmp" "$BUNDLE/manifest.json"
+    check_bundle
+  fi
   printf 'Candidate manifest SHA-256: `%s`\n' "$(hash "$BUNDLE/manifest.json")" >> "$GITHUB_STEP_SUMMARY"
 )
 
@@ -179,6 +193,10 @@ promote_bundle() {
   gh run download "$EVIDENCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-candidate-bundle --dir "$BUNDLE"
   [[ "$(hash "$BUNDLE/manifest.json")" == "$ACCEPTED_MANIFEST_SHA256" ]] || die 'Accepted manifest SHA-256 does not match.'
   check_bundle
+  if [[ -f licensing/upstream-source-index.json ]]; then
+    # Absence is a failure too, including accepted older bundles without copies.
+    python3 "$upstream_helper" check-record --bundle "$BUNDLE" >/dev/null
+  fi
   [[ "$(jq -er .source_sha "$BUNDLE/manifest.json")" == "$sha" ]] || die 'Candidate provenance does not match.'
   source_tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$sha" --jq .tree.sha)"
   [[ "$source_tree" == "$(jq -er .source_tree "$BUNDLE/manifest.json")" &&

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apache transition boundaries; approvals exist only in isolated synthetic repos."""
+"""Apache boundaries and deterministic gate tests in isolated synthetic repos."""
 # SPDX-License-Identifier: Apache-2.0
 import hashlib
 import json
@@ -61,13 +61,16 @@ class ProjectLicense(unittest.TestCase):
         self.assertEqual(self.review['projectLicense'], 'Apache-2.0')
         self.assertEqual(self.check().returncode, 0)
 
-    def test_real_unresolved_record_still_blocks_release(self):
+    def test_unresolved_record_still_blocks_release(self):
+        self.review.update(status='blocked', unresolved=['Synthetic unresolved distribution condition'])
+        self.save_review()
         result = self.check('--release')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('RELEASE BLOCKED', result.stdout + result.stderr)
 
     def test_synthetic_approval_without_input_binding_is_rejected(self):
         self.review.update(status='approved', unresolved=[])
+        self.review.pop('reviewedInputsSHA256', None)
         self.save_review()
         result = self.check('--release')
         self.assertNotEqual(result.returncode, 0)

@@ -13,6 +13,9 @@
 !THIRD_PARTY_NOTICES.md
 !LICENSES/
 !LICENSES/**
+!scripts/
+scripts/**
+!scripts/collect-licenses.sh
 
 # Exclude sensitive or generated files even within permitted source trees.
 **/.git

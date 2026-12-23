@@ -33,6 +33,10 @@ jobs:
           awk -v name="$archive" '$2 == name' "hugo_${HUGO_VERSION}_checksums.txt" | sha256sum --check -
           tar -xzf "$archive" hugo
           echo "$RUNNER_TEMP/hugo" >> "$GITHUB_PATH"
+      - name: Verify current legal scope and preserved notices
+        run: |
+          python3 scripts/check-license.py
+          python3 tests/licensing/test_source_inputs.py
       - name: Verify downloadable Policy Gate source
         run: python3 website/scripts/package-policy-gate.py --check
       - name: Build documentation like a hosted preview

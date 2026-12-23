@@ -1,6 +1,10 @@
 IaC Stack Controller
 Copyright 2026 The IaC Stack Controller contributors
 
-Project-authored code and documentation are licensed under Apache License 2.0.
-Third-party components retain their own licenses. See THIRD_PARTY_NOTICES.md
-and the upstream notices for the components in each distribution.
+SPDX-License-Identifier: AGPL-3.0-only
+License-transition notice: 22 December 2026. This revision changes project-owned licensing and distribution metadata; historical copies and third-party terms are preserved.
+Project-authored code and documentation in this source revision are offered under the GNU Affero General Public License, version 3 ONLY. The complete unmodified license is in LICENSE. The standard license's illustrative "or later" example does not change this project's version-3-only choice.
+
+Third-party works, marked upstream adaptations and historical artifacts retain their own terms; they are not relicensed by this notice. See THIRD_PARTY_NOTICES.md, LICENSES/ and docs/licensing.md. No additional license clause is imposed here.
+
+Historical Apache-2.0 grants on earlier Controller copies remain available under their original terms. This change neither revokes those grants nor relabels published images, charts, tags or releases. The qualified Policy Gate learning ZIP at source a1c108f6ce233fc734401c89fc4486c17d7a1dde remains an immutable historical Apache-2.0 source snapshot; its downloaded Gate v1.1.0 executable has a separate licensing provenance question. The prior functional qualification is not a licensing approval.

@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "projectLicense": "AGPL-3.0-only",
+  "status": "blocked",
+  "unresolved": [
+    "Maintainer review of the recorded ownership/provenance and external-file exclusions",
+    "Artifact-specific full third-party/base-image/frontend notice and redistribution review",
+    "Public paired Corresponding Source availability for every future non-source distribution",
+    "BUSL Terraform hosted/embedded/competitive-use review and historical Gate binary permission"
+  ],
+  "preservedFiles": {
+    "LICENSES/terraform-1.17.2.txt": "dc4cb9f6140970b69110d82e8f25545135965ae50f6761ddfd6cd7cf9452bfa9",
+    "LICENSES/opentofu-1.13.11.txt": "142b957651baf401646dd7f3d855cb7c4f6f0921d645faa27e7cb540bc33cf4c",
+    "LICENSES/robfig-cron-v3.0.1.txt": "8f650581478707182f3306d9a86676d4e03e2d4edc868344378cf4d6fe6c927a",
+    "website/static/examples/policy-gate/source.zip": "15569753e9d7fb274204a798a8d1853d05f33b0fc38a817ac59da3ff33606e9b",
+    "website/static/examples/policy-gate/manifest.json": "bce2fc562bf758833b8d76d0af4971fb8aaba922d273e3908e3a0005b6645302",
+    "website/data/policyGateExample.json": "34cdb4c5db3b5aa035ef60d9777cc9a5a7063e9c7c5b975f9296f5e194587aa3",
+    "docs/design/evidence/rfc-001-learning.json": "21b5071c46472bdd82276ddd264e5a2a754bfeacf44a8b5d4db00414f5b61310",
+    "docs/design/evidence/rfc-001-aliases.json": "7a6c4bafad19432ed475cef73653bd687fb67f1e6f9871a398b8537a2d577ba3",
+    "LICENSES/Apache-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "LICENSES/docsy-v0.14.3.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  }
+}

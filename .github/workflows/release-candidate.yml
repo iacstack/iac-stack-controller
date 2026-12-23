@@ -126,6 +126,7 @@ jobs:
       - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
         with:
           version: 1.2.3
+      - run: python3 scripts/check-license.py --release
       - run: bash .github/ci/release-bundle.sh promote
         env:
           BUNDLE: ${{ runner.temp }}/release-candidate

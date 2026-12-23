@@ -7,3 +7,6 @@ appVersion: "v0.1.1"
 home: https://iacstack.io/
 sources:
   - https://github.com/iacstack/iac-stack-controller
+
+annotations:
+  artifacthub.io/license: AGPL-3.0-only

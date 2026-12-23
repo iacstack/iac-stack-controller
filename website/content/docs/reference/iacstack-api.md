@@ -129,3 +129,7 @@ The workflow is responsible for validation and any conversion to the types expec
 In `v1alpha1`, the `spec.inputs` schema accepts only string values. The controller forwards them without assuming Terraform, OpenTofu, or Ansible types. Quote numbers and booleans. For lists and maps, design your workflow to decode a JSON string or accept a reference to a versioned configuration file. The controller does not perform that conversion. Never include secrets in `inputs`, even inside JSON. [Runner identity and credentials]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}).
 
 [Operations]({{< relref "/docs/operations" >}}) · [Workflow tutorials]({{< relref "/docs/tutorials" >}})
+
+## OnDemand and temporary inputs (candidate)
+
+`reconciliation.mode: OnDemand` registers an operation without automatic create/edit/drift runs; absent/Continuous keeps the behavior above. Use `lifecycle.deletionPolicy: Retain` and no drift schedule or destroy setting. `allowedOverrides` is a map of existing input names to enum/pattern constraints, with optional maxLength. A matching value does not authorize the target. Read the [individual request reference]({{< relref "/docs/reference/run-requests" >}}) or start with [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). These are unreleased candidate capabilities, not v0.4.0.

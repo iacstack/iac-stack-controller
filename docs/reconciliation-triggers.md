@@ -1,8 +1,18 @@
 # Reconciliation triggers
 
-The controller owns all triggers and starts the same registered Argo workflow.
-Triggers never grant workflow authorization or human approval. A stack may
-use its existing interval (`driftCheckInterval`) or opt in to calendar-based drift checks (`driftCheckSchedule`):
+The controller owns trigger admission and starts the registered Argo workflow. Triggers never grant workflow authorization or human approval.
+
+`Continuous` is the default when `spec.reconciliation.mode` is absent. It retains create/spec-change reconciliation and optional periodic checks. Candidate `OnDemand` waits for an explicit request: create, definition edits and elapsed time do not start a workflow. It reports Idle while eligible and waiting, rejects drift interval/cron and destroy settings, and retains infrastructure on definition deletion. Suspension, dependencies, exclusivity and retry checks remain in force.
+
+## Individual operations (unreleased candidate)
+
+Use one immutable `IaCStackRunRequest` per operation when inputs or independent event identities matter. It works in either mode with a registered authorization-enabled integration. `kubectl iacstack run STACK --name REQUEST -n NAMESPACE --input KEY=VALUE` captures the current stack UID/generation/revision before strict creation. Each request has its own status; three different requests do not share the slot below. Allowed overrides are a bounded map of declared input constraints, not arbitrary stack patches.
+
+See the [request API/queue/retention contract](run-request-api.md), [local Day-2 example](../examples/day2-ondemand/README.md) and [status commands](#inspect-one-request). Submission is not acceptance or authorization. Creation initially belongs to maintainers; request-only RBAC is not target authorization.
+
+## Periodic checks (Continuous)
+
+A Continuous stack may use its interval (`driftCheckInterval`) or calendar-based drift checks (`driftCheckSchedule`):
 
 ```yaml
 spec:
@@ -20,7 +30,7 @@ scheduling. The workflow must check the current state and policy rather than
 trust a late trigger to represent an authorized change. Existing retry and
 recovery behavior is unchanged. Do not configure both schedule and interval.
 
-## Permit an operator to request a check
+## Existing reconcile slot (no overrides)
 
 An administrator creates one request slot with the **same name and namespace**
 as the existing stack, pinned to its UID. Start with sequence zero:
@@ -66,8 +76,7 @@ optimistic concurrency precondition when updating the same slot.
 The request is independent of periodic drift checks. An external system may update its authorized request slot through Kubernetes; the controller does not subscribe to event buses or cloud events. It does not change the stack
 spec, interrupt an active workflow, unblock a deleted or suspended stack, or
 replace the existing retry procedure for failed or blocked intents. The
-controller processes a pending request once the stack is ready and its
-dependencies permit execution. The accepted UID, sequence, timestamp and
+controller processes a pending slot under its existing eligibility rules. In candidate OnDemand, an eligible Idle definition can also consume an increment of this pre-seeded slot; its acknowledgement still uses `lastReconcileRequest`, and the slot still carries no overrides. Continuous behavior and coalescing are unchanged. The accepted UID, sequence, timestamp and
 workflow are recorded on the stack in `status.lastReconcileRequest`; read
 the workflow and stack status to see the execution result, not just acceptance.
 API server audit logs attribute writes to the actual authenticated identity.
@@ -109,6 +118,15 @@ attempts and non-periodic triggers do not populate them. The logs and Kubernetes
 Events do not include plan payloads, state, or approval tokens.
 
 ## Inspect one request
+
+For candidate individual operations, read the named record or a namespace-filtered list:
+
+```sh
+kubectl iacstack request event-001 -n platform-system -o json
+kubectl iacstack requests -n platform-system --stack network-uat --phase Running
+```
+
+`status.execution.runRequest` may identify the current individual attempt. The `request` field in the existing `status` output below still describes the reconcile slot; it is not renamed or repurposed. Individual success does not mark the base Stack globally Verified. Detailed [request view and exit-code semantics](run-request-api.md#cli-submission-and-inspection) are separate from the slot diagnosis below.
 
 ```sh
 kubectl iacstack status network-uat -n platform-system

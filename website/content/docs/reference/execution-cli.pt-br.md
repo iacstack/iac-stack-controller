@@ -147,3 +147,15 @@ NoChanges e Verified exigem Argo Succeeded nativo. Falha nativa sem resultado fu
 O workflow é responsável por Git, identidade e locking do backend, política, credenciais, integridade do plano, apply e verificação. O controller é responsável por agendamento, exclusividade de tentativa, reconciliação e estado do contrato.
 
 [Especificação completa do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) · [Guia de implementação da CLI](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-cli.md) · [Crie um workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Adote uma pipeline existente]({{< relref "/docs/tutorials/bring-your-own" >}})
+
+## UID de pedido individual (candidata)
+
+Para `IaCStackRunRequest`, use a CLI candidata correspondente e defina no Pod de mutação, junto de INTENT e WORKFLOW:
+
+```yaml
+env:
+  - name: IACSTACK_WORKFLOW_UID
+    value: "{{workflow.uid}}"
+```
+
+O claim confere o UID concreto do Workflow e a identidade congelada do pedido/base. UID ausente ou errado falha de forma segura; nunca altere se o claim retornar erro. Pedidos individuais exigem `contract.authorization: true`, em Continuous e OnDemand; a opção legada sem handshake acima não se aplica. Retry usa os inputs salvos; outro pedido não substitui a ação revisada. Os [comandos de pedido do operador]({{< relref "/docs/reference/run-requests#envie-e-acompanhe-uma-identidade" >}}) usam a identidade Kubernetes atual e não concedem aprovação ou acesso ao alvo. Runners v0.4.0 não implementam esse caminho individual.

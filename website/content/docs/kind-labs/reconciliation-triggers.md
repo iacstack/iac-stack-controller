@@ -6,7 +6,7 @@ weight: 20
 
 **Local · No AWS · Existing Kind quickstart** Allow at least a few minutes for the scheduled check.
 
-Start with the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) and wait until its `hello-stack` ConfigMap exists. In this exercise you trigger the same direct workflow twice in different ways. You do not need the IaC Stack CLI to complete it.
+Start with the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) and wait until its `hello-stack` ConfigMap exists. This exercise uses the default Continuous mode and triggers the same direct workflow twice in different ways. You do not need the IaC Stack CLI to complete it.
 
 ## 1. Request a run through the API
 
@@ -61,3 +61,5 @@ kubectl --context "$CTX" -n "$NS" patch iacstack "$STACK" --type=merge \
 A trigger asks for a check. It does not bypass authorization, approval, or the policy in the registered workflow. The [status and troubleshooting guide]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) explains how to inspect a pending or accepted request with the optional plugin.
 
 **Next:** [Reuse an existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}).
+
+For the candidate workflow that waits for individual operations instead of automatic create/edit/drift checks, use [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Its immutable [RunRequest contract]({{< relref "/docs/reference/run-requests" >}}) is separate from the coalescing slot in this lab.

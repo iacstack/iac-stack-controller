@@ -37,3 +37,9 @@ The execution CLI packages the protocol on the workflow side. A custom runner ca
 [Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [CLI command and transport design](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/execution-cli.md)
 
 For the full command syntax, output mapping, result semantics and claim failure codes, use the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}). See the [complete transport specification](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) for identity, envelope and lifecycle rules.
+
+## Individual attempts (candidate)
+
+An individual request adds `intent.runRequest` with name, UID, baseIntentHash and overridesHash. The effective intent hash binds this identity and frozen inputs. Both modes require authorization-enabled integration and the compatible candidate CLI. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod; the controller/CLI reject a mismatched identity. The handshake-free legacy path above is not available for individual requests.
+
+Request status is a projection of its Stack reservation; it is not authorization. A successful operation yields RunSucceeded/Idle, not global base-Stack convergence. The per-attempt `status.execution.resolvedSource` remains a real JSON status field; registry aliases do not rename it. See [requests, limits and recovery]({{< relref "/docs/reference/run-requests" >}}).

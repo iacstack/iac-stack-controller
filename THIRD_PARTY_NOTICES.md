@@ -18,3 +18,5 @@ The runner calls separate engine executables; it does not statically link Terraf
 Future binary/OCI/Helm distributions need the appropriate legal files and access to the exact Corresponding Source, including relevant build/install scripts and linked source. The source packager vendors the pinned Go dependency source and preserves nested notices. An SPDX label, SBOM, source URL or LICENSE file alone is not proof of complete compliance.
 
 The licensing migration is under maintainer review. See licensing/release-review.json: release publication is blocked while rights, third-party redistribution, component notice coverage or public Corresponding Source availability is unresolved. The review is technical and bounded, not a complete legal audit.
+
+See [embedded-engine evidence and distribution boundaries](licensing/engine-distribution.md) for the exact inspected payloads, nested notices, source collection method and the limits of the project-only source archive.

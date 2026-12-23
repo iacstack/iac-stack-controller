@@ -13,6 +13,12 @@
 !THIRD_PARTY_NOTICES.md
 !LICENSES/
 !LICENSES/**
+!licensing/
+licensing/**
+!licensing/engines/
+licensing/engines/**
+!licensing/engines/opentofu-1.13.11-linux-amd64-NOTICES.txt
+!licensing/engines/terraform-1.17.2-linux-amd64-NOTICES.txt
 !scripts/
 scripts/**
 !scripts/collect-licenses.sh

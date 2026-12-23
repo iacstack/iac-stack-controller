@@ -14,6 +14,10 @@ IaC Stack coordinates infrastructure changes from intents in the Kubernetes API.
 
 [Evaluate the adoption requirements]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 
+## Reference architectures
+
+[Explore eight reference designs]({{< relref "/docs/reference-architectures" >}}): platform topologies, governed provisioning, Day 2, self-service and event-driven workflows.
+
 ## Operations and CLI
 
 [Diagnose a stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) or see the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}).

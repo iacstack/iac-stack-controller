@@ -14,6 +14,10 @@ O IaC Stack coordena mudanças de infraestrutura a partir de intenções na API 
 
 [Avalie os requisitos de adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 
+## Arquiteturas de referência
+
+[Explore oito arquiteturas de referência]({{< relref "/docs/reference-architectures" >}}): topologias de plataforma, provisionamento governado, Day 2, autosserviço e workflows orientados a eventos.
+
 ## Operação e CLI
 
 [Diagnostique uma stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) ou consulte o [ciclo de vida do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).

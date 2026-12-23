@@ -41,3 +41,7 @@ O Argo Workflows tem sua própria release Helm. O controller é instalado à par
 [Como funciona]({{< relref "/docs/how-it-works" >}}) · [Operação]({{< relref "/docs/operations" >}}) · [Referência de execução]({{< relref "/docs/reference/execution-contract" >}}) · [Como configurar workflows no Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
 
 [Observabilidade: métricas, saúde do processo e alertas opcionais]({{< relref "/docs/operations/observability" >}}).
+
+## Arquiteturas de referência
+
+[Explore oito arquiteturas de referência]({{< relref "/docs/reference-architectures" >}}): topologias de plataforma, provisionamento governado, Day 2, autosserviço e workflows orientados a eventos.

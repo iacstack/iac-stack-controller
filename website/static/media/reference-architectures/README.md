@@ -1,0 +1,3 @@
+# Reference architecture diagrams
+
+The diagram layouts, annotations, and IaC Stack mark are project material. Product symbols for Git, GitHub, GitHub Actions, Argo, Kubernetes, Terraform, OpenTofu, Ansible, Bash, Backstage, Grafana and Prometheus use artwork from [Simple Icons](https://github.com/simple-icons/simple-icons), whose collection is provided under [CC0 1.0 Universal](https://github.com/simple-icons/simple-icons/blob/develop/LICENSE.md). Third-party marks remain the property of their respective owners and identify components in illustrative architectures; their presence does not suggest endorsement. Generic compute, data, identity, repository and security symbols are hand-drawn. 

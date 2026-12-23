@@ -73,6 +73,18 @@ jobs:
             exit 1
           fi
           printf 'SOURCE_SHA=%s\nIMAGE_SOURCE_SHA=%s\n' "$source" "$image_source" >> "$GITHUB_ENV"
+      - name: Verify paired source anonymously before preparing the draft
+        run: |
+          if ! git cat-file -e "$SOURCE_SHA:licensing/release-review.json" 2>/dev/null; then
+            exit 0 # Preserve the historical pre-migration draft path.
+          fi
+          test -f "$RUNNER_TEMP/release-promotion.json" || {
+            echo 'Current releases require package-once source delivery evidence.' >&2
+            exit 1
+          }
+          python3 .github/ci/release-source.py verify \
+            --manifest "$RUNNER_TEMP/release-promotion.json" --owner "${GITHUB_REPOSITORY_OWNER,,}" \
+            > "$RUNNER_TEMP/source-delivery.json"
       - name: Verify public packages and record digests
         run: |
           set -euo pipefail
@@ -121,6 +133,11 @@ jobs:
             printf 'Candidate commit: `%s`\n\nAcceptance evidence: %s\n\n' "$IMAGE_SOURCE_SHA" "$evidence" >> "$notes"
           fi
           cat "$RUNNER_TEMP/package-evidence.md" >> "$notes"
+          if [[ -f "$RUNNER_TEMP/source-delivery.json" ]]; then
+            reference=$(jq -er .reference "$RUNNER_TEMP/source-delivery.json")
+            source_hash=$(jq -er .sha256 "$RUNNER_TEMP/source-delivery.json")
+            printf '\n## Corresponding Source\n\nDownload the exact paired source with `oras pull %s`. Verify archive SHA-256 `%s`. Preserve this source artifact while the binaries are distributed.\n' "$reference" "$source_hash" >> "$notes"
+          fi
           printf '\n## Maintainer review required\n\nVerify consumer acceptance, licensing/attribution, compatibility and upstream advisories for the reference runners before publishing this draft.\n' >> "$notes"
           if ! git cat-file -e "$SOURCE_SHA:LICENSE" 2>/dev/null; then
             printf '\n**Historical source snapshot:** this commit predates the project LICENSE. This draft does not retroactively license that snapshot or the published packages. Do not announce it as a licensed distribution; build a new release after licensing review.\n' >> "$notes"

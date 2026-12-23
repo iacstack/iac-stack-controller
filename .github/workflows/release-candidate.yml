@@ -56,6 +56,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tests/release/test_bundle_promotion.py
+      - run: python3 tests/release/test_public_distribution.py
+      - run: python3 tests/release/test_release_source.py
       - run: bash .github/ci/release-bundle.sh verify-kind
   core:
     needs: candidate
@@ -93,6 +95,10 @@ jobs:
       - run: bash .github/ci/release-bundle.sh package
         env:
           BUNDLE: ${{ runner.temp }}/release-candidate
+      # Actions artifacts in this public repository are public distribution.
+      # Keep local/private packaging available, but do not upload blocked assets.
+      - name: Require distribution review before public candidate upload
+        run: python3 scripts/check-license.py --release
       - uses: actions/upload-artifact@v4
         with:
           name: release-candidate-bundle

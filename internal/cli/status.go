@@ -62,12 +62,13 @@ type stackView struct {
 	Request           requestView     `json:"request"`
 	Last              *requestReceipt `json:"lastReconcileRequest,omitempty"`
 	Execution         struct {
-		Sequence      int64       `json:"sequence,omitempty"`
-		Phase         string      `json:"phase,omitempty"`
-		Trigger       string      `json:"trigger,omitempty"`
-		WorkflowUID   string      `json:"workflowUID,omitempty"`
-		ApprovalState string      `json:"approvalState,omitempty"`
-		Policy        *policyView `json:"policy,omitempty"`
+		Sequence      int64                  `json:"sequence,omitempty"`
+		Phase         string                 `json:"phase,omitempty"`
+		Trigger       string                 `json:"trigger,omitempty"`
+		WorkflowUID   string                 `json:"workflowUID,omitempty"`
+		ApprovalState string                 `json:"approvalState,omitempty"`
+		Policy        *policyView            `json:"policy,omitempty"`
+		RunRequest    *runRequestAttemptView `json:"runRequest,omitempty"`
 	} `json:"execution"`
 }
 
@@ -165,6 +166,7 @@ func readStackStatus(ctx context.Context, opt operatorOptions, kube kubeCall, no
 		return stackView{}, "", errors.New("unexpected IaCStack identity")
 	}
 	v := summarizeStatus(s, now)
+	projectIndividualRequestBinding(data, s, &v)
 	var slot requestSlot
 	switch {
 	case errors.Is(slotErr, errRequestForbidden):
@@ -237,6 +239,10 @@ func printStackStatus(out io.Writer, v stackView) error {
 	}
 	line("EXECUTION_PHASE", v.Execution.Phase)
 	line("TRIGGER", v.Execution.Trigger)
+	if r := v.Execution.RunRequest; r != nil {
+		line("RUN_REQUEST", r.Namespace+"/"+r.Name)
+		line("RUN_REQUEST_UID", r.UID)
+	}
 	line("APPROVAL", v.Execution.ApprovalState)
 	if p := v.Execution.Policy; p != nil {
 		line("EXECUTION_POLICY", p.Decision)

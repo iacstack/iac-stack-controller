@@ -15,6 +15,9 @@ jobs:
       TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
+      - name: Verify legal files in the actual Docker context
+        if: matrix.target == 'controller'
+        run: python3 tests/licensing/test_docker_legal_context.py
       - name: Build image
         run: docker buildx build --pull --platform linux/amd64 --load --target "$TARGET" -t "iacstack-$TARGET:test" .
       - name: Verify controller runtime

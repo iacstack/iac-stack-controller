@@ -43,7 +43,7 @@ Use Kubernetes strict field validation for creation (`kubectl create --validate=
 
 ## Status and reservation
 
-Individual requests require a registered integration with `contract.authorization: true`, in either mode. A request never bypasses the technical claim boundary. Existing Continuous integrations without that handshake retain their previous behavior for legacy reconciliation. This external integration capability is validated by the controller, not the CRD.
+Individual requests require a registered integration with `contract.authorization: true`, in either mode. A request never bypasses the technical claim boundary. Individual-run runners use the candidate CLI and set `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}` before `authorization claim`; the claim compares this concrete UID with the observed attempt. Existing legacy envelopes keep their prior claim interface. Existing Continuous integrations without that handshake retain their previous behavior for legacy reconciliation. This external integration capability is validated by the controller, not the CRD.
 
 The status subresource is controller-owned and contains no raw input values. It provides `observedGeneration`, `phase`, bounded `reason`/`message`, the pinned `stackRef`, `workflow` (name, namespace and observed UID), `sequence`/`attempt`, `baseIntentHash`, `overridesHash`, `intentHash` and known `acceptedAt`, `startedAt`, `finishedAt`. Unknown times/references remain absent. Request status is not a grant and does not require readers to access Argo, artifacts or state.
 
@@ -60,3 +60,24 @@ Install or explicitly upgrade `config/crd/run-request.yaml` alongside the existi
 ## Validation boundary
 
 The contract tests check structure and installation parity. `TestEnvtestRunRequestSchemaAndRBAC` exercises the real API server's CEL constraints, immutable payload, status separation, strict unknown-field route and negative namespace/RBAC permissions. Runtime queue, reservation/recovery, governance and upgrade behavior require separate controller and Kind acceptance tests. Neither API admission nor request acceptance bypasses existing authorization/approval/claim checks.
+
+## CLI submission and inspection
+
+With the optional kubectl plugin installed beside `iacstack`:
+
+```sh
+kubectl iacstack run security-agent --name event-001 -n platform-ops \
+  --input instance_id=local-a --input operation=install
+kubectl iacstack request event-001 -n platform-ops -o json
+kubectl iacstack requests -n platform-ops --stack security-agent --phase Running
+```
+
+`run` needs `get` on the target IaCStack and `create/get` on requests in that namespace; these permissions do not grant approvals or Workflow mutation. It reads the stack UID, generation and revision annotation using the current Kubernetes identity, then performs strict creation of the named immutable request. An existing name is idempotent only when its entire spec and preconditions match. A different payload is Conflict; nothing is patched or replaced. After an ambiguous transport error, the CLI reads that same name rather than creating a new identity. If it cannot confirm the outcome, inspect or retry the same name. A stack edit between the read and controller reservation invalidates the captured precondition; the CLI does not silently follow the newer revision.
+
+`requests` supports `-A`, `--stack`, `--phase` and `-o json`; `request` reads one named object. These commands need only request read permissions, not stack, Argo, state or artifact access. Their output includes references, controller-observed state, bounded reason codes, known timestamps and digests. It excludes override values, free-form messages and client-declared actors. Before controller observation, the view shows Pending with `controllerObserved: false`; stale/future unknown phases are Unknown. Submitted/Pending never means accepted, approved or successfully executed.
+
+`status STACK -o json` may add `execution.runRequest` only when the captured request reference matches the effective intent's request identity on the same stack attempt. It does not fetch or grant access to that request. The existing `request` field in the stack status response continues to describe the legacy reconcile slot. Exit codes retain their meanings: 0 for a valid response (including partial diagnostic data), 2 for invalid command options, 5 for operational/API failures. Forbidden remains distinct from NotFound; API error payloads are not printed by these commands.
+
+### Deletion and unknown closure
+
+Deleting a request is not an instantaneous cross-object revocation. Once reserved, its frozen Stack record owns the attempt. Before claim, the controller can acknowledge cancellation through that Stack CAS; if claim has already won, it follows the existing operation rather than starting another. Retain request records until their known operation has closed. A Blocked record caused by missing/replaced execution or lost binding preserves references and has no invented finish timestamp; investigate the held Stack reservation before recovery or retention cleanup. No automatic pruning is provided.

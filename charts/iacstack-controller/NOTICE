@@ -1,5 +1,5 @@
-IaC Stack Controller chart
+IaC Stack Controller Helm chart
 Copyright 2026 The IaC Stack Controller contributors
 
-SPDX-License-Identifier: AGPL-3.0-only
-This chart source is offered under GNU AGPL version 3 only. Referenced images and engines retain the terms of their actual revisions. Previously published chart archives are unchanged. See the repository NOTICE and THIRD_PARTY_NOTICES.md.
+SPDX-License-Identifier: Apache-2.0
+This chart's project-authored source is offered under the Apache License, Version 2.0. Referenced images and engines retain the terms of their actual revisions. Earlier grants and previously published chart archives remain unchanged. See the repository NOTICE and THIRD_PARTY_NOTICES.md.

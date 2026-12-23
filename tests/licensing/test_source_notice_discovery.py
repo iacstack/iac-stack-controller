@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A real source tar keeps legal Go files without adding compilable packages."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import os
 import shutil

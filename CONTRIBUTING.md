@@ -24,6 +24,6 @@ See [tests](tests/README.md), [development setup](docs/development-quickstart.md
 
 ## Contributions and licensing
 
-Submit only material you have the right to license under [AGPL-3.0-only](LICENSE). Intentional new contributions must be offered under that license; preserved third-party material keeps its upstream terms. This change does not revoke earlier Apache grants. We encourage DCO sign-off (`git commit -s`) as a lightweight provenance practice; no CLA or automated DCO gate is in place at this stage. Do not add third-party dependencies or binaries without reviewing their licenses and attribution requirements.
+Submit only material you have the right to license under [Apache-2.0](LICENSE). Intentional new contributions must be offered under that license; preserved third-party material keeps its upstream terms. This change does not revoke earlier Apache-2.0 or AGPL-3.0-only grants. We encourage DCO sign-off (`git commit -s`) as a lightweight provenance practice; no CLA or automated DCO gate is in place at this stage. Do not add third-party dependencies or binaries without reviewing their licenses and attribution requirements.
 
 Security reports belong in the private reporting channel described in [SECURITY.md](SECURITY.md), not public issues. For changes affecting claim/authorization, identity, backend, or deletion, explicitly describe failure and no-mutation scenarios.

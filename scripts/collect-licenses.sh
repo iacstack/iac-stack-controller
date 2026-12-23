@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 # Preserve upstream legal files at their original module-relative paths.
 set -euo pipefail
 destination=${1:?Supply a fresh legal-directory path}; shift

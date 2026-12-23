@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Negative source packaging and source-before-binary promotion checks, offline."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 import hashlib
 import importlib.util
 import io

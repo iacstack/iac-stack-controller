@@ -1,10 +1,10 @@
 IaC Stack Controller
 Copyright 2026 The IaC Stack Controller contributors
 
-SPDX-License-Identifier: AGPL-3.0-only
-License-transition notice: 22 December 2026. This revision changes project-owned licensing and distribution metadata; historical copies and third-party terms are preserved.
-Project-authored code and documentation in this source revision are offered under the GNU Affero General Public License, version 3 ONLY. The complete unmodified license is in LICENSE. The standard license's illustrative "or later" example does not change this project's version-3-only choice.
+SPDX-License-Identifier: Apache-2.0
+License-transition notice: 23 December 2026.
+Project-authored code and documentation in this source revision are offered under the Apache License, Version 2.0. The complete unmodified license is in LICENSE. No additional license condition is imposed here.
 
-Third-party works, marked upstream adaptations and historical artifacts retain their own terms; they are not relicensed by this notice. See THIRD_PARTY_NOTICES.md, LICENSES/ and docs/licensing.md. No additional license clause is imposed here.
+Third-party works, marked upstream adaptations and historical artifacts retain their own terms; they are not relicensed by this notice. See THIRD_PARTY_NOTICES.md, LICENSES/ and docs/licensing.md.
 
-Historical Apache-2.0 grants on earlier Controller copies remain available under their original terms. This change neither revokes those grants nor relabels published images, charts, tags or releases. The qualified Policy Gate learning ZIP at source a1c108f6ce233fc734401c89fc4486c17d7a1dde remains an immutable historical Apache-2.0 source snapshot; its downloaded Gate v1.1.0 executable has a separate licensing provenance question. The prior functional qualification is not a licensing approval.
+Earlier Apache-2.0 and AGPL-3.0-only grants remain available for the copies to which they applied. This prospective change does not rewrite tags, published images, charts, releases or qualified snapshots. LICENSES/controller-agpl-NOTICE.txt and LICENSES/AGPL-3.0-only.txt preserve the preceding own-material notice and text. The qualified Policy Gate learning ZIP remains its immutable historical Apache-2.0 source snapshot; its downloaded historical Gate binary has separate provenance and permission requirements.

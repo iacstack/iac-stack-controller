@@ -42,4 +42,4 @@ This learning example has no human approval step. A request is not business appr
 
 Remove only these example namespaces after all attempts have finished, or use the dedicated lab cluster's normal teardown. Deleting the stack alone retains the ConfigMaps. Keep any request evidence needed by your retention policy.
 
-Project-owned example: [AGPL-3.0-only](LICENSE), with [scope notice](NOTICE). External tools retain their own terms.
+Project-owned example: [Apache-2.0](LICENSE), with [scope notice](NOTICE). External tools retain their own terms.

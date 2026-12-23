@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the real deny-by-default Docker context without starting containers."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import shutil
 import subprocess

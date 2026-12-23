@@ -33,7 +33,7 @@ FROM docker.io/amazon/aws-cli:2.27.41 AS awscli
 
 FROM debian:trixie-slim AS runner-base
 # This annotation scopes only the project-authored payload; see packaged notices.
-LABEL io.iacstack.project-license="AGPL-3.0-only"
+LABEL io.iacstack.project-license="Apache-2.0"
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends bash ca-certificates git jq \
@@ -78,7 +78,7 @@ COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
 COPY --from=runner-terraform /usr/share/licenses/iacstack/engines/ /usr/share/licenses/iacstack/engines/
 
 FROM gcr.io/distroless/static-debian13:nonroot AS controller
-LABEL io.iacstack.project-license="AGPL-3.0-only"
+LABEL io.iacstack.project-license="Apache-2.0"
 COPY --from=controller-build /manager /manager
 COPY --from=go-source /legal/ /usr/share/licenses/iacstack/
 COPY LICENSES/robfig-cron-v3.0.1.txt /usr/share/licenses/iacstack/LICENSES/robfig-cron-v3.0.1.txt

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Reject workspace inputs absent from the committed source snapshot."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import subprocess
 

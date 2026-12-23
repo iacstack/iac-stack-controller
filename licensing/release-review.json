@@ -1,12 +1,10 @@
 {
   "schema": 1,
-  "projectLicense": "AGPL-3.0-only",
+  "projectLicense": "Apache-2.0",
   "status": "blocked",
   "unresolved": [
-    "Maintainer review of the recorded ownership/provenance and external-file exclusions",
-    "Artifact-specific full third-party/base-image/frontend notice and redistribution review",
-    "Public paired Corresponding Source availability for every future non-source distribution",
-    "BUSL Terraform hosted/embedded/competitive-use review and historical Gate binary permission"
+    "Final linux/amd64 product artifact inventory and notice verification for Controller, runners, chart and CLI, including actual shipped upstream/base components",
+    "Applicable upstream component source/access and redistribution conditions for the exact final non-Apache payloads; not publication of all own-project source"
   ],
   "preservedFiles": {
     "LICENSES/terraform-1.17.2.txt": "dc4cb9f6140970b69110d82e8f25545135965ae50f6761ddfd6cd7cf9452bfa9",
@@ -18,6 +16,59 @@
     "docs/design/evidence/rfc-001-learning.json": "21b5071c46472bdd82276ddd264e5a2a754bfeacf44a8b5d4db00414f5b61310",
     "docs/design/evidence/rfc-001-aliases.json": "7a6c4bafad19432ed475cef73653bd687fb67f1e6f9871a398b8537a2d577ba3",
     "LICENSES/Apache-2.0.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "LICENSES/docsy-v0.14.3.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    "LICENSES/docsy-v0.14.3.txt": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "LICENSES/AGPL-3.0-only.txt": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+    "LICENSES/controller-agpl-NOTICE.txt": "d691c7e280187406b6fe42d714c1d2f1d3fe10f194ce767d1b4137e3c61e46fc"
+  },
+  "scope": {
+    "product": [
+      "controller image",
+      "runner-opentofu image",
+      "runner-terraform image",
+      "Helm chart",
+      "Controller CLI"
+    ],
+    "separate": [
+      "historical opt-in Policy Gate executable download",
+      "private Day2/e2e tool extensions",
+      "website frontend assets"
+    ],
+    "apacheOwnSourcePublicationRequired": false,
+    "pairedSourcePipeline": "Retained release/provenance policy; upstream source conditions remain component-specific",
+    "separateScopesDoNotAssertProductEmbedding": true
+  },
+  "recordedAttestations": {
+    "ownMaterial": {
+      "scope": "David confirmed rights over project-owned material imported from platform-engineering-poc; excludes upstream works",
+      "basis": "Maintainer confirmation in this session, retained from the prior migration review",
+      "currentDecision": "David authorized Apache-2.0 for current own material; no repeat confirmation of the same POC/own-source facts is required",
+      "boundedGitReview": {
+        "fromExclusive": "60c7bf610b8388ef613b61b86b37e8a9d7f97e0a",
+        "through": "cd1232e398d904a4ae27151d19b2b1d66060be9e",
+        "commits": 18,
+        "authors": [
+          "David Ferreira"
+        ],
+        "coauthorTrailers": 0,
+        "goModGoSumChanged": false,
+        "limits": "Git metadata is not independent proof of rights in upstream adaptations; those retain their own terms"
+      }
+    },
+    "terraformIntendedDistribution": {
+      "date": "2026-12-23",
+      "basis": "Explicit user response relayed by maintainer in this session",
+      "statement": "Projeto gratuito e self-hosted, sem serviço ou suporte pago vinculado nesta distribuição",
+      "productScope": "This free self-hosted v0.5.0 distribution; no linked paid hosted service or support offering",
+      "termsFile": "LICENSES/terraform-1.17.2.txt",
+      "termsSHA256": "dc4cb9f6140970b69110d82e8f25545135965ae50f6761ddfd6cd7cf9452bfa9",
+      "assessment": "The pinned Additional Use Grant defines competitive offerings on a paid basis and states that unpaid products are not competitive. This records the declared current model only.",
+      "limits": "No blanket commercial/hosted permission; changed model or executable terms require a new review. Upstream notices, redistribution conditions and final artifact review remain applicable."
+    }
+  },
+  "retainedReleasePolicy": {
+    "pairedSource": "Existing package/manifest/source-first transport remains a normal provenance policy and is validated by the publication pipeline",
+    "notAnApacheLegalRequirement": true,
+    "notAnAdditionalUnresolvedOwnSourcePublicationQuestion": true,
+    "noPublicAvailabilityAlreadyClaimed": true
   }
 }

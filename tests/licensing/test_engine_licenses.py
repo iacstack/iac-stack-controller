@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ensure source inventory cannot hide replacements, corruption or path escapes."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 import base64
 import hashlib
 import importlib.util

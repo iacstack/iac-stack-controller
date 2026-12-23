@@ -1,22 +1,22 @@
 # Third-party licenses and distribution
 
-The AGPL-3.0-only choice covers IaC Stack Controller's own material in this source revision. It does not relicense dependencies, upstream adaptations, engines, OS packages or historical copies. Preserve their exact notices and terms. The complete AGPL text and project choice are separate from upstream licenses.
+The Apache-2.0 choice covers IaC Stack Controller's own material in this source revision. It does not relicense dependencies, upstream adaptations, engines, OS packages or historical copies. Preserve their exact notices and terms.
 
 | Component / distribution | Treatment |
 | --- | --- |
-| Linked Go packages | Exact module versions in go.mod/go.sum and licensing/go-modules.json; preserve root AND nested legal files, not only module headers. Generated distribution notices retain module-relative paths. |
-| Go runtime/standard library | Preserve the actual toolchain LICENSE/PATENTS; the archive records the toolchain. |
-| Hugo Docsy v0.14.3 and frontend assets | Upstream Apache-2.0 theme plus component-specific Bootstrap, jQuery, Font Awesome and npm licenses; source references do not relicense them. See LICENSES/docsy-v0.14.3.txt and the locked website dependencies. |
-| Terraform CLI 1.17.2, separate runner executable | BUSL-1.1 with its exact Additional Use Grant, preserved in LICENSES/terraform-1.17.2.txt. It is not AGPL or OSI-open-source. Business/use and redistribution review remains required. |
-| OpenTofu CLI 1.13.11, separate runner executable | MPL-2.0, preserved in LICENSES/opentofu-1.13.11.txt; keep notices and corresponding upstream source access. |
+| Linked Go packages | Exact versions in go.mod/go.sum and licensing/go-modules.json; preserve root AND nested legal files and module-relative notices. The inventory is evidence, not a blanket license conclusion. |
+| Go runtime/standard library | Preserve the actual toolchain LICENSE/PATENTS. |
+| Hugo Docsy and frontend assets | Upstream theme and component-specific Bootstrap, jQuery, Font Awesome/fonts and npm terms; review assets actually served. |
+| Terraform CLI 1.17.2, separate runner executable | BUSL-1.1 with its exact Additional Use Grant, preserved in LICENSES/terraform-1.17.2.txt. Business/use and redistribution review remains specific to this executable. It is not relicensed Apache or OSI-open-source. |
+| OpenTofu CLI 1.13.11, separate runner executable | MPL-2.0, preserved in LICENSES/opentofu-1.13.11.txt; retain notices and satisfy its source-availability terms. |
 | robfig/cron v3.0.1 | MIT, preserved in LICENSES/robfig-cron-v3.0.1.txt. |
-| Distroless, Debian and installed packages | Component-specific licenses and source obligations; image SBOM and retained package notices require artifact-specific review. |
-| Qualified Policy Gate source ZIP / old engine and Gate binaries | Immutable historical snapshots. Do not call them AGPL merely because this repository now uses AGPL for own source. |
+| Distroless, Debian and installed packages | Preserve component-specific notices and satisfy applicable source/distribution obligations for the actual platform and package versions. |
+| Qualified Policy Gate ZIP / historical Gate executable | Immutable historical source snapshot and separately licensed executable. These are not included in the three official product image targets. A future opt-in download or redistribution needs its own permission review. |
 
-The runner calls separate engine executables; it does not statically link Terraform or OpenTofu into the Go program. This is a technical composition fact, not a legal assurance about aggregation, BUSL competitive-use restrictions or an intended hosted/embedded offering. Do not describe the whole runner image as AGPL. The io.iacstack.project-license annotation describes only the project-authored payload; a complete standard OCI license expression requires an artifact-specific component review.
+The runner invokes separate engine executables; it does not statically link Terraform or OpenTofu into the Controller's Go program. This composition fact does not decide business-specific BUSL conditions or the terms of a combined offering. Do not label the entire runner image Apache-2.0. The io.iacstack.project-license annotation describes only the project-authored payload.
 
-Future binary/OCI/Helm distributions need the appropriate legal files and access to the exact Corresponding Source, including relevant build/install scripts and linked source. The source packager vendors the pinned Go dependency source and preserves nested notices. An SPDX label, SBOM, source URL or LICENSE file alone is not proof of complete compliance.
+Apache-2.0 does not require publishing the project's own source with its binaries. It does require its applicable license/notice and modification notices to be preserved. Dependencies and separate executables can have their own source requirements; changing the project license does not remove those requirements.
 
-The licensing migration is under maintainer review. See licensing/release-review.json: release publication is blocked while rights, third-party redistribution, component notice coverage or public Corresponding Source availability is unresolved. The review is technical and bounded, not a complete legal audit.
+The retained paired-source release pipeline is a provenance and delivery policy, not an Apache copyleft obligation. Its project archive and private engine/OS component collections have separate scopes. They do not automatically establish complete upstream compliance or public availability.
 
-See [embedded-engine evidence and distribution boundaries](licensing/engine-distribution.md) for the exact inspected payloads, nested notices, source collection method and the limits of the project-only source archive.
+See licensing/release-review.json, docs/licensing.md and licensing/engine-distribution.md for the remaining artifact-specific review. Earlier Apache-2.0 and AGPL-3.0-only grants and their notices remain intact for historical copies. No complete legal audit or release approval is asserted.

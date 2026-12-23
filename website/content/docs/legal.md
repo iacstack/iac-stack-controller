@@ -3,24 +3,23 @@ title: License and source
 weight: 100
 ---
 
-Project-authored material in this revision of IaC Stack Controller uses **AGPL-3.0-only**: GNU Affero GPL version 3 only. The official full text is unchanged. Dependencies, identified adaptations and historical artifacts retain their terms; this does not revoke earlier grants or alter old releases.
+Project-authored material in this revision uses **Apache License 2.0** (`Apache-2.0`). Dependencies, identified adaptations and historical copies retain their own terms. Earlier Apache and AGPL grants are not revoked, and old releases are not relabeled.
 
-See [LICENSE](https://github.com/iacstack/iac-stack-controller/blob/main/LICENSE), [third-party notices](https://github.com/iacstack/iac-stack-controller/blob/main/THIRD_PARTY_NOTICES.md) and [scope and source distribution](https://github.com/iacstack/iac-stack-controller/blob/main/docs/licensing.md). New distributions need their notices and exact Corresponding Source, including relevant scripts. Modified versions supporting remote interaction must address the source offer in section 13. No new runtime enforcement is introduced.
+See [LICENSE](https://github.com/iacstack/iac-stack-controller/blob/main/LICENSE), [NOTICE](https://github.com/iacstack/iac-stack-controller/blob/main/NOTICE) and [distribution scope](https://github.com/iacstack/iac-stack-controller/blob/main/docs/licensing.md).
 
-The technical provenance/packaging review is not a complete legal audit. New release publication remains blocked while artifact-specific review has unresolved items. Do not automatically assign this source revision's license to older binaries or examples; consult the technical historical record.
+## Practical questions {#license-faq}
 
-## Practical questions about AGPL {#license-faq}
+**Can my company use, modify or offer a paid service with the tool?**
 
-**Can my company use the tool internally, including commercially?**
+Yes. Apache-2.0 permits commercial use, modification and redistribution under its terms. It does not require publishing your infrastructure modules, playbooks, application source, secrets or state, or the tool's own modified source merely because you run or distribute it.
 
-Yes, AGPL permits commercial use. Simply running an unchanged, independent program in your CI or cluster does not by itself require publishing your infrastructure modules, Ansible playbooks, application code, secrets or state. Check the license of the exact revision or artifact you deploy and your organization's own open-source policy.
+**What accompanies a redistributed binary or image?**
 
-**What if we modify the tool or distribute a binary?**
+Preserve the applicable license, notices and modification notices required by section 4. Dependencies and bundled engines keep their own licenses: for example, the Terraform runner contains a separate BUSL executable. Review the exact artifact and your organization's policy.
 
-Distribution and redistribution carry the obligations described in sections 4–6, including provision of Corresponding Source for covered object code. Under section 13, a modified version that supports remote network interaction must offer its Corresponding Source, at no charge, to users interacting with it. Integration or combination with other code may require a case-specific assessment; executing a separate tool is not the same as incorporating its code.
+**Why does the project still provide source bundles?**
 
-**Does AGPL prevent offering a paid service or a fork?**
+The paired-source pipeline remains a project release/provenance policy. It also helps deliver sources where upstream terms require them; it is not a source-publication requirement imposed by Apache on all your code. It does not replace component-specific review or license trademarks.
 
-No. It preserves the freedoms to use, modify, redistribute and sell the software under the applicable terms. Its network-source provision is intended to keep improvements to covered modified network-interactive software available to its users. The license is not a trademark license or a prohibition on competing services.
 
-These are practical orientation points, not a legal opinion or a guarantee of corporate approval. See the [official AGPL text](https://www.gnu.org/licenses/agpl-3.0.html) and the notices for your exact release.
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt) · [Apache licensing FAQ](https://www.apache.org/foundation/license-faq.html)

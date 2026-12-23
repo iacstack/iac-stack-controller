@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prevent a public candidate upload from bypassing the distribution review."""
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 from pathlib import Path
 import re
 import unittest

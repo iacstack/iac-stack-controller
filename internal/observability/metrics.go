@@ -23,6 +23,9 @@ func NewHealthCollector(reader client.Reader, namespace string) *HealthCollector
 	add := func(name, help string, labels ...string) {
 		c.descriptors[name] = prometheus.NewDesc("iacstack_"+name, help, labels, nil)
 	}
+	add("stack_state", "Current fleet classification; unknown for absent or stale conditions.", "namespace", "stack", "state")
+	add("policy_decision", "Bound current-attempt policy diagnostic; Unknown is not an error or authorization.", "namespace", "stack", "decision")
+	add("approval_wait_start_timestamp_seconds", "First persisted observation of the current managed approval wait; absent if unknown.", "namespace", "stack")
 	add("resource_health_available", "Whether the resource health cache was readable.")
 	add("condition", "Current persisted condition and bounded reason.", "namespace", "stack", "condition", "reason")
 	add("execution_phase", "Current persisted execution phase.", "namespace", "stack", "phase")
@@ -66,6 +69,12 @@ func (c *HealthCollector) Collect(ch chan<- prometheus.Metric) {
 	oldest := map[string]float64{}
 	for i := range list.Items {
 		h := ReadHealth(&list.Items[i])
+		snapshot := readFleet(&list.Items[i], time.Now())
+		emit("stack_state", 1, h.Namespace, h.Stack, snapshot.state)
+		emit("policy_decision", 1, h.Namespace, h.Stack, snapshot.decision)
+		if snapshot.approvalSince > 0 {
+			emit("approval_wait_start_timestamp_seconds", snapshot.approvalSince, h.Namespace, h.Stack)
+		}
 		labels := []string{h.Namespace, h.Stack}
 		emit("condition", 1, h.Namespace, h.Stack, h.Condition, h.Reason)
 		emit("execution_phase", 1, h.Namespace, h.Stack, h.Phase)
@@ -116,13 +125,10 @@ func currentWait(o *unstructured.Unstructured, h Health) (string, float64) {
 	if run["approvalState"] == "Pending" && boolean(object(run["approval"])["pending"]) {
 		kind = "approval"
 	}
-	conditions, _ := status["conditions"].([]any)
-	for _, entry := range conditions {
-		c := object(entry)
-		if c["type"] == "ExecutionWaiting" && c["status"] == "True" {
-			return kind, timestamp(c["lastTransitionTime"])
-		}
+	if c := selectedCondition(o); c != nil && c.Type == "ExecutionWaiting" && !c.LastTransitionTime.IsZero() {
+		return kind, float64(c.LastTransitionTime.Unix())
 	}
+
 	return kind, 0
 }
 
@@ -135,6 +141,7 @@ func flag(v bool) float64 {
 
 type Metrics struct {
 	executions                                     *prometheus.CounterVec
+	policy                                         *prometheus.CounterVec
 	duration                                       *prometheus.HistogramVec
 	scheduleDelay                                  prometheus.Histogram
 	contractErrors, drift, retries, authorizations *prometheus.CounterVec
@@ -147,12 +154,16 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		return c
 	}
 	m := &Metrics{
+		policy:         counter("policy_decisions_total", "Observed committed current-attempt policy decision transitions; not an audit trail.", "decision"),
 		executions:     counter("executions_total", "Observed persisted terminal execution transitions.", "phase", "trigger"),
 		contractErrors: counter("contract_errors_total", "Observed transitions to invalid contract or identity.", "reason"),
 		drift:          counter("drift_detected_total", "Observed newly reported drift.", "trigger"),
 		retries:        counter("retries_total", "Observed newly scheduled retry attempts.", "trigger"),
 		authorizations: counter("authorization_requests_total", "Observed authorization grants.", "trigger"),
 		duration:       prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: "iacstack", Name: "execution_duration_seconds", Help: "Time from scheduling to terminal result, including waits.", Buckets: []float64{1, 5, 15, 30, 60, 300, 900, 3600, 14400, 86400}}, []string{"phase"}),
+	}
+	for _, decision := range []string{"AutoApply", "RequireApproval", "Deny"} {
+		m.policy.WithLabelValues(decision).Add(0)
 	}
 	m.scheduleDelay = prometheus.NewHistogram(prometheus.HistogramOpts{
 		Namespace: "iacstack", Name: "cron_reservation_delay_seconds",

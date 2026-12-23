@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/iacstack/iac-stack-controller/internal/execution"
+	"github.com/iacstack/iac-stack-controller/internal/fleet"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
@@ -86,7 +87,7 @@ func summarizeStatus(s fleetStack, now time.Time) stackView {
 	// binding before projecting policy details, including on upgraded stacks.
 	d := s.Status.Result.Details
 	if d.PolicyWorkflowUID == x.WorkflowUID {
-		switch decision := d.PolicyDecision; decision {
+		switch decision := fleet.BoundPolicyDecision(d.PolicyDecision, d.PolicyWorkflowUID, x.WorkflowUID); decision {
 		case "AutoApply", "RequireApproval", "Deny":
 			p := &policyView{Decision: decision}
 			if reasonCode.MatchString(s.Status.Result.Reason) {

@@ -45,7 +45,7 @@ func currentCondition(status Data) (string, string) {
 
 func boundedCondition(s string) string {
 	switch s {
-	case "Ready", "Destroyed", "Failed", "ReconcileBlocked", "ReconcilePending", "Reconciling", "ExecutionWaiting", "DriftDetected":
+	case "Idle", "Ready", "Destroyed", "Failed", "ReconcileBlocked", "ReconcilePending", "Reconciling", "ExecutionWaiting", "DriftDetected":
 		return s
 	default:
 		return "Unknown"
@@ -54,7 +54,7 @@ func boundedCondition(s string) string {
 
 func boundedReason(s string) string {
 	switch s {
-	case "Scheduling", "Submitting", "Running", "Waiting", "AuthorizationRequested", "Applying",
+	case "RunSucceeded", "RunRequestCompleted", "RunRequestPending", "OnDemandIdle", "Scheduling", "Submitting", "Running", "Waiting", "AuthorizationRequested", "Applying",
 		"Cancelling", "Cancelled", "Verified", "NoChanges", "ExecutionFailed", "ExecutionBlocked",
 		"InvalidExecutionContract", "InvalidExecution", "InvalidIntent", "IntegrationChanged",
 		"UnknownWorkflow", "ExecutionMissing", "PreviousExecutionFinished", "Suspended",
@@ -76,7 +76,7 @@ func boundedPhase(s string) string {
 
 func boundedTrigger(s string) string {
 	switch s {
-	case "GitOps", "DriftCheck", "OnDemand", "Retry", "ManualRetry", "DependencyReady":
+	case "RunRequest", "GitOps", "DriftCheck", "OnDemand", "Retry", "ManualRetry", "DependencyReady":
 		return s
 	default:
 		return "Unknown"
@@ -89,13 +89,26 @@ func EnrichStatus(old, next Data, now time.Time) {
 	run := object(next["execution"])
 	previous := object(old["execution"])
 	stamp := now.UTC().Format(time.RFC3339Nano)
+	// The condition timestamp can predate a managed gate. Persist the first
+	// committed observation for this exact gate instead of guessing its age.
+	if managedApprovalPending(run, now) {
+		gate, oldGate := object(run["approval"]), object(previous["approval"])
+		same := gate["workflowUID"] == oldGate["workflowUID"] && gate["nodeID"] == oldGate["nodeID"] && gate["planID"] == oldGate["planID"]
+		if same && managedApprovalPending(previous, now) && timestamp(previous["approvalWaitStartedAt"]) > 0 {
+			run["approvalWaitStartedAt"] = previous["approvalWaitStartedAt"]
+		} else {
+			run["approvalWaitStartedAt"] = stamp
+		}
+	} else {
+		delete(run, "approvalWaitStartedAt")
+	}
 	if len(run) != 0 && run["workflow"] != previous["workflow"] {
 		run["scheduledAt"] = stamp
 	}
-	if boolean(run["drift"]) && (run["workflow"] != previous["workflow"] || !boolean(previous["drift"])) {
+	if len(object(run["runRequest"])) == 0 && boolean(run["drift"]) && (run["workflow"] != previous["workflow"] || !boolean(previous["drift"])) {
 		next["driftPending"] = true
 	}
-	if stringValue(run["finishedAt"]) != "" && (run["workflow"] != previous["workflow"] || stringValue(previous["finishedAt"]) == "") {
+	if len(object(run["runRequest"])) == 0 && stringValue(run["finishedAt"]) != "" && (run["workflow"] != previous["workflow"] || stringValue(previous["finishedAt"]) == "") {
 		if run["result"] == "Ready" {
 			next["lastSuccessTime"] = stamp
 			// Only a valid successful result confirms convergence. An absent
@@ -119,7 +132,10 @@ type Health struct {
 func ReadHealth(o *unstructured.Unstructured) Health {
 	status := object(o.Object["status"])
 	run := object(status["execution"])
-	condition, reason := currentCondition(status)
+	condition, reason := "Unknown", "Unknown"
+	if c := selectedCondition(o); c != nil {
+		condition, reason = boundedCondition(c.Type), boundedReason(c.Reason)
+	}
 	drift, known := status["driftPending"].(bool)
 	return Health{
 		Namespace: o.GetNamespace(), Stack: o.GetName(), Condition: condition, Reason: reason,

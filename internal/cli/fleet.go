@@ -12,13 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iacstack/iac-stack-controller/internal/fleet"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 const fleetUsage = `Usage: kubectl iacstack list [-n NAMESPACE | -A] [-l SELECTOR] [--state STATE] [-o json]
-States: ready, running, waiting, approval, pending, suspended, drift, failed, blocked, destroyed, unknown.
+States: ready, running, waiting, approval, pending, suspended, drift, failed, blocked, destroyed, idle, unknown.
 `
 
 type fleetOptions struct {
@@ -51,7 +52,7 @@ func parseFleetOptions(args []string) (fleetOptions, error) {
 		return opt, invalid
 	}
 	switch opt.state {
-	case "", "ready", "running", "waiting", "approval", "pending", "suspended", "drift", "failed", "blocked", "destroyed", "unknown":
+	case "", "ready", "running", "waiting", "approval", "pending", "suspended", "drift", "failed", "blocked", "destroyed", "idle", "unknown":
 		return opt, nil
 	default:
 		return opt, invalid
@@ -101,32 +102,7 @@ type fleetRow struct {
 }
 
 func fleetState(c metav1.Condition, approvalPending bool) string {
-	switch c.Type {
-	case "Ready":
-		return "ready"
-	case "Reconciling":
-		return "running"
-	case "ExecutionWaiting":
-		if approvalPending {
-			return "approval"
-		}
-		return "waiting"
-	case "ReconcilePending":
-		if c.Reason == "Suspended" {
-			return "suspended"
-		}
-		return "pending"
-	case "DriftDetected":
-		return "drift"
-	case "Failed":
-		return "failed"
-	case "ReconcileBlocked":
-		return "blocked"
-	case "Destroyed":
-		return "destroyed"
-	default:
-		return "unknown"
-	}
+	return fleet.State(c, approvalPending)
 }
 
 func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
@@ -154,20 +130,7 @@ func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
 // Prefer an observed condition for the current generation. Older objects may
 // not record a generation, so retain controller order as a deterministic fallback.
 func fleetCurrentCondition(s fleetStack) *metav1.Condition {
-	var firstTrue *metav1.Condition
-	for i := range s.Status.Conditions {
-		c := &s.Status.Conditions[i]
-		if c.Status != metav1.ConditionTrue {
-			continue
-		}
-		if s.Metadata.Generation > 0 && c.ObservedGeneration == s.Metadata.Generation {
-			return c
-		}
-		if firstTrue == nil {
-			firstTrue = c
-		}
-	}
-	return firstTrue
+	return fleet.CurrentCondition(s.Status.Conditions, s.Metadata.Generation)
 }
 
 func runFleetList(ctx context.Context, opt fleetOptions, kube kubeCall, out io.Writer, now time.Time) error {

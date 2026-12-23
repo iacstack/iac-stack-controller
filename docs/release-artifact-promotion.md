@@ -17,11 +17,11 @@ The first official release, [v0.1.0](https://github.com/iacstack/iac-stack-contr
    The workflow verifies the exact SHA and all 12 Kind jobs, runs the existing core
    and security gates, then builds the three OCI images with SBOM and provenance
    and packages the Helm chart. It uploads one `release-candidate-bundle`: OCI layouts,
-   the chart archive, and `manifest.json` with digests and source identifiers.
+   the chart archive, the paired Corresponding Source archive and source OCI layout, and `manifest.json` with digests and source identifiers.
 3. It does not push to GHCR, create a tag or publish a release. **This is a public GitHub
    repository; treat downloadable Actions artifacts as public.** They contain only the planned
    distributable packages and manifest, not lab evidence with logs, tokens, plans or state.
-   The bundle expires in seven days. Record its run ID and manifest SHA-256 from the job summary.
+   The bundle expires in seven days. Record its run ID and manifest SHA-256 from the job summary. The public upload requires the artifact-specific distribution review to pass; local/private packaging remains available while that review is blocked.
 
 ## 2. Test the artifact, not a rebuild
 
@@ -113,3 +113,40 @@ pulls, the published digests and the candidate SHA in the image metadata. Run
 [Documentation consumer acceptance](../.github/workflows/documentation-acceptance.yml)
 against the public packages, then click **Publish** only when all evidence is green.
 Publishing to GHCR and publishing the GitHub Release page are separate actions.
+
+
+## Paired source delivery
+
+The accepted manifest binds the source archive SHA-256, source revision/version and
+its source OCI manifest digest. Promotion preflights the four package destinations,
+then copies the source OCI artifact to the existing controller package under
+the reserved tag `source-$VERSION`. It downloads that artifact anonymously by
+digest and checks the archive, SOURCE_REVISION and SOURCE_VERSION **before**
+copying any image or chart. Missing, altered, private or inaccessible source
+blocks non-source publication. Matching retries reuse the source digest; a tag
+pointing to different content is rejected.
+
+The draft repeats the anonymous source check and includes a copyable
+`oras pull ghcr.io/OWNER/iacstack-controller@sha256:SOURCE_DIGEST` command
+plus the archive checksum. Keep the source tag and digest accessible for the
+required distribution period; a seven-day Actions artifact or a private draft
+is not the durable source offer. Review registry retention before approving
+publication. These checks verify delivery, not complete legal compliance of
+every aggregated engine, OS package or frontend asset.
+
+Current source revisions with a licensing review record use package-once
+promotion. The legacy rebuild publisher refuses those revisions because it
+does not implement paired-source promotion. Historical pre-migration draft
+records retain their original path and terms.
+
+Run offline regressions with:
+
+```sh
+python3 tests/release/test_public_distribution.py
+python3 tests/release/test_release_source.py
+python3 tests/release/test_bundle_promotion.py
+```
+
+No test above publishes to a registry. Positive approvals exist only in isolated
+synthetic fixtures; the repository's release review remains blocked until its
+real outstanding conditions are resolved.

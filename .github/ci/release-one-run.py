@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import time
 
@@ -148,8 +149,18 @@ def accept(tools):
                    LOCAL_BUNDLE_PROOF=str(evidence / 'producer-binding.json'), CANDIDATE_SHA=SOURCE,
                    ACCEPTED_MANIFEST_SHA256=sha(bundle / 'manifest.json'), ACCEPTANCE_RESULT_PATH=str(result),
                    VERSION=VERSION, ENGINE=engine, MODE=mode)
-        with (evidence / ('private-' + engine + '-' + mode + '.log')).open('xb') as log:
-            run(['bash', str(tools / '.github/ci/accept-packaged-candidate.sh')], env=env, stdout=log, stderr=subprocess.STDOUT)
+        log_path = evidence / ('private-' + engine + '-' + mode + '.log')
+        try:
+            with log_path.open('xb') as log:
+                run(['bash', str(tools / '.github/ci/accept-packaged-candidate.sh')], env=env, stdout=log, stderr=subprocess.STDOUT)
+        except subprocess.CalledProcessError:
+            with log_path.open(errors='replace') as log:
+                for line in log:
+                    message = line.rstrip('\r\n')
+                    match = re.fullmatch(r'Acceptance assertion failed at script line ([1-9][0-9]{0,5}) \(exit ([0-9]{1,3})\)', message)
+                    if match and 1 <= int(match[2]) <= 255:
+                        print('Acceptance ' + engine + '/' + mode + ': ' + message, file=sys.stderr)
+            raise
         check_case(read(result), engine, mode, common(bundle))
 
 

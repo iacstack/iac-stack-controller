@@ -118,7 +118,7 @@
         "x": 0,
         "y": 0,
         "w": 20,
-        "h": 4
+        "h": 5
       },
       "description": "",
       "fieldConfig": {
@@ -134,18 +134,18 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "# IaC Stack Controller\n**Observe → investigate → act through the authorized CLI/workflow.**\nBlue is the operational baseline; amber/red highlight attention. Unknown is never healthy. Select a datasource and the controller scrape job. Cluster is optional: leave **All** when the collector has no cluster label. This dashboard does not approve or run infrastructure."
+        "content": "Observe fleet health here and investigate or act through the authorized CLI/workflow. Blue is the baseline; amber and red need attention, and Unknown never means healthy."
       }
     },
     {
       "id": 31,
-      "title": "Unavailable scopes",
+      "title": "Unavailable",
       "type": "stat",
       "gridPos": {
         "x": 20,
         "y": 0,
         "w": 4,
-        "h": 4
+        "h": 5
       },
       "description": "Selected cluster/jobs with configured scrape targets but no readable cache. No targets is Unknown; a healthy selected scope cannot make another missing scope healthy.",
       "fieldConfig": {
@@ -195,7 +195,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 5,
         "w": 24,
         "h": 1
       },
@@ -217,11 +217,11 @@
     },
     {
       "id": 3,
-      "title": "Selected scope coverage",
+      "title": "Coverage",
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 6,
         "w": 4,
         "h": 4
       },
@@ -284,11 +284,11 @@
     },
     {
       "id": 4,
-      "title": "Observed stacks",
+      "title": "Observed",
       "type": "stat",
       "gridPos": {
         "x": 4,
-        "y": 5,
+        "y": 6,
         "w": 4,
         "h": 4
       },
@@ -336,11 +336,11 @@
     },
     {
       "id": 5,
-      "title": "Ready / no changes",
+      "title": "Ready",
       "type": "stat",
       "gridPos": {
         "x": 8,
-        "y": 5,
+        "y": 6,
         "w": 4,
         "h": 4
       },
@@ -392,7 +392,7 @@
       "type": "stat",
       "gridPos": {
         "x": 12,
-        "y": 5,
+        "y": 6,
         "w": 4,
         "h": 4
       },
@@ -440,11 +440,11 @@
     },
     {
       "id": 7,
-      "title": "Managed approval",
+      "title": "Approval",
       "type": "stat",
       "gridPos": {
         "x": 16,
-        "y": 5,
+        "y": 6,
         "w": 4,
         "h": 4
       },
@@ -496,7 +496,7 @@
       "type": "stat",
       "gridPos": {
         "x": 20,
-        "y": 5,
+        "y": 6,
         "w": 4,
         "h": 4
       },
@@ -544,11 +544,11 @@
     },
     {
       "id": 9,
-      "title": "Reported drift",
+      "title": "Drift",
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 10,
         "w": 4,
         "h": 4
       },
@@ -600,7 +600,7 @@
       "type": "stat",
       "gridPos": {
         "x": 4,
-        "y": 9,
+        "y": 10,
         "w": 4,
         "h": 4
       },
@@ -652,7 +652,7 @@
       "type": "stat",
       "gridPos": {
         "x": 8,
-        "y": 9,
+        "y": 10,
         "w": 4,
         "h": 4
       },
@@ -704,7 +704,7 @@
       "type": "stat",
       "gridPos": {
         "x": 12,
-        "y": 9,
+        "y": 10,
         "w": 4,
         "h": 4
       },
@@ -752,11 +752,11 @@
     },
     {
       "id": 13,
-      "title": "Unknown / replica disagreement",
+      "title": "Unknown",
       "type": "stat",
       "gridPos": {
         "x": 16,
-        "y": 9,
+        "y": 10,
         "w": 4,
         "h": 4
       },
@@ -804,11 +804,11 @@
     },
     {
       "id": 14,
-      "title": "Outdated generation",
+      "title": "Stale",
       "type": "stat",
       "gridPos": {
         "x": 20,
-        "y": 9,
+        "y": 10,
         "w": 4,
         "h": 4
       },
@@ -860,7 +860,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 14,
         "w": 24,
         "h": 1
       },
@@ -886,7 +886,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 15,
         "w": 12,
         "h": 8
       },
@@ -940,7 +940,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 14,
+        "y": 15,
         "w": 12,
         "h": 8
       },
@@ -998,7 +998,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 23,
         "w": 12,
         "h": 8
       },
@@ -1056,7 +1056,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 23,
         "w": 12,
         "h": 8
       },
@@ -1110,7 +1110,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 31,
         "w": 12,
         "h": 8
       },
@@ -1164,7 +1164,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 30,
+        "y": 31,
         "w": 12,
         "h": 8
       },
@@ -1218,7 +1218,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 39,
         "w": 24,
         "h": 1
       },
@@ -1244,7 +1244,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 40,
         "w": 8,
         "h": 8
       },
@@ -1299,7 +1299,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 8,
-        "y": 39,
+        "y": 40,
         "w": 8,
         "h": 8
       },
@@ -1353,7 +1353,7 @@
       "type": "table",
       "gridPos": {
         "x": 16,
-        "y": 39,
+        "y": 40,
         "w": 8,
         "h": 8
       },
@@ -1407,7 +1407,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 48,
         "w": 12,
         "h": 7
       },
@@ -1461,7 +1461,7 @@
       "type": "table",
       "gridPos": {
         "x": 12,
-        "y": 47,
+        "y": 48,
         "w": 12,
         "h": 7
       },
@@ -1502,7 +1502,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 55,
         "w": 24,
         "h": 1
       },
@@ -1528,7 +1528,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 56,
         "w": 24,
         "h": 12
       },
@@ -1575,6 +1575,10 @@
           }
         },
         {
+          "id": "merge",
+          "options": {}
+        },
+        {
           "id": "organize",
           "options": {
             "excludeByName": {
@@ -1600,7 +1604,7 @@
       "type": "text",
       "gridPos": {
         "x": 0,
-        "y": 67,
+        "y": 68,
         "w": 24,
         "h": 3
       },

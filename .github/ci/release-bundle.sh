@@ -8,6 +8,7 @@ hex='^[a-f0-9]{40}$'
 sha256='^[a-f0-9]{64}$'
 die() { printf '%s\n' "$*" >&2; exit 1; }
 hash() { sha256sum "$1" | cut -d' ' -f1; }
+source_helper="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/release-source.py"
 
 check_version() {
   [[ "${VERSION:-}" =~ ^v${number}\.${number}\.${number}(-(alpha|beta|rc)\.${number})?$ ]] ||
@@ -80,10 +81,8 @@ check_bundle() {
   jq -e --arg digest "sha256:$(hash "$BUNDLE/iacstack-controller-${VERSION#v}.tgz")" '
     any(.layers[]; .mediaType == "application/vnd.cncf.helm.chart.content.v1.tar+gzip" and .digest == $digest)' \
       "$BUNDLE/chart/blobs/sha256/${digest#sha256:}" >/dev/null
-  if [[ -f licensing/release-review.json ]]; then
-    local source_name
-    source_name=$(jq -er '.source_archive | select(test("^[A-Za-z0-9._-]+_source\\.tar\\.gz$"))' "$BUNDLE/manifest.json")
-    [[ -f "$BUNDLE/$source_name" && "$(hash "$BUNDLE/$source_name")" == "$(jq -er .source_archive_sha256 "$BUNDLE/manifest.json")" ]] || die 'Corresponding Source archive hash does not match.'
+  if [[ -f licensing/release-review.json ]] || jq -e 'has("source_archive")' "$BUNDLE/manifest.json" >/dev/null; then
+    python3 "$source_helper" check --bundle "$BUNDLE" --manifest "$BUNDLE/manifest.json" >/dev/null
   fi
 
 }
@@ -98,6 +97,8 @@ package_bundle() (
   helm package charts/iacstack-controller --version "${VERSION#v}" --app-version "$VERSION" --destination "$BUNDLE"
   chart="$BUNDLE/iacstack-controller-${VERSION#v}.tgz"
   source_archive=$(bash scripts/package-corresponding-source.sh "$BUNDLE" "$VERSION" | tail -n 1)
+  python3 "$source_helper" create --bundle "$BUNDLE" --archive "$(basename "$source_archive")" \
+    --revision "$GITHUB_SHA" --tree "$(git rev-parse 'HEAD^{tree}')" --version "$VERSION" >/dev/null
   docker buildx create --use
   for target in controller runner-opentofu runner-terraform; do
     docker buildx build --platform linux/amd64 --target "$target" \
@@ -126,8 +127,9 @@ package_bundle() (
     --arg tree "$(git rev-parse 'HEAD^{tree}')" --arg archive "$(hash "$chart")" \
     --arg kind "$EVIDENCE_RUN_ID" --argjson digests "$digests" \
     --arg source_archive "$(basename "$source_archive")" --arg source_hash "$(hash "$source_archive")" \
+    --arg source_digest "$(jq -er .source_oci_digest "$BUNDLE/source-manifest.json")" \
     '{version:$version,source_sha:$sha,source_tree:$tree,kind_run_id:$kind,
-      chart_archive_sha256:$archive,digests:$digests,source_archive:$source_archive,source_archive_sha256:$source_hash}' > "$BUNDLE/manifest.json"
+      chart_archive_sha256:$archive,digests:$digests,source_archive:$source_archive,source_archive_sha256:$source_hash,source_oci_digest:$source_digest}' > "$BUNDLE/manifest.json"
   check_bundle
   printf 'Candidate manifest SHA-256: `%s`\n' "$(hash "$BUNDLE/manifest.json")" >> "$GITHUB_STEP_SUMMARY"
 )
@@ -164,7 +166,7 @@ target_ref() {
 
 promote_bundle() {
   check_version
-  local sha source_tree target ref known want error_file
+  local sha source_tree target ref known want error_file source_delivery
   local -A skip=()
   [[ "$ACCEPTED_MANIFEST_SHA256" =~ $sha256 ]] || die 'Enter the accepted manifest SHA-256.'
   local evidence_prefix="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/"
@@ -199,6 +201,13 @@ promote_bundle() {
       die "Could not verify whether $ref exists."
     fi
   done
+  # Source delivery is a public artifact too. It must be approved, immutable by
+  # digest, and anonymously readable before any non-source artifact is copied.
+  source_delivery=null
+  if [[ -f licensing/release-review.json ]] || jq -e 'has("source_archive")' "$BUNDLE/manifest.json" >/dev/null; then
+    source_delivery=$(python3 "$source_helper" publish --bundle "$BUNDLE" \
+      --manifest "$BUNDLE/manifest.json" --owner "${GITHUB_REPOSITORY_OWNER,,}")
+  fi
   for target in "${targets[@]}"; do
     ref="$(target_ref "$target")"
     want="$(layout_digest "$BUNDLE/$target")"
@@ -209,8 +218,8 @@ promote_bundle() {
       die "Published digest mismatch: $ref"
   done
   jq --arg main "$GITHUB_SHA" --arg run "$EVIDENCE_RUN_ID" \
-    --arg evidence "$ACCEPTANCE_URL" --arg hash "$ACCEPTED_MANIFEST_SHA256" \
-    '. + {main_sha:$main,candidate_run_id:$run,acceptance_url:$evidence,accepted_manifest_sha256:$hash}' \
+    --arg evidence "$ACCEPTANCE_URL" --arg hash "$ACCEPTED_MANIFEST_SHA256" --argjson source_delivery "$source_delivery" \
+    '. + {main_sha:$main,candidate_run_id:$run,acceptance_url:$evidence,accepted_manifest_sha256:$hash,corresponding_source:$source_delivery}' \
       "$BUNDLE/manifest.json" > "$PROMOTION"
 }
 

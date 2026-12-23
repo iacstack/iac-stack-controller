@@ -26,6 +26,11 @@ import (
 const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   list [-n NAMESPACE | -A] [-l SELECTOR] [--state STATE] [-o json]
                                         summarize IaCStacks visible to the current Kubernetes identity
+  run STACK --name REQUEST [--input KEY=VALUE] [-n NAMESPACE] [-o json]
+                                        submit one immutable named request; does not approve or wait
+  requests [--stack STACK] [--phase PHASE] [-n NAMESPACE | -A] [-o json]
+  request REQUEST [-n NAMESPACE] [-o json]
+                                        inspect individual requests without reading inputs or Argo
   status [-o json]                      show stack and derived request status
   plan                                  fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
@@ -176,9 +181,17 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 		fmt.Fprint(out, operatorUsage)
 		return 0
 	}
+	individualRequestCommand := args[0] == "run" || args[0] == "requests" || args[0] == "request"
 	kube := func(ctx context.Context, input io.Reader, output io.Writer, args ...string) error {
 		cmd := exec.CommandContext(ctx, "kubectl", args...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, stderr
+		if individualRequestCommand {
+			// API validation errors can contain input values. Only fixed error
+			// categories cross the individual-request command boundary.
+			var diagnostic bytes.Buffer
+			cmd.Stderr = &diagnostic
+			return categorizeRunRequestError(cmd.Run(), diagnostic.String())
+		}
 		if len(args) > 3 && args[3] == requestResource {
 			// Keep kubectl diagnostics out of the structured response. Only
 			// the API error category is relevant, never the message text.
@@ -191,6 +204,22 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 			return err
 		}
 		return cmd.Run()
+	}
+	if individualRequestCommand {
+		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
+			fmt.Fprint(out, runRequestUsage)
+			return 0
+		}
+		opt, err := parseRunRequestOptions(args)
+		if err != nil {
+			fmt.Fprintln(stderr, "iacstack:", err)
+			return exitInvalid
+		}
+		if err := runIndividualRequestCLI(ctx, opt, kube, out); err != nil {
+			fmt.Fprintln(stderr, "iacstack:", err)
+			return exitOperational
+		}
+		return 0
 	}
 	if args[0] == "list" {
 		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {

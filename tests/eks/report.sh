@@ -29,7 +29,7 @@ if [[ "$EKS_OPERATION" == test && "$OUTCOME" == failure ]]; then
   done
 fi
 prefix="s3://${EKS_LAB_BUCKET}/iacstack-eks-e2e/${EKS_SESSION_ID}/evidence/${EKS_TEST_RUN_ID}"
-for name in session.log cfn.json cfn-events.json session.json terraform/suite.log tofu/suite.log terraform/controller.log tofu/controller.log terraform/diagnostics.json tofu/diagnostics.json terraform/failed-pods.log tofu/failed-pods.log; do
+for name in session.log cfn.json cfn-events.json session.json terraform/suite.log tofu/suite.log terraform/controller.log tofu/controller.log terraform/diagnostics.json tofu/diagnostics.json terraform/failed-pods.log tofu/failed-pods.log v050-source-preflight.json v050-identity-preflight.json terraform/v050-ondemand.json terraform/v050-observability.json own-resources.json v050-inventory-before.json v050-inventory-after.json v050-inventory-blocked.json; do
   [[ -f "$EKS_TEST_OUTPUT_DIR/$name" ]] || continue
   if ! aws s3 cp "$EKS_TEST_OUTPUT_DIR/$name" "$prefix/$name" --only-show-errors > /dev/null 2>&1; then
     echo 'Private diagnostics upload failed.' >&2

@@ -23,6 +23,15 @@ class SessionGuards(unittest.TestCase):
             ' "sts get-caller-identity") echo "$FAKE_AWS_ACCOUNT" ;;\n'
             ' "cloudformation describe-stacks") [ -n "$LAB_RECORD" ] && echo "$LAB_RECORD" ;;\n'
             ' "cloudformation delete-stack") : ;;\n'
+            ' "cloudformation list-stack-resources") [ "$CFN_LIST_DENY" != 1 ] || exit 254; echo \'{"StackResourceSummaries":[{"ResourceType":"AWS::EC2::VPC","PhysicalResourceId":"vpc-01234"}]}\' ;;\n'
+            ' "ec2 describe-instances") [ "$INVENTORY_DENY" != 1 ] || exit 254; echo \'{"Reservations":[]}\' ;;\n'
+            ' "ec2 describe-vpcs") echo \'{"Vpcs":[]}\' ;;\n'
+            ' "ec2 describe-subnets") echo \'{"Subnets":[]}\' ;;\n'
+            ' "ec2 describe-network-interfaces") echo \'{"NetworkInterfaces":[]}\' ;;\n'
+            ' "ec2 describe-security-groups") echo \'{"SecurityGroups":[]}\' ;;\n'
+            ' "ec2 describe-route-tables") echo \'{"RouteTables":[]}\' ;;\n'
+            ' "ec2 describe-internet-gateways") echo \'{"InternetGateways":[]}\' ;;\n'
+            ' "ec2 describe-nat-gateways") echo \'{"NatGateways":[]}\' ;;\n'
             ' "eks describe-cluster") echo "(ResourceNotFoundException)" >&2; exit 254 ;;\n'
             ' "cloudformation wait") exit "${WAIT_STATUS:-0}" ;;\n'
             ' "s3api list-object-versions") echo "{}" ;;\n'
@@ -97,6 +106,38 @@ class SessionGuards(unittest.TestCase):
         self.assertLess(calls.index("stack-delete-complete"), calls.index("list-object-versions"))
         self.assertIn("--expected-bucket-owner 123456789012", calls)
         self.assertIn("--prefix iacstack-eks-e2e/alpha3-01/workspace/", calls)
+
+    def test_inventory_read_denial_does_not_prevent_owned_stack_teardown(self):
+        record = json.dumps({"Stacks": [{"StackId": "owned", "Tags": [
+            {"Key": "IaCStackLab", "Value": "eks-e2e"},
+            {"Key": "IaCStackSession", "Value": "alpha3-01"},
+            {"Key": "IaCStackCandidate", "Value": self.env["EKS_CANDIDATE_SHA"]},
+        ]}]})
+        result = self.run_script("session.sh", EKS_DESTROY_CONFIRM="iacstack-e2e-alpha3-01",
+                                 LAB_RECORD=record, INVENTORY_DENY="1")
+        self.assertNotEqual(result.returncode, 0)
+        calls = self.calls.read_text()
+        self.assertIn("cloudformation delete-stack --stack-name owned", calls)
+        self.assertIn("stack-delete-complete", calls)
+        self.assertNotIn("s3api list-object-versions", calls)
+
+    def test_cloudformation_inventory_denial_still_attempts_delete_wait_and_eks_absence(self):
+        record = json.dumps({"Stacks": [{"StackId": "owned", "Tags": [
+            {"Key": "IaCStackLab", "Value": "eks-e2e"},
+            {"Key": "IaCStackSession", "Value": "alpha3-01"},
+            {"Key": "IaCStackCandidate", "Value": self.env["EKS_CANDIDATE_SHA"]},
+        ]}]})
+        result = self.run_script("session.sh", EKS_DESTROY_CONFIRM="iacstack-e2e-alpha3-01",
+                                 LAB_RECORD=record, CFN_LIST_DENY="1")
+        self.assertNotEqual(result.returncode, 0)
+        calls = self.calls.read_text()
+        self.assertIn("cloudformation list-stack-resources --stack-name owned", calls)
+        self.assertIn("cloudformation delete-stack --stack-name owned", calls)
+        self.assertIn("stack-delete-complete", calls)
+        self.assertIn("eks describe-cluster --name iacstack-e2e-alpha3-01", calls)
+        self.assertNotIn("s3api list-object-versions", calls)
+        blocked = json.loads((self.work / "private/v050-inventory-blocked.json").read_text())
+        self.assertEqual(blocked["status"], "BLOCKED")
 
     def test_github_summary_ignores_raw_diagnostic_rows(self):
         (self.work / "results.tsv").write_text(

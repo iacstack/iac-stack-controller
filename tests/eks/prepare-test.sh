@@ -39,9 +39,12 @@ sha=${EKS_CANDIDATE_SHA:?}
 context=${EKS_CANDIDATE_DIR:?}
 [[ $(git -C "$context" rev-parse HEAD) == "$sha" && $(git -C "$context" rev-parse 'HEAD^{tree}') == "$EKS_EXPECTED_CANDIDATE_TREE" ]]
 [[ -z "$(git -C "$context" status --porcelain)" ]]
+# Repeat the ignore-aware frozen-input check immediately before any image build.
+python3 tests/eks/v050/preflight.py source
 run=${EKS_TEST_RUN_ID:?}
 [[ $run =~ ^[0-9]+-[0-9]+$ ]]
-for stage in controller e2e-runner-terraform e2e-runner-opentofu; do
+[[ ${EKS_TEST_ENGINE:?} == terraform ]]
+for stage in controller e2e-runner-terraform; do
   grep -Eq "^FROM .+ AS ${stage}$" "$context/Dockerfile"
 done
 [[ -f "$context/examples/composable-pipeline/kubectl-iacstack" ]]
@@ -111,7 +114,7 @@ if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
   with_policy_gate=true
 fi
 # Read by digest, not by mutable label, when deploying.
-for name in controller terraform tofu; do
+for name in controller terraform; do
   prepare_begin "$name-image"
   tag="${sha}-$run-$name"
   case "$name" in

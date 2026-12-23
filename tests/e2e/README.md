@@ -1,6 +1,6 @@
 # IaCStack E2E em Kind
 
-A bateria sobe um cluster Kind exclusivo e instala o CRD, o controller e o Argo Workflows. Execute sob demanda, a partir da raiz deste repositório, com Docker em execução, Docker Buildx, Kind, kubectl, Helm, Python 3 e PyYAML. O primeiro uso baixa as imagens, o chart do Argo e o provider Kubernetes do binário escolhido.
+A bateria sobe um cluster Kind exclusivo e instala o CRD, o controller e o Argo Workflows. Execute sob demanda, a partir da raiz deste repositório, com Docker em execução, Docker Buildx, Kind, kubectl, Helm, curl, Go 1.26.12 (a versão de go.mod), Python 3 e PyYAML. Go e curl precisam estar no PATH: a bateria compila a CLI local para verificar o mesmo caminho usado pelo leitor, e usa curl para testar acesso autorizado aos artefatos. O preflight recusa a ausência dessas ferramentas antes de criar imagens ou cluster. O primeiro uso baixa as imagens, o chart do Argo e o provider Kubernetes do binário escolhido.
 
 ```bash
 python3 -m pip install PyYAML

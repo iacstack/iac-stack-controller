@@ -24,4 +24,18 @@ O Workflow existente e seus Pods são do Argo, não do processo do IaC Stack Con
 - No EKS, prefira EKS Pod Identity ou IRSA na ServiceAccount do runner em vez de chaves AWS estáticas. Separe as permissões de state e de artefatos de revisão. [Configuração e pré-requisitos no EKS]({{< relref "/docs/eks-labs" >}}).
 - Se uma credencial não puder ser substituída por identidade do workload, use seu gerenciador de segredos ou um Secret do namespace referenciado pelo workflow. Não coloque credenciais no Git, nos inputs da stack, no status nem nos logs. O controller não cria gerenciadores de segredos nem roles de IAM.
 
+
+## Compare as abordagens {#compare-approaches}
+
+Escolha a arquitetura que combina com a forma como seu time quer consumir infraestrutura. As ferramentas têm pontos em comum; a tabela não é um ranking de funcionalidades.
+
+| Abordagem | Quando considerar |
+| --- | --- |
+| [Atlantis](https://www.runatlantis.io/guide) | O pull request é a interface principal para planejar, revisar e aplicar mudanças de Terraform. |
+| [Crossplane](https://docs.crossplane.io/latest/managed-resources/managed-resources/) | Criar APIs declarativas para recursos de nuvem com providers e reconciliar continuamente suas propriedades no Kubernetes. |
+| [Tofu Controller](https://flux-iac.github.io/tofu-controller/) | Operar stacks Terraform/OpenTofu com GitOps no Flux e seu modelo de recurso Terraform. |
+| **IaC Stack Controller** | Reaproveitar módulos e state, oferecer uma API Kubernetes para pedidos e status e definir a execução, governança e automação Day 2 em Argo Workflows. |
+
+O IaC Stack exige Argo Workflows hoje; não é uma ferramenta genérica de CI nem um provider de nuvem. Pode usar uma esteira existente de Terraform adaptada ao Argo, e a [integração com IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}) é opcional. Não deixe dois controllers ou pipelines escreverem no mesmo state ou gerenciarem independentemente os mesmos recursos. Antes de um piloto, consulte [licença e código-fonte]({{< relref "/docs/legal" >}}#license-faq) e o escopo de homologação da release atual.
+
 **Próximo passo:** [Adapte uma esteira existente]({{< relref "/docs/tutorials/bring-your-own" >}}).

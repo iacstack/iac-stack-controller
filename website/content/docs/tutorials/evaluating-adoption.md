@@ -24,4 +24,18 @@ An existing Workflow and its Pods belong to Argo, not to the IaC Stack Controlle
 - In EKS, use EKS Pod Identity or IRSA for the runner ServiceAccount rather than static AWS keys. Keep state and review-artifact access scoped separately. [EKS setup and prerequisites]({{< relref "/docs/eks-labs" >}}).
 - For a secret that cannot be replaced by workload identity, use your existing secret manager or a namespace-scoped Kubernetes Secret referenced by the workflow. Keep credentials out of Git, stack inputs, status and logs. The controller does not provision a secret manager or cloud IAM roles.
 
+
+## Compare approaches {#compare-approaches}
+
+Choose the architecture that matches the way your team wants to consume infrastructure. These tools overlap; this is not a feature ranking.
+
+| Approach | When to consider it |
+| --- | --- |
+| [Atlantis](https://www.runatlantis.io/guide) | A pull request is the primary interface for Terraform planning, review and apply. |
+| [Crossplane](https://docs.crossplane.io/latest/managed-resources/managed-resources/) | Build declarative cloud resource APIs with providers and continuously reconcile their desired properties in Kubernetes. |
+| [Tofu Controller](https://flux-iac.github.io/tofu-controller/) | Operate Terraform/OpenTofu stacks with Flux GitOps and its Terraform resource model. |
+| **IaC Stack Controller** | Keep existing modules and state, expose a Kubernetes API for requests and status, and use Argo Workflows to define execution, governance and Day-2 automation. |
+
+IaC Stack requires Argo Workflows today; it is not a general-purpose CI engine or cloud provider. It can run with an existing Terraform pipeline adapted to Argo, and the [IaC Policy Gate integration]({{< relref "/docs/tutorials/policy-gate" >}}) is optional. Do not let two controllers or pipelines write to the same state or independently manage the same resources. Before a pilot, review [license and source]({{< relref "/docs/legal" >}}#license-faq) and the current release's qualification scope.
+
 **Next step:** [Adapt an existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}).

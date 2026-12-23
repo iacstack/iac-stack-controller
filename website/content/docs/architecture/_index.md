@@ -41,3 +41,7 @@ Argo Workflows is installed in its own Helm release. Install the controller sepa
 [How it works]({{< relref "/docs/how-it-works" >}}) · [Operations]({{< relref "/docs/operations" >}}) · [Execution reference]({{< relref "/docs/reference/execution-contract" >}}) · [Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
 
 [Observability: metrics, process health and optional alerts]({{< relref "/docs/operations/observability" >}}).
+
+## Reference architectures
+
+[Explore eight reference designs]({{< relref "/docs/reference-architectures" >}}): platform topologies, governed provisioning, Day 2, self-service and event-driven workflows.

@@ -24,11 +24,29 @@ STACK_UID=$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.meta
 helm get values iacstack-controller -n platform-system -o yaml > values.yaml
 ```
 
+This Helm-owned CRD example also needs `jq`. Confirm that `helm` owns `spec.versions` on every existing CRD; the fourth may be absent on v0.4.0. If GitOps or another manager owns a CRD, stop and use that owner's delivery path instead. A field-manager name is ownership bookkeeping, not extra Kubernetes permission.
+
+```bash
+kubectl get crd iacstacks.iacstack.io iacstackapprovals.iacstack.io \
+  iacstackreconcilerequests.iacstack.io iacstackrunrequests.iacstack.io \
+  --ignore-not-found --show-managed-fields -o json |
+  jq -e '
+    [.items[].metadata.name] as $names |
+    ($names | index("iacstacks.iacstack.io") != null) and
+    ($names | index("iacstackapprovals.iacstack.io") != null) and
+    ($names | index("iacstackreconcilerequests.iacstack.io") != null) and
+    all(.items[]; any(.metadata.managedFields[]?;
+      .manager == "helm" and .fieldsV1["f:spec"]["f:versions"] != null))' || {
+    printf '%s\n' 'CRD owner is not verified as helm; use the existing CRD manager.' >&2
+    exit 1
+  }
+```
+
 Apply the released CRD manifests **before** `helm upgrade`:
 
 ```bash
 CRD_BASE=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.5.0/charts/iacstack-controller/crds
-kubectl apply --server-side \
+kubectl apply --server-side --field-manager=helm \
   -f "$CRD_BASE/iacstack.yaml" \
   -f "$CRD_BASE/approval.yaml" \
   -f "$CRD_BASE/reconcile-request.yaml" \

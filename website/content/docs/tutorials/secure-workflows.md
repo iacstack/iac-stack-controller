@@ -52,7 +52,7 @@ Use managed approval when an operator should decide without editing Workflows:
 4. Create `IaCStackApproval` with the reviewed Plan ID.
 5. Request technical authorization, obtain the matching claim, then apply the saved plan.
 
-See [managed approval](https://github.com/iacstack/iac-stack-controller/blob/v0.4.0/docs/managed-approval.md) and the [execution contract]({{< relref "/docs/reference/execution-contract" >}}). Native Argo resume is not managed approval. Approval may expire or become stale when the plan/attempt changes.
+See [managed approval](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) and the [execution contract]({{< relref "/docs/reference/execution-contract" >}}). Native Argo resume is not managed approval. Approval may expire or become stale when the plan/attempt changes.
 
 | Identity | Minimum responsibility |
 | --- | --- |

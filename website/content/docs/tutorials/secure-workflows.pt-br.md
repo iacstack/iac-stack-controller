@@ -52,7 +52,7 @@ Use aprovação gerenciada quando o operador precisar decidir sem editar Workflo
 4. Crie `IaCStackApproval` com o Plan ID revisado.
 5. Peça autorização técnica, obtenha o claim correspondente e aplique o plano salvo.
 
-Veja [aprovação gerenciada](https://github.com/iacstack/iac-stack-controller/blob/v0.4.0/docs/managed-approval.md) e o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}). Resume nativo do Argo não é aprovação gerenciada. Uma aprovação pode expirar ou ficar obsoleta quando plano/tentativa muda.
+Veja [aprovação gerenciada](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md) e o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}). Resume nativo do Argo não é aprovação gerenciada. Uma aprovação pode expirar ou ficar obsoleta quando plano/tentativa muda.
 
 | Identidade | Responsabilidade mínima |
 | --- | --- |

@@ -16,8 +16,10 @@ assert dashboard['id'] is None and dashboard['uid'] == 'iacstack-fleet'
 assert not dashboard.get('__inputs'), 'Datasource selection must be a native variable'
 variables = {v['name']:v for v in dashboard['templating']['list']}
 assert variables['datasource']['type'] == 'datasource' and variables['datasource']['query'] == 'prometheus'
-assert set(variables) == {'datasource','cluster','job','namespace','stack'}
+assert set(variables) == {'datasource','cluster','job','namespace','stack','view'}
 assert variables['cluster']['allValue'] == '.*', 'Optional missing cluster labels must match All'
+assert variables['view']['type'] == 'custom' and not variables['view']['multi']
+assert variables['view']['current']['value'] == 'all'
 ids = set()
 queries = []
 for panel in dashboard['panels']:
@@ -33,7 +35,8 @@ for panel in dashboard['panels']:
         query = target['expr'].replace('$__rate_interval','5m')
         for name in ['cluster','job','namespace','stack']:
             query = query.replace('$'+name,'.*')
-        assert '$' not in query
+        query = query.replace('$view','all')
+        assert not re.search(r'\$(?!1\b)', query)
         assert not re.search(r'(?i)(workflowUID|intentHash|requestUID|planID|runtimeOverrides)',query), 'Identity/payload labels'
         assert 'on(job,instance)' not in query and 'on (job,instance)' not in query, 'Cross-cluster cache join'
         queries.append({'record':f'dashboard_check_{panel["id"]}_{target["refId"]}','expr':query})

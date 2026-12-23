@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "iacstack-fleet",
-  "title": "IaC Stack Controller · Fleet operations",
+  "title": "IaC Stack Controller \u00b7 Fleet operations",
   "description": "Read-only operational overview. Native Prometheus datasource; optional external cluster label. No product authorization actions.",
   "tags": [
     "iacstack",
@@ -103,6 +103,75 @@
           "value": "$__all"
         },
         "options": []
+      },
+      {
+        "name": "view",
+        "label": "View",
+        "type": "custom",
+        "query": "All : all, Ready : ready, Running : running, Waiting approval : approval, Drifted : drifted, Blocked : blocked, Failed : failed, Suspended : suspended, Idle : idle, Unknown : unknown, Stale : stale",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "All",
+          "value": "all"
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "all",
+            "selected": true
+          },
+          {
+            "text": "Ready",
+            "value": "ready",
+            "selected": false
+          },
+          {
+            "text": "Running",
+            "value": "running",
+            "selected": false
+          },
+          {
+            "text": "Waiting approval",
+            "value": "approval",
+            "selected": false
+          },
+          {
+            "text": "Drifted",
+            "value": "drifted",
+            "selected": false
+          },
+          {
+            "text": "Blocked",
+            "value": "blocked",
+            "selected": false
+          },
+          {
+            "text": "Failed",
+            "value": "failed",
+            "selected": false
+          },
+          {
+            "text": "Suspended",
+            "value": "suspended",
+            "selected": false
+          },
+          {
+            "text": "Idle",
+            "value": "idle",
+            "selected": false
+          },
+          {
+            "text": "Unknown",
+            "value": "unknown",
+            "selected": false
+          },
+          {
+            "text": "Stale",
+            "value": "stale",
+            "selected": false
+          }
+        ]
       }
     ]
   },
@@ -112,13 +181,13 @@
   "panels": [
     {
       "id": 1,
-      "title": "IaC Stack Controller · Fleet operations",
+      "title": "",
       "type": "text",
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 20,
-        "h": 5
+        "w": 24,
+        "h": 2
       },
       "description": "",
       "fieldConfig": {
@@ -134,7 +203,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Observe fleet health here and investigate or act through the authorized CLI/workflow. Blue is the baseline; amber and red need attention, and Unknown never means healthy."
+        "content": "**IaC Stack \u00b7 Fleet** \u00b7 Click a state to inspect stacks. Actions stay in the CLI."
       }
     },
     {
@@ -142,21 +211,33 @@
       "title": "Unavailable",
       "type": "stat",
       "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 5
+        "x": 21,
+        "y": 7,
+        "w": 3,
+        "h": 3
       },
       "description": "Selected cluster/jobs with configured scrape targets but no readable cache. No targets is Unknown; a healthy selected scope cannot make another missing scope healthy.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "#60A5FA"
+            "mode": "thresholds"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#60A5FA",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -191,11 +272,11 @@
     },
     {
       "id": 2,
-      "title": "1 · Fleet health and data quality",
+      "title": "Fleet overview",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 2,
         "w": 24,
         "h": 1
       },
@@ -221,9 +302,9 @@
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 7,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
       "fieldConfig": {
@@ -287,12 +368,12 @@
       "title": "Observed",
       "type": "stat",
       "gridPos": {
-        "x": 4,
-        "y": 6,
+        "x": 0,
+        "y": 3,
         "w": 4,
         "h": 4
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -301,7 +382,14 @@
             "fixedColor": "#60A5FA"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show All stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=all",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -339,12 +427,12 @@
       "title": "Ready",
       "type": "stat",
       "gridPos": {
-        "x": 8,
-        "y": 6,
+        "x": 4,
+        "y": 3,
         "w": 4,
         "h": 4
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -353,7 +441,14 @@
             "fixedColor": "#60A5FA"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Ready stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=ready",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -391,12 +486,12 @@
       "title": "Running",
       "type": "stat",
       "gridPos": {
-        "x": 12,
-        "y": 6,
+        "x": 8,
+        "y": 3,
         "w": 4,
         "h": 4
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -405,7 +500,14 @@
             "fixedColor": "#60A5FA"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Running stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=running",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -440,15 +542,15 @@
     },
     {
       "id": 7,
-      "title": "Approval",
+      "title": "Waiting approval",
       "type": "stat",
       "gridPos": {
-        "x": 16,
-        "y": 6,
+        "x": 12,
+        "y": 3,
         "w": 4,
         "h": 4
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -457,7 +559,14 @@
             "fixedColor": "#FBBF24"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Waiting approval stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=approval",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -495,12 +604,12 @@
       "title": "Blocked",
       "type": "stat",
       "gridPos": {
-        "x": 20,
-        "y": 6,
+        "x": 4,
+        "y": 7,
         "w": 4,
-        "h": 4
+        "h": 3
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -509,7 +618,14 @@
             "fixedColor": "#F87171"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Blocked stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=blocked",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -544,15 +660,15 @@
     },
     {
       "id": 9,
-      "title": "Drift",
+      "title": "Drifted",
       "type": "stat",
       "gridPos": {
-        "x": 0,
-        "y": 10,
+        "x": 16,
+        "y": 3,
         "w": 4,
         "h": 4
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -561,7 +677,14 @@
             "fixedColor": "#FBBF24"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Drifted stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=drifted",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -599,12 +722,12 @@
       "title": "Failed",
       "type": "stat",
       "gridPos": {
-        "x": 4,
-        "y": 10,
+        "x": 20,
+        "y": 3,
         "w": 4,
         "h": 4
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -613,7 +736,14 @@
             "fixedColor": "#F87171"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Failed stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=failed",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -652,11 +782,11 @@
       "type": "stat",
       "gridPos": {
         "x": 8,
-        "y": 10,
+        "y": 7,
         "w": 4,
-        "h": 4
+        "h": 3
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -665,7 +795,14 @@
             "fixedColor": "#60A5FA"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Suspended stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=suspended",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -704,11 +841,11 @@
       "type": "stat",
       "gridPos": {
         "x": 12,
-        "y": 10,
-        "w": 4,
-        "h": 4
+        "y": 7,
+        "w": 3,
+        "h": 3
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -717,7 +854,14 @@
             "fixedColor": "#60A5FA"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Idle stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=idle",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -755,12 +899,12 @@
       "title": "Unknown",
       "type": "stat",
       "gridPos": {
-        "x": 16,
-        "y": 10,
-        "w": 4,
-        "h": 4
+        "x": 15,
+        "y": 7,
+        "w": 3,
+        "h": 3
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -769,7 +913,14 @@
             "fixedColor": "#FBBF24"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Unknown stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=unknown",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -807,12 +958,12 @@
       "title": "Stale",
       "type": "stat",
       "gridPos": {
-        "x": 20,
-        "y": 10,
-        "w": 4,
-        "h": 4
+        "x": 18,
+        "y": 7,
+        "w": 3,
+        "h": 3
       },
-      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
+      "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -821,7 +972,14 @@
             "fixedColor": "#FBBF24"
           },
           "noValue": "Unknown / no data",
-          "custom": {}
+          "custom": {},
+          "links": [
+            {
+              "title": "Show Stale stacks",
+              "url": "d/iacstack-fleet?${datasource:queryparam}&${cluster:queryparam}&${job:queryparam}&${namespace:queryparam}&${stack:queryparam}&${__url_time_range}&viewPanel=27&var-view=stale",
+              "targetBlank": false
+            }
+          ]
         },
         "overrides": []
       },
@@ -856,11 +1014,11 @@
     },
     {
       "id": 15,
-      "title": "2 · Queue and performance",
+      "title": "Queue and execution",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 25,
         "w": 24,
         "h": 1
       },
@@ -886,7 +1044,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 26,
         "w": 12,
         "h": 8
       },
@@ -936,11 +1094,11 @@
     },
     {
       "id": 17,
-      "title": "Attempt duration · p50 / p95",
+      "title": "Attempt duration \u00b7 p50 / p95",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 15,
+        "y": 26,
         "w": 12,
         "h": 8
       },
@@ -998,9 +1156,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 34,
         "w": 12,
-        "h": 8
+        "h": 6
       },
       "description": "Snapshot waits use max across replicas. Retries are aggregate transitions, not consecutive failure counts.",
       "fieldConfig": {
@@ -1052,13 +1210,13 @@
     },
     {
       "id": 19,
-      "title": "Eligible cron reservation delay · p95",
+      "title": "Eligible cron reservation delay \u00b7 p95",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 23,
+        "y": 34,
         "w": 12,
-        "h": 8
+        "h": 6
       },
       "description": "Only observed eligible cron reservations. Does not measure all skipped/missed slots.",
       "fieldConfig": {
@@ -1106,13 +1264,13 @@
     },
     {
       "id": 29,
-      "title": "Retained individual requests · selected namespaces",
+      "title": "Retained individual requests \u00b7 selected namespaces",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 40,
         "w": 12,
-        "h": 8
+        "h": 6
       },
       "description": "Namespace-level retained request counts, not event throughput. Stack filter does not apply because request identities are not metric labels. Terminal counts change with retention. Zero requires all selected cluster/jobs to have a readable request cache.",
       "fieldConfig": {
@@ -1164,9 +1322,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 40,
         "w": 12,
-        "h": 8
+        "h": 6
       },
       "description": "Namespace-level Pending/WaitingForDependencies/WaitingForExecution. Unknown or no pending creation time stays absent; does not promise a completion deadline.",
       "fieldConfig": {
@@ -1214,11 +1372,11 @@
     },
     {
       "id": 20,
-      "title": "3 · Governance diagnostics",
+      "title": "Governance diagnostics",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 46,
         "w": 24,
         "h": 1
       },
@@ -1244,9 +1402,9 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 47,
         "w": 8,
-        "h": 8
+        "h": 7
       },
       "description": "AutoApply is the contract name corresponding to Allow. Missing, unbound, stale and replica-conflicting diagnostics are Unknown. A diagnostic never grants apply permission.",
       "fieldConfig": {
@@ -1299,9 +1457,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 8,
-        "y": 40,
+        "y": 47,
         "w": 8,
-        "h": 8
+        "h": 7
       },
       "description": "Transitions observed after successful status commits; no counters from scrapes. Sum process rates, not snapshot gauges.",
       "fieldConfig": {
@@ -1353,9 +1511,9 @@
       "type": "table",
       "gridPos": {
         "x": 16,
-        "y": 40,
+        "y": 54,
         "w": 8,
-        "h": 8
+        "h": 6
       },
       "description": "Current valid managed gates only. First committed observation of that exact gate; absent if start is unknown. Uses newest replica timestamp conservatively.",
       "fieldConfig": {
@@ -1407,9 +1565,9 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 54,
         "w": 12,
-        "h": 7
+        "h": 6
       },
       "description": "Existing bounded contract/identity error transitions. Missing policy diagnostics are not counted as technical errors.",
       "fieldConfig": {
@@ -1461,9 +1619,9 @@
       "type": "table",
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 60,
         "w": 12,
-        "h": 7
+        "h": 6
       },
       "description": "Different reported fleet states for the same cluster/job/namespace/stack. Treated as unknown in state totals; inspect API/CLI before acting.",
       "fieldConfig": {
@@ -1498,11 +1656,11 @@
     },
     {
       "id": 26,
-      "title": "4 · Investigate in the API / CLI",
+      "title": "Investigate stacks",
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 10,
         "w": 24,
         "h": 1
       },
@@ -1524,15 +1682,15 @@
     },
     {
       "id": 27,
-      "title": "Stack · namespace · reported condition · drift · last check",
+      "title": "Stacks \u00b7 $view",
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 11,
         "w": 24,
         "h": 12
       },
-      "description": "One identity tuple per stable snapshot. Reported condition may be stale when State is unknown. Missing drift/check time stays empty, not false/zero. For details: kubectl iacstack status STACK -n NAMESPACE -o json.",
+      "description": "Filtered after cache qualification, HA deduplication and conflict detection. Drifted is an independent flag: an awaiting-approval row keeps its real State. Reported condition/reason may be old when State is unknown. Missing values stay unknown. Read-only details: kubectl iacstack status STACK -n NAMESPACE -o json.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -1542,7 +1700,96 @@
           "noValue": "Unknown / no data",
           "custom": {}
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "State"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "ready": {
+                        "text": "ready",
+                        "color": "#60A5FA"
+                      },
+                      "running": {
+                        "text": "running",
+                        "color": "#60A5FA"
+                      },
+                      "approval": {
+                        "text": "approval",
+                        "color": "yellow"
+                      },
+                      "blocked": {
+                        "text": "blocked",
+                        "color": "red"
+                      },
+                      "failed": {
+                        "text": "failed",
+                        "color": "red"
+                      },
+                      "suspended": {
+                        "text": "suspended",
+                        "color": "#94A3B8"
+                      },
+                      "idle": {
+                        "text": "idle",
+                        "color": "#60A5FA"
+                      },
+                      "unknown": {
+                        "text": "unknown",
+                        "color": "yellow"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drift"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "None",
+                        "color": "#60A5FA"
+                      },
+                      "1": {
+                        "text": "Detected",
+                        "color": "yellow"
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true,
@@ -1558,7 +1805,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "label_replace((((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) or (label_replace(label_replace(group by (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1),\"condition\",\"Unknown\",\"\", \"\"),\"reason\",\"ReplicaDisagreement\",\"\", \"\")))),\"signal\",\"Presence\",\"\", \"\") or label_replace(((max by (cluster,job,namespace,stack) (iacstack_drift_pending{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) * on (cluster,job,namespace,stack) group_left(state,condition,reason) (((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) or (label_replace(label_replace(group by (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1),\"condition\",\"Unknown\",\"\", \"\"),\"reason\",\"ReplicaDisagreement\",\"\", \"\"))))),\"signal\",\"Drift pending\",\"\", \"\") or label_replace((clamp_min(time()-(max by (cluster,job,namespace,stack) (iacstack_last_check_timestamp_seconds{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))),0) * on (cluster,job,namespace,stack) group_left(state,condition,reason) (((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) or (label_replace(label_replace(group by (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1),\"condition\",\"Unknown\",\"\", \"\"),\"reason\",\"ReplicaDisagreement\",\"\", \"\"))))),\"signal\",\"Last check age (s)\",\"\", \"\") or label_replace(((max by (cluster,job,namespace,stack) (iacstack_observed_generation_current{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) * on (cluster,job,namespace,stack) group_left(state,condition,reason) (((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1)) or (label_replace(label_replace(group by (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) (max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) > 1),\"condition\",\"Unknown\",\"\", \"\"),\"reason\",\"ReplicaDisagreement\",\"\", \"\"))))),\"signal\",\"Generation current\",\"\", \"\")",
+          "expr": "(label_replace(((((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"condition\",\"Unknown\",\"\",\"\"),\"reason\",\"ReplicaDisagreement\",\"\",\"\"))),\"signal\",\"Presence\",\"\",\"\") or label_replace(((max by (cluster,job,namespace,stack) (iacstack_drift_pending{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) * on (cluster,job,namespace,stack) group_left(state,condition,reason) ((((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"condition\",\"Unknown\",\"\",\"\"),\"reason\",\"ReplicaDisagreement\",\"\",\"\")))),\"signal\",\"Drift pending\",\"\",\"\") or label_replace(((max by (cluster,job,namespace,stack) (iacstack_last_check_timestamp_seconds{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) * on (cluster,job,namespace,stack) group_left(state,condition,reason) ((((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"condition\",\"Unknown\",\"\",\"\"),\"reason\",\"ReplicaDisagreement\",\"\",\"\")))),\"signal\",\"Last check\",\"\",\"\") or label_replace(((max by (cluster,job,namespace,stack) (iacstack_observed_generation_current{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) * on (cluster,job,namespace,stack) group_left(state,condition,reason) ((((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")) * on (cluster,job,namespace,stack) group_left(condition,reason) (((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,condition,reason) (iacstack_condition{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"condition\",\"Unknown\",\"\",\"\"),\"reason\",\"ReplicaDisagreement\",\"\",\"\")))),\"signal\",\"Generation current\",\"\",\"\")) and on (cluster,job,namespace,stack) ((label_replace((((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")),\"view\",\"$1\",\"state\",\"(.*)\") or label_replace((((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")),\"view\",\"all\",\"\",\"\") or label_replace(((max by (cluster,job,namespace,stack) (iacstack_drift_pending{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) == 1) and on (cluster,job,namespace,stack) (((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")),\"view\",\"drifted\",\"\",\"\") or label_replace((min by (cluster,job,namespace,stack) (iacstack_observed_generation_current{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))) == 0) and on (cluster,job,namespace,stack) (((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1)))) unless on (cluster,job,namespace,stack) (count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)) or label_replace(group by (cluster,job,namespace,stack) ((count by (cluster,job,namespace,stack) ((max by (cluster,job,namespace,stack,state) (iacstack_stack_state{cluster=~\"$cluster\",job=~\"$job\",namespace=~\"$namespace\",stack=~\"$stack\"} and on (cluster,job,instance) ((iacstack_resource_health_available{cluster=~\"$cluster\",job=~\"$job\"} == 1) and on (cluster,job,instance) (up{cluster=~\"$cluster\",job=~\"$job\"} == 1))))) > 1)),\"state\",\"unknown\",\"\",\"\")),\"view\",\"stale\",\"\",\"\")) and on(view) label_replace(vector(1),\"view\",\"$view\",\"\",\"\"))",
           "range": false,
           "instant": true,
           "legendFormat": "{{state}}",
@@ -1583,7 +1830,9 @@
           "options": {
             "excludeByName": {
               "Time": true,
-              "Presence": true
+              "Presence": true,
+              "Generation current": true,
+              "Last check": true
             },
             "renameByName": {
               "cluster": "Cluster",
@@ -1592,7 +1841,20 @@
               "stack": "Stack",
               "state": "State",
               "condition": "Reported condition",
-              "reason": "Reported reason"
+              "reason": "Reported reason",
+              "Drift pending": "Drift"
+            },
+            "indexByName": {
+              "stack": 0,
+              "namespace": 1,
+              "state": 2,
+              "Drift pending": 3,
+              "condition": 4,
+              "reason": 5,
+              "Generation current": 6,
+              "Last check": 7,
+              "cluster": 8,
+              "job": 9
             }
           }
         }
@@ -1600,13 +1862,13 @@
     },
     {
       "id": 28,
-      "title": "Next step",
+      "title": "",
       "type": "text",
       "gridPos": {
         "x": 0,
-        "y": 68,
+        "y": 23,
         "w": 24,
-        "h": 3
+        "h": 2
       },
       "description": "",
       "fieldConfig": {
@@ -1622,7 +1884,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "`kubectl iacstack list -A` → `kubectl iacstack status STACK -n NAMESPACE -o json` → inspect the recorded Workflow when needed.\n\nDashboard/datasource access is separate from Kubernetes RBAC. A Grafana viewer cannot authorize execution through this dashboard. Counter resets, stale caches and missing data require investigation."
+        "content": "**Investigate:** `kubectl iacstack status STACK -n NAMESPACE -o json`. Drift can overlap Waiting approval; cards are not all mutually exclusive. Grafana never approves or applies."
       }
     }
   ],

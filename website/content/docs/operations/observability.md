@@ -21,6 +21,8 @@ For one affected stack, start with [`kubectl iacstack status`]({{< relref "/docs
 
 Follow the [short import guide]({{< relref "/docs/tutorials/fleet-dashboard" >}}) to use the complete dashboard with your Grafana and Prometheus. Stale data, missing data and replica disagreement are not shown as success. The default installation remains independent of these tools.
 
+Click a state card or choose **View** to inspect matching table rows while preserving namespace and stack filters. Drift is an independent flag; a stack awaiting approval can also appear in Drifted.
+
 New signals `iacstack_stack_state`, `iacstack_policy_decision` and `iacstack_approval_wait_start_timestamp_seconds` show current classification, bound policy diagnostics and observed managed-wait start. `iacstack_policy_decisions_total` counts observed transitions, not scrapes. Individual requests use `iacstack_run_requests{namespace,phase}`, separate cache availability and oldest known pending creation time; retention changes those totals. Policy decisions and request submission do not confer authorization.
 
 ## Check metrics and process health

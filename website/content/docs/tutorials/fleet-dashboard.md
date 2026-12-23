@@ -20,12 +20,14 @@ Select the **Controller job**, namespace and stack. Cluster is optional: leave *
 
 ## 3. Go from overview to cause
 
+Click **Failed**, **Waiting approval** or another state card to open its matching table, or choose **View**. Namespace and stack filters stay selected; overview counts keep that scope. **Drifted** uses the drift flag, so the same stack can be waiting for approval and have drift. Its table row keeps the real State.
+
 | Read in this order | What to do |
 | --- | --- |
 | Health and data quality | Confirm the cache is readable before interpreting zero. Unknown or outdated does not mean healthy. |
+| Per-stack table | Click a card or choose View; inspect Stack, Namespace, State, known drift and reported condition/reason. |
 | Queue and performance | Inspect attempts, waits and retries. Duration includes human approval time. |
 | Governance | Inspect Allow (`AutoApply` on the contract), RequireApproval or Deny only when bound to the current attempt. Diagnostics never authorize apply. |
-| Per-stack table | Filter the namespace and investigate reported condition/reason, known drift and last-check age. |
 
 ```bash
 kubectl iacstack list -A

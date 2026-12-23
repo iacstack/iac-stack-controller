@@ -224,7 +224,7 @@ class Lab:
         raise AssertionError(f"Tempo esgotado: {message}")
 
     def setup(self):
-        for tool in ("docker", "kind", "kubectl", "helm"):
+        for tool in ("docker", "kind", "kubectl", "helm", "go", "curl"):
             require(shutil.which(tool), f"Dependência ausente: {tool}")
         command("docker", "info")
         self.diagnostics.mkdir(parents=True, mode=0o700)
@@ -330,9 +330,11 @@ class Lab:
             return
         self.kubectl("apply", "-f", ROOT / "config/crd/iacstack.yaml",
                      "-f", ROOT / "config/crd/approval.yaml",
-                     "-f", ROOT / "config/crd/reconcile-request.yaml")
+                     "-f", ROOT / "config/crd/reconcile-request.yaml",
+                     "-f", ROOT / "config/crd/run-request.yaml")
         self.kubectl("wait", "--for=condition=Established", "crd/iacstacks.iacstack.io",
-                     "crd/iacstackreconcilerequests.iacstack.io", "--timeout=120s")
+                     "crd/iacstackapprovals.iacstack.io", "crd/iacstackreconcilerequests.iacstack.io",
+                     "crd/iacstackrunrequests.iacstack.io", "--timeout=120s")
         self.kubectl("apply", "-f", CONTROLLER / "rbac.yaml")
         deployment = yaml.safe_load((CONTROLLER / "deployment.yaml").read_text())
         deployment["spec"]["replicas"] = 1

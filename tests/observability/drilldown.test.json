@@ -1,0 +1,329 @@
+{
+  "rule_files": [
+    "drilldown-queries.json"
+  ],
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{cluster=\"one\",job=\"controller\",instance=\"a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{cluster=\"one\",job=\"controller\",instance=\"a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\",state=\"approval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "up{cluster=\"one\",job=\"controller\",instance=\"b\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{cluster=\"one\",job=\"controller\",instance=\"b\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\",state=\"approval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\",state=\"failed\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "1+0x10"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_all{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{namespace=\"a\",stack=\"same-name\",state=\"approval\"}",
+              "value": 1
+            },
+            {
+              "labels": "{namespace=\"b\",stack=\"same-name\",state=\"ready\"}",
+              "value": 1
+            },
+            {
+              "labels": "{namespace=\"a\",stack=\"conflict\",state=\"unknown\"}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_ready{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{namespace=\"b\",stack=\"same-name\",state=\"ready\"}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_approval{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{namespace=\"a\",stack=\"same-name\",state=\"approval\"}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_drifted{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{namespace=\"a\",stack=\"same-name\",state=\"approval\"}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_failed{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_unknown{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "{namespace=\"a\",stack=\"conflict\",state=\"unknown\"}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_stale{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{cluster=\"one\",job=\"controller\",instance=\"a\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{cluster=\"one\",job=\"controller\",instance=\"a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\",state=\"approval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "up{cluster=\"one\",job=\"controller\",instance=\"b\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{cluster=\"one\",job=\"controller\",instance=\"b\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\",state=\"approval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\",state=\"failed\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_condition{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\",condition=\"ExecutionWaiting\",reason=\"WaitingApproval\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_observed_generation_current{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
+          "values": "1+0x10"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_all{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_ready{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "group by(namespace,stack,state)(dashboard_view_drifted{signal=\"Presence\"})",
+          "eval_time": "5m",
+          "exp_samples": []
+        }
+      ]
+    }
+  ]
+}

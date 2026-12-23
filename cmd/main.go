@@ -70,6 +70,7 @@ func main() {
 		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
 			controller.StackObject():            {Namespaces: stackNamespaces},
 			controller.ReconcileRequestObject(): {Namespaces: stackNamespaces},
+			controller.RunRequestObject():       {Namespaces: stackNamespaces},
 			argo.WorkflowObject():               {Namespaces: workflowNamespaces},
 		}},
 		LeaderElection: leader, LeaderElectionID: "iacstack-controller.iacstack.io", LeaderElectionNamespace: stackNS, LeaseDuration: &lease, RenewDeadline: &renew, RetryPeriod: &retry,
@@ -88,6 +89,7 @@ func main() {
 		metricsNamespace = ""
 	}
 	metrics.Registry.MustRegister(observability.NewHealthCollector(manager.GetCache(), metricsNamespace))
+	metrics.Registry.MustRegister(observability.NewRunRequestCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
 	r := &controller.Reconciler{Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
 	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))

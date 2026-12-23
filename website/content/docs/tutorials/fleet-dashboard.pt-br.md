@@ -20,12 +20,14 @@ Selecione o **job do Controller**, namespace e stack. O filtro Cluster é opcion
 
 ## 3. Da visão geral à causa
 
+Clique em **Failed**, **Waiting approval** ou outro card de estado para abrir a tabela correspondente, ou use **View**. Os filtros de namespace e stack são preservados; os totais da visão geral mantêm esse escopo. **Drifted** usa a flag de drift: a mesma stack pode aguardar aprovação e ter drift. Sua linha conserva o State real.
+
 | Leia nesta ordem | O que fazer |
 | --- | --- |
 | Saúde e qualidade dos dados | Confirme cache disponível antes de interpretar zero. Desconhecido ou obsoleto não significa saudável. |
+| Tabela por stack | Clique num card ou use View; veja Stack, Namespace, State, drift conhecido e condição/motivo reportados. |
 | Fila e performance | Veja execuções, esperas e retries. A duração inclui aprovação humana. |
 | Governança | Veja Allow (`AutoApply` no contrato), RequireApproval ou Deny somente quando vinculados à tentativa atual. Diagnóstico não autoriza apply. |
-| Tabela por stack | Selecione o namespace e investigue a condição/motivo, drift conhecido e idade da última checagem. |
 
 ```bash
 kubectl iacstack list -A

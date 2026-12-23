@@ -4,7 +4,7 @@ Use your existing Prometheus-compatible datasource and Grafana. The controller e
 
 1. Scrape each controller Pod on port **8080**, path `/metrics`, with common `job` and `instance` labels (and `cluster` when collected). Keep the stack's exported `namespace` label (`honor_labels: true`). Select one controller installation's job. A shared backend may also provide a `cluster` label; it is optional.
 2. Import [grafana-dashboard.json](grafana-dashboard.json) in Grafana, then select the Prometheus datasource, controller job and namespace. No external plugin, logo request, script or fixed datasource URL is required.
-3. Start with data quality, then fleet state, queue/performance and policy diagnostics. Investigate a row through `kubectl iacstack status STACK -n NAMESPACE -o json`. The dashboard never runs or approves a workflow.
+3. Start with data quality and fleet state. Click a state card to open its matching table rows, or choose **View**. Native relative links follow Grafana's configured base path and preserve namespace and stack filters; overview counts retain that scope. **Drifted** filters the independent drift flag, so a row can keep State `approval` while also appearing in Drifted. Then inspect queue/performance and policy diagnostics. Investigate a row through `kubectl iacstack status STACK -n NAMESPACE -o json`. The dashboard never runs or approves a workflow.
 
 ## Choose the optional collection and alert path
 

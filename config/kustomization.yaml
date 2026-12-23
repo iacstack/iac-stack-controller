@@ -4,4 +4,5 @@ resources:
   - crd/iacstack.yaml
   - crd/approval.yaml
   - crd/reconcile-request.yaml
+  - crd/run-request.yaml
   - controller

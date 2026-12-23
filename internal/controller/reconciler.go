@@ -130,6 +130,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if deleting && !slices.Contains(o.GetFinalizers(), finalizer) {
 		return done(nil)
 	}
+	if err := r.syncRunRequest(ctx, o, run); err != nil {
+		return done(err)
+	}
 	d, e := Intent(o)
 	s, se := specOf(o)
 	if e == nil {
@@ -194,7 +197,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if err != nil {
 			return done(err)
 		}
-		if w != nil && !w.Valid {
+		if w != nil && (!w.Valid || (str(run["workflowUID"]) != "" && w.UID != str(run["workflowUID"]))) {
+			run["invalidExecution"] = true
 			if canCancel {
 				delete(run, "authorization")
 			}
@@ -207,17 +211,21 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 	}
 
-	if e != nil && !(active && !requiresAuthorization && w != nil) {
-		if active && w != nil && !w.Phase.Terminal() && canCancel {
-			// Persistir cancelamento antes de encerrar o Workflow: disputa CAS com claim.
-			if !yes(run["cancelling"]) {
-				run["cancelling"] = true
-				delete(run, "authorization")
-				return again(r.report(ctx, o, "ReconcileBlocked", "InvalidIntent", e.Error(), M{"execution": run}))
+	if e != nil {
+		if active {
+			if w != nil && !w.Phase.Terminal() && canCancel {
+				if !yes(run["cancelling"]) {
+					run["cancelling"] = true
+					delete(run, "authorization")
+					return again(r.report(ctx, o, "ReconcileBlocked", "InvalidIntent", e.Error(), M{"execution": run}))
+				}
+				return done(engine.Cancel(ctx, request))
 			}
-			if err := engine.Cancel(ctx, request); err != nil {
-				return done(err)
-			}
+			// Complete the already reserved identity even if the replacement
+			// definition stays invalid. A claimed/non-handshake operation is
+			// followed to completion; an unclaimed terminal/missing one closes.
+			observed := activeExecution{engine: engine, request: request, workflow: w, applying: applying, requiresAuthorization: requiresAuthorization}
+			return r.reconcileActiveExecution(ctx, o, run, observed, attemptConditions{changed: true, suspended: s.Suspend, dependency: "InvalidIntent"})
 		}
 		return done(r.report(ctx, o, "ReconcileBlocked", "InvalidIntent", e.Error(), M{}))
 	}
@@ -244,7 +252,23 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 	eligible := dependency == ""
 	logger.V(1).Info("dependencies evaluated", "event", "dependency.evaluated", "eligible", eligible, "reason", dependency)
-	changed := !equal(d, run["intent"]) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
+	comparison := run["intent"]
+	if len(obj(run["runRequest"])) > 0 {
+		comparison = run["baseIntent"]
+	}
+	changed := !equal(d, comparison) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
+	if len(obj(run["runRequest"])) > 0 {
+		current, err := r.frozenRequestCurrent(ctx, o, run)
+		if err != nil {
+			return done(err)
+		}
+		changed = changed || !current
+	}
+	// A partial request never verifies Continuous convergence. Reconcile the
+	// registered base after it finishes, before reporting the stack Ready.
+	if !active && len(obj(run["runRequest"])) > 0 && !onDemand(o) && !r.requestCanRetry(o, run) {
+		changed = true
+	}
 	suspended := s.Suspend
 	manualRetry := str(run["workflow"]) != "" && o.GetAnnotations()[retryAnnotation] == run["workflow"]
 	if active && (changed || suspended || !eligible) && !canCancel {
@@ -256,6 +280,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return r.reconcileActiveExecution(ctx, o, run, observed, dispatch)
 	}
 	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
+	if handled, result, err := r.reconcileRequestedAttempt(ctx, o, status, run, target, dispatch); handled {
+		return result, err
+	}
+	if len(obj(run["runRequest"])) > 0 && r.requestCanRetry(o, run) && !changed {
+		target.intent = copyMap(obj(run["intent"]))
+	}
 	return r.scheduleNextAttempt(ctx, o, status, run, target, dispatch)
 }
 

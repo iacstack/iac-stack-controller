@@ -95,6 +95,11 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 	case deleting || s.Lifecycle.Destroy:
 		op = execengine.Destroy
 	}
+	if op != execengine.Retain {
+		if err := validateRunConfiguration(o); err != nil {
+			return nil, err
+		}
+	}
 	if op != execengine.Retain && (s.SourceRef.Repository == "" ||
 		len(s.SourceRef.Path) > 512 || !pathPattern.MatchString(s.SourceRef.Path) || !fs.ValidPath(s.SourceRef.Path)) {
 		return nil, fmt.Errorf("fonte ou caminho inválido")

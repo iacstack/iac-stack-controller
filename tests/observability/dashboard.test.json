@@ -1,0 +1,350 @@
+{
+  "rule_files": [
+    "dashboard-queries.json"
+  ],
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{job=\"a\",instance=\"pod-a\",namespace=\"ops\",stack=\"one\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "up{job=\"b\",instance=\"pod-b\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"b\",instance=\"pod-b\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{job=\"b\",instance=\"pod-b\",namespace=\"ops\",stack=\"two\",state=\"failed\"}",
+          "values": "1+0x10"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "dashboard_check_3_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_3_A{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_10_A",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "dashboard_check_4_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_4_A{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_31_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_31_A{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{job=\"a\",instance=\"pod-a\",namespace=\"ops\",stack=\"one\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "up{job=\"b\",instance=\"pod-b\"}",
+          "values": "1 stale"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"b\",instance=\"pod-b\"}",
+          "values": "1 stale"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "dashboard_check_3_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_3_A{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_10_A",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "dashboard_check_4_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_4_A{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_31_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_31_A{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [],
+      "promql_expr_test": [
+        {
+          "expr": "dashboard_check_3_A",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "dashboard_check_10_A",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "dashboard_check_4_A",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "dashboard_check_31_A",
+          "eval_time": "5m",
+          "exp_samples": []
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "dashboard_check_3_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_3_A{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_10_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_10_A{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_4_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_4_A{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_31_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_31_A{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{cluster=\"blue\",job=\"a\",instance=\"same-address\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{cluster=\"blue\",job=\"a\",instance=\"same-address\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"blue\",job=\"a\",instance=\"same-address\",namespace=\"ops\",stack=\"same\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "up{cluster=\"red\",job=\"a\",instance=\"same-address\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{cluster=\"red\",job=\"a\",instance=\"same-address\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{cluster=\"red\",job=\"a\",instance=\"same-address\",namespace=\"ops\",stack=\"same\",state=\"ready\"}",
+          "values": "1+0x10"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "dashboard_check_3_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_3_A{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_10_A",
+          "eval_time": "5m",
+          "exp_samples": []
+        },
+        {
+          "expr": "dashboard_check_4_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_4_A{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_31_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_31_A{}",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"a\",instance=\"pod-a\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "iacstack_stack_state{job=\"a\",instance=\"pod-a\",namespace=\"ops\",stack=\"one\",state=\"ready\"}",
+          "values": "1+0x10"
+        },
+        {
+          "series": "up{job=\"a\",instance=\"backup\"}",
+          "values": "0+0x10"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"a\",instance=\"backup\"}",
+          "values": "1+0x10"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "dashboard_check_3_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_3_A{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_10_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_10_A{}",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_4_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_4_A{}",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "expr": "dashboard_check_31_A",
+          "eval_time": "5m",
+          "exp_samples": [
+            {
+              "labels": "dashboard_check_31_A{}",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

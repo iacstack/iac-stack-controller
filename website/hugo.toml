@@ -80,3 +80,20 @@ target = 'static'
 [[module.mounts]]
 source = '../docs/diagrams'
 target = 'static/diagrams'
+
+[[module.mounts]]
+source = '../examples/observability'
+target = 'static/examples/observability'
+
+# One source for the complete, downloadable Day-2 reference manifests.
+[[module.mounts]]
+source = '../examples/day2-ondemand'
+target = 'static/examples/day2-ondemand'
+
+[[module.mounts]]
+source = 'assets'
+target = 'assets'
+
+[[module.mounts]]
+source = '../examples/day2-ondemand'
+target = 'assets/day2-ondemand'

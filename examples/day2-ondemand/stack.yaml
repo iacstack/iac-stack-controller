@@ -1,0 +1,13 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata: {name: local-day2, namespace: day2-operations}
+spec:
+  workflowRef: {name: local-day2}
+  # The workflow validates this local recipe identifier; it does not fetch Git.
+  sourceRef: {repository: local-day2, path: enrolled-configmaps, version: local-day2-v1}
+  reconciliation: {mode: OnDemand}
+  lifecycle: {deletionPolicy: Retain}
+  inputs: {instance_id: local-a, operation: verify}
+  allowedOverrides:
+    instance_id: {enum: [local-a, local-b]}
+    operation: {enum: [install, verify]}

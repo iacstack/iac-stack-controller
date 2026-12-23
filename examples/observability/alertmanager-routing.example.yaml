@@ -1,0 +1,10 @@
+# Safe opt-in routing skeleton: the receiver deliberately has no destination.
+# Configure only your team's authorized channels; this file sends nothing.
+route:
+  receiver: platform-owned
+  group_by: [cluster, job, alertname]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+receivers:
+  - name: platform-owned

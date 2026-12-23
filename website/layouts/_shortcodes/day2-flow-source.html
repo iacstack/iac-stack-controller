@@ -1,0 +1,6 @@
+{{- $file := resources.Get "day2-ondemand/workflow.yaml" -}}
+{{- if not $file -}}{{ errorf "Missing Day-2 workflow source" }}{{- end -}}
+{{- $source := $file.Content -}}
+{{- $flow := index (split $source "  - name: run\n") 1 -}}
+{{- $flow = index (split $flow "  # Prepare a saved") 0 -}}
+{{- highlight (printf "- name: run\n%s" $flow) "yaml" "" -}}

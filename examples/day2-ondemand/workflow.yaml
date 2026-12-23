@@ -1,0 +1,158 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata: {name: local-day2, namespace: day2-operations}
+spec:
+  entrypoint: run
+  serviceAccountName: day2-runner
+  activeDeadlineSeconds: 600
+  securityContext: {runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001}
+  arguments:
+    parameters:
+    - {name: intent} # Required execution-contract input; treat it as data.
+    - {name: runner-image, value: REPLACE_WITH_RUNNER_IMAGE}
+  templates:
+  # The flow stays visible; read-only/no-op runs skip authorization and mutation.
+  - name: run
+    steps:
+    - - name: prepare
+        template: prepare
+    - - name: authorize
+        template: authorize
+        when: "{{steps.prepare.outputs.parameters.needs-change}} == true"
+        arguments:
+          parameters: [{name: context, value: "{{steps.prepare.outputs.parameters.context}}"}]
+    - - name: apply
+        template: apply
+        when: "{{steps.prepare.outputs.parameters.needs-change}} == true"
+        arguments:
+          parameters: [{name: context, value: "{{steps.prepare.outputs.parameters.context}}"}]
+    - - name: verify
+        template: verify
+        arguments:
+          parameters: [{name: context, value: "{{steps.prepare.outputs.parameters.context}}"}]
+  # Prepare a saved, non-sensitive action context before publishing resolution.
+  - name: prepare
+    outputs:
+      parameters:
+      - {name: context, valueFrom: {path: /tmp/action-context}}
+      - {name: needs-change, valueFrom: {path: /tmp/needs-change}}
+      - name: execution-binding
+        globalName: execution-binding # Must match the alias output mapping.
+        valueFrom: {path: /tmp/resolved-source}
+    script:
+      image: "{{workflow.parameters.runner-image}}"
+      imagePullPolicy: IfNotPresent
+      command: [bash]
+      env:
+      - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+      - {name: WORKFLOW, value: "{{workflow.name}}"}
+      source: |
+        set -euo pipefail
+        iacstack intent read > /tmp/request.json
+        # This local reference names the recipe; no Git checkout is claimed.
+        jq -e '.intent.operation == "apply" and .intent.deleting == false and
+          .intent.sourceRef == {repository:"local-day2",path:"enrolled-configmaps",version:"local-day2-v1"} and
+          (.intent.inputs | keys | sort) == ["instance_id","operation"]' /tmp/request.json >/dev/null
+        ID=$(jq -r '.intent.inputs.instance_id' /tmp/request.json)
+        OP=$(jq -r '.intent.inputs.operation' /tmp/request.json)
+        case "$ID" in local-a|local-b) ;; *) exit 1 ;; esac
+        case "$OP" in install|verify) ;; *) exit 1 ;; esac
+        TARGET=$(kubectl -n day2-targets get configmap "$ID" -o json)
+        jq -e --arg id "$ID" '.kind == "ConfigMap" and .metadata.namespace == "day2-targets" and
+          .metadata.name == $id and .metadata.labels["iacstack.io/day2-enrolled"] == "true" and
+          (.data.agent == "absent" or .data.agent == "installed")' <<< "$TARGET" >/dev/null
+        AGENT=$(jq -r '.data.agent' <<< "$TARGET")
+        test "$OP" != verify || test "$AGENT" = installed
+        CHANGE=false; if [ "$OP" = install ] && [ "$AGENT" = absent ]; then CHANGE=true; fi
+        jq -cnS --arg id "$ID" --arg op "$OP" --argjson change "$CHANGE" \
+          --arg uid "$(jq -r '.metadata.uid' <<< "$TARGET")" \
+          --arg rv "$(jq -r '.metadata.resourceVersion' <<< "$TARGET")" \
+          --arg hash "$(jq -r '.intentHash' /tmp/request.json)" \
+          '{instance_id:$id,operation:$op,target_uid:$uid,resource_version:$rv,intent_hash:$hash,needs_change:$change}' > /tmp/action-context
+        printf '%s' "$CHANGE" > /tmp/needs-change
+        iacstack resolve --reference local-day2-v1 --binding day2-targets-enrolled-v1
+  - name: authorize
+    inputs: {parameters: [{name: context}]}
+    outputs:
+      parameters:
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom: {path: /tmp/authorization-request}
+    script:
+      image: "{{workflow.parameters.runner-image}}"
+      imagePullPolicy: IfNotPresent
+      command: [bash]
+      env:
+      - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+      - {name: WORKFLOW, value: "{{workflow.name}}"}
+      - {name: ACTION_CONTEXT, value: "{{inputs.parameters.context}}"}
+      source: |
+        set -euo pipefail
+        jq -e --arg hash "$(jq -r '.intentHash' <<< "$INTENT")" \
+          --arg id "$(jq -r '.intent.inputs.instance_id' <<< "$INTENT")" \
+          --arg op "$(jq -r '.intent.inputs.operation' <<< "$INTENT")" \
+          '.intent_hash == $hash and .instance_id == $id and .operation == $op' <<< "$ACTION_CONTEXT" >/dev/null
+        DIGEST=$(printf '%s' "$ACTION_CONTEXT" | sha256sum | cut -d' ' -f1)
+        iacstack authorization request --token "day2-$DIGEST"
+  - name: apply
+    inputs: {parameters: [{name: context}]}
+    script:
+      image: "{{workflow.parameters.runner-image}}"
+      imagePullPolicy: IfNotPresent
+      command: [bash]
+      env:
+      - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+      - {name: WORKFLOW, value: "{{workflow.name}}"}
+      - {name: IACSTACK_WORKFLOW_UID, value: "{{workflow.uid}}"} # Required for an individual claim.
+      - {name: ACTION_CONTEXT, value: "{{inputs.parameters.context}}"}
+      source: |
+        set -euo pipefail
+        ID=$(jq -r '.instance_id' <<< "$ACTION_CONTEXT")
+        case "$ID" in local-a|local-b) ;; *) exit 1 ;; esac
+        jq -e --arg hash "$(jq -r '.intentHash' <<< "$INTENT")" \
+          --arg id "$(jq -r '.intent.inputs.instance_id' <<< "$INTENT")" \
+          --arg op "$(jq -r '.intent.inputs.operation' <<< "$INTENT")" \
+          '.intent_hash == $hash and .instance_id == $id and .operation == $op' <<< "$ACTION_CONTEXT" >/dev/null
+        jq -e '.needs_change == true and .operation == "install"' <<< "$ACTION_CONTEXT" >/dev/null
+        TARGET_UID=$(jq -r '.target_uid' <<< "$ACTION_CONTEXT")
+        RV=$(jq -r '.resource_version' <<< "$ACTION_CONTEXT")
+        TARGET=$(kubectl -n day2-targets get configmap "$ID" -o json)
+        jq -e --arg uid "$TARGET_UID" --arg rv "$RV" '.metadata.uid == $uid and .metadata.resourceVersion == $rv and
+          .metadata.labels["iacstack.io/day2-enrolled"] == "true" and .data.agent == "absent"' <<< "$TARGET" >/dev/null
+        DIGEST=$(printf '%s' "$ACTION_CONTEXT" | sha256sum | cut -d' ' -f1)
+        # Claim first. An error or ambiguous response exits without mutation.
+        iacstack authorization claim --token "day2-$DIGEST" --timeout 60s
+        PATCH=$(jq -cn --arg uid "$TARGET_UID" --arg rv "$RV" '[
+          {op:"test",path:"/metadata/uid",value:$uid},
+          {op:"test",path:"/metadata/resourceVersion",value:$rv},
+          {op:"replace",path:"/data/agent",value:"installed"}]')
+        kubectl -n day2-targets patch configmap "$ID" --type=json -p "$PATCH" >/dev/null
+  - name: verify
+    inputs: {parameters: [{name: context}]}
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom: {path: /tmp/execution-result}
+    script:
+      image: "{{workflow.parameters.runner-image}}"
+      imagePullPolicy: IfNotPresent
+      command: [bash]
+      env:
+      - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+      - {name: WORKFLOW, value: "{{workflow.name}}"}
+      - {name: ACTION_CONTEXT, value: "{{inputs.parameters.context}}"}
+      source: |
+        set -euo pipefail
+        jq -e --arg hash "$(jq -r '.intentHash' <<< "$INTENT")" \
+          --arg id "$(jq -r '.intent.inputs.instance_id' <<< "$INTENT")" \
+          --arg op "$(jq -r '.intent.inputs.operation' <<< "$INTENT")" \
+          '.intent_hash == $hash and .instance_id == $id and .operation == $op' <<< "$ACTION_CONTEXT" >/dev/null
+        ID=$(jq -r '.instance_id' <<< "$ACTION_CONTEXT")
+        case "$ID" in local-a|local-b) ;; *) exit 1 ;; esac
+        TARGET=$(kubectl -n day2-targets get configmap "$ID" -o json)
+        jq -e --arg uid "$(jq -r '.target_uid' <<< "$ACTION_CONTEXT")" '.metadata.uid == $uid and
+          .metadata.labels["iacstack.io/day2-enrolled"] == "true" and .data.agent == "installed"' <<< "$TARGET" >/dev/null
+        OUTCOME=NoChanges; if jq -e '.needs_change == true' <<< "$ACTION_CONTEXT" >/dev/null; then OUTCOME=Verified; fi
+        DIGEST=$(printf '%s' "$ACTION_CONTEXT" | sha256sum | cut -d' ' -f1)
+        iacstack result --outcome "$OUTCOME" --reason LocalAgentVerified --detail "actionDigest=$DIGEST"

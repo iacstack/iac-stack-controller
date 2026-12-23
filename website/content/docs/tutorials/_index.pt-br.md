@@ -27,6 +27,8 @@ Siga [Execute um playbook Ansible]({{< relref "/docs/tutorials/ansible" >}}) e u
 
 Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts" >}}). [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) para devolver resultados. Traga as ferramentas e permissões de que o job precisa; os runners oficiais de Terraform e OpenTofu não incluem a AWS CLI. Uma receita de Day 2 com AWS CLI e Bash está no plano.
 
+- [Execute Day 2 sob demanda]({{< relref "/docs/tutorials/ondemand-day2" >}}): cadastre uma vez, peça install/verify e consulte o resultado local (candidata).
+
 ## Conecte GitOps e governança
 
 - [Sincronize uma stack do Git com o Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}). O sync entrega a declaração; não substitui a aprovação em um workflow que a exige.
@@ -36,3 +38,7 @@ Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts"
 Para validação automatizada, veja a [suíte de regressão em Kind]({{< relref "/docs/operations/kind-test-suite" >}}).
 
 - [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.
+
+## Observe a frota
+
+[Importe o dashboard Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}) para acompanhar saúde, esperas, drift e política com o coletor da sua plataforma.

@@ -9,3 +9,5 @@ Comece pelo status da stack. Abra o Workflow ou os Pods só quando precisar inve
 - [Investigue uma falha]({{< relref "/docs/operations/troubleshooting" >}}) ou ajuste a [observabilidade]({{< relref "/docs/operations/observability" >}}).
 - **[Aprovação e permissões]({{< relref "/docs/operations/approval" >}}).** Compare aprovação nativa, aprovação gerenciada pelo terminal e política.
 - [Atualize ou reverta o Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).
+
+- [Veja a frota no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).

@@ -1,0 +1,65 @@
+# Optional setup for dedicated example namespaces; initialize targets once.
+apiVersion: v1
+kind: Namespace
+metadata: {name: day2-operations}
+---
+apiVersion: v1
+kind: Namespace
+metadata: {name: day2-targets}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: local-a
+  namespace: day2-targets
+  labels: {iacstack.io/day2-enrolled: "true"}
+data: {agent: absent}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: local-b
+  namespace: day2-targets
+  labels: {iacstack.io/day2-enrolled: "true"}
+data: {agent: absent}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: day2-runner, namespace: day2-operations}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: day2-runner, namespace: day2-operations}
+rules:
+- apiGroups: [iacstack.io]
+  resources: [iacstacks]
+  resourceNames: [local-day2]
+  verbs: [get]
+- apiGroups: [iacstack.io]
+  resources: [iacstacks/status]
+  resourceNames: [local-day2]
+  verbs: [patch]
+- apiGroups: [argoproj.io]
+  resources: [workflowtaskresults]
+  verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: day2-runner, namespace: day2-operations}
+subjects: [{kind: ServiceAccount, name: day2-runner, namespace: day2-operations}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: day2-runner}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: day2-runner, namespace: day2-targets}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [local-a, local-b]
+  verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: day2-runner, namespace: day2-targets}
+subjects: [{kind: ServiceAccount, name: day2-runner, namespace: day2-operations}]
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: day2-runner}

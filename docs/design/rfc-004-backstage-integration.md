@@ -2,7 +2,7 @@
 
 - **Status:** Proposta para implementação e homologação. Não representa funcionalidade publicada.
 - **Roadmap:** Q1 2027, experiência de plataforma / adoção. Primeira entrega pública do plugin inclui leitura **e** ações autorizadas; os marcos internos não constituem releases independentes.
-- **Baseline:** IaC Stack v0.4.0 publicada e contratos aditivos da candidata v0.5.0 (RFC-002/003). O plugin exige uma versão efetivamente publicada e compatível para cada capacidade.
+- **Baseline:** IaC Stack v0.5.0 publicada, incluindo RFC-002/003. O plugin exige uma versão efetivamente publicada e compatível para cada capacidade.
 - **Relacionados:** [roadmap](../product-roadmap.md), [arquitetura](../architecture.md), [contrato de execução](../iacstack-execution-contract.md), [aprovação gerenciada](../managed-approval.md), [gatilhos](../reconciliation-triggers.md), [contrato de pedidos individuais](../run-request-api.md), [frota](../fleet-overview.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-002](rfc-002-observability-grafana.md), [RFC-003](rfc-003-ondemand-overrides.md).
 
 ## 1. Contexto e objetivo
@@ -11,7 +11,7 @@ IaC Stack Controller padroniza como infraestrutura e operações Day 2 são soli
 
 O plugin oficial deve preencher essa lacuna: Backstage torna-se a interface gráfica de autosserviço e operação do IaC Stack, sem virar dependência obrigatória do controller. O portal é a porta de entrada para o humano; a API Kubernetes continua sendo o contrato de infraestrutura. A interface inclui os dois lados na primeira entrega: solicitar uma capacidade (inclusive um blueprint composto) e operar o que já existe, com autorização, diagnóstico e rastreabilidade. Não entregar apenas um dashboard de leitura.
 
-**Resultado esperado:** uma squad solicita uma EC2 ou um banco por formulário, acompanha aprovação e provisionamento, encontra sua infraestrutura e solicita uma automação Day 2. Um operador vê o que precisa de atenção, revisa o plano e aprova ou rejeita quando tem permissão. Nenhum precisa abrir o Argo para esse percurso padrão. Um arquiteto mantém liberdade para criar seus próprios workflows e políticas.
+**Resultado esperado:** uma squad solicita uma EC2 ou um banco por formulário, acompanha aprovação e provisionamento, encontra sua infraestrutura e solicita uma automação Day 2. Um operador vê o que precisa de atenção, revisa o plano e aprova ou rejeita quando tem permissão. O operador também pode consultar as execuções anteriores disponíveis e navegar visualmente pelas dependências entre stacks. Nenhum precisa abrir o Argo para esse percurso padrão. Um arquiteto mantém liberdade para criar seus próprios workflows e políticas.
 
 ## 2. Princípios e limites
 
@@ -107,6 +107,18 @@ Aba **Governance**: decisão/razão de política vinculada ao Workflow UID, perf
 
 Aba **Operations / Requests**: pedidos de reconciliação e runs individuais, estado, motivo, criação/aceite/início/fim conhecidos e vínculo com tentativa. Diferenciar solicitação recebida de aceita, executada, falha, rejeitada, bloqueada ou expirada. Histórico refere-se aos registros retidos; não prometer lista completa de todas as execuções passadas. Sem dados de execução, UI não fabrica histórico. Lista de dependências e links somente para objetos autorizados.
 
+#### Histórico de execuções (primeira entrega)
+
+Na aba **Execution history**, listar de forma cronológica as tentativas disponíveis, incluindo reconciliações automáticas, execuções individuais OnDemand e retries. Cada linha mostra início/fim e duração quando comprovados, gatilho, tentativa, revisão executada, resultado, motivo, decisão de política e vínculo com pedido/aprovação. Identidades de solicitante e aprovador somente quando comprovadas e autorizadas. Filtros por período, resultado e gatilho, paginação e link ao detalhe da tentativa com steps, logs e artefatos ainda retidos. Exemplo: mudança Git aplicada em 10:00, checagem sem mudanças às 12:00 e execução Day 2 rejeitada às 14:00. Distinguir execução de solicitação que não chegou a executar.
+
+O backend correlaciona os registros disponíveis pelos identificadores de cluster, namespace, stack UID, tentativa e Workflow UID, sem confundir stacks recriadas, retries ou revisões diferentes. Usar registros de requests, approvals e execução retidos pelas APIs existentes e, quando disponível e autorizada, a fonte de histórico/arquivamento do Argo Workflows e os artefatos existentes. Configurar/documentar retenção e permissões; evidência ausente, expirada ou inacessível deve ser sinalizada. Não inventar histórico a partir de métricas ou armazenar logs, planos, state ou segredos em um banco próprio. Lacunas de contrato verificadas exigem proposta aditiva independente, não acoplamento a um novo banco no controller.
+
+#### Topologia das stacks (primeira entrega)
+
+Na aba **Topology**, oferecer grafo navegável das dependências declaradas em `spec.dependsOn`, com exemplo Network → EC2 → Ansible, incluindo ramificações (Network → Database). Nós representam IaCStacks, com nome, namespace, modo, status e indicadores de drift/aprovação/falha quando disponíveis; setas distinguem pré-requisitos e dependentes, com legenda clara. Clicar em nó autorizado abre o detalhe e histórico da stack. Mostrar motivo do bloqueio quando comprovado e permitir visão de um blueprint composto ou de um serviço/domínio; oferecer lista acessível de dependências como alternativa ao grafo.
+
+Construir o grafo a partir da intenção e estado observados pela API Kubernetes, respeitando o escopo de `dependsOn` no mesmo namespace. Não inventar relações a partir de nomes, labels, ordem de execução ou outputs; não inferir transferência de outputs nem ler o state de Terraform/OpenTofu. Distinguir dependência ausente/inacessível quando a autorização permitir, sem vazar nomes ou detalhes de objetos ocultos; tratar ciclos/erros de resolução sem loop. Agrupamento por cluster/namespace não cria dependências entre clusters. O grafo é somente leitura, não executor nem editor de infraestrutura.
+
 ### 5.4 Inbox de aprovação e atenção
 
 Lista autorizada de pendências de aprovação gerenciada, com filtro por domínio/ambiente, idade observada, prazo e decisão de política. Um aprovador revisa o artefato, confirma o ID do plano e a tentativa e preenche os campos realmente exigidos (ex.: CHG) antes de submeter sua decisão. Rejeição usa o contrato existente. O portal informa submissão, entrega e resultado separadamente: o botão não executa apply. Filtrar falhas/drift separadamente e direcionar ao detalhe. Proibida ação em massa de aprovação/rejeição na primeira entrega.
@@ -193,6 +205,8 @@ Backend privado do Backstage, interface específica e versionada; exemplos de ro
 - GET /v1/clusters/:cluster/namespaces/:ns/stacks/:name (inclui UID, observedAt, dados sanitizados, condições de disponibilidade e capacidades)
 - GET .../execution/steps, /logs, /artifacts e /approval/review: exigir contexto da tentativa e node ID conforme necessário
 - GET .../requests, /requests/:name e /approvals (somente escopo permitido)
+- GET .../executions?from=...&to=...&result=...&cursor=... e /executions/:attemptId (histórico autorizado vinculado à identidade exata da stack e tentativa; indicar retenção/disponibilidade)
+- GET .../topology (nós e arestas autorizados do `dependsOn`; limites de profundidade/paginação e estado parcial explícito)
 - POST .../reconcile, /runs, /retry e /decisions: contrato de operação estrito, precondições, permissão e idempotência
 - Scaffolder nativo para seleção e execução de Software Templates, sem duplicar API de tarefas/SCM.
 
@@ -204,7 +218,7 @@ Tipagem e schema dos recursos clientes versionados com a API real. Reutilizar as
 
 O plugin **não** pode usar uma ServiceAccount cluster-admin como proxy de todas as squads. Permissão da UI não é barreira. Backend verifica identidade Backstage autenticada e aplica Permission Framework em todas as rotas, inclusive Scaffolder e chamadas diretas. Segundo nível: autorização Kubernetes efetiva para o mesmo usuário/escopo e operação. Usar identidade de usuário delegada ao cluster quando disponível; alternativa é impersonação restrita e revisada, com mapeamento confiável servidor-side de subject/group, nunca headers fornecidos pela UI. Proibir impersonação arbitrária, grupos privilegiados e fallback permissivo. Se o ambiente não oferecer uma forma comprovada de vincular a identidade ao escopo da ação, manter a capacidade desabilitada. O exemplo deve demonstrar um método end-to-end em Kind e documentar opções em produção; nenhuma promessa de adesão universal a todo provedor de identidade.
 
-Permissões propostas (nomes definitivos com implementação): stack.read/list, execution.read, log.read, artifact.read, reconcile.request, run.create/read, retry.request, approval.review, approval.decide, template.consume. Restrições condicionais por cluster/namespace/domínio e, quando exigido, stack/target. Não derivar direitos de labels fornecidas pelo usuário. Policy de Backstage e RBAC devem concordar; política ausente/indeterminada nega escrita. Operador não herda credenciais cloud ou IAM de workflow.
+Permissões propostas (nomes definitivos com implementação): stack.read/list, execution.read, history.read, topology.read, log.read, artifact.read, reconcile.request, run.create/read, retry.request, approval.review, approval.decide, template.consume. Restrições condicionais por cluster/namespace/domínio e, quando exigido, stack/target. Não derivar direitos de labels fornecidas pelo usuário. Policy de Backstage e RBAC devem concordar; política ausente/indeterminada nega escrita. Operador não herda credenciais cloud ou IAM de workflow.
 
 | Ação | Acesso Kubernetes/SCM mínimo a revisar |
 | --- | --- |
@@ -239,7 +253,7 @@ Usar fan-out limitado por cluster/namespace, listagem com paginação e filtros,
 | Marco interno | Saída e critério |
 | --- | --- |
 | 1. Contratos e protótipo | Inventariar CLI/API atual; confirmar retry e approval; decidir mecanismo de identidade e pacotes; fixtures de estados; validar mapeamento de catálogo. Issues para lacunas reais, sem duplicar contrato. |
-| 2. Leitura operacional | Frontend/backend, navegação e aba de entidade, frota, detalhe, logs e artefatos autorizados, gestão de conexão, teste multi-cluster/100 stacks. |
+| 2. Leitura operacional | Frontend/backend, navegação e aba de entidade, frota, detalhe, histórico de execuções, grafo de dependências, logs e artefatos autorizados, gestão de conexão, teste multi-cluster/100 stacks. |
 | 3. Catálogo & GitOps | Templates individual e composto, PR em repo demo, sync real, correlacionar resultados e domínio; Golden Path Terraform/OpenTofu + Gate e configuração/Day2. |
 | 4. Ações | Reconcile slot, run individual e overrides, retry elegível, aprovação/rejeição com plano; autorização efetiva e auditoria; testes negativos. |
 | 5. Homologação integrada | Kind com Backstage e Argo CD/Workflows; controller publicado/candidato identificável; testes por identidades reais de 2 squads, operador, aprovador; repetir fluxos aplicáveis AWS no Labs quando planejado. |
@@ -269,8 +283,10 @@ Usar repositório central para contratos e testes do produto; `iacstack-labs` pa
 | B14 | Falhas e segurança | API/Argo/SCM indisponível, 403/404/409, dados parciais; validação payload, XSS/links/artefatos, ausência de credenciais em browser/logs |
 | B15 | Upgrade e compatibilidade | Instalação/upgrade plugin sem mudar CR ou state; cluster versão incompatível não permite ações; testes de schema/projeção |
 | B16 | Jornada não assistida | Pessoa nova solicita, acompanha, localiza drift/falha e executa operação permitida sem abrir Argo no fluxo gerenciado; mede pontos de fricção |
+| B17 | Histórico operacional | Execuções automáticas, individuais, retries e resultados distintos correlacionados à tentativa correta; filtros, retenção, recriação de stack, autorização e indisponibilidade demonstrados |
+| B18 | Topologia | Blueprint Network → EC2/Database → Ansible conforme dependências declaradas; status, bloqueio, navegação e visão parcial sem revelar stacks não autorizadas; nenhum acesso ao state |
 
-Acceptance release: B01–B16 aprovados no escopo documentado, correções das falhas de segurança e concorrência antes de publicação, docs bilíngues verificadas seguindo experiência real, screencast com dados demonstrativos identificáveis e decisão de release registrada. AWS é qualificação adicional para exemplos de cloud reais, não substituto da matriz Kind e não alegar execução AWS quando não ocorreu. Testar com duas ou três pessoas externas quando possível e registrar feedback sobre descoberta, formulário e operação. Testar negação em API real, não só ocultar botões. Reusar as qualificações do controller já concluídas; testar integração no portal, sem repetir todas as regressões por mudança cosmética.
+Acceptance release: B01–B18 aprovados no escopo documentado, correções das falhas de segurança e concorrência antes de publicação, docs bilíngues verificadas seguindo experiência real, screencast com dados demonstrativos identificáveis e decisão de release registrada. AWS é qualificação adicional para exemplos de cloud reais, não substituto da matriz Kind e não alegar execução AWS quando não ocorreu. Testar com duas ou três pessoas externas quando possível e registrar feedback sobre descoberta, formulário e operação. Testar negação em API real, não só ocultar botões. Reusar as qualificações do controller já concluídas; testar integração no portal, sem repetir todas as regressões por mudança cosmética.
 
 ## 14. Fora do escopo
 
@@ -287,7 +303,7 @@ Acceptance release: B01–B16 aprovados no escopo documentado, correções das f
 1. Pacotes, versão mínima de Backstage e strategy de autenticação delegada/impersonação com mapeamento por cluster demonstrado em laboratório.
 2. Confirmar contrato efetivo de retry e elegibilidade delegável no baseline que vier a suportar o plugin; se ausente, RFC/issue aditiva explícita, não copiar mecanismo de recuperação de administrador.
 3. Definir vinculação de entidades sem taxonomia obrigatória, ownership confiável e mapeamento seguro de targets de Scaffolder. Escolher um provedor SCM e caminho GitOps como quickstart oficial.
-4. Confirmar esquema de logs/artefatos, limites e retenção; paridade de projeção CLI, suporte parcial a versões anteriores e tratamento de native approval.
+4. Confirmar fontes de histórico por tentativa, suporte de arquivamento/retenção nas versões homologadas, esquema de logs/artefatos, limites e retenção; paridade de projeção CLI, suporte parcial a versões anteriores e tratamento de native approval.
 5. Fixar formato de distribuição/compatibilidade e testes E2E reais; definir métricas de onboarding e feedback externo.
 6. Definir documentação de instalação e segurança modular, identidade visual azul do projeto, experiência responsiva e acessível sem depender de CSS global customizado.
 

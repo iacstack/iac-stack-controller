@@ -1,0 +1,65 @@
+{
+  "acceptanceSHA256": "1af557fefaa1956a0c7bea4f412a22f01215f148aca124eb46f9c61527604d4d",
+  "bundleManifestSHA256": "362e3c3b087b8b3e577d8402830fe279cf029e811bc6a7a5ffe73b33c16030a4",
+  "candidateSHA": "441065d5efef9e6b9236f6c97954dec6258b4d0a",
+  "candidateTree": "06bf0c333064b252bfa7a7a770dd098d4289749d",
+  "digests": {
+    "chart": "sha256:2efacf12becb21fa56917b9993ed7462dc01453c881211bd3ef8eba0bdd4ff7d",
+    "controller": "sha256:aa233d5644b4127e0ab9e7256a67f01981cb21dcbf05fcb8734086350be1f84e",
+    "runner-opentofu": "sha256:f59b964617e1a3fa7fab1f2b8647963e02306befbf624f54847bc8cfaf8543a5",
+    "runner-terraform": "sha256:6d6ab815b6763d98bd2b03faf0b51d0d2b290eec92f82f02270a596c862d3440"
+  },
+  "qualificationSHA256": "a2e5d5ef4aa7627ed89904488d7a4085d1aaf8b2f64009d24efd05012975810c",
+  "runAttempt": "1",
+  "runID": "51421682820",
+  "schema": 1,
+  "securitySHA256": "a555a00438de96aa68c2e51693b94c20d472ae1e1c004d5158fa21913f799c2a",
+  "sourceArchiveSHA256": "a4b91e0e7dfe2b2ca6229e0d11cd46c0ddb12edee456b653fd343bc869b80711",
+  "sourceIndexSHA256": "3106d61d9c456637d7ab91451db2be6ce375c35e91ba3a08dd93518090616748",
+  "sourceOCIDigest": "sha256:90cabc314ee7863f698c5cb464a6ac8e9a3ae6f0b1208be1c9015e3c51464e0a",
+  "sourceOnlyPolicySHA256": "9693da555a0c4bd2b03dfc07b1ae797b5aac717fcb71fdb2c039638b181a5fcc",
+  "sourceProofSHA256": "be0ef90178f743db1169aceabb5b19c00cad781ca9b80ce7bf792539d4af79b9",
+  "status": "approved",
+  "unresolved": [],
+  "upstreamVerificationSHA256": "cfc8e373217204ad6c9a7b3d50a6e3592b1ee868aaf4bc6288909f1a5914bdef",
+  "version": "v0.5.0",
+  "workflowSHA": "69f983600d667e117e37d71b1078d428b79e2ee6",
+  "review": {
+    "dateUTC": "2026-12-23T20:07:43Z",
+    "type": "bounded-technical-artifact-review",
+    "authority": "Maintainer authorized the normal v0.5.0 release after legitimate distribution and acceptance gates; this records the technical artifact review, not a new legal opinion.",
+    "reviewers": [
+      {
+        "identity": "Codex /root",
+        "role": "release coordinator and metadata review"
+      },
+      {
+        "identity": "Codex /root/independent_lab_review",
+        "role": "independent technical review"
+      }
+    ],
+    "basis": {
+      "workflowRunURL": "https://github.com/iacstack/iac-stack-controller/actions/runs/51421682820",
+      "producerJobID": 158894168008,
+      "metadataArtifactID": 17700394694,
+      "metadataArtifactSHA256": "7c53836532ceb4e0b904dd981dcca11496b5c5762b1aa63c7b77021beb522cd8",
+      "sourceReference": "ghcr.io/iacstack/iacstack-controller@sha256:90cabc314ee7863f698c5cb464a6ac8e9a3ae6f0b1208be1c9015e3c51464e0a"
+    },
+    "findings": [
+      "The normal CI package and artifact-bound upstream verifier completed for the frozen product, including actual shipped component inventory, preserved notices and paired source inputs.",
+      "All four same-bundle Terraform/OpenTofu install and upgrade/rollback cases completed; the guarded acceptance receipts require native exit zero, completed assertions and owned-resource cleanup.",
+      "The exact controller artifact passed the pinned Trivy security threshold; source CodeQL, govulncheck and fixed Kind/core correspondence checks completed.",
+      "Rights-scoped source-only publication completed and the exact paired archive was anonymously downloaded and content-verified before this review.",
+      "The existing own-material rights attestation and declared free self-hosted distribution remain the basis for the unchanged preserved upstream terms."
+    ],
+    "limits": [
+      "This review is limited to this linux/amd64 product bundle and the hashes above; it does not approve a different build or a changed distribution model.",
+      "Reviewers checked the actual sanitized metadata and successful guarded CI steps; they did not manually inspect the private binary payload.",
+      "The full artifact_inputs and trusted_review checks must revalidate the physical bundle, receipt hashes and exact main attestation before any binary upload or promotion.",
+      "Qualification is Kind-only; EKS was deferred. The native Argo approval fixture does not assert managed approval across upgrade.",
+      "Historical optional Policy Gate downloads, private Day2 tool extensions and website frontend assets are outside this product-embedding approval.",
+      "Public consumer acceptance and the normal draft-release checks remain required before publishing Latest; no blanket legal clearance is claimed."
+    ],
+    "staticReleaseReviewUnchanged": true
+  }
+}

@@ -25,6 +25,8 @@ Clique num card de estado ou use **View** para investigar as linhas corresponden
 
 Os novos sinais `iacstack_stack_state`, `iacstack_policy_decision` e `iacstack_approval_wait_start_timestamp_seconds` mostram classificação atual, diagnóstico de política vinculado e início observado da espera gerenciada. `iacstack_policy_decisions_total` conta transições observadas, não scrapes. A fila individual usa `iacstack_run_requests{namespace,phase}`, disponibilidade separada e timestamp conhecido do pedido pendente mais antigo; retenção altera esses totais. A decisão de política e a submissão de pedido não concedem autorização.
 
+[Baixe o JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}), abra **Dashboards → New → Import** e escolha datasource Prometheus, job do Controller e namespace. O cabeçalho padrão tem só texto. Para adicionar o [símbolo]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}) opcional, copie o [HTML do cabeçalho]({{< site-asset "examples/observability/header-with-image.html" >}}) no painel Text nativo **1**, JSON `options.content`, e aponte seu `<img src="…">` para uma URL HTTPS de repositório/intranet autorizado ou do mesmo origin, acessível ao navegador. O título permanece sem a imagem; não exige mudança no servidor/tema/plugins nem na sanitização do Grafana. O [guia de importação]({{< relref "/docs/tutorials/fleet-dashboard#header-symbol" >}}) inclui a URL final, o status de publicação e a captura do laboratório registrado.
+
 ## Consulte as métricas e a saúde do processo
 
 Para inspecionar uma réplica localmente, encaminhe as portas do Deployment.

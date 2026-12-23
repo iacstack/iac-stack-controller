@@ -25,6 +25,8 @@ Click a state card or choose **View** to inspect matching table rows while prese
 
 New signals `iacstack_stack_state`, `iacstack_policy_decision` and `iacstack_approval_wait_start_timestamp_seconds` show current classification, bound policy diagnostics and observed managed-wait start. `iacstack_policy_decisions_total` counts observed transitions, not scrapes. Individual requests use `iacstack_run_requests{namespace,phase}`, separate cache availability and oldest known pending creation time; retention changes those totals. Policy decisions and request submission do not confer authorization.
 
+[Download the dashboard JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}), open **Dashboards → New → Import** and choose your Prometheus datasource, Controller job and namespace. Its default header is text-only. To add the optional [symbol]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}), copy the [header HTML]({{< site-asset "examples/observability/header-with-image.html" >}}) into native Text panel **1**, JSON `options.content`, and set its `<img src="…">` to an authorized browser-accessible HTTPS repository/intranet or same-origin URL. The text title survives a missing image; no Grafana server/theme/plugin or sanitization change is needed. See [the import guide]({{< relref "/docs/tutorials/fleet-dashboard#header-symbol" >}}) for the final URL, publication status and recorded-lab screenshot.
+
 ## Check metrics and process health
 
 To inspect one replica locally, forward the Deployment ports.

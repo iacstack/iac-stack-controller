@@ -16,7 +16,7 @@ Record release, site revision, engine, commands and actual results. A green Hugo
 | Published-package EKS integration | Separate pre-package EKS homologation | Not verified against the final OCI digests. |
 | EN/PT rendering | Links, diagrams, desktop/mobile navigation | Pending |
 
-For the current release, use its own evidence. The v0.4.0 release profile qualifies the exact package in Kind with Terraform only; older OpenTofu and AWS evidence does not qualify this release. See the [release qualification guide](release-qualification.md).
+For v0.5.0, distinguish the exact packaged acceptance from the earlier [Kind engineering snapshots](design/evidence/rfc-002-003-kind-20261223.md). Stock40 is **40/40** (20 per engine, source edbb); Default42 is **42/42** (21 per engine, source c0). These are different snapshots. The 14 embedded governance checkpoints are part of Default42, not another 14 cases to add. Both snapshots use Kind with Terraform and OpenTofu. EKS is **NOT_RUN/deferred** for v0.5.0; these results make no production or AWS qualification claim. See the [release qualification guide](release-qualification.md) for the separate same-bundle install/upgrade/rollback acceptance.
 
 Development E2E complements but does not replace consumer tests against published artifacts.
 

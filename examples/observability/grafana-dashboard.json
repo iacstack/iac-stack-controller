@@ -203,7 +203,7 @@
       },
       "options": {
         "mode": "html",
-        "content": "<div style=\"background-color:#0B1F3A;border-left:4px solid #2DD4BF;padding:12px 24px;\">\n<h1 style=\"font-size:38px;font-weight:700;line-height:1.15;color:#DCEEFF;margin:0 0 5px 0;\"><strong>IaC Stack Controller</strong></h1>\n<h3 style=\"font-size:20px;font-weight:400;line-height:1.2;color:#7DD3FC;margin:0 0 8px 0;\">Fleet operations</h3>\n<p style=\"font-size:14px;color:#B6CCDD;margin:0;\">Monitor the health and execution of your infrastructure stacks</p>\n</div>"
+        "content": "<table style=\"width:100%;background-color:#0B1F3A;border-left:4px solid #2DD4BF;border-collapse:collapse;\"><tbody><tr>\n<td style=\"width:130px;padding:4px 8px 4px 18px;vertical-align:middle;\"><img src=\"https://raw.githubusercontent.com/iacstack/iac-stack-controller/main/examples/observability/assets/iacstack-controller-symbol.svg\" alt=\"\" width=\"112\" height=\"112\" /></td>\n<td style=\"padding:10px 22px 10px 4px;vertical-align:middle;\">\n<h1 style=\"font-size:38px;font-weight:700;line-height:1.15;color:#DCEEFF;margin:0 0 5px 0;\"><strong>IaC Stack Controller</strong></h1>\n<h3 style=\"font-size:20px;font-weight:400;line-height:1.2;color:#7DD3FC;margin:0 0 8px 0;\">Fleet operations</h3>\n<p style=\"font-size:14px;color:#B6CCDD;margin:0;\">Monitor the health and execution of your infrastructure stacks</p>\n</td></tr></tbody></table>"
       },
       "transparent": true
     },

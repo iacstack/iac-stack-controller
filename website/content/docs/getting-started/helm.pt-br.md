@@ -6,7 +6,7 @@ weight: 20
 
 Use esta instalação com Helm em um cluster Kubernetes compatível. O Argo Workflows é necessário; instale-o na etapa 1 se estiver ausente. O chart do IaC Stack Controller instala o controller, sua configuração, os CRDs incluídos na release e o RBAC do controller. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
 
-Os comandos usam a versão `v0.4.0` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Se ainda não tem um cluster, use o [quickstart local]({{< relref "/docs/getting-started/quickstart" >}}).
+Os comandos usam a versão `v0.5.0` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Se ainda não tem um cluster, use o [quickstart local]({{< relref "/docs/getting-started/quickstart" >}}).
 
 ## Requisitos do cluster Kubernetes
 
@@ -48,8 +48,8 @@ cd quickstart
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.4.0
-APP_VERSION=v0.4.0
+CHART_VERSION=0.5.0
+APP_VERSION=v0.5.0
 ```
 
 ```bash

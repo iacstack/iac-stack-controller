@@ -8,21 +8,58 @@ Already use IaC Stack, Prometheus and Grafana? Import the reference dashboard to
 
 {{< fleet-observability-flow >}}
 
-## 1. Collect metrics
+## Before you start
 
-Configure Prometheus to scrape **each Controller Pod** at `/metrics`, port `8080`. Preserve `job`, `instance` and the stack's exported `namespace` label (`honor_labels: true`). With Prometheus Operator, adapt the [complete ServiceMonitor]({{< site-asset "examples/observability/service-monitor.yaml" >}}) to your namespaces, release and selectors. The Service is internal; do not expose the endpoint publicly.
+Use Controller **v0.5.0 or later**, an existing Prometheus and Grafana, and at least one watched IaCStack. Prometheus needs network access to the Controller Pods and Kubernetes discovery permission in their namespace. Grafana's backend must reach Prometheus. These steps connect the tools you already operate; the Controller chart installs neither tool.
 
-## 2. Import the dashboard
+## 1. Connect Prometheus
 
-[Download the complete JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}). In Grafana, choose **Dashboards → New → Import**, upload the file and select your Prometheus datasource. No additional plugin or fixed datasource URL is required.
+Collect **each Controller Pod** at `/metrics`, port `8080`. The reference Helm release `iacstack-controller` in `platform-system` provides the internal Service `iacstack-controller-metrics`, named port `metrics`. Adapt names and selectors for your installation; do not expose metrics publicly.
+
+With Prometheus Operator, download the [ServiceMonitor]({{< site-asset "examples/observability/service-monitor.yaml" >}}), adapt its namespace, labels and release selectors to the selectors of your Prometheus resource, then apply your edited file:
+
+```bash
+kubectl apply -f service-monitor.yaml
+```
+
+Without the Operator, add this **scrape job** to your existing Prometheus configuration. It discovers Pod endpoints, including both Controller replicas. Adapt the namespace and release label; grant the existing collector only the Pod discovery permissions it needs.
+
+```yaml
+# Add to scrape_configs in your existing Prometheus configuration.
+- job_name: iacstack-controller
+  honor_labels: true
+  metrics_path: /metrics
+  kubernetes_sd_configs:
+    - role: pod
+      namespaces:
+        names: [platform-system]
+  relabel_configs:
+    - source_labels: [__meta_kubernetes_pod_label_app]
+      regex: iacstack-controller
+      action: keep
+    - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance]
+      regex: iacstack-controller
+      action: keep
+    - source_labels: [__meta_kubernetes_pod_container_port_name]
+      regex: metrics
+      action: keep
+```
+
+Preserve `job`, `instance` and the stack's exported `namespace` label (`honor_labels: true`; `honorLabels: true` in ServiceMonitor). In Prometheus, open **Status → Targets** and confirm the Controller endpoints are **UP**. Once a watched stack exists, run `iacstack_stack_state{job="iacstack-controller"}` in the query view: expect a series per observed stack and replica. An empty result needs investigation before importing the dashboard. See [Prometheus Kubernetes discovery](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#kubernetes_sd_config).
+
+## 2. Connect Grafana and import
+
+In Grafana, open **Connections → Data sources → Add data source → Prometheus**. Set the Prometheus server URL to your existing internal endpoint, for example `http://prometheus.monitoring.svc.cluster.local:9090` **only if that is your Service**. This address must be reachable from the **Grafana backend**; `localhost` would refer to Grafana's own environment. Keep the authentication/TLS settings required by your platform and choose **Save & test**. See [Grafana's Prometheus datasource guide](https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/).
+
+[Download the complete dashboard JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}). Choose **Dashboards → New → Import**, upload the file and select that datasource. No additional plugin or fixed datasource URL is required.
 
 Select the **Controller job**, namespace and stack. Cluster is optional: leave **All** when the collector has no cluster label.
 
-### Optional header symbol {#header-symbol}
+### Header symbol {#header-symbol}
 
-The default JSON uses a text-only native Text header, keeping **IaC Stack Controller**, **Fleet operations** and its description independent of images. The optional [versioned SVG]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}) has the final HTTPS URL `https://iacstack.io/examples/observability/assets/iacstack-controller-symbol.svg`; availability is pending merge and site publication.
+The native **Text** header (panel **1**, HTML mode) includes the approved symbol from the [public HTTPS repository URL](https://raw.githubusercontent.com/iacstack/iac-stack-controller/main/examples/observability/assets/iacstack-controller-symbol.svg). The **IaC Stack Controller** title and description are independent text and remain visible if the image is unavailable.
 
-To enable the symbol, edit the header **Text** panel (ID **1**, HTML mode) and copy the [optional header HTML]({{< site-asset "examples/observability/header-with-image.html" >}}) into its content once your image URL is available. In the dashboard JSON, this is `panels` → the entry with `id: 1` → `options.content`; change only the `<img src="…">` URL in that HTML. The default content has no `<img>` tag. You can serve the same SVG from your own authorized repository/intranet HTTPS endpoint or an existing HTTPS URL on the Grafana page's origin, reachable by the **browser**. The text title remains visible if the optional image fails; keep the default content to omit the image. No Grafana server configuration, global CSS/theme, additional plugin or disabled sanitization is required; do not put credentials in the URL.
+For an internal installation, serve the [same SVG]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}) at an authorized HTTPS URL reachable by the **browser**, then change only `<img src="…">` in panel `1` → `options.content`. The [complete header HTML]({{< site-asset "examples/observability/header-with-image.html" >}}) is available separately. Remove the `<img>` element to keep only the title. No Grafana server, theme, plugin or sanitization change is needed; do not put credentials in the URL.
 
 ![IaC Stack Controller fleet dashboard with the integrated header]({{< site-asset "images/observability/iacstack-fleet-v2-lab.png" >}})
 

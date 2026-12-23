@@ -30,8 +30,8 @@ Instale o controller com o alias de exemplo:
 ```bash
 cd quickstart
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.4.0
-APP_VERSION=v0.4.0
+CHART_VERSION=0.5.0
+APP_VERSION=v0.5.0
 {{< quickstart-command "install" >}}
 ```
 

@@ -1,6 +1,6 @@
 # RFC-003 — Automação OnDemand e parâmetros por tentativa
 
-- **Status:** implementação na candidata v0.5.0, com validação Kind parcial registrada abaixo; RFC ainda não encerrada. Não lançado, sem homologação AWS. A v0.4.0 não implementa as capacidades novas.
+- **Status:** implementação publicada na v0.5.0. A validação Kind delimitada e suas lacunas permanecem nos registros históricos abaixo; EKS é NOT_RUN/adiado, sem claim AWS ou produção. A v0.4.0 não implementa as capacidades novas.
 - **Baseline:** IaC Stack Controller v0.4.0 / API `iacstack.io/v1alpha1`; contratos aditivos da candidata em [run-request-api.md](../run-request-api.md).
 - **Prioridade:** próxima evolução do controller após o encerramento da RFC-001, em PR independente da RFC-002; qualificar em Kind antes da próxima homologação integrada AWS.
 - **Relacionados:** [roadmap](../product-roadmap.md), [gatilhos atuais](../reconciliation-triggers.md), [contrato de execução](../iacstack-execution-contract.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-002](rfc-002-observability-grafana.md), [política de compatibilidade](../../RELEASE_PROCESS.md#contract-compatibility-policy).

@@ -17,6 +17,8 @@ Para seguir uma stack específica entre esses sinais, use o [guia de troubleshoo
 
 
 Para investigar uma stack específica, comece pelo [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
+O [contrato completo de métricas](https://github.com/iacstack/iac-stack-controller/blob/main/docs/observability-contract.md) define labels, atualização, semântica de réplicas e limites conhecidos. Para conectar as ferramentas passo a passo, use [Sua frota no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).
+
 ## Dashboard de frota (opcional)
 
 Siga o [guia curto de importação]({{< relref "/docs/tutorials/fleet-dashboard" >}}) para usar o dashboard completo com seu Grafana e Prometheus. Estados obsoletos, ausência de dados e divergência entre réplicas não são apresentados como sucesso. A instalação padrão permanece independente dessas ferramentas.
@@ -25,7 +27,11 @@ Clique num card de estado ou use **View** para investigar as linhas corresponden
 
 Os novos sinais `iacstack_stack_state`, `iacstack_policy_decision` e `iacstack_approval_wait_start_timestamp_seconds` mostram classificação atual, diagnóstico de política vinculado e início observado da espera gerenciada. `iacstack_policy_decisions_total` conta transições observadas, não scrapes. A fila individual usa `iacstack_run_requests{namespace,phase}`, disponibilidade separada e timestamp conhecido do pedido pendente mais antigo; retenção altera esses totais. A decisão de política e a submissão de pedido não concedem autorização.
 
-[Baixe o JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}), abra **Dashboards → New → Import** e escolha datasource Prometheus, job do Controller e namespace. O cabeçalho padrão tem só texto. Para adicionar o [símbolo]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}) opcional, copie o [HTML do cabeçalho]({{< site-asset "examples/observability/header-with-image.html" >}}) no painel Text nativo **1**, JSON `options.content`, e aponte seu `<img src="…">` para uma URL HTTPS de repositório/intranet autorizado ou do mesmo origin, acessível ao navegador. O título permanece sem a imagem; não exige mudança no servidor/tema/plugins nem na sanitização do Grafana. O [guia de importação]({{< relref "/docs/tutorials/fleet-dashboard#header-symbol" >}}) inclui a URL final, o status de publicação e a captura do laboratório registrado.
+[Baixe o JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}), abra **Dashboards → New → Import** e escolha datasource Prometheus, job do Controller e namespace. O cabeçalho Text nativo inclui o símbolo público aprovado com título em texto independente. O [guia de integração]({{< relref "/docs/tutorials/fleet-dashboard#header-symbol" >}}) explica como usar uma URL HTTPS interna acessível pelo navegador ou manter somente o título.
+
+![Dashboard de frota IaC Stack]({{< site-asset "images/observability/iacstack-fleet-v2-lab.png" >}})
+
+*Captura aprovada do Grafana com dados de laboratório registrados e nomes demonstrativos.*
 
 ## Consulte as métricas e a saúde do processo
 
@@ -78,6 +84,35 @@ max by (namespace, stack) (
 Para alertar sobre tentativas longas, calcule a idade pelo timestamp de agendamento somente quando `iacstack_execution_active` estiver em 1. Escolha um limite que considere o tempo previsto de aprovação. Para investigar falhas internas sem mudança persistida no status, consulte os logs e as métricas de reconciliação do controller-runtime. Use a condição do CR e o Workflow para confirmar incidentes quando as réplicas divergirem temporariamente.
 
 Colete os logs dos Pods do controller e dos runners no agregador de logs do cluster e conserve o namespace e o nome do Pod na ingestão. O controller usa nível `info` por padrão. Para uma investigação temporária de contrato ou reconciliação, configure `--zap-log-level=debug` no Deployment pelo mecanismo que gerencia sua instalação e retorne a `info` depois.
+
+## Alertas opcionais
+
+**O Prometheus avalia as regras; o Alertmanager agrupa e roteia os alertas ativos.** O Controller expõe métricas e não envia notificações. Habilite apenas os exemplos adequados à sua plataforma:
+
+| Integração existente | Arquivo de referência |
+| --- | --- |
+| Prometheus Operator | [ServiceMonitor]({{< site-asset "examples/observability/service-monitor.yaml" >}}) e [PrometheusRule]({{< site-asset "examples/observability/prometheus-rule.yaml" >}}); adapte seletores dos objetos e namespaces. |
+| Prometheus standalone | Carregue [prometheus-rules.yaml]({{< site-asset "examples/observability/prometheus-rules.yaml" >}}) pelo `rule_files` existente. |
+| Alertmanager | Adapte [alertmanager-routing.example.yaml]({{< site-asset "examples/observability/alertmanager-routing.example.yaml" >}}) no roteamento existente. O receiver **não tem destino e não envia nada**. |
+
+As regras fornecidas incluem:
+
+| Alerta | Condição de exemplo |
+| --- | --- |
+| `IaCStackMetricsMissing` | Targets ausentes ou todos indisponíveis, por 5 minutos. |
+| `IaCStackCacheUnavailable` | Targets respondem, mas nenhum cache está disponível por 2 minutos. |
+| `IaCStackReplicaDisagreement` | Réplicas reportam estados conflitantes de uma stack por 2 minutos. |
+| `IaCStackApprovalWaiting` | Aprovação gerenciada atual aguarda há mais de 24 horas, por mais 5 minutos. |
+| `IaCStackDriftPending` | Drift conhecido e não resolvido há mais de 1 hora, por mais 15 minutos. |
+
+Ajuste o seletor de job, os limites e as durações `for` à operação esperada; esses valores são exemplos, não um SLA. Uma negação legítima de política não é uma falha técnica. Valide os arquivos baixados e editados antes de habilitá-los:
+
+```bash
+promtool check rules prometheus-rules.yaml
+amtool check-config alertmanager-routing.example.yaml
+```
+
+Teste o roteamento com um receiver local descartável antes de conectar um canal real autorizado. Consulte as referências oficiais de [regras do Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) e [configuração do Alertmanager](https://prometheus.io/docs/alerting/latest/configuration/). Instalação, autenticação e configuração global continuam sob responsabilidade da sua plataforma.
 
 ## Exibir drift no Argo CD (opcional)
 

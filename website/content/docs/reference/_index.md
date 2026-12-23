@@ -7,4 +7,6 @@ weight: 25
 - [Execution contract]({{< relref "/docs/reference/execution-contract" >}}) and [runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
 - [RBAC and namespaces]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}) · [Release security]({{< relref "/docs/operations/release-security" >}}).
 
-- [Individual run requests (candidate)]({{< relref "/docs/reference/run-requests" >}}).
+- [Individual run requests (v0.5.0)]({{< relref "/docs/reference/run-requests" >}}).
+
+- [Observability: metrics, health and alerting]({{< relref "/docs/operations/observability" >}}).

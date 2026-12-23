@@ -102,3 +102,7 @@ inputs:
 The workflow is responsible for validation and any conversion to the types expected by the IaC tool. Credentials and sensitive values should be obtained through authorized secret mechanisms, not embedded in the stack inputs.
 
 [Lifecycle and drift](concepts.md#lifecycle-and-drift) · [Workflow walkthroughs](workflow-examples.md)
+
+## OnDemand operations in v0.5.0
+
+`spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing string inputs and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/). Install all four v0.5.0 CRDs before upgrading the controller.

@@ -40,7 +40,7 @@ O adapter publica um parâmetro global de entrada chamado `intent` na pipeline d
 
 Ao agendar, o controller monta o nome do Workflow a partir do nome do CR, de um trecho do hash da intenção e da sequência. Substitui pontos por hífens e encurta o prefixo quando necessário para respeitar o limite de 63 caracteres da label dos Pods. As tentativas já registradas são acompanhadas pelo nome persistido em `status.execution.workflow`.
 
-### Solicitação individual (candidata v0.5.0)
+### Solicitação individual (v0.5.0)
 
 Uma tentativa de `IaCStackRunRequest` inclui opcionalmente `intent.runRequest`
 com `name`, `uid`, `baseIntentHash` e `overridesHash`. O hash da intenção efetiva
@@ -48,7 +48,7 @@ inclui esse vínculo e os inputs congelados; a configuração base fica separada
 no status. Isso não concede aprovação ou autorização. Envelopes legados omitem
 o campo e preservam seu formato.
 
-O runner de uma solicitação individual precisa da CLI candidata e define
+O runner de uma solicitação individual precisa da CLI v0.5.0 e define
 `IACSTACK_WORKFLOW_UID` com o UID real do Argo (`{{workflow.uid}}`) antes de
 `authorization claim`. O claim confere esse UID, o vínculo do pedido e o
 snapshot base, além dos controles existentes. Uma execução com UID substituído
@@ -85,7 +85,7 @@ O resultado aceita `NoChanges` sem alteração para `apply`, `Verified` após al
 
 Os diagnósticos opcionais são `reason`, `message` e `details` como mapa curto de strings. Códigos técnicos, hashes adequados para consulta e mensagens curtas são aceitos. Mantenha segredos, planos, state e configuração sensível fora dos parâmetros e do status. A lógica de autorização usa os campos tipados. O adapter recusa envelopes incompatíveis, duplicados, maiores que 4 KiB, de identidade divergente ou com resultados contraditórios.
 
-Configure os papéis de saída do registro com as chaves abaixo, disponíveis na v0.4.0:
+Configure os papéis de saída do registro com as chaves abaixo, disponíveis desde a v0.4.0 e mantidas na v0.5.0:
 
 | Chave de saída do alias | `globalName` de referência no Argo |
 | --- | --- |
@@ -172,5 +172,5 @@ manual preservam as verificações de aprovação humana e autorização técnic
   não concede novas permissões aos respectivos Workflows.
 - Atualizações compatíveis preservam os aliases e as tentativas reservadas.
   Documente a migração antes de descontinuar uma interface. Os envelopes legados não
-  precisam de migração. O recurso individual da candidata requer atualização
+  precisam de migração. O recurso individual da v0.5.0 requer atualização
   explícita dos CRDs e runner compatível, como descrito acima.

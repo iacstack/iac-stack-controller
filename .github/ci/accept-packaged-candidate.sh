@@ -31,7 +31,7 @@ cd "$candidate_dir"
 [[ "$(git rev-parse HEAD)" == "$ref" && "$(git rev-parse 'HEAD^{tree}')" == "$tree" ]]
 work="$(mktemp -d)"
 suffix="$(basename "$work" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9' | tail -c 10)"
-cluster="iacstack-accept-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-0}-$ENGINE-$MODE-$suffix"
+cluster="iacstack-accept-$ENGINE-$MODE-$suffix"
 owner="acceptance:$cluster"
 network_id=""
 cluster_started=false

@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Offline same-bundle/run binding and pre-approval transport boundaries."""
 import copy
+import contextlib
+import io
 import importlib.util
 import json
 import os
@@ -130,6 +132,32 @@ class OneRun(unittest.TestCase):
                 M.verify_producer()
         with patch.object(M, 'gh_json', return_value=dict(current, status='completed', conclusion='success')), self.assertRaises(ValueError):
             M.verify_producer()
+
+    def test_all_four_cluster_aliases_fit_kind_and_node_hostname_bounds(self):
+        script = (ROOT / '.github/ci/accept-packaged-candidate.sh').read_text()
+        assignment = next(line for line in script.splitlines() if line.startswith('cluster='))
+        for engine, mode, _ in M.CASES:
+            with self.subTest(engine=engine, mode=mode):
+                env = dict(os.environ, GITHUB_RUN_ID='12345678901', GITHUB_RUN_ATTEMPT='1',
+                           ENGINE=engine, MODE=mode, suffix='abcdefghij')
+                cluster = subprocess.check_output(['bash', '-c', assignment + '\nprintf %s "$cluster"'], env=env, text=True)
+                self.assertLessEqual(len(cluster), 50)
+                self.assertLessEqual(len(cluster + '-control-plane'), 64)
+                self.assertIn(engine + '-' + mode, cluster)
+
+    def test_failed_acceptance_exports_only_the_fixed_trap_message_and_case(self):
+        output = io.StringIO()
+        def failed(args, **options):
+            options['stdout'].write(b'SENSITIVE_SENTINEL plan/state not for public output\n'
+                b'Acceptance assertion failed at script line 167 (exit 1)\n'
+                b'Acceptance assertion failed at script line 168 (exit 999)\n')
+            raise subprocess.CalledProcessError(1, args)
+        with patch.object(M, 'run', side_effect=failed), contextlib.redirect_stderr(output), \
+             self.assertRaises(subprocess.CalledProcessError):
+            M.accept(ROOT)
+        self.assertEqual('Acceptance terraform/install: Acceptance assertion failed at script line 167 (exit 1)\n', output.getvalue())
+        self.assertNotIn('SENSITIVE_SENTINEL', output.getvalue())
+        self.assertIn('SENSITIVE_SENTINEL', (self.root / 'release-evidence/private-terraform-install.log').read_text())
 
     def test_only_sanitized_metadata_precedes_the_actual_release_guard(self):
         workflow = (ROOT / '.github/workflows/release-candidate.yml').read_text()

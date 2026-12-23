@@ -53,6 +53,7 @@ func (o *Observer) Committed(ctx context.Context, stack *unstructured.Unstructur
 		return
 	}
 	o.Metrics.Observe(old, next)
+	o.Metrics.ObservePolicy(stack, old, next)
 	if o.Recorder == nil || !transition || reason == "Unknown" {
 		return
 	}

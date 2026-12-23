@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "dateUTC": "2026-12-23",
+  "status": "BLOCKED",
+  "scope": "Implemented candidate; remaining acceptance and distribution gates pending.",
+  "canonicalImplementation": {
+    "commit": "09fe1ef99c825b598b319cedd71c1c451cc8a793",
+    "url": "https://github.com/iacstack/iac-stack-controller/tree/09fe1ef99c825b598b319cedd71c1c451cc8a793",
+    "releasePublished": false
+  },
+  "sourceMapping": {
+    "privateRuntimeSnapshots": [
+      "edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6",
+      "c0f680184ab19d25e786f62c6a8163c4857f55c7",
+      "9e44305e07bc474f217e13d5ed0f30e821c4c8bd"
+    ],
+    "selectedRuntimeInputs": {
+      "files": 76,
+      "gitBlobMapSHA256": "56ca041052b86e6f6ef1f865d0b8a29929c5395f9930930788187134a8e9c216",
+      "equalToCanonical": true,
+      "scope": "Non-test Go under api/cmd/internal; config; chart; Dockerfile/.dockerignore; Go module locks; project/engine notices and LICENSES; license collector. Not OCI identity or complete source/toolchain closure."
+    },
+    "nativeHarness": {
+      "testedSnapshot": "c0f680184ab19d25e786f62c6a8163c4857f55c7",
+      "files": 25,
+      "gitBlobMapSHA256": "1e55f0462c18936c419e3c9491962cc35da3416fcfa34ea76320dbbc438dfb86",
+      "equalToCanonical": true,
+      "scope": "tests/e2e excluding README.md"
+    },
+    "mapAlgorithm": "SHA256(sorted UTF8 lines: mode TAB repository-path TAB git-blob-id LF)",
+    "publicArtifactsSHA256": {
+      "examples/day2-ondemand/workflow.yaml": "4cbe4a88802dd5aae4694b0e6754d0570bb10bd68054574d03763988c89ab4e2",
+      "examples/observability/grafana-dashboard.json": "497500b3a6b9ddf8b87b028dc19334308e190e203dce516bb673c53fca3d15a9"
+    },
+    "privateControllerManifest": {
+      "source": "edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6",
+      "sha256": "47371c71b6a588452cb3f4f8422fa50d920ba74ec4aaf79f5cbe61c8ef321e28",
+      "isCanonicalReleaseArtifact": false
+    }
+  },
+  "observedVersions": {
+    "nativeRegression": {
+      "go": "1.26.12",
+      "terraform": "1.17.2",
+      "opentofu": "1.13.11",
+      "docker": "29.9.3",
+      "kind": "0.31.0",
+      "kubectl": "1.35.0",
+      "helm": "3.19.0",
+      "argoWorkflowsChart": "2.0.20",
+      "argoWorkflowsAppVersion": null
+    },
+    "observability": {
+      "prometheus": "3.17.0",
+      "promtool": "3.17.0",
+      "grafana": "13.4.0",
+      "alertmanager": "0.35.1"
+    },
+    "privateDocumentationBuild": {
+      "hugoExtended": "0.160.1"
+    }
+  },
+  "evidence": [
+    {
+      "id": "stock40",
+      "layer": "Kind",
+      "source": "edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6",
+      "nativeCases": 40,
+      "perEngine": 20,
+      "helmChecks": 2,
+      "status": "PASS",
+      "summarySHA256": "09b06d6d89937ef160cd5d8a6c594e698b403a3f8a90b8d384d59f3861b58a58",
+      "cleanupSHA256": "f5801b75d93e129bd6a3f21d494d6723ac3a0549a72653a2540418cd8c7e64d5"
+    },
+    {
+      "id": "default42",
+      "layer": "Kind",
+      "source": "c0f680184ab19d25e786f62c6a8163c4857f55c7",
+      "nativeCases": 42,
+      "perEngine": 21,
+      "embeddedGovernanceCheckpoints": 14,
+      "helmChecks": 2,
+      "status": "PASS",
+      "summarySHA256": "50b30c2c4fb94b8f6086ccd8d4ad6dc2426ab2b0419a961bf3933ada6e371926",
+      "cleanupSHA256": "4dba8856d923d1d20f688a0ff6161632e328526fcbe277bb901cb08affca646c",
+      "sourceFreezeSHA256": "4847cc51cb4d00d33051e4934f339b9da1e16d255f73c4c1ed8230c344c75d92"
+    },
+    {
+      "id": "fresh100",
+      "layer": "Kind/browser/query",
+      "source": "edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6",
+      "stacks": 100,
+      "workflows": 62,
+      "targets": 52,
+      "states": {
+        "Ready": 50,
+        "Idle": 20,
+        "Suspended": 10,
+        "Blocked": 10,
+        "Failed": 6,
+        "Running": 2,
+        "Approval": 2
+      },
+      "overlappingDrift": 2,
+      "panels": 31,
+      "queries": 27,
+      "views": 11,
+      "selectedStateSeries": 200,
+      "status": "PASS",
+      "cleanup": "Initial failure preserved; recovery verified; corrected down not replayed on100.",
+      "reportSHA256": "2db912123e74b51181e79b59da8cf705bea0a3ff9225f8416f1856072cee24bb",
+      "reviewSHA256": "b050a57c9926242506a8a4de774fef4a33c8c24b6490acec409be8cf35b4257f"
+    },
+    {
+      "id": "ordinary1120a",
+      "layer": "Kind",
+      "source": "edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6",
+      "helperSHA256": "f63ac7eee9ac52efea26d1b80653dca5c4690a7d9a5a17887ea1082eed293909",
+      "nativeFunctionalCases": 2,
+      "nativeExit": 0,
+      "status": "PASS",
+      "retainedObservation": "Frozen assertions/receipts; no full paired API snapshots or per-poll duration proof.",
+      "summarySHA256": "e63fdd55f534a7effd79c11819b5bc9422d5c83cb364fd88a547f70642a19f7d",
+      "reviewSHA256": "74ef3307f41a3a919d5ad2ddd5a8a05044282d2762145d2cc6db159db52855b9"
+    },
+    {
+      "id": "private9e",
+      "layer": "offline-source/local-Hugo",
+      "source": "9e44305e07bc474f217e13d5ed0f30e821c4c8bd",
+      "goPackages": 9,
+      "pages": 12,
+      "resolvedLocalLinks": 404,
+      "byteEqualDownloads": 14,
+      "status": "PASS",
+      "scope": "Private source/site; not final-main artifact qualification.",
+      "sourceArchiveSHA256": "f8b9c4a32446e714ed5dd39c3e9c8410cd36d2544928711a546691aba0a4546a",
+      "sourceReportSHA256": "57ec497af12e024cab09c54e2146c1ed0a6a3c5bc9c9e23c91b47f3bcdaea92e",
+      "docsReportSHA256": "4e7e9a9b674792681bc25bab412a0789697840df472238f2f2b23485f02d6218"
+    },
+    {
+      "id": "continuous-individual-units",
+      "layer": "fake-client/unit",
+      "tests": 2,
+      "subcases": 4,
+      "status": "PASS",
+      "scope": "Unit only, no live Continuous individual run.",
+      "reportSHA256": "fde65c716f3b4caf43f4d3ec5009e00e056b49f3194ed08d5df4c0fc6005c845"
+    }
+  ],
+  "boundaries": {
+    "countsAreNotSummedAcrossSnapshots": true,
+    "manual5bFourteenAreHistorical": true,
+    "sameNameWorkflowUIDReplacementLive": {
+      "execution": "NOT_RUN",
+      "gate": "BLOCKED",
+      "unitCoverageIsSeparate": true
+    },
+    "continuousIndividualLive": "NOT_RUN",
+    "expiry24hLive": "NOT_RUN_UNIT_BOUNDARY_ONLY",
+    "eks": {
+      "execution": "NOT_RUN",
+      "sessionDecision": "DEFERRED_BY_MAINTAINER",
+      "authenticatedSession": false,
+      "processGate": "PENDING",
+      "reason": "Session deferred to future Labs; cumulative EKS gate in the existing promotion/qualification process was not waived."
+    },
+    "releaseReview": "BLOCKED",
+    "finalMainPackagedArtifactsAndPublicSourceDelivery": "NOT_RUN",
+    "remoteHostedHTTP": "NOT_VERIFIED",
+    "v050Release": "NOT_PUBLISHED"
+  }
+}

@@ -37,6 +37,9 @@ jobs:
         run: |
           python3 scripts/check-license.py
           python3 tests/licensing/test_source_inputs.py
+          python3 tests/licensing/test_source_notice_discovery.py
+          python3 tests/licensing/test_optional_assets.py
+          python3 tests/licensing/test_engine_licenses.py
       - name: Verify downloadable Policy Gate source
         run: python3 website/scripts/package-policy-gate.py --check
       - name: Build documentation like a hosted preview

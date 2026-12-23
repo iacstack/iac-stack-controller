@@ -39,6 +39,7 @@ fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 npm ci --ignore-scripts
 hugo --baseURL "$preview_url" --gc --minify --panicOnWarning --cleanDestinationDir "${args[@]}"
+python3 scripts/guard-official-assets.py --site . --output public --base-url "$preview_url"
 
 # Cloudflare is a public mirror/preview; iacstack.io remains the official site.
 # Preserve noindex on main, development branches and pull request previews.

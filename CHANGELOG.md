@@ -4,6 +4,15 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.5.0 — Fleet observability and individual Day2 requests
+
+- Add opt-in `OnDemand` reconciliation and immutable `IaCStackRunRequest` operations with explicit allowed overrides, preconditions, bounded admission/retention, attempt snapshots and CLI diagnostics. Omitted reconciliation mode remains `Continuous`; individual requests retain authorization, approval and execution exclusivity.
+- Add optional Prometheus collection, fleet metrics, an importable native Grafana dashboard with filters and read-only state drilldowns, plus optional alerting examples. Prometheus/Grafana are not installation dependencies.
+- Provide concise English and Portuguese guides and a complete Day2 example. The Policy Gate workflow remains unchanged and optional; the three official Controller/runner image targets do not embed Policy Gate.
+- Offer current project-owned material under Apache-2.0. Earlier license grants and upstream notices remain valid; Terraform, OpenTofu, base packages and dependencies retain their own terms.
+- Scope this pre-1.0 release to Kind qualification on Terraform and OpenTofu. Separate 40/42-case candidate regressions, 14 embedded governance checkpoints, real fleet/dashboard checks and limitations are recorded in [the technical evidence](docs/design/evidence/rfc-002-003-kind-20261223.md). EKS/AWS execution and demos are deferred to a later Labs session; no cloud qualification or production-readiness claim is made.
+- Upgrade from v0.4.0 by applying all four candidate CRDs explicitly in place before the Helm upgrade, including the new `IaCStackRunRequest` CRD. Preserve the existing stack UID, aliases, backend and state key. Defaults remain two replicas and cluster-wide watching; existing workflows and runtime output aliases remain compatible. Exact packaged installation/upgrade and release security/distribution gates must pass before promotion.
+
 ## v0.4.0 — Operational diagnostics
 
 - Add read-only `kubectl iacstack status STACK -n NAMESPACE` for stack, reconcile request and attempt diagnostics without Workflow read permissions. Workflow logs and artifacts still have their own permissions.

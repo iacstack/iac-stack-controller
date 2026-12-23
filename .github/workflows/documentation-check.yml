@@ -42,6 +42,7 @@ jobs:
           python3 tests/licensing/test_source_notice_discovery.py
           python3 tests/licensing/test_optional_assets.py
           python3 tests/licensing/test_engine_licenses.py
+          python3 tests/licensing/test_project_license.py
       - name: Check optional observability examples
         shell: bash
         run: |

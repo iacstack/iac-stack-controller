@@ -6,7 +6,7 @@ weight: 20
 
 **Local · Sem AWS · Quickstart Kind já executado** Reserve alguns minutos para observar a checagem agendada.
 
-Comece pelo [quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) e espere o ConfigMap `hello-stack` aparecer. Neste lab você dispara o mesmo workflow direto de dois jeitos. Não precisa da CLI do IaC Stack para concluir.
+Comece pelo [quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) e espere o ConfigMap `hello-stack` aparecer. Este lab usa o modo padrão Continuous e dispara o mesmo workflow direto de dois jeitos. Não precisa da CLI do IaC Stack para concluir.
 
 ## 1. Peça uma execução pela API
 
@@ -61,3 +61,5 @@ kubectl --context "$CTX" -n "$NS" patch iacstack "$STACK" --type=merge \
 O gatilho pede uma checagem. Ele não substitui autorização, aprovação nem a política do workflow. O [guia de diagnóstico]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) mostra como ler um pedido pendente ou aceito com o plugin opcional.
 
 **Próximo passo:** [Reaproveite um workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}}).
+
+Para o workflow candidato que aguarda operações individuais sem disparo automático por criação/edição/drift, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Seu [contrato RunRequest]({{< relref "/docs/reference/run-requests" >}}) imutável é separado do slot que pode agrupar incrementos neste lab.

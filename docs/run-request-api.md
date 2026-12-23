@@ -1,10 +1,10 @@
 # Individual run-request API contract
 
-This is the additive RFC-003 API foundation for the next candidate. It does not change the existing `IaCStackReconcileRequest` slot or represent a released v0.4.0 capability. The controller implementation and acceptance evidence determine which lifecycle guarantees are qualified; installing a CRD alone is not execution support.
+This describes the additive RFC-003 implementation in the unreleased v0.5.0 candidate. It does not change the existing `IaCStackReconcileRequest` slot and is not available in v0.4.0. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
 
 ## Definition and inputs
 
-`spec.reconciliation.mode` accepts `Continuous` (default/absent, existing behavior) and `OnDemand`. OnDemand rejects interval/cron drift schedules, `lifecycle.destroy: true` and `deletionPolicy: Destroy`; deletion retains managed infrastructure. It waits for an explicit eligible request. It is separate from suspension and does not imply Verified, no changes or no drift before an execution.
+`spec.reconciliation.mode` accepts `Continuous` (default/absent, existing behavior) and `OnDemand`. OnDemand rejects interval/cron drift schedules, `lifecycle.destroy: true` and `deletionPolicy: Destroy`; deletion retains managed infrastructure. Creating or editing an OnDemand definition does not run it; an eligible explicit request is required. A valid authorization-enabled definition reports `Idle` / `OnDemandIdle` while waiting. Suspension still prevents admission. Idle does not mean Verified, no changes or no drift.
 
 `spec.allowedOverrides` is an optional map of **existing input names** to value constraints. Absence denies every override. Each rule requires a nonempty `enum`, a nonempty RE2 `pattern`, or both; both constraints apply when provided. `pattern` matches the entire value, not a substring. `maxLength` can further restrict the 256-character ceiling and is insufficient by itself. Invalid expressions fail validation in the controller, never fall back to an unconstrained value.
 
@@ -37,6 +37,27 @@ Existing Continuous input validation remains compatible. New rules constrain ove
 
 `IaCStackRunRequest` is namespaced, with an immutable `spec`. It binds `stackRef.name`, `uid` and required positive `generation` to a stack in its **own namespace**. `stackRef.revisionAnnotation` is an exact precondition on `iacstack.io/revision`: absent/default empty means the empty annotation, never any revision. A change to the definition or annotation before reservation rejects the old request. Unknown or stale bindings do not redirect to a replacement stack.
 
+A complete request shape is:
+
+```yaml
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStackRunRequest
+metadata:
+  name: install-a
+  namespace: day2-operations
+spec:
+  stackRef:
+    name: local-day2
+    uid: REPLACE_WITH_CURRENT_STACK_UID
+    generation: 1                 # Replace with the observed generation.
+    revisionAnnotation: ""        # Exact current annotation; empty is not a wildcard.
+  runtimeOverrides:
+    instance_id: local-a
+    operation: install
+```
+
+The named stack and integration must already exist. Prefer `kubectl iacstack run` below to capture preconditions using the same identity that submits the request. A hand-written manifest must use the actual UID, generation and exact revision annotation, then `kubectl create --validate=strict -f request.yaml`; do not apply a mutable event record.
+
 `runtimeOverrides` is an optional map of strings. The controller validates every preserved key against the declared allowlist and all value constraints before reserving. Any invalid entry rejects the entire request. `AlreadyExists` is not proof that a duplicate event had the same payload: the submitting integration must compare the immutable spec. Use stable event names without secrets. Deduplication lasts while the record exists; deleting and recreating a name produces a new UID and requires integration-level deduplication.
 
 Use Kubernetes strict field validation for creation (`kubectl create --validate=strict` or `fieldValidation=Strict`). Kubernetes otherwise prunes unknown structured object fields. This API does not claim universal rejection of unknown top-level fields without that route. Override-map entries are preserved for explicit controller validation; a new key cannot become an arbitrary stack-field patch.
@@ -45,11 +66,20 @@ Use Kubernetes strict field validation for creation (`kubectl create --validate=
 
 Individual requests require a registered integration with `contract.authorization: true`, in either mode. A request never bypasses the technical claim boundary. Individual-run runners use the candidate CLI and set `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}` before `authorization claim`; the claim compares this concrete UID with the observed attempt. Existing legacy envelopes keep their prior claim interface. Existing Continuous integrations without that handshake retain their previous behavior for legacy reconciliation. This external integration capability is validated by the controller, not the CRD.
 
-The status subresource is controller-owned and contains no raw input values. It provides `observedGeneration`, `phase`, bounded `reason`/`message`, the pinned `stackRef`, `workflow` (name, namespace and observed UID), `sequence`/`attempt`, `baseIntentHash`, `overridesHash`, `intentHash` and known `acceptedAt`, `startedAt`, `finishedAt`. Unknown times/references remain absent. Request status is not a grant and does not require readers to access Argo, artifacts or state.
+The status subresource is controller-owned and contains no raw input values. It provides `observedGeneration`, `phase`, bounded `reason`/`message`, the pinned `stackRef`, `workflow` (name, namespace and observed UID), `sequence`/`attempt`, `baseIntentHash`, `overridesHash`, `intentHash` and known `acceptedAt`, `startedAt`, `finishedAt`. Unknown times/references remain absent. Request status is a controller-maintained projection of the Stack reservation, not an atomic multi-object read or a grant. Unknown or delayed fields remain unknown; a Workflow name without UID is not proof of its concrete identity. Basic readers need no access to Argo, artifacts or state.
 
-States are `Pending`, `WaitingForDependencies`, `WaitingForExecution`, `Accepted`, `Running`, `Succeeded`, `Failed`, `Blocked`, `Rejected`, `Cancelled`, `Expired`. Invalid preconditions/parameters terminate as Rejected before a Workflow exists. Unaccepted requests expire after 24 hours; no per-request scheduler knobs are exposed. Eligible backlog is bounded to 100 per stack and ordered by creation timestamp, name and UID, without promising global FIFO or unlimited throughput. Retention is maintainer-controlled for terminal records; the controller does not auto-delete them.
+| State | Interpretation |
+| --- | --- |
+| `Pending`, `WaitingForDependencies`, `WaitingForExecution` | No reservation yet; dependencies, suspension or an active execution can hold admission. |
+| `Accepted` | The Stack CAS reserved this request; the Workflow may not exist or have a known UID yet. `RetryScheduled` also stays Accepted while retaining the frozen identity. |
+| `Running` | The controller observed execution activity, including a possible policy/human wait. This is not permission to mutate. |
+| `Succeeded`, `Failed`, `Cancelled` | Known operation result when bound to the recorded attempt. Inspect the reason and known finish time. |
+| `Rejected`, `Expired` | No execution was reserved for this request. Invalid parameters/preconditions are Rejected; age expiry is Expired. |
+| `Blocked` | Execution is blocked. Lost/replaced bindings can leave closure unknown and no finish timestamp; this state alone is not proof that cleanup is safe. |
 
-Acceptance reserves one logical execution identity with CAS on stack status. The attempt persists the base intent separately from effective inputs, request UID, override digest and effective intent digest. Partial status writes must converge to that same reservation. Retries retain the request identity and frozen inputs; a request in approval cannot be replaced by the next event. Request success is the operation's result, not proof of convergence of all base configuration after a partial operation. No external exactly-once effect is promised; workflows must implement idempotency and safe recovery.
+The fixed queue boundary is **100 eligible unaccepted requests per stack**. An accepted active request is excluded. Requests are considered by server creation timestamp, name, then UID; excess eligible requests become `Rejected` / `BacklogLimit` with no Workflow, rather than disappearing. Unaccepted requests expire at age 24 hours as `Expired` / `RequestExpired`; acceptance is not a 24-hour execution deadline. Validation and observation are asynchronous, so elapsed wall time alone does not prove the controller has recorded expiration. There are no per-request queue/TTL knobs, global FIFO or throughput guarantees. Terminal retention is maintainer-controlled; the controller does not auto-delete records.
+
+Acceptance reserves one logical execution identity with CAS on stack status. The attempt persists the base intent separately from effective inputs, request UID, override digest and effective intent digest. Partial status writes must converge to that same reservation. Retries retain the request identity and frozen inputs; a request in approval cannot be replaced by the next event. Request success is the operation's result, not proof of convergence of all base configuration after a partial operation. Its Stack attempt records `result: RunSucceeded` and condition `Idle` / reason `RunSucceeded`; the request retains its outcome reason, such as `Verified` or `NoChanges`. Individual requests do not promote top-level `resolvedSource`, `lastCheckTime`, `lastDriftTime`, `lastSuccessTime` or `driftPending`. Resolution and inputs remain in the bound attempt snapshot; absence of global convergence data stays unknown. No external exactly-once effect is promised; workflows must implement idempotency and safe recovery.
 
 ## Authorization and installation
 
@@ -72,7 +102,7 @@ kubectl iacstack request event-001 -n platform-ops -o json
 kubectl iacstack requests -n platform-ops --stack security-agent --phase Running
 ```
 
-`run` needs `get` on the target IaCStack and `create/get` on requests in that namespace; these permissions do not grant approvals or Workflow mutation. It reads the stack UID, generation and revision annotation using the current Kubernetes identity, then performs strict creation of the named immutable request. An existing name is idempotent only when its entire spec and preconditions match. A different payload is Conflict; nothing is patched or replaced. After an ambiguous transport error, the CLI reads that same name rather than creating a new identity. If it cannot confirm the outcome, inspect or retry the same name. A stack edit between the read and controller reservation invalidates the captured precondition; the CLI does not silently follow the newer revision.
+`run` needs `get` on the target IaCStack and `create/get` on requests in that namespace; these permissions do not grant approvals or Workflow mutation. It reads the stack UID, generation and revision annotation using the current Kubernetes identity, then performs strict creation of the named immutable request. An existing name is idempotent only when its entire spec and preconditions match. A different payload is Conflict; nothing is patched or replaced. After an ambiguous transport error, the CLI reads that same name rather than creating a new identity. Keep the name stable while resolving uncertainty; use a new name only for a deliberately new operation. If it cannot confirm the outcome, inspect or retry the same name. A stack edit between the read and controller reservation invalidates the captured precondition; the CLI does not silently follow the newer revision.
 
 `requests` supports `-A`, `--stack`, `--phase` and `-o json`; `request` reads one named object. These commands need only request read permissions, not stack, Argo, state or artifact access. Their output includes references, controller-observed state, bounded reason codes, known timestamps and digests. It excludes override values, free-form messages and client-declared actors. Before controller observation, the view shows Pending with `controllerObserved: false`; stale/future unknown phases are Unknown. Submitted/Pending never means accepted, approved or successfully executed.
 
@@ -81,3 +111,7 @@ kubectl iacstack requests -n platform-ops --stack security-agent --phase Running
 ### Deletion and unknown closure
 
 Deleting a request is not an instantaneous cross-object revocation. Once reserved, its frozen Stack record owns the attempt. Before claim, the controller can acknowledge cancellation through that Stack CAS; if claim has already won, it follows the existing operation rather than starting another. Retain request records until their known operation has closed. A Blocked record caused by missing/replaced execution or lost binding preserves references and has no invented finish timestamp; investigate the held Stack reservation before recovery or retention cleanup. No automatic pruning is provided.
+
+## Candidate validation record
+
+The technical RFC records the evidence scope and remaining gates. In Kind, source `edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6` demonstrated separate request identities, frozen retry/defaults, fail-closed preconditions and claim UID, reservation recovery before Workflow creation, post-claim recovery, backlog 100 plus one accepted active request, explicit overflow rejection, bounded FIFO drain and administrative terminal-record deletion without a duplicate over 36 seconds. The actual 24-hour expiry was not observed live: exact 24h-1ns/24h boundaries were tested in a private frozen-source unit overlay. Long retention soak, exhaustive races and AWS behavior are not established by these cases. This is candidate engineering evidence, not a release or legal approval. See [RFC-003](design/rfc-003-ondemand-overrides.md#registro-da-candidata-2026-12-23).

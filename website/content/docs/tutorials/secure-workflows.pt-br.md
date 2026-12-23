@@ -77,3 +77,15 @@ Exercite rejeição, Deny, falha técnica, no-op, plano alterado, tentativa obso
 Um apply interrompido pode exigir inspeção de Pods, state/lock e destino externo antes do retry. Reiniciar o Controller não prova recuperação de toda falha do motor/node/backend nem alterações exatamente uma vez em sistema externo. Destrua somente o que pertence ao run; preserve state até os recursos gerenciados desaparecerem e registre evidência/cache retidos.
 
 O registro detalhado de qualificação e escopo do perfil reforçado fica na [RFC técnica](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-001-iac-policy-gate-integration.md). O exemplo curto de aprendizado é deliberadamente outro nível. Validar ConfigMaps locais ou uma regra AWS offline não equivale a homologar AWS.
+
+## Operações individuais {#individual-operations}
+
+O [exemplo OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}) salva o contexto da ação sobre um alvo local realmente cadastrado. Ao adaptar, trate inputs como dados, valide domínio/cadastro e UID real do alvo, vincule ação salva e identidade do alvo ao token de autorização. Confira novamente antes do claim e use precondições UID/resourceVersion na escrita. Identificador válido por regex não é permissão para operar o recurso.
+
+Use alias com autorização e CLI candidata compatível; passe `IACSTACK_WORKFLOW_UID` do Argo `{{workflow.uid}}`. Preserve UID do pedido, digests base/efetivo e inputs congelados no retry. Outro pedido é outra operação; Submitted/Pending não é aprovação de negócio nem autorização técnica. Mantenha política/aprovação humana quando necessárias, antes da autorização e mutação.
+
+Restrinja criação de pedidos aos mantenedores até instalar e testar autorização efetiva de alvos. Create Kubernetes com resourceNames não restringe stackRef de registro novo. Não distribua Role genérico como autorização por Stack. Separe solicitante, aprovador, leitor e runner; atores declarados pelo cliente não são atribuição autenticada.
+
+Não exponha credencial, backend, revisão, workflow, política ou destruição como override. Regras da allowlist limitam valores; o workflow confiável valida seu significado. Vincule status/métricas às identidades sem expor valores brutos. Sucesso individual descreve aquela operação, sem convergência global.
+
+Retenha registros até a operação conhecida encerrar. Exclusão não é revogação instantânea após claim; recriar o nome encerra a duração da deduplicação anterior. Investigue bindings de Workflow ausente/substituído e encerramento desconhecido antes de GC/retry; Blocked sozinho não significa limpeza segura. Veja [limites de fila/retenção]({{< relref "/docs/reference/run-requests#fila-e-retenção" >}}).

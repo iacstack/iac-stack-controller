@@ -54,7 +54,11 @@ O runner de uma solicitação individual precisa da CLI candidata e define
 snapshot base, além dos controles existentes. Uma execução com UID substituído
 não pode completar a tentativa anterior; a reserva fica bloqueada para
 investigação quando seu encerramento é desconhecido. Não há bypass por um
-pedido aceito. Consulte [o contrato dos pedidos](run-request-api.md).
+pedido aceito. Essa rota exige integração com `contract.authorization: true`, em ambos os modos; o contrato sem handshake abaixo continua disponível apenas para a reconciliação legada.
+
+O snapshot registra base e inputs efetivos separadamente. Retry usa a mesma identidade/inputs; novo pedido usa seus próprios overrides ou a base. O sucesso individual é `RunSucceeded` na tentativa/condição Idle, com resultado específico no pedido. Não promove os campos globais `resolvedSource`, `lastCheckTime`, `lastDriftTime`, `lastSuccessTime` ou `driftPending`, nem declara convergência de toda a stack. A resolução observada permanece em `status.execution.resolvedSource`; esse campo JSON real não é um alias de configuração.
+
+Consulte [o contrato dos pedidos](run-request-api.md).
 
 ## Saídas globais
 

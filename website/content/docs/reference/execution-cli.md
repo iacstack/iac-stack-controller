@@ -147,3 +147,15 @@ NoChanges and Verified require native Argo Succeeded. A native failure without a
 The workflow owns Git, backend identity and locking, policy, credentials, plan integrity, apply and verification. The controller owns scheduling, attempt exclusivity, reconciliation and contract state.
 
 [Full transport specification](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) · [CLI implementation guide](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-cli.md) · [Create a workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Adopt an existing pipeline]({{< relref "/docs/tutorials/bring-your-own" >}})
+
+## Individual-request UID (candidate)
+
+For `IaCStackRunRequest`, use the matching candidate CLI and set this in the mutation Pod alongside INTENT and WORKFLOW:
+
+```yaml
+env:
+  - name: IACSTACK_WORKFLOW_UID
+    value: "{{workflow.uid}}"
+```
+
+The claim checks the concrete Workflow UID and frozen request/base identity. Missing or wrong UID fails closed; never mutate on any nonzero claim result. Individual requests require `contract.authorization: true`, in Continuous and OnDemand; the handshake-free legacy option above does not apply. Retry uses the saved inputs; another request cannot replace the reviewed action. The [operator request commands]({{< relref "/docs/reference/run-requests#submit-and-follow-one-identity" >}}) use the current Kubernetes identity and do not grant approval or target access. v0.4.0 runners do not implement this individual-request path.

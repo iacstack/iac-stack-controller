@@ -17,6 +17,8 @@ To trace one stack across these signals, use the [troubleshooting guide]({{< rel
 
 
 For one affected stack, start with [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
+The complete [metrics contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/observability-contract.md) defines labels, freshness, replica semantics and known limits. For a guided setup, use [Your fleet in Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).
+
 ## Fleet dashboard (optional)
 
 Follow the [short import guide]({{< relref "/docs/tutorials/fleet-dashboard" >}}) to use the complete dashboard with your Grafana and Prometheus. Stale data, missing data and replica disagreement are not shown as success. The default installation remains independent of these tools.
@@ -25,7 +27,11 @@ Click a state card or choose **View** to inspect matching table rows while prese
 
 New signals `iacstack_stack_state`, `iacstack_policy_decision` and `iacstack_approval_wait_start_timestamp_seconds` show current classification, bound policy diagnostics and observed managed-wait start. `iacstack_policy_decisions_total` counts observed transitions, not scrapes. Individual requests use `iacstack_run_requests{namespace,phase}`, separate cache availability and oldest known pending creation time; retention changes those totals. Policy decisions and request submission do not confer authorization.
 
-[Download the dashboard JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}), open **Dashboards → New → Import** and choose your Prometheus datasource, Controller job and namespace. Its default header is text-only. To add the optional [symbol]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}), copy the [header HTML]({{< site-asset "examples/observability/header-with-image.html" >}}) into native Text panel **1**, JSON `options.content`, and set its `<img src="…">` to an authorized browser-accessible HTTPS repository/intranet or same-origin URL. The text title survives a missing image; no Grafana server/theme/plugin or sanitization change is needed. See [the import guide]({{< relref "/docs/tutorials/fleet-dashboard#header-symbol" >}}) for the final URL, publication status and recorded-lab screenshot.
+[Download the dashboard JSON]({{< site-asset "examples/observability/grafana-dashboard.json" >}}), open **Dashboards → New → Import** and select your Prometheus datasource, Controller job and namespace. The native Text header includes the approved public symbol with an independent text title. The [integration guide]({{< relref "/docs/tutorials/fleet-dashboard#header-symbol" >}}) explains how to use an internal browser-accessible HTTPS image URL or keep only the title.
+
+![IaC Stack fleet dashboard]({{< site-asset "images/observability/iacstack-fleet-v2-lab.png" >}})
+
+*Approved Grafana screenshot with recorded laboratory data and demonstration names.*
 
 ## Check metrics and process health
 
@@ -78,6 +84,35 @@ max by (namespace, stack) (
 To alert on long-running attempts, compute age from the scheduling timestamp only while `iacstack_execution_active` is 1. Choose a threshold that accounts for expected approval times. To investigate internal errors without a persisted status change, check the controller logs and controller-runtime reconciliation metrics. Use the CR condition and Workflow to confirm incidents when the replicas temporarily disagree.
 
 Collect logs from controller and runner Pods in your cluster log backend and preserve namespace and Pod name at ingestion. The controller defaults to the `info` level. To investigate a contract or reconciliation issue, temporarily set `--zap-log-level=debug` in the Deployment through the mechanism that manages your installation, then restore `info`.
+
+## Optional alerting
+
+**Prometheus evaluates the rules; Alertmanager groups and routes firing alerts.** The Controller exposes metrics and does not send notifications. Enable only the examples that fit your platform:
+
+| Existing integration | Reference file |
+| --- | --- |
+| Prometheus Operator | [ServiceMonitor]({{< site-asset "examples/observability/service-monitor.yaml" >}}) and [PrometheusRule]({{< site-asset "examples/observability/prometheus-rule.yaml" >}}); adapt object selectors and namespaces. |
+| Standalone Prometheus | Load [prometheus-rules.yaml]({{< site-asset "examples/observability/prometheus-rules.yaml" >}}) through your existing `rule_files`. |
+| Alertmanager | Adapt [alertmanager-routing.example.yaml]({{< site-asset "examples/observability/alertmanager-routing.example.yaml" >}}) in your existing routing. Its receiver has **no destination and sends nothing**. |
+
+The supplied rules include:
+
+| Alert | Example condition |
+| --- | --- |
+| `IaCStackMetricsMissing` | Targets are missing or all down, sustained for 5 minutes. |
+| `IaCStackCacheUnavailable` | Responding targets have no readable cache for 2 minutes. |
+| `IaCStackReplicaDisagreement` | Replicas report conflicting stack states for 2 minutes. |
+| `IaCStackApprovalWaiting` | A current managed approval has waited over 24 hours, sustained for 5 minutes. |
+| `IaCStackDriftPending` | Known unresolved drift is older than 1 hour, sustained for 15 minutes. |
+
+Adjust the job selector, thresholds and `for` durations together with your operating expectations; these values are examples, not an SLA. Do not treat legitimate policy denials as technical failures. Validate downloaded, edited files before enabling them:
+
+```bash
+promtool check rules prometheus-rules.yaml
+amtool check-config alertmanager-routing.example.yaml
+```
+
+Test notification routing with a disposable local receiver before connecting an authorized real channel. See the official [Prometheus alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) and [Alertmanager configuration](https://prometheus.io/docs/alerting/latest/configuration/). Installation, authentication and global configuration remain with your platform.
 
 ## Show drift in Argo CD (optional)
 

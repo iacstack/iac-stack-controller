@@ -1,6 +1,6 @@
 # RFC-002 — Observabilidade opcional e dashboard de frota
 
-- **Status:** implementada na candidata, com aceite Kind delimitado em 23/12/2026; RFC ainda não encerrada. Aceites remanescentes e distribuição pendentes; EKS adiado para futura sessão Labs, sem dispensar o processo vigente. Não representa funcionalidade já lançada.
+- **Status:** implementação publicada na v0.5.0. Os registros históricos abaixo delimitam a validação Kind de 23/12/2026; EKS permanece NOT_RUN/adiado e não há claim de homologação AWS ou produção.
 - **Baseline:** IaC Stack Controller v0.4.0.
 - **Prioridade:** próxima evolução do controller após o encerramento da RFC-001; antecipar a fundação de observabilidade e a validação de escala do roadmap Q1 2027.
 - **Relacionados:** [roadmap](../product-roadmap.md), [contrato de execução](../iacstack-execution-contract.md), [visão da frota](../fleet-overview.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-003](rfc-003-ondemand-overrides.md).

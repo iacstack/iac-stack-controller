@@ -8,21 +8,58 @@ Já tem IaC Stack, Prometheus e Grafana? Importe o dashboard de referência e ac
 
 {{< fleet-observability-flow >}}
 
-## 1. Colete as métricas
+## Antes de começar
 
-Configure seu Prometheus para coletar **cada Pod** do Controller em `/metrics`, porta `8080`. Preserve os labels `job`, `instance` e o `namespace` exportado pela stack (`honor_labels: true`). Com Prometheus Operator, adapte o [ServiceMonitor completo]({{< site-asset "examples/observability/service-monitor.yaml" >}}) aos namespaces, release e seletores da sua instalação. O Service é interno; não publique o endpoint na internet.
+Use o Controller **v0.5.0 ou posterior**, Prometheus e Grafana já instalados e pelo menos uma IaCStack observada. O Prometheus precisa alcançar os Pods do Controller e ter permissão de descoberta no namespace deles. O backend do Grafana precisa alcançar o Prometheus. Estes passos conectam as ferramentas que você já opera; o chart do Controller não instala nenhuma delas.
 
-## 2. Importe o dashboard
+## 1. Conecte o Prometheus
 
-[Baixe o JSON completo]({{< site-asset "examples/observability/grafana-dashboard.json" >}}). No Grafana, escolha **Dashboards → New → Import**, envie o arquivo e selecione seu datasource Prometheus. Não requer plugin adicional nem URL fixa de datasource.
+Colete **cada Pod do Controller** em `/metrics`, porta `8080`. A release Helm de referência `iacstack-controller`, em `platform-system`, fornece o Service interno `iacstack-controller-metrics`, porta nomeada `metrics`. Adapte nomes e seletores à sua instalação; não exponha as métricas publicamente.
+
+Com Prometheus Operator, baixe o [ServiceMonitor]({{< site-asset "examples/observability/service-monitor.yaml" >}}), adapte namespace, labels e seletores da release aos seletores do seu recurso Prometheus e aplique o arquivo editado:
+
+```bash
+kubectl apply -f service-monitor.yaml
+```
+
+Sem o Operator, acrescente este **job de coleta** à configuração existente do Prometheus. Ele descobre os endpoints dos Pods, incluindo as duas réplicas do Controller. Adapte namespace e label da release; conceda ao coletor existente somente as permissões de descoberta de Pods necessárias.
+
+```yaml
+# Acrescente a scrape_configs na configuração existente do Prometheus.
+- job_name: iacstack-controller
+  honor_labels: true
+  metrics_path: /metrics
+  kubernetes_sd_configs:
+    - role: pod
+      namespaces:
+        names: [platform-system]
+  relabel_configs:
+    - source_labels: [__meta_kubernetes_pod_label_app]
+      regex: iacstack-controller
+      action: keep
+    - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance]
+      regex: iacstack-controller
+      action: keep
+    - source_labels: [__meta_kubernetes_pod_container_port_name]
+      regex: metrics
+      action: keep
+```
+
+Preserve `job`, `instance` e o `namespace` exportado pela stack (`honor_labels: true`; `honorLabels: true` no ServiceMonitor). No Prometheus, abra **Status → Targets** e confirme os endpoints do Controller em **UP**. Com uma stack observada, consulte `iacstack_stack_state{job="iacstack-controller"}`: espere uma série por stack e réplica observada. Investigue um resultado vazio antes de importar o dashboard. Veja a [descoberta Kubernetes do Prometheus](https://prometheus.io/docs/prometheus/latest/configuration/configuration/#kubernetes_sd_config).
+
+## 2. Conecte o Grafana e importe
+
+No Grafana, abra **Connections → Data sources → Add data source → Prometheus**. Informe a URL interna do seu Prometheus, por exemplo `http://prometheus.monitoring.svc.cluster.local:9090` **somente se esse for o seu Service**. O endereço precisa ser acessível pelo **backend do Grafana**; `localhost` apontaria para o próprio ambiente do Grafana. Mantenha autenticação/TLS exigidos pela sua plataforma e use **Save & test**. Veja o [guia oficial do datasource Prometheus](https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/).
+
+[Baixe o JSON completo do dashboard]({{< site-asset "examples/observability/grafana-dashboard.json" >}}). Escolha **Dashboards → New → Import**, envie o arquivo e selecione esse datasource. Não requer plugin adicional nem URL fixa de datasource.
 
 Selecione o **job do Controller**, namespace e stack. O filtro Cluster é opcional: deixe **All** se o coletor não fornece esse label.
 
-### Símbolo opcional no cabeçalho {#header-symbol}
+### Símbolo no cabeçalho {#header-symbol}
 
-O JSON padrão usa um cabeçalho Text nativo só com texto, mantendo **IaC Stack Controller**, **Fleet operations** e a descrição independentes de imagem. O [SVG versionado]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}) opcional tem a URL HTTPS final `https://iacstack.io/examples/observability/assets/iacstack-controller-symbol.svg`; a disponibilidade depende do merge e da publicação do site.
+O cabeçalho **Text** nativo (painel **1**, modo HTML) inclui o símbolo aprovado pela [URL HTTPS pública do repositório](https://raw.githubusercontent.com/iacstack/iac-stack-controller/main/examples/observability/assets/iacstack-controller-symbol.svg). O título **IaC Stack Controller** e a descrição são texto independente e continuam visíveis se a imagem estiver indisponível.
 
-Para habilitar o símbolo, edite o painel **Text** do cabeçalho (ID **1**, modo HTML) e copie o [HTML opcional do cabeçalho]({{< site-asset "examples/observability/header-with-image.html" >}}) para seu conteúdo quando a URL da imagem estiver disponível. No JSON, esse campo é `panels` → a entrada com `id: 1` → `options.content`; altere somente a URL em `<img src="…">` nesse HTML. O conteúdo padrão não tem tag `<img>`. Você pode servir o mesmo SVG por repositório próprio/intranet com HTTPS autorizado ou por uma URL HTTPS já servida no mesmo origin da página do Grafana, acessível ao **navegador**. O título continua visível se a imagem opcional falhar; mantenha o conteúdo padrão para omiti-la. Não exige configuração do servidor Grafana, CSS/tema global, plugin adicional ou desabilitar sanitização; não coloque credenciais na URL.
+Numa instalação interna, sirva o [mesmo SVG]({{< site-asset "examples/observability/assets/iacstack-controller-symbol.svg" >}}) numa URL HTTPS autorizada e acessível pelo **navegador**. Altere somente `<img src="…">` em painel `1` → `options.content`. O [HTML completo do cabeçalho]({{< site-asset "examples/observability/header-with-image.html" >}}) também está disponível. Remova o elemento `<img>` para manter somente o título. Não exige mudança no servidor, tema, plugins ou sanitização do Grafana; não coloque credenciais na URL.
 
 ![Dashboard de frota IaC Stack Controller com cabeçalho integrado]({{< site-asset "images/observability/iacstack-fleet-v2-lab.png" >}})
 

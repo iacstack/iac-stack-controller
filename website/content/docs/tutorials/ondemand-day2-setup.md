@@ -1,19 +1,19 @@
 ---
 title: Prepare the local OnDemand example
 linkTitle: Optional Day-2 setup
-description: Candidate runner, dedicated namespaces and named target permissions.
+description: Custom runner, dedicated namespaces and named target permissions.
 weight: 65
 ---
 
-The [Day-2 guide]({{< relref "/docs/tutorials/ondemand-day2" >}}) starts with the workflow. This setup assumes Argo and the matching unreleased RFC-003 candidate Controller/CLI are installed. It does not install cloud infrastructure or publish an image.
+The [Day-2 guide]({{< relref "/docs/tutorials/ondemand-day2" >}}) starts with the workflow. This setup assumes Argo and the v0.5.0 Controller/CLI are installed. It does not install cloud infrastructure or publish an image.
 
 ## Runner and namespaces
 
-Use a trusted image with **Bash, jq, sha256sum, kubectl and the matching candidate iacstack CLI**, plus writable `/tmp` for UID 10001. Ordinary Terraform/OpenTofu runners do not include kubectl; v0.4.0 does not support this feature. The [custom runner guide]({{< relref "/docs/tutorials/custom-runner" >}}) explains extending a toolchain; preserve dependency notices and source obligations. Select an immutable image your team supplies; no released v0.5.0 image is assumed.
+Use a trusted image with **Bash, jq, sha256sum, kubectl and the matching v0.5.0 iacstack CLI**, plus writable `/tmp` for UID 10001. Ordinary Terraform/OpenTofu runners do not include kubectl; v0.4.0 does not support this feature. The [custom runner guide]({{< relref "/docs/tutorials/custom-runner" >}}) explains extending a toolchain; preserve dependency notices and source obligations. Extend a released v0.5.0 runner with kubectl, or use an equivalent trusted image supplied by your team. Pin the resulting custom image immutably; it is separate from the ordinary released runners.
 
 ```bash
 set -euo pipefail
-RUNNER_IMAGE=YOUR_TRUSTED_CANDIDATE_RUNNER_IMAGE
+RUNNER_IMAGE=YOUR_TRUSTED_DAY2_RUNNER_IMAGE
 docker run --rm --entrypoint bash "$RUNNER_IMAGE" -euc \
   'command -v jq kubectl sha256sum >/dev/null; iacstack kubectl run --help >/dev/null'
 ```

@@ -3,6 +3,8 @@ title: Licença e código-fonte
 weight: 100
 ---
 
+A versão publicada atual é a [v0.5.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.5.0).
+
 O material próprio desta revisão usa **Apache License 2.0** (`Apache-2.0`). Dependências, adaptações identificadas e cópias históricas conservam seus termos. As concessões anteriores Apache e AGPL não são revogadas, e releases antigas não recebem outro rótulo.
 
 Consulte [LICENSE](https://github.com/iacstack/iac-stack-controller/blob/main/LICENSE), [NOTICE](https://github.com/iacstack/iac-stack-controller/blob/main/NOTICE) e o [escopo de distribuição](https://github.com/iacstack/iac-stack-controller/blob/main/docs/licensing.md).

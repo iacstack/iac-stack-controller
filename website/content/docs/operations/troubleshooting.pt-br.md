@@ -13,8 +13,8 @@ Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja
 Para instalar a CLI no seu computador, compile a partir da tag da release usando a versão de Go declarada no `go.mod`. O plugin do kubectl é um wrapper para esse binário, por isso os dois precisam estar no `PATH`.
 
 ```bash
-git clone --depth 1 --branch v0.4.0 https://github.com/iacstack/iac-stack-controller.git iacstack-v0.4.0
-cd iacstack-v0.4.0
+git clone --depth 1 --branch v0.5.0 https://github.com/iacstack/iac-stack-controller.git iacstack-v0.5.0
+cd iacstack-v0.5.0
 mkdir -p "$HOME/.local/bin"
 go build -o "$HOME/.local/bin/iacstack" ./cmd/iacstack
 install -m 0755 examples/composable-pipeline/kubectl-iacstack "$HOME/.local/bin/kubectl-iacstack"
@@ -22,7 +22,7 @@ export PATH="$HOME/.local/bin:$PATH"
 kubectl plugin list
 ```
 
-Com o plugin da v0.4.0, consulte uma stack e o slot de reconciliação de mesmo nome:
+Com o plugin da v0.5.0, consulte uma stack e o slot de reconciliação de mesmo nome:
 
 ```bash
 kubectl iacstack status hello-stack -n platform-system

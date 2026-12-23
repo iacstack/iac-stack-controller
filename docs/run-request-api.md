@@ -1,6 +1,6 @@
 # Individual run-request API contract
 
-This describes the additive RFC-003 implementation in the unreleased v0.5.0 candidate. It does not change the existing `IaCStackReconcileRequest` slot and is not available in v0.4.0. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
+This describes the additive RFC-003 implementation published in v0.5.0. It does not change the existing `IaCStackReconcileRequest` slot and is not available in v0.4.0. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
 
 ## Definition and inputs
 
@@ -64,7 +64,7 @@ Use Kubernetes strict field validation for creation (`kubectl create --validate=
 
 ## Status and reservation
 
-Individual requests require a registered integration with `contract.authorization: true`, in either mode. A request never bypasses the technical claim boundary. Individual-run runners use the candidate CLI and set `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}` before `authorization claim`; the claim compares this concrete UID with the observed attempt. Existing legacy envelopes keep their prior claim interface. Existing Continuous integrations without that handshake retain their previous behavior for legacy reconciliation. This external integration capability is validated by the controller, not the CRD.
+Individual requests require a registered integration with `contract.authorization: true`, in either mode. A request never bypasses the technical claim boundary. Individual-run runners use the v0.5.0 CLI and set `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}` before `authorization claim`; the claim compares this concrete UID with the observed attempt. Existing legacy envelopes keep their prior claim interface. Existing Continuous integrations without that handshake retain their previous behavior for legacy reconciliation. This external integration capability is validated by the controller, not the CRD.
 
 The status subresource is controller-owned and contains no raw input values. It provides `observedGeneration`, `phase`, bounded `reason`/`message`, the pinned `stackRef`, `workflow` (name, namespace and observed UID), `sequence`/`attempt`, `baseIntentHash`, `overridesHash`, `intentHash` and known `acceptedAt`, `startedAt`, `finishedAt`. Unknown times/references remain absent. Request status is a controller-maintained projection of the Stack reservation, not an atomic multi-object read or a grant. Unknown or delayed fields remain unknown; a Workflow name without UID is not proof of its concrete identity. Basic readers need no access to Argo, artifacts or state.
 
@@ -112,6 +112,6 @@ kubectl iacstack requests -n platform-ops --stack security-agent --phase Running
 
 Deleting a request is not an instantaneous cross-object revocation. Once reserved, its frozen Stack record owns the attempt. Before claim, the controller can acknowledge cancellation through that Stack CAS; if claim has already won, it follows the existing operation rather than starting another. Retain request records until their known operation has closed. A Blocked record caused by missing/replaced execution or lost binding preserves references and has no invented finish timestamp; investigate the held Stack reservation before recovery or retention cleanup. No automatic pruning is provided.
 
-## Candidate validation record
+## Engineering validation record (pre-release snapshots)
 
 The technical RFC records the evidence scope and remaining gates. In Kind, source `edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6` demonstrated separate request identities, frozen retry/defaults, fail-closed preconditions and claim UID, reservation recovery before Workflow creation, post-claim recovery, backlog 100 plus one accepted active request, explicit overflow rejection, bounded FIFO drain and administrative terminal-record deletion without a duplicate over 36 seconds. The actual 24-hour expiry was not observed live: exact 24h-1ns/24h boundaries were tested in a private frozen-source unit overlay. Long retention soak, exhaustive races and AWS behavior are not established by these cases. This is candidate engineering evidence, not a release or legal approval. See [RFC-003](design/rfc-003-ondemand-overrides.md#registro-da-candidata-2026-12-23).

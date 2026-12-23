@@ -6,46 +6,75 @@ weight: 17
 
 Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) para instalar o controller. Versione os valores da release. O chart gera um ConfigMap imutável a partir desses valores e recria os Pods do controller quando a configuração muda.
 
-## Atualize o controller e os CRDs
+## Atualize da v0.4.0 para a v0.5.0
 
-A [política de compatibilidade](https://github.com/iacstack/iac-stack-controller/blob/main/RELEASE_PROCESS.md#contract-compatibility-policy) explica qual caminho de upgrade é testado a cada release e como o projeto avisa sobre mudanças incompatíveis.
+Leia as [notas da v0.5.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.5.0) e a [política de compatibilidade](https://github.com/iacstack/iac-stack-controller/blob/main/RELEASE_PROCESS.md#contract-compatibility-policy). O Helm não atualiza CRDs já instalados no cluster. Esta versão usa **quatro CRDs**: IaCStack, IaCStackApproval, IaCStackReconcileRequest e IaCStackRunRequest.
 
-Da v0.3.0 para a v0.4.0, o schema dos CRDs não muda. Numa instalação v0.3.0 íntegra, preserve os CRDs, os valores Helm, os namespaces e o state; rode `helm upgrade` para o chart `0.4.0` e confirme uma stack existente. Se pinou a imagem do controller nos valores, atualize esse pin separadamente. Não habilite novos namespaces como efeito colateral da atualização.
+1. Conclua as tentativas ativas antes de mudar controller, aliases, templates ou versões dos runners. Guarde a revisão do chart, os valores, as definições das stacks e o backup do state no backend. Registre a UID de uma stack existente e preserve seu namespace, identidade do backend e chave do state.
+2. Aplique os quatro CRDs do **tag v0.5.0 no lugar** e espere que todos estejam Established. Nunca apague/recrie CRD ou stack para atualizar. Se GitOps ou outro gerenciador já é responsável pelos CRDs, deixe esse responsável aplicar primeiro os mesmos manifestos do tag; não force conflitos de propriedade.
+3. Atualize o chart reutilizando os valores. Preserve aliases, templates, ServiceAccounts e escopo de watch. Os padrões continuam **duas réplicas** e **controller.watchAllNamespaces: true**; uma instalação intencionalmente restrita mantém seu override explícito.
 
-Na atualização da v0.1.0 para a v0.1.1, as CRDs do chart não mudaram. Pule a atualização manual das CRDs e siga direto para o `helm upgrade` com seus valores. Os [testes de upgrade em Kind](https://github.com/iacstack/iac-stack-controller/actions/runs/49851679971) passaram com Terraform e OpenTofu e confirmaram a preservação das stacks e do state do backend.
-
-1. Inspecione as stacks e os workflows ativos. Deixe as tentativas em andamento terminarem antes de mudar aliases, WorkflowTemplates, ServiceAccounts ou o contrato. Guarde a versão do chart, os valores e a revisão atual do CRD para recuperação.
-2. Leia as notas da release de destino e guarde as definições das stacks e o state existente. Se o schema do CRD mudar, revise a compatibilidade e aplique o manifesto da versão de destino explicitamente. Em GitOps, deixe a aplicação responsável pelo CRD sincronizá-lo primeiro.
-3. Atualize o chart com a versão escolhida e seus valores. Confira o rollout e as condições de uma stack existente.
-
-Na v0.3.0, instale ou atualize os três CRDs (`IaCStack`, `IaCStackApproval` e `IaCStackReconcileRequest`) do chart selecionado antes de atualizar o controller. Atualize os CRDs existentes no lugar; não apague nem recrie nenhum. Preserve o namespace das stacks e o state do backend. Se o GitOps já gerencia os CRDs, atualize por ele e espere que sejam estabelecidos, sem aplicar com outro gerenciador.
-
-Para atualizar para a v0.4.0, use o `values.yaml` salvo para atualizar manualmente em `platform-system`:
+O exemplo atualiza a release existente em `platform-system`. Troque `hello-stack` por uma stack que você já possui. Mantenha o backup de valores privado e revise-o antes de usar.
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.4.0
+CHART_VERSION=0.5.0
+STACK=hello-stack
+STACK_UID=$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.metadata.uid}')
+helm get values iacstack-controller -n platform-system -o yaml > values.yaml
 ```
 
-Execute este bloco antes de `helm upgrade` somente se a instalação antiga precisar atualizar os CRDs. Se já existe um gerenciador dos CRDs, aplique os mesmos manifestos por ele. Não force conflitos de propriedade.
+Este exemplo de CRDs gerenciados pelo Helm também precisa de `jq`. Confirme que `helm` é responsável por `spec.versions` em cada CRD existente; o quarto pode estar ausente na v0.4.0. Se GitOps ou outro gerenciador é responsável por um CRD, pare e use a trilha desse responsável. O nome do field manager registra propriedade, não concede permissão Kubernetes adicional.
 
 ```bash
-helm show crds "$CHART" --version "$CHART_VERSION" > iacstack-crd.yaml
-kubectl apply --server-side -f iacstack-crd.yaml
-kubectl wait --for=condition=Established --timeout=60s \
-  crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io \
-  crd/iacstackreconcilerequests.iacstack.io
+kubectl get crd iacstacks.iacstack.io iacstackapprovals.iacstack.io \
+  iacstackreconcilerequests.iacstack.io iacstackrunrequests.iacstack.io \
+  --ignore-not-found --show-managed-fields -o json |
+  jq -e '
+    [.items[].metadata.name] as $names |
+    ($names | index("iacstacks.iacstack.io") != null) and
+    ($names | index("iacstackapprovals.iacstack.io") != null) and
+    ($names | index("iacstackreconcilerequests.iacstack.io") != null) and
+    all(.items[]; any(.metadata.managedFields[]?;
+      .manager == "helm" and .fieldsV1["f:spec"]["f:versions"] != null))' || {
+    printf '%s\n' 'CRD owner is not verified as helm; use the existing CRD manager.' >&2
+    exit 1
+  }
 ```
+
+Aplique os manifestos publicados dos CRDs **antes** do `helm upgrade`:
+
+```bash
+CRD_BASE=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.5.0/charts/iacstack-controller/crds
+kubectl apply --server-side --field-manager=helm \
+  -f "$CRD_BASE/iacstack.yaml" \
+  -f "$CRD_BASE/approval.yaml" \
+  -f "$CRD_BASE/reconcile-request.yaml" \
+  -f "$CRD_BASE/run-request.yaml"
+kubectl wait --for=condition=Established --timeout=120s \
+  crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io \
+  crd/iacstackreconcilerequests.iacstack.io crd/iacstackrunrequests.iacstack.io
+```
+
+O comando abaixo atualiza a imagem do controller para v0.5.0 e limpa um pin antigo de digest. Se sua política exige digest, substitua o valor vazio de `image.digest` pelo digest v0.5.0 verificado na release. Mantenha os demais valores salvos e os cadastros dos aliases.
 
 ```bash
 helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
-  --namespace platform-system --values values.yaml --wait --timeout 4m
-kubectl -n platform-system get iacstack
+  --namespace platform-system --reuse-values --values values.yaml \
+  --set-string image.tag=v0.5.0 --set-string image.digest="" --wait --timeout 4m
+test "$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+kubectl -n platform-system get iacstack "$STACK"
 ```
 
-Numa instalação nova, o Helm instala os CRDs incluídos no chart selecionado e mantém os CRDs que já existem. Se outra aplicação gerencia os CRDs, deixe que ela aplique primeiro todos os CRDs incluídos na versão selecionada. Depois, use `--skip-crds` na instalação com Helm. [Ciclo de vida de CRDs no Helm](https://helm.sh/docs/topics/charts/#limitations-on-crds)
+Confira o rollout, o status da stack existente e a mesma identidade/chave do state no backend. As imagens dos runners pertencem aos seus WorkflowTemplates: atualize esses pins separadamente quando necessário, sem editar uma tentativa ativa. Pedidos OnDemand individuais precisam de Controller, CRDs e CLI do runner compatíveis com v0.5.0. A [referência de RunRequest]({{< relref "/docs/reference/run-requests" >}}) descreve esse contrato opt-in.
 
-Ao atualizar da v0.2.0 para a v0.3.0, defina `controller.watchAllNamespaces: false` explicitamente se quer manter o escopo anterior. Preserve `controller.stackNamespace`, aliases com `namespace` fixo, templates, ServiceAccounts e o state. Não deixe dois controllers observarem a mesma stack. Para adotar execução por domínio depois, instale os pré-requisitos do [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) em cada namespace e valide uma stack de teste antes de migrar aliases. Não mova o CR nem troque o backend só para ativar o modo cluster.
+Numa instalação nova, o Helm instala os CRDs do chart selecionado. Se outra aplicação é responsável por eles, deixe que ela aplique os quatro primeiro e use `--skip-crds` na instalação com Helm. [Ciclo de vida de CRDs no Helm](https://helm.sh/docs/topics/charts/#limitations-on-crds).
+
+### Caminhos anteriores
+
+Os schemas da v0.3.0 → v0.4.0 não mudaram. Os [testes históricos de upgrade v0.1.0 → v0.1.1 em Kind](https://github.com/iacstack/iac-stack-controller/actions/runs/49851679971) verificaram os dois motores e a preservação de stacks e state; eles não substituem o aceite da v0.5.0.
+
+Na v0.2.0 → v0.3.0, defina `controller.watchAllNamespaces: false` explicitamente para manter o escopo antigo. Preserve `controller.stackNamespace`, aliases com namespace fixo e o backend de state. Não deixe dois controllers observarem a mesma stack nem mova stack/backend apenas para habilitar watch de cluster.
 
 ## Reverta a release
 

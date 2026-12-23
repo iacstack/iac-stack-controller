@@ -4,7 +4,7 @@ description: OnDemand, immutable preconditions, queue limits and safe inspection
 weight: 15
 ---
 
-**Unreleased candidate.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
+**Available in v0.5.0.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
 
 ## Define once, request separately
 
@@ -28,7 +28,7 @@ Each rule requires enum, pattern, or both; both apply together. Patterns match t
 
 ## Submit and follow one identity
 
-Use the candidate plugin with the same Kubernetes identity for the stack read and strict request creation:
+Use the v0.5.0 plugin with the same Kubernetes identity for the stack read and strict request creation:
 
 ```bash
 kubectl iacstack run local-day2 --name install-a -n day2-operations \
@@ -86,6 +86,6 @@ Retain known terminal records under a platform-owned policy; no automatic deleti
 
 Request creation initially belongs to maintainers; the chart installs no generic requester Role. Kubernetes RBAC `create` with resourceNames cannot limit which Stack a new request references. Before delegation, establish an isolated namespace, trusted target-authorizing integration or tested admission boundary. Request-only access is neither target authorization nor business approval; client-supplied actor fields do not authenticate anyone.
 
-Individual requests in either mode require a registered `contract.authorization: true` integration and candidate runner CLI. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod. Validate the enrolled target, preserve its identity/action context, request authorization and obtain the matching claim before mutation. A matching input pattern alone gives no target permission. Keep credentials/backend/code/workflow/policy/destruction settings out of overrides.
+Individual requests in either mode require a registered `contract.authorization: true` integration and v0.5.0 runner CLI. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod. Validate the enrolled target, preserve its identity/action context, request authorization and obtain the matching claim before mutation. A matching input pattern alone gives no target permission. Keep credentials/backend/code/workflow/policy/destruction settings out of overrides.
 
 Bounds: 32 rules/entries; ASCII keys 1–64; values at most 256 Unicode characters without controls; enum 1–16; whole-value RE2 pattern 1–128; total override keys/values 8192 UTF-8 bytes checked by controller. Invalid entries reject the entire request. The [full API contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/run-request-api.md) defines these details. See [workflow hardening]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) for domain, claim and recovery controls. Controller/CRDs/runner must be upgraded together; Helm does not upgrade installed CRDs automatically.

@@ -72,7 +72,7 @@ outputs:
 
 Configure os mesmos nomes no alias dos values Helm. Para progresso e autorização, mapeie `/tmp/execution-state` e `/tmp/authorization-request` da mesma forma nos steps produtores. Sinais opcionais não devem virar inputs obrigatórios em integrações que os omitem. Os outputs são observados quando o Argo os publica; gravar um arquivo não notifica imediatamente o controller.
 
-Use `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult` no registro. Os nomes Argo são configuráveis; os arquivos escritos pela CLI v0.4.0 têm seus nomes próprios. O mapeamento abaixo conecta essas duas partes sem alterar os envelopes ou o status.
+Use `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult` no registro. Os nomes Argo são configuráveis; os arquivos escritos pela CLI v0.5.0 têm seus nomes próprios. O mapeamento abaixo conecta essas duas partes sem alterar os envelopes ou o status.
 
 ## 4. Workflow com autorização habilitada
 
@@ -148,9 +148,9 @@ O workflow é responsável por Git, identidade e locking do backend, política, 
 
 [Especificação completa do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) · [Guia de implementação da CLI](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-cli.md) · [Crie um workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Adote uma pipeline existente]({{< relref "/docs/tutorials/bring-your-own" >}})
 
-## UID de pedido individual (candidata)
+## UID de pedido individual (v0.5.0)
 
-Para `IaCStackRunRequest`, use a CLI candidata correspondente e defina no Pod de mutação, junto de INTENT e WORKFLOW:
+Para `IaCStackRunRequest`, use a CLI v0.5.0 correspondente e defina no Pod de mutação, junto de INTENT e WORKFLOW:
 
 ```yaml
 env:

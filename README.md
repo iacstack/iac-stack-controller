@@ -3,7 +3,7 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![v0.5.0](https://img.shields.io/badge/release-v0.5.0-blue.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.5.0) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
 **A consistent way to request, approve, and track infrastructure changes.**
 
@@ -13,7 +13,7 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
-**Requirements:** Kubernetes and Argo Workflows. Reuse your existing modules, state, and scripts, but adapt execution steps to a registered Argo WorkflowTemplate. The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) uses neither AWS nor Argo CD.
+**Requirements:** Kubernetes and Argo Workflows. Reuse your existing modules, state, and scripts, but adapt execution steps to a registered Argo WorkflowTemplate. Start with [installation on Kubernetes](https://iacstack.io/docs/getting-started/helm/). The optional [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) needs neither AWS nor Argo CD.
 
 ## What a stack looks like
 
@@ -99,7 +99,7 @@ You can bring an existing Terraform or OpenTofu pipeline into continuous reconci
 
 ### Operate stacks from the terminal
 
-Start with `kubectl iacstack status STACK -n NAMESPACE` in v0.4.0 to see the recorded attempt and any reconcile request. It needs no Argo read permission; use `-o json` for scripts. Then use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
+Start with `kubectl iacstack status STACK -n NAMESPACE` in v0.5.0 to see the recorded attempt and any reconcile request. It needs no Argo read permission; use `-o json` for scripts. Then use `kubectl iacstack` to discover workflow steps, read logs and artifacts, review the plan, and approve it by ID in a workflow configured for managed approval. Argo Workflows still runs the pipeline; the Argo UI is optional for these operations. Custom steps can publish their own artifacts, including policy reports. See the [managed-approval reference](docs/managed-approval.md) for setup and permissions.
 
 ### From intent to EC2 in 42 seconds
 
@@ -109,15 +109,17 @@ Start with `kubectl iacstack status STACK -n NAMESPACE` in v0.4.0 to see the rec
 
 ## Install and create a stack
 
-The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) takes you from an empty local cluster to your first IaCStack with the `0.4.0` Helm chart. It shows which commands install Argo and the controller, which apply the workflow and stack YAMLs, and how to verify the ConfigMap created by the runner. No cloud credentials are needed.
+Use the [Kubernetes installation guide](https://iacstack.io/docs/getting-started/helm/) to install the `0.5.0` Helm chart, register the direct workflow and create your first IaCStack. Reuse an existing Argo installation or install it as shown in the guide. The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use `v0.5.0`.
 
-Already have Kubernetes and Argo Workflows? Follow [the Helm installation guide](https://iacstack.io/docs/getting-started/helm/). The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use the tag `v0.4.0`.
+Without a cluster, use the optional [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/). Its workflow creates a ConfigMap with no cloud credentials or local image build.
+
+In v0.5.0, [OnDemand requests](https://iacstack.io/docs/tutorials/ondemand-day2/) run individual operations without editing the base stack. [Fleet observability](https://iacstack.io/docs/operations/observability/) adds an optional Prometheus/Grafana view; these tools are not dependencies of the default controller installation.
 
 Workflow registrations use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` under `workflows[].parameters.output`. Map them to the template’s published Argo outputs; `intent` and managed `approvalRequest` keep their roles. See the [execution contract](docs/iacstack-execution-contract.md).
 
 ## Hands-on scenarios
 
-**Kind** needs no AWS account or local image build. **EKS** demonstrates the same three execution patterns with Terraform in an AWS sandbox.
+**Kind** needs no AWS account or local image build. The optional **EKS** guides describe Terraform exercises in an AWS sandbox; v0.5.0 EKS acceptance is deferred, not claimed by the Kind results.
 
 | Scenario | What you'll see | Kind | EKS |
 | --- | --- | --- | --- |

@@ -72,7 +72,7 @@ outputs:
 
 Configure the same names under the alias in Helm values. For progress and authorization, map `/tmp/execution-state` and `/tmp/authorization-request` similarly in the steps producing them. Optional signals must not become required inputs in an integration that omits them. Outputs are observed when Argo publishes them; writing a file alone does not notify the controller immediately.
 
-Use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` in the registry. Argo names are configurable; the files written by CLI v0.4.0 have their own names. The mapping below connects those two parts without changing envelopes or status.
+Use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` in the registry. Argo names are configurable; the files written by CLI v0.5.0 have their own names. The mapping below connects those two parts without changing envelopes or status.
 
 ## 4. Authorization-enabled workflow
 
@@ -148,9 +148,9 @@ The workflow owns Git, backend identity and locking, policy, credentials, plan i
 
 [Full transport specification](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) · [CLI implementation guide](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-cli.md) · [Create a workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Adopt an existing pipeline]({{< relref "/docs/tutorials/bring-your-own" >}})
 
-## Individual-request UID (candidate)
+## Individual-request UID (v0.5.0)
 
-For `IaCStackRunRequest`, use the matching candidate CLI and set this in the mutation Pod alongside INTENT and WORKFLOW:
+For `IaCStackRunRequest`, use the matching v0.5.0 CLI and set this in the mutation Pod alongside INTENT and WORKFLOW:
 
 ```yaml
 env:

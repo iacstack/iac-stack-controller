@@ -5,7 +5,7 @@ description: Register once, request an operation and verify a real local effect.
 weight: 63
 ---
 
-**Candidate example — not released yet.** Use the matching RFC-003 candidate Controller and CLI; v0.4.0 does not implement this path.
+**Available in v0.5.0.** Use the v0.5.0 Controller and CLI; v0.4.0 does not implement this path.
 
 Already using IaC Stack and Argo? Register a workflow once, then request **install** or **verify** without editing the stack. Here, `instance_id` selects one of two enrolled local ConfigMaps. Install marks its agent installed; verify only checks it. This learning recipe uses no AWS or Policy Gate.
 
@@ -32,11 +32,11 @@ A read-only/no-op request skips authorize and apply. Invalid input, an unenrolle
 
 {{< day2-file "workflow.yaml" >}}
 
-Choose your trusted candidate runner and substitute only that value:
+Choose your trusted Day-2 runner and substitute only that value:
 
 ```bash
 set -euo pipefail
-RUNNER_IMAGE=YOUR_TRUSTED_CANDIDATE_RUNNER_IMAGE
+RUNNER_IMAGE=YOUR_TRUSTED_DAY2_RUNNER_IMAGE
 [[ "$RUNNER_IMAGE" =~ ^[A-Za-z0-9][A-Za-z0-9._/@:-]+$ ]]
 sed "s|REPLACE_WITH_RUNNER_IMAGE|$RUNNER_IMAGE|g" workflow.yaml > workflow-installed.yaml
 kubectl apply -f workflow-installed.yaml

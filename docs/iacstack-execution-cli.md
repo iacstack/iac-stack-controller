@@ -32,11 +32,11 @@ O comando `claim` usa as credenciais do Pod para ler o CR e aplicar um JSON Patc
 | `4` | Expirou o prazo para obter o claim. |
 | `5` | Falha operacional, inclusive erro de API ou resposta ambígua ao gravar o claim. |
 
-Integrações legadas de reconciliação com autorização desabilitada omitem `authorization request` e `authorization claim`. Solicitações individuais da candidata não aceitam esse bypass: exigem `contract.authorization: true`. Todos os demais comandos funcionam localmente. Git, backend, credenciais de infraestrutura, política, aprovação e verificação pertencem ao workflow. [Integrações e autorização](iacstack-execution-contract.md)
+Integrações legadas de reconciliação com autorização desabilitada omitem `authorization request` e `authorization claim`. Solicitações individuais da v0.5.0 não aceitam esse bypass: exigem `contract.authorization: true`. Todos os demais comandos funcionam localmente. Git, backend, credenciais de infraestrutura, política, aprovação e verificação pertencem ao workflow. [Integrações e autorização](iacstack-execution-contract.md)
 
-## Pedido individual: UID do Workflow (candidata)
+## Pedido individual: UID do Workflow (v0.5.0)
 
-Para executar `IaCStackRunRequest`, use a CLI candidata compatível e passe também o UID concreto ao Pod que faz o claim:
+Para executar `IaCStackRunRequest`, use a CLI v0.5.0 compatível e passe também o UID concreto ao Pod que faz o claim:
 
 ```yaml
 env:

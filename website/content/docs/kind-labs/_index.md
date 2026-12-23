@@ -20,7 +20,7 @@ Run these exercises in the disposable cluster from [Quickstart with Kind]({{< re
 | [OPA governance](#2-opa-governance) | Rego allows one planned ConfigMap and denies another. |
 | [Drift](#3-change-a-configmap-outside-the-workflow) | An out-of-band edit is corrected on the next periodic check. |
 
-These scenarios use the v0.4.0 runner and chart. For a first stack on the current release, start with [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}).
+Use chart v0.5.0 for the controller. The preserved compatibility templates still pin the v0.4.0 runner; they exercise Continuous workflows, not individual RunRequests. For a first stack on the current release, start with [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
 ## Prepare the workflow examples
 
@@ -35,7 +35,7 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
 }
 kubectl get storageclass
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.4.0
+CHART_VERSION=0.5.0
 {{< lab-assets "consumer" >}}
 {{< lab-assets "kind-lab" >}}
 kubectl apply -k consumer

@@ -5,7 +5,7 @@ description: Cadastre uma vez, peça uma operação e confira um efeito local re
 weight: 63
 ---
 
-**Exemplo da candidata — ainda não lançado.** Use Controller e CLI correspondentes à candidata da RFC-003; a v0.4.0 não implementa este caminho.
+**Disponível na v0.5.0.** Use Controller e CLI v0.5.0; a v0.4.0 não implementa este caminho.
 
 Já usa IaC Stack e Argo? Cadastre o workflow uma vez e peça **install** ou **verify** sem editar a stack. Aqui, `instance_id` escolhe um de dois ConfigMaps locais cadastrados. Install marca seu agente como instalado; verify apenas confere. Esta receita de aprendizado não usa AWS ou Policy Gate.
 
@@ -36,7 +36,7 @@ Escolha o runner candidato confiável e substitua somente esse valor:
 
 ```bash
 set -euo pipefail
-RUNNER_IMAGE=YOUR_TRUSTED_CANDIDATE_RUNNER_IMAGE
+RUNNER_IMAGE=YOUR_TRUSTED_DAY2_RUNNER_IMAGE
 [[ "$RUNNER_IMAGE" =~ ^[A-Za-z0-9][A-Za-z0-9._/@:-]+$ ]]
 sed "s|REPLACE_WITH_RUNNER_IMAGE|$RUNNER_IMAGE|g" workflow.yaml > workflow-installed.yaml
 kubectl apply -f workflow-installed.yaml

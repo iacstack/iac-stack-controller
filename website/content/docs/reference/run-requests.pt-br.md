@@ -4,7 +4,7 @@ description: OnDemand, precondições imutáveis, limites da fila e consulta seg
 weight: 15
 ---
 
-**Candidata ainda não lançada.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
+**Disponível na v0.5.0.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
 
 ## Cadastre uma vez, peça separadamente
 
@@ -86,6 +86,6 @@ Retenha registros terminais conhecidos sob política da plataforma; não há exc
 
 A criação pertence inicialmente aos mantenedores; o chart não instala Role genérico de solicitante. RBAC Kubernetes `create` com resourceNames não limita qual Stack um pedido novo referencia. Antes de delegar, estabeleça namespace isolado, integração confiável que autoriza alvos ou admission testado. Acesso apenas a pedidos não é autorização do alvo nem aprovação de negócio; campos de ator enviados pelo cliente não autenticam ninguém.
 
-Pedidos individuais nos dois modos exigem integração com `contract.authorization: true` e CLI candidata no runner. Defina `IACSTACK_WORKFLOW_UID` como Argo `{{workflow.uid}}` no Pod do claim. Valide o cadastro do alvo, preserve identidade/contexto da ação, peça autorização e obtenha o claim correspondente antes de alterar. Um pattern válido não concede permissão no alvo. Credenciais/backend/código/workflow/política/destruição ficam fora dos overrides.
+Pedidos individuais nos dois modos exigem integração com `contract.authorization: true` e CLI v0.5.0 no runner. Defina `IACSTACK_WORKFLOW_UID` como Argo `{{workflow.uid}}` no Pod do claim. Valide o cadastro do alvo, preserve identidade/contexto da ação, peça autorização e obtenha o claim correspondente antes de alterar. Um pattern válido não concede permissão no alvo. Credenciais/backend/código/workflow/política/destruição ficam fora dos overrides.
 
 Limites: 32 regras/entradas; chaves ASCII 1–64; valores com até 256 caracteres Unicode sem controles; enum 1–16; pattern RE2 de valor inteiro 1–128; total de chaves/valores 8192 bytes UTF-8 conferido pelo controller. Qualquer entrada inválida recusa o pedido inteiro. O [contrato completo da API](https://github.com/iacstack/iac-stack-controller/blob/main/docs/run-request-api.md) detalha as regras. Veja [segurança dos workflows]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) para domínio, claim e recuperação. Atualize Controller/CRDs/runner compatíveis; Helm não atualiza CRDs instalados automaticamente.

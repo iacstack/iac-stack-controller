@@ -7,6 +7,10 @@ RUN go mod download
 COPY api ./api
 COPY cmd ./cmd
 COPY internal ./internal
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
+COPY LICENSES ./LICENSES
+COPY scripts/collect-licenses.sh ./scripts/collect-licenses.sh
+RUN bash scripts/collect-licenses.sh /legal ./cmd ./cmd/iacstack
 
 FROM go-source AS controller-build
 ARG TARGETOS
@@ -28,6 +32,8 @@ FROM registry.k8s.io/kubectl:v1.35.0 AS kubectl
 FROM docker.io/amazon/aws-cli:2.27.41 AS awscli
 
 FROM debian:trixie-slim AS runner-base
+# This annotation scopes only the project-authored payload; see packaged notices.
+LABEL io.iacstack.project-license="AGPL-3.0-only"
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends bash ca-certificates git jq \
@@ -35,7 +41,7 @@ RUN apt-get update \
     && groupadd --gid 10001 iacstack \
     && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack
 COPY --from=cli-build /iacstack /usr/local/bin/iacstack
-COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/licenses/iacstack/
+COPY --from=go-source /legal/ /usr/share/licenses/iacstack/
 
 ENV TF_IN_AUTOMATION=true TF_INPUT=false HOME=/tmp
 USER 10001:10001
@@ -68,8 +74,9 @@ FROM e2e-tools AS e2e-runner-terraform
 COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
 
 FROM gcr.io/distroless/static-debian13:nonroot AS controller
+LABEL io.iacstack.project-license="AGPL-3.0-only"
 COPY --from=controller-build /manager /manager
-COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/licenses/iacstack/
+COPY --from=go-source /legal/ /usr/share/licenses/iacstack/
 COPY LICENSES/robfig-cron-v3.0.1.txt /usr/share/licenses/iacstack/LICENSES/robfig-cron-v3.0.1.txt
 USER 10001:10001
 ENTRYPOINT ["/manager"]

@@ -179,3 +179,5 @@ The current reference workflow accepts Approve or Reject in Argo and verifies th
 3. Validate standalone lifecycle, recovery, conformance and brownfield acceptance before public release.
 
 Additional IaC tools require compatible workflows and validation. [Product roadmap](product-roadmap.md)
+
+Licensing history: the Apache-2.0 selection above records the original milestone. Current own-source licensing is AGPL-3.0-only; see [scope and unchanged historical grants](licensing.md). It does not change the terms of old artifacts.

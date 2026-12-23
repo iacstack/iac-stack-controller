@@ -61,6 +61,8 @@ jobs:
       GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      - name: Require resolved licensing and source distribution review
+        run: python3 scripts/check-license.py --release
       - name: Validate version
         run: |
           number='(0|[1-9][0-9]*)'

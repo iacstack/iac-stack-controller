@@ -80,17 +80,24 @@ check_bundle() {
   jq -e --arg digest "sha256:$(hash "$BUNDLE/iacstack-controller-${VERSION#v}.tgz")" '
     any(.layers[]; .mediaType == "application/vnd.cncf.helm.chart.content.v1.tar+gzip" and .digest == $digest)' \
       "$BUNDLE/chart/blobs/sha256/${digest#sha256:}" >/dev/null
+  if [[ -f licensing/release-review.json ]]; then
+    local source_name
+    source_name=$(jq -er '.source_archive | select(test("^[A-Za-z0-9._-]+_source\\.tar\\.gz$"))' "$BUNDLE/manifest.json")
+    [[ -f "$BUNDLE/$source_name" && "$(hash "$BUNDLE/$source_name")" == "$(jq -er .source_archive_sha256 "$BUNDLE/manifest.json")" ]] || die 'Corresponding Source archive hash does not match.'
+  fi
+
 }
 
 package_bundle() (
   check_version
-  local registry port target chart item digests='{}'
+  local registry port target chart item source_archive digests='{}'
   mkdir -p "$BUNDLE"
   [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
   cmp config/crd/iacstack.yaml charts/iacstack-controller/crds/iacstack.yaml
   helm lint charts/iacstack-controller --strict
   helm package charts/iacstack-controller --version "${VERSION#v}" --app-version "$VERSION" --destination "$BUNDLE"
   chart="$BUNDLE/iacstack-controller-${VERSION#v}.tgz"
+  source_archive=$(bash scripts/package-corresponding-source.sh "$BUNDLE" "$VERSION" | tail -n 1)
   docker buildx create --use
   for target in controller runner-opentofu runner-terraform; do
     docker buildx build --platform linux/amd64 --target "$target" \
@@ -118,8 +125,9 @@ package_bundle() (
   jq -n --arg version "$VERSION" --arg sha "$GITHUB_SHA" \
     --arg tree "$(git rev-parse 'HEAD^{tree}')" --arg archive "$(hash "$chart")" \
     --arg kind "$EVIDENCE_RUN_ID" --argjson digests "$digests" \
+    --arg source_archive "$(basename "$source_archive")" --arg source_hash "$(hash "$source_archive")" \
     '{version:$version,source_sha:$sha,source_tree:$tree,kind_run_id:$kind,
-      chart_archive_sha256:$archive,digests:$digests}' > "$BUNDLE/manifest.json"
+      chart_archive_sha256:$archive,digests:$digests,source_archive:$source_archive,source_archive_sha256:$source_hash}' > "$BUNDLE/manifest.json"
   check_bundle
   printf 'Candidate manifest SHA-256: `%s`\n' "$(hash "$BUNDLE/manifest.json")" >> "$GITHUB_STEP_SUMMARY"
 )

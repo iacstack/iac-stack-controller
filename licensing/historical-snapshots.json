@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "tags": [
+    {
+      "tag": "v0.1.0",
+      "commit": "c5454bdd3ee3c37edb2a9b2e346591dbf44db8d4",
+      "projectLegalPaths": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "treatment": "Preserve original revision and terms; no tag or artifact relabeling",
+      "observedRootLicense": "Apache-2.0",
+      "rootLicenseSHA256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "tag": "v0.1.0-alpha.2",
+      "commit": "ecf1e127ec9e5f75641412714669f9151795d7f9",
+      "projectLegalPaths": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "treatment": "Preserve original revision and terms; no tag or artifact relabeling",
+      "observedRootLicense": "Apache-2.0",
+      "rootLicenseSHA256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "tag": "v0.1.1",
+      "commit": "7f01436113481b8779eaf09ab1f3bff913d11d6a",
+      "projectLegalPaths": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "treatment": "Preserve original revision and terms; no tag or artifact relabeling",
+      "observedRootLicense": "Apache-2.0",
+      "rootLicenseSHA256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "tag": "v0.2.0",
+      "commit": "08e91a5a8000691cdda6c7180a99ac1f8a3a18b8",
+      "projectLegalPaths": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "treatment": "Preserve original revision and terms; no tag or artifact relabeling",
+      "observedRootLicense": "Apache-2.0",
+      "rootLicenseSHA256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "tag": "v0.3.0",
+      "commit": "c89d8d3dbc939f7a26eacf1542475d0435365572",
+      "projectLegalPaths": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "treatment": "Preserve original revision and terms; no tag or artifact relabeling",
+      "observedRootLicense": "Apache-2.0",
+      "rootLicenseSHA256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "tag": "v0.4.0",
+      "commit": "2816d7c0eba2b7491e1aa6cf77b9d57dc0d9caf8",
+      "projectLegalPaths": [
+        "LICENSE",
+        "NOTICE"
+      ],
+      "treatment": "Preserve original revision and terms; no tag or artifact relabeling",
+      "observedRootLicense": "Apache-2.0",
+      "rootLicenseSHA256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    }
+  ]
+}

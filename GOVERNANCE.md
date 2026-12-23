@@ -14,3 +14,5 @@ This process may evolve as the contributor base grows.
 ## References
 
 Our governance model draws on publicly available open-source practices, including the [CNCF governance guidance](https://contribute.cncf.io/projects/best-practices/governance/) and the [Kubernetes project template](https://github.com/kubernetes/kubernetes-template-project).
+
+Current own-source licensing is AGPL-3.0-only. Licensing decisions preserve third-party terms and earlier grants; maintainers review the artifact-specific release record before any new distribution. See [licensing scope](docs/licensing.md).

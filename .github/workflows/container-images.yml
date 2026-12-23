@@ -63,6 +63,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Require resolved licensing and source distribution review
         run: python3 scripts/check-license.py --release
+      - name: Refuse legacy publication without paired source
+        if: hashFiles('licensing/release-review.json') != ''
+        run: |
+          echo 'Use Release candidate bundle for current licensed releases; this legacy rebuild path has no paired source promotion.' >&2
+          exit 1
       - name: Validate version
         run: |
           number='(0|[1-9][0-9]*)'

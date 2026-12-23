@@ -14,8 +14,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: website/go.mod
-          cache-dependency-path: website/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            website/go.sum
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -37,6 +39,9 @@ jobs:
         run: |
           python3 scripts/check-license.py
           python3 tests/licensing/test_source_inputs.py
+          python3 tests/licensing/test_source_notice_discovery.py
+          python3 tests/licensing/test_optional_assets.py
+          python3 tests/licensing/test_engine_licenses.py
       - name: Verify downloadable Policy Gate source
         run: python3 website/scripts/package-policy-gate.py --check
       - name: Build documentation like a hosted preview

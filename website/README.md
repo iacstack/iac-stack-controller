@@ -99,3 +99,11 @@ The approved vector logo and symbol are in `static/brand/`. The navbar explicitl
 `static/examples/policy-gate/` is the static source rendered by the bilingual learning guide and used to build its runner. Keep the learning workflow separate from the reinforced RFC-001 evidence profile. Do not add test hooks or raw runtime files here.
 
 After changing its executable files, run `python3 website/scripts/package-policy-gate.py` from the repository root, commit the source, then set `website/data/policyGateExample.json` to that immutable source commit. Build both engine images with that example revision (the module has a separate pinned revision) and validate the exact downloaded ZIP before setting `learningValidated: true`. The documentation CI checks the source manifest and ZIP equality with `--check`. A docs-only wording/style change does not require a new runner revision.
+
+Official Pages builds run scripts/guard-official-assets.py after Hugo. The guard
+checks effective configuration for every language/profile used by that build.
+It rejects unreviewed enabled PlantUML/Prism consumers, then removes only the
+three unused optional static outputs (deflate.js, prism.js, prism.css). It does
+not modify theme sources, default feature settings or Chroma highlighting.
+An enabled optional feature requires its own provenance/terms review before an
+official distribution; do not bypass the guard by silently disabling a feature.

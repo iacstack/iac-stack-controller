@@ -1,7 +1,7 @@
 {
   "id": null,
   "uid": "iacstack-fleet",
-  "title": "IaC Stack Controller \u00b7 Fleet operations",
+  "title": "IaC Stack Controller · Fleet operations",
   "description": "Read-only operational overview. Native Prometheus datasource; optional external cluster label. No product authorization actions.",
   "tags": [
     "iacstack",
@@ -10,7 +10,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 4,
   "editable": true,
   "refresh": "30s",
   "time": {
@@ -186,8 +186,8 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
-        "h": 2
+        "w": 20,
+        "h": 4
       },
       "description": "",
       "fieldConfig": {
@@ -202,18 +202,19 @@
         "overrides": []
       },
       "options": {
-        "mode": "markdown",
-        "content": "**IaC Stack \u00b7 Fleet** \u00b7 Click a state to inspect stacks. Actions stay in the CLI."
-      }
+        "mode": "html",
+        "content": "<div style=\"background-color:#0B1F3A;border-left:4px solid #2DD4BF;padding:12px 24px;\">\n<h1 style=\"font-size:38px;font-weight:700;line-height:1.15;color:#DCEEFF;margin:0 0 5px 0;\"><strong>IaC Stack Controller</strong></h1>\n<h3 style=\"font-size:20px;font-weight:400;line-height:1.2;color:#7DD3FC;margin:0 0 8px 0;\">Fleet operations</h3>\n<p style=\"font-size:14px;color:#B6CCDD;margin:0;\">Monitor the health and execution of your infrastructure stacks</p>\n</div>"
+      },
+      "transparent": true
     },
     {
       "id": 31,
-      "title": "Unavailable",
+      "title": "Unavailable scopes",
       "type": "stat",
       "gridPos": {
-        "x": 21,
-        "y": 7,
-        "w": 3,
+        "x": 20,
+        "y": 8,
+        "w": 4,
         "h": 3
       },
       "description": "Selected cluster/jobs with configured scrape targets but no readable cache. No targets is Unknown; a healthy selected scope cannot make another missing scope healthy.",
@@ -221,7 +222,8 @@
         "defaults": {
           "unit": "short",
           "color": {
-            "mode": "thresholds"
+            "mode": "fixed",
+            "fixedColor": "#FB7185"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -253,7 +255,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -276,7 +283,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 2,
+        "y": 4,
         "w": 24,
         "h": 1
       },
@@ -298,13 +305,13 @@
     },
     {
       "id": 3,
-      "title": "Coverage",
+      "title": "Data coverage",
       "type": "stat",
       "gridPos": {
-        "x": 0,
-        "y": 7,
+        "x": 20,
+        "y": 0,
         "w": 4,
-        "h": 3
+        "h": 4
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty.",
       "fieldConfig": {
@@ -312,7 +319,7 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#60A5FA"
+            "fixedColor": "#2DD4BF"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -346,7 +353,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -365,13 +377,13 @@
     },
     {
       "id": 4,
-      "title": "Observed",
+      "title": "Observed stacks",
       "type": "stat",
       "gridPos": {
         "x": 0,
-        "y": 3,
+        "y": 5,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
@@ -405,7 +417,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -424,13 +441,13 @@
     },
     {
       "id": 5,
-      "title": "Ready",
+      "title": "Ready stacks",
       "type": "stat",
       "gridPos": {
         "x": 4,
-        "y": 3,
+        "y": 5,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
@@ -438,7 +455,7 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#60A5FA"
+            "fixedColor": "#2DD4BF"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -464,7 +481,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -483,13 +505,13 @@
     },
     {
       "id": 6,
-      "title": "Running",
+      "title": "Running stacks",
       "type": "stat",
       "gridPos": {
         "x": 8,
-        "y": 3,
+        "y": 5,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
@@ -523,7 +545,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -542,13 +569,13 @@
     },
     {
       "id": 7,
-      "title": "Waiting approval",
+      "title": "Stacks awaiting approval",
       "type": "stat",
       "gridPos": {
         "x": 12,
-        "y": 3,
+        "y": 5,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
@@ -582,7 +609,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -601,11 +633,11 @@
     },
     {
       "id": 8,
-      "title": "Blocked",
+      "title": "Blocked stacks",
       "type": "stat",
       "gridPos": {
-        "x": 4,
-        "y": 7,
+        "x": 0,
+        "y": 8,
         "w": 4,
         "h": 3
       },
@@ -615,7 +647,7 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#F87171"
+            "fixedColor": "#FB7185"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -641,7 +673,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -660,13 +697,13 @@
     },
     {
       "id": 9,
-      "title": "Drifted",
+      "title": "Stacks with drift",
       "type": "stat",
       "gridPos": {
         "x": 16,
-        "y": 3,
+        "y": 5,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
@@ -700,7 +737,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -719,13 +761,13 @@
     },
     {
       "id": 10,
-      "title": "Failed",
+      "title": "Failed stacks",
       "type": "stat",
       "gridPos": {
         "x": 20,
-        "y": 3,
+        "y": 5,
         "w": 4,
-        "h": 4
+        "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
       "fieldConfig": {
@@ -733,7 +775,7 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#F87171"
+            "fixedColor": "#FB7185"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -759,7 +801,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -778,11 +825,11 @@
     },
     {
       "id": 11,
-      "title": "Suspended",
+      "title": "Suspended stacks",
       "type": "stat",
       "gridPos": {
-        "x": 8,
-        "y": 7,
+        "x": 4,
+        "y": 8,
         "w": 4,
         "h": 3
       },
@@ -792,7 +839,7 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#60A5FA"
+            "fixedColor": "#94A3B8"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -818,7 +865,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -837,12 +889,12 @@
     },
     {
       "id": 12,
-      "title": "Idle",
+      "title": "Idle / OnDemand stacks",
       "type": "stat",
       "gridPos": {
-        "x": 12,
-        "y": 7,
-        "w": 3,
+        "x": 8,
+        "y": 8,
+        "w": 4,
         "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
@@ -851,7 +903,7 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#60A5FA"
+            "fixedColor": "#94A3B8"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -877,7 +929,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -896,12 +953,12 @@
     },
     {
       "id": 13,
-      "title": "Unknown",
+      "title": "Stacks with unknown state",
       "type": "stat",
       "gridPos": {
-        "x": 15,
-        "y": 7,
-        "w": 3,
+        "x": 12,
+        "y": 8,
+        "w": 4,
         "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
@@ -910,7 +967,7 @@
           "unit": "short",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#FBBF24"
+            "fixedColor": "#C4B5FD"
           },
           "noValue": "Unknown / no data",
           "custom": {},
@@ -936,7 +993,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -955,12 +1017,12 @@
     },
     {
       "id": 14,
-      "title": "Stale",
+      "title": "Stacks with stale data",
       "type": "stat",
       "gridPos": {
-        "x": 18,
-        "y": 7,
-        "w": 3,
+        "x": 16,
+        "y": 8,
+        "w": 4,
         "h": 3
       },
       "description": "Counts cover observed readable scopes. Zero requires a readable replica for every selected cluster/job; missing scopes remain unknown, not empty. Click to open the matching rows; overview counts retain the selected namespace/stack scope.",
@@ -995,7 +1057,12 @@
         "textMode": "auto",
         "colorMode": "value",
         "graphMode": "none",
-        "justifyMode": "auto"
+        "justifyMode": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 34,
+          "titleSize": 14
+        }
       },
       "datasource": {
         "type": "prometheus",
@@ -1018,7 +1085,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 22,
         "w": 24,
         "h": 1
       },
@@ -1044,7 +1111,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 23,
         "w": 12,
         "h": 8
       },
@@ -1094,11 +1161,11 @@
     },
     {
       "id": 17,
-      "title": "Attempt duration \u00b7 p50 / p95",
+      "title": "Attempt duration · p50 / p95",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 23,
         "w": 12,
         "h": 8
       },
@@ -1156,7 +1223,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 31,
         "w": 12,
         "h": 6
       },
@@ -1210,11 +1277,11 @@
     },
     {
       "id": 19,
-      "title": "Eligible cron reservation delay \u00b7 p95",
+      "title": "Eligible cron reservation delay · p95",
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 34,
+        "y": 31,
         "w": 12,
         "h": 6
       },
@@ -1264,11 +1331,11 @@
     },
     {
       "id": 29,
-      "title": "Retained individual requests \u00b7 selected namespaces",
+      "title": "Retained individual requests · selected namespaces",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 37,
         "w": 12,
         "h": 6
       },
@@ -1322,7 +1389,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 12,
-        "y": 40,
+        "y": 37,
         "w": 12,
         "h": 6
       },
@@ -1376,7 +1443,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 43,
         "w": 24,
         "h": 1
       },
@@ -1402,7 +1469,7 @@
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 44,
         "w": 8,
         "h": 7
       },
@@ -1457,7 +1524,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 8,
-        "y": 47,
+        "y": 44,
         "w": 8,
         "h": 7
       },
@@ -1511,7 +1578,7 @@
       "type": "table",
       "gridPos": {
         "x": 16,
-        "y": 54,
+        "y": 51,
         "w": 8,
         "h": 6
       },
@@ -1565,7 +1632,7 @@
       "type": "timeseries",
       "gridPos": {
         "x": 0,
-        "y": 54,
+        "y": 51,
         "w": 12,
         "h": 6
       },
@@ -1619,7 +1686,7 @@
       "type": "table",
       "gridPos": {
         "x": 12,
-        "y": 60,
+        "y": 57,
         "w": 12,
         "h": 6
       },
@@ -1660,7 +1727,7 @@
       "type": "row",
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 11,
         "w": 24,
         "h": 1
       },
@@ -1682,15 +1749,15 @@
     },
     {
       "id": 27,
-      "title": "Stacks \u00b7 $view",
+      "title": "Stack inventory · $view",
       "type": "table",
       "gridPos": {
         "x": 0,
-        "y": 11,
+        "y": 12,
         "w": 24,
-        "h": 12
+        "h": 8
       },
-      "description": "Filtered after cache qualification, HA deduplication and conflict detection. Drifted is an independent flag: an awaiting-approval row keeps its real State. Reported condition/reason may be old when State is unknown. Missing values stay unknown. Read-only details: kubectl iacstack status STACK -n NAMESPACE -o json.",
+      "description": "Filtered after cache qualification, HA deduplication and conflict detection. Drifted is an independent flag: an awaiting-approval row keeps its real State. Reported condition/reason may be old when State is unknown. Missing values stay unknown. Read-only details: kubectl iacstack status STACK -n NAMESPACE -o json. Display only: 0 is No drift reported in blue; it does not claim current convergence because an old driftPending flag can survive a generation change. Absent drift stays Unknown. Missing/non-allowlisted reason (Unknown sentinel) is blank. Full installation scope stays in the filters.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -1714,36 +1781,52 @@
                     "type": "value",
                     "options": {
                       "ready": {
-                        "text": "ready",
-                        "color": "#60A5FA"
+                        "text": "Ready",
+                        "color": "#2DD4BF"
                       },
                       "running": {
-                        "text": "running",
+                        "text": "Running",
+                        "color": "#60A5FA"
+                      },
+                      "waiting": {
+                        "text": "Waiting",
                         "color": "#60A5FA"
                       },
                       "approval": {
-                        "text": "approval",
-                        "color": "yellow"
+                        "text": "Waiting approval",
+                        "color": "#FBBF24"
                       },
                       "blocked": {
-                        "text": "blocked",
-                        "color": "red"
+                        "text": "Blocked",
+                        "color": "#FB7185"
                       },
                       "failed": {
-                        "text": "failed",
-                        "color": "red"
+                        "text": "Failed",
+                        "color": "#FB7185"
                       },
                       "suspended": {
-                        "text": "suspended",
+                        "text": "Suspended",
                         "color": "#94A3B8"
                       },
                       "idle": {
-                        "text": "idle",
-                        "color": "#60A5FA"
+                        "text": "Idle / OnDemand",
+                        "color": "#94A3B8"
                       },
                       "unknown": {
-                        "text": "unknown",
-                        "color": "yellow"
+                        "text": "Unknown",
+                        "color": "#C4B5FD"
+                      },
+                      "pending": {
+                        "text": "Pending",
+                        "color": "#60A5FA"
+                      },
+                      "drift": {
+                        "text": "Drift detected",
+                        "color": "#FBBF24"
+                      },
+                      "destroyed": {
+                        "text": "Destroyed",
+                        "color": "#94A3B8"
                       }
                     }
                   }
@@ -1770,12 +1853,22 @@
                     "type": "value",
                     "options": {
                       "0": {
-                        "text": "None",
+                        "text": "No drift reported",
                         "color": "#60A5FA"
                       },
                       "1": {
                         "text": "Detected",
-                        "color": "yellow"
+                        "color": "#FBBF24"
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "Unknown",
+                        "color": "#94A3B8"
                       }
                     }
                   }
@@ -1788,15 +1881,155 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drift"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": "Unknown"
+              },
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "State"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Stack"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              },
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Inspect this stack",
+                    "url": "d/iacstack-fleet?${datasource:queryparam}&var-cluster=${__data.fields.Cluster}&var-job=${__data.fields.Installation}&var-namespace=${__data.fields.Namespace}&var-stack=${__value.raw}&var-view=all&${__url_time_range}&viewPanel=27",
+                    "targetBlank": false
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Namespace"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reported condition"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reported reason"
+            },
+            "properties": [
+              {
+                "id": "noValue",
+                "value": ""
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "": {
+                        "text": ""
+                      },
+                      "Unknown": {
+                        "text": ""
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 270
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cluster"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 220
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Installation"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
           }
         ]
       },
       "options": {
         "showHeader": true,
-        "cellHeight": "sm",
+        "cellHeight": "md",
         "footer": {
           "show": false
-        }
+        },
+        "sortBy": [
+          {
+            "displayName": "Namespace",
+            "desc": false
+          },
+          {
+            "displayName": "Stack",
+            "desc": false
+          }
+        ]
       },
       "datasource": {
         "type": "prometheus",
@@ -1866,7 +2099,7 @@
       "type": "text",
       "gridPos": {
         "x": 0,
-        "y": 23,
+        "y": 20,
         "w": 24,
         "h": 2
       },
@@ -1884,8 +2117,9 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**Investigate:** `kubectl iacstack status STACK -n NAMESPACE -o json`. Drift can overlap Waiting approval; cards are not all mutually exclusive. Grafana never approves or applies."
-      }
+        "content": "**Investigate** · `kubectl iacstack status STACK -n NAMESPACE -o json`  \nDrift may overlap approval. **Idle** has no convergence claim. **Unknown / no data** is never healthy."
+      },
+      "transparent": true
     }
   ],
   "links": []

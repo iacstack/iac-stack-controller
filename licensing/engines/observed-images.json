@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "scope": "Observed upstream engine payloads only; not final v0.5.0 artifact qualification or distribution approval",
+  "releaseApproval": false,
+  "engines": [
+    {
+      "engine": "terraform",
+      "engineVersion": "1.17.2",
+      "observedImageReference": "hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475",
+      "verifiedPlatform": "linux/amd64",
+      "binarySHA256": "dbfef0be43ba2117481be510d3b83a2d8cdfa6ae7ec69c5aeb04b3947956ff7e",
+      "inventory": "licensing/engines/terraform-1.17.2-linux-amd64.json",
+      "inventorySHA256": "602b18ea0f8873b3fb79db41836ef36c52d9b23f630831be43309878c1984ddd",
+      "noticeBundle": "licensing/engines/terraform-1.17.2-linux-amd64-NOTICES.txt",
+      "noticeBundleSHA256": "8bc9fdf1ad925174220cffa8473dd54f434b8ea49e916897ea189ac3e534b542",
+      "engineSourceCommit": "ae094fc0ee6d4f3d2a990b40ac48a6d2dbaeb53e",
+      "engineSourceZIP_SHA256": "c7f2704d48a2529879da6f583c3e1cb70e8b203b40e2982276dbfdd123f226f2",
+      "privateComponentSourceSHA256": "7504ebb33134b6c556c56b2556fd5bb35000dc73d5d2fe117e4fe9dc099ee2f7",
+      "privateComponentSourcePubliclyAvailable": false,
+      "engineRebuildExecuted": false,
+      "licenseConcluded": "NOASSERTION",
+      "observedIndexFetchedAnonymously": true,
+      "linuxAMD64ManifestDigest": "sha256:6eee8a25bd90871fb2496c04c98d08d39bc402734e3d30980fa5aec017bda77f"
+    },
+    {
+      "engine": "opentofu",
+      "engineVersion": "1.13.11",
+      "observedImageReference": "ghcr.io/opentofu/opentofu:1.13.11-minimal@sha256:e7cb7de7e0da44750e7023987ce7a9792c32965a538d21427dce33015fdb607e",
+      "verifiedPlatform": "linux/amd64",
+      "binarySHA256": "932936976b1de05f122dd3ead932364280a1078d0cc960345646d3656c9251a6",
+      "inventory": "licensing/engines/opentofu-1.13.11-linux-amd64.json",
+      "inventorySHA256": "d4730f6e40310de2810adf9764d3c2d85b40981080ee342f956238cbbeacc427",
+      "noticeBundle": "licensing/engines/opentofu-1.13.11-linux-amd64-NOTICES.txt",
+      "noticeBundleSHA256": "e54c8259452efaf1669f82e6fb7e9c8073be06d026527f60da84739a778ec4d2",
+      "engineSourceCommit": "6658f545663281227105d6de888dacedc2010bd2",
+      "engineSourceZIP_SHA256": "24ea2b246bb3ececee915f782361af3e69da57ff98a7ccd692dc552372a8af82",
+      "privateComponentSourceSHA256": "d61eea8756242e7391816000ee0771cd6ad28a76aca56a4c3ca5ebcd19c71b38",
+      "privateComponentSourcePubliclyAvailable": false,
+      "engineRebuildExecuted": false,
+      "licenseConcluded": "NOASSERTION",
+      "observedIndexFetchedAnonymously": true,
+      "linuxAMD64ManifestDigest": "sha256:fce931922d07c5073dd1a3c533179d24958e699ef1a4cf33d190e61f779c68cf"
+    }
+  ]
+}

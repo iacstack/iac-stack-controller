@@ -1,0 +1,3 @@
+# Preserve upstream notice bytes, including original line endings/whitespace.
+licensing/engines/*-NOTICES.txt -text -whitespace linguist-generated=true
+licensing/engines/*.json linguist-generated=true

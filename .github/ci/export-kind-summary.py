@@ -12,7 +12,7 @@ import sys
 SELECTIONS = {
     "v0.4.0-operational-contract": "reconciliation-triggers managed-approval multinamespace",
     "smoke": "quickstart",
-    "governance": "governed approvals",
+    "governance": "governed approvals ondemand-governance",
     "independent": "independent concurrency quickstart",
     "lifecycle": "dependencies deletion suspended-deletion reconciliation-triggers multinamespace",
     "recovery": "retries disappearance",

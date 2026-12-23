@@ -321,6 +321,9 @@ class Lab:
                 self.setup_html_report(config)
             if self.s3_state:
                 self.setup_s3_state(config)
+        if not self.args.scenario or "ondemand-governance" in self.args.scenario:
+            from ondemand_governance import register_workflow
+            config = register_workflow(config)
         if self.install_via_helm:
             config["controller"]["watchAllNamespaces"] = False
             config["image"] = {"repository": "iacstack-controller", "tag": self.cluster, "pullPolicy": "Never"}
@@ -1657,7 +1660,13 @@ def multinamespace(lab):
             "Restricted controller launched a Workflow outside its namespace.")
 
 
+def ondemand_governance(lab):
+    from ondemand_governance import run
+    run(lab)
+
+
 SCENARIOS = {
+    "ondemand-governance": ondemand_governance,
     "s3-state": s3_state,
     "html-report": html_report,
     "managed-approval": managed_approval,

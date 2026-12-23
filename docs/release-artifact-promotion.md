@@ -26,6 +26,8 @@ The first official release, [v0.1.0](https://github.com/iacstack/iac-stack-contr
    distributable packages and manifest, not lab evidence with logs, tokens, plans or state.
    The bundle expires in seven days. Record its run ID and manifest SHA-256 from the job summary. The public upload requires the artifact-specific distribution review to pass; local/private packaging remains available while that review is blocked.
 
+For the single fixed v0.5.0 [source-correspondence profile](release-qualification.md#one-fixed-source-correspondence-route-for-v050), use the official main `qualify` operation instead. It records the real historical Kind run and candidate core CI separately, builds once on private job disk and runs four fresh install/upgrade acceptances against that same bundle before any non-source public upload. A review of the actual artifacts is supplied from the separately protected main review record; it does not modify or relabel the frozen product tree. Source publication/anonymous verification and full distribution approval remain required. The ordinary `package`/`verify-kind`/external-producer path above is unchanged. No failed or absent producer is represented as a successful public package run.
+
 ## 2. Test the artifact, not a rebuild
 
 Download the bundle on a Linux/amd64 environment with Git, GitHub CLI, jq, ORAS 1.2.3,

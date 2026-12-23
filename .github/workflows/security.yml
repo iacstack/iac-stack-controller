@@ -12,6 +12,9 @@ on:
         default: full
   workflow_call:
     inputs:
+      source_ref:
+        type: string
+        default: ''
       profile:
         type: string
         default: full
@@ -28,6 +31,8 @@ jobs:
       security-events: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -60,6 +65,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -85,6 +92,8 @@ jobs:
       TRIVY_SHA256: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_ref }}
       - name: Build the release target
         run: docker buildx build --pull --platform linux/amd64 --load --target controller -t "iacstack-controller:scan" .
       - name: Install verified Trivy release

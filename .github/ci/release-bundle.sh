@@ -94,25 +94,26 @@ check_bundle() {
 package_bundle() (
   check_version
   local registry port target chart item source_archive digests='{}'
+  local product_sha="${IACSTACK_PRODUCT_SHA:-$GITHUB_SHA}"
   mkdir -p "$BUNDLE"
-  [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+  [[ "$(git rev-parse HEAD)" == "$product_sha" ]]
   cmp config/crd/iacstack.yaml charts/iacstack-controller/crds/iacstack.yaml
   helm lint charts/iacstack-controller --strict
   helm package charts/iacstack-controller --version "${VERSION#v}" --app-version "$VERSION" --destination "$BUNDLE"
   chart="$BUNDLE/iacstack-controller-${VERSION#v}.tgz"
   source_archive=$(bash scripts/package-corresponding-source.sh "$BUNDLE" "$VERSION" | tail -n 1)
   python3 "$source_helper" create --bundle "$BUNDLE" --archive "$(basename "$source_archive")" \
-    --revision "$GITHUB_SHA" --tree "$(git rev-parse 'HEAD^{tree}')" --version "$VERSION" >/dev/null
+    --revision "$product_sha" --tree "$(git rev-parse 'HEAD^{tree}')" --version "$VERSION" >/dev/null
   docker buildx create --use
   for target in controller runner-opentofu runner-terraform; do
     docker buildx build --platform linux/amd64 --target "$target" \
       --output "type=oci,dest=$BUNDLE/$target,tar=false" --sbom=true --provenance=mode=min \
       --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-      --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+      --label "org.opencontainers.image.revision=$product_sha" \
       --label "org.opencontainers.image.version=$VERSION" .
   done
   registry="$(docker run --rm -d -p 127.0.0.1::5000 registry:2)"
-  trap 'docker rm -f "$registry" >/dev/null 2>&1 || true' EXIT
+  trap 'docker rm -f --volumes "$registry" >/dev/null 2>&1 || true' EXIT
   port="$(docker port "$registry" 5000/tcp | cut -d: -f2)"
   for _ in {1..20}; do
     curl -fsS --max-time 2 "http://127.0.0.1:$port/v2/" >/dev/null 2>&1 && break
@@ -121,19 +122,24 @@ package_bundle() (
   helm push "$chart" "oci://127.0.0.1:$port/charts" --plain-http
   oras cp --from-plain-http --to-oci-layout \
     "127.0.0.1:$port/charts/iacstack-controller:${VERSION#v}" "$BUNDLE/chart:${VERSION#v}"
-  docker rm -f "$registry" >/dev/null
+  docker rm -f --volumes "$registry" >/dev/null
   trap - EXIT
   for target in "${targets[@]}"; do
     item="$(layout_digest "$BUNDLE/$target")"
     digests="$(jq -c --arg k "$target" --arg v "$item" '. + {($k):$v}' <<<"$digests")"
   done
-  jq -n --arg version "$VERSION" --arg sha "$GITHUB_SHA" \
+  jq -n --arg version "$VERSION" --arg sha "$product_sha" \
     --arg tree "$(git rev-parse 'HEAD^{tree}')" --arg archive "$(hash "$chart")" \
     --arg kind "$EVIDENCE_RUN_ID" --argjson digests "$digests" \
     --arg source_archive "$(basename "$source_archive")" --arg source_hash "$(hash "$source_archive")" \
     --arg source_digest "$(jq -er .source_oci_digest "$BUNDLE/source-manifest.json")" \
     '{version:$version,source_sha:$sha,source_tree:$tree,kind_run_id:$kind,
       chart_archive_sha256:$archive,digests:$digests,source_archive:$source_archive,source_archive_sha256:$source_hash,source_oci_digest:$source_digest}' > "$BUNDLE/manifest.json"
+  if [[ -n "${IACSTACK_PRODUCT_SHA:-}" ]]; then
+    [[ "$GITHUB_WORKFLOW_SHA" =~ $hex && "$GITHUB_WORKFLOW_SHA" == "$GITHUB_SHA" ]] || die 'Workflow source identity differs.'
+    jq --arg control "$GITHUB_WORKFLOW_SHA" '. + {control_plane_sha:$control}' "$BUNDLE/manifest.json" > "$BUNDLE/manifest.control.tmp"
+    mv "$BUNDLE/manifest.control.tmp" "$BUNDLE/manifest.json"
+  fi
   check_bundle
   if [[ -f licensing/upstream-source-index.json ]]; then
     # Before the workflow can upload this bundle, inspect its actual images and
@@ -153,7 +159,7 @@ load_bundle() (
   check_bundle
   local registry port target digest ref
   registry="$(docker run --rm -d -p 127.0.0.1::5000 registry:2)"
-  trap 'docker rm -f "$registry" >/dev/null 2>&1 || true' EXIT
+  trap 'docker rm -f --volumes "$registry" >/dev/null 2>&1 || true' EXIT
   port="$(docker port "$registry" 5000/tcp | cut -d: -f2)"
   for _ in {1..20}; do
     curl -fsS --max-time 2 "http://127.0.0.1:$port/v2/" >/dev/null 2>&1 && break
@@ -240,6 +246,8 @@ promote_bundle() {
     '. + {main_sha:$main,candidate_run_id:$run,acceptance_url:$evidence,accepted_manifest_sha256:$hash,corresponding_source:$source_delivery}' \
       "$BUNDLE/manifest.json" > "$PROMOTION"
 }
+
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
 
 case "${1:-}" in
   verify-kind) verify_kind ;;

@@ -43,6 +43,9 @@ jobs:
           python3 tests/licensing/test_optional_assets.py
           python3 tests/licensing/test_engine_licenses.py
           python3 tests/licensing/test_project_license.py
+          python3 -B tests/licensing/test_upstream_sources.py
+          python3 -B tests/licensing/test_upstream_artifacts.py
+          python3 -B tests/licensing/test_go_module_metadata.py
       - name: Check optional observability examples
         shell: bash
         run: |

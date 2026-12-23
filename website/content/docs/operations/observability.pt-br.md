@@ -21,6 +21,8 @@ Para investigar uma stack específica, comece pelo [`kubectl iacstack status`]({
 
 Siga o [guia curto de importação]({{< relref "/docs/tutorials/fleet-dashboard" >}}) para usar o dashboard completo com seu Grafana e Prometheus. Estados obsoletos, ausência de dados e divergência entre réplicas não são apresentados como sucesso. A instalação padrão permanece independente dessas ferramentas.
 
+Clique num card de estado ou use **View** para investigar as linhas correspondentes, preservando namespace e stack. Drift é uma flag independente: uma stack aguardando aprovação também pode aparecer em Drifted.
+
 Os novos sinais `iacstack_stack_state`, `iacstack_policy_decision` e `iacstack_approval_wait_start_timestamp_seconds` mostram classificação atual, diagnóstico de política vinculado e início observado da espera gerenciada. `iacstack_policy_decisions_total` conta transições observadas, não scrapes. A fila individual usa `iacstack_run_requests{namespace,phase}`, disponibilidade separada e timestamp conhecido do pedido pendente mais antigo; retenção altera esses totais. A decisão de política e a submissão de pedido não concedem autorização.
 
 ## Consulte as métricas e a saúde do processo

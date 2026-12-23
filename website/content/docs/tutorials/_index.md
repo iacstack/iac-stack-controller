@@ -30,7 +30,7 @@ Follow [Run an Ansible playbook]({{< relref "/docs/tutorials/ansible" >}}) and u
 Follow [Run Day-2 scripts and CLIs]({{< relref "/docs/tutorials/day2-scripts" >}}). [Build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}) and use the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) to return results. Bring the tools and permissions the job needs; the official Terraform and OpenTofu runners do not include the AWS CLI. An AWS CLI/Bash Day-2 recipe is planned.
 
 - [Schedule or request reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure periodic checks or request execution using the Kubernetes API.
-- [Run Day 2 on demand]({{< relref "/docs/tutorials/ondemand-day2" >}}): register once, request install/verify, and inspect the local result (candidate).
+- [Run Day 2 on demand]({{< relref "/docs/tutorials/ondemand-day2" >}}): register once, request install/verify, and inspect the local result (v0.5.0).
 
 ## Connect GitOps and governance
 

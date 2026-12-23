@@ -2,9 +2,9 @@
 
 The controller owns trigger admission and starts the registered Argo workflow. Triggers never grant workflow authorization or human approval.
 
-`Continuous` is the default when `spec.reconciliation.mode` is absent. It retains create/spec-change reconciliation and optional periodic checks. Candidate `OnDemand` waits for an explicit request: create, definition edits and elapsed time do not start a workflow. It reports Idle while eligible and waiting, rejects drift interval/cron and destroy settings, and retains infrastructure on definition deletion. Suspension, dependencies, exclusivity and retry checks remain in force.
+`Continuous` is the default when `spec.reconciliation.mode` is absent. It retains create/spec-change reconciliation and optional periodic checks. `OnDemand` (v0.5.0) waits for an explicit request: create, definition edits and elapsed time do not start a workflow. It reports Idle while eligible and waiting, rejects drift interval/cron and destroy settings, and retains infrastructure on definition deletion. Suspension, dependencies, exclusivity and retry checks remain in force.
 
-## Individual operations (unreleased candidate)
+## Individual operations (v0.5.0)
 
 Use one immutable `IaCStackRunRequest` per operation when inputs or independent event identities matter. It works in either mode with a registered authorization-enabled integration. `kubectl iacstack run STACK --name REQUEST -n NAMESPACE --input KEY=VALUE` captures the current stack UID/generation/revision before strict creation. Each request has its own status; three different requests do not share the slot below. Allowed overrides are a bounded map of declared input constraints, not arbitrary stack patches.
 
@@ -76,7 +76,7 @@ optimistic concurrency precondition when updating the same slot.
 The request is independent of periodic drift checks. An external system may update its authorized request slot through Kubernetes; the controller does not subscribe to event buses or cloud events. It does not change the stack
 spec, interrupt an active workflow, unblock a deleted or suspended stack, or
 replace the existing retry procedure for failed or blocked intents. The
-controller processes a pending slot under its existing eligibility rules. In candidate OnDemand, an eligible Idle definition can also consume an increment of this pre-seeded slot; its acknowledgement still uses `lastReconcileRequest`, and the slot still carries no overrides. Continuous behavior and coalescing are unchanged. The accepted UID, sequence, timestamp and
+controller processes a pending slot under its existing eligibility rules. In OnDemand, an eligible Idle definition can also consume an increment of this pre-seeded slot; its acknowledgement still uses `lastReconcileRequest`, and the slot still carries no overrides. Continuous behavior and coalescing are unchanged. The accepted UID, sequence, timestamp and
 workflow are recorded on the stack in `status.lastReconcileRequest`; read
 the workflow and stack status to see the execution result, not just acceptance.
 API server audit logs attribute writes to the actual authenticated identity.
@@ -84,10 +84,10 @@ The request does not accept a caller-supplied identity or cloud-event payload.
 
 ## Upgrade and verification
 
-Apply the candidate CRDs before upgrading a deployed controller. Helm's CRD
+Apply the v0.5.0 CRDs before upgrading a deployed controller. Helm's CRD
 install behavior is detailed in the [Helm lifecycle guide](../website/content/docs/operations/helm-lifecycle.md).
 The controller needs read-only `get/list/watch` access to request slots in
-the configured stack namespace. Use the candidate chart or updated Kustomize
+the configured stack namespace. Use the v0.5.0 chart or updated Kustomize
 manifests. Existing stacks need no spec changes or request slots.
 
 Use the [isolated Kind suite](../tests/e2e/README.md) to qualify the controls
@@ -119,7 +119,7 @@ Events do not include plan payloads, state, or approval tokens.
 
 ## Inspect one request
 
-For candidate individual operations, read the named record or a namespace-filtered list:
+For individual operations in v0.5.0, read the named record or a namespace-filtered list:
 
 ```sh
 kubectl iacstack request event-001 -n platform-system -o json

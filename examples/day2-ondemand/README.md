@@ -1,14 +1,14 @@
-# OnDemand local Day-2 recipe (candidate)
+# OnDemand local Day-2 recipe (v0.5.0)
 
-This unreleased reference requires the RFC-003 candidate Controller/CLI and Argo watching `day2-operations`. Published v0.4.0 does not implement individual requests or OnDemand mode. No AWS, Terraform state, Policy Gate or new product service is involved. An enrolled ConfigMap represents a local agent: install changes `data.agent` to installed; verify only reads it.
+This reference requires the v0.5.0 Controller/CLI and Argo watching `day2-operations`. Published v0.4.0 does not implement individual requests or OnDemand mode. No AWS, Terraform state, Policy Gate or new product service is involved. An enrolled ConfigMap represents a local agent: install changes `data.agent` to installed; verify only reads it.
 
 ## Optional setup
 
-Use dedicated `day2-operations` and `day2-targets` namespaces. The runner must include Bash, jq, sha256sum, kubectl and the matching candidate iacstack CLI. The ordinary Terraform/OpenTofu runners do not include kubectl. Bring your team's image with those tools; select it explicitly and preserve dependency notices/source obligations. No candidate image is asserted to be publicly released.
+Use dedicated `day2-operations` and `day2-targets` namespaces. The runner must include Bash, jq, sha256sum, kubectl and the matching v0.5.0 iacstack CLI. The ordinary Terraform/OpenTofu runners do not include kubectl. Bring your team's image with those tools; select it explicitly and preserve dependency notices/source obligations. This custom image is separate from the ordinary published runners.
 
 ```bash
 set -euo pipefail
-RUNNER_IMAGE=YOUR_TRUSTED_CANDIDATE_RUNNER_IMAGE
+RUNNER_IMAGE=YOUR_TRUSTED_DAY2_RUNNER_IMAGE
 [[ "$RUNNER_IMAGE" =~ ^[A-Za-z0-9][A-Za-z0-9._/@:-]+$ ]]
 docker run --rm --entrypoint bash "$RUNNER_IMAGE" -euc \
   'command -v jq kubectl sha256sum >/dev/null; iacstack kubectl run --help >/dev/null'

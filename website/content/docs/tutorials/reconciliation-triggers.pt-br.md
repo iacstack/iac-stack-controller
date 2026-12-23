@@ -66,7 +66,7 @@ Use a próxima sequência do recurso real; produtores simultâneos precisam coor
 | Reconciliação contínua em intervalos regulares | driftCheckInterval |
 | Horários agendados em um fuso | driftCheckSchedule |
 | Checar a intenção já declarada após um evento externo | IaCStackReconcileRequest |
-| Operação parametrizada, acompanhada individualmente | [OnDemand e pedidos individuais]({{< relref "/docs/tutorials/ondemand-day2" >}}) (candidata) |
+| Operação parametrizada, acompanhada individualmente | [OnDemand e pedidos individuais]({{< relref "/docs/tutorials/ondemand-day2" >}}) (v0.5.0) |
 
 Uma integração externa recebe seu evento, autentica e autoriza a solicitação e chama a API do Kubernetes. O controller não é um barramento de eventos e não aceita payload do evento nem permissões extras no recurso de reconciliação. O pedido individual tem contrato separado; versão e pré-requisitos estão na [referência da API]({{< relref "/docs/reference/run-requests" >}}).
 

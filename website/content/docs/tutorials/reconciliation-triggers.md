@@ -66,7 +66,7 @@ Use the next sequence from your actual slot; multiple producers must coordinate 
 | Continuous reconciliation at a regular interval | driftCheckInterval |
 | Scheduled time in a chosen timezone | driftCheckSchedule |
 | Recheck the same declared intent after an external event | IaCStackReconcileRequest |
-| A separately tracked, parameterized operation | [OnDemand and run requests]({{< relref "/docs/tutorials/ondemand-day2" >}}) (candidate) |
+| A separately tracked, parameterized operation | [OnDemand and run requests]({{< relref "/docs/tutorials/ondemand-day2" >}}) (v0.5.0) |
 
 An external integration receives its event, authenticates and authorizes the request, then calls the Kubernetes API. The controller is not an event bus and accepts neither an event payload nor additional permission via a reconcile slot. The individual request contract is separate; its version and prerequisites are documented in the [API reference]({{< relref "/docs/reference/run-requests" >}}).
 

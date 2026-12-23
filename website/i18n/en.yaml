@@ -33,7 +33,7 @@ iac_home_argo_requirement: "Argo Workflows is required to run stacks. The Kind q
 iac_home_reuse_link: "See what you can reuse from your existing CI."
 iac_home_kind_requirements: "First step with Docker or another Kind runtime, Kind, kubectl, Helm 3+, curl, and Bash. Use Linux/amd64 nodes; no AWS account is needed."
 iac_home_kind_next: "Then follow the quickstart to install Argo Workflows and IaC Stack, and verify the ConfigMap"
-iac_home_release_status: "Project status: pre-1.0. The release qualification scope is Terraform in Kind."
+iac_home_release_status: "Project status: pre-1.0. The release qualification scope is Terraform and OpenTofu in Kind."
 iac_home_gitops: "Next step: sync a stack from Git"
 iac_home_use_title: "What you can run"
 iac_home_use_provision: "Provision with Terraform or OpenTofu"

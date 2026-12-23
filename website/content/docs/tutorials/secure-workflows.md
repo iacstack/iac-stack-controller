@@ -82,7 +82,7 @@ The detailed qualification record and scope for the reinforced RFC-001 profile a
 
 The [OnDemand example]({{< relref "/docs/tutorials/ondemand-day2" >}}) saves an action context for a real enrolled local target. When adapting it, keep inputs as data, validate actual domain/enrollment and target UID, and bind the saved action plus target identity to the authorization token. Recheck immediately before claim and use target UID/resourceVersion preconditions at the write. A regex-valid identifier is not permission to operate on that resource.
 
-Use an authorization-enabled alias and compatible candidate CLI; pass `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}`. Preserve request UID, base/effective intent digests and frozen inputs across retry. A new request is a new operation; Submitted/Pending is neither business approval nor technical authorization. Retain the existing policy/human approval path when required, before authorization and mutation.
+Use an authorization-enabled alias and compatible v0.5.0 CLI; pass `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}`. Preserve request UID, base/effective intent digests and frozen inputs across retry. A new request is a new operation; Submitted/Pending is neither business approval nor technical authorization. Retain the existing policy/human approval path when required, before authorization and mutation.
 
 Keep request creation with maintainers until effective target authorization is installed and tested. Kubernetes create with resourceNames cannot restrict the stackRef of a new record. Do not distribute a generic requester Role as per-Stack authorization. Separate requester, approver, status-reader and runner permissions; client-declared actors are not authenticated attribution.
 

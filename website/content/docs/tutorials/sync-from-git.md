@@ -4,13 +4,13 @@ description: Use Argo CD to deliver a stack manifest and see how the controller 
 weight: 67
 ---
 
-This optional exercise takes the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) one step further. Instead of applying a stack with `kubectl`, you'll commit its declaration and let Argo CD deliver it. It creates a separate ConfigMap and keeps `hello-stack` untouched.
+This optional exercise connects GitOps to your [Kubernetes installation]({{< relref "/docs/getting-started/helm" >}}). Instead of applying a stack with `kubectl`, you'll commit its declaration and let Argo CD deliver it. It creates a separate ConfigMap and keeps `hello-stack` untouched.
 
 **Argo CD** syncs the manifest. **IaC Stack Controller** sees the change in Kubernetes and starts an attempt. **Argo Workflows** runs the registered pipeline. They are separate systems: a synced manifest does not mean the infrastructure change has completed.
 
 ## 1. Put a stack declaration in your repository
 
-Use a disposable Kind cluster where the quickstart works and Argo CD is already installed. You need an authorized sandbox repository and an Argo CD project permitted to read it and sync an `IaCStack` into `platform-system`. If you don't have Argo CD, see [its getting started guide](https://argo-cd.readthedocs.io/en/stable/getting_started/). Argo CD is not needed to run the other labs.
+Use an authorized Kubernetes sandbox with the direct example from the Helm installation guide and Argo CD installed. Confirm the controller, direct alias, runner and example namespaces are ready. The same steps use your selected Kubernetes context, regardless of the cluster distribution. You need an authorized sandbox repository and an Argo CD project permitted to read it and sync an `IaCStack` into `platform-system`. If you don't have Argo CD, see [its getting started guide](https://argo-cd.readthedocs.io/en/stable/getting_started/). Argo CD is not needed to run the other labs.
 
 Save this as `stacks/gitops-hello.yaml` in your sandbox Git repository. Commit it to the branch you will sync. Don't apply this file with `kubectl`.
 
@@ -37,7 +37,7 @@ The application repository contains the **declaration** above. `sourceRef` point
 
 ## 2. Sync from Git and observe the run
 
-In Argo CD, create an Application from the settings below. Replace the repository URL and branch with yours. Select your authorized project and the same Kind cluster. Use manual sync, with pruning off; this example syncs just one stack.
+In Argo CD, create an Application from the settings below. Replace the repository URL and branch with yours. Select your authorized project and the same Kubernetes cluster used by the controller. Use manual sync, with pruning off; this example syncs just one stack.
 
 | Application setting | Lab value |
 | --- | --- |
@@ -45,7 +45,7 @@ In Argo CD, create an Application from the settings below. Replace the repositor
 | Project | Your authorized sandbox project |
 | Repository URL and revision | Your declaration repository and the branch you committed to |
 | Path | `stacks` |
-| Destination | The quickstart Kind cluster, namespace `platform-system` |
+| Destination | The selected Kubernetes cluster, namespace `platform-system` |
 
 See the [Argo CD Application reference](https://argo-cd.readthedocs.io/en/stable/user-guide/application-specification/) for the equivalent fields in YAML.
 
@@ -66,6 +66,6 @@ Expect a Workflow name and `Hello from Git`. If Argo CD is synced but the resour
 
 Change only `spec.inputs.message` to `Updated from Git`, commit it to the same branch, refresh the Application and sync again. Repeat the checks above. Expect **a different Workflow name** and the ConfigMap message `Updated from Git`. Git changed the declaration; the controller coordinated a new execution of the same pipeline.
 
-This exercise uses the direct alias in a disposable cluster. A Git merge or an Argo CD sync does not replace approval of a Terraform plan in a workflow that requires it. See [where GitOps fits]({{< relref "/docs/concepts" >}}).
+This exercise uses the direct alias in a sandbox namespace. A Git merge or an Argo CD sync does not replace approval of a Terraform plan in a workflow that requires it. See [where GitOps fits]({{< relref "/docs/concepts" >}}).
 
-For cleanup, remove only this lab Application without cascading deletion. Delete the disposable cluster when done with the Kind labs. In a shared setup, removing an Application or pruning a stack is not a general-purpose Terraform teardown; review the stack's lifecycle policy first.
+For cleanup, remove only this lab Application without cascading deletion. Delete a disposable cluster only if you created it for this exercise. In an existing cluster, remove only the objects you own after checking lifecycle and state. In a shared setup, removing an Application or pruning a stack is not a general-purpose Terraform teardown; review the stack's lifecycle policy first.

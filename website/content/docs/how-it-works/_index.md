@@ -18,7 +18,7 @@ A **WorkflowTemplate** is the reusable recipe. A **Workflow** is one run of that
 
 ## Before the first run
 
-This is the setup order used by the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}). You can prepare the runner and its template earlier. The prerequisite is that the controller, alias, template, and runner identity are all in place **before** you apply the first stack.
+This is the setup order used in the [Kubernetes installation guide]({{< relref "/docs/getting-started/helm" >}}). You can prepare the runner and its template earlier. The prerequisite is that the controller, alias, template, and runner identity are all in place **before** you apply the first stack.
 
 1. **Have Kubernetes and Argo Workflows running.** Argo must watch the namespace that will receive the Workflows. In the lab it is `argo-workflows`. GitOps delivery is optional; there is no Argo CD or cloud prerequisite for this lab.
 2. **Install IaC Stack Controller and register the alias.** Its [Helm chart]({{< relref "/docs/getting-started/helm" >}}) installs the controller, the `IaCStack` CRD and its permissions. In the values, a workflow registration ties an alias to an Argo namespace, template, runner identity, and parameter mapping. Here is the registration from the direct lab:
@@ -41,7 +41,7 @@ This is the setup order used by the [Kind quickstart]({{< relref "/docs/getting-
    ```
 
    The alias `direct` is what the stack selects. The output mapping tells the controller which global Argo parameters contain the resolved source and the functional result. This isolated example has no technical authorization or human approval.
-   One installation can register multiple aliases in the same `workflows` list. For example, one stack selects `direct` in `spec.workflowRef.name` and another selects `governed`. Each alias can have its own template, ServiceAccount, and contract. If a stack omits the alias, the controller uses the configured `defaultWorkflow`. See the [three aliases in the EKS labs]({{< relref "/docs/eks-labs" >}}).
+   One installation can register multiple aliases in the same `workflows` list. For example, one stack selects `direct` in `spec.workflowRef.name` and another selects `governed`. Each alias can have its own template, ServiceAccount, and contract. If a stack omits the alias, the controller uses the configured `defaultWorkflow`. See [how to register your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}).
 
 3. **Apply the workflow bundle.** It contains the runner's Kubernetes ServiceAccount and its permissions, the script ConfigMap and the `WorkflowTemplate`. The ServiceAccount lets the pod report task results and access the target and state backend. The template defines an entrypoint, accepts the JSON `intent`, sets the runner image and calls the mounted `validate-plan-apply.sh`. It exposes the files the runner writes as the two mapped outputs. Put your own scripts and tools here, not in the controller.
 
@@ -99,6 +99,6 @@ spec:
     deletionPolicy: Retain
 ```
 
-This snippet is part of a stack. The workflow implements the check and reports the result to the controller. The interval schedules the attempt. The workflow policy determines whether detected drift needs review or can be corrected automatically. Try drift without AWS in the [Kind labs]({{< relref "/docs/kind-labs" >}}). To see governance for AWS resources, follow the [OPA lab on EKS]({{< relref "/docs/eks-labs/opa-governance" >}}).
+This snippet is part of a stack. The workflow implements the check and reports the result to the controller. The interval schedules the attempt. The workflow policy determines whether detected drift needs review or can be corrected automatically. See [reconciliation triggers]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) and [approval modes]({{< relref "/docs/operations/approval" >}}).
 
 [Architecture and responsibilities]({{< relref "/docs/architecture" >}}) · [Operations]({{< relref "/docs/operations" >}})

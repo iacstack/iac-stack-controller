@@ -14,10 +14,10 @@ IaC Stack connects the two through a common execution contract. An `IaCStack` re
 ## In two minutes
 
 - **What it does:** lets teams declare, reconcile, and track infrastructure changes through Kubernetes.
-- **What you install:** IaC Stack Controller and Argo Workflows in Kubernetes. Argo Workflows is the supported execution engine; Argo CD is optional. The Kind quickstart needs no cloud account.
+- **What you install:** IaC Stack Controller and Argo Workflows in Kubernetes. Argo Workflows is the supported execution engine; Argo CD is optional. A Kubernetes installation can use your existing cluster; a disposable local quickstart needs no cloud account.
 - **What you keep:** existing modules, state backend, and scripts. GitHub Actions or GitLab CI can request reconciliation if authorized, but cannot run as an IaC Stack execution engine. Port the execution steps to an Argo WorkflowTemplate, not the state.
 
-[Run a first stack in Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}})
+[Run a first stack on Kubernetes]({{< relref "/docs/getting-started/helm" >}}) · [Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}})
 
 ## Why use it?
 
@@ -62,7 +62,7 @@ The Go binary `iacstack` helps the pipeline read intent and produce a result in 
 
 Imagine a stack that declares three instances. The first execution plans and creates all three. If someone removes one outside IaC, a subsequent check can detect the difference. A governed workflow can restore the instance automatically or pause to let the team review the corrective plan.
 
-**Next step: [Create your first stack in Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
+**Next step: [Create your first stack on Kubernetes]({{< relref "/docs/getting-started" >}}).**
 
 Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) and [Platform Engineering integration]({{< relref "/docs/concepts/platform-engineering" >}}) to see how this interface fits GitOps, Backstage and internal developer platforms.
 

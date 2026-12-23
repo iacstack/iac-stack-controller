@@ -1,11 +1,11 @@
 ---
 title: Prepare o ambiente do exemplo Policy Gate
 linkTitle: Setup opcional do Gate
-description: Runner, Kind, namespaces e permissões separados do aprendizado do workflow.
+description: Prepare o runner, os namespaces e as permissões no Kubernetes.
 weight: 37
 ---
 
-O [guia de integração]({{< relref "/docs/tutorials/policy-gate" >}}) começa pelo workflow. Esta página prepara a infraestrutura opcional para executá-lo sem usar um cluster existente.
+O [guia de integração]({{< relref "/docs/tutorials/policy-gate" >}}) começa pelo workflow. Esta página explica como preparar o exemplo em seu cluster Kubernetes existente ou em um ambiente descartável opcional.
 
 ## Runner do exemplo
 
@@ -15,7 +15,11 @@ O runner inclui Terraform ou OpenTofu, a CLI IaC Stack v0.4.0, Gate v1.1.0, kube
 
 Para usar seu próprio runtime, mantenha o contrato de outputs e ajuste `runner-image`, fonte, backend e permissões. O módulo empacotado está fixado a uma revisão Git; a revisão da imagem/exemplo é registrada separadamente.
 
-## Kind descartável
+## Cluster Kubernetes existente
+
+Em um cluster autorizado, confirme a instalação do controller e do Argo, e se o Argo observa o namespace de execução. Baixe o pacote de exemplo, construa o runner escolhido com `build-runner.sh` e disponibilize a imagem pelo registry ou pelo mecanismo de distribuição do seu cluster. Configure `runner-image` no WorkflowTemplate com a referência disponível aos nós. Use os manifests de namespaces e RBAC do pacote apenas nos namespaces de exemplo que você controla, revise a ServiceAccount e mantenha os aliases existentes ao registrar o novo alias. O módulo de exemplo usa ConfigMaps no Kubernetes; para infraestrutura cloud real, configure as identidades, backend e rede do seu workflow. Volte ao [guia de integração]({{< relref "/docs/tutorials/policy-gate" >}}) para instalar o template, registrar o alias e criar a stack.
+
+## Ambiente local descartável com Kind (opcional)
 
 Pré-requisitos: Bash, Linux/WSL amd64, Docker, Kind, kubectl, Helm, curl e Git no PATH. [Baixe o pacote]({{< site-asset "examples/policy-gate/source.zip" >}}), extraia e execute na pasta extraída:
 

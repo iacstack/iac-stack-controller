@@ -34,7 +34,7 @@ ENGINE=terraform # ou opentofu
 kubectl apply -f "workflow-$ENGINE.yaml"
 ```
 
-O campo `runner-image` do template é a imagem preparada pelo seu time. O [setup opcional]({{< relref "/docs/tutorials/policy-gate-setup" >}}) constrói e carrega essa imagem no Kind.
+O campo `runner-image` do template é a imagem preparada pelo seu time. Disponibilize a imagem ao cluster de execução pelo registry ou mecanismo de distribuição de imagens da sua plataforma. O [setup opcional]({{< relref "/docs/tutorials/policy-gate-setup" >}}) explica o runner, as permissões e o ambiente de exemplo descartável.
 
 ## 2. Alias: conecte os outputs ao Controller
 

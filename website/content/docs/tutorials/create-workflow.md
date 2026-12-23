@@ -8,7 +8,7 @@ An IaCStack chooses a workflow alias. The alias points to an Argo WorkflowTempla
 
 ## 1. Clone a working WorkflowTemplate
 
-After the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}), stay in the `quickstart` directory and shell. Save a copy of the installed template without changing the original:
+Use a Kubernetes cluster with the controller, Argo Workflows and the direct example installed through the [Helm installation guide]({{< relref "/docs/getting-started/helm" >}}). Keep its example directory and chart variables. Confirm the selected context and adapt names/namespaces if your installation differs. Save a copy of the installed template without changing the original:
 
 ```bash
 kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct -o yaml > my-workflow.yaml

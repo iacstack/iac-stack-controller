@@ -16,4 +16,4 @@ Na aprovação gerenciada, dê a quem solicita apenas as permissões necessária
 
 A revisão de um PR pode controlar o que chega ao Git, mas não aprova uma execução em andamento. Não há integração nativa de aprovação via Slack ou PR. Para saber se há uma aprovação pendente, comece pelo [diagnóstico da stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 
-**Próximo passo:** [Teste um fluxo de aprovação nativa em Kind]({{< relref "/docs/kind-labs" >}}).
+**Próximo passo:** [Experimente um fluxo de aprovação nativa em um lab local]({{< relref "/docs/kind-labs" >}}).

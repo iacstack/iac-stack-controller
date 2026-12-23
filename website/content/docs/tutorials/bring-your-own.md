@@ -14,7 +14,7 @@ You can reuse the modules, backend, runner and governance from an existing pipel
 | Identity, target, backend, and state lock. | A consistent target binding and a single state writer. The pipeline and backend are responsible for those. |
 | When to review plans, remediate drift, or block apply. | Intent and results in the execution contract format. If the alias requires authorization, request and claim it before apply. Human approval is separate. |
 
-Want to see a change before migrating? [Add a real step in Kind]({{< relref "/docs/tutorials/create-workflow" >}}). For adopting existing state, follow the sequence below.
+Want to see a change before migrating? [Add a real step to a workflow]({{< relref "/docs/tutorials/create-workflow" >}}). For adopting existing state, follow the sequence below.
 
 ## Connect an existing pipeline
 

@@ -4,13 +4,13 @@ description: Entregue a declaração da stack pelo Argo CD e observe a reconcili
 weight: 67
 ---
 
-Este exercício opcional continua o [quickstart no Kind]({{< relref "/docs/getting-started/quickstart" >}}). Em vez de aplicar uma stack com `kubectl`, você vai versionar a declaração e deixar o Argo CD entregá-la. O exercício cria outro ConfigMap e não altera a `hello-stack`.
+Este exercício opcional conecta GitOps à sua [instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}). Em vez de aplicar uma stack com `kubectl`, você vai versionar a declaração e deixar o Argo CD entregá-la. O exercício cria outro ConfigMap e não altera a `hello-stack`.
 
 O **Argo CD** sincroniza o manifesto. O **IaC Stack Controller** vê a mudança no Kubernetes e inicia uma tentativa. O **Argo Workflows** roda a pipeline cadastrada. São sistemas distintos: ver o manifesto sincronizado não significa que a mudança de infraestrutura terminou.
 
 ## 1. Versione a declaração em um repositório seu
 
-Use um Kind descartável onde o quickstart funciona e o Argo CD já está instalado. Você precisa de um repositório de sandbox autorizado e de um projeto do Argo CD com permissão de ler o repositório e sincronizar uma `IaCStack` em `platform-system`. Se não tiver Argo CD, consulte o [guia oficial de primeiro acesso](https://argo-cd.readthedocs.io/en/stable/getting_started/). Os outros labs não dependem dele.
+Use um sandbox Kubernetes autorizado com o exemplo direto do guia Helm e Argo CD instalados. Confirme controller, alias direto, runner e namespaces do exemplo. Os passos usam seu contexto Kubernetes selecionado, independentemente da distribuição do cluster. Você precisa de um repositório de sandbox autorizado e de um projeto do Argo CD com permissão de ler o repositório e sincronizar uma `IaCStack` em `platform-system`. Se não tiver Argo CD, consulte o [guia oficial de primeiro acesso](https://argo-cd.readthedocs.io/en/stable/getting_started/). Os outros labs não dependem dele.
 
 Salve o exemplo como `stacks/gitops-hello.yaml` no seu repositório de sandbox. Faça commit na branch que vai sincronizar. Não use `kubectl apply` nesse arquivo.
 
@@ -37,7 +37,7 @@ O repositório da aplicação contém a **declaração** acima. O `sourceRef` ap
 
 ## 2. Sincronize e acompanhe a execução
 
-No Argo CD, crie uma Application com os dados abaixo. Substitua a URL e a branch pelas suas. Selecione o projeto autorizado e o mesmo cluster Kind. Use sincronização manual, sem prune. O exemplo sincroniza uma stack só.
+No Argo CD, crie uma Application com os dados abaixo. Substitua a URL e a branch pelas suas. Selecione o projeto autorizado e o mesmo cluster Kubernetes usado pelo controller. Use sincronização manual, sem prune. O exemplo sincroniza uma stack só.
 
 | Campo da Application | Valor do lab |
 | --- | --- |
@@ -45,7 +45,7 @@ No Argo CD, crie uma Application com os dados abaixo. Substitua a URL e a branch
 | Projeto | Seu projeto de sandbox autorizado |
 | Repositório e revisão | Seu repositório da declaração e a branch onde fez o commit |
 | Caminho | `stacks` |
-| Destino | O cluster Kind do quickstart, namespace `platform-system` |
+| Destino | O cluster Kubernetes selecionado, namespace `platform-system` |
 
 A [referência da Application do Argo CD](https://argo-cd.readthedocs.io/en/stable/user-guide/application-specification/) mostra os campos equivalentes em YAML.
 
@@ -68,4 +68,4 @@ Altere só `spec.inputs.message` para `Updated from Git`, faça commit na mesma 
 
 Este exercício usa o alias direto em um cluster descartável. O merge ou a sincronização não substitui a aprovação do plano Terraform quando o workflow escolhido exige essa etapa. Veja [onde o GitOps entra]({{< relref "/docs/concepts" >}}).
 
-Para limpar, remova só a Application do lab sem exclusão em cascata. Exclua o cluster descartável no fim dos labs Kind. Em um ambiente compartilhado, remover a Application ou usar prune na stack não substitui o teardown do Terraform: confira antes a política de ciclo de vida da stack.
+Para limpar, remova só a Application do lab sem exclusão em cascata. Exclua um cluster descartável somente se o criou para este exercício. Em cluster existente, remova apenas os objetos de sua propriedade depois de conferir lifecycle e state. Em um ambiente compartilhado, remover a Application ou usar prune na stack não substitui o teardown do Terraform: confira antes a política de ciclo de vida da stack.

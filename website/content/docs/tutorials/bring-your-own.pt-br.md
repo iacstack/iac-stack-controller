@@ -14,7 +14,7 @@ Reaproveite módulos, backend, runner e governança de uma pipeline existente, i
 | Identidade, alvo, backend e lock do state. | Um vínculo consistente com o alvo e um único escritor do state. Isso é responsabilidade da pipeline e do backend. |
 | Quando revisar um plano, corrigir drift ou bloquear um apply. | A intenção e os resultados no formato do contrato. Se o alias exige autorização, publique o pedido e faça o claim antes de aplicar. Aprovação humana não substitui isso. |
 
-Quer ver uma alteração antes de migrar? [Adicione uma etapa real no Kind]({{< relref "/docs/tutorials/create-workflow" >}}). Para adoção de um state existente, siga o roteiro abaixo.
+Quer ver uma alteração antes de migrar? [Adicione uma etapa real ao workflow]({{< relref "/docs/tutorials/create-workflow" >}}). Para adoção de um state existente, siga o roteiro abaixo.
 
 ## Conecte uma pipeline existente
 

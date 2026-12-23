@@ -16,4 +16,4 @@ For managed approval, give requesters only the stack or reconcile-request permis
 
 A PR review can govern what reaches Git; it does not approve an active execution. There is no built-in Slack or PR approval integration. To understand whether a run is waiting on approval, start with [stack diagnostics]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 
-**Next step:** [Try a native approval flow in Kind]({{< relref "/docs/kind-labs" >}}).
+**Next step:** [Try a native approval flow in a local lab]({{< relref "/docs/kind-labs" >}}).

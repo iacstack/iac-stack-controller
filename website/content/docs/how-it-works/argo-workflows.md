@@ -39,7 +39,7 @@ The `intent` parameter carries the stack request. The runner reads it with `iacs
 3. **Register the integration.** Set the alias, WorkflowTemplate, namespace, ServiceAccount and contract mapping in the controller. Configure the authorization mode. Use the alias in the stack.
 4. **Report the outcome.** Pass the resolved source and target binding, any progress the workflow observes, and the final result. Workflows with authorization enabled request and claim the controller grant before applying. Human approval can be modeled as a separate Argo suspension step.
 
-In the Kind quickstart, inspect the template and its executions after applying the manifests:
+In the Kubernetes installation example, inspect the template and its executions after applying the manifests. Adjust the names and namespaces for your installation:
 
 ```bash
 kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct

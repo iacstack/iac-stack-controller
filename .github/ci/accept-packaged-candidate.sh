@@ -245,8 +245,8 @@ docker image save --output "$work/runner-import.tar" "$candidate_runner"
 [[ "$(verify_saved_config "$work/controller-import.tar")" == "$controller_config" ]]
 [[ "$(verify_saved_config "$work/runner-import.tar")" == "$runner_config" ]]
 kind load docker-image --name "$cluster" "$controller" "$candidate_runner"
-[[ "$(docker exec "$node" crictl inspecti "$controller" -o json | jq -er .status.id)" == "$controller_config" ]]
-[[ "$(docker exec "$node" crictl inspecti "$candidate_runner" -o json | jq -er .status.id)" == "$runner_config" ]]
+[[ "$(docker exec "$node" crictl inspecti -o json "docker.io/library/$controller" | jq -er .status.id)" == "$controller_config" ]]
+[[ "$(docker exec "$node" crictl inspecti -o json "docker.io/library/$candidate_runner" | jq -er .status.id)" == "$runner_config" ]]
 echo "Imported OCI configs: controller=$controller_config; runner=$runner_config" >> "$GITHUB_STEP_SUMMARY"
 example="$work/quickstart"
 cp -R website/static/examples/quickstart "$example"
@@ -383,7 +383,7 @@ check_controller_pod() {
     select(length == 1) | .[0]')" || return 1
   rs_uid="$(jq -er '.metadata.uid | select(type == "string" and length > 0)' <<<"$rs")" || return 1
   selector="$(jq -ce '.spec.selector.matchLabels | select(type == "object" and length > 0)' <<<"$rs")" || return 1
-  image_proof="$(docker exec "$node" crictl inspecti "$controller" -o json)" || return 1
+  image_proof="$(docker exec "$node" crictl inspecti -o json "$controller")" || return 1
   jq -e --arg expected "$expected_config" '.status.id == $expected' <<<"$image_proof" >/dev/null || return 1
   kubectl -n "$ns" get pods -o json | jq -e --arg uid "$rs_uid" --arg image "$controller" \
     --arg config "$config" --argjson selector "$selector" --argjson proof "$image_proof" '

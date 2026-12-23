@@ -99,11 +99,15 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	if w != nil && !contractError && w.Resolution != nil {
 		resolved := M{"reference": w.Resolution.Reference, "binding": w.Resolution.Binding}
 		run["resolvedSource"] = resolved
-		values["resolvedSource"] = resolved
+		if len(obj(run["runRequest"])) == 0 {
+			values["resolvedSource"] = resolved
+		}
 	}
 	if w != nil && w.Progress != nil && w.Progress.DriftDetected && !yes(run["drift"]) && !contractError {
 		run["drift"] = true
-		values["lastDriftTime"] = r.stamp()
+		if len(obj(run["runRequest"])) == 0 {
+			values["lastDriftTime"] = r.stamp()
+		}
 		if !w.Phase.Terminal() {
 			return again(r.report(ctx, o, "DriftDetected", "ExternalChange", request.Workflow, values))
 		}
@@ -137,8 +141,17 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		delete(run, "dependencyInterrupted")
 	}
 	kind, reason, phase := terminalResult(run, w, applying, contractError)
-	run["finishedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), kind, reason, string(phase)
-	values["lastCheckTime"] = r.stamp()
+	resultKind := kind
+	if len(obj(run["runRequest"])) > 0 && kind == "Ready" {
+		run["requestResultReason"] = reason
+		resultKind = "RunSucceeded"
+		kind = "Idle"
+		reason = "RunSucceeded"
+	}
+	run["finishedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), resultKind, reason, string(phase)
+	if len(obj(run["runRequest"])) == 0 {
+		values["lastCheckTime"] = r.stamp()
+	}
 	if changed {
 		kind, reason = "ReconcilePending", "PreviousExecutionFinished"
 	}
@@ -171,11 +184,8 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	if !eligible {
 		return done(r.report(ctx, o, "ReconcilePending", dependency, "Verifique o grafo e o estado das stacks do namespace.", M{}))
 	}
-	// The additive API may be installed before the individual-request runtime.
-	// Never interpret OnDemand as a legacy GitOps trigger during that rollout.
-	if obj(obj(o.Object["spec"])["reconciliation"])["mode"] == string(api.ReconciliationOnDemand) {
-		return done(r.report(ctx, o, "Idle", "OnDemandIdle", "Aguardando solicitação explícita elegível.", M{}))
-	}
+	// OnDemand admission/Idle is handled by reconcileRequestedAttempt before
+	// this legacy scheduler; a frozen request retry follows this shared path.
 	trigger := "GitOps"
 	var reconcileRequest M
 	var scheduleKind string
@@ -240,6 +250,9 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	if !scheduledFor.IsZero() {
 		next["triggerSchedule"] = scheduleKind
 		next["scheduledFor"] = scheduledFor.UTC().Format(time.RFC3339Nano)
+	}
+	if trigger == "Retry" && len(obj(run["runRequest"])) > 0 {
+		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = copyMap(obj(run["runRequest"])), copyMap(obj(run["baseIntent"])), run["requestAcceptedAt"]
 	}
 	next["integration"] = desiredEngine.Snapshot()
 	if desiredName != "" {

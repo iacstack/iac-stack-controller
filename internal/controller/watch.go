@@ -80,10 +80,25 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		}
 		return []reconcile.Request{{NamespacedName: client.ObjectKeyFromObject(o)}}
 	})
+	individualRequests := handler.EnqueueRequestsFromMapFunc(func(_ context.Context, o client.Object) []reconcile.Request {
+		if !r.watchesNamespace(o.GetNamespace()) {
+			return nil
+		}
+		raw := o.(*unstructured.Unstructured)
+		name := str(obj(obj(raw.Object["spec"])["stackRef"])["name"])
+		if name == "" {
+			return nil
+		}
+		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: o.GetNamespace(), Name: name}}}
+	})
+	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-run-request").For(RunRequestObject(), builder.WithPredicates(changed)).WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(&RunRequestReconciler{Parent: r}); err != nil {
+		return err
+	}
 	return ctrl.NewControllerManagedBy(m).Named("iacstack").
 		For(stackObject(), builder.WithPredicates(changed)).
 		Watches(stackObject(), neighbors, builder.WithPredicates(changed)).
 		Watches(executionObject, executionHandler, builder.WithPredicates(changed)).
 		Watches(ReconcileRequestObject(), requests, builder.WithPredicates(changed)).
+		Watches(RunRequestObject(), individualRequests, builder.WithPredicates(changed)).
 		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(observability.TraceReconciler(r, tracer))
 }

@@ -110,7 +110,7 @@ MCP, SARIF and Backstage remain ambitious Q1 objectives with their own maturity 
 ### Working agreements and public launch
 
 - Small, independently reviewable PRs. Agree on contracts before implementing them and use automated contract tests and independent review.
-- Maintain English/Portuguese documentation alongside implemented features. Keep reference patterns distinct from executable, qualified labs. Preserve the existing docs-only CI scope.
+- Maintain English/Portuguese documentation alongside implemented features. Qualify rigorously in Labs and publish simple, complete, human-readable workflows first. Keep technical evidence and advanced hardening in the separate qualification/security track; enrich public documentation progressively as adoption needs arise. Do not equate a learning example with the reinforced qualification profile. Keep reference patterns distinct from executable, qualified labs. Preserve the existing docs-only CI scope.
 - Keep Kind, AWS sandbox, release upgrade, scale and community feedback evidence separate. Reuse validations where appropriate rather than repeating expensive batteries for documentation-only changes.
 - Review the roadmap weekly and adjust priorities against evidence; concentrate maintainer effort on product/architecture decisions, real-world qualification and community feedback.
 - Public positioning: **declare, verify, execute and track infrastructure changes**, preserving existing modules, state, tools and team-owned policies. AI-assisted development amplifies the experience; it does not replace deterministic governance, nor is AI adoption required.

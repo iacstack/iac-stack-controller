@@ -118,26 +118,47 @@ jobs:
           helm version --short
           docker buildx version
       - name: Executar cenários no Kind
+        id: kind
         env:
           IAC_ENGINE: ${{ matrix.engine }}
           SCENARIOS: ${{ matrix.scenarios }}
         run: |
-          set -o pipefail
+          set -euo pipefail
           mkdir -p "$RUNNER_TEMP/iacstack-diagnostics"
           read -r -a scenarios <<< "$SCENARIOS"
           args=()
           for scenario in "${scenarios[@]}"; do args+=(--scenario "$scenario"); done
+          printf 'started_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          kind_exit=0
           "$RUNNER_TEMP/iacstack-venv/bin/python" -u tests/e2e/run.py \
             --engine "$IAC_ENGINE" --timeout 420 --diagnostics "$RUNNER_TEMP/iacstack-diagnostics" "${args[@]}" \
-            2>&1 | tee "$RUNNER_TEMP/iacstack-diagnostics/run.log"
-      - uses: actions/upload-artifact@v4
+            > "$RUNNER_TEMP/iacstack-diagnostics/run.log" 2>&1 || kind_exit=$?
+          printf 'exit_code=%s\n' "$kind_exit" >> "$GITHUB_OUTPUT"
+          printf 'finished_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          exit "$kind_exit"
+      - name: Export bounded Kind summary
+        id: export
         if: always()
+        env:
+          IAC_ENGINE: ${{ matrix.engine }}
+          GROUP: ${{ matrix.group }}
+          SCENARIOS: ${{ matrix.scenarios }}
+          KIND_OUTCOME: ${{ steps.kind.outcome }}
+          KIND_EXIT_CODE: ${{ steps.kind.outputs.exit_code }}
+          KIND_STARTED_AT: ${{ steps.kind.outputs.started_at }}
+          KIND_FINISHED_AT: ${{ steps.kind.outputs.finished_at }}
+        run: |
+          python3 .github/ci/export-kind-summary.py \
+            --source "$GITHUB_WORKSPACE" --output "$RUNNER_TEMP/iacstack-export" \
+            --engine "$IAC_ENGINE" --group "$GROUP" --scenarios "$SCENARIOS" \
+            --outcome "$KIND_OUTCOME" --exit-code "$KIND_EXIT_CODE" \
+            --started-at "$KIND_STARTED_AT" --finished-at "$KIND_FINISHED_AT"
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && steps.export.outputs.ready == 'true' }}
         with:
           name: iacstack-e2e-${{ matrix.engine }}-${{ matrix.group }}
-          path: |
-            ${{ runner.temp }}/iacstack-diagnostics
-            !${{ runner.temp }}/iacstack-diagnostics/**/kubeconfig
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/iacstack-export/summary.json
+          if-no-files-found: error
           retention-days: 7
   gate:
     name: Regression gate

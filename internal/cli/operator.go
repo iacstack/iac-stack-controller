@@ -159,7 +159,9 @@ type operatorStack struct {
 	Status           struct {
 		Execution struct {
 			Workflow, WorkflowUID string
-			Integration           struct{ Namespace string }
+			Integration           struct{ Namespace, Engine, APIVersion, Kind, SHA256 string }
+			Children              map[string]string
+			Review                struct{ UID, Digest, PlanID, TaskUID string }
 			Approval              execution.ApprovalGate
 		}
 	}
@@ -305,6 +307,22 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 	}
 	if opt.action == "retry" {
 		return submitRetry(ctx, opt, kube, raw, out)
+	}
+	if x.Integration.Engine == "tekton" {
+		if opt.action != "reject" {
+			dest := out
+			if opt.action == "approve" {
+				dest = io.Discard
+			}
+			if err := tektonOperation(ctx, opt, stack, kube, dest); err != nil {
+				return err
+			}
+			if opt.action != "approve" {
+				return nil
+			}
+		}
+	} else if x.Integration.Engine != "" && x.Integration.Engine != "argo" {
+		return errors.New("unsupported execution engine")
 	}
 	// Decisions are bound to the reviewed plan and workflow UID in stack
 	// status. Keep the original least-privilege contract: the client need

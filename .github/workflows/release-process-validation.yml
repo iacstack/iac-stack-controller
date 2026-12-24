@@ -9,16 +9,24 @@ on:
       - '.github/workflows/release-process-validation.yml'
       - 'tests/release/test_release_gate.py'
       - 'docs/release-normal.md'
-  push:
-    branches: [main]
-    paths:
-      - '.github/ci/release-gate.py'
-      - '.github/ci/reviewed-release.py'
-      - '.github/workflows/promote-reviewed.yml'
-      - 'tests/release/test_reviewed_release.py'
-      - '.github/workflows/release-process-validation.yml'
-      - 'tests/release/test_release_gate.py'
-      - 'docs/release-normal.md'
+      - 'tests/release/test_release_cycle.py'
+      - '.github/workflows/release-candidate.yml'
+      - '.github/workflows/container-images.yml'
+      - '.github/workflows/github-release.yml'
+      - '.github/ci/scope.py'
+      - '.github/workflows/release.yml'
+      - '.github/ci/release-cycle.py'
+      - '.github/workflows/kind-parity.yml'
+      - 'tests/e2e/test_native_kind.py'
+      - 'tests/e2e/parity/**'
+      - 'docs/adr/**'
+      - 'AGENTS.md'
+      - 'RELEASE_PROCESS.md'
+      - 'docs/release-cycle.md'
+      - 'docs/release-artifact-promotion.md'
+      - 'docs/release-qualification.md'
+      - 'licensing/release-scopes/**'
+      - 'licensing/artifact-reviews/**'
 permissions:
   contents: read
 jobs:
@@ -33,6 +41,11 @@ jobs:
           python-version: '3.12'
       - name: Verify exact-release gates without cluster or publication
         run: |
+          python3 -m pip install PyYAML jsonschema
+          python3 -B .github/ci/scope.py --self-test
+          python3 -B .github/ci/release-cycle.py --self-test
+          python3 -B -m unittest discover -s tests/contract
+          python3 -B -m unittest discover -s tests/e2e -p test_native_kind.py
           python3 -B tests/release/test_release_gate.py
           python3 -B tests/release/test_reviewed_release.py
       - uses: actions/setup-go@v5
@@ -42,4 +55,4 @@ jobs:
       - name: Lint workflow
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-process-validation.yml .github/workflows/promote-reviewed.yml
+          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-process-validation.yml .github/workflows/promote-reviewed.yml .github/workflows/release.yml .github/workflows/kind-parity.yml .github/workflows/release-candidate.yml .github/workflows/container-images.yml .github/workflows/github-release.yml

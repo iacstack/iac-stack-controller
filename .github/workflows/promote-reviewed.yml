@@ -19,7 +19,16 @@ env:
   PACKET: ${{ inputs.packet_sha256 }}
 
 jobs:
+  historical:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Use Controller release on main
+        run: |
+          echo "::error::Historical workflow. Use release.yml and docs/release-cycle.md."
+          exit 1
   promote:
+    needs: historical
     if: github.repository == 'iacstack/iac-stack-controller' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 75

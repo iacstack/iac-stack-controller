@@ -1,0 +1,147 @@
+name: Controller release
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        type: choice
+        required: true
+        options: [stage, prepare-acceptance, scan-controller, packet, promote]
+      version:
+        type: string
+        required: true
+      packet_sha256:
+        description: Approved G2 hash for promotion
+        type: string
+        default: ''
+permissions: {}
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+env:
+  VERSION: ${{ inputs.version }}
+  PACKET: ${{ inputs.packet_sha256 }}
+jobs:
+  select:
+    if: github.ref == 'refs/heads/main' && github.repository == 'iacstack/iac-stack-controller'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      candidate: ${{ steps.select.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: select
+        env:
+          ENABLED: ${{ vars.PRIVATE_RELEASE_STORE_APPROVED }}
+        run: |
+          set -eu
+          test "$ENABLED" = true || { echo "Configure approved private storage and restricted runner group first"; exit 1; }
+          [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          candidate=$(jq -er --arg version "$VERSION" 'select(.status=="approved" and .gate=="G1" and .version==$version) | .candidateSHA | select(test("^[0-9a-f]{40}$"))' "licensing/release-scopes/$VERSION.json")
+          echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
+  prepare:
+    name: Private release / ${{ inputs.phase }}
+    needs: select
+    if: inputs.phase != 'promote'
+    environment: controller-release
+    runs-on:
+      group: controller-private-release
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    env:
+      CANDIDATE: ${{ needs.select.outputs.candidate }}
+      RELEASE_STORE: ${{ vars.CONTROLLER_RELEASE_STORE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          ref: ${{ needs.select.outputs.candidate }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Execute selected phase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: ${{ inputs.phase }}
+        run: python3 -B control/.github/ci/release-cycle.py "$PHASE"
+  promote:
+    name: Private release / promote
+    needs: select
+    if: inputs.phase == 'promote'
+    environment: controller-release
+    runs-on:
+      group: controller-private-release
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+      packages: write
+    env:
+      CANDIDATE: ${{ needs.select.outputs.candidate }}
+      RELEASE_STORE: ${{ vars.CONTROLLER_RELEASE_STORE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          ref: ${{ needs.select.outputs.candidate }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Execute selected phase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: ${{ inputs.phase }}
+        run: python3 -B control/.github/ci/release-cycle.py "$PHASE"
+      - name: Verify anonymous consumer pulls and accepted CLI
+        if: inputs.phase == 'promote'
+        run: |
+          set -euo pipefail
+          root="$RELEASE_STORE/$VERSION/$CANDIDATE"
+          receipt="$root/promotion.json"
+          test "$(jq -er .packet_sha256 "$receipt")" = "$PACKET"
+          test "$(jq -er .main_sha "$receipt")" = "$GITHUB_SHA"
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous-docker"
+          export HELM_REGISTRY_CONFIG="$RUNNER_TEMP/anonymous-helm.json"
+          mkdir "$DOCKER_CONFIG"
+          printf '{"auths":{}}\n' > "$HELM_REGISTRY_CONFIG"
+          for target in controller runner-opentofu runner-terraform; do
+            repo="ghcr.io/iacstack/iacstack-$target"
+            ref="$repo:$VERSION"
+            digest=$(jq -er --arg t "$target" '.digests[$t]' "$receipt")
+            docker pull --platform linux/amd64 "$ref"
+            docker inspect "$ref" | jq -e --arg want "$repo@$digest" --arg v "$VERSION" \
+              --arg src "$(jq -er .source_sha "$receipt")" '.[0] |
+              (.RepoDigests | index($want) != null) and
+              .Config.Labels["org.opencontainers.image.revision"] == $src and
+              .Config.Labels["org.opencontainers.image.version"] == $v'
+            if [[ "$target" != controller ]]; then
+              cid=$(docker create --pull never "$ref")
+              docker cp "$cid:/usr/local/bin/iacstack" "$RUNNER_TEMP/$target-cli"
+              docker rm "$cid"
+              cmp "$root/acceptance-cli/iacstack" "$RUNNER_TEMP/$target-cli"
+            fi
+          done
+          helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version "${VERSION#v}" \
+            --destination "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/chart-pull.log"
+          test "$(awk '/^Digest: sha256:/ {print $2}' "$RUNNER_TEMP/chart-pull.log")" = "$(jq -er .digests.chart "$receipt")"
+          echo "$(jq -er .chart_archive_sha256 "$receipt")  $RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" | sha256sum -c -
+          jq '{version,source_sha,source_tree,main_sha,packet_sha256,accepted_manifest_sha256,review_sha256,digests,
+            corresponding_source,chart_archive_sha256}' "$receipt" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Verify and mark Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B control/.github/ci/release-cycle.py latest

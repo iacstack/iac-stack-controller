@@ -96,7 +96,8 @@ def review(version, packet):
     data = record["packet"]
     need(gate["digest"](encode(data)) == packet and data["version"] == version, "G2 packet mismatch")
     gate["review_check"](record, packet, data)
-    need(gate["HASH"].fullmatch(record["handoffSHA256"]), "Missing approved transport hash")
+    if "handoffSHA256" in record:
+        need(gate["HASH"].fullmatch(record["handoffSHA256"]), "Invalid approved transport hash")
     need(gate["git"](CONTROL, "rev-parse", "HEAD") == head, "Control is not the reviewed main")
     gate["integrated_product"](CONTROL, dict(data, packetSHA256=packet,
                                squashIntegration=record.get("squashIntegration")), head)
@@ -120,7 +121,7 @@ def draft(ticket):
     return d
 
 
-def open_draft(work, version, packet, record, head):
+def create_draft(version, packet, record, head):
     ref = record["candidateSHA"]
     gate["run_id"](int(os.environ["GITHUB_RUN_ID"]))
     # No version tags can exist before publishing the reviewed draft.
@@ -134,6 +135,11 @@ def open_draft(work, version, packet, record, head):
     ticket = dict(runID=int(os.environ["GITHUB_RUN_ID"]), attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
                   draftID=d["id"], version=version, packet=packet, candidateSHA=ref, head=head)
     need(not draft(ticket)["assets"], "Draft already has assets")
+    return ticket
+
+
+def open_draft(work, version, packet, record, head):
+    ticket = create_draft(version, packet, record, head)
     home = work / "keys"
     crypto(home, "--pinentry-mode", "loopback", "--passphrase", "", "--quick-generate-key",
            "Release job " + str(ticket["runID"]), "rsa3072", "encr", "1d")

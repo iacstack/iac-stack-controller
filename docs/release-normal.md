@@ -1,5 +1,7 @@
 # Normal release path
 
+**Current operator entry point.** Follow the [Controller delivery cycle](release-cycle.md) for PR routing, source qualification, the private Actions build, artifact acceptance, G2, promotion and documentation. Earlier release-specific commands below describe their original versions.
+
 One version-independent gate; no change to runtime code or frozen candidate. The old v0.4/v0.5 workflows and their exact evidence remain historical; do not select them for a new version. Existing license text, notices, source delivery and actual-artifact inventory checks are mandatory.
 
 ## One release, two human decisions

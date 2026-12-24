@@ -21,7 +21,16 @@ permissions:
   actions: read
 
 jobs:
+  historical:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Use Controller release on main
+        run: |
+          echo "::error::Historical workflow. Use release.yml and docs/release-cycle.md."
+          exit 1
   core:
+    needs: historical
     permissions:
       contents: read
       actions: read
@@ -31,12 +40,14 @@ jobs:
     with:
       release: true
   regression:
+    needs: historical
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/iacstack-kind-e2e.yml
     with:
       profile: full
       reuse_run_id: ${{ inputs.regression_run_id }}
   security:
+    needs: historical
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
@@ -45,6 +56,7 @@ jobs:
     with:
       profile: full
   build:
+    needs: historical
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/image-build.yml
 

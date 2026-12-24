@@ -53,7 +53,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  historical:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Use Controller release on main
+        run: |
+          echo "::error::Historical workflow. Use release.yml and docs/release-cycle.md."
+          exit 1
   candidate:
+    needs: historical
     if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'package' && github.ref == 'refs/heads/test/release-homologation'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -119,6 +128,7 @@ jobs:
           retention-days: 7
 
   promote:
+    needs: historical
     name: Promote accepted OCI bundle to GHCR
     concurrency:
       group: publish-release
@@ -156,6 +166,7 @@ jobs:
           retention-days: 30
 
   acceptance:
+    needs: historical
     if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'accept' && inputs.version == 'v0.5.0' && github.ref == 'refs/heads/test/v050-packaged-kind'
     name: Acceptance / ${{ matrix.engine }} / ${{ matrix.mode }}
     runs-on: ubuntu-latest
@@ -207,6 +218,7 @@ jobs:
         run: bash .github/ci/accept-packaged-candidate.sh
 
   qualify_inputs:
+    needs: historical
     name: Verify frozen v0.5.0 qualification inputs
     if: github.repository == 'iacstack/iac-stack-controller' && inputs.operation == 'qualify' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Trusted Actions entry point for a private release volume."""
+import argparse
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+delivery = runpy.run_path(str(ROOT / ".github/ci/reviewed-release.py"))
+g = delivery["gate"]
+WORKFLOW = ".github/workflows/release.yml"
+PHASES = ("stage", "prepare-acceptance", "scan-controller", "packet", "promote", "latest")
+
+
+def verify_producer(folder, version):
+    producer = g["read"](folder / "producer.json")
+    run = g["gh"]("actions/runs/" + g["run_id"](producer["producerRunID"]))
+    g["need"](run["id"] == producer["producerRunID"] and run["path"] == WORKFLOW and run["repository"]["full_name"] == g["REPO"]
+              and run["head_repository"]["full_name"] == g["REPO"] and run["head_branch"] == "main"
+              and run["head_sha"] == producer["controlPlaneSHA"] and run["event"] == "workflow_dispatch"
+              and run["status"] == "completed" and run["conclusion"] == "success"
+              and producer["version"] == version, "Official producer run mismatch")
+    jobs = g["gh"]("actions/runs/" + str(run["id"]) + "/attempts/" +
+                   g["run_id"](producer["producerAttempt"]) + "/jobs")
+    g["need"](any(j["name"] == "Private release / stage" and j["conclusion"] == "success"
+                  for j in jobs["jobs"]), "Successful build attempt required")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("phase", choices=PHASES, nargs="?")
+    p.add_argument("--self-test", action="store_true")
+    args = p.parse_args()
+    if args.self_test:
+        import unittest
+        suite = unittest.defaultTestLoader.discover(str(ROOT / "tests/release"), pattern="test_release_cycle.py")
+        sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())
+    version = os.environ["VERSION"]
+    g["need"](args.phase and g["VERSION"].fullmatch(version) and "-" not in version, "Expected stable release version")
+    scope, head, _ = g["trusted_main"]("licensing/release-scopes/" + version + ".json")
+    g["need"](os.environ.get("GITHUB_WORKFLOW_REF") == g["REPO"] + "/" + WORKFLOW + "@refs/heads/main"
+              and head == os.environ["GITHUB_SHA"] == g["git"](ROOT, "rev-parse", "HEAD"), "Trusted workflow required")
+    candidate = ROOT.parent / "candidate"
+    g["scope_check"](scope, version, g["source_id"](candidate))
+    base = g["private_dir"](Path(os.environ["RELEASE_STORE"]))
+    folder = g["private_dir"](base / version / scope["candidateSHA"])
+    if args.phase == "stage":
+        g["need"](not g["git"](ROOT, "ls-remote", "--tags", "https://github.com/" + g["REPO"],
+                               "refs/tags/" + version), "Existing release tag")
+    if args.phase == "latest":
+        packet = os.environ["PACKET"]
+        review, _ = delivery["review"](version, packet)
+        ticket = delivery["create_draft"](version, packet, review, head)
+        os.environ["DRAFT_ID"] = str(ticket["draftID"])
+        delivery["publish"](review, packet, head)
+        return
+    if args.phase != "stage":
+        verify_producer(folder, version)
+    command = [sys.executable, "-B", str(ROOT / ".github/ci/release-gate.py"), args.phase,
+               "--candidate", str(candidate), "--version", version, "--private", str(folder)]
+    if args.phase == "scan-controller":
+        command += ["--trivy-archive", str(base / "tools" / ("trivy_" + g["scanner_pin"](candidate)[0] + "_linux_amd64.tar.gz"))]
+    if args.phase == "promote":
+        record, _ = delivery["review"](version, os.environ["PACKET"])
+        g["need"](g["sha"](folder / "review-packet.json") == record["packetSHA256"] and
+                  g["sha"](folder / "producer.json") == record["packet"]["producerSHA256"], "Selected packet differs")
+    if args.phase == "packet":
+        raw = subprocess.check_output(command)
+        target = folder / "review-packet.json"
+        if target.exists():
+            g["need"](target.read_bytes() == raw, "Packet changed after review preparation")
+        else:
+            with target.open("xb") as f:
+                f.write(raw)
+        print("Review packet SHA-256", g["digest"](raw))
+    else:
+        subprocess.run(command, check=True)
+
+
+if __name__ == "__main__":
+    main()

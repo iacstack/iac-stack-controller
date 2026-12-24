@@ -196,6 +196,7 @@ class Lab:
         self.release = False
         self.names = []
         self.reported_phase = {}
+        self.qualification = None
         require(re.fullmatch(r"iacstack-e2e-[0-9]+-[0-9]+-(tofu|terraform)", self.ns), "Unsafe test namespace")
         require(len(self.ns) <= 63 and re.fullmatch(r"[a-z][a-z0-9-]{3,23}", self.session), "Invalid lab session")
         require(self.prefix == f"iacstack-eks-e2e/{self.session}", "Invalid lab prefix")
@@ -359,6 +360,10 @@ class Lab:
                 alias.pop("namespace", None)
                 alias["namespaceMode"] = "stack"
             values["workflows"].append(alias)
+        if os.environ.get("EKS_QUALIFICATION_PROFILE") == "v050" and os.environ.get("EKS_TEST_SUITE") == "full":
+            from v050.profile import Qualification
+            self.qualification = Qualification(self)
+            self.qualification.configure(values)
         dest = self.output / "suite-values.yaml"
         dest.write_text(yaml.safe_dump(values))
         self.release = True
@@ -1240,6 +1245,11 @@ class Lab:
         if not self.namespace_created:
             return
         cleanup_errors = []
+        if self.qualification:
+            try:
+                self.qualification.close()
+            except Exception as exc:
+                cleanup_errors.append("v050 companion cleanup: " + type(exc).__name__)
         # Retain only this disposable namespace's fixtures. Let the controller
         # remove their finalizers before removing its Deployment.
         for name in self.names:
@@ -1282,7 +1292,8 @@ def main():
     suite = os.environ["EKS_TEST_SUITE"]
     engine = os.environ["EKS_TEST_ENGINE"]
     require(engine in ("terraform", "tofu") and suite in CASES, "Unsupported homologation request")
-    selected = CASES[suite]
+    from v050.profile import selected_cases
+    selected = selected_cases(CASES[suite], suite, os.environ.get("EKS_QUALIFICATION_PROFILE"))
     result_path = Path(os.environ["EKS_PUBLIC_RESULTS"])
     records = {case: "NOT_RUN" for case in selected}
     records["cleanup"] = "NOT_RUN"
@@ -1299,7 +1310,10 @@ def main():
             started = time.monotonic()
             progress("status=START")
             try:
-                if case in NAMES:
+                if case.startswith("v050-"):
+                    require(lab.qualification is not None, "Missing protected qualification companion")
+                    getattr(lab.qualification, case.removeprefix("v050-"))()
+                elif case in NAMES:
                     lab.pipeline(case)
                 else:
                     getattr(lab, case.replace("-", "_"))()
@@ -1347,4 +1361,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.modules["run"] = sys.modules[__name__]
     sys.exit(main())

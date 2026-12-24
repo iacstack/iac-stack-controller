@@ -52,7 +52,7 @@ class TestFixture(unittest.TestCase):
 
     def test_full_contains_all_workflows_and_disruption(self):
         self.assertEqual(set(CASES["full"]), set(NAMES) |
-                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal", "supersession", "apply-interruption", "policy-gate"})
+                         {"aws-state", "approval-guards", "drift-and-isolation", "interruption", "adoption", "terminal", "supersession", "apply-interruption", "policy-gate", "reconciliation-triggers"})
 
     def test_policy_gate_is_in_full_and_can_run_alone(self):
         self.assertEqual(CASES["policy-gate"], ("policy-gate",))
@@ -229,7 +229,12 @@ class TestFixture(unittest.TestCase):
         lab = self.prepare_lab()
         for method in ("new", "submit", "state", "no_lock", "patch", "k"):
             setattr(lab, method, Mock())
-        lab.gate = Mock(side_effect=[{"sequence": 1}, {"sequence": 2}])
+        lab.gate = Mock(side_effect=[{"sequence": 1, "workflow": "fixture-workflow"}, {"sequence": 2}])
+        lab.workflow = Mock(return_value={"metadata": {"namespace": lab.ns},
+                                          "spec": {"serviceAccountName": lab.sa}})
+        lab.k = Mock(return_value=subprocess.CompletedProcess([], 0, json.dumps({"items": [
+            {"metadata": {"namespace": lab.ns}, "spec": {"serviceAccountName": lab.sa}}
+        ]}), ""))
         lab.done = Mock(return_value={"sequence": 1})
         lab.security_groups = Mock(side_effect=[[], [{"IpPermissions": [], "IpPermissionsEgress": []}]])
         lab.get = Mock(return_value={"status": {"execution": {

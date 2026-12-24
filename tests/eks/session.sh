@@ -148,7 +148,9 @@ case "$EKS_OPERATION" in
     step_begin connect-to-cluster
     owns_endpoint=true
     endpoint "endpointPublicAccess=true,endpointPrivateAccess=true,publicAccessCidrs=$ip"
-    aws eks update-kubeconfig --name "$CLUSTER" --kubeconfig "$KUBECONFIG" >/dev/null
+    export EKS_KUBE_CONTEXT="${CLUSTER}-${EKS_TEST_RUN_ID}"
+    aws eks update-kubeconfig --name "$CLUSTER" --kubeconfig "$KUBECONFIG" --alias "$EKS_KUBE_CONTEXT" >/dev/null
+    [[ $(kubectl --kubeconfig "$KUBECONFIG" config current-context) == "$EKS_KUBE_CONTEXT" ]]
     kubectl wait --for=condition=Ready node --all --timeout=180s
     step_end PASS 0
     step_begin prepare-test-images
@@ -199,6 +201,16 @@ case "$EKS_OPERATION" in
     verify_stack "$record"
     id=$(jq -er '.Stacks[0].StackId' "$record")
     step_end PASS 0
+    step_begin inventory-owned-resources
+    # Every inventory read is inside the guard: discovery failures must not
+    # prevent deletion of the stack whose ownership was already verified.
+    if aws cloudformation list-stack-resources --stack-name "$id" --output json > "$EKS_TEST_OUTPUT_DIR/own-resources.json" &&
+       python3 tests/eks/v050/inventory.py before; then
+      step_end PASS 0
+    else
+      printf '%s\n' '{"status":"BLOCKED","stage":"owned-resource-inventory-before"}' > "$EKS_TEST_OUTPUT_DIR/v050-inventory-blocked.json"
+      step_end FAIL 1
+    fi
     if ! $already_deleted; then
       step_begin cloudformation-delete
       aws cloudformation delete-stack --stack-name "$id"
@@ -212,6 +224,9 @@ case "$EKS_OPERATION" in
       echo 'The exact EKS cluster still exists after CloudFormation teardown.' >&2; exit 1
     fi
     grep -q '(ResourceNotFoundException)' "$EKS_TEST_OUTPUT_DIR/deleted.err"
+    step_end PASS 0
+    step_begin verify-owned-compute-network-absent
+    python3 tests/eks/v050/inventory.py after
     step_end PASS 0
     step_begin cleanup-transient-workspace
     python3 tests/eks/cleanup_workspace.py

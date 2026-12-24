@@ -4,6 +4,34 @@ O Kind continua sendo a regressão rápida. Esta trilha usa AWS real para testar
 identidade, state, armazenamento e a operação de um IaCStack sob condições que
 a simulação local não reproduz. Não é teste de carga e não publica release.
 
+
+## Preparação v0.5.0 — sem execução autorizada por esta branch de trabalho
+
+O perfil interno `v050` preserva a entrada humana `suite=full`: a bateria
+existente contém **15 casos** (os 14 anteriores mais `reconciliation-triggers`).
+A qualificação atual é somente Terraform; os registros antigos dos dois motores
+abaixo são históricos. Os complementos RFC-002/RFC-003 reutilizarão o mesmo
+controller, sessão e limpeza, com Day 2 local em ConfigMaps, sem alegação EC2/SSM.
+
+O pin histórico `d1f258b`/tree `12a9731` continua deliberadamente inalterado.
+O preflight do perfil novo rejeita esse código **antes de assumir a role AWS**,
+tanto em `up` quanto em `test`. Somente depois de Kind/CI estáveis, revisão do
+harness e seleção explícita de um commit/tree público imutável e aprovado deve
+um PR focado atualizar esse pin. Não há publicação de bundle público nesta rota.
+
+O job confere a conta, ARN/sessão STS e trust OIDC **realmente retornadas pela
+AWS**, sem registrar tokens. YAML sozinho não prova a configuração instalada.
+O kubeconfig fica exclusivamente no diretório privado do run e o contexto tem
+nome da sessão e do run; nunca usa contexto pré-existente. IAM/trust/permissões,
+dois nós `t3.large`, OIDC 7200s, timeout de 100 minutos e serialização permanecem.
+Retenção S3/ECR de 14 dias é a configuração declarada do bootstrap; deve ser
+reportada como não verificada no job se a role não puder consultar o lifecycle.
+Não se amplia IAM para transformar essa lacuna em um resultado verde.
+
+Nenhum teste offline, desenvolvimento do harness ou pin de arquivo equivale à
+execução real de EKS. A homologação e o `down` com inventário próprio continuam
+pendentes até uma execução protegida autorizada e concluída.
+
 ## Preparar uma vez
 
 1. Execute o [bootstrap de IAM, S3 e ECR](README-iam.md) **na conta dedicada do lab**.
@@ -45,20 +73,18 @@ gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
 gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
   -f operation=test -f session="$SESSION" -f suite=full -f engine=terraform
 
-# Aguarde a conclusão e confirme o cleanup do Terraform antes do OpenTofu.
-gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
-  -f operation=test -f session="$SESSION" -f suite=full -f engine=tofu
-
-# Aguarde a conclusão e confirme o cleanup do OpenTofu antes do down.
-
+# Mesmo se up/test falhar ou for cancelado, dispare down com a mesma sessão.
 gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
   -f operation=down -f session="$SESSION" -f confirm_destroy="iacstack-e2e-$SESSION"
 ```
 
-Para homologar, rode `full` em duas execuções sequenciais com a mesma revisão e
-sessão: `terraform` primeiro, depois `tofu`. Cada execução tem seu próprio
-limite de 100 minutos, incluindo a limpeza. Para investigar uma parte, rode uma
-das baterias menores abaixo. As execuções do lab são serializadas
+Na qualificação v0.5.0, rode `full` uma vez com Terraform na mesma sessão.
+Não execute OpenTofu no EKS nesta demanda; os registros antigos dos dois motores
+permanecem como evidência histórica. O teste tem limite de 100 minutos,
+incluindo sua limpeza; use os tempos reais para decidir se o orçamento é suficiente.
+Depois, sempre execute `down`, inclusive após falha ou cancelamento de `up`/`test`.
+Não é possível garantir um trap após cancelamento abrupto ou expiração do runner.
+Para investigar uma parte, rode uma das baterias menores abaixo. As execuções do lab são serializadas
 no GitHub; não dispare operações concorrentes. Cada execução usa seus próprios
 nomes e chaves de state. O plano binário e o workspace passam entre Pods pelo S3 privado, sem PVC
 no EKS. State, evidências de revisão e workspace ficam em prefixos distintos.
@@ -90,7 +116,7 @@ antes de fechar a homologação.
 | `supersession` | O plano é substituído e a aprovação antiga não libera o novo apply. |
 | `apply-interruption` | Interrupção controlada de um Pod durante o apply, verificação de state/lock e recuperação com plano novo. |
 | `policy-gate` | Binário real avalia o plano salvo: execução automática em UAT, aprovação e rejeição em contexto de produção do lab, vínculo ao ID do plano, bloqueio, erro técnico e destroy com revisão em um ConfigMap descartável. |
-| `full` | 14 casos únicos: os 13 já existentes mais Policy Gate, sem repetir casos compartilhados. |
+| `full` | 15 casos únicos: os 14 anteriores mais `reconciliation-triggers`, sem repetir casos compartilhados. O perfil v050 acrescenta os complementos explicitamente separados. |
 
 As pipelines aplicam ConfigMaps descartáveis para exercitar o contrato de
 execução. O caso `aws-state` também provisiona e destrói um recurso real em
@@ -141,8 +167,9 @@ correção: controller, workflow, IAM/backend ou laboratório.
 Inclua a [migração de referência do AWS Samples](adoption/README.md) na bateria:
 o cenário registra o que passou, o que precisou ser adaptado e o que não foi
 portado. A suíte deve falhar se faltar um caso obrigatório. Um teste offline não
-equivale a homologação da AWS. Para liberar a alpha, exija a bateria completa
-dos dois motores no mesmo commit candidato e confirme `down`.
+equivale a homologação da AWS. Para qualificar esta candidata, exija os 15 casos completos de Terraform e os
+dois complementos do perfil v050 no mesmo commit/tree, e confirme `down`.
+A evidência histórica da alpha nos dois motores não é herdada pela candidata.
 
 ### Registro da candidata alpha.3 — 4 de dezembro de 2026 (Brasília)
 
@@ -186,3 +213,56 @@ e identificadores privados não vão para o GitHub.
 ### Follow a run in GitHub Actions
 
 Open **Execute requested session operation** to see `[eks]` progress while the job runs. Cluster operations show stage, duration and exit status. Preparation also emits fixed phase names for source checks, Pod Identity, chart/TLS, rollout, registry, each candidate image and the extracted CLI. Detailed errors stay in private evidence; a `session-log` diagnosis reports only recognized phases and fixed error labels. Test commands show their operation, scenario, elapsed time and exit code. A nonzero probe can be expected (`PROBE_NONZERO`); the scenario record is the verdict. Repeated successful Kubernetes polling is suppressed; workflow phase changes still appear. The failure summary includes recognized AWS/Argo error details. Raw command output, pod logs and state remain private; GitHub never gets raw CLI arguments, credentials or plan contents through the progress stream.
+
+## Complementos do perfil v050 e teardown verificável
+
+`suite=full` executa os 15 casos preservados e, depois, `v050-ondemand` e
+`v050-observability`. Não há uma nova entrada obrigatória para o usuário.
+Qualquer falha interrompe os casos seguintes, conserva `NOT_RUN` e entra no
+`finally` de diagnóstico/limpeza. Setup e cleanup não contam como cenários.
+
+| Complemento | Verificação executável preparada; ainda não executada na AWS |
+| --- | --- |
+| `v050-ondemand` | Mesmo YAML público Day 2 do commit candidato, apenas com substituição documentada da imagem por digest. Criação/edição OnDemand sem workflow automático; três pedidos únicos em backlog, imutabilidade e idempotência, FIFO/vínculo UID após restart com duas réplicas, instalação e verificação reais de ConfigMaps. Negativos de RBAC, geração/UID/revisão, chave/valor fora do allowlist, target não inscrito e verify de target não instalado. Não declara aprovação humana nem efeito EC2/SSM. |
+| `v050-observability` | Grafana/Prometheus reais e regras exatas da candidata, importação nativa e todas as queries pelos dois serviços. Imagens pinadas, limites somados 2112Mi, Services ClusterIP, forwards em loopback, admin efêmero privado, Viewer sem escrita. Alertmanager envia somente a um receiver descartável local, com evento de fixture separado das regras de produto. Não substitui matriz de semântica/100 stacks em Kind nem aceite visual de navegador. |
+
+Namespaces Day 2 são os documentados pelo exemplo e só podem ser criados se
+ausentes no cluster descartável. O harness os marca com o ID exato do run e
+recusa adoção. Na saída, remove a stack Retain e seus workflows antes dos
+targets; propriedade divergente ou finalizer persistente causa falha, sem
+remoção forçada. O controller permanece ativo para liberar os finalizers e
+só depois a limpeza existente encerra sua instalação.
+
+O `down` consulta os recursos da stack CloudFormation **já validada pelas tags**,
+registra o VPC e inventaria só seu compute/rede. Após exclusão confirmada e EKS
+ausente, verifica instâncias ativas, VPC/subnets/ENIs/SGs/rotas/gateways/NAT,
+além dos IDs de volumes/gateways capturados antes. Instâncias `terminated` e NAT
+`deleted` continuam explicitamente contadas como registros terminais observados.
+Não faz limpeza global, nem apaga sobras descobertas fora do teardown existente.
+
+Falha de leitura do inventário prévio não impede a exclusão da stack cara, mas
+impede declarar o inventário completo e o `down` verde. Se a criação parcial não
+registrou um VPC, a exclusão da stack ainda é tentada; a lacuna fica como falha
+de inventário. O pós-teste nunca converte dados ausentes/negados em zero, não
+amplia IAM e não limpa os bundles de workspace antes das verificações finais.
+Volumes/gateways são limitados aos IDs capturados nesta tentativa; retries sem
+esse registro anterior exigem considerar a evidência privada anterior também.
+
+As evidências adicionais seguem a allowlist do `report.sh` para o bucket privado.
+O resumo do GitHub recebe apenas labels fixas PASS/FAIL/NOT_RUN. Kubeconfig,
+token, Secret, plano e state não são novos artefatos públicos. IAM, S3 e ECR
+compartilhados persistem; retenção declarada de 14 dias não é confundida com
+verificação do lifecycle instalado.
+
+Antes de executar: revisão independente do harness, candidata pública imutável
+selecionada no pin via PR, Kind/CI estáveis, preflight da identidade real no job,
+e acesso autorizado ao dispatch e Environment protegido. A ausência de uma
+sessão GitHub autenticada para o dispatch é um bloqueio operacional real; não
+se cria trigger alternativo nem se altera trust, branch ou proteção para contornar.
+
+Revisão independente de teardown: a chamada CloudFormation de inventário também
+fica no guard; sua falha não impede delete/wait/verificação de EKS ausente, mas
+registra BLOCKED e impede limpeza de workspace/resultado verde. `down` exige
+STS conta/role/sessão e tags da CFN; não depende de um novo `iam:GetRole` online.
+Essa leitura já é autorizada por ReadLabRoles, e continua obrigatória em up/test
+para verificar a trust real, sem qualquer ampliação de IAM.

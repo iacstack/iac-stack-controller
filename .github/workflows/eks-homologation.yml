@@ -19,7 +19,7 @@ on:
       engine:
         description: IaC engine for test only
         type: choice
-        options: [both, terraform, tofu]
+        options: [terraform]
         default: terraform
       evidence_run:
         description: For diagnose only, GitHub run ID and attempt, e.g. 47332809208-1
@@ -65,6 +65,9 @@ jobs:
       ECR_REPOSITORY: ${{ vars.ECR_REPOSITORY }}
       EKS_KUBERNETES_VERSION: '1.35'
       EKS_OPERATION: ${{ inputs.operation }}
+      # Keep the historical pin until a reviewed, frozen candidate is selected.
+      EKS_QUALIFICATION_PROFILE: 'v050'
+      EKS_EXPECTED_ACTOR_ID: ${{ vars.AWS_E2E_ACTOR_ID }}
       EKS_CANDIDATE_SHA: 'd1f258b65b466e6f876840bc2a460edf85004a50'
       EKS_EXPECTED_CANDIDATE_TREE: '12a9731e60fd8456f7b5af31e43b2fb13d420df6'
       EKS_SESSION_ID: ${{ inputs.session }}
@@ -105,20 +108,21 @@ jobs:
         with:
           persist-credentials: false
       - name: Check out approved candidate separately
-        if: inputs.operation == 'test'
+        if: inputs.operation == 'up' || inputs.operation == 'test'
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           ref: ${{ env.EKS_CANDIDATE_SHA }}
           path: candidate-source
           persist-credentials: false
       - name: Verify candidate identity before contacting AWS
-        if: inputs.operation == 'test'
+        if: inputs.operation == 'up' || inputs.operation == 'test'
         run: |
           candidate="$GITHUB_WORKSPACE/candidate-source"
           [[ "$(git -C "$candidate" rev-parse HEAD)" == "$EKS_CANDIDATE_SHA" ]]
           [[ "$(git -C "$candidate" rev-parse 'HEAD^{tree}')" == "$EKS_EXPECTED_CANDIDATE_TREE" ]]
           [[ -z "$(git -C "$candidate" status --porcelain)" ]]
           printf 'EKS_CANDIDATE_DIR=%s\n' "$candidate" >> "$GITHUB_ENV"
+          EKS_CANDIDATE_DIR="$candidate" python3 tests/eks/v050/preflight.py source
           printf 'Candidate commit: `%s`\nCandidate tree: `%s`\n' "$EKS_CANDIDATE_SHA" "$EKS_EXPECTED_CANDIDATE_TREE" >> "$GITHUB_STEP_SUMMARY"
       - name: Check out public Policy Gate fixtures for v1.0.0
         if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
@@ -149,6 +153,15 @@ jobs:
           role-session-name: eks-e2e-${{ github.run_id }}
           role-duration-seconds: 7200
           mask-aws-account-id: true
+      - name: Verify actual account, session role and protected OIDC trust
+        if: inputs.operation != 'diagnose'
+        run: |
+          umask 077
+          aws sts get-caller-identity --output json > "$EKS_TEST_OUTPUT_DIR/caller.json"
+          if [[ "$EKS_OPERATION" != down ]]; then
+            aws iam get-role --role-name iacstack-e2e-github --output json > "$EKS_TEST_OUTPUT_DIR/actual-lab-role.json"
+          fi
+          python3 tests/eks/v050/preflight.py identity
       - name: Verify the private ECR repository before creating the cluster
         if: inputs.operation == 'up'
         run: |

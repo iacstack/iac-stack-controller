@@ -6,12 +6,14 @@ import (
 	"strings"
 
 	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
+	"github.com/iacstack/iac-stack-controller/internal/execution/tekton"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"sigs.k8s.io/yaml"
 )
 
 // Config é o contrato de instalação, mantido pelo Platform Team.
 type Config struct {
+	Windows         []Window            `json:"driftRemediationWindows,omitempty"`
 	Controller      ControllerConfig    `json:"controller"`
 	Workflow        argo.WorkflowConfig `json:"workflow,omitempty"`
 	DefaultWorkflow string              `json:"defaultWorkflow,omitempty"`
@@ -20,7 +22,36 @@ type Config struct {
 type NamedWorkflow struct {
 	Name string `json:"name"`
 	argo.WorkflowConfig
+	Check       *CheckProfile      `json:"check,omitempty"`
+	Engine      string             `json:"engine,omitempty"`
+	PipelineRef tekton.PipelineRef `json:"pipelineRef,omitempty"`
 }
+
+func (w NamedWorkflow) Validate() error {
+	if w.Check != nil {
+		if err := w.Check.validate(w); err != nil {
+			return err
+		}
+	}
+	switch w.Engine {
+	case "", "argo":
+		if w.PipelineRef != (tekton.PipelineRef{}) {
+			return fmt.Errorf("pipelineRef requires Tekton")
+		}
+		return w.WorkflowConfig.Validate()
+	case "tekton":
+		if w.TemplateRef.Name != "" || w.Parameters != (argo.Parameters{}) || !w.RequiresAuthorization() {
+			return fmt.Errorf("invalid Tekton contract")
+		}
+		return w.Tekton().Validate()
+	default:
+		return fmt.Errorf("unknown engine %q", w.Engine)
+	}
+}
+func (w NamedWorkflow) Tekton() tekton.Config {
+	return tekton.Config{ReviewDigest: w.Contract.ReviewDigest, Pipeline: w.PipelineRef, Namespace: w.Namespace, NamespaceMode: w.NamespaceMode, Account: w.ServiceAccountName}
+}
+
 type ControllerConfig struct {
 	StackNamespace     string `json:"stackNamespace"`
 	WatchAllNamespaces bool   `json:"watchAllNamespaces,omitempty"`
@@ -67,12 +98,15 @@ func (c Config) Validate() error {
 	if c.Controller.LeaderElection == nil {
 		return fmt.Errorf("leaderElection obrigatório")
 	}
+	if _, err := CompileWindows(c.Windows); err != nil {
+		return err
+	}
 	_, _, err := c.Integrations()
 	return err
 }
 
 // Integrations resolves the installation allowlist and its default alias.
-func (c Config) Integrations() (string, map[string]argo.WorkflowConfig, error) {
+func (c Config) Integrations() (string, map[string]NamedWorkflow, error) {
 	if len(c.Workflows) == 0 {
 		if err := c.Workflow.Validate(); err != nil {
 			return "", nil, err
@@ -81,12 +115,12 @@ func (c Config) Integrations() (string, map[string]argo.WorkflowConfig, error) {
 		if c.DefaultWorkflow != "" && c.DefaultWorkflow != name {
 			return "", nil, fmt.Errorf("defaultWorkflow não cadastrado")
 		}
-		return name, map[string]argo.WorkflowConfig{name: c.Workflow}, nil
+		return name, map[string]NamedWorkflow{name: {Name: name, WorkflowConfig: c.Workflow}}, nil
 	}
 	if c.Workflow != (argo.WorkflowConfig{}) {
 		return "", nil, fmt.Errorf("workflow e workflows são mutuamente exclusivos")
 	}
-	configs := make(map[string]argo.WorkflowConfig, len(c.Workflows))
+	configs := make(map[string]NamedWorkflow, len(c.Workflows))
 	for _, w := range c.Workflows {
 		if err := validName("workflows.name", w.Name, false); err != nil {
 			return "", nil, err
@@ -97,7 +131,7 @@ func (c Config) Integrations() (string, map[string]argo.WorkflowConfig, error) {
 		if err := w.Validate(); err != nil {
 			return "", nil, fmt.Errorf("workflow %s: %w", w.Name, err)
 		}
-		configs[w.Name] = w.WorkflowConfig
+		configs[w.Name] = w
 	}
 	name := c.DefaultWorkflow
 	if name == "" && len(c.Workflows) == 1 {

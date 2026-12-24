@@ -144,7 +144,7 @@ func (a *Adapter) Get(ctx context.Context, req execution.Request) (*execution.Ru
 	run.UID = string(w.GetUID())
 	gate, expected, gateErr := approvalGate(w, a.Config.Parameters.Output.ApprovalRequest, req)
 	run.Approval, run.ApprovalExpected = gate, expected
-	if gateErr != nil {
+	if gateErr != nil || gate != nil && (a.Config.Contract.ReviewDigest && gate.Preview == nil || gate.Preview != nil && gate.Preview.WorkflowUID != run.UID) {
 		run.ContractError = true
 	}
 	return run, nil
@@ -155,7 +155,7 @@ func (a *Adapter) Cancel(ctx context.Context, req execution.Request) error {
 	if err != nil || w == nil {
 		return err
 	}
-	if !a.valid(w, req) {
+	if !a.valid(w, req) || (req.NativeUID != "" && req.NativeUID != string(w.GetUID())) {
 		return fmt.Errorf("identidade de execução inválida")
 	}
 	spec := obj(w.Object["spec"])
@@ -212,6 +212,11 @@ func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters,
 		}
 		switch key {
 		case names.State, names.Authorization, names.Result, names.ResolvedSource:
+			// Terminate can leave the skipped apply output declared without
+			// a value. This is never evidence of successful execution.
+			if key == names.Result && param["value"] == nil && native == "Failed" && obj(w.Object["spec"])["shutdown"] == "Terminate" {
+				continue
+			}
 			value, ok := param["value"].(string)
 			if _, exists := outputs[key]; exists || !ok {
 				return invalid("DuplicateOrNonStringOutput", key)

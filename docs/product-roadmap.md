@@ -106,6 +106,7 @@ MCP, SARIF and Backstage remain ambitious Q1 objectives with their own maturity 
 
 ### Parallel or post-v1.0 opportunities
 
+- [RFC-008 — Dependency impact](design/rfc-008-dependency-impact.md) adds a namespace-scoped impact query and immutable checks triggered explicitly or by verified public contract changes. The development branch also contains [RFC-007](design/rfc-007-tekton-engine.md) as an optional Tekton adapter. Argo remains the default. Integrated acceptance with RFC-004 and RFC-006 is pending.
 - [RFC-005 — Drift remediation windows and manual retry](design/rfc-005-change-windows.md): proposed temporal authorization exclusively for periodic automatic drift remediation while continuing detection; explicit creation, updates, API requests and Day-2 operations retain existing governance. Also formalizes the existing administrative retry as a safe delegable request and official CLI command for Backstage/MCP, preserving GitOps intent and original trigger. Core release target pending refinement.
 
 - Additional Backstage capabilities beyond the RFC-004 first public delivery.

@@ -21,7 +21,7 @@ func (l *fieldsList) Set(value string) error {
 	return nil
 }
 
-func runApprovalClient(command string, args []string, in io.Reader, out, stderr io.Writer) int {
+func runApprovalClient(command string, args []string, in io.Reader, out, stderr io.Writer, verified ...string) int {
 	fail := func(message string) int { fmt.Fprintln(stderr, "iacstack:", message); return exitInvalid }
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
@@ -72,6 +72,12 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 	}
 	d := execution.ApprovalDecision{Stack: m.Name, StackUID: m.UID, WorkflowUID: g.WorkflowUID, NodeID: g.NodeID,
 		PlanID: planID, Decision: decision, Fields: fields}
+	if decision == "Approve" && g.Preview != nil {
+		if len(verified) != 1 || verified[0] != g.Preview.Digest {
+			return fail("verified review bytes required")
+		}
+		d.ReviewDigest = verified[0]
+	}
 	req := execution.Request{Intent: execution.Intent{UID: m.UID, Stack: m.Name}}
 	if !d.ValidFor(g, req) {
 		return fail("decision does not match the reviewed plan or required fields")

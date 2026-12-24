@@ -34,7 +34,10 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   status [-o json]                      show stack and derived request status
   plan                                  fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
-  steps                                 list nodes in the current Workflow
+  check --name REQUEST [-o json]        request one pinned read-only check
+  impact                                list possible downstream impacts in this namespace
+  retry [--execution-uid UID] [-o json] request a retry of the current failed attempt
+  steps                                 list nodes in the current execution
   artifacts [--step STEP | --node ID] [--artifact NAME]
                                         list node outputs, or stream one exact artifact
   logs (--step STEP | --node ID) [--container NAME]
@@ -46,6 +49,8 @@ Fetches use IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
 `
 
 type operatorOptions struct {
+	checkName                                                         string
+	executionUID                                                      string
 	action, stack, namespace, step, node, artifact, container, output string
 	decisionArgs                                                      []string
 }
@@ -79,10 +84,20 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		case "-n", "--namespace":
 			key, opt.namespace = "namespace", value
 		case "-o", "--output":
-			if opt.action != "status" || (value != "json" && value != "table") {
+			if (opt.action != "status" && opt.action != "retry" && opt.action != "impact" && opt.action != "check") || (value != "json" && value != "table") {
 				return opt, invalid
 			}
 			key, opt.output = "output", value
+		case "--name":
+			if opt.action != "check" || len(validation.IsDNS1123Subdomain(value)) != 0 || strings.HasPrefix(value, "impact-") {
+				return opt, invalid
+			}
+			opt.checkName = value
+		case "--execution-uid":
+			if opt.action != "retry" || !execution.ValidOpaque(value) {
+				return opt, invalid
+			}
+			opt.executionUID = value
 		case "--step":
 			opt.step = value
 		case "--node":
@@ -109,7 +124,10 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		return opt, invalid
 	}
 	switch opt.action {
-	case "status", "plan", "steps":
+	case "check", "status", "impact", "retry", "plan", "steps":
+		if opt.action == "check" && opt.checkName == "" {
+			return opt, invalid
+		}
 		if opt.step+opt.node+opt.artifact+opt.container != "" || len(opt.decisionArgs) != 0 {
 			return opt, invalid
 		}
@@ -152,8 +170,13 @@ type operatorStack struct {
 	Status           struct {
 		Execution struct {
 			Workflow, WorkflowUID string
-			Integration           struct{ Namespace string }
-			Approval              execution.ApprovalGate
+			Integration           struct {
+				Namespace, Engine, APIVersion, Kind, SHA256 string
+				ReviewDigest                                bool
+			}
+			Children map[string]string
+			Review   struct{ UID, Digest, PlanID, TaskUID string }
+			Approval execution.ApprovalGate
 		}
 	}
 }
@@ -290,11 +313,49 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 		stack.Metadata.Namespace != opt.namespace || stack.Metadata.Name != opt.stack || !execution.ValidOpaque(stack.Metadata.UID) {
 		return errors.New("unexpected IaCStack identity")
 	}
+	if opt.action == "check" {
+		return submitCheck(ctx, opt, kube, raw, out)
+	}
+	if opt.action == "impact" {
+		return impact(ctx, opt, stack.Metadata.UID, kube, out)
+	}
+	return operateAttempt(ctx, opt, kube, fetch, out, stack, raw)
+}
+
+// Keep byte verification and the decision on one selected snapshot. A later
+// GET of the stack could otherwise select a different attempt during review.
+func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fetch artifactCall, out io.Writer, stack operatorStack, raw []byte) error {
 	x := stack.Status.Execution
+	if x.Integration.ReviewDigest && x.Approval.Preview == nil && (opt.action == "approve" || opt.action == "plan" || opt.action == "artifacts" && opt.artifact != "" && x.Approval.PlanID != "") {
+		return errors.New("required review evidence is unavailable")
+	}
 	ns, workflow := x.Integration.Namespace, x.Workflow
 	if len(validation.IsDNS1123Label(ns)) != 0 || len(validation.IsDNS1123Subdomain(workflow)) != 0 ||
 		!execution.ValidOpaque(x.WorkflowUID) {
 		return errors.New("IaCStack does not yet identify a Workflow by namespace, name, and UID")
+	}
+	if opt.action == "retry" {
+		return submitRetry(ctx, opt, kube, raw, out)
+	}
+	verified := ""
+	if x.Integration.Engine == "tekton" {
+		if opt.action != "reject" {
+			dest := out
+			if opt.action == "approve" {
+				dest = io.Discard
+			}
+			if err := tektonOperation(ctx, opt, stack, kube, dest); err != nil {
+				return err
+			}
+			if x.Approval.Preview != nil {
+				verified = x.Approval.Preview.Digest
+			}
+			if opt.action != "approve" {
+				return nil
+			}
+		}
+	} else if x.Integration.Engine != "" && x.Integration.Engine != "argo" {
+		return errors.New("unsupported execution engine")
 	}
 	// Decisions are bound to the reviewed plan and workflow UID in stack
 	// status. Keep the original least-privilege contract: the client need
@@ -308,8 +369,16 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 		verdict := "Approve"
 		if opt.action == "reject" {
 			verdict = "Reject"
+		} else if g.Preview != nil && x.Integration.Engine != "tekton" {
+			plan := opt
+			plan.action = "plan"
+			plan.decisionArgs = nil
+			if err := operateAttempt(ctx, plan, kube, fetch, io.Discard, stack, raw); err != nil {
+				return err
+			}
+			verified = g.Preview.Digest
 		}
-		if runApprovalClient("approval decide", append(opt.decisionArgs, "--decision", verdict), bytes.NewReader(raw), &resolved, &diagnostic) != 0 {
+		if runApprovalClient("approval decide", append(opt.decisionArgs, "--decision", verdict), bytes.NewReader(raw), &resolved, &diagnostic, verified) != 0 {
 			return errors.New(strings.TrimSpace(diagnostic.String()))
 		}
 		if err := kube(ctx, &resolved, out, "create", "-f", "-"); err != nil {
@@ -335,7 +404,19 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 		if runApprovalClient("approval plan-path", nil, bytes.NewReader(raw), &resolved, &diagnostic) != 0 {
 			return errors.New(strings.TrimSpace(diagnostic.String()))
 		}
-		return fetch(ctx, strings.TrimSpace(resolved.String()), out)
+		if g.Preview != nil {
+			node, ok := wf.Status.Nodes[g.ArtifactNodeID]
+			matches := 0
+			for _, a := range node.Outputs.Artifacts {
+				if !a.Deleted && a.Name == g.Artifact {
+					matches++
+				}
+			}
+			if !ok || node.ID != g.ArtifactNodeID || matches != 1 {
+				return errors.New("missing or ambiguous review artifact")
+			}
+		}
+		return fetchReview(ctx, fetch, strings.TrimSpace(resolved.String()), g, out)
 	}
 	nodes, err := selectOperatorNodes(wf, opt)
 	if err != nil {
@@ -360,7 +441,14 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 			if len(rows) != 1 {
 				return errors.New("output artifact not found or ambiguous; list artifacts and select an exact --node")
 			}
-			return fetch(ctx, operatorArtifactPath(ns, workflow, rows[0][1], rows[0][2]), out)
+			path := operatorArtifactPath(ns, workflow, rows[0][1], rows[0][2])
+			if g := x.Approval; g.Preview != nil && g.Artifact == rows[0][2] {
+				if g.WorkflowUID != x.WorkflowUID || g.ArtifactNodeID != rows[0][1] {
+					return errors.New("review artifact identity mismatch")
+				}
+				return fetchReview(ctx, fetch, path, g, out)
+			}
+			return fetch(ctx, path, out)
 		}
 		sort.Slice(rows, func(i, j int) bool {
 			return strings.Join(rows[i][:], "\t") < strings.Join(rows[j][:], "\t")
@@ -500,4 +588,27 @@ func fetchOperatorArtifact(ctx context.Context, endpoint, token, artifactPath st
 		return errors.New("could not stream the artifact")
 	}
 	return nil
+}
+
+type reviewBuffer struct{ data bytes.Buffer }
+
+func (b *reviewBuffer) Write(p []byte) (int, error) {
+	if len(p) > execution.MaxPreviewBytes-b.data.Len() {
+		return 0, errors.New("oversized review")
+	}
+	return b.data.Write(p)
+}
+func fetchReview(ctx context.Context, fetch artifactCall, path string, g execution.ApprovalGate, out io.Writer) error {
+	if g.Preview == nil {
+		return fetch(ctx, path, out)
+	}
+	var b reviewBuffer
+	if err := fetch(ctx, path, &b); err != nil {
+		return err
+	}
+	if !g.Preview.Matches(b.data.Bytes(), g.WorkflowUID) {
+		return errors.New("review bytes do not match the recorded digest")
+	}
+	_, err := io.Copy(out, &b.data)
+	return err
 }

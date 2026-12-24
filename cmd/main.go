@@ -9,11 +9,14 @@ import (
 	"github.com/iacstack/iac-stack-controller/internal/controller"
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
+	"github.com/iacstack/iac-stack-controller/internal/execution/tekton"
 	"github.com/iacstack/iac-stack-controller/internal/observability"
 	"go.opentelemetry.io/otel/trace"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/metrics"
@@ -44,10 +47,23 @@ func main() {
 		logger.Error(e, "integrações inválidas")
 		os.Exit(1)
 	}
+	hasArgo, hasTekton, localTekton := false, false, false
+	tektonNamespaces := map[string]cache.Config{}
 	workflowNamespaces := map[string]cache.Config{}
 	watchedNamespaces := map[string]bool{}
 	localWorkflows := false
 	for _, integration := range integrations {
+		if integration.Engine == "tekton" {
+			hasTekton = true
+			if integration.UsesStackNamespace() {
+				localTekton = true
+				tektonNamespaces[stackNS] = cache.Config{}
+			} else {
+				tektonNamespaces[integration.Namespace] = cache.Config{}
+			}
+			continue
+		}
+		hasArgo = true
 		if integration.UsesStackNamespace() {
 			localWorkflows = true
 			continue
@@ -66,13 +82,26 @@ func main() {
 	lease := 15 * time.Second
 	renew := 10 * time.Second
 	retry := 2 * time.Second
-	manager, e := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
-		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
-			controller.StackObject():            {Namespaces: stackNamespaces},
-			controller.ReconcileRequestObject(): {Namespaces: stackNamespaces},
-			controller.RunRequestObject():       {Namespaces: stackNamespaces},
-			argo.WorkflowObject():               {Namespaces: workflowNamespaces},
-		}},
+	objects := map[client.Object]cache.ByObject{
+		controller.StackObject():                 {Namespaces: stackNamespaces},
+		controller.ReconcileRequestObject():      {Namespaces: stackNamespaces},
+		execution.Object("IaCStackCheckRequest"): {Namespaces: stackNamespaces},
+		execution.Object("IaCStackClaim"):        {Namespaces: stackNamespaces},
+		execution.Object("IaCStackRetryRequest"): {Namespaces: stackNamespaces},
+		controller.RunRequestObject():            {Namespaces: stackNamespaces},
+	}
+	if hasArgo {
+		objects[argo.WorkflowObject()] = cache.ByObject{Namespaces: workflowNamespaces}
+	}
+	if hasTekton {
+		if localTekton && watchAll {
+			tektonNamespaces = nil
+		}
+		for _, kind := range []string{"PipelineRun", "TaskRun", "CustomRun"} {
+			objects[tekton.Native(kind)] = cache.ByObject{Namespaces: tektonNamespaces}
+		}
+	}
+	manager, e := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{Cache: cache.Options{ByObject: objects},
 		LeaderElection: leader, LeaderElectionID: "iacstack-controller.iacstack.io", LeaderElectionNamespace: stackNS, LeaseDuration: &lease, RenewDeadline: &renew, RetryPeriod: &retry,
 		Metrics: metricsserver.Options{BindAddress: ":8080"}, HealthProbeBindAddress: ":8081",
 	})
@@ -81,17 +110,28 @@ func main() {
 		os.Exit(1)
 	}
 	engines := make(map[string]execution.Engine, len(integrations))
+	checks := map[string]controller.CheckProfile{}
 	for name, integration := range integrations {
-		engines[name] = &argo.Adapter{Client: manager.GetClient(), Reader: manager.GetAPIReader(), Config: integration}
+		if integration.Check != nil {
+			checks[name] = *integration.Check
+		}
+		if integration.Engine == "tekton" {
+			engines[name] = &tekton.Adapter{Client: manager.GetClient(), Reader: manager.GetAPIReader(), Config: integration.Tekton()}
+		} else {
+			engines[name] = &argo.Adapter{Client: manager.GetClient(), Reader: manager.GetAPIReader(), Config: integration.WorkflowConfig}
+		}
 	}
 	metricsNamespace := stackNS
 	if watchAll {
 		metricsNamespace = ""
 	}
-	metrics.Registry.MustRegister(observability.NewHealthCollector(manager.GetCache(), metricsNamespace))
+	health := observability.NewHealthCollector(manager.GetCache(), metricsNamespace)
+	health.DriftConfigured = controller.DriftMonitoringConfigured
+	metrics.Registry.MustRegister(health, observability.NewCheckRequestCollector(manager.GetCache(), metricsNamespace))
 	metrics.Registry.MustRegister(observability.NewRunRequestCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
-	r := &controller.Reconciler{Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
+	windows, _ := controller.CompileWindows(config.Windows)
+	r := &controller.Reconciler{Checks: checks, Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
 	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))
 	if e != nil {
 		logger.Error(e, "tracing configuration")
@@ -101,7 +141,51 @@ func main() {
 	if provider != nil {
 		tracer = provider.Tracer("iacstack/controller")
 	}
-	if e = r.SetupWithManager(manager, workers, argo.WorkflowObject(), argo.WatchHandlerForScope(stackNS, watchAll, watchedNamespaces, localWorkflows), tracer); e != nil {
+	var watches []controller.EngineWatch
+	if hasArgo {
+		watches = append(watches, controller.EngineWatch{Object: argo.WorkflowObject(), Handler: argo.WatchHandlerForScope(stackNS, watchAll, watchedNamespaces, localWorkflows)})
+	}
+	if hasTekton {
+		scope := func(ns string) bool { return ns != "" && (watchAll || ns == stackNS) }
+		reader := manager.GetAPIReader()
+		gate := tekton.GateReconciler{Reader: reader, Watches: scope, Resolve: func(alias, ns string) (*tekton.Adapter, error) {
+			a, ok := engines[alias].(*tekton.Adapter)
+			if !ok {
+				return nil, nil
+			}
+			resolved, err := a.ForStackNamespace(ns)
+			if err != nil {
+				return nil, err
+			}
+			return resolved.(*tekton.Adapter), nil
+		}}
+		if e = ctrl.NewControllerManagedBy(manager).Named("iacstack-customrun").For(tekton.Native("CustomRun")).Complete(gate); e != nil {
+			logger.Error(e, "CustomRun")
+			os.Exit(1)
+		}
+		events := handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, o client.Object) []ctrl.Request {
+			if o.GetObjectKind().GroupVersionKind().Kind != "PipelineRun" {
+				owner := metav1.GetControllerOf(o)
+				if owner == nil || owner.Kind != "PipelineRun" {
+					return nil
+				}
+				parent := tekton.Native("PipelineRun")
+				if reader.Get(ctx, client.ObjectKey{Namespace: o.GetNamespace(), Name: owner.Name}, parent) != nil || parent.GetUID() != owner.UID {
+					return nil
+				}
+				o = parent
+			}
+			ns, name := o.GetAnnotations()["iacstack.io/namespace"], o.GetAnnotations()["iacstack.io/stack"]
+			if !scope(ns) || name == "" {
+				return nil
+			}
+			return []ctrl.Request{{NamespacedName: client.ObjectKey{Namespace: ns, Name: name}}}
+		})
+		for _, kind := range []string{"PipelineRun", "TaskRun", "CustomRun"} {
+			watches = append(watches, controller.EngineWatch{Object: tekton.Native(kind), Handler: events})
+		}
+	}
+	if e = r.SetupWithManager(manager, workers, watches, tracer); e != nil {
 		logger.Error(e, "controller")
 		os.Exit(1)
 	}

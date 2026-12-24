@@ -56,19 +56,30 @@ type policyView struct {
 }
 
 type stackView struct {
+	Capabilities *capabilityView `json:"capabilities,omitempty"`
+	Check        *checkReceipt   `json:"check,omitempty"`
 	fleetRow
 	ObservedAt        time.Time       `json:"observedAt"`
 	RequestReadStatus string          `json:"requestReadStatus"`
 	Request           requestView     `json:"request"`
 	Last              *requestReceipt `json:"lastReconcileRequest,omitempty"`
 	Execution         struct {
-		Sequence      int64                  `json:"sequence,omitempty"`
-		Phase         string                 `json:"phase,omitempty"`
-		Trigger       string                 `json:"trigger,omitempty"`
-		WorkflowUID   string                 `json:"workflowUID,omitempty"`
-		ApprovalState string                 `json:"approvalState,omitempty"`
-		Policy        *policyView            `json:"policy,omitempty"`
-		RunRequest    *runRequestAttemptView `json:"runRequest,omitempty"`
+		Closure            string                 `json:"closure,omitempty"`
+		RetryEligible      *bool                  `json:"retryEligible,omitempty"`
+		RetryBlockedReason string                 `json:"retryBlockedReason,omitempty"`
+		Engine             string                 `json:"engine,omitempty"`
+		APIVersion         string                 `json:"apiVersion,omitempty"`
+		Kind               string                 `json:"kind,omitempty"`
+		Origin             string                 `json:"origin,omitempty"`
+		WindowPolicy       string                 `json:"windowPolicy,omitempty"`
+		NextAllowedWindow  string                 `json:"nextAllowedWindow,omitempty"`
+		Sequence           int64                  `json:"sequence,omitempty"`
+		Phase              string                 `json:"phase,omitempty"`
+		Trigger            string                 `json:"trigger,omitempty"`
+		WorkflowUID        string                 `json:"workflowUID,omitempty"`
+		ApprovalState      string                 `json:"approvalState,omitempty"`
+		Policy             *policyView            `json:"policy,omitempty"`
+		RunRequest         *runRequestAttemptView `json:"runRequest,omitempty"`
 	} `json:"execution"`
 }
 
@@ -77,8 +88,18 @@ var reasonCode = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
 func summarizeStatus(s fleetStack, now time.Time) stackView {
 	v := stackView{fleetRow: summarizeFleetStack(s, now), ObservedAt: now.UTC(), Last: s.Status.LastReconcileRequest}
 	x := s.Status.Execution
+	v.Capabilities, v.Check = s.Status.Capabilities, s.Status.Check
 	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
+	v.Execution.Closure = x.Closure
 	v.Execution.ApprovalState = x.ApprovalState
+	v.Execution.RetryEligible, v.Execution.RetryBlockedReason = x.RetryEligible, x.RetryBlockedReason
+	v.Execution.Engine, v.Execution.APIVersion, v.Execution.Kind = x.Integration.Engine, x.Integration.APIVersion, x.Integration.Kind
+	// The original Argo snapshot identifies the adapter by templateRef.
+	// Keep it readable without rewriting the persisted attempt.
+	if x.Integration.Engine == "" && x.Integration.TemplateRef != "" {
+		v.Execution.Engine, v.Execution.APIVersion, v.Execution.Kind = "argo", "argoproj.io/v1alpha1", "Workflow"
+	}
+	v.Execution.Origin, v.Execution.WindowPolicy, v.Execution.NextAllowedWindow = x.Origin, x.WindowPolicy, x.NextAllowedWindow
 	if v.Reason == "InvalidExecution" || v.Reason == "ExecutionMissing" ||
 		v.Workflow == nil || !execution.ValidOpaque(x.WorkflowUID) || x.Intent.UID != s.Metadata.UID || x.Sequence < 1 {
 		return v
@@ -218,6 +239,13 @@ func printStackStatus(out io.Writer, v stackView) error {
 	}
 	line("STACK", v.Namespace+"/"+v.Name)
 	line("STATE", v.State)
+	if caps := v.Capabilities; caps != nil {
+		line("ALIAS", caps.Alias)
+		line("CLAIM_PROTOCOL", caps.ClaimProtocol)
+	}
+	if check := v.Check; check != nil {
+		line("CHECK", check.Name+" "+check.Phase+" "+check.Reason)
+	}
 	line("REASON", v.Reason)
 	line("DERIVED_REQUEST", v.Request.State)
 	if v.Request.Sequence != nil {
@@ -233,6 +261,27 @@ func printStackStatus(out io.Writer, v stackView) error {
 	if w := v.Workflow; w != nil {
 		line("WORKFLOW", w.Namespace+"/"+w.Name)
 		line("WORKFLOW_UID", v.Execution.WorkflowUID)
+		if v.Execution.Closure != "" {
+			line("CLOSURE", v.Execution.Closure)
+		}
+		if v.Execution.RetryEligible != nil {
+			line("RETRY_ELIGIBLE", fmt.Sprint(*v.Execution.RetryEligible))
+		}
+		if v.Execution.RetryBlockedReason != "" {
+			line("RETRY_BLOCKED_REASON", v.Execution.RetryBlockedReason)
+		}
+		if v.Execution.Engine != "" {
+			line("ENGINE", v.Execution.Engine)
+		}
+		if v.Execution.Origin != "" {
+			line("ORIGIN", v.Execution.Origin)
+		}
+		if v.Execution.WindowPolicy != "" {
+			line("WINDOW_POLICY", v.Execution.WindowPolicy)
+		}
+		if v.Execution.NextAllowedWindow != "" {
+			line("NEXT_WINDOW_UTC", v.Execution.NextAllowedWindow)
+		}
 	}
 	if v.Execution.Sequence > 0 {
 		line("EXECUTION_SEQUENCE", fmt.Sprint(v.Execution.Sequence))

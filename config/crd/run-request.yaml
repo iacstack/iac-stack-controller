@@ -83,6 +83,7 @@ spec:
                   type: integer
                   format: int64
                   minimum: 0
+                closure: {type: string, enum: [Active, Confirmed, Unknown, NotStarted]}
                 phase:
                   type: string
                   enum: [Pending, WaitingForDependencies, WaitingForExecution, Accepted, Running, Succeeded, Failed, Blocked, Rejected, Cancelled, Expired]

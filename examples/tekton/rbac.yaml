@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: iacstack-runner, namespace: iacstack-execution}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: runner, namespace: production}
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks]
+    verbs: [get]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackclaims]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: runner, namespace: production}
+subjects:
+  - {kind: ServiceAccount, name: iacstack-runner, namespace: iacstack-execution}
+roleRef: {kind: Role, name: runner, apiGroup: rbac.authorization.k8s.io}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: publish-review, namespace: iacstack-execution}
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: publish-review, namespace: iacstack-execution}
+subjects:
+  - {kind: ServiceAccount, name: iacstack-runner, namespace: iacstack-execution}
+roleRef: {kind: Role, name: publish-review, apiGroup: rbac.authorization.k8s.io}

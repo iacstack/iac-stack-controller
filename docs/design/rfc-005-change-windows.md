@@ -1,9 +1,57 @@
 # RFC-005 — Janelas de remediação de drift e retry manual
 
-- **Status:** Proposta para avaliação, implementação e homologação. Não representa recurso publicado.
+- **Status:** Implementação de desenvolvimento conjunta com a RFC-007. Homologação e publicação pendentes.
 - **Baseline:** IaC Stack Controller v0.5.0.
 - **Roadmap:** evolução de governança operacional do controller antes da estabilização; fornece contrato de retry também para RFC-004 e RFC-006, sem acoplar suas releases. Prioridade e release a definir.
 - **Relacionados:** [contrato de execução](../iacstack-execution-contract.md), [gatilhos](../reconciliation-triggers.md), [RFC-001: Policy Gate](rfc-001-iac-policy-gate-integration.md), [RFC-002: observabilidade](rfc-002-observability-grafana.md), [RFC-003: OnDemand](rfc-003-ondemand-overrides.md), [RFC-004: Backstage](rfc-004-backstage-integration.md).
+
+## Evidência de encerramento
+
+A projeção aditiva `status.execution.closure` também aparece em `execution.closure` no JSON da CLI e em `status.closure` dos recibos individuais e de retry. Omitido é desconhecido no legado. `Active` identifica uma tentativa em acompanhamento. `Confirmed` exige encerramento observado e identidade nativa correspondente, inclusive quando o resultado é Blocked. `Unknown` indica perda de identidade, ExecutionMissing ou OutcomeUncertain. `NotStarted` identifica pedido recusado antes da tentativa. Um horário de encerramento de pedido administrativo não comprova encerramento de executor. `observationEndedAt` é o limite local da observação. Não converta esse instante em `finishedAt`.
+
+```json
+{"execution":{"closure":"Unknown","retryEligible":false,"retryBlockedReason":"OutcomeUncertain"}}
+```
+
+Preservam-se fases, códigos e o timestamp observado quando disponível. O status orienta a interface. Para agir, a identidade deve poder criar o pedido no namespace e o controller precisa confirmar o UID atual, snapshot, revisão, evento, ausência de claim e falha técnica observada novamente na reserva. Uma tentativa confirmada pode continuar inelegível. Não reabrir o RunRequest nem deduzir autorização de `nextAllowedWindow`. [Checagens de dependências](rfc-008-dependency-impact.md) não concedem remediação.
+
+## Decisões da branch de desenvolvimento
+
+O [contrato de desenvolvimento](rfc-005-007-development.md) e os [exemplos](../../examples/tekton/README.md) detalham a implementação. Esta seção prevalece sobre a sintaxe ilustrativa e as questões abertas abaixo. A matriz continua pendente.
+
+A configuração de instalação `driftRemediationWindows` aceita até 32 regras Cron de cinco campos com duração de 1 minuto a 7 dias e fuso IANA. Dentro de cada escopo vale a união de allows. Entre global e namespace vale a interseção e qualquer deny prevalece. O intervalo é fechado no início e aberto no fim. Atualização por rollout coordenado com configuração idêntica e drenagem das integrações antigas. Configuração inválida impede iniciar o manager. Não há recarga dinâmica.
+
+O agendamento persiste `origin` nas continuações. Somente drift periódico de Apply entra na janela. Retry legado sem proveniência suficiente recebe tratamento conservador. Com janela aplicável, Argo precisa de `contract.controllerClaim: true`, autorização e CLI atualizada. Tekton sempre usa esse protocolo. Sem essa capacidade a checagem afetada é bloqueada com `WindowHandshakeRequired`. A aprovação humana continua independente.
+
+Quando há drift com janela fechada, o controller revoga a autorização, encerra a tentativa sem claim e mantém `driftPending` e `WaitingForDriftRemediationWindow`. Replaneja na abertura ou na próxima detecção regular, o que ocorrer primeiro. Uma revisão ou solicitação explícita mantém a própria origem. O grant dura no máximo um minuto, limitado pelo calendário e pela aprovação. O runner cria um `IaCStackClaim` imutável. Somente o controller pode aceitar seu UID por CAS no status da stack após revalidar a tentativa. A CLI confere UID, intenção e prazo novamente antes de devolver controle ao ato mutável. Não reutilizar uma resposta perdida. O fechamento não interrompe um apply com claim aceito. Sincronizar os relógios e executar o claim imediatamente antes da escrita. Não existe transação distribuída com o provedor.
+
+### Projeção pública
+
+Os três campos são opcionais em `status.execution` da IaCStack e em `execution` de `kubectl iacstack status STACK -n NS -o json`. Exemplos parciais de uma espera e de uma falha técnica elegível, respectivamente.
+
+```json
+{"reason":"WaitingForDriftRemediationWindow","driftPending":true,"execution":{"trigger":"DriftCheck","nextAllowedWindow":"2026-12-24T09:00:00Z","retryEligible":false,"retryBlockedReason":"NotTechnicalFailure"}}
+```
+
+```json
+{"reason":"ExecutionFailed","execution":{"trigger":"RunRequest","retryEligible":true}}
+```
+
+- `nextAllowedWindow` registra o próximo início permitido demonstrável em UTC RFC3339. Ausente para origem explícita, fora da espera ou quando o cálculo não é conclusivo. A busca percorre até 64 transições, considera DST e sobreposição, e acorda na próxima borda conservadora se necessário. Esse horário não concede autorização.
+- `retryEligible` reflete a última avaliação do controller. Ausente significa desconhecido, inclusive para controllers anteriores. `retryBlockedReason` explica o impedimento ou a indisponibilidade. `EvidenceUnavailable` não equivale a false. CLI e consumidores não reimplementam o predicado. A projeção não valida os privilégios do usuário.
+- `ExecutionActive` pede acompanhamento. `Suspended` e razões de dependência exigem restaurar prontidão. `StaleAttempt` ou `IntegrationChanged` pedem conferir a revisão. `UnresolvedTarget` impede repetir código ou destino não comprovado. `ExecutionUnconfirmed`, `ClaimRecorded` e `OutcomeUncertain` exigem investigação. `RetryRequestExists` orienta consultar o pedido já registrado.
+
+### Retry delegado
+
+```sh
+kubectl iacstack status receipt -n production -o json
+kubectl iacstack retry receipt -n production --execution-uid "$FAILED_UID" -o json
+kubectl get iacstackretryrequests -n production
+```
+
+O comando simples `kubectl iacstack retry receipt -n production` captura o UID observado. Automações devem fixá-lo. A API namespaced `IaCStackRetryRequest` usa nome determinístico `retry-<workflow>`, referência exata de stack, origem, sequência, tentativa, UID nativo, hash da intenção, hash do snapshot e UID do RunRequest quando houver. Repetição de transporte consulta o mesmo nome e exige spec idêntica. O aceite é uma reserva, não sucesso da operação. Pedido ainda não reservado vence após 24 horas.
+
+O mesmo agendador verifica a evidência de falha técnica terminal antes do claim, definição e alvo congelados, revisão, suspensão, dependências e integração. Incrementa sequência e tentativa, sem reiniciar o orçamento automático. Reavalia política, plano, aprovação e claim. O RunRequest terminal continua intacto. RBAC mínimo por namespace exige get de stacks e create/get do pedido. Aplicar admissão para delimitar alvos dentro do namespace. Clientes não possuem patch de stack, status ou executor. A anotação de recuperação administrativa permanece restrita. Evidência insuficiente ou resultado incerto não habilitam retry delegado. A retenção e as quotas são operadas pela plataforma.
 
 ## 1. Problema e objetivo — janelas de drift
 
@@ -41,7 +89,7 @@ A garantia se restringe aos workflows confiáveis que cumprem o contrato; não i
 
 ## 4. Modelo proposto
 
-Configuração opcional da plataforma no controller (sintaxe ilustrativa, não implementada). Priorizar regras globais e por namespace; avaliar escopo de stacks somente quando necessário. Seletores não podem ser manipulados para alterar a classificação de uma tentativa de drift. Regras obrigatórias não são sobrescritas por runtimeOverrides, alias ou alteração livre da spec.
+Configuração opcional da plataforma no controller, disponível nesta branch. Priorizar regras globais e por namespace; avaliar escopo de stacks somente quando necessário. Seletores não podem ser manipulados para alterar a classificação de uma tentativa de drift. Regras obrigatórias não são sobrescritas por runtimeOverrides, alias ou alteração livre da spec.
 
 ```yaml
 # Exemplo proposto: somente remediação periódica de drift.
@@ -131,7 +179,7 @@ Não criar um segundo scheduler nem confundir retry com uma nova intenção: a e
 
 ### 9.2 Experiência planejada
 
-Exemplo de comando de usuário proposto (ainda não implementado):
+Exemplo disponível nesta branch
 
 ```bash
 kubectl iacstack status ec2-api -n cartoes-prd

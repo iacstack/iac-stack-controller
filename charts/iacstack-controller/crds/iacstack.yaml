@@ -146,6 +146,9 @@ spec:
                       name:
                         type: string
                         minLength: 1
+                      checkOnOutputChange:
+                        type: boolean
+                        description: Request a read-only check after verified output changes on this edge.
                 suspend:
                   type: boolean
                   default: false
@@ -213,6 +216,15 @@ spec:
             status:
               type: object
               properties:
+                capabilities:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputEvidence:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                check:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
                 observedGeneration:
                   type: integer
                   format: int64
@@ -249,6 +261,23 @@ spec:
                     workflowRef:
                       type: string
                       description: Alias da integração selecionada para a tentativa.
+                    closure:
+                      type: string
+                      enum: [Active, Confirmed, Unknown]
+                    observationEndedAt:
+                      type: string
+                      format: date-time
+                    nextAllowedWindow:
+                      type: string
+                      format: date-time
+                      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+                      description: Next provable UTC opening while periodic drift remediation is deferred.
+                    retryEligible:
+                      type: boolean
+                      description: Last controller observation, absent when unknown. Never an authorization.
+                    retryBlockedReason:
+                      type: string
+                      maxLength: 96
                     nextRetryAt:
                       type: string
                       format: date-time
@@ -290,6 +319,7 @@ spec:
                           type: boolean
                 claim:
                   type: object
+                  x-kubernetes-preserve-unknown-fields: true
                   required: [workflow, intentHash, authorization]
                   properties:
                     workflow:

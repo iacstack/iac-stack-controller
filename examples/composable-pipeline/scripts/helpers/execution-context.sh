@@ -31,6 +31,8 @@ if [[ "$operation" == destroy ]]; then plan_args+=(-destroy); fi
 
 # Bind review and authorization to the exact plan, source, target and engine.
 plan_token() {
-  printf '%s\n' "$(sha256sum "$plan" | cut -d ' ' -f1)" "$reference" "$binding" "$intent_hash" "$IAC_ENGINE" |
-    sha256sum | cut -d ' ' -f1
+  {
+    printf '%s\n' "$(sha256sum "$plan" | cut -d ' ' -f1)" "$reference" "$binding" "$intent_hash" "$IAC_ENGINE"
+    if [[ -n "${TEKTON_RUN_UID:-}" ]]; then printf '%s\n' "$TEKTON_RUN_UID"; fi
+  } | sha256sum | cut -d ' ' -f1
 }

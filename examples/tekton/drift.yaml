@@ -1,0 +1,7 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata: {name: probe, namespace: production}
+spec:
+  workflowRef: {name: window-probe}
+  sourceRef: {repository: local, path: day2, version: v1}
+  reconciliation: {driftCheckInterval: 30s}

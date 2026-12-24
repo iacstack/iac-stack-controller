@@ -66,6 +66,8 @@ type fleetStack struct {
 		Generation           int64
 	}
 	Status struct {
+		Capabilities         *capabilityView
+		Check                *checkReceipt
 		LastReconcileRequest *requestReceipt
 		Result               struct {
 			Reason  string
@@ -74,11 +76,12 @@ type fleetStack struct {
 		Conditions   []metav1.Condition
 		DriftPending *bool
 		Execution    struct {
-			Workflow, WorkflowUID, FinishedAt, ApprovalState, Phase, Trigger string
-			Sequence                                                         int64
-			Intent                                                           struct{ UID string }
-			Integration                                                      struct{ Namespace string }
-			Approval                                                         struct{ Pending bool }
+			Workflow, WorkflowUID, Closure, FinishedAt, ApprovalState, Phase, Trigger, Origin, WindowPolicy, NextAllowedWindow, RetryBlockedReason string
+			RetryEligible                                                                                                                          *bool
+			Sequence                                                                                                                               int64
+			Intent                                                                                                                                 struct{ UID string }
+			Integration                                                                                                                            struct{ Namespace, Engine, APIVersion, Kind, TemplateRef string }
+			Approval                                                                                                                               struct{ Pending bool }
 		}
 	}
 }

@@ -1,0 +1,17 @@
+defaultWorkflow: governed-tekton
+workflows:
+  - name: governed-tekton
+    engine: tekton
+    namespace: iacstack-execution
+    serviceAccountName: iacstack-runner
+    pipelineRef:
+      name: governed
+      # Replace with the hash of the approved, admitted Pipeline spec.
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+driftRemediationWindows:
+  - name: night
+    kind: allow
+    namespaces: [production]
+    cron: "0 22 * * *"
+    duration: 4h
+    timeZone: America/Sao_Paulo

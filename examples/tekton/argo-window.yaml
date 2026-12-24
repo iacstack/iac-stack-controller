@@ -1,0 +1,78 @@
+# Small mixed-installation probe. The only write is a local receipt.
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata: {name: window-probe, namespace: iacstack-execution}
+spec:
+  entrypoint: run
+  serviceAccountName: iacstack-runner
+  arguments:
+    parameters:
+      - name: intent
+  templates:
+    - name: run
+      steps:
+        - - name: plan
+            template: plan
+        - - name: apply
+            template: apply
+    - name: plan
+      container:
+        image: iacstack-rfc005-007-runner:dev
+        command: [python3, -c]
+        args:
+          - |
+            import json, os, subprocess
+            req = json.loads(os.environ["INTENT"])
+            subprocess.run(["iacstack","resolve","--reference","v1","--binding","local"],check=True)
+            cmd = ["iacstack","progress","--phase","Running"]
+            if req.get("pinnedReference"):
+                cmd.append("--drift-detected")
+            subprocess.run(cmd,check=True)
+            subprocess.run(["iacstack","authorization","request","--token",req["workflow"]],check=True)
+        env:
+          - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+      outputs:
+        parameters:
+          - name: source
+            globalName: resolved-source
+            valueFrom: {path: /tmp/resolved-source}
+          - name: progress
+            globalName: execution-state
+            valueFrom: {path: /tmp/execution-state}
+          - name: authorization
+            globalName: authorization-request
+            valueFrom: {path: /tmp/authorization-request}
+    - name: apply
+      container:
+        image: iacstack-rfc005-007-runner:dev
+        command: [sh, -ec]
+        args:
+          - |
+            iacstack authorization claim --token "$WORKFLOW"
+            printf '%s' "$WORKFLOW" > /tmp/receipt
+            test "$(cat /tmp/receipt)" = "$WORKFLOW"
+            iacstack result --outcome Verified
+        env:
+          - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+          - {name: WORKFLOW, value: "{{workflow.name}}"}
+          - {name: IACSTACK_WORKFLOW_UID, value: "{{workflow.uid}}"}
+      outputs:
+        parameters:
+          - name: result
+            globalName: execution-result
+            valueFrom: {path: /tmp/execution-result}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: argo-results, namespace: iacstack-execution}
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: argo-results, namespace: iacstack-execution}
+subjects:
+  - {kind: ServiceAccount, name: iacstack-runner, namespace: iacstack-execution}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: argo-results}

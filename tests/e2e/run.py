@@ -156,7 +156,7 @@ def independent_template(name, claim, image, engine):
 class Lab:
     def __init__(self, args):
         self.args = args
-        self.cluster = f"iacstack-e2e-{uuid.uuid4().hex[:8]}"
+        self.cluster = f"{getattr(args, 'cluster_prefix', 'iacstack-e2e')}-{uuid.uuid4().hex[:8]}"
         self.diagnostics = Path(args.diagnostics).expanduser().resolve() / self.cluster
         self.kubeconfig = self.diagnostics / "kubeconfig"
         self.created = False
@@ -334,10 +334,15 @@ class Lab:
         self.kubectl("apply", "-f", ROOT / "config/crd/iacstack.yaml",
                      "-f", ROOT / "config/crd/approval.yaml",
                      "-f", ROOT / "config/crd/reconcile-request.yaml",
-                     "-f", ROOT / "config/crd/run-request.yaml")
+                     "-f", ROOT / "config/crd/run-request.yaml",
+                     "-f", ROOT / "config/crd/claim.yaml",
+                     "-f", ROOT / "config/crd/retry-request.yaml",
+                     "-f", ROOT / "config/crd/check-request.yaml")
         self.kubectl("wait", "--for=condition=Established", "crd/iacstacks.iacstack.io",
                      "crd/iacstackapprovals.iacstack.io", "crd/iacstackreconcilerequests.iacstack.io",
-                     "crd/iacstackrunrequests.iacstack.io", "--timeout=120s")
+                     "crd/iacstackrunrequests.iacstack.io", "crd/iacstackclaims.iacstack.io",
+                     "crd/iacstackretryrequests.iacstack.io", "crd/iacstackcheckrequests.iacstack.io",
+                     "--timeout=120s")
         self.kubectl("apply", "-f", CONTROLLER / "rbac.yaml")
         deployment = yaml.safe_load((CONTROLLER / "deployment.yaml").read_text())
         deployment["spec"]["replicas"] = 1
@@ -775,11 +780,48 @@ def disappearance(lab):
         if alias == "iacstack-claim":
             lab.wait("claim registrado", lambda: (lab.stack(name)["status"].get("claim") or {}).get("workflow"))
         old = workflow["metadata"]["name"]
-        lab.remove_workflow(old)
-        lab.wait("execução ausente", lambda: lab.reason(name) == "ExecutionMissing")
+        # Without a claim, force actual loss of observation across restart.
+        # After a claim, Argo can publish a terminal error before deletion.
+        unguarded = alias == "iacstack-independent"
+        if unguarded:
+            lab.controller_replicas(0)
+        try:
+            lab.remove_workflow(old)
+        finally:
+            if unguarded:
+                lab.controller_replicas(1)
+        expected = {"ExecutionMissing"} if unguarded else {"ExecutionMissing", "OutcomeUncertain"}
+        lab.wait("execução ausente ou incerta", lambda: lab.reason(name) in expected)
         time.sleep(7)
-        require(not lab.workflows(name) and lab.execution(name)["workflow"] == old, "Houve replay sem reconhecimento.")
+        reason = lab.reason(name)
+        run = lab.execution(name)
+        uid = workflow["metadata"]["uid"]
+        require(reason in expected and not lab.workflows(name) and run["workflow"] == old
+                and run["workflowUID"] == uid and not run.get("finishedAt"), "Perda de identidade ou replay.")
+        view = json.loads(lab.cli("status", name, "-n", STACKS, "-o", "json"))["execution"]
+        for record in (run, view):
+            require(record.get("closure") == "Unknown" and record.get("retryEligible") is False
+                    and record.get("retryBlockedReason") == reason, "Encerramento não comprovado na API ou CLI.")
+        try:
+            lab.cli("retry", name, "-n", STACKS, "--execution-uid", uid)
+        except RuntimeError as error:
+            require(f"retry unavailable ({reason})" in str(error), "Recusa do retry por motivo incorreto.")
+        else:
+            raise AssertionError("Retry delegado aceito sem encerramento comprovado.")
+        require(not lab.get(STACKS, "iacstackretryrequests.iacstack.io", f"retry-{old}", missing=True),
+                "O cliente criou um pedido para uma tentativa incerta.")
         require_cidr(lab, name, None)
+        print(f"Perda observada em {name}: {reason}, closure=Unknown, retryEligible=false", flush=True)
+        if reason == "OutcomeUncertain":
+            lab.retry(name, old)
+            lab.rollout_controller()
+            time.sleep(7)
+            require(lab.reason(name) == reason and not lab.workflows(name) and lab.execution(name)["workflowUID"] == uid,
+                    "A anotação administrativa contornou OutcomeUncertain.")
+            require_cidr(lab, name, None)
+            continue
+        # Legacy administrative acknowledgement only after foreground deletion,
+        # pod disappearance and inspection of the held, unchanged local target.
         lab.control(name, "run")
         lab.retry(name, old)
         updated = lab.terminal(name, "Ready", after=1)
@@ -1690,8 +1732,15 @@ SCENARIOS = {
 }
 
 
+def cluster_prefix(value):
+    if not re.fullmatch(r"iacstack-[a-z0-9][a-z0-9-]{0,22}", value):
+        raise argparse.ArgumentTypeError("Expected a short iacstack- cluster prefix")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cluster-prefix", default="iacstack-e2e", type=cluster_prefix)
     parser.add_argument("--engine", choices=("tofu", "terraform"), default="tofu",
                         help="Binário usado em todos os cenários. Padrão: tofu.")
     parser.add_argument("--scenario", action="append", choices=SCENARIOS, help="Executa apenas os cenários escolhidos.")

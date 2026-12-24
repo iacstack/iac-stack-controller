@@ -67,6 +67,7 @@ type RunRequestWorkflowRef struct {
 
 // RunRequestStatus contains references and bounded diagnostics, never input values.
 type RunRequestStatus struct {
+	Closure            string                 `json:"closure,omitempty"`
 	ObservedGeneration int64                  `json:"observedGeneration,omitempty"`
 	Phase              RunRequestPhase        `json:"phase,omitempty"`
 	Reason             string                 `json:"reason,omitempty"`
@@ -89,7 +90,8 @@ type SourceRef struct {
 	Version    string `json:"version,omitempty"`
 }
 type Dependency struct {
-	Name string `json:"name"`
+	CheckOnOutputChange bool   `json:"checkOnOutputChange,omitempty"`
+	Name                string `json:"name"`
 }
 type RetryPolicy struct {
 	Strategy    string `json:"strategy,omitempty"`

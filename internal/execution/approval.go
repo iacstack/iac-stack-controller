@@ -14,8 +14,26 @@ import (
 const ApprovalParameter = "iacstack-approval-request"
 const DecisionParameter = "approval"
 
+const MaxPreviewBytes = 512 * 1024
+
+// Preview describes the exact sanitized bytes. It never replaces the saved plan token.
+type Preview struct {
+	Digest      string `json:"sha256"`
+	Size        int64  `json:"size"`
+	MediaType   string `json:"mediaType"`
+	WorkflowUID string `json:"workflowUID"`
+}
+
+func (p Preview) Valid() bool {
+	return digest.MatchString(p.Digest) && p.Size > 0 && p.Size <= MaxPreviewBytes && p.MediaType == "text/plain" && ValidOpaque(p.WorkflowUID)
+}
+func (p Preview) Matches(data []byte, uid string) bool {
+	return p.Valid() && uid == p.WorkflowUID && p.Size == int64(len(data)) && p.Digest == fmt.Sprintf("%x", sha256.Sum256(data))
+}
+
 // ApprovalRequest is a signal from a trusted workflow, never an approval.
 type ApprovalRequest struct {
+	Preview *Preview `json:"preview,omitempty"`
 	Identity
 	PlanID    string    `json:"planID"`
 	Artifact  string    `json:"artifact"`
@@ -24,6 +42,9 @@ type ApprovalRequest struct {
 }
 
 func (a ApprovalRequest) Valid(i Identity) bool {
+	if a.Preview != nil && (!a.Preview.Valid() || a.Preview.Digest == a.PlanID) {
+		return false
+	}
 	if a.Identity != i || !digest.MatchString(a.PlanID) ||
 		len(validation.IsDNS1123Label(a.Artifact)) != 0 || a.ExpiresAt.IsZero() || len(a.Required) > 6 {
 		return false
@@ -54,16 +75,23 @@ func (a ApprovalGate) RecordName(stackUID string) string {
 }
 
 type ApprovalDecision struct {
-	Stack       string            `json:"stack"`
-	StackUID    string            `json:"stackUID"`
-	WorkflowUID string            `json:"workflowUID"`
-	NodeID      string            `json:"nodeID"`
-	PlanID      string            `json:"planID"`
-	Decision    string            `json:"decision"`
-	Fields      map[string]string `json:"fields,omitempty"`
+	ReviewDigest string            `json:"reviewDigest,omitempty"`
+	Stack        string            `json:"stack"`
+	StackUID     string            `json:"stackUID"`
+	WorkflowUID  string            `json:"workflowUID"`
+	NodeID       string            `json:"nodeID"`
+	PlanID       string            `json:"planID"`
+	Decision     string            `json:"decision"`
+	Fields       map[string]string `json:"fields,omitempty"`
 }
 
 func (d ApprovalDecision) ValidFor(a ApprovalGate, req Request) bool {
+	if d.Decision == "Approve" && a.Preview != nil && (!a.Preview.Valid() || a.Preview.WorkflowUID != a.WorkflowUID || d.ReviewDigest != a.Preview.Digest) {
+		return false
+	}
+	if a.Preview == nil && d.ReviewDigest != "" {
+		return false
+	}
 	if d.Stack != req.Intent.Stack || d.StackUID != req.Intent.UID ||
 		d.WorkflowUID != a.WorkflowUID || d.NodeID != a.NodeID || d.PlanID != a.PlanID ||
 		(d.Decision != "Approve" && d.Decision != "Reject") || len(d.Fields) > len(a.Required) {

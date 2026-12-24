@@ -30,7 +30,9 @@ type Parameters struct {
 	Output OutputParameters `json:"output"`
 }
 type ContractConfig struct {
-	Authorization *bool `json:"authorization,omitempty"`
+	ReviewDigest    bool  `json:"reviewDigest,omitempty"`
+	ControllerClaim bool  `json:"controllerClaim,omitempty"`
+	Authorization   *bool `json:"authorization,omitempty"`
 }
 
 type WorkflowConfig struct {
@@ -123,6 +125,12 @@ func (p OutputParameters) outputNames() (OutputParameters, error) {
 }
 
 func (w WorkflowConfig) Validate() error {
+	if w.Contract.ReviewDigest && w.Parameters.Output.ApprovalRequest == "" {
+		return fmt.Errorf("reviewDigest requires managed approval")
+	}
+	if w.Contract.ControllerClaim && !w.RequiresAuthorization() {
+		return fmt.Errorf("controllerClaim requires authorization")
+	}
 	switch w.NamespaceMode {
 	case "":
 		if err := validName("workflow.namespace", w.Namespace, true); err != nil {
@@ -181,6 +189,12 @@ func (w WorkflowConfig) Snapshot() execution.Data {
 	}
 	if !w.RequiresAuthorization() {
 		snapshot["authorizationRequired"] = false
+	}
+	if w.Contract.ControllerClaim {
+		snapshot["controllerClaim"] = true
+	}
+	if w.Contract.ReviewDigest {
+		snapshot["reviewDigest"] = true
 	}
 	return snapshot
 }

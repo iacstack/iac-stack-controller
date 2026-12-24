@@ -1,0 +1,48 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: iacstackretryrequests.iacstack.io
+spec:
+  group: iacstack.io
+  scope: Namespaced
+  names:
+    kind: IaCStackRetryRequest
+    plural: iacstackretryrequests
+    singular: iacstackretryrequest
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true
+            spec:
+              type: object
+              x-kubernetes-validations:
+                - rule: self == oldSelf
+                  message: Request is immutable
+              required: [stackRef, workflow, workflowUID, intentHash, sequence, attempt, origin, snapshotHash, runRequestUID]
+              properties:
+                stackRef:
+                  type: object
+                  required: [name, uid, generation, revisionAnnotation]
+                  properties:
+                      name: {type: string, minLength: 1, maxLength: 253}
+                      uid: {type: string, minLength: 1, maxLength: 128}
+                      generation: {type: integer, format: int64, minimum: 1}
+                      revisionAnnotation: {type: string, maxLength: 4096}
+                workflow: {type: string, minLength: 1, maxLength: 63}
+                workflowUID: {type: string, minLength: 1, maxLength: 128}
+                intentHash: {type: string, pattern: '^[a-f0-9]{64}$'}
+                sequence: {type: integer, format: int64, minimum: 1}
+                attempt: {type: integer, format: int64, minimum: 0}
+                origin: {type: string, minLength: 1, maxLength: 64}
+                snapshotHash: {type: string, pattern: '^[a-f0-9]{64}$'}
+                runRequestUID: {type: string, maxLength: 128}

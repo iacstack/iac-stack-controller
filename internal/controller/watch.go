@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/observability"
 	"go.opentelemetry.io/otel/trace"
 
@@ -25,7 +26,12 @@ func (r *Reconciler) watchesNamespace(namespace string) bool {
 	return namespace != "" && (r.WatchAllNamespaces || namespace == r.StackNamespace)
 }
 
-func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObject client.Object, executionHandler handler.EventHandler, tracer trace.Tracer) error {
+type EngineWatch struct {
+	Object  client.Object
+	Handler handler.EventHandler
+}
+
+func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []EngineWatch, tracer trace.Tracer) error {
 	ctx := context.Background()
 	if e := m.GetFieldIndexer().IndexField(ctx, stackObject(), dependencyIndex, func(o client.Object) []string {
 		s, e := specOf(o.(*unstructured.Unstructured))
@@ -91,14 +97,26 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		}
 		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: o.GetNamespace(), Name: name}}}
 	})
+	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-check-request").For(checkObject()).Complete(checkReconciler{r}); err != nil {
+		return err
+	}
+	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-retry-request").For(retryObject()).Complete(retryProjection{r}); err != nil {
+		return err
+	}
 	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-run-request").For(RunRequestObject(), builder.WithPredicates(changed)).WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(&RunRequestReconciler{Parent: r}); err != nil {
 		return err
 	}
-	return ctrl.NewControllerManagedBy(m).Named("iacstack").
+	b := ctrl.NewControllerManagedBy(m).Named("iacstack").
 		For(stackObject(), builder.WithPredicates(changed)).
 		Watches(stackObject(), neighbors, builder.WithPredicates(changed)).
-		Watches(executionObject, executionHandler, builder.WithPredicates(changed)).
 		Watches(ReconcileRequestObject(), requests, builder.WithPredicates(changed)).
+		Watches(execengine.Object("IaCStackClaim"), individualRequests, builder.WithPredicates(changed)).
+		Watches(execengine.Object("IaCStackRetryRequest"), individualRequests, builder.WithPredicates(changed)).
+		Watches(checkObject(), individualRequests, builder.WithPredicates(changed)).
 		Watches(RunRequestObject(), individualRequests, builder.WithPredicates(changed)).
-		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(observability.TraceReconciler(r, tracer))
+		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers})
+	for _, w := range watches {
+		b.Watches(w.Object, w.Handler, builder.WithPredicates(changed))
+	}
+	return b.Complete(observability.TraceReconciler(r, tracer))
 }

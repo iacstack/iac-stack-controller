@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -23,7 +24,7 @@ const (
 )
 
 const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
-  kubectl status|plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
+  kubectl status|impact|check|retry|plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
   report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO
@@ -92,10 +93,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	}
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	var outputDigest string
 	var reference, binding, phase, outcome, token, reason, message string
 	var drift bool
 	var timeout time.Duration
-	var artifact, planID string
+	var artifact, planID, reviewFile string
 	requiredFields := fieldsList{}
 	diagnosticDetails := details{}
 	switch command {
@@ -107,6 +109,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		flags.StringVar(&phase, "phase", "", "")
 		flags.BoolVar(&drift, "drift-detected", false, "")
 	case "approval request":
+		flags.StringVar(&reviewFile, "review-file", "", "")
 		flags.StringVar(&planID, "plan-id", "", "")
 		flags.StringVar(&artifact, "artifact", "", "")
 		flags.DurationVar(&timeout, "ttl", 24*time.Hour, "")
@@ -117,6 +120,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			flags.DurationVar(&timeout, "timeout", 30*time.Second, "")
 		}
 	case "result":
+		flags.StringVar(&outputDigest, "outputs-sha256", "", "")
 		flags.StringVar(&outcome, "outcome", "", "")
 	default:
 		return fail(exitInvalid, "comando inválido. Use --help")
@@ -183,6 +187,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		request := execution.ApprovalRequest{Identity: req.Identity, PlanID: planID, Artifact: artifact,
 			ExpiresAt: time.Now().UTC().Add(timeout).Truncate(time.Second), Required: requiredFields}
+		if reviewFile != "" {
+			f, err := os.Open(reviewFile)
+			if err != nil {
+				return fail(exitInvalid, "review file unavailable")
+			}
+			defer f.Close()
+			data, err := io.ReadAll(io.LimitReader(f, execution.MaxPreviewBytes+1))
+			if err != nil {
+				return fail(exitInvalid, "review file unavailable")
+			}
+			request.Preview = &execution.Preview{Digest: fmt.Sprintf("%x", sha256.Sum256(data)), Size: int64(len(data)), MediaType: "text/plain", WorkflowUID: getenv("IACSTACK_WORKFLOW_UID")}
+		}
 		if !request.Valid(req.Identity) {
 			return fail(exitInvalid, "invalid approval request")
 		}
@@ -214,6 +230,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 	case "result":
 		result := execution.Result{Identity: req.Identity, Outcome: execution.Outcome(outcome), Diagnostics: diagnostics}
+		if outputDigest != "" {
+			uid := getenv("IACSTACK_WORKFLOW_UID")
+			result.Outputs = &execution.OutputEvidence{Version: "v1", SHA256: outputDigest, WorkflowUID: uid}
+			if result.Outcome != execution.Verified || req.Intent.Operation != execution.Apply || !result.Outputs.ValidFor(uid) {
+				return fail(exitInvalid, "invalid verified output evidence")
+			}
+		}
 		switch result.Outcome {
 		case execution.NoChanges:
 			if req.Intent.Operation != execution.Apply {

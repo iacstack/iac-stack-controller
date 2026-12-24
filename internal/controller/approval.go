@@ -43,11 +43,26 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 	}
 	name := gate.RecordName(req.Intent.UID)
 	public["recordName"] = name
+	if prev := obj(run["approval"]); len(prev) > 0 && (prev["preview"] != nil || gate.Preview != nil) {
+		old := copyMap(prev)
+		fresh := copyMap(public)
+		delete(old, "pending")
+		delete(fresh, "pending")
+		if !equal(old, fresh) {
+			run["invalidContract"] = true
+			run["cancelling"] = true
+			delete(run, "authorization")
+			return true, ctrl.Result{Requeue: true}, r.report(ctx, stack, "ReconcileBlocked", "InvalidExecutionContract", "Review binding changed.", M{"execution": run})
+		}
+	}
 	run["approval"] = public
 	if !gate.Pending {
 		switch {
 		case matchesApproval(run, gate, gate.Delivered):
 			run["approvalState"] = "Delivered"
+			if !gate.DeliveredAt.IsZero() {
+				run["approvalDeliveredAt"] = gate.DeliveredAt.UTC().Format(time.RFC3339Nano)
+			}
 		case !now.Before(gate.ExpiresAt):
 			run["approvalState"] = "Expired"
 		default:
@@ -81,7 +96,7 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 
 	var d execengine.ApprovalDecision
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj(record.Object["spec"]), &d); err != nil ||
-		!d.ValidFor(*gate, req) || record.GetUID() == "" {
+		!d.ValidFor(*gate, req) || record.GetUID() == "" || !record.GetDeletionTimestamp().IsZero() {
 		run["approvalState"] = "InvalidDecision"
 		return wait("Waiting", "Decision does not match the pending gate or required fields.")
 	}
@@ -89,6 +104,9 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 	if len(accepted) == 0 {
 		run["acceptedApproval"] = M{"recordUID": string(record.GetUID()), "recordName": name, "planID": d.PlanID,
 			"nodeID": d.NodeID, "workflowUID": d.WorkflowUID, "decision": d.Decision}
+		if gate.Preview != nil {
+			obj(run["acceptedApproval"])["reviewDigest"] = gate.Preview.Digest
+		}
 		run["approvalState"] = "Accepted"
 		return wait("Waiting", "Decision recorded. Delivering it to the workflow.")
 	}
@@ -110,7 +128,7 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 
 func matchesApproval(run M, gate *execengine.ApprovalGate, decision string) bool {
 	a := obj(run["acceptedApproval"])
-	return gate != nil && a["workflowUID"] == gate.WorkflowUID && a["nodeID"] == gate.NodeID &&
+	return gate != nil && (gate.Preview == nil && a["reviewDigest"] == nil || gate.Preview != nil && gate.Preview.Digest == a["reviewDigest"]) && a["workflowUID"] == gate.WorkflowUID && a["nodeID"] == gate.NodeID &&
 		a["planID"] == gate.PlanID && a["decision"] == decision
 }
 

@@ -13,6 +13,7 @@ import (
 
 	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -38,7 +39,11 @@ func fixture(t *testing.T) (*Reconciler, *unstructured.Unstructured) {
 	o.SetGeneration(1)
 	o.SetAnnotations(map[string]string{revision: strings.Repeat("a", 40)})
 	o.Object["spec"] = M{"sourceRef": M{"repository": "https://example.org/stacks.git", "path": "foundation/stacks/simulator"}, "inputs": M{"arbitrary-key": "arbitrary-value"}}
-	cl := fake.NewClientBuilder().WithScheme(runtime.NewScheme()).WithStatusSubresource(stackObject(), argo.WorkflowObject(), RunRequestObject()).WithObjects(o).Build()
+	scheme := runtime.NewScheme()
+	if err := corev1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(checkObject(), retryObject(), stackObject(), argo.WorkflowObject(), RunRequestObject()).WithObjects(o).Build()
 	config, e := LoadConfig("testdata/controller-config.yaml")
 	if e != nil {
 		t.Fatal(e)
@@ -47,7 +52,7 @@ func fixture(t *testing.T) (*Reconciler, *unstructured.Unstructured) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	r := &Reconciler{Engines: map[string]execengine.Engine{defaultName: &argo.Adapter{Client: cl, Reader: cl, Config: configs[defaultName]}}, DefaultWorkflow: defaultName, Client: cl, Reader: cl, StackNamespace: "platform-system", Now: func() time.Time { return fixed }}
+	r := &Reconciler{Engines: map[string]execengine.Engine{defaultName: &argo.Adapter{Client: cl, Reader: cl, Config: configs[defaultName].WorkflowConfig}}, DefaultWorkflow: defaultName, Client: cl, Reader: cl, StackNamespace: "platform-system", Now: func() time.Time { return fixed }}
 	return r, o
 }
 func getStack(t *testing.T, r *Reconciler) *unstructured.Unstructured {
@@ -772,6 +777,23 @@ func TestRetryBudgetStopsDriftAcrossRestart(t *testing.T) {
 	tick(t, restarted, 5)
 	run := getRun(t, restarted)
 	if run["trigger"] != "ManualRetry" || num(run["attempt"]) != 0 || num(run["sequence"]) != 5 {
+		t.Fatal(run)
+	}
+}
+
+func TestClaimedFailureCannotReplayThroughLegacyAnnotation(t *testing.T) {
+	r, _ := fixture(t)
+	tick(t, r, 4)
+	grantAndClaim(t, r)
+	previous := getRun(t, r)
+	workflowStatus(t, r, "Failed", "", "", "")
+	tick(t, r, 2)
+	requestRetry(t, r)
+	tick(t, r, 5)
+	run := getRun(t, r)
+	if reason(t, r) != "OutcomeUncertain" || run["closure"] != "Unknown" ||
+		run["finishedAt"] != nil || run["retryEligible"] != false || run["retryBlockedReason"] != "OutcomeUncertain" ||
+		run["workflow"] != previous["workflow"] || run["sequence"] != previous["sequence"] {
 		t.Fatal(run)
 	}
 }

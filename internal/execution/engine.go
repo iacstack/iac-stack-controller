@@ -46,6 +46,8 @@ type Identity struct {
 }
 
 type Request struct {
+	NativeUID string `json:"-"`
+	Children  Data   `json:"-"`
 	Identity
 	Intent          Intent `json:"intent"`
 	PinnedReference string `json:"pinnedReference,omitempty"`
@@ -102,7 +104,20 @@ type Authorization struct {
 	Token string `json:"token"`
 }
 
+// OutputEvidence is a versioned fingerprint of the public dependency
+// contract. Raw outputs and secrets must not cross this boundary.
+type OutputEvidence struct {
+	Version     string `json:"version"`
+	SHA256      string `json:"sha256"`
+	WorkflowUID string `json:"workflowUID"`
+}
+
+func (o *OutputEvidence) ValidFor(uid string) bool {
+	return o != nil && o.Version == "v1" && digest.MatchString(o.SHA256) && ValidOpaque(uid) && o.WorkflowUID == uid
+}
+
 type Result struct {
+	Outputs *OutputEvidence `json:"outputs,omitempty"`
 	Identity
 	Outcome Outcome `json:"outcome"`
 	Diagnostics
@@ -115,6 +130,8 @@ type ResolvedSource struct {
 
 // Run é a observação do adapter. A fase Applying só é registrada a partir do claim na API.
 type Run struct {
+	Children Data
+	Review   Data
 	// UID identifies the concrete executor object after the adapter verifies its identity.
 	UID              string
 	Phase            Phase

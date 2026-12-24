@@ -18,6 +18,8 @@ const retryAnnotation = "iacstack.io/retry-execution"
 
 type Reconciler struct {
 	client.Client
+	Windows            Calendar
+	Checks             map[string]CheckProfile
 	Reader             client.Reader // Leitura consistente antes de decisões de autorização.
 	Engines            map[string]execengine.Engine
 	DefaultWorkflow    string
@@ -100,6 +102,24 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 	}
 	status["observedGeneration"] = o.GetGeneration()
 	status["conditions"] = conditions
+	run := obj(status["execution"])
+	if len(run) > 0 {
+		run["closure"] = closure(run, reason)
+		if reason != windowWait {
+			delete(run, "nextAllowedWindow")
+		}
+		switch {
+		case reason == "InvalidIntent" || reason == "UnknownWorkflow" || reason == "IntegrationChanged" || reason == "ExecutionMissing" || reason == "InvalidExecution":
+			projectRetry(run, reason)
+		case attemptEnd(run) == "":
+			projectRetry(run, "ExecutionActive")
+		case run["reason"] != "ExecutionFailed":
+			block, _ := r.retryBlock(ctx, o, run, desiredExecution{}, attemptConditions{})
+			projectRetry(run, block)
+		case run["retryEligible"] == nil:
+			projectRetry(run, "EvidenceUnavailable")
+		}
+	}
 	observability.EnrichStatus(old, status, r.clock())
 	if equal(status, old) {
 		return nil
@@ -130,6 +150,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if deleting && !slices.Contains(o.GetFinalizers(), finalizer) {
 		return done(nil)
 	}
+	if err := r.syncRetry(ctx, o, run); err != nil {
+		return done(err)
+	}
 	if err := r.syncRunRequest(ctx, o, run); err != nil {
 		return done(err)
 	}
@@ -151,12 +174,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			e = fmt.Errorf("intenção de exclusão diverge do snapshot")
 		}
 	}
-	active := len(run) > 0 && str(run["finishedAt"]) == ""
+	active := len(run) > 0 && attemptEnd(run) == ""
 	desiredRef := ""
 	if s.WorkflowRef != nil {
 		desiredRef = s.WorkflowRef.Name
 	}
 	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(desiredRef, o.GetNamespace())
+	if r.Checks != nil {
+		if handled, res, err := r.reconcileCheckState(ctx, o, status, run, d, desiredName, desiredEngine, desiredErr, e); handled {
+			return res, err
+		}
+	}
 	// Retain removes only the finalizer; it does not require an executor.
 	if !active && e == nil && d["operation"] != string(execengine.Retain) && desiredErr != nil {
 		return done(r.report(ctx, o, "ReconcileBlocked", "UnknownWorkflow", "Integração solicitada não cadastrada ou inválida.", M{}))
@@ -188,6 +216,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if saved := obj(run["integration"]); len(saved) > 0 && !equal(saved, engine.Snapshot()) {
 			return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Contrato alterado durante execução; restaurar configuração anterior.", M{}))
 		}
+		if periodic(run) && len(r.Windows.scoped(o.GetNamespace())) > 0 && !yes(engine.Snapshot()["controllerClaim"]) && !applying {
+			delete(run, "authorization")
+			return done(r.report(ctx, o, "ReconcileBlocked", "WindowHandshakeRequired", "Drain legacy attempts before enabling windows.", M{"execution": run}))
+		}
 		var err error
 		request, err = requestFor(run)
 		if err != nil {
@@ -203,6 +235,16 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 				delete(run, "authorization")
 			}
 			return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecution", "A identidade da execução diverge da solicitação.", M{"execution": run}))
+		}
+		if w != nil && !w.ContractError && w.Children != nil {
+			run["children"] = w.Children
+		}
+		if w != nil && !w.ContractError && w.Review != nil {
+			if run["review"] != nil && !equal(run["review"], w.Review) {
+				w.ContractError = true
+			} else {
+				run["review"] = w.Review
+			}
 		}
 		// An operational reference, not a scheduling or authorization input.
 		// Never point an already observed attempt at a replacement object.
@@ -264,6 +306,30 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 		changed = changed || !current
 	}
+	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
+	if !active && desiredErr == nil && e == nil && operation != "retain" {
+		c := attemptConditions{changed: changed, suspended: s.Suspend, dependency: dependency}
+		retry, err := r.delegatedRetry(ctx, o, run, target, c)
+		if run["reason"] == "ExecutionFailed" && retry == nil && !equal(run, status["execution"]) {
+			if updateErr := r.report(ctx, o, "Failed", "ExecutionFailed", str(run["workflow"]), M{"execution": run}); updateErr != nil {
+				return done(updateErr)
+			}
+			status = obj(o.Object["status"])
+		}
+		if err != nil {
+			return done(err)
+		}
+		if retry != nil {
+			c.manualRetry, c.retry = true, retry
+			target.intent = copyMap(obj(run["intent"]))
+			return r.scheduleNextAttempt(ctx, o, status, run, target, c)
+		}
+	}
+	// Never turn an uncertain individual outcome into an automatic base
+	// apply. A new definition or an explicit business operation has its own identity.
+	if !active && applying && run["reason"] == "OutcomeUncertain" && !changed {
+		return done(r.report(ctx, o, "ReconcileBlocked", "OutcomeUncertain", "Inspect the external result before recovery.", M{}))
+	}
 	// A partial request never verifies Continuous convergence. Reconcile the
 	// registered base after it finishes, before reporting the stack Ready.
 	if !active && len(obj(run["runRequest"])) > 0 && !onDemand(o) && !r.requestCanRetry(o, run) {
@@ -279,7 +345,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		observed := activeExecution{engine: engine, request: request, workflow: w, applying: applying, requiresAuthorization: requiresAuthorization}
 		return r.reconcileActiveExecution(ctx, o, run, observed, dispatch)
 	}
-	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
 	if handled, result, err := r.reconcileRequestedAttempt(ctx, o, status, run, target, dispatch); handled {
 		return result, err
 	}

@@ -13,6 +13,18 @@ The optional [dashboard and collection/alert examples](../examples/observability
 | `iacstack_run_requests` | Gauge; namespace, phase | Retained records by fixed phase enum. Unset/invalid status maps to Unknown. No request-name/UID/input labels. |
 | `iacstack_run_requests_oldest_pending_timestamp_seconds` | Gauge; namespace | Oldest valid creation timestamp among queued Pending, WaitingForDependencies, WaitingForExecution requests; absent when unknown/none. |
 
+### Five development gauges
+
+| Gauge | Labels | Observation |
+| --- | --- | --- |
+| `iacstack_drift_monitoring_configured` | namespace, stack | 1 for a valid periodic interval or cron on a Continuous Apply target, 0 for an unconfigured target or valid OnDemand. Suspension is independent. Invalid or unavailable intent is absent. This reads the current spec even while status is stale. |
+| `iacstack_retry_eligible` | namespace, stack | The current controller projection only. 0 means ineligible, absence means no reliable current observation. No decision about caller RBAC. |
+| `iacstack_next_remediation_window_timestamp_seconds` | namespace, stack | Unix seconds for a valid UTC `nextAllowedWindow` during a current periodic wait. An unknown opening is absent. A past timestamp may indicate lag. |
+| `iacstack_execution_engine` | namespace, stack, engine | 1 for one of argo, tekton, unknown. Uses the observed UID-bound execution snapshot, including the legacy Argo template binding. A new alias or the installation default cannot identify the old attempt. |
+| `iacstack_check_requests` | namespace, phase | Current retained CheckRequest count, bounded to Pending, Waiting, Accepted, Running, Succeeded, Failed, Blocked, Rejected, Expired, Cancelled and Unknown. Before the first receipt the phase is Pending. |
+
+The first four share the stack informer and `iacstack_resource_health_available`. Retry and opening also require a matching observed generation, stack identity and revision. The independent CheckRequest informer is already required for reconciliation. A successful list emits all phase buckets for a fixed scope or each namespace represented by requests in global mode. A failed list omits the whole family. Treat a missing namespace as unknown, including an empty global cache. Check availability with `present_over_time(iacstack_check_requests{phase="Unknown"}[2m])` per instance and namespace together with scrape freshness. Do not borrow RunRequest availability or fill gaps with zero. Replicas report overlapping snapshots. Deduplicate fresh observations, never sum HA replicas. None of these gauges authorize writes or provide durable history.
+
 The request phase enum is Pending, WaitingForDependencies, WaitingForExecution, Accepted, Running, Succeeded, Failed, Blocked, Rejected, Cancelled, Expired, Unknown. A namespaced empty cache emits zero for each enum value; a cluster-wide empty cache cannot invent namespaces and emits only availability=1. Gate any zero fallback on the availability metric. Retention changes counts; they do not measure total business events. No global FIFO or completion deadline follows from queue age.
 
 Per-stack gauges have cardinality proportional to the visible fleet. Each newly added stack-state/policy metric emits one series per stack per replica; request counts are bounded by observed namespace count times the fixed phase enum. Namespaces/stacks remain the existing operational labels; request/workflow IDs, hashes, values, free text, source URLs, policy names and approver identities are never new metric labels. The collector makes one cache List per resource kind per scrape, with a two-second timeout; no API call or new watch per stack.

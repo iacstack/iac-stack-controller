@@ -24,6 +24,15 @@ metadata:
 {{- end }}
 rules:
   - apiGroups: [iacstack.io]
+    resources: [iacstackclaims, iacstackretryrequests]
+    verbs: [get, list, watch]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackcheckrequests]
+    verbs: [get, list, watch, create]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackretryrequests/status, iacstackcheckrequests/status]
+    verbs: [update]
+  - apiGroups: [iacstack.io]
     resources: [iacstackapprovals]
     verbs: [get]
   - apiGroups: [iacstack.io]
@@ -89,6 +98,7 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name | quot
 {{- $namespaces := dict }}
 {{- $clusterWorkflows := false }}
 {{- range .Values.workflows }}
+{{- if eq (default "argo" .engine) "argo" }}
 {{- if eq (default "" .namespaceMode) "stack" }}
   {{- if $all }}
     {{- $clusterWorkflows = true }}
@@ -97,6 +107,7 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name | quot
   {{- end }}
 {{- else }}
   {{- $_ := set $namespaces .namespace true }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- if $clusterWorkflows }}
@@ -138,5 +149,104 @@ metadata:
 subjects:
   - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ $.Release.Namespace | quote }}}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ printf "%s-workflow" $name | quote }}}
+{{- end }}
+{{- end }}
+{{- $namespaces := dict }}
+{{- $clusterWorkflows := false }}
+{{- range .Values.workflows }}
+{{- if eq (default "argo" .engine) "tekton" }}
+{{- if eq (default "" .namespaceMode) "stack" }}
+  {{- if $all }}
+    {{- $clusterWorkflows = true }}
+  {{- else }}
+    {{- $_ := set $namespaces $stackNamespace true }}
+  {{- end }}
+{{- else }}
+  {{- $_ := set $namespaces .namespace true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if $clusterWorkflows }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ printf "%s-tekton" $clusterName | quote }}
+rules:
+  - apiGroups: [tekton.dev]
+    resources: [pipelines]
+    verbs: [get]
+  - apiGroups: [tekton.dev]
+    resources: [pipelineruns]
+    verbs: [create, get, list, watch, patch]
+  - apiGroups: [tekton.dev]
+    resources: [taskruns, customruns]
+    verbs: [get, list, watch]
+  - apiGroups: [tekton.dev]
+    resources: [customruns/status]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ printf "%s-tekton" $clusterName | quote }}
+subjects:
+  - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ .Release.Namespace | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ printf "%s-tekton" $clusterName | quote }}}
+{{- else }}
+{{- range $namespace := keys $namespaces | sortAlpha }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ printf "%s-tekton" $name | quote }}
+  namespace: {{ $namespace | quote }}
+rules:
+  - apiGroups: [tekton.dev]
+    resources: [pipelines]
+    verbs: [get]
+  - apiGroups: [tekton.dev]
+    resources: [pipelineruns]
+    verbs: [create, get, list, watch, patch]
+  - apiGroups: [tekton.dev]
+    resources: [taskruns, customruns]
+    verbs: [get, list, watch]
+  - apiGroups: [tekton.dev]
+    resources: [customruns/status]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ printf "%s-tekton" $name | quote }}
+  namespace: {{ $namespace | quote }}
+subjects:
+  - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ $.Release.Namespace | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ printf "%s-tekton" $name | quote }}}
+{{- end }}
+{{- end }}
+{{- range .Values.workflows }}
+{{- if .check }}
+{{- $role := printf "%s-check-%s" $name (sha256sum .name | trunc 12) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $role | quote }}
+  namespace: {{ .namespace | quote }}
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    resourceNames: [{{ .check.serviceAccountName | quote }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role | quote }}
+  namespace: {{ .namespace | quote }}
+subjects:
+  - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ $.Release.Namespace | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $role | quote }}}
 {{- end }}
 {{- end }}

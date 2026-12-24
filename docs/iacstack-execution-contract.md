@@ -6,6 +6,22 @@ O contrato liga o controller, o adapter Argo e o WorkflowTemplate pela Kubernete
 
 A [CLI de execução](iacstack-execution-cli.md) é o cliente de referência nos runners de exemplo. Ela preserva este formato de transporte e o workflow mantém a governança e a lógica de infraestrutura.
 
+## Extensões em desenvolvimento
+
+O contrato lançado continua sendo a referência para o Argo legado. Nesta branch, consulte [janelas e retry](design/rfc-005-change-windows.md), [Tekton e CustomRun](design/rfc-007-tekton-engine.md) e o [guia operacional](design/rfc-005-007-development.md). O transporte opcional de claim troca o patch direto pelo pedido imutável do runner. O controller é o único escritor de status nesse perfil. O runner precisa da CLI desta branch e de `IACSTACK_WORKFLOW_UID` com o UID nativo. O registro do alias e a política de acesso são administrados pela plataforma.
+
+### Capacidades observadas e retenção
+
+Com GET da stack, leia `status.capabilities` ou `capabilities` de `kubectl iacstack status STACK -n NS -o json`. O objeto versionado representa o alias selecionado para a definição. Exemplo abreviado:
+
+```json
+{"capabilities":{"version":"v1","generation":3,"alias":"managed","engine":"argo","claimProtocol":"ControllerClaimV1","managedApproval":true,"reviewDigest":true,"retry":true,"check":false}}
+```
+
+`Disabled`, `LegacyPatch` e `ControllerClaimV1` descrevem o handshake técnico. As flags são declarações configuradas, independentes de disponibilidade, elegibilidade e permissão. Um campo ausente indica informação desconhecida. Argo declara managedApproval pelo mapeamento do gate. Tekton sem indicação explícita pode omitir a capacidade. `reviewDigest` indica exigência de preview íntegro para aprovação. `check` depende do perfil isolado e `retry` exige handshake. O hash de integração cobre o perfil de check. O hash de intenção cobre a revisão e o alvo. O hash de resolução aparece quando há binding e referência observados. Os hashes servem para comparar snapshots e nunca substituem a verificação pelo controller. Prefira `execution.integration` ao identificar uma execução existente. O alias desejado pode ter mudado. A projeção de capacidades omite contas de serviço e credenciais. A permissão Kubernetes de ler uma stack dá acesso ao objeto inteiro. Proteja os inputs na origem.
+
+O [sinal de outputs v1 e a operação Check](design/rfc-008-dependency-impact.md) são opcionais. A [integridade do preview](managed-approval.md) mantém o planID do plano salvo. Preserve o executor nativo, donos e filhos, decisões, claims, pedidos, logs e artefatos privados pelo menos durante a operação, a investigação de falhas e a janela de auditoria da organização. Correlacione namespace, UID da stack, geração, revisão, sequência, UID do pedido, GVK e UID nativo. Uma repetição de nome não recupera a identidade. A stack mantém o snapshot atual e recibos limitados. Retenção e GC do motor, pods, PVCs e repositório de artefatos podem tornar a investigação parcial. Não inferir sucesso, ausência de drift ou elegibilidade a partir de lacunas. Não há novo histórico persistente.
+
 ## Solicitação
 
 O adapter publica um parâmetro global de entrada chamado `intent` na pipeline de referência. Seu conteúdo tem esta estrutura.

@@ -1,12 +1,10 @@
-name: Check read access for reviewed release evidence
+name: Verify captured qualification log reads
 on:
   push:
     branches: [ci/verify-reviewed-read]
 permissions:
   contents: read
   actions: read
-  pull-requests: read
-  packages: read
 jobs:
   evidence:
     runs-on: ubuntu-24.04
@@ -14,42 +12,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: 0b810ea5cfe4edec8a01b088db5f70a98919e123
           persist-credentials: false
-      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
-        with:
-          version: 1.2.3
-      - name: Verify metadata and log access without emitting report contents
+      - name: Check the release reader against each job in memory
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           python3 -B - <<'PY'
-          import os,re,subprocess,time
-          job="159472756855"
-          path="repos/iacstack/iac-stack-controller/actions/jobs/"+job+"/logs"
-          print(subprocess.check_output(["gh","version"],text=True).splitlines()[0])
-          r=subprocess.run(["gh","api",path],capture_output=True)
-          print("gh status",r.returncode,"bytes",len(r.stdout),"error category",re.sub(r"[^a-zA-Z ]"," ",r.stderr.decode().split("https:")[0])[:92])
-          import urllib.request,urllib.parse
-          class LogRequest(urllib.request.HTTPRedirectHandler):
-            def redirect_request(self,req,fp,code,msg,headers,newurl):
-              print("redirect",code,urllib.parse.urlsplit(newurl).hostname)
-              assert newurl.startswith("https://")
-              redirected=super().redirect_request(req,fp,code,msg,headers,newurl)
-              assert not redirected.has_header("Authorization")
-              return redirected
-          req=urllib.request.Request("https://api.github.com/"+path)
-          req.add_unredirected_header("Authorization","Bearer "+os.environ["GH_TOKEN"])
-          try:
-            with urllib.request.build_opener(LogRequest).open(req,timeout=60) as res:
-              body=res.read()
-              print("GET",res.status,"bytes",len(body),"anchor",b"[eks] engine=" in body)
-              assert b"[eks] engine=" in body
-          except urllib.error.HTTPError as err:
-            print("GET failed",err.code)
-            raise SystemExit(1)
-          except Exception as e:
-            print("GET failed",type(e).__name__)
-            raise SystemExit(1)
+          import runpy
+          gate=runpy.run_path(".github/ci/release-gate.py")
+          for job in [159472756855,159492538500,159506090750,159512894462,159528407121,159565013256,159604437593,159639810030]:
+              raw=gate["job_log"](job)
+              assert ("[eks] engine=" in raw if job != 159639810030 else "verify-cluster-absent" in raw)
+              print(job,len(raw),"PASS",flush=True)
           PY
 

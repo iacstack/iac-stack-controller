@@ -1,0 +1,52 @@
+# Native Kind regression
+
+This test branch targets controller and CLI `af0d649836f501a9d2e931a20eec309da84dc689`. The entry point verifies tracked changes outside the test harness. Start from a clean Linux checkout with Docker, Kind (CI uses 0.30.0), kubectl, Helm, Bash, OpenSSL, Python 3.11+, PyYAML, curl, Git and Go. Use LF endings. Only run in a disposable environment with disk and memory available. The new workflow is manual. No cloud session, public image push or separate approval service is required.
+
+```bash
+python3 -B -m unittest discover -s tests/e2e -p 'test_*.py'
+python3 -B tests/e2e/parity/suite.py inventory --execution-engine tekton
+python3 -Bu tests/e2e/parity/suite.py regression --execution-engine argo --engine tofu
+python3 -Bu tests/e2e/parity/suite.py regression --execution-engine tekton --engine terraform
+python3 -Bu tests/e2e/parity/suite.py regression --execution-engine tekton --engine tofu --scenario governed --scenario impact
+python3 -Bu tests/e2e/parity/suite.py benchmark --execution-engine argo --count 100 --in-flight 5 --waiting 30
+```
+
+The default requested inventory is the 21 entries of `run.SCENARIOS`. Ordinary Kind CI groups 18 cases into six jobs for each binary. The extra three registered cases are `managed-approval`, `s3-state` and `html-report`. A Helm retention assertion follows quickstart. The shared inventory dispatches Argo to the existing harness. Tekton installs upstream Pipelines v1.18.0 with a pinned manifest digest and checks the absence of Argo CRDs. It uses admitted Pipeline specs, native TaskRuns and CustomRuns, a real local Git fixture, the published quickstart module, OPA, a Kubernetes backend, and a separate local Moto service for the S3 case. The product checks identities and grants. Scripts in this directory instrument the disposable test runner only. The provider filesystem mirror is built before the timed runs.
+
+| Case | Tekton observation |
+| --- | --- |
+| ondemand-governance | override, idempotency, denial, rejection, approval, no-change and unchanged declarative intent |
+| s3-state | versioned Moto state, immutable pending version and new version after approval |
+| html-report | optional sanitized HTML from actual plan, absent when disabled, isolated immutable test Secret |
+| managed-approval | reviewer/reader RBAC and delivery through a single CustomRun |
+| quickstart | real provider, target, Helm configuration upgrade and rollback, periodic repair |
+| reconciliation-triggers | calendar, suspended and coalescing request paths |
+| governed | OPA automatic, manual, drift, denial and NoChanges |
+| independent | target identity and successive intents under a distinct direct alias |
+| approvals | supersession, stale decision, rejection |
+| dependencies | ordered readiness and blocked execution |
+| retries | bounded automatic attempts, explicit recovery |
+| disappearance | lost native execution before and after claim |
+| deletion | retention, explicit destroy, rejected teardown and fresh attempt |
+| suspended-deletion | protected deletion snapshot despite spec change |
+| concurrency | concurrent claims on distinct stacks and superseded edits |
+| approved-stale | stop controller before claim, change API generation, reject old approval and replan |
+| restart-active | same pending gate and claimed execution through rollout |
+| changed-target | reject target-version mismatch before claim |
+| partial-apply | real partial target mutation, uncertain outcome, blocked retry, inspected recovery |
+| brownfield | adopt preexisting Kubernetes state with the same provider |
+| multinamespace | same stack name with distinct namespaces, workflow UIDs, state and RBAC |
+
+Additional named Tekton checks cover the Day2 retry, policy and approval negatives, cancellation, expiry, tamper, two CLI transcripts, a 12-stack sample, pinned manual and propagated read-only checks, real window edges and a scrape of both replicas. The calendar test needs a completed check and the driver includes `impact`. The pipeline can defer several observations before opening. No additional approval pod is expected. The optional PVC affinity assistant is a separate scheduling cost. The CLI reads the sanitized managed text. The named HTML transport and Argo Server TLS endpoint belong to Argo. Argo's unguarded legacy alias, v0.5.0 upgrade, packaged v0.4.0 migration and mixed-engine installation remain separate tests. This inventory does not certify release packaging or Day2 integrations beyond the observed native contracts.
+
+## Five-stage baseline
+
+1. Use the functional regression evidence and a direct two-stack smoke, checking independent lineages. The small local TLS server uses a per-lab certificate. Artifact reads require a short-lived restricted reader token.
+2. Admit alternating Terraform and OpenTofu stacks from two submitter threads. Limit unsettled requests to the same configured count across both aliases. No native apply retries. One Workflow, one first attempt, one claim binding, one apply Pod and one state lineage per successful stack are required. Verify actual output and Kubernetes target UID from the state. Use monotonic time for wall throughput. Time to observed Ready starts before submission. Queue is API creation to native start. Execution is native start to finish. Driver backlog is measured separately. Kubernetes timestamps can have one-second resolution. Percentiles use nearest rank. Count overlap using half-open intervals, with claim acceptance to observed closure as a conservative proxy for time in the mutation section. Samples of Running Pods include executor work.
+3. Collect kubelet Summary API CPU in millicores and memory working set in MiB. Group controller replicas, workflow controller plus server, local artifact store, runners, optional assistant and node. Missing readings stay missing. Sample at least seven times five seconds apart for idle and wait, and approximately every ten seconds during the load. Retain completed objects between stages. Queue thirty managed gates in batches, require all pending without claims and no matching active runner Pods at both observation edges. Compare object counts before attributing memory changes to approval.
+4. Restart the two controller replicas and Argo controller during a claimed attempt and a pending decision. Resume only the original UIDs. Terminate a post-claim Workflow before the provider call and inject a pre-claim runner error. Exercise the delegated path where eligibility is proven and the existing administrative path for an unbound pre-plan failure. A dedicated fault template adds a Terraform local barrier after an actual ConfigMap change. Interrupt exactly the owning provider under a live lock, check the uncertain closure and refusal of replay, inspect the persisted state, then reconcile a new revision. Never force-unlock.
+5. Verify kubectl status, steps, logs, preview bytes, artifacts, decision and current Helm history. Install the reference rules and dashboard into temporary Prometheus, Grafana and Alertmanager instances with a local sink. Success requires both scrape targets, rule evaluation, dashboard import and query API responses. This checks API operability, not visual layout. The history is limited to live resources and local records. Report rendered YAML line counts and distinct templates, without assigning subjective maintenance scores.
+
+The dedicated benchmark command admits only Argo. A future Tekton run needs separate approval, the same fixture, binary split, controller resources, admission cap, warm-up, sampling and interval definitions. Count PipelineRun/TaskRun/CustomRun UIDs, PVCs and affinity assistants separately. A new cluster is required per round. Do not compare results across different resource ceilings or simultaneous workloads.
+
+`--output` selects a parent for unique diagnostics. Replay `python3 -B tests/e2e/parity/summarize.py PATH/benchmark` to validate collected evidence. Keep raw diagnostics, kubeconfigs, state and private previews off public artifacts. The driver deletes only the marked Kind cluster and its exact image tags. If interrupted outside the finally block, use the logged absolute directory as `D` and its basename as `LAB`, check the kubeconfig context and call `bash tests/e2e/parity/kind.sh down`.

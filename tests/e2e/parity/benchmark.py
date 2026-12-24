@@ -559,22 +559,36 @@ def batch(count, inflight, review=False):
             r["claim"] is None and r["finished"] is None and not r["apply_nodes"] for r in rows.values()
         )
 
-        def idle():
-            return not [
+        def active_pods():
+            return [
                 p
                 for p in items(EXEC, "pods")
                 if p["metadata"].get("labels", {}).get("workflows.argoproj.io/workflow") in owners
                 and p["status"]["phase"] in ("Running", "Pending")
             ]
 
-        wait(idle, 90)
+        wait(lambda: not active_pods(), 90)
         assert len(rows) == count
+
+        def waiting_evidence():
+            pending = []
+            for s in items(NS, "iacstack"):
+                n = s["metadata"]["name"]
+                if n in rows:
+                    x = s["status"]["execution"]
+                    assert (
+                        x["workflowUID"] == rows[n]["uid"]
+                        and x["approval"]["pending"]
+                        and not s["status"].get("claim")
+                    )
+                    pending.append(x["workflowUID"])
+            return dict(at=utc(), pending=len(set(pending)), activeRunnerPods=len(active_pods()))
+
+        checks = [waiting_evidence()]
         snapshot("wait")
-        assert idle() and all(
-            s["status"]["execution"]["approval"]["pending"]
-            for s in items(NS, "iacstack")
-            if s["metadata"]["name"] in rows
-        )
+        checks.append(waiting_evidence())
+        save("wait-edges", checks)
+        assert all(c["pending"] == count and c["activeRunnerPods"] == 0 for c in checks)
     else:
         assert all(
             r["reason"] == "Verified"

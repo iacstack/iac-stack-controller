@@ -146,6 +146,7 @@ def main():
                 "resilience",
                 "operations",
             )
+            execute(sys.executable, "-B", HERE / "summarize.py", target / "benchmark")
     finally:
         if (target / "created").exists():
             execute("bash", HERE / "kind.sh", "down")

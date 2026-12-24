@@ -12,14 +12,21 @@ def corrupt_for_test(flow):
     # Resolve the native output and key from this execution only. Do not export the object content.
     runs = get("workflow", flow["workflow"], EXEC)
     assert runs["metadata"]["uid"] == flow["workflowUID"]
-    (artifact,) = [
-        a
-        for node in runs["status"]["nodes"].values()
+    ((node_id, artifact),) = [
+        (node_id, a)
+        for node_id, node in runs["status"]["nodes"].items()
+        if node.get("type") == "Pod" and node.get("templateName") == "plan"
         for a in node.get("outputs", {}).get("artifacts", [])
         if a["name"] == "plan-review-text"
     ]
     key = artifact["s3"]["key"]
-    assert flow["workflow"] in key and ".." not in key and key.endswith("plan-review-text"), key
+    expected = flow["workflow"] + "-plan-" + node_id.rsplit("-", 1)[-1]
+    assert key == flow["workflow"] + "/" + expected + "/plan.txt", key
+    pod = get("pod", expected, EXEC)
+    assert any(
+        ref["uid"] == flow["workflowUID"] and ref.get("controller")
+        for ref in pod["metadata"]["ownerReferences"]
+    )
     assert artifact["s3"].get("bucket", "iacstack-artifacts") == "iacstack-artifacts"
     k(
         "-n",

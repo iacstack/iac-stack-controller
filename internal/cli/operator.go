@@ -170,10 +170,13 @@ type operatorStack struct {
 	Status           struct {
 		Execution struct {
 			Workflow, WorkflowUID string
-			Integration           struct{ Namespace, Engine, APIVersion, Kind, SHA256 string }
-			Children              map[string]string
-			Review                struct{ UID, Digest, PlanID, TaskUID string }
-			Approval              execution.ApprovalGate
+			Integration           struct {
+				Namespace, Engine, APIVersion, Kind, SHA256 string
+				ReviewDigest                                bool
+			}
+			Children map[string]string
+			Review   struct{ UID, Digest, PlanID, TaskUID string }
+			Approval execution.ApprovalGate
 		}
 	}
 }
@@ -316,7 +319,16 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 	if opt.action == "impact" {
 		return impact(ctx, opt, stack.Metadata.UID, kube, out)
 	}
+	return operateAttempt(ctx, opt, kube, fetch, out, stack, raw)
+}
+
+// Keep byte verification and the decision on one selected snapshot. A later
+// GET of the stack could otherwise select a different attempt during review.
+func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fetch artifactCall, out io.Writer, stack operatorStack, raw []byte) error {
 	x := stack.Status.Execution
+	if x.Integration.ReviewDigest && x.Approval.Preview == nil && (opt.action == "approve" || opt.action == "plan" || opt.action == "artifacts" && opt.artifact != "" && x.Approval.PlanID != "") {
+		return errors.New("required review evidence is unavailable")
+	}
 	ns, workflow := x.Integration.Namespace, x.Workflow
 	if len(validation.IsDNS1123Label(ns)) != 0 || len(validation.IsDNS1123Subdomain(workflow)) != 0 ||
 		!execution.ValidOpaque(x.WorkflowUID) {
@@ -361,7 +373,7 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 			plan := opt
 			plan.action = "plan"
 			plan.decisionArgs = nil
-			if err := runOperator(ctx, plan, kube, fetch, io.Discard); err != nil {
+			if err := operateAttempt(ctx, plan, kube, fetch, io.Discard, stack, raw); err != nil {
 				return err
 			}
 			verified = g.Preview.Digest

@@ -36,3 +36,25 @@ func TestReviewIntegrity(t *testing.T) {
 		t.Fatal("replaced UID")
 	}
 }
+
+func TestApprovePinnedArgoBytes(t *testing.T) {
+	for _, mode := range []string{"missing", "tampered", "verified"} {
+		f := makeOperatorFixture(t)
+		f.stack = strings.Replace(f.stack, `"namespace":"workflows"`, `"namespace":"workflows","reviewDigest":true`, 1)
+		digest := fmt.Sprintf("%x", sha256.Sum256([]byte("artifact\n")))
+		if mode != "missing" {
+			if mode == "tampered" {
+				digest = strings.Repeat("a", 64)
+			}
+			f.stack = strings.Replace(f.stack, `"pending":true`, fmt.Sprintf(`"pending":true,"preview":{"sha256":"%s","mediaType":"text/plain","size":9,"workflowUID":"wf-uid"}`, digest), 1)
+		}
+		_, err := f.run("approve", "stack", "-n", "team", "--plan-id", strings.Repeat("f", 64))
+		if mode == "verified" {
+			if err != nil || !strings.Contains(f.created, digest) || len(f.calls) != 3 {
+				t.Fatalf("decision %v %v %s", err, f.calls, f.created)
+			}
+		} else if err == nil || f.created != "" {
+			t.Fatal(mode)
+		}
+	}
+}

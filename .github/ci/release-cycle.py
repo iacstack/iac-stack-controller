@@ -52,13 +52,6 @@ def main():
     scope, head, _ = g["trusted_main"]("licensing/release-scopes/" + version + ".json")
     g["need"](os.environ.get("GITHUB_WORKFLOW_REF") == g["REPO"] + "/" + WORKFLOW + "@refs/heads/main"
               and head == os.environ["GITHUB_SHA"] == g["git"](ROOT, "rev-parse", "HEAD"), "Trusted workflow required")
-    candidate = ROOT.parent / "candidate"
-    g["scope_check"](scope, version, g["source_id"](candidate))
-    base = g["private_dir"](Path(os.environ["RELEASE_STORE"]))
-    folder = g["private_dir"](base / version / scope["candidateSHA"])
-    if args.phase == "stage":
-        g["need"](not g["git"](ROOT, "ls-remote", "--tags", "https://github.com/" + g["REPO"],
-                               "refs/tags/" + version), "Existing release tag")
     if args.phase == "latest":
         packet = os.environ["PACKET"]
         review, _ = delivery["review"](version, packet)
@@ -66,6 +59,13 @@ def main():
         os.environ["DRAFT_ID"] = str(ticket["draftID"])
         delivery["publish"](review, packet, head)
         return
+    candidate = ROOT.parent / "candidate"
+    g["scope_check"](scope, version, g["source_id"](candidate))
+    base = g["private_dir"](Path(os.environ["RELEASE_STORE"]))
+    folder = g["private_dir"](base / version / scope["candidateSHA"])
+    if args.phase == "stage":
+        g["need"](not g["git"](ROOT, "ls-remote", "--tags", "https://github.com/" + g["REPO"],
+                               "refs/tags/" + version), "Existing release tag")
     if args.phase != "stage":
         verify_producer(folder, version)
     command = [sys.executable, "-B", str(ROOT / ".github/ci/release-gate.py"), args.phase,

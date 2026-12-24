@@ -54,7 +54,7 @@ Recover from a failed scan, acceptance or transport by retaining the private dir
 
 | Entry | Inputs and observed boundaries |
 |---|---|
-| Quick PR | The historical G2 PR selected eight validation families plus release controls. The process-only route selects one offline job, plus routing and the aggregate CI result. Compare the same paths with `.github/ci/scope.py` on the two revisions. Runtime, security, install and website paths keep their own checks. |
+| Quick PR | The historical G2 PR selected seven validation families (Go, schema, Helm, docs, workflow lint, security and images). The process-only route selects one offline job, plus routing and the aggregate CI result. Compare the same paths with `.github/ci/scope.py` on the two revisions. Runtime, security, install and website paths keep their own checks. |
 | Native Kind | The imported inventory lists 21 common Argo cases and 34 Tekton entries, including native extensions and prerequisites. These counts describe available entries. Record the cases actually selected and completed. |
 | EKS sandbox | The v0.6 lab ran 25 Tekton and 17 Argo cases per binary. Keep the protected lab workflow and its IAM binding together. Scope the next qualification from changed contracts and provider risks. |
 | Historical release | The four previous publication dispatchers direct operators to `release.yml`. Historical workflow definitions, decisions and their tests remain accessible at the original commits. |

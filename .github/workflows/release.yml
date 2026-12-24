@@ -82,7 +82,7 @@ jobs:
       group: controller-private-release
     timeout-minutes: 120
     permissions:
-      contents: write
+      contents: read
       actions: read
       pull-requests: read
       packages: write
@@ -141,7 +141,19 @@ jobs:
           echo "$(jq -er .chart_archive_sha256 "$receipt")  $RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" | sha256sum -c -
           jq '{version,source_sha,source_tree,main_sha,packet_sha256,accepted_manifest_sha256,review_sha256,digests,
             corresponding_source,chart_archive_sha256}' "$receipt" | tee -a "$GITHUB_STEP_SUMMARY"
+  latest:
+    needs: promote
+    environment: controller-release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Verify and mark Latest
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B control/.github/ci/release-cycle.py latest
+        run: python3 -B .github/ci/release-cycle.py latest

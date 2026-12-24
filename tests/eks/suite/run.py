@@ -80,7 +80,8 @@ KUBE_COMMANDS = frozenset(("get", "apply", "create", "patch", "delete", "wait", 
                            "auth", "rollout", "scale", "config", "kustomize", "annotate"))
 AWS_COMMANDS = {
     "sts": ("get-caller-identity",),
-    "eks": ("describe-cluster", "create-pod-identity-association", "delete-pod-identity-association"),
+    "eks": ("describe-cluster", "create-pod-identity-association", "delete-pod-identity-association",
+            "list-pod-identity-associations", "describe-pod-identity-association"),
     "s3api": ("head-object", "list-objects-v2"),
     "ec2": ("describe-security-groups", "delete-security-group"),
 }
@@ -260,6 +261,39 @@ class Lab:
                  subjects=[dict(kind="ServiceAccount", namespace=self.ns, name=sa) for sa in subjects]),
         )
 
+    def recover_failed_probe(self, attempt):
+        """Explicit retry of teardown for a failed identity probe, before any engine was installed."""
+        require(self.suite == "tekton-native" and re.fullmatch(r"[0-9]{8,20}-1", attempt)
+                and attempt + "-" + self.engine != self.run_id and self.cluster == "iacstack-e2e-" + self.session,
+                "Invalid prior setup attempt")
+        ns = "iacstack-e2e-" + attempt + "-" + self.engine
+        def associations():
+            return json.loads(self.a("eks", "list-pod-identity-associations", "--cluster-name",
+                                     self.cluster, "--namespace", ns).stdout)["associations"]
+
+        links = associations()
+        require(len(links) == 1, "Prior runner association missing or ambiguous")
+        key = links[0]["associationId"]
+        args = ("--cluster-name", self.cluster, "--association-id", key)
+        link = json.loads(self.a("eks", "describe-pod-identity-association", *args).stdout)["association"]
+        require(link["clusterName"] == self.cluster and link["namespace"] == ns and
+                link["associationId"] == key and link["serviceAccount"] == self.sa and
+                link["roleArn"] == self.role, "Prior runner binding mismatch")
+        pods = json.loads(command("kubectl", "-n", ns, "get", "pods", "-o", "json").stdout)["items"]
+        require(len(pods) == 1 and pods[0]["metadata"]["namespace"] == ns and
+                pods[0]["metadata"]["name"] == "assert-pod-identity" and
+                pods[0]["spec"]["serviceAccountName"] == self.sa and
+                pods[0]["status"]["phase"] == "Failed", "Not an isolated failed probe")
+        require(not command("kubectl", "get", "crd", "pipelineruns.tekton.dev", "iacstacks.iacstack.io",
+                            "workflows.argoproj.io", "--ignore-not-found", "-o", "name").stdout.strip(),
+                "Refusing probe-only cleanup with installed engines")
+        command("kubectl", "delete", "namespace", ns, "--wait=true", "--timeout=90s", timeout=105)
+        self.a("eks", "delete-pod-identity-association", *args)
+        wait(lambda: not associations(), "Prior association still present", 60)
+        require(not command("kubectl", "get", "namespace", ns, "--ignore-not-found", "-o", "name").stdout.strip(),
+                "Prior namespace still present")
+        progress("probe_cleanup=ABSENT")
+
     def setup(self):
         account = json.loads(self.a("sts", "get-caller-identity").stdout)
         require(account["Account"] == self.account, "Caller is outside lab account")
@@ -267,6 +301,8 @@ class Lab:
         require(cluster["status"] == "ACTIVE" and cluster["resourcesVpcConfig"]["vpcId"] == self.vpc, "Wrong EKS session")
         require(self.k("config", "view", "--minify", "-o", "jsonpath={.clusters[0].cluster.server}").stdout
                 == cluster["endpoint"], "kubeconfig does not target this EKS session")
+        if os.getenv("EKS_EVIDENCE_RUN"):
+            self.recover_failed_probe(os.environ["EKS_EVIDENCE_RUN"])
         self.k("create", "namespace", self.ns)
         self.namespace_created = True
         for sa in (self.sa, "reader", "reviewer", "outsider"):
@@ -276,6 +312,9 @@ class Lab:
             self.ns, "--service-account", self.sa, "--role-arn", self.role).stdout)["association"]["associationId"]
         if self.suite == "tekton-native":
             from rfc.infra import Infra
+            # Let the association propagate before admission of the first Pod.
+            # Both STS identity and all scoped read checks remain mandatory.
+            time.sleep(15)
             self.identity()
             self.extension = Infra(self)
             self.extension.setup()
@@ -503,7 +542,7 @@ fi
                 "command": ["bash", "-c", RUNNER_PREFLIGHT],
                 "env": [{"name": k, "value": v} for k, v in {
                     "AWS_EC2_METADATA_DISABLED": "true", "AWS_REGION": self.region,
-                    "AWS_DEFAULT_REGION": self.region, "AWS_MAX_ATTEMPTS": "1",
+                    "AWS_DEFAULT_REGION": self.region, "AWS_MAX_ATTEMPTS": "3",
                     "LAB_VPC": self.vpc, "LAB_BUCKET": self.bucket, "LAB_ACCOUNT": self.account,
                 }.items()],
             }],
@@ -517,6 +556,10 @@ fi
         phase = wait(finished, "Pod Identity preflight did not finish", 180)
         probes = self.k("logs", "assert-pod-identity", "-c", "permissions", check=False)
         print(probes.stdout + probes.stderr)
+        for probe in ("ec2:DescribeVpcs", "ec2:DescribeSecurityGroups", "ec2:DescribeNetworkInterfaces",
+                      "s3:GetBucketLocation"):
+            if "runner-read " + probe + " FAIL" in probes.stdout.splitlines():
+                progress("identity_probe_failed=" + probe)
         require(phase == "Succeeded" and probes.returncode == 0, "Pod Identity AWS read preflight failed")
         actual = json.loads(self.k("logs", "assert-pod-identity", "-c", "aws").stdout)
         role_name = self.role.rsplit("/", 1)[-1]
@@ -1396,7 +1439,10 @@ fi
             self.k("scale", "deployment/iacstack-controller", "--replicas=0")
             wait(lambda: not json.loads(self.k("get", "pods", "-l", "app=iacstack-controller",
                                                "-o", "json").stdout)["items"], "Controller did not stop", 120)
-        self.k("delete", "pipelinerun" if self.suite == "tekton-native" else "workflow", "--all", "--cascade=foreground", "--timeout=150s", timeout=165)
+        # A failed Pod Identity probe may precede even the installation of the CRDs.
+        if self.release or self.names:
+            self.k("delete", "pipelinerun" if self.suite == "tekton-native" else "workflow",
+                   "--all", "--cascade=foreground", "--timeout=150s", timeout=165)
         for name in self.names:
             for group in self.security_groups(name):
                 # AWS runner owns ordinary destroy. This fallback only removes an exact, tagged test SG.

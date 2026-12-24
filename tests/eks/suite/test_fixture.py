@@ -220,6 +220,41 @@ class TestFixture(unittest.TestCase):
         self.assertNotIn("delete-network-interface", probe["command"][-1])
         lab.k.assert_called_once_with("logs", "assert-pod-identity", "-c", "permissions", check=False)
 
+    def test_failed_setup_cleanup_before_engine_install(self):
+        lab = self.prepare_lab()
+        lab.suite = "tekton-native"
+        lab.namespace_created, lab.association = True, "owned"
+        lab.k, lab.a = Mock(), Mock()
+        lab.close()
+        lab.k.assert_called_once_with("delete", "namespace", lab.ns, "--wait=true", "--timeout=120s", timeout=135)
+        self.assertEqual(lab.a.call_args.args[-1], "owned")
+
+    def test_failed_probe_recovery_requires_matching_binding_failed_pod_and_no_engine(self):
+        lab = self.prepare_lab()
+        lab.suite = "tekton-native"
+        ns = "iacstack-e2e-123456789-1-terraform"
+        def response(obj):
+            return subprocess.CompletedProcess([], 0, json.dumps(obj), "")
+        for case in ("wrong-account", "active", "installed", "ok"):
+            lab.a = Mock(side_effect=[
+                response(dict(associations=[dict(associationId="pid")])),
+                response(dict(association=dict(clusterName=lab.cluster, namespace=ns, associationId="pid",
+                                              roleArn="other" if case == "wrong-account" else lab.role,
+                                              serviceAccount=lab.sa))), None, response(dict(associations=[]))])
+            pod = dict(metadata=dict(name="assert-pod-identity", namespace=ns), spec=dict(serviceAccountName=lab.sa),
+                       status=dict(phase="Running" if case == "active" else "Failed"))
+            with patch("run.command", side_effect=[response(dict(items=[pod])),
+                       Mock(stdout="crd" if case == "installed" else ""), None, Mock(stdout="")]) as k:
+                if case == "ok":
+                    lab.recover_failed_probe("123456789-1")
+                    self.assertEqual(k.call_args_list[2].args[:4], ("kubectl", "delete", "namespace", ns))
+                    self.assertEqual(lab.a.call_args_list[2].args[-1], "pid")
+                else:
+                    with self.assertRaises(AssertionError):
+                        lab.recover_failed_probe("123456789-1")
+                    self.assertFalse(any("delete" in c.args for c in k.call_args_list))
+                    self.assertFalse(any("delete-pod-identity-association" in c.args for c in lab.a.call_args_list))
+
     def test_collects_failed_workflow_pod_logs_only(self):
         def pod(name, phase, workflow=None):
             labels = {"workflows.argoproj.io/workflow": workflow} if workflow else {}

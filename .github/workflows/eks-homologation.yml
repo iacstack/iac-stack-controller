@@ -23,7 +23,7 @@ on:
         options: [terraform, tofu]
         default: terraform
       evidence_run:
-        description: For diagnose only, GitHub run ID and attempt, e.g. 47332809208-1
+        description: Run ID-attempt for diagnose or explicit failed pre-install probe cleanup on tekton-native
         type: string
       evidence_kind:
         description: For diagnose only, select the private evidence type

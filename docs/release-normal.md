@@ -39,8 +39,7 @@ release prepare-acceptance # exact OCI config/labels, packaged CLI, chart archiv
 release packet > "$PRIVATE/review-packet.json"
 # After maintainer review record on trusted main, update ONLY the clean control checkout.
 release authorize  # read-only proof; no credentials to publish needed
-# ONLY after explicitly authorized G2 and with approved registry credentials:
-# release promote  # exact OCI source-first copy; no rebuild or Git tag/release
+# Use Publish reviewed release on main for GHCR and Latest (below).
 ```
 
 The `collect-eks` phase takes selection of existing run/job IDs, reads actual GitHub job metadata and the sanitized anchored log records, binds exact session/tool/motor/case and writes deterministic hash-addressed proof. A failed suite only contributes distinct PASS cases after isolated-failure checks; the failing case must be selected from its retest. Down reports must show the actual down operation, cluster absence, scoped ownership/inventory verification and workspace cleanup; an archived recovery proof is marked narrower for maintainer review, not blanket AWS absence. Use a private authenticated GitHub CLI with actions read, no token in printed output. The `stage` phase reuses the existing package script and actual-artifact verifier. `prepare-acceptance` reuses its loopback OCI loader, binds original producer index, checks loaded image labels, verifies the loaded OCI image config digests, extracts and compares the packaged CLI from both non-running runner images, and writes private acceptance-inputs.json with verified local tags, chart path/hash and CLI path/hash. It leaves the actual install/upgrade/rollback assertions to the approved current harness; no old fixed-version harness or automatic PASS. If current upstream/base contents do not match reviewed source/notice inventory, it fails closed; keep the failed job private, determine the delta and review it. `packet` independently verifies local OCI/source/archive checks, every staged file, exact source/review scope and report hashes, real successful qualification run and job metadata, cleanup, package acceptance and scanner results. `promote` requires the trusted current-main G2 record and rechecks the stage before copying. A partial copy may be retried only if existing registry tags have exactly the intended digest. It writes a private promotion receipt and verifies anonymous manifest access. It does **not** create a tag, draft or Latest, nor replace full anonymous package/consumer verification.
@@ -76,3 +75,29 @@ For packaged acceptance, use the prepared inputs in a dedicated local Kubernetes
 ### Protected linear history
 
 The default proof is ancestry of the frozen candidate. For repositories that require squash, record the actual merged product PR number and merge SHA in the trusted G2 record under `squashIntegration` with fields `pr` and `sha`. The tag still targets the exact frozen candidate. The gate must retrieve the merged same-repository PR on main, verify the frozen head and approved integration, check ancestry of that integration and reproduce the exact Git merge tree from the parent and candidate. It rejects conflicts, changed execution or build inputs, and unrelated differences even after the squash. Keep control and candidate checkouts unshallow. Fetch the immutable PR head in the control repository before promotion if necessary. Do not grant this exception for missing or inferred PR provenance.
+
+## Publish reviewed release on GitHub Actions
+
+Use the [reviewed workflow](../.github/workflows/promote-reviewed.yml) on protected main. The release operator keeps the original bundle and reports in a private folder named `private` under a 0700 working directory. Prepare the deterministic transport locally, preserving all original receipt bytes. The chart and CLI checks resolve their fixed location within the restored private stage. Their accepted hashes remain mandatory.
+
+```bash
+export VERSION PACKET # stable version and approved SHA-256 of review-packet.json
+WORK=$(dirname "$PRIVATE")
+python3 -B "$CONTROL/.github/ci/reviewed-release.py" pack --work "$WORK"
+```
+
+After human G2, integrate the qualified product through its frozen branch and record the review on main. The review includes the sanitized `packet` object, `handoffSHA256` from the preceding command and `squashIntegration` when applicable. Keep all existing decision fields. A release PR can reuse the successful twelve-job Kind regression only for the exact same-repository G1 SHA/tree, with the original test inputs and only release control changes on top. Missing required proof blocks this route.
+
+Update the control checkout to the trusted review on main. Start **Publish reviewed release** once. Use the GitHub repository session to transfer ciphertext while the job waits. The runner holds the only decryption key. Only the public recipient ticket is an Actions artifact. Keep the ticket separate per attempt.
+
+```bash
+REPO=iacstack/iac-stack-controller
+gh workflow run promote-reviewed.yml -R "$REPO" --ref main -f version="$VERSION" -f packet_sha256="$PACKET"
+# Select the dispatch run and current attempt, then wait for its recipient artifact.
+gh run download "$RUN_ID" -R "$REPO" --name "recipient-$ATTEMPT" --dir "$WORK"
+python3 -B "$CONTROL/.github/ci/reviewed-release.py" send --work "$WORK"
+```
+
+The sender checks the repository, path, attempt, control revision, draft, recipient and bundle. The workflow consumes a single encrypted asset under 2 GiB from its unpublished draft, deletes it and verifies the approved transport hash before extraction. An unexpected asset blocks publication. After interruption, inspect the exact draft and attempt and clear only the associated encrypted transfer before retrying. Preserve the original stage. No cloud lab or persistent runner is needed.
+
+Only the promotion job receives package write access through its temporary GitHub token. It checks the evidence again, copies the corresponding source first, verifies its anonymous download, copies the approved OCI digests and verifies anonymous image, CLI and Helm pulls. The final job needs repository write but no package write access. It checks main, the previous Latest, tag absence and the empty draft before publishing the release at the frozen product revision and checking the public tag and Latest. Stop on conflicts. Never force a tag or distribute an unreviewed replacement.

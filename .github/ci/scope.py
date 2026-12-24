@@ -1,11 +1,74 @@
 #!/usr/bin/env python3
 """Route CI by changed files, with conservative fallback for unknown paths."""
 import argparse
+import json
+import os
+import subprocess
+import urllib.request
 import re
 import sys
 
 KEYS = ("go", "contract", "helm", "docs", "smoke", "images", "security", "workflow")
 KIND_WORKFLOW = ".github/workflows/iacstack-kind-e2e.yml"
+CONTROL = {".github/ci/release-gate.py", ".github/ci/scope.py",
+               ".github/ci/reviewed-release.py", ".github/workflows/promote-reviewed.yml",
+               "tests/release/test_reviewed_release.py",
+               ".github/workflows/release-process-validation.yml", "tests/release/test_release_gate.py",
+               "docs/release-normal.md", "RELEASE_PROCESS.md", "AGENTS.md"}
+
+
+def verified_release_pr(event, git, request):
+    """Reuse the exact completed regression for an unchanged G1 release PR."""
+    pr = event.get("pull_request", {})
+    repo = "iacstack/iac-stack-controller"
+    if (pr.get("base", {}).get("ref") != "main"
+            or pr["head"]["ref"] != "test/release-homologation"
+            or any(pr[k]["repo"]["full_name"] != repo for k in ("base", "head"))):
+        return None
+    head, base = pr["head"]["sha"], pr["base"]["sha"]
+    if not all(re.fullmatch("[0-9a-f]{40}", r) for r in (head, base)):
+        return None
+    for path in git("ls-tree", "-r", "--name-only", base, "licensing/release-scopes").splitlines():
+        if not re.fullmatch(r"licensing/release-scopes/v\d+\.\d+\.\d+\.json", path):
+            continue
+        scope = json.loads(git("show", base + ":" + path))
+        if not (scope.get("gate") == "G1" and scope.get("status") == "approved"
+                and scope.get("candidateSHA") == head
+                and scope["candidateTree"] == git("rev-parse", head + "^{tree}")):
+            continue
+        # Never reuse when base changed the tested product or its test harness.
+        for name in git("diff", "--name-only", "--no-renames", "-z", head, "HEAD").split("\0"):
+            if name and name != path and name not in CONTROL:
+                raise ValueError("Additional input on top of qualified source: " + name)
+        expected = {"Kind / " + tool + " / " + group for tool in ("terraform", "tofu")
+                    for group in ("governance", "independent", "lifecycle", "recovery", "active-execution", "adoption")}
+        runs = request("actions/workflows/iacstack-kind-e2e.yml/runs?event=workflow_dispatch&head_sha=" + head)
+        for run in runs["workflow_runs"]:
+            if (run["head_sha"] == head and run["head_branch"] == pr["head"]["ref"]
+                    and run["head_repository"]["full_name"] == repo and run["conclusion"] == "success"
+                    and run["path"] == KIND_WORKFLOW and run["event"] == "workflow_dispatch"):
+                jobs = request("actions/runs/" + str(run["id"]) + "/jobs?per_page=100")
+                actual = [j for j in jobs["jobs"] if j["name"].startswith("Kind / ")]
+                if (len(actual) == len(expected) and {j["name"] for j in actual} == expected
+                        and all(j["conclusion"] == "success" for j in actual)):
+                    return run["id"]
+        raise ValueError("Cannot prove all qualified Kind jobs for the G1 release PR")
+    return None
+
+
+def release_evidence():
+    if os.getenv("GITHUB_EVENT_NAME") != "pull_request":
+        return None
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+    def request(endpoint):
+        url = "https://api.github.com/repos/iacstack/iac-stack-controller/" + endpoint
+        with urllib.request.urlopen(url, timeout=30) as response:
+            return json.load(response)
+    with open(os.environ["GITHUB_EVENT_PATH"]) as event:
+        return verified_release_pr(json.load(event), git, request)
+
+
 def classify(paths, full=False):
     result = dict.fromkeys(KEYS, bool(full))
     def mark(*names):
@@ -46,11 +109,11 @@ def classify(paths, full=False):
             mark(*KEYS)
     # Qualification and its receipts consume prior functional runs. A change
     # confined to the release control path has no Kubernetes runtime inputs.
-    control = {".github/ci/release-gate.py", ".github/ci/scope.py",
-               ".github/workflows/release-process-validation.yml", "tests/release/test_release_gate.py",
-               "docs/release-normal.md", "RELEASE_PROCESS.md", "AGENTS.md"}
-    if ".github/ci/release-gate.py" in paths and not full and all(p in control or re.fullmatch(
+    if ".github/ci/release-gate.py" in paths and not full and all(p in CONTROL or re.fullmatch(
             r"licensing/release-scopes/v[0-9]+\.[0-9]+\.[0-9]+\.json", p) for p in paths):
+        result["smoke"] = False
+    if paths and not full and all(re.fullmatch(
+            r"licensing/artifact-reviews/v\d+\.\d+\.\d+-[a-f0-9]{64}\.json", p) for p in paths):
         result["smoke"] = False
     return result
 
@@ -98,7 +161,13 @@ def main():
         self_test()
         return
     paths = [p.decode("utf-8", errors="surrogateescape") for p in sys.stdin.buffer.read().split(b"\0") if p]
-    for key, value in classify(paths, args.full).items():
+    selected = classify(paths, args.full)
+    if selected["smoke"] and not args.full:
+        reused = release_evidence()
+        if reused:
+            selected["smoke"] = False
+            print("Verified 12 exact Kind jobs from run " + str(reused), file=sys.stderr)
+    for key, value in selected.items():
         print(f"{key}={'true' if value else 'false'}")
     print(f"kind_profile={kind_profile(paths, full=args.full)}")
 

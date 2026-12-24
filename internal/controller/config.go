@@ -12,6 +12,7 @@ import (
 
 // Config é o contrato de instalação, mantido pelo Platform Team.
 type Config struct {
+	Windows         []Window            `json:"driftRemediationWindows,omitempty"`
 	Controller      ControllerConfig    `json:"controller"`
 	Workflow        argo.WorkflowConfig `json:"workflow,omitempty"`
 	DefaultWorkflow string              `json:"defaultWorkflow,omitempty"`
@@ -66,6 +67,9 @@ func (c Config) Validate() error {
 	}
 	if c.Controller.LeaderElection == nil {
 		return fmt.Errorf("leaderElection obrigatório")
+	}
+	if _, err := CompileWindows(c.Windows); err != nil {
+		return err
 	}
 	_, _, err := c.Integrations()
 	return err

@@ -290,6 +290,7 @@ spec:
                           type: boolean
                 claim:
                   type: object
+                  x-kubernetes-preserve-unknown-fields: true
                   required: [workflow, intentHash, authorization]
                   properties:
                     workflow:

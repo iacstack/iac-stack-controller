@@ -54,7 +54,7 @@ func boundedCondition(s string) string {
 
 func boundedReason(s string) string {
 	switch s {
-	case "RunSucceeded", "RunRequestCompleted", "RunRequestPending", "OnDemandIdle", "Scheduling", "Submitting", "Running", "Waiting", "AuthorizationRequested", "Applying",
+	case "WaitingForDriftRemediationWindow","WindowHandshakeRequired","ClaimRejected","GrantExpired","OutcomeUncertain","RunSucceeded", "RunRequestCompleted", "RunRequestPending", "OnDemandIdle", "Scheduling", "Submitting", "Running", "Waiting", "AuthorizationRequested", "Applying",
 		"Cancelling", "Cancelled", "Verified", "NoChanges", "ExecutionFailed", "ExecutionBlocked",
 		"InvalidExecutionContract", "InvalidExecution", "InvalidIntent", "IntegrationChanged",
 		"UnknownWorkflow", "ExecutionMissing", "PreviousExecutionFinished", "Suspended",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/observability"
 	"go.opentelemetry.io/otel/trace"
 
@@ -99,6 +100,8 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		Watches(stackObject(), neighbors, builder.WithPredicates(changed)).
 		Watches(executionObject, executionHandler, builder.WithPredicates(changed)).
 		Watches(ReconcileRequestObject(), requests, builder.WithPredicates(changed)).
+		Watches(execengine.Object("IaCStackClaim"), individualRequests, builder.WithPredicates(changed)).
+		Watches(execengine.Object("IaCStackRetryRequest"), individualRequests, builder.WithPredicates(changed)).
 		Watches(RunRequestObject(), individualRequests, builder.WithPredicates(changed)).
 		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(observability.TraceReconciler(r, tracer))
 }

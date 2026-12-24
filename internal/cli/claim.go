@@ -90,6 +90,13 @@ func claim(ctx context.Context, client stackStatusClient, req execution.Request,
 			return err
 		}
 		if ready {
+			if managed, _, _ := unstructured.NestedBool(stack.Object, "status", "execution", "integration", "controllerClaim"); managed {
+				rest, ok := client.(restStacks)
+				if !ok || len(workflowUID) != 1 {
+					return errClaimRejected
+				}
+				return rest.requestClaim(ctx, stack, req, token, workflowUID[0], poll)
+			}
 			patch, err := json.Marshal([]map[string]any{
 				{"op": "test", "path": "/metadata/resourceVersion", "value": stack.GetResourceVersion()},
 				{"op": "add", "path": "/status/claim", "value": expected},
@@ -192,4 +199,49 @@ func claimable(stack *unstructured.Unstructured, req execution.Request, intent m
 		}
 	}
 	return false, errClaimRejected
+}
+
+// Only the caller that received the successful create response may proceed.
+// Never adopt an existing claim, including after a lost response.
+func (s restStacks) requestClaim(ctx context.Context, stack *unstructured.Unstructured, req execution.Request, token, uid string, poll time.Duration) error {
+	run, _, _ := unstructured.NestedMap(stack.Object, "status", "execution")
+	grant, _, _ := unstructured.NestedMap(run, "grant")
+	expiry, _, _ := unstructured.NestedString(grant, "expiresAt")
+	end, err := time.Parse(time.RFC3339Nano, expiry)
+	if err != nil || !time.Now().Add(time.Second).Before(end) || uid == "" || run["workflowUID"] != uid || grant["token"] != token {
+		return errClaimRejected
+	}
+	o := execution.Object("IaCStackClaim")
+	o.SetName("claim-" + req.Workflow)
+	o.SetNamespace(s.namespace)
+	spec := execution.RequestSpec(req, uid)
+	spec["grantID"], spec["authorization"] = grant["id"], token
+	o.Object["spec"] = spec
+	var created unstructured.Unstructured
+	path := s.stackPath("")
+	path = append(path[:len(path)-2], "iacstackclaims")
+	if err := s.client.Post().AbsPath(path...).MaxRetries(0).Body(o).Do(ctx).Into(&created); err != nil || created.GetUID() == "" || !reflect.DeepEqual(created.Object["spec"], spec) {
+		return errClaimUnknown
+	}
+	for {
+		fresh, err := s.Get(ctx, req.Intent.Stack)
+		if err != nil {
+			return errClaimUnknown
+		}
+		received, _, _ := unstructured.NestedMap(fresh.Object, "status", "claim")
+		if fresh.GetUID() != stack.GetUID() || fresh.GetGeneration() != stack.GetGeneration() || fresh.GetAnnotations()[api.RevisionAnnotation] != req.Intent.RevisionAnnotation || fresh.GetDeletionTimestamp().IsZero() != stack.GetDeletionTimestamp().IsZero() || !time.Now().Add(time.Second).Before(end) {
+			return errClaimRejected
+		}
+		if received != nil {
+			if received["uid"] != string(created.GetUID()) || received["grantID"] != grant["id"] || received["workflowUID"] != uid || received["authorization"] != token || received["workflow"] != req.Workflow || received["intentHash"] != req.IntentHash {
+				return errClaimRejected
+			}
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return errClaimDeadline
+		case <-time.After(poll):
+		}
+	}
 }

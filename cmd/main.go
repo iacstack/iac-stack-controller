@@ -68,10 +68,12 @@ func main() {
 	retry := 2 * time.Second
 	manager, e := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
 		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
-			controller.StackObject():            {Namespaces: stackNamespaces},
-			controller.ReconcileRequestObject(): {Namespaces: stackNamespaces},
-			controller.RunRequestObject():       {Namespaces: stackNamespaces},
-			argo.WorkflowObject():               {Namespaces: workflowNamespaces},
+			controller.StackObject():                 {Namespaces: stackNamespaces},
+			controller.ReconcileRequestObject():      {Namespaces: stackNamespaces},
+			execution.Object("IaCStackClaim"):        {Namespaces: stackNamespaces},
+			execution.Object("IaCStackRetryRequest"): {Namespaces: stackNamespaces},
+			controller.RunRequestObject():            {Namespaces: stackNamespaces},
+			argo.WorkflowObject():                    {Namespaces: workflowNamespaces},
 		}},
 		LeaderElection: leader, LeaderElectionID: "iacstack-controller.iacstack.io", LeaderElectionNamespace: stackNS, LeaseDuration: &lease, RenewDeadline: &renew, RetryPeriod: &retry,
 		Metrics: metricsserver.Options{BindAddress: ":8080"}, HealthProbeBindAddress: ":8081",
@@ -91,7 +93,8 @@ func main() {
 	metrics.Registry.MustRegister(observability.NewHealthCollector(manager.GetCache(), metricsNamespace))
 	metrics.Registry.MustRegister(observability.NewRunRequestCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
-	r := &controller.Reconciler{Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
+	windows, _ := controller.CompileWindows(config.Windows)
+	r := &controller.Reconciler{Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
 	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))
 	if e != nil {
 		logger.Error(e, "tracing configuration")

@@ -125,6 +125,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		case applying:
 			phase, reason = execengine.Applying, "Applying"
 		case requiresAuthorization && !contractError && !changed && !suspended && eligible && w.Phase == execengine.AuthorizationRequested && w.Authorization != "" && canAuthorizeApproval(run, w):
+			if yes(obj(run["integration"])["controllerClaim"]) {
+				return r.authorize(ctx, o, run, values, observed)
+			}
 			run["authorization"] = w.Authorization
 			phase, reason = execengine.AuthorizationRequested, "AuthorizationRequested"
 		case phase == execengine.Waiting:
@@ -141,6 +144,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		delete(run, "dependencyInterrupted")
 	}
 	kind, reason, phase := terminalResult(run, w, applying, contractError)
+	if yes(run["windowDeferred"]) && !applying && !contractError {
+		kind, reason, phase = "ExecutionWaiting", windowWait, execengine.Waiting
+	}
 	resultKind := kind
 	if len(obj(run["runRequest"])) > 0 && kind == "Ready" {
 		run["requestResultReason"] = reason
@@ -205,7 +211,7 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			trigger = "ManualRetry"
 		case run["reason"] == "Cancelled" && yes(run["dependencyInterrupted"]):
 			trigger, attempt = "DependencyReady", num(run["attempt"])
-		case run["result"] == "Ready":
+		case run["result"] == "Ready" || run["reason"] == windowWait:
 			if !deleting && intent["operation"] == string(execengine.Apply) {
 				reconcileRequest, err = r.pendingReconcileRequest(ctx, o, status)
 				if err != nil {
@@ -217,7 +223,24 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 				}
 			}
 			now := r.clock()
-			if due, wait := drift.driftDue(finished, now); !due {
+			due, wait := drift.driftDue(finished, now)
+			if run["reason"] == windowWait && !due {
+				rules := r.Windows.scoped(o.GetNamespace())
+				open, edge := rules.evaluate(now)
+				if !open {
+					at, wake := rules.nextOpen(edge)
+					delete(run, "nextWindow")
+					if !at.IsZero() {
+						run["nextWindow"] = at.UTC().Format(time.RFC3339)
+					}
+					if wake.After(now) && (wait == 0 || wake.Sub(now) < wait) {
+						wait = wake.Sub(now)
+					}
+					return ctrl.Result{RequeueAfter: wait}, r.report(ctx, o, "ExecutionWaiting", windowWait, str(run["workflow"]), M{"execution": run})
+				}
+				due = true
+			}
+			if !due {
 				return ctrl.Result{RequeueAfter: wait}, nil
 			}
 			trigger = "DriftCheck"
@@ -247,6 +270,20 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		}
 	}
 	next := execution(intent, run, trigger, attempt)
+	if trigger == "ManualRetry" || trigger == "Retry" || trigger == "DependencyReady" {
+		next["origin"] = origin(run)
+		for _, k := range []string{"triggerSchedule", "scheduledFor"} {
+			if v, ok := run[k]; ok {
+				next[k] = v
+			}
+		}
+		if !equal(run["integration"], desiredEngine.Snapshot()) && len(obj(run["integration"])) > 0 {
+			return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Restore the original integration before retry.", M{}))
+		}
+	}
+	if periodic(next) && len(r.Windows.scoped(o.GetNamespace())) > 0 && !yes(desiredEngine.Snapshot()["controllerClaim"]) {
+		return done(r.report(ctx, o, "ReconcileBlocked", "WindowHandshakeRequired", "Drift checks require controllerClaim.", M{}))
+	}
 	if !scheduledFor.IsZero() {
 		next["triggerSchedule"] = scheduleKind
 		next["scheduledFor"] = scheduledFor.UTC().Format(time.RFC3339Nano)
@@ -263,6 +300,9 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		next["binding"] = binding
 	}
 	if !changed {
+		if b := str(obj(run["resolvedSource"])["binding"]); b != "" {
+			next["binding"] = b
+		}
 		ref := str(obj(run["resolvedSource"])["reference"])
 		if ref == "" {
 			ref = str(run["pinnedReference"])

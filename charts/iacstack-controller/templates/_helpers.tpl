@@ -39,6 +39,10 @@ controller:
   watchAllNamespaces: {{ .Values.controller.watchAllNamespaces }}
   workers: {{ .Values.controller.workers }}
   leaderElection: {{ .Values.controller.leaderElection }}
+{{- with .Values.driftRemediationWindows }}
+driftRemediationWindows:
+{{- toYaml . | nindent 2 }}
+{{- end }}
 defaultWorkflow: {{ $default | quote }}
 workflows:
 {{- toYaml .Values.workflows | nindent 2 }}

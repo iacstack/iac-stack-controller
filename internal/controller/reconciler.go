@@ -18,6 +18,7 @@ const retryAnnotation = "iacstack.io/retry-execution"
 
 type Reconciler struct {
 	client.Client
+	Windows            Calendar
 	Reader             client.Reader // Leitura consistente antes de decisões de autorização.
 	Engines            map[string]execengine.Engine
 	DefaultWorkflow    string
@@ -187,6 +188,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if active {
 		if saved := obj(run["integration"]); len(saved) > 0 && !equal(saved, engine.Snapshot()) {
 			return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Contrato alterado durante execução; restaurar configuração anterior.", M{}))
+		}
+		if periodic(run) && len(r.Windows.scoped(o.GetNamespace())) > 0 && !yes(engine.Snapshot()["controllerClaim"]) && !applying && !yes(run["created"]) {
+			return done(r.report(ctx, o, "ReconcileBlocked", "WindowHandshakeRequired", "Drain legacy attempts before enabling windows.", M{}))
 		}
 		var err error
 		request, err = requestFor(run)

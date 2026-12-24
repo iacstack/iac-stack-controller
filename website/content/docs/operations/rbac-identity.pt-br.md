@@ -92,7 +92,7 @@ roleRef:
 
 Adicione somente as permissões que o workflow exige:
 
-- Runner com autorização habilitada: `get` da IaCStack pretendida e `patch` do status para o claim, conforme o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}). Restrinja às stacks autorizadas; produção exige uma barreira de admissão que restrinja alterações de status ao claim permitido, não escrita irrestrita no status.
+- Com `ControllerClaimV1`, conceda ao runner confiável `get` na IaCStack de destino e `create` em `iacstackclaims` no namespace da stack. O controller grava o claim em status. O runner espera a confirmação do UID e da concessão antes de modificar o alvo. O modo anterior `LegacyPatch` requer `patch` de status estritamente restrito à identidade e ao claim permitidos, com controle de admissão. Mantenha as permissões do motor, da infraestrutura e do backend separadas. Não dê escrita em status a clientes operacionais.
 - Aprovação gerenciada: o aprovador designado precisa ler a stack e ter `create` em `iacstackapprovals.iacstack.io` no namespace autorizado. Não precisa escrever no Workflow nem no status da stack. Separe grupos de aprovação por namespace ou outra barreira de autorização efetiva.
 - Reconciliação e pedidos individuais têm permissões distintas; um solicitante não ganha automaticamente aprovação nem acesso a alvos arbitrários. Veja [gatilhos]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) e [pedidos individuais]({{< relref "/docs/reference/run-requests" >}}).
 - Logs, consulta de Workflows e artefatos retidos têm permissões de leitura próprias. Leitura não implica direito de aprovar ou executar.

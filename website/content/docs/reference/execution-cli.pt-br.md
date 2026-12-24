@@ -4,6 +4,8 @@ description: Comandos, transporte de outputs no Argo, semântica de resultados e
 weight: 25
 ---
 
+**Motores na candidata v0.6.0**. Os exemplos de transporte abaixo usam Argo. A integração com Tekton é opcional e experimental. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
+
 A CLI `iacstack` roda dentro dos Pods de workflow. É o cliente de referência do contrato de execução, não substitui kubectl, Terraform, OpenTofu nem sua pipeline. Use o binário incluído no runner da release ou copie para [sua própria imagem]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 ## 1. Receba a intenção
@@ -119,7 +121,7 @@ iacstack authorization claim --token "$TOKEN" --timeout 30s
 # Verify the actual outcome before publishing Verified.
 ```
 
-O Pod de mutação deve ter permissão de leitura da IaCStack e patch no status. Restrinja as permissões à identidade do workflow e ao namespace pretendido, com controles de admissão para escrita exclusiva do claim quando disponíveis. Não conceda escritas arbitrárias no status a workloads não confiáveis. Permissões de task results do Argo e de infraestrutura/state são separadas.
+Com `ControllerClaimV1`, conceda ao runner confiável `get` na IaCStack de destino e `create` em `iacstackclaims` no namespace da stack. O controller grava o claim em status. O runner espera a confirmação do UID e da concessão antes de modificar o alvo. O modo anterior `LegacyPatch` requer `patch` de status estritamente restrito à identidade e ao claim permitidos, com controle de admissão. Mantenha as permissões do motor, da infraestrutura e do backend separadas. Não dê escrita em status a clientes operacionais.
 
 O claim usa credenciais da API Kubernetes e teste atômico de resourceVersion. O timeout padrão é 30s, positivo e limitado a cinco minutos. Códigos de saída:
 

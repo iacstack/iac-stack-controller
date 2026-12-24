@@ -4,6 +4,8 @@ description: Install the controller from an OCI chart and configure a workflow o
 weight: 20
 ---
 
+**Published Argo walkthrough**. These commands use the v0.5.0 chart and matching runner. They do not install the v0.6.0 candidate. See [candidate installation and migration]({{< relref "/docs/operations/helm-lifecycle" >}}) before enabling new controls. Choosing Terraform or OpenTofu selects the IaC tool. Selecting a registered alias determines the orchestration engine.
+
 Use this Helm-based installation on a compatible Kubernetes cluster. Argo Workflows is required; install it in step 1 if it is missing. The IaC Stack Controller chart installs the controller, its configuration, the release’s bundled CRDs, and controller RBAC. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
 
 The commands below use release `v0.5.0` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. If you do not have a cluster, use the [local quickstart]({{< relref "/docs/getting-started/quickstart" >}}).

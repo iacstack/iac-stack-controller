@@ -6,6 +6,33 @@ weight: 17
 
 Use the [installation guide]({{< relref "/docs/getting-started/helm" >}}) to install the controller. Keep the values for your release in version control. The chart creates an immutable ConfigMap from those values and rolls the controller Pods when the configuration changes.
 
+## Evaluate the v0.6.0 candidate from v0.5.0
+
+Use an isolated environment. Start with the verified local chart archive, controller image digest, matching plugin and runner, and reviewed values. Set `CHART_PACKAGE` to the archive path and `REVIEWED_VALUES` to the complete values file. Set `NAMESPACE` and `RELEASE_NAME` to your existing release. Check the context, release history and CRD field managers. On a fresh cluster, install the matching engine first. Helm can install all seven CRDs on first install. The controller chart does not install the external engine.
+
+For an upgrade, quiesce writers, finish active attempts, save values and state, and record stack UIDs, bindings and state lineage. Keep the four existing CRDs and add Claim, RetryRequest and CheckRequest. Inspect the exact package before changing the cluster.
+
+```bash
+: "${CHART_PACKAGE:?}" "${REVIEWED_VALUES:?}" "${RELEASE_NAME:?}" "${NAMESPACE:?}"
+helm show chart "$CHART_PACKAGE"
+helm show crds "$CHART_PACKAGE" > candidate-crds.yaml
+kubectl diff --server-side -f candidate-crds.yaml
+```
+
+A diff exit code of 1 indicates differences. Investigate errors or ownership conflicts before continuing. Have the existing CRD manager apply `candidate-crds.yaml` **in place**. Never force a field ownership transfer. Helm upgrades do not update CRDs automatically. Verify all seven before upgrading the controller.
+
+```bash
+kubectl wait --for=condition=Established --timeout=120s \
+  crd/iacstacks.iacstack.io crd/iacstackapprovals.iacstack.io \
+  crd/iacstackreconcilerequests.iacstack.io crd/iacstackrunrequests.iacstack.io \
+  crd/iacstackclaims.iacstack.io crd/iacstackretryrequests.iacstack.io \
+  crd/iacstackcheckrequests.iacstack.io
+helm upgrade "$RELEASE_NAME" "$CHART_PACKAGE" --namespace "$NAMESPACE" \
+  --values "$REVIEWED_VALUES" --wait --timeout 5m
+```
+
+Compare the original stack UID, state key, lineage, resource identity and observed results before admitting new work. Only consider rollback after draining requests and verifying compatibility with the old binary and aliases. Keep all seven CRDs. Helm rollback cannot reverse provider changes or enforce v0.6.0 controls with v0.5.0. If a new claim, pending decision, calendar, check or Tekton integration is required, stop and plan a forward recovery. [Candidate limits]({{< relref "/docs/reference/qualification-v060" >}}).
+
 ## Upgrade from v0.4.0 to v0.5.0
 
 Read the [v0.5.0 release notes](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.5.0) and the [contract compatibility policy](https://github.com/iacstack/iac-stack-controller/blob/main/RELEASE_PROCESS.md#contract-compatibility-policy). Helm does not upgrade CRDs already installed in the cluster. This release uses **four CRDs**: IaCStack, IaCStackApproval, IaCStackReconcileRequest and IaCStackRunRequest.

@@ -92,7 +92,7 @@ roleRef:
 
 Add only the permissions required by the workflow:
 
-- Authorization-enabled runner: `get` the intended IaCStack and `patch` its status for the claim under the [execution contract]({{< relref "/docs/reference/execution-contract" >}}). Scope to authorized stacks; production needs an admission boundary restricting status writes to the permitted claim, not unrestricted status mutation.
+- With `ControllerClaimV1`, grant the trusted runner `get` on the target IaCStack and `create` on `iacstackclaims` in the stack namespace. The controller records the claim in status. The runner waits for the matching UID and grant before mutation. Only the older `LegacyPatch` protocol requires a status patch, restricted by admission to the permitted identity and claim. Keep engine, infrastructure and backend permissions separate. Never give operational clients status write access.
 - Managed approval: the designated approver needs stack read and `create` on `iacstackapprovals.iacstack.io` in the authorized namespace. No workflow or stack status write permission for approvers. Separate approval groups by namespace or an effective additional authorization boundary.
 - Reconciliation and individual requests have distinct permissions; a requester cannot automatically approve or operate arbitrary targets. See [triggers]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) and [individual run requests]({{< relref "/docs/reference/run-requests" >}}).
 - Logs, workflow inspection and retained artifacts have separate read permissions. Read access should not imply approval or execution rights.

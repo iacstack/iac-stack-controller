@@ -13,6 +13,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import tarfile
+import shutil
 
 REPO = "iacstack/iac-stack-controller"
 SHA = re.compile(r"[a-f0-9]{40}")
@@ -545,7 +547,7 @@ def stage(args, scope, source, scope_hash, report):
     print("Private candidate staged. No publication; retain directory; use packet after acceptance.")
 
 
-def prepare_acceptance(args, source, scope_hash):
+def staged_inputs(args, source, scope_hash):
     folder, bundle = args.private, args.private / "bundle"
     manifest = read(bundle / "manifest.json")
     manifest_check(manifest, args.version, source)
@@ -554,6 +556,30 @@ def prepare_acceptance(args, source, scope_hash):
          and producer.get("bundleIndexSHA256") == sha(folder / "bundle-index.json")
          and read(folder / "bundle-index.json") == {"schema": 1, "files": inventory(bundle)},
          "Staged acceptance input does not match original producer")
+    return bundle, manifest
+
+
+def linux_image_config(bundle, digest_value):
+    """Resolve exactly one linux/amd64 OCI manifest and its config."""
+    def blob(value):
+        need(re.fullmatch(r"sha256:[a-f0-9]{64}", value), "Invalid OCI descriptor")
+        path = bundle / "blobs/sha256" / value.removeprefix("sha256:")
+        need("sha256:" + sha(path) == value, "OCI descriptor bytes differ")
+        return read(path)
+    top = blob(digest_value)
+    if "manifests" in top:
+        matches = [m for m in top["manifests"] if m.get("platform", {}).get("os") == "linux" and m.get("platform", {}).get("architecture") == "amd64"]
+        need(len(matches) == 1, "Missing or ambiguous Linux amd64 image")
+        top = blob(matches[0]["digest"])
+    config = top["config"]["digest"]
+    data = blob(config)
+    need(data.get("os") == "linux" and data.get("architecture") == "amd64", "Wrong image platform")
+    return config
+
+
+def prepare_acceptance(args, source, scope_hash):
+    folder = args.private
+    bundle, manifest = staged_inputs(args, source, scope_hash)
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
     env.update(VERSION=args.version, BUNDLE=str(bundle))
     # Opens only a loopback registry and loads the exact OCI artifacts.
@@ -561,14 +587,99 @@ def prepare_acceptance(args, source, scope_hash):
     with (folder / "private-acceptance-load.log").open("ab") as log:
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "load-local"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
-    for target in TARGETS - {"chart"}:
+    images = {}
+    for target in sorted(TARGETS - {"chart"}):
         image = "iacstack-" + target + ":" + args.version
-        labels = json.loads(subprocess.check_output(["docker", "inspect", "--format", "{{json .Config.Labels}}", image],
-                                                    text=True, env=env))
-        need(labels.get("org.opencontainers.image.revision") == source["candidateSHA"]
-             and labels.get("org.opencontainers.image.version") == args.version, "Loaded image labels differ")
-    print("Exact images loaded locally; chart: " + str(bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")))
+        info, = json.loads(subprocess.check_output(["docker", "image", "inspect", image], text=True, env=env))
+        labels = info["Config"]["Labels"]
+        config = linux_image_config(bundle / target, manifest["digests"][target])
+        need(info["Id"] == config and labels.get("org.opencontainers.image.revision") == source["candidateSHA"]
+             and labels.get("org.opencontainers.image.version") == args.version, "Loaded image bytes/labels differ")
+        images[target] = dict(tag=image, config=config, digest=manifest["digests"][target])
+    # Copy the exact packaged CLI from non-running containers, never build it.
+    cli_folder = folder / "acceptance-cli"
+    cli_folder.mkdir(mode=0o700, exist_ok=True)
+    need(not cli_folder.is_symlink(), "Linked CLI folder")
+    for target in ("runner-terraform", "runner-opentofu"):
+        with tempfile.TemporaryDirectory(dir=cli_folder, prefix="inspect-") as temp:
+            path = Path(temp) / "iacstack"
+            cid = subprocess.check_output(["docker", "create", "--pull", "never", images[target]["config"]], text=True, env=env).strip()
+            try:
+                subprocess.run(["docker", "cp", cid + ":/usr/local/bin/iacstack", str(path)], check=True, env=env, stdout=subprocess.DEVNULL)
+                checksum = sha(path)
+                dest = cli_folder / "iacstack"
+                if dest.exists():
+                    need(sha(dest) == checksum, "Packaged CLI differs between runners or prior acceptance")
+                else:
+                    shutil.copyfile(path, dest)
+                    dest.chmod(0o700)
+            finally:
+                subprocess.run(["docker", "rm", cid], check=True, env=env, stdout=subprocess.DEVNULL)
+    chart = bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")
+    need(sha(chart) == manifest["chart_archive_sha256"], "Packaged chart bytes differ")
+    receipt = dict(source, schema=1, version=args.version, manifestSHA256=sha(bundle / "manifest.json"),
+                   chart=str(chart), chartSHA256=sha(chart), images=images, cli=str(cli_folder / "iacstack"), cliSHA256=sha(cli_folder / "iacstack"))
+    receipt_path = folder / "acceptance-inputs.json"
+    if receipt_path.exists():
+        need(read(receipt_path) == receipt, "Prepared acceptance inputs differ")
+    else:
+        write(receipt_path, receipt)
+    print("Exact images loaded locally; acceptance inputs: " + str(receipt_path))
     print("No acceptance inferred. Run approved install / upgrade-rollback assertions in a fresh owned Kind; save actual receipts.")
+
+
+def scanner_pin(candidate):
+    text = (candidate / ".github/workflows/security.yml").read_text()
+    versions = re.findall(r"^\s*TRIVY_VERSION:\s*['\"]?([0-9]+\.[0-9]+\.[0-9]+)['\"]?\s*$", text, re.M)
+    hashes = re.findall(r"^\s*TRIVY_SHA256:\s*['\"]?([a-f0-9]{64})['\"]?\s*$", text, re.M)
+    need(len(versions) == len(hashes) == 1, "Candidate scanner pin missing or ambiguous")
+    return versions[0], hashes[0]
+
+
+def scan_controller(args, source, scope_hash):
+    bundle, manifest = staged_inputs(args, source, scope_hash)
+    version, pinned = scanner_pin(args.candidate)
+    archive = args.trivy_archive
+    need(archive is not None and sha(archive) == pinned, "Supply exact Trivy archive pinned by candidate security workflow")
+    folder = args.private
+    with tempfile.TemporaryDirectory(dir=folder, prefix="scan-") as temporary:
+        root = Path(temporary)
+        binary = root / "trivy"
+        with tarfile.open(archive, "r:gz") as source_tar:
+            members = [m for m in source_tar.getmembers() if m.name == "trivy"]
+            need(len(members) == 1 and members[0].isfile() and members[0].size < 200 * 1024**2, "Unexpected pinned scanner archive layout")
+            with source_tar.extractfile(members[0]) as src, binary.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+        binary.chmod(0o700)
+        need(re.search(r"^Version:\s+" + re.escape(version) + r"$",
+                       subprocess.check_output([str(binary), "--version"], text=True), re.M), "Scanner pin/version differs")
+        report = root / "controller.json"
+        env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
+        with (folder / "private-security-scan.log").open("ab") as log:
+            subprocess.run([str(binary), "image", "--input", str(bundle / "controller"), "--platform", "linux/amd64",
+                            "--scanners", "vuln", "--timeout", "10m", "--format", "json", "--output", str(report)],
+                           check=True, env=env, stdout=log, stderr=subprocess.STDOUT)
+        raw = read(report)
+        need(raw.get("SchemaVersion") == 2 and raw.get("Results"), "Scanner emitted no results")
+        vulnerabilities = [v for r in raw["Results"] for v in (r.get("Vulnerabilities") or [])]
+        critical = sum(v["Severity"] == "CRITICAL" for v in vulnerabilities)
+        high_fixable = sum(v["Severity"] == "HIGH" and bool(v.get("FixedVersion")) for v in vulnerabilities)
+        checksum = sha(report)
+        reports = folder / "reports"
+        reports.mkdir(mode=0o700, exist_ok=True)
+        need(not reports.is_symlink(), "Linked private reports")
+        target = reports / checksum
+        if target.exists():
+            need(sha(target) == checksum, "Existing scanner proof differs")
+        else:
+            shutil.copyfile(report, target)
+        receipt = dict(source, schema=1, version=args.version, manifestSHA256=sha(bundle / "manifest.json"),
+                       scannerVersion=version, scannerArchiveSHA256=pinned, digest=manifest["digests"]["controller"],
+                       status="PASS" if critical == high_fixable == 0 else "FAIL", critical=critical,
+                       highFixable=high_fixable, reportSHA256=checksum)
+        write(folder / ("controller-scan-" + checksum + ".json"), receipt)
+        need(receipt["status"] == "PASS", "Existing controller vulnerability threshold failed; private report retained")
+        print("PASS: exact staged controller scan; combine receipt with actual code-security evidence.")
 
 
 def packet(args, scope, source, scope_hash):
@@ -694,10 +805,11 @@ def promote(args, approval, approved_main):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("preflight", "collect-eks", "stage", "prepare-acceptance", "packet", "authorize", "promote"))
+    parser.add_argument("phase", choices=("preflight", "collect-eks", "stage", "prepare-acceptance", "scan-controller", "packet", "authorize", "promote"))
     parser.add_argument("--version", required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--private", type=Path, required=True)
+    parser.add_argument("--trivy-archive", type=Path, help="Local candidate-pinned scanner archive for scan-controller")
     args = parser.parse_args()
     private_dir(args.private)
     need(not args.private.is_relative_to(args.candidate.resolve()) and not args.private.is_relative_to(CONTROL),
@@ -722,6 +834,8 @@ def main():
         stage(args, scope, source, scope_hash, report)
     elif args.phase == "prepare-acceptance":
         prepare_acceptance(args, source, scope_hash)
+    elif args.phase == "scan-controller":
+        scan_controller(args, source, scope_hash)
     else:
         data = packet(args, scope, source, scope_hash)
         raw = encode(data)

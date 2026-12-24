@@ -59,6 +59,19 @@ def eks_fixture(row, failed=False, cleanup=True):
 
 
 class ReleaseGate(unittest.TestCase):
+    def test_exact_oci_config_and_scanner_pin(self):
+        a,b,c = ("sha256:" + x*64 for x in ("a","b","c"))
+        fake = {a[7:]: {"manifests":[{"digest":b,"platform":{"os":"linux","architecture":"amd64"}}]},
+                b[7:]: {"config":{"digest":c}}, c[7:]: {"os":"linux","architecture":"amd64"}}
+        with patch.object(g,"sha",side_effect=lambda p:p.name), patch.object(g,"read",side_effect=lambda p:fake[p.name]):
+            self.assertEqual(g.linux_image_config(Path("."),a),c)
+            fake[a[7:]]["manifests"].append(fake[a[7:]]["manifests"][0])
+            with self.assertRaises(ValueError): g.linux_image_config(Path("."),a)
+        with patch.object(Path,"read_text",return_value="TRIVY_VERSION: '0.76.2'\nTRIVY_SHA256: "+"a"*64):
+            self.assertEqual(g.scanner_pin(Path(".")),("0.76.2","a"*64))
+        with patch.object(Path,"read_text",return_value="TRIVY_VERSION: '0.76.2'"):
+            with self.assertRaises(ValueError): g.scanner_pin(Path("."))
+
     def test_generic_next_version(self):
         scope, manifest, report, accept, security, docs, packet, review = fixture()
         g.scope_check(scope,V,S)

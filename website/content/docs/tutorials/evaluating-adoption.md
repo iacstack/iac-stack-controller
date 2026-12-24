@@ -36,6 +36,6 @@ Choose the architecture that matches the way your team wants to consume infrastr
 | [Tofu Controller](https://flux-iac.github.io/tofu-controller/) | Operate Terraform/OpenTofu stacks with Flux GitOps and its Terraform resource model. |
 | **IaC Stack Controller** | Keep existing modules and state, expose a Kubernetes API for requests and status, and use Argo Workflows to define execution, governance and Day-2 automation. |
 
-IaC Stack requires Argo Workflows today; it is not a general-purpose CI engine or cloud provider. It can run with an existing Terraform pipeline adapted to Argo, and the [IaC Policy Gate integration]({{< relref "/docs/tutorials/policy-gate" >}}) is optional. Do not let two controllers or pipelines write to the same state or independently manage the same resources. Before a pilot, review [license and source]({{< relref "/docs/legal" >}}#license-faq) and the current release's qualification scope.
+IaC Stack uses Argo Workflows by default. Tekton is experimental and opt-in per alias. You can run with an existing Terraform pipeline adapted to Argo, and the [IaC Policy Gate integration]({{< relref "/docs/tutorials/policy-gate" >}}) is optional. Do not let two controllers or pipelines write to the same state or independently manage the same resources. Before a pilot, review [license and source]({{< relref "/docs/legal" >}}#license-faq) and the current release's qualification scope.
 
 **Next step:** [Adapt an existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}).

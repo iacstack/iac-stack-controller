@@ -3,7 +3,7 @@ title: License and source
 weight: 100
 ---
 
-The current published release is [v0.5.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.5.0).
+The current published release is [v0.6.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0).
 
 Project-authored material in this revision uses **Apache License 2.0** (`Apache-2.0`). Dependencies, identified adaptations and historical copies retain their own terms. Earlier Apache and AGPL grants are not revoked, and old releases are not relabeled.
 

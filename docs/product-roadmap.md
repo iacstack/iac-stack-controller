@@ -110,7 +110,7 @@ MCP, SARIF and Backstage remain ambitious Q1 objectives with their own maturity 
 
 - Additional Backstage capabilities beyond the RFC-004 first public delivery.
 - Brownfield adoption without resource recreation, staged agent rollout, emergency observe-only operation and additional Day-2 recipes.
-- Port, Tekton and other adapters when justified by adopter feedback.
+- [RFC-007 — Tekton execution engine](design/rfc-007-tekton-engine.md): proposed optional second engine, with a feasibility spike for intermediate results, approval, artifacts, claims and cancellation; preserve Argo compatibility. No implementation or release target committed. Port and other adapters remain opportunities based on adopter feedback.
 - Additional MCP operations beyond the limited RFC-006 request scope only after explicit authorization design, audit, security and contract review.
 
 ### Working agreements and public launch
@@ -199,7 +199,7 @@ After recording the evidence, consolidate these with the earlier walkthroughs in
 - **Events and actions:** start with Kubernetes dependency readiness as an event source and reuse the existing request, queue and approval path. Deduplicate events, preserve concurrency limits, and apply maintenance windows where needed. Keep continuous reconciliation separate from one-off actions. Add scoped shell/CLI start-stop and remediation recipes, and add external event sources only for concrete use cases.
 - **Backstage:** RFC-004 first public delivery includes catalog, read views, history, topology and authorized actions via existing API/RBAC after validating the read path. The POC's preview does not establish live integration. Port is a later integration.
 - **MCP:** RFC-006 starts with read-only diagnostics via structured API/CLI and then qualifies opt-in reconciliation and OnDemand requests in the first public delivery; never directly mutate infrastructure, edit GitOps manifests or approve changes.
-- **In-cluster adapters:** Argo Workflows remains the reference. Add Tekton with a pilot adopter and evaluate a lightweight Kubernetes Job adapter for simple runs. GitHub Actions and GitLab CI remain clients or triggers, not controller executors. Preserve the execution contract and workload identity across adapters.
+- **In-cluster adapters:** Argo Workflows remains the reference. [RFC-007](design/rfc-007-tekton-engine.md) proposes Tekton as an optional second engine subject to contract parity and qualification; evaluate a lightweight Kubernetes Job adapter for simple runs later. GitHub Actions and GitLab CI remain clients or triggers, not controller executors. Preserve the execution contract and workload identity across adapters.
 
 ## Release versioning
 

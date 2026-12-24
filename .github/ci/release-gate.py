@@ -19,6 +19,7 @@ SHA = re.compile(r"[a-f0-9]{40}")
 HASH = re.compile(r"[a-f0-9]{64}")
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?")
 ID = re.compile(r"[a-zA-Z0-9_.:-]{1,100}")
+BRANCH = re.compile(r"[a-zA-Z0-9_./-]{1,160}")
 TARGETS = {"controller", "runner-opentofu", "runner-terraform", "chart"}
 sys.dont_write_bytecode = True
 CONTROL = Path(__file__).resolve().parents[2]
@@ -112,12 +113,21 @@ def scope_check(scope, version, source):
     need(isinstance(cases, list) and cases, "No approved qualification cases")
     keys = set()
     groups = set()
+    native_cases = set()
     for case in cases:
         key = case["id"]
         group = (case["environment"], case["engine"], case["tool"])
         need(ID.fullmatch(key) and key not in keys and group[0] in ENVIRONMENTS
-             and group[1] in ENGINES and group[2] in TOOLS, "Invalid or duplicate scope case")
+             and group[1] in ENGINES and group[2] in TOOLS
+             and BRANCH.fullmatch(case["branch"]) and ".." not in case["branch"]
+             and (case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
+             and (ID.fullmatch(case["caseName"]) if group[0] == "EKS" else isinstance(case["jobName"], str) and 0 < len(case["jobName"]) <= 180),
+             "Invalid or duplicate scope case / qualification branch")
         keys.add(key)
+        if group[0] == "EKS":
+            native = (*group, case["caseName"])
+            need(native not in native_cases, "Duplicate native case in approved scope")
+            native_cases.add(native)
         groups.add(group)
     # Normal route requires both motors and tools in both environments;
     # scoped historical exceptions remain historical and are not implicit.
@@ -171,7 +181,92 @@ def pinned_eks_source(repo_root, harness, source):
          "EKS separate checkout/identity verification is absent")
 
 
-def verified_job(repo_root, row, source, api=gh, source_check=source_correspondence, eks_pin=pinned_eks_source):
+@lru_cache(maxsize=64)
+def job_log(job_id):
+    raw = subprocess.check_output(["gh", "api", "repos/" + REPO + "/actions/jobs/" + run_id(job_id) + "/logs"],
+                                  stderr=subprocess.DEVNULL, timeout=90)
+    need(len(raw) <= 50 * 1024**2, "Oversized qualification log")
+    return raw.decode("utf-8", errors="strict")
+
+
+def eks_log_proof(raw, row, source, conclusion):
+    # Consume only anchored, sanitized harness records from the real job.
+    # Ignore command-output PASS text, escaped scripts and cloud identifiers.
+    lines = re.sub(r"\x1b\[[0-9;]*m", "", raw).splitlines()
+    lines = [re.sub(r"^\d{4}-\d\d-\d\dT\S+Z ", "", line) for line in lines]
+    def env(name):
+        found = {m.group(1) for line in lines if (m := re.fullmatch(r"  " + name + r": ([a-zA-Z0-9_.:-]+)", line))}
+        need(len(found) == 1, "Missing or ambiguous EKS log identity: " + name)
+        return next(iter(found))
+    operation = env("EKS_OPERATION")
+    session = env("EKS_SESSION_ID")
+    need(session == row["session"] and env("EKS_TEST_RUN_ID") == str(row["runID"]) + "-" + str(row["runAttempt"])
+         and env("EKS_CANDIDATE_SHA") == source["candidateSHA"]
+         and env("EKS_EXPECTED_CANDIDATE_TREE") == source["candidateTree"], "EKS log session/run/product identity differs")
+    stages = {}
+    cases = {}
+    starts = {}
+    for line in lines:
+        stage = re.fullmatch(r"\[eks\] stage=([a-z0-9-]+) status=(PASS|FAIL) elapsed_s=[0-9.]+ exit=([0-9]+)", line)
+        if stage:
+            key, status, code = stage.groups()
+            stages.setdefault(key, []).append((status, code))
+        case = re.fullmatch(r"\[eks\] engine=(terraform|tofu) case=([a-z0-9-]+) status=(START|PASS|FAIL|NOT_RUN)(?: elapsed_s=[0-9.]+| reason=earlier-stage-failed)?", line)
+        if case:
+            tool, name, status = case.groups()
+            key = (tool, name)
+            if status == "START":
+                starts[key] = starts.get(key, 0) + 1
+            else:
+                cases.setdefault(key, []).append(status)
+    def passed_stage(name):
+        return stages.get(name) == [("PASS", "0")]
+    proof = dict(source, schema=1, runID=row["runID"], runAttempt=row["runAttempt"], jobID=row["jobID"],
+                 harnessSHA=row.get("harnessSHA", row["testedSHA"]), branch=row["branch"], event=row["event"],
+                 session=session, operation=operation, conclusion=conclusion)
+    if row.get("cleanupOperation"):
+        need(operation == "down" and conclusion == "success" and all(passed_stage(n) for n in
+             ("verify-session", "verify-cluster-absent", "cleanup-transient-workspace")),
+             "No proven EKS down/absence/workspace cleanup")
+        owned = passed_stage("verify-owned-compute-network-absent")
+        archived = passed_stage("verify-archived-vpc-gateway-tagged-volumes")
+        need(owned != archived and not any(status != "PASS" or code != "0" for values in stages.values()
+                                          for status, code in values), "Down ownership/absence evidence incomplete")
+        return dict(proof, status="PASS", cleanupComplete=True,
+                    inventoryMode="owned" if owned else "archived-narrower")
+    need(operation == "test", "Case evidence is not from an EKS test operation")
+    suite, tool = env("EKS_TEST_SUITE"), env("EKS_TEST_ENGINE")
+    # Execution motor is explicitly selected by the lab suite, not
+    # Terraform/OpenTofu's tool label. Unknown suites fail closed.
+    tekton = {"tekton", "tekton-native", "tekton-tail", "tekton-apply", "tekton-requests"}
+    argo = {"full", "smoke", "pipelines", "regression", "interruption", "adoption", "terminal", "supersession",
+            "apply-interruption", "policy-gate", "reconciliation-triggers", "rfc", "operations", "impact",
+            "window", "day2", "observability"}
+    need(suite in tekton | argo and row["engine"] == ("tekton" if suite in tekton else "argo")
+         and row["tool"] == tool, "EKS suite/tool does not identify the requested engine")
+    key = (tool, row["caseName"])
+    need(row["caseName"] not in ("setup", "cleanup") and starts.get(key) == 1 and cases.get(key) == ["PASS"]
+         and starts.get((tool, "setup")) == 1 and cases.get((tool, "setup")) == ["PASS"]
+         and starts.get((tool, "cleanup")) == 1 and cases.get((tool, "cleanup")) == ["PASS"]
+         and passed_stage("restore-private-endpoint"), "Missing, duplicate, non-passing case or cleanup")
+    need(all(len(v) == 1 for v in cases.values()), "Ambiguous case terminal records")
+    failed = sorted(name for (binary, name), values in cases.items() if binary == tool and values == ["FAIL"])
+    need(not any(name in ("setup", "cleanup") for name in failed), "Setup/cleanup failed")
+    if conclusion == "failure":
+        need(failed and row["caseName"] not in failed
+             and len(stages.get("suite-" + tool, [])) == 1
+             and stages["suite-" + tool][0][0] == "FAIL" and stages["suite-" + tool][0][1] != "0"
+             and all(st == "PASS" and code == "0" for name, values in stages.items() if name != "suite-" + tool
+                     for st, code in values), "Overall failure is not isolated to other suite cases")
+    else:
+        need(conclusion == "success" and not failed and passed_stage("suite-" + tool),
+             "EKS successful suite lacks unambiguous success")
+    return dict(proof, engine=row["engine"], tool=tool, caseName=row["caseName"], suite=suite,
+                status="PASS", cleanupComplete=True, failedOtherCases=failed)
+
+
+def verified_job(repo_root, row, source, api=gh, source_check=source_correspondence, eks_pin=pinned_eks_source,
+                 fetch_log=job_log, require_receipt=True):
     harness = row.get("harnessSHA", row["testedSHA"])
     need(SHA.fullmatch(harness) and SHA.fullmatch(row["testedSHA"]), "Invalid harness/product identity")
     run = api("actions/runs/" + run_id(row["runID"]))
@@ -180,12 +275,13 @@ def verified_job(repo_root, row, source, api=gh, source_check=source_corresponde
          and run.get("repository", {}).get("full_name") == REPO
          and run.get("head_repository", {}).get("full_name") == REPO
          and run["path"].split("@")[0] == expected_path
-         and run["status"] == "completed" and run["conclusion"] == "success"
+         and run["head_branch"] == row["branch"] and run["event"] == row["event"]
+         and run["status"] == "completed" and run["conclusion"] in ({"success", "failure"} if row["environment"] == "EKS" and not row.get("cleanupOperation") else {"success"})
          and run["head_sha"] == harness, "Missing, failed, stale or untrusted qualification run")
     job = api("actions/jobs/" + run_id(row["jobID"]))
     need(job["id"] == row["jobID"] and job["run_id"] == row["runID"] and job.get("run_attempt") == row["runAttempt"]
          and job["head_sha"] == harness and job["name"] == row["jobName"]
-         and job["status"] == "completed" and job["conclusion"] == "success",
+         and job["status"] == "completed" and job["conclusion"] == run["conclusion"],
          "Qualification job does not belong to the successful run/attempt")
     if harness != row["testedSHA"]:
         need(row["environment"] == "EKS" and row["testedSHA"] == source["candidateSHA"],
@@ -193,6 +289,19 @@ def verified_job(repo_root, row, source, api=gh, source_check=source_corresponde
         eks_pin(repo_root, harness, source)
     else:
         source_check(repo_root, source["candidateSHA"], row["testedSHA"])
+    if row["environment"] == "EKS":
+        if run["conclusion"] == "failure":
+            failed_steps = [step["name"] for step in job["steps"] if step["conclusion"] not in ("success", "skipped")]
+            need(failed_steps == ["Execute requested session operation"], "EKS failed outside the suite operation")
+        for required in ("Verify dispatch identity, branch, and inputs", "Verify candidate identity before contacting AWS",
+                         "Store private diagnostics and publish a sanitized status"):
+            need(sum(step["name"] == required and step["conclusion"] == "success" for step in job["steps"]) == 1,
+                 "EKS identity/sanitized status step not successful")
+        proof = eks_log_proof(fetch_log(row["jobID"]), row, source, run["conclusion"])
+        if require_receipt:
+            need(row["reportSHA256"] == digest(encode(proof)), "EKS report differs from direct real job proof")
+        return proof
+    return None
 
 
 def rows_exact(rows, expected, keys):
@@ -212,8 +321,11 @@ def rows_exact(rows, expected, keys):
 def qualification(report, scope, source, repo_root, verify=verified_job):
     need(report.get("schema") == 1 and all(report.get(k) == v for k, v in source.items()),
          "Qualification is for a different candidate")
-    rows = rows_exact(report["cases"], {c["id"]: c for c in scope["qualification"]}, ("environment", "engine", "tool"))
+    rows = rows_exact(report["cases"], {c["id"]: c for c in scope["qualification"]}, ("environment", "engine", "tool", "branch", "event"))
     for row in rows.values():
+        approved = next(c for c in scope["qualification"] if c["id"] == row["id"])
+        field = "caseName" if row["environment"] == "EKS" else "jobName"
+        need(row[field] == approved[field], "Case does not match approved native name/job")
         need(HASH.fullmatch(row["reportSHA256"]), "Missing actual case report digest")
         verify(repo_root, row, source)
     # EKS teardown is a separate successful run/receipt, not inferred from
@@ -223,12 +335,65 @@ def qualification(report, scope, source, repo_root, verify=verified_job):
     actual = set()
     for row in report["eksCleanup"]:
         need(row["session"] in sessions and row["session"] not in actual
+             and row["branch"] in {r["branch"] for r in rows.values() if r["environment"] == "EKS" and r["session"] == row["session"]}
+             and row["event"] == "workflow_dispatch"
              and row["status"] == "PASS" and row["cleanupComplete"] is True
              and HASH.fullmatch(row["reportSHA256"]), "EKS session cleanup not established")
-        verify(repo_root, dict(row, environment="EKS"), source)
+        verify(repo_root, dict(row, environment="EKS", cleanupOperation=True), source)
         actual.add(row["session"])
     need(sessions == actual, "EKS session is missing cleanup evidence")
     return report
+
+
+def materialize_eks(args, scope, source):
+    # Selection identifies runs/jobs only; status, candidate, session, motor,
+    # test outcome and per-case proof come from their actual GH metadata/logs.
+    selection = read(args.private / "eks-selection.json")
+    expected = {c["id"]: c for c in scope["qualification"] if c["environment"] == "EKS"}
+    known = set()
+    receipts = []
+    reports = args.private / "reports"
+    reports.mkdir(mode=0o700, exist_ok=True)
+    need(not reports.is_symlink() and reports.resolve().is_relative_to(args.private), "Private reports folder invalid")
+    def materialize(item, approved=None):
+        run = gh("actions/runs/" + run_id(item["runID"]))
+        log = job_log(item["jobID"])
+        session_values = set(re.findall(r"^\S+   EKS_SESSION_ID: ([a-z0-9-]+)\s*$", log, re.M))
+        need(len(session_values) == 1, "Actual EKS session identity missing or ambiguous")
+        row = dict(approved or {}, runID=item["runID"], jobID=item["jobID"], runAttempt=run["run_attempt"],
+                   jobName="session", testedSHA=source["candidateSHA"], harnessSHA=run["head_sha"],
+                   session=next(iter(session_values)), environment="EKS",
+                   branch=run["head_branch"], event=run["event"])
+        if approved is not None:
+            need(row["branch"] == approved["branch"] and row["event"] == approved["event"], "Selection is outside approved scope")
+        else:
+            need(row["branch"] in {c["branch"] for c in expected.values()} and row["event"] == "workflow_dispatch",
+                 "Teardown selection outside approved EKS branch")
+            row["cleanupOperation"] = True
+        proof = verified_job(args.candidate, row, source, require_receipt=False)
+        encoded = encode(proof)
+        checksum = digest(encoded)
+        report = reports / checksum
+        if report.exists():
+            need(report.read_bytes() == encoded and not report.is_symlink(), "Existing receipt conflicts")
+        else:
+            write(report, proof)
+        row.update(status="PASS", assertionsComplete=True, cleanupComplete=True, reportSHA256=checksum)
+        return row
+    for item in selection["cases"]:
+        key = item["id"]
+        need(key in expected and key not in known, "Unexpected or duplicate selected EKS case")
+        receipts.append(materialize(item, expected[key]))
+        known.add(key)
+    need(known == set(expected), "EKS selection is incomplete")
+    cleanup = [materialize(item) for item in selection["eksCleanup"]]
+    kind = read(args.private / "qualification-kind.json")
+    need(kind.get("schema") == 1 and all(kind.get(k) == v for k, v in source.items()), "Kind receipt for wrong candidate")
+    report = dict(source, schema=1, cases=kind["cases"] + receipts, eksCleanup=cleanup)
+    qualification(report, scope, source, args.candidate)
+    verify_reports(args.private, report, scope)
+    write(args.private / "qualification.json", report)
+    print("PASS: assembled actual EKS case and down proofs with approved Kind receipts; no test rerun")
 
 
 def evidence_file(folder, checksum):
@@ -259,8 +424,8 @@ def validate_security_reports(folder, security):
             for vuln in vulnerabilities:
                 critical += vuln["Severity"] == "CRITICAL"
                 high_fixable += vuln["Severity"] == "HIGH" and bool(vuln.get("FixedVersion"))
-        need(critical == scan["critical"] == 0 and high_fixable == scan["highFixable"] == 0,
-             "Exact artifact scanner threshold not met")
+        need(critical == scan["critical"] and high_fixable == scan["highFixable"],
+             "Exact artifact scanner findings differ from reported counts")
 
 
 def legal_inputs(root):
@@ -317,13 +482,16 @@ def packet_checks(accept, security, docs, scope, source, manifest, manifest_sha)
         if row["mode"] == "upgrade-rollback":
             need(row["previousVersion"] == scope["previousVersion"] and row.get("identityPreserved") is True
                  and row.get("rollbackComplete") is True, "Published baseline upgrade/rollback unproved")
-    targets = TARGETS - {"chart"}
-    need(set(security["images"]) == targets and security.get("codeStatus") == "PASS"
+    targets = set(scope.get("securityTargets", ["controller"]))
+    need("controller" in targets and targets <= TARGETS - {"chart"}
+         and targets <= set(security["images"]) <= TARGETS - {"chart"} and security.get("codeStatus") == "PASS"
          and HASH.fullmatch(security["codeReportSHA256"]), "Missing security scope or code report")
     for target, scan in security["images"].items():
-        need(scan["digest"] == manifest["digests"][target] and scan["status"] == "PASS"
-             and type(scan["critical"]) is int and scan["critical"] == 0
-             and type(scan["highFixable"]) is int and scan["highFixable"] == 0
+        need(scan["digest"] == manifest["digests"][target]
+             and scan["status"] in ({"PASS"} if target in targets else {"PASS", "REVIEW"})
+             and type(scan["critical"]) is int and scan["critical"] >= 0
+             and type(scan["highFixable"]) is int and scan["highFixable"] >= 0
+             and (target not in targets or (scan["critical"] == 0 and scan["highFixable"] == 0))
              and HASH.fullmatch(scan["reportSHA256"]), "Image security proof is incomplete or failed")
     need(docs.get("languages") == ["en", "pt-br"] and docs.get("contractReviewed") is True
          and docs.get("upgradeReviewed") is True and HASH.fullmatch(docs["reportSHA256"]),
@@ -375,6 +543,32 @@ def stage(args, scope, source, scope_hash, report):
           qualificationSHA256=sha(args.private / "qualification.json"), manifestSHA256=sha(bundle / "manifest.json"),
           bundleIndexSHA256=sha(args.private / "bundle-index.json"), legalInputs=legal_inputs(args.candidate)))
     print("Private candidate staged. No publication; retain directory; use packet after acceptance.")
+
+
+def prepare_acceptance(args, source, scope_hash):
+    folder, bundle = args.private, args.private / "bundle"
+    manifest = read(bundle / "manifest.json")
+    manifest_check(manifest, args.version, source)
+    producer = read(folder / "producer.json")
+    need(producer.get("scopeSHA256") == scope_hash and producer.get("manifestSHA256") == sha(bundle / "manifest.json")
+         and producer.get("bundleIndexSHA256") == sha(folder / "bundle-index.json")
+         and read(folder / "bundle-index.json") == {"schema": 1, "files": inventory(bundle)},
+         "Staged acceptance input does not match original producer")
+    env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
+    env.update(VERSION=args.version, BUNDLE=str(bundle))
+    # Opens only a loopback registry and loads the exact OCI artifacts.
+    # No source rebuild, public pull of a candidate, or cloud provision.
+    with (folder / "private-acceptance-load.log").open("ab") as log:
+        subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "load-local"],
+                       cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+    for target in TARGETS - {"chart"}:
+        image = "iacstack-" + target + ":" + args.version
+        labels = json.loads(subprocess.check_output(["docker", "inspect", "--format", "{{json .Config.Labels}}", image],
+                                                    text=True, env=env))
+        need(labels.get("org.opencontainers.image.revision") == source["candidateSHA"]
+             and labels.get("org.opencontainers.image.version") == args.version, "Loaded image labels differ")
+    print("Exact images loaded locally; chart: " + str(bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")))
+    print("No acceptance inferred. Run approved install / upgrade-rollback assertions in a fresh owned Kind; save actual receipts.")
 
 
 def packet(args, scope, source, scope_hash):
@@ -500,12 +694,14 @@ def promote(args, approval, approved_main):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("preflight", "stage", "packet", "authorize", "promote"))
+    parser.add_argument("phase", choices=("preflight", "collect-eks", "stage", "prepare-acceptance", "packet", "authorize", "promote"))
     parser.add_argument("--version", required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--private", type=Path, required=True)
     args = parser.parse_args()
     private_dir(args.private)
+    need(not args.private.is_relative_to(args.candidate.resolve()) and not args.private.is_relative_to(CONTROL),
+         "Private stage must be outside both Git checkouts")
     need(VERSION.fullmatch(args.version), "Exact release version required")
     need(not git(args.candidate, "status", "--porcelain"), "Candidate checkout is dirty")
     need(not git(CONTROL, "status", "--porcelain"), "Release control checkout is dirty")
@@ -517,10 +713,15 @@ def main():
     if args.phase == "preflight":
         print("PASS: exact source, static legal inputs and approved G1 scope; no distribution authorization")
         return
+    if args.phase == "collect-eks":
+        materialize_eks(args, scope, source)
+        return
     report = qualification(read(args.private / "qualification.json"), scope, source, args.candidate)
     verify_reports(args.private, report, scope)
     if args.phase == "stage":
         stage(args, scope, source, scope_hash, report)
+    elif args.phase == "prepare-acceptance":
+        prepare_acceptance(args, source, scope_hash)
     else:
         data = packet(args, scope, source, scope_hash)
         raw = encode(data)

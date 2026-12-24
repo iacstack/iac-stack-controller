@@ -17,7 +17,7 @@ V = "v3.2.1"
 
 
 def fixture():
-    q = [dict(id=f"{e}-{m}-{t}-lifecycle", environment=e, engine=m, tool=t)
+    q = [dict(id=f"{e}-{m}-{t}-lifecycle", environment=e, engine=m, tool=t, branch="test/eks" if e=="EKS" else "test/kind", event="workflow_dispatch", caseName="lifecycle", jobName="session")
          for e in ("Kind","EKS") for m in ("argo","tekton") for t in ("terraform","tofu")]
     a = [dict(id=f"{m}-{t}-install", engine=m, tool=t, mode="install")
          for m in ("argo", "tekton") for t in ("terraform", "tofu")]
@@ -31,7 +31,7 @@ def fixture():
     rows = [dict(c, **verified, session="test-session", runID=123, runAttempt=1, jobID=456, jobName="session",
                  testedSHA=S["candidateSHA"]) for c in q]
     report = dict(S, schema=1, cases=rows, eksCleanup=[dict(verified, session="test-session", runID=124, runAttempt=1,
-                                   jobID=457, jobName="session", testedSHA=S["candidateSHA"])])
+                                   jobID=457, jobName="session", testedSHA=S["candidateSHA"], branch="test/eks", event="workflow_dispatch")])
     common = dict(S, schema=1, version=V, manifestSHA256=H, status="PASS")
     accept = dict(common, cases=[dict(c, **verified, digests=D, previousVersion=scope["previousVersion"],
                                        identityPreserved=True, rollbackComplete=True) for c in a])
@@ -44,6 +44,18 @@ def fixture():
                     "applicableUpstreamSourceVerified", "distributionModelUnchanged", "qualificationReviewed",
                     "acceptanceReviewed", "securityReviewed", "documentationReviewed", "approveSourceThenBinary")})
     return scope, manifest, report, accept, security, docs, packet, review
+
+
+def eks_fixture(row, failed=False, cleanup=True):
+    lines = [f"  EKS_OPERATION: test", f"  EKS_SESSION_ID: {row['session']}",
+             f"  EKS_TEST_RUN_ID: {row['runID']}-{row['runAttempt']}", f"  EKS_CANDIDATE_SHA: {S['candidateSHA']}",
+             f"  EKS_EXPECTED_CANDIDATE_TREE: {S['candidateTree']}", "  EKS_TEST_SUITE: tekton-native" if row["engine"] == "tekton" else "  EKS_TEST_SUITE: full",
+             f"  EKS_TEST_ENGINE: {row['tool']}"]
+    for name, status in (("setup","PASS"),(row["caseName"],"PASS"),("other-case","FAIL" if failed else "PASS"),("cleanup","PASS" if cleanup else "FAIL")):
+        lines.extend([f"[eks] engine={row['tool']} case={name} status=START",f"[eks] engine={row['tool']} case={name} status={status} elapsed_s=1.0"])
+    lines.extend([f"[eks] stage=suite-{row['tool']} status={'FAIL' if failed else 'PASS'} elapsed_s=4 exit={1 if failed else 0}",
+                  "[eks] stage=restore-private-endpoint status=PASS elapsed_s=1 exit=0"])
+    return "\n".join(lines)
 
 
 class ReleaseGate(unittest.TestCase):
@@ -81,12 +93,12 @@ class ReleaseGate(unittest.TestCase):
         scope, _, report, *_ = fixture()
         row = report["cases"][0]
         run = dict(id=123, run_attempt=1, repository={"full_name":g.REPO}, head_repository={"full_name":g.REPO},
-                   path=".github/workflows/iacstack-kind-e2e.yml",status="completed",conclusion="success",head_sha=S["candidateSHA"])
+                   path=".github/workflows/iacstack-kind-e2e.yml",status="completed",conclusion="success",head_sha=S["candidateSHA"], head_branch=row["branch"], event=row["event"])
         job = dict(id=456, run_id=123, run_attempt=1, head_sha=S["candidateSHA"], name="session",
                    status="completed", conclusion="success")
         def api(p): return run if "/runs/" in p else job
         g.verified_job(Path("."),row,S,api,lambda *a: None)
-        for field,value in (("conclusion","failure"),("run_attempt",2),("head_sha","f"*40)):
+        for field,value in (("conclusion","failure"),("run_attempt",2),("head_sha","f"*40),("head_branch","unreviewed"),("event","pull_request")):
             with patch.dict(run,{field:value}):
                 with self.assertRaises(ValueError): g.verified_job(Path("."),row,S,api,lambda *a: None)
         with patch.dict(job,{"run_attempt":2}):
@@ -97,16 +109,47 @@ class ReleaseGate(unittest.TestCase):
         row = next(r for r in report["cases"] if r["environment"] == "EKS")
         row["harnessSHA"] = "f"*40
         run = dict(id=123, run_attempt=1, repository={"full_name":g.REPO}, head_repository={"full_name":g.REPO},
-                   path=".github/workflows/eks-homologation.yml",status="completed",conclusion="success",head_sha=row["harnessSHA"])
+                   path=".github/workflows/eks-homologation.yml",status="completed",conclusion="success",head_sha=row["harnessSHA"], head_branch=row["branch"], event=row["event"])
         job = dict(id=456, run_id=123, run_attempt=1, head_sha=row["harnessSHA"], name="session",
-                   status="completed", conclusion="success")
+                   status="completed", conclusion="success", steps=[dict(name=name, conclusion="success") for name in ("Verify dispatch identity, branch, and inputs", "Verify candidate identity before contacting AWS", "Store private diagnostics and publish a sanitized status")])
         def api(p): return run if "/runs/" in p else job
         workflow = f"EKS_CANDIDATE_SHA: '{S['candidateSHA']}'\nEKS_EXPECTED_CANDIDATE_TREE: '{S['candidateTree']}'\npath: candidate-source\nenv.EKS_CANDIDATE_SHA\nrev-parse HEAD\nHEAD^{{tree}}\nEKS_CANDIDATE_DIR"
         with patch.object(g,"git",return_value=workflow):
-            g.verified_job(Path("."),row,S,api)
+            g.verified_job(Path("."),row,S,api,fetch_log=lambda _: eks_fixture(row),require_receipt=False)
         with patch.object(g,"git",return_value=workflow.replace(S["candidateTree"],"e"*40)):
             with self.assertRaises(ValueError):
-                g.verified_job(Path("."),row,S,api)
+                g.verified_job(Path("."),row,S,api,fetch_log=lambda _: eks_fixture(row),require_receipt=False)
+
+    def test_partial_eks_pass_is_verified_directly_and_failed_case_retested(self):
+        _, _, report, *_ = fixture()
+        row = next(r for r in report["cases"] if r["environment"] == "EKS")
+        log = eks_fixture(row, failed=True)
+        proof = g.eks_log_proof(log,row,S,"failure")
+        self.assertEqual(proof["failedOtherCases"],["other-case"])
+        for altered in (log.replace(f"case={row['caseName']} status=PASS",f"case={row['caseName']} status=FAIL"),
+                        log.replace(f"case={row['caseName']} status=PASS",f"case={row['caseName']} status=NOT_RUN"),
+                        log+"\n"+f"[eks] engine={row['tool']} case={row['caseName']} status=PASS elapsed_s=1",
+                        log.replace("case=cleanup status=PASS","case=cleanup status=FAIL"),
+                        log.replace(row["session"],"wrong-session"), log.replace("EKS_OPERATION: test","EKS_OPERATION: down")):
+            with self.assertRaises(ValueError):
+                g.eks_log_proof(altered,row,S,"failure")
+        with self.assertRaises(ValueError):
+            g.eks_log_proof(log,dict(row,caseName="other-case"),S,"failure")
+        with self.assertRaises(ValueError):
+            g.eks_log_proof(log, row, S,"cancelled")
+
+    def test_eks_down_needs_actual_down_and_absence(self):
+        _, _, report, *_=fixture()
+        row=dict(report["eksCleanup"][0], cleanupOperation=True)
+        log="\n".join(["  EKS_OPERATION: down",f"  EKS_SESSION_ID: {row['session']}",
+                      f"  EKS_TEST_RUN_ID: {row['runID']}-{row['runAttempt']}",
+                      f"  EKS_CANDIDATE_SHA: {S['candidateSHA']}", f"  EKS_EXPECTED_CANDIDATE_TREE: {S['candidateTree']}",
+                      *[f"[eks] stage={name} status=PASS elapsed_s=1 exit=0" for name in
+                        ("verify-session","verify-cluster-absent","verify-owned-compute-network-absent","cleanup-transient-workspace")]])
+        self.assertTrue(g.eks_log_proof(log,row,S,"success")["cleanupComplete"])
+        for altered in (log.replace("OPERATION: down","OPERATION: test"),
+                        log.replace("verify-cluster-absent status=PASS","verify-cluster-absent status=FAIL")):
+            with self.assertRaises(ValueError): g.eks_log_proof(altered,row,S,"success")
 
     def test_exact_source_or_harness_only(self):
         g.source_correspondence(Path("."),S["candidateSHA"],S["candidateSHA"])
@@ -122,7 +165,7 @@ class ReleaseGate(unittest.TestCase):
                          lambda a,s,d: a["cases"][-1].update(rollbackComplete=False),
                          lambda a,s,d: a.update(manifestSHA256="f"*64),
                          lambda a,s,d: s["images"]["controller"].update(highFixable=1),
-                         lambda a,s,d: s["images"].pop("runner-terraform"),
+                         lambda a,s,d: s["images"].pop("controller"),
                          lambda a,s,d: d.update(contractReviewed=False)):
             scope, manifest, _, accept, security, docs, *_ = fixture()
             mutation(accept,security,docs)

@@ -1,0 +1,986 @@
+{
+  "candidateSHA": "ec20cee51f28b1d1ff482939f8c433f3ed59cad6",
+  "candidateTree": "c8254d300fea642e09af5503b1571b96f82afd63",
+  "schema": 1,
+  "gate": "G1",
+  "status": "approved",
+  "version": "v0.6.0",
+  "previousVersion": "v0.5.0",
+  "distributionModel": "free-self-hosted-no-linked-paid-service-support",
+  "qualification": [
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "terraform",
+      "jobName": "Kind / terraform / active-execution",
+      "id": "kind-argo-terraform-active-execution"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "terraform",
+      "jobName": "Kind / terraform / governance",
+      "id": "kind-argo-terraform-governance"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "tofu",
+      "jobName": "Kind / tofu / governance",
+      "id": "kind-argo-tofu-governance"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "tofu",
+      "jobName": "Kind / tofu / lifecycle",
+      "id": "kind-argo-tofu-lifecycle"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "tofu",
+      "jobName": "Kind / tofu / active-execution",
+      "id": "kind-argo-tofu-active-execution"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "terraform",
+      "jobName": "Kind / terraform / lifecycle",
+      "id": "kind-argo-terraform-lifecycle"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "terraform",
+      "jobName": "Kind / terraform / recovery",
+      "id": "kind-argo-terraform-recovery"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "tofu",
+      "jobName": "Kind / tofu / adoption",
+      "id": "kind-argo-tofu-adoption"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "tofu",
+      "jobName": "Kind / tofu / independent",
+      "id": "kind-argo-tofu-independent"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "tofu",
+      "jobName": "Kind / tofu / recovery",
+      "id": "kind-argo-tofu-recovery"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "terraform",
+      "jobName": "Kind / terraform / adoption",
+      "id": "kind-argo-terraform-adoption"
+    },
+    {
+      "environment": "Kind",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/release-homologation",
+      "tool": "terraform",
+      "jobName": "Kind / terraform / independent",
+      "id": "kind-argo-terraform-independent"
+    },
+    {
+      "environment": "Kind",
+      "engine": "tekton",
+      "event": "local",
+      "branch": "test/rfc-005-007-008-kind-parity",
+      "tool": "terraform",
+      "jobName": "Native Tekton / terraform",
+      "id": "kind-tekton-terraform",
+      "testedSHA": "af0d649836f501a9d2e931a20eec309da84dc689",
+      "reportSHA256": "546bac2e8cc50a755a3005f96c3e16ddb400512c37720a9e0bb32cd08fd80d57",
+      "scenarios": [
+        "approvals",
+        "approved-stale",
+        "brownfield",
+        "changed-target",
+        "concurrency",
+        "deletion",
+        "dependencies",
+        "disappearance",
+        "governed",
+        "html-report",
+        "independent",
+        "managed-approval",
+        "multinamespace",
+        "ondemand-governance",
+        "partial-apply",
+        "quickstart",
+        "reconciliation-triggers",
+        "restart-active",
+        "retries",
+        "s3-state",
+        "suspended-deletion"
+      ]
+    },
+    {
+      "environment": "Kind",
+      "engine": "tekton",
+      "event": "local",
+      "branch": "test/rfc-005-007-008-kind-parity",
+      "tool": "tofu",
+      "jobName": "Native Tekton / tofu",
+      "id": "kind-tekton-tofu",
+      "testedSHA": "af0d649836f501a9d2e931a20eec309da84dc689",
+      "reportSHA256": "eba06a9afe6ca818715e84138be03dc4febb4a0ac4121ca381984b047e38ec6e",
+      "scenarios": [
+        "approvals",
+        "approved-stale",
+        "brownfield",
+        "changed-target",
+        "concurrency",
+        "deletion",
+        "dependencies",
+        "disappearance",
+        "governed",
+        "html-report",
+        "independent",
+        "managed-approval",
+        "multinamespace",
+        "ondemand-governance",
+        "partial-apply",
+        "quickstart",
+        "reconciliation-triggers",
+        "restart-active",
+        "retries",
+        "s3-state",
+        "suspended-deletion"
+      ]
+    },
+    {
+      "id": "eks-argo-terraform-direct",
+      "environment": "EKS",
+      "caseName": "direct",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-aws-state",
+      "environment": "EKS",
+      "caseName": "aws-state",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-terminal",
+      "environment": "EKS",
+      "caseName": "terminal",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-manual",
+      "environment": "EKS",
+      "caseName": "manual",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-opa",
+      "environment": "EKS",
+      "caseName": "opa",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-checkov",
+      "environment": "EKS",
+      "caseName": "checkov",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-combined",
+      "environment": "EKS",
+      "caseName": "combined",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-approval-guards",
+      "environment": "EKS",
+      "caseName": "approval-guards",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-drift-and-isolation",
+      "environment": "EKS",
+      "caseName": "drift-and-isolation",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-interruption",
+      "environment": "EKS",
+      "caseName": "interruption",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-adoption",
+      "environment": "EKS",
+      "caseName": "adoption",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-supersession",
+      "environment": "EKS",
+      "caseName": "supersession",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-apply-interruption",
+      "environment": "EKS",
+      "caseName": "apply-interruption",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-policy-gate",
+      "environment": "EKS",
+      "caseName": "policy-gate",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-reconciliation-triggers",
+      "environment": "EKS",
+      "caseName": "reconciliation-triggers",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-v050-ondemand",
+      "environment": "EKS",
+      "caseName": "v050-ondemand",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-terraform-v050-observability",
+      "environment": "EKS",
+      "caseName": "v050-observability",
+      "tool": "terraform",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-direct",
+      "environment": "EKS",
+      "caseName": "direct",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-aws-state",
+      "environment": "EKS",
+      "caseName": "aws-state",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-terminal",
+      "environment": "EKS",
+      "caseName": "terminal",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-manual",
+      "environment": "EKS",
+      "caseName": "manual",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-opa",
+      "environment": "EKS",
+      "caseName": "opa",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-checkov",
+      "environment": "EKS",
+      "caseName": "checkov",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-combined",
+      "environment": "EKS",
+      "caseName": "combined",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-approval-guards",
+      "environment": "EKS",
+      "caseName": "approval-guards",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-drift-and-isolation",
+      "environment": "EKS",
+      "caseName": "drift-and-isolation",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-interruption",
+      "environment": "EKS",
+      "caseName": "interruption",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-adoption",
+      "environment": "EKS",
+      "caseName": "adoption",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-supersession",
+      "environment": "EKS",
+      "caseName": "supersession",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-apply-interruption",
+      "environment": "EKS",
+      "caseName": "apply-interruption",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-policy-gate",
+      "environment": "EKS",
+      "caseName": "policy-gate",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-reconciliation-triggers",
+      "environment": "EKS",
+      "caseName": "reconciliation-triggers",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-v050-ondemand",
+      "environment": "EKS",
+      "caseName": "v050-ondemand",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-argo-tofu-v050-observability",
+      "environment": "EKS",
+      "caseName": "v050-observability",
+      "tool": "tofu",
+      "engine": "argo",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-direct",
+      "environment": "EKS",
+      "caseName": "direct",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-aws-state",
+      "environment": "EKS",
+      "caseName": "aws-state",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-terminal",
+      "environment": "EKS",
+      "caseName": "terminal",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-manual",
+      "environment": "EKS",
+      "caseName": "manual",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-opa",
+      "environment": "EKS",
+      "caseName": "opa",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-checkov",
+      "environment": "EKS",
+      "caseName": "checkov",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-combined",
+      "environment": "EKS",
+      "caseName": "combined",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-approval-guards",
+      "environment": "EKS",
+      "caseName": "approval-guards",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-drift-and-isolation",
+      "environment": "EKS",
+      "caseName": "drift-and-isolation",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-interruption",
+      "environment": "EKS",
+      "caseName": "interruption",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-adoption",
+      "environment": "EKS",
+      "caseName": "adoption",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-supersession",
+      "environment": "EKS",
+      "caseName": "supersession",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-apply-interruption",
+      "environment": "EKS",
+      "caseName": "apply-interruption",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-policy-gate",
+      "environment": "EKS",
+      "caseName": "policy-gate",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-reconciliation-triggers",
+      "environment": "EKS",
+      "caseName": "reconciliation-triggers",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-v050-ondemand",
+      "environment": "EKS",
+      "caseName": "v050-ondemand",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-v050-observability",
+      "environment": "EKS",
+      "caseName": "v050-observability",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-impact",
+      "environment": "EKS",
+      "caseName": "impact",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-window",
+      "environment": "EKS",
+      "caseName": "window",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-customrun",
+      "environment": "EKS",
+      "caseName": "customrun",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-decline",
+      "environment": "EKS",
+      "caseName": "decline",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-deny",
+      "environment": "EKS",
+      "caseName": "deny",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-expire",
+      "environment": "EKS",
+      "caseName": "expire",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-cancel",
+      "environment": "EKS",
+      "caseName": "cancel",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-terraform-tamper",
+      "environment": "EKS",
+      "caseName": "tamper",
+      "tool": "terraform",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-direct",
+      "environment": "EKS",
+      "caseName": "direct",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-aws-state",
+      "environment": "EKS",
+      "caseName": "aws-state",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-terminal",
+      "environment": "EKS",
+      "caseName": "terminal",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-manual",
+      "environment": "EKS",
+      "caseName": "manual",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-opa",
+      "environment": "EKS",
+      "caseName": "opa",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-checkov",
+      "environment": "EKS",
+      "caseName": "checkov",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-combined",
+      "environment": "EKS",
+      "caseName": "combined",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-approval-guards",
+      "environment": "EKS",
+      "caseName": "approval-guards",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-drift-and-isolation",
+      "environment": "EKS",
+      "caseName": "drift-and-isolation",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-interruption",
+      "environment": "EKS",
+      "caseName": "interruption",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-adoption",
+      "environment": "EKS",
+      "caseName": "adoption",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-supersession",
+      "environment": "EKS",
+      "caseName": "supersession",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-apply-interruption",
+      "environment": "EKS",
+      "caseName": "apply-interruption",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-policy-gate",
+      "environment": "EKS",
+      "caseName": "policy-gate",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-reconciliation-triggers",
+      "environment": "EKS",
+      "caseName": "reconciliation-triggers",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-v050-ondemand",
+      "environment": "EKS",
+      "caseName": "v050-ondemand",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-v050-observability",
+      "environment": "EKS",
+      "caseName": "v050-observability",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-impact",
+      "environment": "EKS",
+      "caseName": "impact",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-window",
+      "environment": "EKS",
+      "caseName": "window",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-customrun",
+      "environment": "EKS",
+      "caseName": "customrun",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-decline",
+      "environment": "EKS",
+      "caseName": "decline",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-deny",
+      "environment": "EKS",
+      "caseName": "deny",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-expire",
+      "environment": "EKS",
+      "caseName": "expire",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-cancel",
+      "environment": "EKS",
+      "caseName": "cancel",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    },
+    {
+      "id": "eks-tekton-tofu-tamper",
+      "environment": "EKS",
+      "caseName": "tamper",
+      "tool": "tofu",
+      "engine": "tekton",
+      "event": "workflow_dispatch",
+      "branch": "test/alpha3-eks-homologation"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "packaged-install-argo-terraform",
+      "engine": "argo",
+      "tool": "terraform",
+      "mode": "install"
+    },
+    {
+      "id": "packaged-upgrade-rollback-argo-terraform",
+      "engine": "argo",
+      "tool": "terraform",
+      "mode": "upgrade-rollback"
+    },
+    {
+      "id": "packaged-install-argo-tofu",
+      "engine": "argo",
+      "tool": "tofu",
+      "mode": "install"
+    },
+    {
+      "id": "packaged-upgrade-rollback-argo-tofu",
+      "engine": "argo",
+      "tool": "tofu",
+      "mode": "upgrade-rollback"
+    },
+    {
+      "id": "packaged-install-tekton-terraform",
+      "engine": "tekton",
+      "tool": "terraform",
+      "mode": "install"
+    },
+    {
+      "id": "packaged-install-tekton-tofu",
+      "engine": "tekton",
+      "tool": "tofu",
+      "mode": "install"
+    }
+  ],
+  "securityTargets": [
+    "controller"
+  ],
+  "scopeNote": "Controller 005, 007 (experimental opt-in), 008. Frozen source and test scope only. No distribution approval or G2. Shared Argo EKS calendar, impact and upgrade evidence remains historical and outside current direct PASS receipts."
+}

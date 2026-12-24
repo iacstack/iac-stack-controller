@@ -19,6 +19,15 @@ CANDIDATE = Path(os.environ.get("PARITY_CANDIDATE", "candidate"))
 
 
 class Native(unittest.TestCase):
+    def test_image_checks_runtime_account_after_private_staging(self):
+        recipe = (HERE / "rfc/native.Dockerfile").read_text()
+        setup, runtime = recipe.split("USER 10001:10001")
+        self.assertIn("-type f -exec chmod 0444", setup)
+        self.assertIn("-type d -exec chmod 0555", setup)
+        self.assertIn("test -r /runner/execute.py", runtime)
+        self.assertIn("test ! -w /runner/execute.py", runtime)
+        self.assertNotIn("USER root", runtime)
+
     def test_policy_denial_cannot_contain_mutation(self):
         # A native True is valid only for an explicit plan denial without apply.
         pr = {

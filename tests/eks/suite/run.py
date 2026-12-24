@@ -1304,7 +1304,9 @@ fi
     def failed_pod_logs(self, pods):
         # Read only failed workload Pods in this run's private test namespace.
         failed = [pod for pod in pods if pod.get("status", {}).get("phase") == "Failed"
-                  and pod.get("metadata", {}).get("labels", {}).get("workflows.argoproj.io/workflow")]
+                  and pod.get("metadata", {}).get("labels", {}).get(
+                      "tekton.dev/pipelineRun" if getattr(self,"suite",None)=="tekton-native"
+                      else "workflows.argoproj.io/workflow")]
         failed.sort(key=lambda pod: pod["metadata"].get("creationTimestamp", ""), reverse=True)
         if not failed:
             return
@@ -1317,6 +1319,22 @@ fi
                 except subprocess.TimeoutExpired:
                     report.write(f"\n--- {name}: log collection timed out ---\n")
                     continue
+                if getattr(self, "suite", None) == "tekton-native":
+                    # Original logs stay in the same private evidence store as Argo.
+                    # Never print an exception, command arguments or user content.
+                    for needle, stage in (
+                        ("Permission denied", "file-access"), ("AccessDenied", "aws-denied"),
+                        ("No such file or directory", "missing-file"), ("is forbidden", "rbac"),
+                        ("execution binding or plan mismatch", "binding"), ("validate.sh", "validate"),
+                        ("plan.sh", "plan"), ("apply.sh", "apply"), ("checkov.py", "checkov"),
+                        ("opa.sh", "opa"), ("evaluate.sh", "policy-gate"),
+                        ("PutObject", "upload"), ("GetObject", "download"),
+                        ("Error acquiring the state lock", "lock"), ("No valid credential", "aws-identity"),
+                        ("Failed to install provider", "provider"), ("No space left", "disk"),
+                        ("Error: Invalid", "invalid"), ("error: failed to create", "create"),
+                    ):
+                        if needle in p.stdout or needle in p.stderr:
+                            progress(f"native_diagnostic={stage}")
                 report.write(f"\n--- {name} ---\n")
                 report.write(p.stdout + p.stderr)
 

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -95,7 +96,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	var reference, binding, phase, outcome, token, reason, message string
 	var drift bool
 	var timeout time.Duration
-	var artifact, planID string
+	var artifact, planID, reviewFile string
 	requiredFields := fieldsList{}
 	diagnosticDetails := details{}
 	switch command {
@@ -107,6 +108,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		flags.StringVar(&phase, "phase", "", "")
 		flags.BoolVar(&drift, "drift-detected", false, "")
 	case "approval request":
+		flags.StringVar(&reviewFile, "review-file", "", "")
 		flags.StringVar(&planID, "plan-id", "", "")
 		flags.StringVar(&artifact, "artifact", "", "")
 		flags.DurationVar(&timeout, "ttl", 24*time.Hour, "")
@@ -183,6 +185,18 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 		request := execution.ApprovalRequest{Identity: req.Identity, PlanID: planID, Artifact: artifact,
 			ExpiresAt: time.Now().UTC().Add(timeout).Truncate(time.Second), Required: requiredFields}
+		if reviewFile != "" {
+			f, err := os.Open(reviewFile)
+			if err != nil {
+				return fail(exitInvalid, "review file unavailable")
+			}
+			defer f.Close()
+			data, err := io.ReadAll(io.LimitReader(f, execution.MaxPreviewBytes+1))
+			if err != nil {
+				return fail(exitInvalid, "review file unavailable")
+			}
+			request.Preview = &execution.Preview{Digest: fmt.Sprintf("%x", sha256.Sum256(data)), Size: int64(len(data)), MediaType: "text/plain", WorkflowUID: getenv("IACSTACK_WORKFLOW_UID")}
+		}
 		if !request.Valid(req.Identity) {
 			return fail(exitInvalid, "invalid approval request")
 		}

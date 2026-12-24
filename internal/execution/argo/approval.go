@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"time"
 
@@ -89,7 +90,7 @@ func (a *Adapter) DeliverApproval(ctx context.Context, req execution.Request, wa
 	}
 	gate, _, err := approvalGate(w, a.Config.Parameters.Output.ApprovalRequest, req)
 	if err != nil || gate == nil || !gate.Pending || gate.WorkflowUID != want.WorkflowUID ||
-		gate.NodeID != want.NodeID || gate.PlanID != want.PlanID || !gate.ExpiresAt.Equal(want.ExpiresAt) ||
+		gate.ArtifactNodeID != want.ArtifactNodeID || !reflect.DeepEqual(gate.Preview, want.Preview) || gate.NodeID != want.NodeID || gate.PlanID != want.PlanID || !gate.ExpiresAt.Equal(want.ExpiresAt) ||
 		!now.Before(gate.ExpiresAt) || !d.ValidFor(*gate, req) || obj(w.Object["spec"])["shutdown"] != nil {
 		return fmt.Errorf("approval gate no longer matches")
 	}

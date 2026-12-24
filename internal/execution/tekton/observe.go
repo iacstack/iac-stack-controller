@@ -136,6 +136,9 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		if s.Approval == nil || !s.Approval.Valid(req.Identity) || s.Approval.PlanID != s.PlanID || s.Approval.Artifact != "plan" {
 			return bad()
 		}
+		if p := s.Approval.Preview; a.ReviewDigest && p == nil || p != nil && (p.WorkflowUID != uid || p.Digest != s.ReviewDigest) {
+			return bad()
+		}
 		if gate == nil {
 			if native == "True" || apply != nil {
 				return bad()

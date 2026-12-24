@@ -43,7 +43,7 @@ func (w NamedWorkflow) Validate() error {
 	}
 }
 func (w NamedWorkflow) Tekton() tekton.Config {
-	return tekton.Config{Pipeline: w.PipelineRef, Namespace: w.Namespace, NamespaceMode: w.NamespaceMode, Account: w.ServiceAccountName}
+	return tekton.Config{ReviewDigest: w.Contract.ReviewDigest, Pipeline: w.PipelineRef, Namespace: w.Namespace, NamespaceMode: w.NamespaceMode, Account: w.ServiceAccountName}
 }
 
 type ControllerConfig struct {

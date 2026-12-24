@@ -44,6 +44,9 @@ spec:
                 planID:
                   type: string
                   pattern: '^[a-f0-9]{64}$'
+                reviewDigest:
+                  type: string
+                  pattern: '^[a-f0-9]{64}$'
                 decision:
                   type: string
                   enum: [Approve, Reject]

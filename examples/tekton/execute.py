@@ -76,7 +76,13 @@ def prepare():
             subprocess.run(["bash", scripts / script], check=True, stdout=subprocess.DEVNULL)
         if Path("/tmp/plan-exit").read_text().strip() == "0" and intent["operation"] == "apply":
             return dict(identity, decision="NoChanges")
-        review = Path("/tmp/plan.txt").read_bytes()
+        # Drop all resource values, names, identifiers and provider diagnostics.
+        document = json.loads(subprocess.check_output([profile, "show", "-json", str(plan)],
+                                                        cwd=work / "source" / source["path"]))
+        actions = [item["change"]["actions"] for item in document.get("resource_changes", [])]
+        require(all(action in {"no-op", "read", "create", "delete", "update", "forget"}
+                    for group in actions for action in group))
+        review = encode({"operation": intent["operation"], "actions": actions})
         require(plan_id() == Path("/tmp/plan-token").read_text().strip())
     decision = os.environ["POLICY"]
     if decision == "Deny":
@@ -91,7 +97,11 @@ def prepare():
     signal = dict(identity, decision=decision, planID=token,
                   reviewDigest=sha(review), secretUID=saved["metadata"]["uid"])
     if decision == "RequireApproval":
-        call("iacstack", "approval", "request", "--plan-id", token, "--artifact", "plan", "--ttl", "1h")
+        require(base64.b64decode(saved["data"]["plan"]) == review)
+        preview = Path("/tmp/preview.txt")
+        preview.write_bytes(review)
+        call("iacstack", "approval", "request", "--plan-id", token, "--artifact", "plan",
+             "--ttl", "1h", "--review-file", str(preview))
         signal["approval"] = json.loads(Path("/tmp/iacstack-approval-request").read_bytes())
     return signal
 

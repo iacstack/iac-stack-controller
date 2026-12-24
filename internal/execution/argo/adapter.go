@@ -144,7 +144,7 @@ func (a *Adapter) Get(ctx context.Context, req execution.Request) (*execution.Ru
 	run.UID = string(w.GetUID())
 	gate, expected, gateErr := approvalGate(w, a.Config.Parameters.Output.ApprovalRequest, req)
 	run.Approval, run.ApprovalExpected = gate, expected
-	if gateErr != nil {
+	if gateErr != nil || gate != nil && (a.Config.Contract.ReviewDigest && gate.Preview == nil || gate.Preview != nil && gate.Preview.WorkflowUID != run.UID) {
 		run.ContractError = true
 	}
 	return run, nil

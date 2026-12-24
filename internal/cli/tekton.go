@@ -131,6 +131,9 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 	if err != nil || len(review) == 0 || len(review) > 512*1024 || !immutable || string(secret.GetUID()) != x.Review.UID || secret.GetAnnotations()["iacstack.io/plan-id"] != x.Review.PlanID || secret.GetAnnotations()["iacstack.io/run-uid"] != x.WorkflowUID || fmt.Sprintf("%x", sha256.Sum256(review)) != x.Review.Digest {
 		return mismatch
 	}
+	if p := x.Approval.Preview; p != nil && (!p.Matches(review, x.WorkflowUID) || p.Digest != x.Review.Digest || x.Approval.PlanID != x.Review.PlanID || x.Approval.ArtifactNodeID != x.Review.TaskUID) {
+		return mismatch
+	}
 	_, err = out.Write(review)
 	return err
 }

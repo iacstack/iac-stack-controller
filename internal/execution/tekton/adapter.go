@@ -34,6 +34,7 @@ type PipelineRef struct {
 	SHA256 string `json:"sha256"`
 }
 type Config struct {
+	ReviewDigest                      bool
 	Namespace, NamespaceMode, Account string
 	Pipeline                          PipelineRef
 }
@@ -59,7 +60,11 @@ func (a *Adapter) ForStackNamespace(ns string) (ex.Engine, error) {
 	return &b, b.Validate()
 }
 func (c Config) Snapshot() M {
-	return M{"engine": "tekton", "apiVersion": "tekton.dev/v1", "kind": "PipelineRun", "namespace": c.Namespace, "serviceAccountName": c.Account, "pipelineRef": c.Pipeline.Name, "sha256": c.Pipeline.SHA256, "controllerClaim": true}
+	s := M{"engine": "tekton", "apiVersion": "tekton.dev/v1", "kind": "PipelineRun", "namespace": c.Namespace, "serviceAccountName": c.Account, "pipelineRef": c.Pipeline.Name, "sha256": c.Pipeline.SHA256, "controllerClaim": true}
+	if c.ReviewDigest {
+		s["reviewDigest"] = true
+	}
+	return s
 }
 
 func Native(kind string) *Object {

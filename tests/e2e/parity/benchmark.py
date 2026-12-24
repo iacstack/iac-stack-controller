@@ -141,6 +141,10 @@ cp /tmp/plan-token /workspace/token
         )
     authorize = 'iacstack authorization request --token "$(cat /workspace/token)"'
     mutate["container"]["args"] = ['export TOKEN="$(cat /workspace/token)"\nbash /runner/scripts/apply.sh']
+    # As in composable-pipeline: on technical failure Argo must omit
+    # the optional result or publish an empty string, never a null parameter.
+    (result,) = [x for x in mutate["outputs"]["parameters"] if x["globalName"] == "execution-result"]
+    result["valueFrom"]["default"] = ""
     if not review:
         plan["container"]["args"] = [create + "iacstack progress --phase Running\n" + authorize]
     else:

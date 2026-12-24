@@ -15,6 +15,7 @@ import sys
 import tempfile
 import tarfile
 import shutil
+import time
 
 REPO = "iacstack/iac-stack-controller"
 SHA = re.compile(r"[a-f0-9]{40}")
@@ -74,10 +75,21 @@ def git(root, *args):
     return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
 
 
+def github_read(endpoint):
+    # Log redirects and larger authenticated reads can transiently fail.
+    for attempt in range(3):
+        try:
+            return subprocess.check_output(["gh", "api", "repos/" + REPO + "/" + endpoint],
+                                           stderr=subprocess.DEVNULL, timeout=90)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+
+
 @lru_cache(maxsize=2048)
 def gh(endpoint):
-    return json.loads(subprocess.check_output(["gh", "api", "repos/" + REPO + "/" + endpoint],
-                                            stderr=subprocess.DEVNULL, timeout=60))
+    return json.loads(github_read(endpoint))
 
 
 def trusted_main(path):
@@ -119,10 +131,16 @@ def scope_check(scope, version, source):
     for case in cases:
         key = case["id"]
         group = (case["environment"], case["engine"], case["tool"])
+        local = case["event"] == "local"
+        if local:
+            need(group[:2] == ("Kind", "tekton") and SHA.fullmatch(case["testedSHA"])
+                 and HASH.fullmatch(case["reportSHA256"]) and case["scenarios"]
+                 and len(set(case["scenarios"])) == len(case["scenarios"])
+                 and all(ID.fullmatch(n) for n in case["scenarios"]), "Invalid local Kind scope")
         need(ID.fullmatch(key) and key not in keys and group[0] in ENVIRONMENTS
              and group[1] in ENGINES and group[2] in TOOLS
              and BRANCH.fullmatch(case["branch"]) and ".." not in case["branch"]
-             and (case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
+             and (local or case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
              and (ID.fullmatch(case["caseName"]) if group[0] == "EKS" else isinstance(case["jobName"], str) and 0 < len(case["jobName"]) <= 180),
              "Invalid or duplicate scope case / qualification branch")
         keys.add(key)
@@ -185,8 +203,7 @@ def pinned_eks_source(repo_root, harness, source):
 
 @lru_cache(maxsize=64)
 def job_log(job_id):
-    raw = subprocess.check_output(["gh", "api", "repos/" + REPO + "/actions/jobs/" + run_id(job_id) + "/logs"],
-                                  stderr=subprocess.DEVNULL, timeout=90)
+    raw = github_read("actions/jobs/" + run_id(job_id) + "/logs")
     need(len(raw) <= 50 * 1024**2, "Oversized qualification log")
     return raw.decode("utf-8", errors="strict")
 
@@ -231,6 +248,9 @@ def eks_log_proof(raw, row, source, conclusion):
              ("verify-session", "verify-cluster-absent", "cleanup-transient-workspace")),
              "No proven EKS down/absence/workspace cleanup")
         owned = passed_stage("verify-owned-compute-network-absent")
+        if owned:
+            need(all(passed_stage(n) for n in ("inventory-owned-resources", "cloudformation-delete",
+                                                "cloudformation-wait-delete")), "Missing live inventory or deletion")
         archived = passed_stage("verify-archived-vpc-gateway-tagged-volumes")
         need(owned != archived and not any(status != "PASS" or code != "0" for values in stages.values()
                                           for status, code in values), "Down ownership/absence evidence incomplete")
@@ -295,11 +315,24 @@ def verified_job(repo_root, row, source, api=gh, source_check=source_corresponde
         if run["conclusion"] == "failure":
             failed_steps = [step["name"] for step in job["steps"] if step["conclusion"] not in ("success", "skipped")]
             need(failed_steps == ["Execute requested session operation"], "EKS failed outside the suite operation")
-        for required in ("Verify dispatch identity, branch, and inputs", "Verify candidate identity before contacting AWS",
-                         "Store private diagnostics and publish a sanitized status"):
+        checkout = [step["conclusion"] for step in job["steps"]
+                    if step["name"] == "Verify candidate identity before contacting AWS"]
+        required_steps = ["Verify dispatch identity, branch, and inputs",
+                          "Store private diagnostics and publish a sanitized status"]
+        if row.get("cleanupOperation") and checkout == ["skipped"]:
+            # The immutable workflow intentionally does not check out product code
+            # during teardown. Still require dispatch, protected role and down proof.
+            required_steps.extend(["Verify actual account, session role and protected OIDC trust",
+                                   "Execute requested session operation"])
+        else:
+            need(checkout == ["success"], "EKS candidate checkout not verified")
+        for required in required_steps:
             need(sum(step["name"] == required and step["conclusion"] == "success" for step in job["steps"]) == 1,
                  "EKS identity/sanitized status step not successful")
         proof = eks_log_proof(fetch_log(row["jobID"]), row, source, run["conclusion"])
+        if checkout == ["skipped"]:
+            need(proof["operation"] == "down" and proof["inventoryMode"] == "owned",
+                 "Skipped product checkout requires exact owned teardown")
         if require_receipt:
             need(row["reportSHA256"] == digest(encode(proof)), "EKS report differs from direct real job proof")
         return proof
@@ -320,7 +353,44 @@ def rows_exact(rows, expected, keys):
     return indexed
 
 
-def qualification(report, scope, source, repo_root, verify=verified_job):
+def local_kind(folder, repo_root, approved, row, source):
+    # The approved scope on trusted main pins the exact private receipt bytes.
+    need(approved["environment"] == "Kind" and approved["engine"] == "tekton"
+         and row["testedSHA"] == approved["testedSHA"] and row["reportSHA256"] == approved["reportSHA256"]
+         and "runID" not in row and "jobID" not in row, "Local evidence is not a GitHub job")
+    evidence = read(evidence_file(folder, row["reportSHA256"]))
+    tested = row["testedSHA"]
+    need(evidence["product"].strip() == tested and evidence["tool"] == row["tool"]
+         and evidence["engine"] == "tekton" and evidence["schema"] == 1,
+         "Local receipt identity mismatch")
+    # Functional equivalence only. Distribution always uses the exact packaged candidate.
+    changed = git(repo_root, "diff", "--no-renames", "--name-only", "-z", tested, source["candidateSHA"])
+    chart = "charts/iacstack-controller/Chart.yaml"
+    for path in filter(None, changed.split("\0")):
+        if path == chart:
+            def non_version(rev):
+                return [ln for ln in git(repo_root, "show", rev + ":" + chart).splitlines()
+                        if not re.fullmatch(r"(description|version|appVersion): [^|>]+", ln)]
+            need(non_version(tested) == non_version(source["candidateSHA"]), "Helm contract differs")
+        else:
+            need(path.startswith(HARNESS) or path in {"README.md", "CHANGELOG.md"} or
+                 (path.startswith("website/content/docs/") and path.endswith(".md")),
+                 "Local evidence has a different product input: " + path)
+    cluster = evidence["cluster"]
+    need(re.fullmatch(r"[a-z0-9-]+", cluster) and
+         'Deleted nodes: ["' + cluster + '-control-plane"]' in evidence["cleanup"].splitlines(),
+         "No local cluster cleanup receipt")
+    runs = evidence["native"]
+    kinds = {task["kind"] for run in runs for task in run["children"]}
+    need(runs and all(run["uid"] for run in runs) and {"TaskRun", "CustomRun"} <= kinds,
+         "No native Tekton child evidence")
+    need(set(evidence["cases"]) == set(approved["scenarios"]), "Local case scope differs")
+    for name, line in evidence["cases"].items():
+        need(re.fullmatch(r"PASS " + re.escape(row["tool"] + " " + name) + r" [0-9]+(?:\.[0-9]+)?", line),
+             "Local Kind passing record missing or mismatched")
+
+
+def qualification(report, scope, source, repo_root, verify=verified_job, folder=None):
     need(report.get("schema") == 1 and all(report.get(k) == v for k, v in source.items()),
          "Qualification is for a different candidate")
     rows = rows_exact(report["cases"], {c["id"]: c for c in scope["qualification"]}, ("environment", "engine", "tool", "branch", "event"))
@@ -329,7 +399,10 @@ def qualification(report, scope, source, repo_root, verify=verified_job):
         field = "caseName" if row["environment"] == "EKS" else "jobName"
         need(row[field] == approved[field], "Case does not match approved native name/job")
         need(HASH.fullmatch(row["reportSHA256"]), "Missing actual case report digest")
-        verify(repo_root, row, source)
+        if approved["event"] == "local":
+            local_kind(folder, repo_root, approved, row, source)
+        else:
+            verify(repo_root, row, source)
     # EKS teardown is a separate successful run/receipt, not inferred from
     # successful tests or count of cases. One cleanup required per named session.
     sessions = {r["session"] for r in rows.values() if r["environment"] == "EKS"}
@@ -392,7 +465,7 @@ def materialize_eks(args, scope, source):
     kind = read(args.private / "qualification-kind.json")
     need(kind.get("schema") == 1 and all(kind.get(k) == v for k, v in source.items()), "Kind receipt for wrong candidate")
     report = dict(source, schema=1, cases=kind["cases"] + receipts, eksCleanup=cleanup)
-    qualification(report, scope, source, args.candidate)
+    qualification(report, scope, source, args.candidate, folder=args.private)
     verify_reports(args.private, report, scope)
     write(args.private / "qualification.json", report)
     print("PASS: assembled actual EKS case and down proofs with approved Kind receipts; no test rerun")
@@ -533,7 +606,7 @@ def stage(args, scope, source, scope_hash, report):
                GITHUB_WORKFLOW_SHA=git(CONTROL, "rev-parse", "HEAD"),
                GITHUB_REPOSITORY=REPO, GITHUB_SERVER_URL="https://github.com",
                GITHUB_STEP_SUMMARY=str(args.private / "private-summary.md"),
-               EVIDENCE_RUN_ID=str(next(row["runID"] for row in report["cases"] if row["environment"] == "Kind")))
+               EVIDENCE_RUN_ID=str(next(row["runID"] for row in report["cases"] if row["environment"] == "Kind" and row["event"] != "local")))
     with (args.private / "private-package.log").open("xb") as log:
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "package"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -593,9 +666,12 @@ def prepare_acceptance(args, source, scope_hash):
         info, = json.loads(subprocess.check_output(["docker", "image", "inspect", image], text=True, env=env))
         labels = info["Config"]["Labels"]
         config = linux_image_config(bundle / target, manifest["digests"][target])
-        need(info["Id"] == config and labels.get("org.opencontainers.image.revision") == source["candidateSHA"]
+        # containerd reports the OCI index ID, classic Docker the config ID.
+        index = manifest["digests"][target]
+        index_match = info["Id"] == index and (info.get("Descriptor") or {}).get("digest") == index
+        need((info["Id"] == config or index_match) and labels.get("org.opencontainers.image.revision") == source["candidateSHA"]
              and labels.get("org.opencontainers.image.version") == args.version, "Loaded image bytes/labels differ")
-        images[target] = dict(tag=image, config=config, digest=manifest["digests"][target])
+        images[target] = dict(tag=image, config=config, digest=index, localID=info["Id"])
     # Copy the exact packaged CLI from non-running containers, never build it.
     cli_folder = folder / "acceptance-cli"
     cli_folder.mkdir(mode=0o700, exist_ok=True)
@@ -603,7 +679,7 @@ def prepare_acceptance(args, source, scope_hash):
     for target in ("runner-terraform", "runner-opentofu"):
         with tempfile.TemporaryDirectory(dir=cli_folder, prefix="inspect-") as temp:
             path = Path(temp) / "iacstack"
-            cid = subprocess.check_output(["docker", "create", "--pull", "never", images[target]["config"]], text=True, env=env).strip()
+            cid = subprocess.check_output(["docker", "create", "--pull", "never", images[target]["localID"]], text=True, env=env).strip()
             try:
                 subprocess.run(["docker", "cp", cid + ":/usr/local/bin/iacstack", str(path)], check=True, env=env, stdout=subprocess.DEVNULL)
                 checksum = sha(path)
@@ -625,7 +701,7 @@ def prepare_acceptance(args, source, scope_hash):
     else:
         write(receipt_path, receipt)
     print("Exact images loaded locally; acceptance inputs: " + str(receipt_path))
-    print("No acceptance inferred. Run approved install / upgrade-rollback assertions in a fresh owned Kind; save actual receipts.")
+    print("No acceptance inferred. Run approved install / upgrade-rollback assertions in a dedicated local Kubernetes environment; save actual receipts.")
 
 
 def scanner_pin(candidate):
@@ -682,6 +758,35 @@ def scan_controller(args, source, scope_hash):
         print("PASS: exact staged controller scan; combine receipt with actual code-security evidence.")
 
 
+def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source):
+    # Check the same artifacts extracted by prepare-acceptance, not a rebuild.
+    inputs = read(folder / "acceptance-inputs.json")
+    need(all(inputs.get(k) == v for k,v in source.items()) and inputs["manifestSHA256"] == manifest_sha
+         and inputs["chartSHA256"] == manifest["chart_archive_sha256"] == sha(Path(inputs["chart"]))
+         and inputs["cliSHA256"] == sha(Path(inputs["cli"])), "Prepared package inputs changed")
+    for case in acceptance["cases"]:
+        proof = read(evidence_file(folder, case["reportSHA256"]))
+        need(all(proof[k] == case[k] for k in ("id", "mode", "engine", "tool", "digests"))
+             and proof["inputsSHA256"] == sha(folder / "acceptance-inputs.json")
+             and proof["digests"] == manifest["digests"] and proof["manifestSHA256"] == manifest_sha,
+             "Wrong packaged acceptance identity")
+        tool = "runner-terraform" if case["tool"] == "terraform" else "runner-opentofu"
+        for target in ("controller", tool):
+            entry = inputs["images"][target]
+            need(entry["digest"] == manifest["digests"][target]
+                 and entry["config"] == linux_image_config(folder / "bundle" / target, entry["digest"])
+                 and proof["observedConfigs"][target] == entry["config"], "Image config mismatch")
+        need(proof["cliSHA256"] == inputs["cliSHA256"] and proof["chartSHA256"] == inputs["chartSHA256"]
+             and proof["ready"] is True and proof["crds"] == 7 and proof["cleanupComplete"] is True
+             and proof["exitCode"] == 0, "Installation incomplete")
+        if case["mode"] == "upgrade-rollback":
+            old = proof["before"]
+            need(proof["previousVersion"] == case["previousVersion"] and proof["previousCRDs"] == 4
+                 and old["uid"] and old["lineage"] and HASH.fullmatch(old["stateSHA256"])
+                 and old == proof["upgraded"] == proof["rolledBack"] == proof["restored"]
+                 and proof["rollbackReady"] is True, "Incomplete packaged rollback")
+
+
 def packet(args, scope, source, scope_hash):
     folder, bundle = args.private, args.private / "bundle"
     manifest = read(bundle / "manifest.json")
@@ -702,8 +807,7 @@ def packet(args, scope, source, scope_hash):
                    cwd=args.candidate, env=env, check=True, stdout=subprocess.DEVNULL)
     acceptance, security, docs = (read(folder / name) for name in ("acceptance.json", "security.json", "documentation.json"))
     packet_checks(acceptance, security, docs, scope, source, manifest, manifest_sha)
-    for row in acceptance["cases"]:
-        evidence_file(folder, row["reportSHA256"])
+    check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source)
     validate_security_reports(folder, security)
     evidence_file(folder, docs["reportSHA256"])
     # Whitelist sanitized metadata only. Private paths, case logs, cloud
@@ -828,7 +932,7 @@ def main():
     if args.phase == "collect-eks":
         materialize_eks(args, scope, source)
         return
-    report = qualification(read(args.private / "qualification.json"), scope, source, args.candidate)
+    report = qualification(read(args.private / "qualification.json"), scope, source, args.candidate, folder=args.private)
     verify_reports(args.private, report, scope)
     if args.phase == "stage":
         stage(args, scope, source, scope_hash, report)

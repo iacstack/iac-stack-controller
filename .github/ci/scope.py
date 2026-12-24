@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Route CI by changed files, with conservative fallback for unknown paths."""
 import argparse
+import re
 import sys
 
 KEYS = ("go", "contract", "helm", "docs", "smoke", "images", "security", "workflow")
@@ -43,6 +44,14 @@ def classify(paths, full=False):
         else:
             # Do not silently skip a new runtime/build input.
             mark(*KEYS)
+    # Qualification and its receipts consume prior functional runs. A change
+    # confined to the release control path has no Kubernetes runtime inputs.
+    control = {".github/ci/release-gate.py", ".github/ci/scope.py",
+               ".github/workflows/release-process-validation.yml", "tests/release/test_release_gate.py",
+               "docs/release-normal.md", "RELEASE_PROCESS.md", "AGENTS.md"}
+    if ".github/ci/release-gate.py" in paths and not full and all(p in control or re.fullmatch(
+            r"licensing/release-scopes/v[0-9]+\.[0-9]+\.[0-9]+\.json", p) for p in paths):
+        result["smoke"] = False
     return result
 
 def kind_profile(paths, *, full=False):
@@ -66,6 +75,11 @@ def self_test():
     ]
     for paths, expected in cases:
         assert {k for k, v in classify(paths).items() if v} == expected, paths
+    release = [".github/ci/release-gate.py", "licensing/release-scopes/v1.2.3.json"]
+    assert not classify(release)["smoke"] and classify(release)["security"]
+    assert classify(release, full=True)["smoke"]
+    for runtime in ("internal/controller/main.go", "Dockerfile", "unknown", KIND_WORKFLOW):
+        assert classify(release + [runtime])["smoke"]
     assert all(classify([], full=True).values())
     for paths in (["tests/e2e/run.py"], [KIND_WORKFLOW], ["docs/roadmap.md", "tests/e2e/fixture.yaml"]):
         assert classify(paths)["smoke"] and kind_profile(paths) == "full", paths

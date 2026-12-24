@@ -72,6 +72,37 @@ class ReleaseGate(unittest.TestCase):
         with patch.object(Path,"read_text",return_value="TRIVY_VERSION: '0.76.2'"):
             with self.assertRaises(ValueError): g.scanner_pin(Path("."))
 
+    def test_exact_acceptance_cannot_substitute_rebuilt_bits(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            (base/"reports").mkdir()
+            cli,chart=base/"cli",base/"chart"
+            cli.write_bytes(b"binary")
+            chart.write_bytes(b"archive")
+            manifest=dict(chart_archive_sha256=g.sha(chart),digests=D)
+            inp=dict(S,cli=str(cli),chart=str(chart),chartSHA256=g.sha(chart),cliSHA256=g.sha(cli),
+                     images={k:dict(digest=v,config="sha256:"+H) for k,v in D.items()},manifestSHA256=H)
+            g.write(base/"acceptance-inputs.json",inp)
+            old=dict(uid="stack",lineage="lineage",stateSHA256=H)
+            case=dict(id="compat",mode="upgrade-rollback",engine="argo",tool="terraform",digests=D,previousVersion="v1.0.0")
+            rec=dict(case,inputsSHA256=g.sha(base/"acceptance-inputs.json"),manifestSHA256=H,ready=True,
+                     crds=7,previousCRDs=4,cleanupComplete=True,rollbackReady=True,exitCode=0,
+                     before=old,upgraded=old,rolledBack=old,restored=old,cliSHA256=g.sha(cli),
+                     chartSHA256=g.sha(chart),observedConfigs={k:"sha256:"+H for k in D})
+            def check(**changes):
+                proof=dict(rec,**changes)
+                sha=g.digest(g.encode(proof))
+                (base/"reports"/sha).write_bytes(g.encode(proof))
+                with patch.object(g,"linux_image_config",return_value="sha256:"+H):
+                    g.check_acceptance_receipts(base,dict(cases=[dict(case,reportSHA256=sha)]),manifest,H,S)
+            check()
+            for changes in (dict(rolledBack=dict(old,uid="other")), dict(cliSHA256=H),dict(crds=4),
+                            dict(cleanupComplete=False),dict(observedConfigs={"controller":"other"})):
+                with self.assertRaises(ValueError): check(**changes)
+            cli.write_bytes(b"rebuilt")
+            with self.assertRaises(ValueError): check()
+
     def test_generic_next_version(self):
         scope, manifest, report, accept, security, docs, packet, review = fixture()
         g.scope_check(scope,V,S)
@@ -151,6 +182,33 @@ class ReleaseGate(unittest.TestCase):
         with self.assertRaises(ValueError):
             g.eks_log_proof(log, row, S,"cancelled")
 
+    def test_kind_local_uses_pinned_native_receipts(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t)
+            (root/"reports").mkdir()
+            scope=dict(environment="Kind",engine="tekton",scenarios=["direct"],testedSHA="e"*40)
+            row=dict(testedSHA=scope["testedSHA"],tool="tofu")
+            raw=dict(product=row["testedSHA"],tool="tofu",engine="tekton",schema=1,cluster="lab",
+                     cleanup='Deleted nodes: ["lab-control-plane"]',cases={"direct":"PASS tofu direct 12.5"},
+                     native=[dict(uid="uid",children=[dict(kind="TaskRun"),dict(kind="CustomRun")])])
+            def record():
+                key=g.digest(g.encode(raw))
+                scope["reportSHA256"]=row["reportSHA256"]=key
+                (root/"reports"/key).write_bytes(g.encode(raw))
+            def check(diff="README.md"):
+                with patch.object(g,"git",return_value=diff):
+                    g.local_kind(root,root,scope,row,S)
+            record()
+            check()
+            with self.assertRaises(ValueError): check("internal/engine.go")
+            with patch.dict(row,reportSHA256="0"*64),self.assertRaises(ValueError): check()
+            for changes in (dict(cleanup=""),dict(cases={}),dict(product="a"*40),dict(native=[]),
+                            dict(cases={"direct":"PASS terraform direct 12.5"})):
+                with patch.dict(raw,changes),self.assertRaises(ValueError):
+                    record()
+                    check()
+
     def test_eks_down_needs_actual_down_and_absence(self):
         _, _, report, *_=fixture()
         row=dict(report["eksCleanup"][0], cleanupOperation=True)
@@ -158,8 +216,30 @@ class ReleaseGate(unittest.TestCase):
                       f"  EKS_TEST_RUN_ID: {row['runID']}-{row['runAttempt']}",
                       f"  EKS_CANDIDATE_SHA: {S['candidateSHA']}", f"  EKS_EXPECTED_CANDIDATE_TREE: {S['candidateTree']}",
                       *[f"[eks] stage={name} status=PASS elapsed_s=1 exit=0" for name in
-                        ("verify-session","verify-cluster-absent","verify-owned-compute-network-absent","cleanup-transient-workspace")]])
+                        ("verify-session","inventory-owned-resources","cloudformation-delete","cloudformation-wait-delete","verify-cluster-absent","verify-owned-compute-network-absent","cleanup-transient-workspace")]])
         self.assertTrue(g.eks_log_proof(log,row,S,"success")["cleanupComplete"])
+        row.update(environment="EKS")
+        run=dict(id=row["runID"],run_attempt=1,repository={"full_name":g.REPO},head_repository={"full_name":g.REPO},
+                 path=".github/workflows/eks-homologation.yml",status="completed",conclusion="success",
+                 head_sha=S["candidateSHA"],head_branch=row["branch"],event=row["event"])
+        job=dict(id=row["jobID"],run_id=row["runID"],run_attempt=1,head_sha=S["candidateSHA"],name="session",
+                 status="completed",conclusion="success",steps=[dict(name=name,conclusion="success") for name in
+                 ("Verify dispatch identity, branch, and inputs","Store private diagnostics and publish a sanitized status",
+                  "Verify actual account, session role and protected OIDC trust","Execute requested session operation")])
+        job["steps"].append(dict(name="Verify candidate identity before contacting AWS",conclusion="skipped"))
+        def check(raw,case=row):
+            return g.verified_job(Path("."),case,S,lambda p:run if "/runs/" in p else job,
+                                  fetch_log=lambda _:raw,require_receipt=False)
+        self.assertEqual(check(log)["inventoryMode"],"owned")
+        with self.assertRaises(ValueError):
+            check(log,dict(row,cleanupOperation=False))
+        for bad in (log.replace("inventory-owned-resources","other"),log.replace("OPERATION: down","OPERATION: test"),
+                    log.replace(row["session"],"foreign")):
+            with self.assertRaises(ValueError):
+                check(bad)
+        for step in job["steps"]:
+            with patch.dict(step,conclusion="failure"), self.assertRaises(ValueError):
+                check(log)
         for altered in (log.replace("OPERATION: down","OPERATION: test"),
                         log.replace("verify-cluster-absent status=PASS","verify-cluster-absent status=FAIL")):
             with self.assertRaises(ValueError): g.eks_log_proof(altered,row,S,"success")

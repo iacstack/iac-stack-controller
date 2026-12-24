@@ -1,5 +1,5 @@
 ---
-title: Distribuída por domínio
+title: Plataforma distribuída
 description: Clusters de gerenciamento independentes com padrões de plataforma versionados.
 weight: 30
 ---

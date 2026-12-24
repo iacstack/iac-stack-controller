@@ -6,7 +6,7 @@ weight: 24
 
 IaC Stack Controller fits into existing infrastructure and delivery systems. These reference designs show **how the components can work together**, without prescribing a platform topology or requiring every integration.
 
-There are two complementary perspectives: **where the platform runs** and **what the IaC Stack is used for**. Choose a topology for ownership and isolation, then combine it with the usage patterns that fit your team.
+There are two complementary perspectives: **where the platform runs** and **what IaC Stack is used for**. Choose a topology for ownership and isolation, then combine it with the usage patterns that fit your team.
 
 ## Platform engineering
 

@@ -1,5 +1,5 @@
 ---
-title: Distributed by domain
+title: Distributed platform
 description: Independent management clusters with versioned platform standards.
 weight: 30
 ---

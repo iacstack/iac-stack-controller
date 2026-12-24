@@ -1,12 +1,12 @@
 ---
-title: Operações Day 2
+title: Operações de Day 2
 description: Use playbooks, scripts ou CLIs existentes para verificações agendadas e operações governadas sob demanda.
 weight: 30
 ---
 
 Nem toda tarefa de infraestrutura é uma mudança Terraform. A plataforma pode disponibilizar uma operação reutilizável para atualizar configurações, iniciar ou parar instâncias, manter agentes ou coletar um relatório somente para leitura. O workflow pode usar Ansible, scripts shell ou uma CLI existente, sem precisar de state do Terraform.
 
-[![Operações Day 2: uma IaCStack registrada recebe solicitações agendadas ou sob demanda, executa um workflow confiável e reporta o resultado observado.]({{< site-asset "media/reference-architectures/06-day2.pt-br.svg" >}})]({{< site-asset "media/reference-architectures/06-day2.pt-br.svg" >}})
+[![Operações de Day 2: uma IaCStack registrada recebe solicitações agendadas ou sob demanda, executa um workflow confiável e reporta o resultado observado.]({{< site-asset "media/reference-architectures/06-day2.pt-br.svg" >}})]({{< site-asset "media/reference-architectures/06-day2.pt-br.svg" >}})
 
 ## Como a arquitetura funciona
 

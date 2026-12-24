@@ -1,12 +1,12 @@
 ---
-title: Event-driven operations
+title: Event-driven and OnDemand
 description: Translate external events into authenticated, deduplicated and governed OnDemand requests.
 weight: 50
 ---
 
 Infrastructure automation sometimes needs to respond to a change rather than wait for a periodic check. A webhook, an alert, another application or an event transport can signal an authorized operation, such as installing a monitoring agent on a newly available host. IaC Stack does not subscribe to the event source natively: an external adapter translates the event into a Kubernetes API request.
 
-[![External events or alerts enter an authenticated adapter, which creates a RunRequest against a declared OnDemand stack; the workflow validates the request and verifies the operation.]({{< site-asset "media/reference-architectures/08-event-driven.en.svg" >}})]({{< site-asset "media/reference-architectures/08-event-driven.en.svg" >}})
+[![External events or alerts enter an authenticated adapter, which creates an IaCStackRunRequest against a declared OnDemand stack; the workflow validates the request and verifies the operation.]({{< site-asset "media/reference-architectures/08-event-driven.en.svg" >}})]({{< site-asset "media/reference-architectures/08-event-driven.en.svg" >}})
 
 ## How the architecture works
 

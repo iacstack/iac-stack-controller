@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import tarfile
 import yaml
 import benchmark as b
 from lab import (
@@ -174,9 +175,37 @@ bash /tmp/compat/apply.sh""",
     }
     b.save("upgrade", report)
     print("PASS published v0.5.0, both engines, four CRDs", flush=True)
-    k("apply", "-f", "-", data=command("helm", "show", "crds", str(candidate)).stdout)
+    # Helm 3.19 show crds concatenates files without inserting YAML document separators.
+    with tarfile.open(candidate, "r:gz") as archive:
+        docs = [
+            yaml.safe_load(archive.extractfile(member).read())
+            for member in archive.getmembers()
+            if member.isfile()
+            and member.name.startswith("iacstack-controller/crds/")
+            and member.name.endswith(".yaml")
+        ]
+    assert len(docs) == 7 and len({x["metadata"]["name"] for x in docs}) == 7
+    assert all(x["kind"] == "CustomResourceDefinition" and x["spec"]["group"] == "iacstack.io" for x in docs)
+    assert set(original) <= {x["metadata"]["name"] for x in docs}
+    for name, uid in original.items():
+        live = json.loads(k("get", "crd", name, "-o", "json", "--show-managed-fields").stdout)
+        assert live["metadata"]["uid"] == uid
+        owners = {
+            entry["manager"] for entry in live["metadata"]["managedFields"] if "f:spec" in entry["fieldsV1"]
+        }
+        assert owners == {"helm"}, (name, owners)
+    # Match the installer's Update operation. SSA conflicts with Helm 3's Update even for the same name.
+    args = ["apply", "--field-manager=helm", "-f", "-"]
+    k(*args, "--dry-run=server", data=yaml.safe_dump_all(docs))
+    k(*args, data=yaml.safe_dump_all(docs))
+    k("wait", "--for=condition=Established", "--timeout=60s", *["crd/" + x["metadata"]["name"] for x in docs])
     current = crds()
     assert len(current) == 7 and original.items() <= current.items()
+    actual = {
+        x["metadata"]["name"]: x["spec"] for x in get("crd")["items"] if x["spec"]["group"] == "iacstack.io"
+    }
+    for x in docs:
+        assert actual[x["metadata"]["name"]]["versions"] == x["spec"]["versions"]
     helm(candidate)
     rollout()
     for n in names:

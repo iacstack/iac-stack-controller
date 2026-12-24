@@ -1,6 +1,7 @@
 # RFC-006 — Integração MCP para IaC Stack e IaC Policy Gate
 
 - **Status:** Proposta para refinamento, implementação e homologação. Não representa funcionalidade publicada.
+- **Decisão de escopo (23/12/2026):** implementar primeiro apenas o IaC Stack MCP, com seus dois marcos (diagnóstico e operações autorizadas) na primeira entrega pública. O componente Policy Gate MCP permanece planejado no mesmo repositório para uma entrega futura independente; não faz parte da implementação atual. Nenhuma alteração no controller ou Policy Gate por conveniência da integração: registrar propostas justificadas no roadmap do repositório MCP e submeter à avaliação do mantenedor.
 - **Baseline:** IaC Stack Controller v0.5.0 e IaC Policy Gate v1.1.0.
 - **Roadmap:** Q1 2027, experiência agent-friendly. Evolução independente das RFC-004 (Backstage) e RFC-005 (janelas de remediação de drift e retry manual). Não condicionar o release estável do core à maturidade de integrações opcionais.
 - **Relacionados:** [contrato de execução](../iacstack-execution-contract.md), [gatilhos](../reconciliation-triggers.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-002](rfc-002-observability-grafana.md), [RFC-003](rfc-003-ondemand-overrides.md), [RFC-004](rfc-004-backstage-integration.md), [RFC-005](rfc-005-change-windows.md), [roadmap](../product-roadmap.md).
@@ -76,9 +77,9 @@ Antes da ação, o MCP prepara resumo do cluster/namespace/stack, UID/revisão, 
 
 Nunca editar manifest GitOps/YAML, mergear PR, criar/deletar IaCStack, alterar `spec`/`status`, aprovar/rejeitar, suspender/resumir Argo, forçar apply, contornar policy ou manipular state. A pessoa continua usando mecanismos oficiais de governança. Não liberar ações em massa no primeiro release.
 
-## 4. Escopo IaC Policy Gate MCP
+## 4. Escopo futuro — IaC Policy Gate MCP (adiado)
 
-Servidor independente, sem Kubernetes nem controller como pré-requisito.
+Servidor independente, sem Kubernetes nem controller como pré-requisito. Este desenho permanece registrado como referência para futura entrega, não como requisito da primeira implementação do Stack MCP.
 
 - `list_profiles`: perfis/regras disponíveis e versão/digest do pacote autorizado; leitura de catálogo.
 - `describe_rule`: ID, severidade, documentação e explicação sustentada por regras oficiais.
@@ -107,7 +108,7 @@ Acesso remoto compartilhado via Streamable HTTP é evolução opt-in somente ap�
 1. Refinar inventário de API/CLI e ferramentas, schemas e SDK MCP; confirmar lacunas reais. Criar protótipo local e publicação independente.
 2. IaC Stack MCP, etapa 1: consultas tipadas, filtros/status/dependências/requests/histórico disponível e diagnóstico seguro, paridade com CLI. Nenhuma mudança CRD/controller por conveniência do cliente.
 3. IaC Stack MCP, etapa 2: submissão de reconcile/run e retry somente se suportado, confirmação verificável, autorização de alvo, idempotência e acompanhamento. Homologar a combinação antes da primeira release pública.
-4. Policy Gate MCP: consulta de perfil/rules, avaliação local e resposta estruturada, compatível com findings e versões homologadas. Sem dependência de IaC Stack.
+4. Futuro Policy Gate MCP (não nesta entrega): consulta de perfil/rules, avaliação local e resposta estruturada, compatível com findings e versões homologadas. Sem dependência de IaC Stack.
 5. Validar integração, RBAC e segurança no Labs com duas namespaces/identidades e revisão de informações sensíveis; conectar pelo menos um cliente MCP real e publicar exemplos EN/PT-BR.
 6. Evoluir somente após feedback e validação do core. Revisar limites e distribuição. Mudança de contrato precisa de proposta aditiva e aceite, não é autorização para aumentar escopo.
 
@@ -128,7 +129,7 @@ Acesso remoto compartilhado via Streamable HTTP é evolução opt-in somente ap�
 | M13 | Negar pedido direto sem confirmação verificável, confirmação alterada/expirada, namespace/stack fora do escopo, ação em massa e aprovação via MCP. Cliente sem capacidade verificável permanece read-only. |
 | M14 | Retry manual não é retry automático: provar comportamento delegável caso existente, ou indisponibilidade explícita; não criar pedido novo como substituto. Acompanhar terminal e condições de falha/expiração sem inferir sucesso. |
 
-Publicar somente quando testes de cada integração estiverem aprovados no escopo documentado. Documentar versão real, instalação, autorização e limitações sem alegar funcionalidades futuras. A primeira entrega pública do Stack inclui as duas etapas para as capacidades suportadas e qualificadas. Ações adicionais ou MCP remoto compartilhado exigem desenho e aprovação próprios.
+Publicar cada integração somente quando seus próprios testes aplicáveis estiverem aprovados no escopo documentado; M07 e a parte de avaliação Gate de M01/M08 ficam para o componente futuro, não bloqueiam o Stack MCP. Documentar versão real, instalação, autorização e limitações sem alegar funcionalidades futuras. A primeira entrega pública do Stack inclui as duas etapas para as capacidades suportadas e qualificadas. Ações adicionais ou MCP remoto compartilhado exigem desenho e aprovação próprios.
 
 ## 8. Referências
 

@@ -4,7 +4,7 @@ Branch implementation only. The released v0.5.0 contracts, release artifacts and
 
 ## Installation and trust boundaries
 
-Apply the six CRDs from this branch in place before running the manager. Helm does not upgrade existing CRDs on upgrade. Reconcile the new RBAC along with the manager and CLI. Stack controllers now observe both new request kinds even in Argo-only mode. Engine informers and executor RBAC are conditional on the platform alias registry. An empty engine selects the existing Argo adapter. Its snapshot keys remain unchanged unless the managed claim is explicitly enabled. Tekton persists engine, API version, kind, namespace, account, Pipeline name and digest. Existing workflow name and UID keys identify the native object for either engine.
+Apply the seven CRDs from this branch in place before running the manager. Helm does not upgrade existing CRDs on upgrade. Reconcile the new RBAC along with the manager and CLI. Stack controllers now observe claim, retry and check requests even in Argo-only mode. Engine informers and executor RBAC are conditional on the platform alias registry. An empty engine selects the existing Argo adapter. Its snapshot keys remain unchanged unless the managed claim or review digest is explicitly enabled. Tekton persists engine, API version, kind, namespace, account, Pipeline name and digest. Existing workflow name and UID keys identify the native object for either engine.
 
 Use trusted namespaces. Keep executor write permissions, status updates, workload creation, impersonation and service account use away from operational clients. Only the controller updates Stack and RetryRequest status. Only the adapter identity updates CustomRun status. Native Kubernetes RBAC cannot restrict CREATE by the referenced stack, or status updates by ownership. Delegate at a namespace boundary, or enforce per-stack and per-service-account restrictions with admission. Separate decision rights from retry rights. Audit the authenticated API identity. A caller-provided actor, annotation or label is never proof of authorization.
 
@@ -24,10 +24,11 @@ The grant is scoped to the current request, execution UID, plan token, policy re
 
 ## Public observations and retry
 
-Read `status.execution` on the Stack or `execution` in `kubectl iacstack status STACK -n NS -o json`. All three fields are additive and optional.
+Read `status.execution` on the Stack or `execution` in `kubectl iacstack status STACK -n NS -o json`. These fields are additive and optional.
 
 | Field | Meaning |
 | --- | --- |
+| `closure` | Active, Confirmed or Unknown. Request rejection before reservation uses NotStarted. |
 | `nextAllowedWindow` | UTC RFC3339 opening while periodic remediation is deferred. Absent when unknown or irrelevant. |
 | `retryEligible` | Observed eligibility for a delegated retry. Absence means unknown, including older controllers. False is distinct from absent. |
 | `retryBlockedReason` | Controller diagnostic when blocked or evidence is unavailable. Absent when eligible. |
@@ -46,6 +47,19 @@ Only a confirmed terminal pre-claim technical failure with a reproducible bindin
 
 ## Evidence limits
 
-The small local smoke used Kubernetes v1.35.0, Tekton Pipelines v1.18.0 and Argo Workflows v4.1.7. Tekton-only and mixed installations were exercised. The Day-2 example went through an immutable RunRequest, plan, CustomRun, approval, injected denial of claim creation, delegated retry, new approval and Verified. Original requests stayed Failed. The final Day-2 profile had no running pod in the executor namespace while waiting. The PVC-backed prototype retained a Tekton affinity assistant. The Argo probe completed its initial managed claim and verification with the calendar closed. A later periodic attempt reported drift, terminated without a second claim and retained the waiting reason and UTC opening. The Terraform Pipeline passed server dry-run only. Subsequent hardening and schema edits received focused local checks, not another full cluster run.
+The small local smoke used Kubernetes v1.35.0, Tekton Pipelines v1.18.0 and Argo Workflows v4.1.7. Tekton-only and mixed installations were exercised. The Day-2 example went through an immutable RunRequest, plan, CustomRun, approval, injected denial of claim creation, delegated retry, new approval and Verified. Original requests stayed Failed. The final Day-2 profile had no running pod in the executor namespace while waiting. The PVC-backed prototype retained a Tekton affinity assistant. The Argo probe completed its initial managed claim and verification with the calendar closed. A later periodic attempt reported drift, terminated without a second claim and retained the waiting reason and UTC opening. The Terraform Pipeline passed server dry-run only in that initial smoke. Subsequent hardening and schema edits received focused local checks, not another full cluster run.
 
 Still pending are the RFC acceptance matrices, real Terraform/OpenTofu and storage qualification, HA/clock-skew races, extended retention and upgrade/rollback, large concurrent waits, observability dashboards and external clients. No AWS/EKS, publication, release qualification or production claims.
+
+## Follow-up development evidence
+
+Subsequent isolated Kind runs exercised the real Terraform and OpenTofu PVC examples through plan, sanitized preview, CustomRun approval, claim, apply and verification against a Kubernetes backend. The CLI read the same preview bytes through plan and artifact paths. Negative cases included replacement of the review Secret, policy denial, human refusal, timeout and cancellation. An HA test replaced the elected controller during a pending review. Revoking the claim grant from the runner produced a pre-claim failure. A fresh manual retry received a new plan and UID and left the initial request Failed. The offline Argo check compared public contract versions on a direct edge. These cases exercise the selected workloads and test profiles, not a claim of production readiness. The [Kind scenarios](../../tests/e2e/rfc_kind.py) record identifiers and assertions.
+
+## Integration handoff
+
+The [impact and check RFC](rfc-008-dependency-impact.md), [snapshot gauges](../observability-contract.md), [preview](../managed-approval.md) and [alias capabilities](../iacstack-execution-contract.md) extend this development branch. Use the branch CRDs, RBAC, CLI and manager together. The v0.5.0 baseline keeps Argo, the reconcile slot and the individual Apply API. Consumers must tolerate absent extensions and unknown enum values. Validate the release combination separately.
+
+* For RFC-004, verify that the authenticated user can access each target, including effective Kubernetes rights. Read-only topology requires a namespace list. Pin native UID and evidence before revealing logs or approval content. Require a fresh plan after retry.
+* For RFC-006, verify separate tool permissions for diagnostics, confirmation and named request creation. No implicit approval or automatic retry. Confirm the target and failed UID before CREATE. Use server eligibility, inspect ambiguous delivery by deterministic name, and return the actual UID.
+* For both, isolate same-name stacks across clusters and namespaces, report stale, forbidden, expired and missing data separately, and preserve a failed original receipt after successful retry. Treat Check as unsupported until explicitly integrated. Verify cache outage and HA deduplication. No consumer repository is changed by this work.
+* Retest target-specific admission, upgrade from deployed v0.5.0 CRDs, rollback with drained attempts, retained artifacts, TLS and live user credentials with the joint candidates. Passing Kind cases alone does not qualify these integrations.

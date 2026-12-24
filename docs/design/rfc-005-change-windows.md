@@ -5,6 +5,16 @@
 - **Roadmap:** evolução de governança operacional do controller antes da estabilização; fornece contrato de retry também para RFC-004 e RFC-006, sem acoplar suas releases. Prioridade e release a definir.
 - **Relacionados:** [contrato de execução](../iacstack-execution-contract.md), [gatilhos](../reconciliation-triggers.md), [RFC-001: Policy Gate](rfc-001-iac-policy-gate-integration.md), [RFC-002: observabilidade](rfc-002-observability-grafana.md), [RFC-003: OnDemand](rfc-003-ondemand-overrides.md), [RFC-004: Backstage](rfc-004-backstage-integration.md).
 
+## Evidência de encerramento
+
+A projeção aditiva `status.execution.closure` também aparece em `execution.closure` no JSON da CLI e em `status.closure` dos recibos individuais e de retry. Omitido é desconhecido no legado. `Active` identifica uma tentativa em acompanhamento. `Confirmed` exige encerramento observado e identidade nativa correspondente, inclusive quando o resultado é Blocked. `Unknown` indica perda de identidade, ExecutionMissing ou OutcomeUncertain. `NotStarted` identifica pedido recusado antes da tentativa. Um horário de encerramento de pedido administrativo não comprova encerramento de executor. `observationEndedAt` é o limite local da observação. Não converta esse instante em `finishedAt`.
+
+```json
+{"execution":{"closure":"Unknown","retryEligible":false,"retryBlockedReason":"OutcomeUncertain"}}
+```
+
+Preservam-se fases, códigos e o timestamp observado quando disponível. O status orienta a interface. Para agir, a identidade deve poder criar o pedido no namespace e o controller precisa confirmar o UID atual, snapshot, revisão, evento, ausência de claim e falha técnica observada novamente na reserva. Uma tentativa confirmada pode continuar inelegível. Não reabrir o RunRequest nem deduzir autorização de `nextAllowedWindow`. [Checagens de dependências](rfc-008-dependency-impact.md) não concedem remediação.
+
 ## Decisões da branch de desenvolvimento
 
 O [contrato de desenvolvimento](rfc-005-007-development.md) e os [exemplos](../../examples/tekton/README.md) detalham a implementação. Esta seção prevalece sobre a sintaxe ilustrativa e as questões abertas abaixo. A matriz continua pendente.

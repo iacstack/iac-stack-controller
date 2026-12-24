@@ -119,3 +119,7 @@ The technical RFC records the evidence scope and remaining gates. In Kind, sourc
 ## Delegated recovery on the development branch
 
 Use [the separate immutable retry request](design/rfc-005-007-development.md#public-observations-and-retry) for an eligible technical failure. Do not resubmit an individual operation under another name to retry it. The original RunRequest remains terminal and its UID and authorized effective inputs stay bound to the new attempt. Follow the retry resource for the result.
+
+## Development extensions
+
+Check requests have their [own immutable API](design/rfc-008-dependency-impact.md). An Apply request cannot stand in for a read-only check. The [retry request](design/rfc-005-change-windows.md) preserves the original snapshot. A successful retry leaves the initial terminal request unchanged. Read `status.closure` independently of the phase, including Unknown when the execution is missing or the effect uncertain. Read the retry's own UID, sequence and native execution identity. Never assume a retained request implies retained pods or logs.

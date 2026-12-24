@@ -275,3 +275,7 @@ No historical Workflow lookup is implied by a receipt.
 ## Development branch extensions
 
 [Periodic drift remediation and delegated retry](design/rfc-005-007-development.md) add optional observations under Stack `status.execution` and CLI JSON `execution`. A deferred periodic correction may expose `nextAllowedWindow` in UTC. Consumers should read `retryEligible` and `retryBlockedReason` from the controller. A missing boolean means unknown. Request creation still requires Kubernetes authorization and fresh evidence at reservation. A terminal individual request never reopens.
+
+## Individual check in development
+
+The [RFC-008 check](design/rfc-008-dependency-impact.md) is a separate pinned read-only operation. A verified upstream change can request it on one subscribed edge. It does not consume the reconcile slot, grant apply, advance the drift schedule, or create a new downstream business operation. The normal scheduler still owns any governed remediation. [RFC-005](design/rfc-005-change-windows.md) covers deferral and retry provenance.

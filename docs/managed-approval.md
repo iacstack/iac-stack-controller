@@ -98,3 +98,11 @@ The test workflow exercises Terraform and OpenTofu on disposable Kind clusters. 
 ## Experimental Tekton transport
 
 The [development adapter](design/rfc-007-tekton-engine.md) represents the human wait with a CustomRun. There is still one IaCStackApproval per gate and plan. The same manager validates and delivers the decision before rechecking eligibility for the independent technical claim. See the [reference profile](../examples/tekton/README.md) for private evidence and required permissions.
+
+## Development preview integrity
+
+A registered alias can require `contract.reviewDigest: true`. During rollout keep legacy aliases separate. A missing preview on a legacy integration has no independent sanitized-byte proof. Never display a verified badge for it. In the opt-in contract a missing or malformed preview blocks review and approval.
+
+The trusted producer sanitizes once, publishes those exact unarchived bytes to an immutable private location, and supplies `iacstack approval request --review-file PATH` together with the normal plan ID, artifact and TTL and the native `IACSTACK_WORKFLOW_UID`. Keep stable line endings and reject truncation. The preview includes `sha256`, `size`, `mediaType: text/plain` and `workflowUID`. Its digest is independent of the binary saved plan and of its authorization token. The gate pins planID, execution, gate node and producing node. The controller revalidates the binding and requires `spec.reviewDigest` on Approve. Rejection can still prevent a write if the report is unavailable.
+
+Use `kubectl iacstack plan` before approval. The CLI checks the bytes again against the same gate snapshot before submitting a decision. This requires native evidence reads and access to that artifact. Argo uses the exact artifact node and a trusted HTTPS server. The legacy Argo recipes do not opt in automatically. Mount the same sanitized file in the request step and set `IACSTACK_REVIEW_FILE` and `IACSTACK_WORKFLOW_UID`. Tekton checks the immutable Secret UID, annotations, plan TaskRun and bytes. Other clients must verify the same binding before rendering or deciding. The controller never reads the private payload. A client that merely echoes a public digest cannot prove a human read the report. Protect decision creation and artifact replacement through RBAC and admission.

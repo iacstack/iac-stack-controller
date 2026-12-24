@@ -151,3 +151,7 @@ Fase A — spike de viabilidade com Tekton estável: publicação intermediária
 - [Tekton Dashboard](https://tekton.dev/docs/dashboard/)
 - [Manual Approval Gate opcional](https://tekton.dev/docs/operator/manualapprovalgate/)
 - [Tekton Results para histórico](https://tekton.dev/docs/results/)
+
+## Complemento de desenvolvimento das RFCs 005 e 008
+
+O adapter publica a aprovação pendente somente depois de o CustomRun identificado confirmar a inicialização. Uma resposta incompleta durante a criação ainda não é um gate utilizável. Os bytes sanitizados do preview são vinculados ao UID da execução, plano e TaskRun produtor. A CLI verifica o UID do Secret imutável, conteúdo, proprietário do TaskRun e CustomRun antes da aprovação. Veja o [contrato](../managed-approval.md). O alias pode fixar `contract.reviewDigest`. A [checagem separada](rfc-008-dependency-impact.md) usa uma PipelineRun inline com uma única TaskRun isolada e não tem o protocolo de mutação da pipeline de apply. O perfil de check precisa de qualificação independente, inclusive montagem de volumes e credenciais injetadas pela instalação do Tekton.

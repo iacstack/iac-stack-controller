@@ -87,7 +87,7 @@ class SetupPrerequisites(unittest.TestCase):
             for document in yaml.safe_load_all(path.read_text()):
                 if document and document.get("kind") == "CustomResourceDefinition":
                     crds[path] = document["metadata"]["name"]
-        self.assertEqual(len(crds), 4)
+        self.assertEqual(len(crds), 7)
         self.assertEqual(set(observed[0][2::2]), set(crds))
         self.assertEqual(observed[0][0], "apply")
         self.assertEqual(observed[1][0:2], ("wait", "--for=condition=Established"))

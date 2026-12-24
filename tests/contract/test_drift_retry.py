@@ -28,6 +28,22 @@ class DriftContract(unittest.TestCase):
             self.assertTrue({"generation", "uid", "revisionAnnotation"} <= set(
                 spec["properties"]["stackRef"]["required"]))
 
+    def test_read_only_check(self):
+        schema = self.schema("check-request.yaml")["spec"]
+        self.assertEqual(schema["x-kubernetes-validations"][0]["rule"], "self == oldSelf")
+        voter = Draft7Validator(schema)
+        valid = dict(operation="Check", alias="isolated", integrationHash="f"*64, intentHash="a"*64,
+                     stackRef=dict(name="consumer", uid="uid", generation=3, revisionAnnotation="pinned"))
+        voter.validate(valid)
+        self.assertFalse(voter.is_valid(dict(valid, operation="Apply")))
+        self.assertFalse(voter.is_valid(dict(valid, upstream={"name": "source"})))
+        self.assertFalse(voter.is_valid(dict(valid, stackRef={"name": "consumer"})))
+        stack = self.schema("iacstack.yaml")
+        edge = stack["spec"]["properties"]["dependsOn"]["items"]
+        self.assertTrue(Draft7Validator(edge).is_valid({"name": "parent", "checkOnOutputChange": True}))
+        self.assertFalse(Draft7Validator(edge).is_valid({"name": "parent", "checkOnOutputChange": "false"}))
+        self.assertTrue({"outputEvidence", "capabilities", "check"} <= set(stack["status"]["properties"]))
+
     def test_execution_projection(self):
         execution = self.schema("iacstack.yaml")["status"]["properties"]["execution"]
         validator = Draft7Validator(execution, format_checker=FormatChecker())

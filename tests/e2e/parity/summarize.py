@@ -15,7 +15,7 @@ def read(root, name):
 
 def utilization(samples):
     result = {}
-    for stage in ("idle", "performance", "holding", "wait"):
+    for stage in ("idle", "performance", "holding", "wait", "before-rejection", "after-rejection"):
         series = [r for r in samples if r["stage"] == stage]
         if not series:
             continue
@@ -27,6 +27,11 @@ def utilization(samples):
                     metric: percentiles([s[metric] for s in selected])
                     for metric in ("count", "cpu_m", "working_set_mib")
                 }
+                if key == "runner" and not any(s["working_set_mib"] for s in selected):
+                    groups[key] = {
+                        "count": groups[key]["count"],
+                        "unavailable": "no positive working-set reading; see optional cgroup sample",
+                    }
         result[stage] = dict(
             start=series[0]["at"],
             end=series[-1]["at"],
@@ -65,6 +70,9 @@ def validate(root):
     performance = report["performance"]
     rows = read(root, "performance-rows")
     states = read(root, "verified-states")
+    receipts = read(root, "claims")
+    assert len(receipts) == len(rows) == len({q["uid"] for q in receipts})
+    assert {q["workflowUID"] for q in receipts} == {r["uid"] for r in rows}
     count = performance["count"]
     assert len(rows) == len({row["uid"] for row in rows}) == len(states) == count
     assert {r["name"] for r in rows} == set(states)
@@ -101,6 +109,41 @@ def validate(root):
     checks = read(root, "wait-edges")
     assert len(checks) == 2 and all(c["pending"] == len(held) and c["activeRunnerPods"] == 0 for c in checks)
     report["waitEvidence"] = checks
+    if (root / "runner-cgroups.json").exists():
+        intervals = read(root, "runner-cgroups")
+        report["runnerSample"] = dict(
+            start_epoch=min(r["ts"] - r["dt"] for r in intervals),
+            end_epoch=max(r["ts"] for r in intervals),
+            intervals=len(intervals),
+        )
+        for role in ("plan", "apply"):
+            subset = [r for r in intervals if "-" + role + "-" in r["pod"]]
+            report["runnerSample"][role] = dict(
+                pods=len(set(r["pod"] for r in subset)),
+                cpu_m=percentiles([r["cpu_m"] for r in subset]),
+                current_mib=percentiles([r["current_mib"] for r in subset]),
+            )
+    if (root / "after-rejection-counters.json").exists():
+        for stage in ("before-rejection", "after-rejection"):
+            start, end = read(root, stage + "-counters")
+            assert start["values"].keys() == end["values"].keys()
+            elapsed = seconds(start["at"], end["at"])
+            assert elapsed > 0
+            totals = Counter()
+            for uid, metrics in end["values"].items():
+                for k, v in metrics.items():
+                    if k in start["values"][uid]:
+                        delta = v - start["values"][uid][k]
+                        assert delta >= 0
+                        totals[k] += delta
+            cpu = totals.pop("cpu")
+            report[stage] = dict(
+                controller_process_m=round(1000 * cpu / elapsed, 2),
+                elapsed_s=elapsed,
+                reconciliation_per_s=round(sum(totals.values()) / elapsed, 2),
+                results=totals,
+                objects=read(root, stage + "-objects"),
+            )
     return report
 
 

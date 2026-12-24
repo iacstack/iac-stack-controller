@@ -31,5 +31,5 @@ TF
 )
 cp -R examples/composable-pipeline/{scripts,policy} "$ctx/examples/composable-pipeline/"
 cp examples/tekton/execute.py "$ctx/examples/tekton/"
-cp "$p/check.py" "$p/overlay.py" "$ctx/$p/"
+cp "$p/interrupt.tf" "$p/check.py" "$p/overlay.py" "$ctx/$p/"
 docker build --build-arg LAB="$LAB" -f "$p/runner.Dockerfile" -t "parity-runner:$LAB-$REV" "$ctx"

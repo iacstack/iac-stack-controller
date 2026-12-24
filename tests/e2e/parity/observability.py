@@ -399,11 +399,13 @@ def observe(q):
         )
         require(count and float(count[0]["value"][1]) > 0, "Actual fleet metrics missing")
         engine = query(
-            'count(count by(namespace,stack)(iacstack_execution_engine{engine="argo",cluster="'
+            'count(count by(namespace,stack)(iacstack_execution_engine{engine="'
+            + q.driver
+            + '",cluster="'
             + q.owner
             + '"}))'
         )
-        require(engine and float(engine[0]["value"][1]) >= 1, "No Argo engine series")
+        require(engine and float(engine[0]["value"][1]) >= 1, "No " + q.driver + " engine series")
 
         def healthy():
             code, loaded = api(prom, "/api/v1/rules")
@@ -505,7 +507,7 @@ def observe(q):
         )
     summary = {
         "stacks": int(count[0]["value"][1]),
-        "argo": int(engine[0]["value"][1]),
+        q.driver: int(engine[0]["value"][1]),
         "dashboardSHA256": hashlib.sha256(dashboard_bytes).hexdigest(),
         "rulesSHA256": hashlib.sha256(rules).hexdigest(),
         "queries": queries,

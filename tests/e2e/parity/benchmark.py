@@ -61,7 +61,40 @@ def save(name, value):
     (OUT / (name + ".json")).write_text(json.dumps(value, indent=2) + "\n")
 
 
+DRIVER = "argo"
+
+
+def native():
+    return "pipelineruns" if DRIVER == "tekton" else "workflows"
+
+
+def owner(meta):
+    key = "tekton.dev/pipelineRun" if DRIVER == "tekton" else "workflows.argoproj.io/workflow"
+    return meta.get("labels", {}).get(key)
+
+
+def is_apply(meta):
+    if DRIVER == "tekton":
+        return meta.get("labels", {}).get("tekton.dev/pipelineTask") == "apply"
+    return meta.get("annotations", {}).get("workflows.argoproj.io/node-name", "").endswith(".apply")
+
+
+def assistant(meta):
+    return (
+        DRIVER == "tekton"
+        and meta["name"].startswith("affinity-assistant-")
+        and meta.get("labels", {}).get("app.kubernetes.io/component") == "affinity-assistant"
+    )
+
+
 def pipeline(engine, review, fault=False):
+    if DRIVER == "tekton":
+        name = ("fault-" if fault else "review-" if review else "") + engine
+        alias = lab.alias(name, engine, "RequireApproval" if review else "Allow", fault=fault)
+        doc = get("pipeline", name, EXEC)
+        doc["metadata"] = {"name": name, "namespace": EXEC}
+        save("template-" + name, doc)
+        return alias
     # Real two-pod saved plan and controller claim, same workspace and
     # pinned local fixture as the native Tekton plan/apply tasks.
     doc, role, binding = yaml.safe_load_all((ROOT / "examples/tekton/argo-window.yaml").read_text())
@@ -180,52 +213,58 @@ iacstack approval request --plan-id "$(cat /workspace/token)" --artifact plan-re
 
 
 def setup():
-    assert "pipelineruns.tekton.dev" not in k("get", "crds", "-o", "name").stdout
-    verbs = ["get", "list", "create", "patch", "update", "delete"]
-    grant(
-        TARGET,
-        "targets",
-        "iacstack-runner",
-        [
-            dict(apiGroups=[""], resources=["configmaps", "secrets"], verbs=verbs),
-            dict(apiGroups=["coordination.k8s.io"], resources=["leases"], verbs=verbs),
-        ],
-    )
-    for m in yaml.safe_load_all((ROOT / "tests/e2e/services.yaml").read_text()):
-        if m["metadata"]["name"] == "artifact-store":
-            m["metadata"]["namespace"] = EXEC
-            if m["kind"] == "Deployment":
-                m["spec"]["template"]["spec"]["containers"][0]["image"] = "parity-artifacts:" + LAB
-            apply(m)
-    k("-n", EXEC, "rollout", "status", "deployment/artifact-store", "--timeout=120s")
-    k(
-        "-n",
-        EXEC,
-        "exec",
-        "deployment/artifact-store",
-        "--",
-        "python",
-        "-c",
-        'import boto3; b=boto3.client("s3",endpoint_url="http://127.0.0.1:9000",region_name="us-east-1",'
-        'aws_access_key_id="local",aws_secret_access_key="local");b.create_bucket(Bucket="iacstack-artifacts")',
-    )
-    apply(
-        obj(
-            "ConfigMap",
-            "bench-artifacts",
-            EXEC,
-            "v1",
-            data=dict(
-                s3=yaml.safe_dump(
-                    {
-                        "s3": dict(
-                            bucket="iacstack-artifacts", endpoint=LOCAL[7:], insecure=True, useSDKCreds=True
-                        )
-                    }
-                )
-            ),
+    if DRIVER == "tekton":
+        assert "workflows.argoproj.io" not in k("get", "crds", "-o", "name").stdout
+    else:
+        assert "pipelineruns.tekton.dev" not in k("get", "crds", "-o", "name").stdout
+        verbs = ["get", "list", "create", "patch", "update", "delete"]
+        grant(
+            TARGET,
+            "targets",
+            "iacstack-runner",
+            [
+                dict(apiGroups=[""], resources=["configmaps", "secrets"], verbs=verbs),
+                dict(apiGroups=["coordination.k8s.io"], resources=["leases"], verbs=verbs),
+            ],
         )
-    )
+        for m in yaml.safe_load_all((ROOT / "tests/e2e/services.yaml").read_text()):
+            if m["metadata"]["name"] == "artifact-store":
+                m["metadata"]["namespace"] = EXEC
+                if m["kind"] == "Deployment":
+                    m["spec"]["template"]["spec"]["containers"][0]["image"] = "parity-artifacts:" + LAB
+                apply(m)
+        k("-n", EXEC, "rollout", "status", "deployment/artifact-store", "--timeout=120s")
+        k(
+            "-n",
+            EXEC,
+            "exec",
+            "deployment/artifact-store",
+            "--",
+            "python",
+            "-c",
+            'import boto3; b=boto3.client("s3",endpoint_url="http://127.0.0.1:9000",region_name="us-east-1",'
+            'aws_access_key_id="local",aws_secret_access_key="local");b.create_bucket(Bucket="iacstack-artifacts")',
+        )
+        apply(
+            obj(
+                "ConfigMap",
+                "bench-artifacts",
+                EXEC,
+                "v1",
+                data=dict(
+                    s3=yaml.safe_dump(
+                        {
+                            "s3": dict(
+                                bucket="iacstack-artifacts",
+                                endpoint=LOCAL[7:],
+                                insecure=True,
+                                useSDKCreds=True,
+                            )
+                        }
+                    )
+                ),
+            )
+        )
     cfg = dict(
         defaultWorkflow="terraform",
         controller=dict(watchAllNamespaces=False),
@@ -236,7 +275,7 @@ def setup():
     save(
         "profile",
         dict(
-            engine="argo",
+            engine=DRIVER,
             candidate=os.environ["CANDIDATE"],
             runner=RUNNER,
             reference=lab.REF,
@@ -304,7 +343,20 @@ def smoke():
         create(n)
     for n in names:
         done(n)
-    save("smoke", verify(names))
+    gate = "compose-smoke-x2"
+    create(gate, True)
+    x = pending(gate)
+    with review_access():
+        inspect_gate(gate, "warmup")
+        cli("approve", gate, "--plan-id", x["approval"]["planID"])
+    assert done(gate)["workflowUID"] == x["workflowUID"]
+    save("smoke", verify(names + [gate]))
+    if DRIVER == "argo":
+        wait(lambda: not items(EXEC, "pvc"), 120)
+    else:
+        wait(lambda: not any(assistant(p["metadata"]) for p in items(EXEC, "pods")), 120)
+        # Tekton retains the PVC with its PipelineRun. Count this in object and disk reports.
+        assert len(items(EXEC, "pvc")) == 3
 
 
 def items(nsname, kind):
@@ -362,7 +414,19 @@ def snapshot(stage):
         dict(
             stacks=len(items(NS, "iacstack")),
             controllerPods=len(items(NS, "pod")),
-            workflows=len(items(EXEC, "workflows")),
+            **{native(): len(items(EXEC, native()))},
+            **(
+                {
+                    "taskruns": len(items(EXEC, "taskruns")),
+                    "customruns": len(items(EXEC, "customruns")),
+                    "executionSecrets": len(items(EXEC, "secrets")),
+                }
+                if DRIVER == "tekton"
+                else {}
+            ),
+            assistants=sum(
+                assistant(p["metadata"]) for p in pods if p["status"]["phase"] in ("Running", "Pending")
+            ),
             claimReceipts=len(items(NS, "iacstackclaims")),
             approvals=len(items(NS, "iacstackapprovals")),
             pvc=len(items(EXEC, "pvc")),
@@ -461,14 +525,12 @@ def batch(count, inflight, review=False):
                         seen["claimed"] += 1
             for pod in pods:
                 meta = pod["metadata"]
-                if meta.get("labels", {}).get("workflows.argoproj.io/workflow") not in owners:
+                if owner(meta) not in owners or assistant(meta):
                     continue
                 phase = pod["status"]["phase"]
                 if phase in ("Running", "Pending"):
                     seen[phase] += 1
-                    if phase == "Running" and meta.get("annotations", {}).get(
-                        "workflows.argoproj.io/node-name", ""
-                    ).endswith(".apply"):
+                    if phase == "Running" and is_apply(meta):
                         seen["apply_pods"] += 1
             samples.append(
                 dict(at=utc(), admitted=len(sent), settled=len(settled), backlog=count - len(sent), **seen)
@@ -489,10 +551,12 @@ def batch(count, inflight, review=False):
             if not outgoing and len(settled) < count:
                 time.sleep(2)
     elapsed = time.monotonic() - begin
-    flows = items(EXEC, "workflows")
+    flows = items(EXEC, native())
     actual = defaultdict(list)
     for flow in flows:
         key = flow["metadata"].get("labels", {}).get("iacstack.io/stack-name")
+        if DRIVER == "tekton":
+            key = flow["metadata"]["annotations"]["iacstack.io/stack"]
         if key in sent:
             actual[key].append(flow)
     save(category + "-samples", samples)
@@ -502,26 +566,29 @@ def batch(count, inflight, review=False):
     for n, row in rows.items():
         flow = actual[n][0]
         assert row["uid"] == flow["metadata"]["uid"]
-        assert row["stackUID"] == flow["metadata"]["labels"]["iacstack.io/stack-uid"]
-        start = flow["status"]["startedAt"]
-        row["nativeStart"] = start
-        row["nativeFinish"] = flow["status"].get("finishedAt")
+        stat = flow["status"]
+        if DRIVER == "tekton":
+            assert row["stackUID"] == flow["metadata"]["annotations"]["iacstack.io/uid"]
+            assert flow["metadata"]["annotations"]["iacstack.io/namespace"] == NS
+            start, finish = stat["startTime"], stat.get("completionTime")
+            nodes = sum(
+                c["kind"] == "TaskRun" and c["pipelineTaskName"] == "apply" for c in stat["childReferences"]
+            )
+        else:
+            assert row["stackUID"] == flow["metadata"]["labels"]["iacstack.io/stack-uid"]
+            start, finish = stat["startedAt"], stat.get("finishedAt")
+            nodes = sum(
+                node.get("templateName") == "apply" and node["type"] == "Pod"
+                for node in stat["nodes"].values()
+            )
+        row["nativeStart"], row["nativeFinish"] = start, finish
         row["applyPods"] = [
             p["metadata"]["uid"]
             for p in pods
-            if p["metadata"].get("labels", {}).get("workflows.argoproj.io/workflow") == row["workflow"]
-            and p["metadata"]
-            .get("annotations", {})
-            .get("workflows.argoproj.io/node-name", "")
-            .endswith(".apply")
+            if owner(p["metadata"]) == row["workflow"] and is_apply(p["metadata"])
         ]
         row.update(
-            queue_s=seconds(row["created"], start),
-            execution_s=seconds(start, flow["status"].get("finishedAt")),
-            apply_nodes=sum(
-                node.get("templateName") == "apply" and node["type"] == "Pod"
-                for node in flow["status"]["nodes"].values()
-            ),
+            queue_s=seconds(row["created"], start), execution_s=seconds(start, finish), apply_nodes=nodes
         )
     save(category + "-rows", list(rows.values()))
     durations = {
@@ -580,7 +647,8 @@ def batch(count, inflight, review=False):
             return [
                 p
                 for p in items(EXEC, "pods")
-                if p["metadata"].get("labels", {}).get("workflows.argoproj.io/workflow") in owners
+                if owner(p["metadata"]) in owners
+                and not assistant(p["metadata"])
                 and p["status"]["phase"] in ("Running", "Pending")
             ]
 
@@ -599,7 +667,23 @@ def batch(count, inflight, review=False):
                         and not s["status"].get("claim")
                     )
                     pending.append(x["workflowUID"])
-            return dict(at=utc(), pending=len(set(pending)), activeRunnerPods=len(active_pods()))
+            result = dict(at=utc(), pending=len(set(pending)), activeRunnerPods=len(active_pods()))
+            if DRIVER == "tekton":
+                gates = {}
+                for cr in items(EXEC, "customruns"):
+                    for ref in cr["metadata"].get("ownerReferences", []):
+                        if ref.get("controller") and ref["kind"] == "PipelineRun" and ref["uid"] in pending:
+                            assert ref["uid"] not in gates
+                            assert not cr.get("status", {}).get("completionTime")
+                            gates[ref["uid"]] = cr["metadata"]["uid"]
+                assert set(gates) == set(pending) and len(set(gates.values())) == count
+                result["customRuns"] = gates
+                result["assistants"] = sum(
+                    assistant(p["metadata"])
+                    for p in items(EXEC, "pods")
+                    if p["status"]["phase"] in ("Running", "Pending")
+                )
+            return result
 
         checks = [waiting_evidence()]
         snapshot("wait")
@@ -643,8 +727,13 @@ def resilience():
     uid = ready_claim(n)
     try:
         restart()
-        k("-n", EXEC, "rollout", "restart", "deployment/argo-workflows-workflow-controller")
-        k("-n", EXEC, "rollout", "status", "deployment/argo-workflows-workflow-controller", "--timeout=180s")
+        nsname, controller = (
+            ("tekton-pipelines", "deployment/tekton-pipelines-controller")
+            if DRIVER == "tekton"
+            else (EXEC, "deployment/argo-workflows-workflow-controller")
+        )
+        k("-n", nsname, "rollout", "restart", controller)
+        k("-n", nsname, "rollout", "status", controller, "--timeout=180s")
         assert ready_claim(n) == uid and pending(gate)["workflowUID"] == g["workflowUID"]
         assert not data(n) and not data(gate)
     finally:
@@ -660,7 +749,8 @@ def resilience():
     wait(lambda: (c := status(n).get("claim", {})).get("workflowUID") and c["workflowUID"] != uid)
     w = run(n)["workflow"]
     # Native termination after claim and before the provider call. Never replay a missing outcome.
-    k("-n", EXEC, "patch", "workflow", w, "--type=merge", "-p", '{"spec":{"shutdown":"Terminate"}}')
+    spec = {"status": "Cancelled"} if DRIVER == "tekton" else {"shutdown": "Terminate"}
+    k("-n", EXEC, "patch", native(), w, "--type=merge", "-p", json.dumps({"spec": spec}))
     x = done(n, 1, None)
     assert x["closure"] == "Unknown" and not x["retryEligible"] and not x.get("finishedAt")
     cli("retry", n, "--execution-uid", x["workflowUID"], reject=True)
@@ -713,20 +803,30 @@ def interrupt():
         x = run(n)
         if x.get("sequence", 0) <= stable["sequence"] or data(n) != "interrupt-middle":
             return
-        flow = get("workflow", x["workflow"], EXEC)
+        flow = get(native(), x["workflow"], EXEC)
         assert flow["metadata"]["uid"] == x["workflowUID"] == status(n)["claim"]["workflowUID"]
+        kind, parent = "Workflow", x["workflowUID"]
+        if DRIVER == "tekton":
+            (child,) = [
+                r
+                for r in flow["status"]["childReferences"]
+                if r["pipelineTaskName"] == "apply" and r["kind"] == "TaskRun"
+            ]
+            task = get("taskrun", child["name"], EXEC)
+            assert any(
+                ref.get("controller") and ref["uid"] == parent and ref["kind"] == "PipelineRun"
+                for ref in task["metadata"]["ownerReferences"]
+            )
+            kind, parent = "TaskRun", task["metadata"]["uid"]
         matches = [
             pod
             for pod in items(EXEC, "pods")
             if pod["status"]["phase"] == "Running"
+            and is_apply(pod["metadata"])
             and any(
-                ref["uid"] == x["workflowUID"] and ref["kind"] == "Workflow" and ref.get("controller")
+                ref["uid"] == parent and ref["kind"] == kind and ref.get("controller")
                 for ref in pod["metadata"].get("ownerReferences", [])
             )
-            and pod["metadata"]
-            .get("annotations", {})
-            .get("workflows.argoproj.io/node-name", "")
-            .endswith(".apply")
         ]
         if matches:
             (pod,) = matches
@@ -735,12 +835,27 @@ def interrupt():
     pod = wait(barrier, 150)
 
     def execute(*cmd, fail=True):
-        return k("-n", EXEC, "exec", pod, "-c", "main", "--", *cmd, fail=fail)
+        return k(
+            "-n",
+            EXEC,
+            "exec",
+            pod,
+            "-c",
+            "step-main" if DRIVER == "tekton" else "main",
+            "--",
+            *cmd,
+            fail=fail,
+        )
 
     wait(lambda: execute("test", "-e", "/tmp/apply-barrier", fail=False).returncode == 0, 25)
-    leases = lambda: [
-        a for a in items(TARGET, "leases") if n in a["metadata"]["name"] and a["spec"].get("holderIdentity")
-    ]
+
+    def leases():
+        return [
+            a
+            for a in items(TARGET, "leases")
+            if n in a["metadata"]["name"] and a["spec"].get("holderIdentity")
+        ]
+
     assert len(leases()) == 1
     execute(
         "python3",
@@ -783,7 +898,8 @@ os.kill(pid,signal.SIGINT)
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--execution-engine", choices=["argo"], default="argo")
+    global DRIVER
+    p.add_argument("--execution-engine", choices=["argo", "tekton"], default="argo")
     p.add_argument("--count", type=int, default=100)
     p.add_argument("--in-flight", type=int, default=5)
     p.add_argument("--waiting", type=int, default=30)
@@ -793,6 +909,7 @@ def main():
         choices=["setup", "functional", "idle", "performance", "waiting", "resilience", "operations"],
     )
     args = p.parse_args()
+    DRIVER = args.execution_engine
     if (
         not __debug__
         or not LAB.startswith("iacstack-rfc005-007-")
@@ -826,6 +943,7 @@ def observe():
         SimpleNamespace(
             lab=SimpleNamespace(ns=NS, output=OUT),
             candidate=ROOT,
+            driver=DRIVER,
             owner=LAB,
             labels={"test.iacstack.io/lab": LAB},
             apply=apply,
@@ -839,6 +957,9 @@ def observe():
 def review_access():
     from observability import forward
 
+    if DRIVER == "tekton":
+        yield
+        return
     reader = "artifact-reader"
     apply(obj("ServiceAccount", reader, EXEC, "v1"))
     grant(
@@ -867,7 +988,7 @@ def operations():
     observe()
 
 
-def inspect_gate(n):
+def inspect_gate(n, receipt="operations"):
     x = pending(n)
     for op in ("status", "steps"):
         text = cli(op, n)
@@ -875,20 +996,30 @@ def inspect_gate(n):
         (OUT / (op + ".txt")).write_text(text)
     assert "plan" in cli("steps", n)
     assert x["workflowUID"] in cli("status", n)
-    assert cli("logs", n, "--step", "plan").strip()
+    logs = cli("logs", n, "--step", "plan")
+    if DRIVER == "argo":
+        assert logs.strip()
     plan = cli("plan", n)
-    artifact = cli("artifacts", n, "--step", "plan", "--artifact", "plan-review-text")
-    assert plan == artifact and n in plan
+    artifact = cli(
+        "artifacts", n, "--step", "plan", "--artifact", "plan" if DRIVER == "tekton" else "plan-review-text"
+    )
+    assert plan == artifact and plan
+    if DRIVER == "tekton":
+        assert ["create"] in json.loads(plan)["actions"]
+        lab.review(n, x)
+    else:
+        assert n in plan
     assert x["approval"]["preview"]["sha256"] == hashlib.sha256(plan.encode()).hexdigest()
     history = json.loads(command("helm", "history", "candidate", "-n", NS, "-o", "json").stdout)
     save(
-        "operations",
+        receipt,
         dict(
             phase=x["phase"],
             workflowUID=x["workflowUID"],
             reviewBytes=len(plan.encode()),
             currentHelmRevision=history[-1]["revision"],
-            retainedNativeObjects=len(items(EXEC, "workflow")),
+            retainedNativeObjects=len(items(EXEC, native())),
+            logBytes=len(logs.encode()),
         ),
     )
 

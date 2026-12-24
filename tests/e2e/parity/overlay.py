@@ -138,6 +138,9 @@ edit(
     "prepare_module",
     """
 prepare_module
+if [[ "${KIND_INTERRUPT:-}" == true ]]; then
+  cp /runner/interrupt.tf "$work_module_dir/barrier.tf"
+fi
 if [[ -n "${SITE:-}" ]]; then
   [[ "$SITE" == parity-a || "$SITE" == parity-b ]]
   sed -i "s/iacstack-quickstart/$SITE/g" "$work_module_dir/main.tf"

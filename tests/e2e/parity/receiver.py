@@ -1,7 +1,9 @@
 """Disposable metadata-only Alertmanager receiver; no forwarding capability."""
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import datetime, json, threading
+import datetime
+import json
+import threading
 
 events = []
 lock = threading.Lock()

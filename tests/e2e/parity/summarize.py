@@ -108,6 +108,18 @@ def validate(root):
     assert all(not r["finished"] and not r["claim"] and not r["apply_nodes"] for r in held)
     checks = read(root, "wait-edges")
     assert len(checks) == 2 and all(c["pending"] == len(held) and c["activeRunnerPods"] == 0 for c in checks)
+    if report["profile"]["engine"] == "tekton":
+        expected = {r["uid"] for r in held}
+        assert len(expected) == len(held)
+        for check in checks:
+            assert set(check["customRuns"]) == expected and len(set(check["customRuns"].values())) == len(
+                held
+            )
+        assert checks[0]["customRuns"] == checks[1]["customRuns"]
+        if (root / "after-rejection-counters.json").exists():
+            receipt = read(root, "native-rejections")
+            approved = next(r["uid"] for r in held if r["name"] == "compose-hold-x0")
+            assert receipt == {uid: gate for uid, gate in checks[0]["customRuns"].items() if uid != approved}
     report["waitEvidence"] = checks
     if (root / "runner-cgroups.json").exists():
         intervals = read(root, "runner-cgroups")
@@ -137,11 +149,15 @@ def validate(root):
                         assert delta >= 0
                         totals[k] += delta
             cpu = totals.pop("cpu")
+            periods = {k: totals.pop(k) for k in list(totals) if k.startswith("cfs.")}
+            requests = {k: totals.pop(k) for k in list(totals) if k.startswith("api.")}
             report[stage] = dict(
                 controller_process_m=round(1000 * cpu / elapsed, 2),
                 elapsed_s=elapsed,
                 reconciliation_per_s=round(sum(totals.values()) / elapsed, 2),
                 results=totals,
+                apiRequests=requests or None,
+                cfsPeriods=periods or None,
                 objects=read(root, stage + "-objects"),
             )
     return report

@@ -14,6 +14,7 @@ ENV TF_CLI_CONFIG_FILE=/etc/fixture.tfrc
 COPY examples/composable-pipeline/scripts /runner/scripts
 COPY examples/composable-pipeline/policy /runner/policy
 COPY examples/tekton/execute.py /runner/execute.py
+COPY tests/e2e/parity/interrupt.tf /runner/interrupt.tf
 COPY tests/e2e/parity/overlay.py /runner/overlay.py
 COPY --chown=10001:10001 tests/e2e/parity/source /runner/source
 COPY --chmod=0555 tests/e2e/parity/check.py /iacstack-check

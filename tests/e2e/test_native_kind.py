@@ -47,7 +47,8 @@ class KindProfiles(unittest.TestCase):
 
     def test_benchmark_boundaries(self):
         for args in [
-            ("tekton",),
+            ("tekton", "--count", "99"),
+            ("tekton", "--engine", "terraform"),
             ("argo", "--count", "101"),
             ("argo", "--count", "1"),
             ("argo", "--waiting", "31"),

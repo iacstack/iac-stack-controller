@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Common inventory and public entry point for native Kind regression and the Argo baseline."""
+"""Common inventory and public entry point for native Kind regression and matched benchmarks."""
 
 import argparse
 import json
@@ -13,7 +13,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))
-from run import SCENARIOS
+from run import SCENARIOS  # noqa: E402  (the driver is executable from any directory)
 
 CANDIDATE = "af0d649836f501a9d2e931a20eec309da84dc689"
 EXTRA = (
@@ -63,8 +63,8 @@ def main():
         print(json.dumps(cases))
         return
     if args.operation == "benchmark":
-        if engine != "argo" or args.scenario or args.engine:
-            parser.error("Baseline is Argo with both binaries. Tekton benchmark is not enabled.")
+        if args.scenario or args.engine:
+            parser.error("Use both binaries without scenario filters in a benchmark.")
         if args.count % 2 or not (
             2 <= args.count <= 100 and 2 <= args.waiting <= 30 and 1 <= args.in_flight <= 8
         ):
@@ -146,6 +146,7 @@ def main():
                 "resilience",
                 "operations",
             )
+            execute(sys.executable, "-Bu", HERE / "drain.py")
             execute(sys.executable, "-B", HERE / "summarize.py", target / "benchmark")
     finally:
         if (target / "created").exists():

@@ -60,7 +60,7 @@ def grant(ns, role, account, rules, source=EXEC):
     )
 
 
-def alias(name, engine, policy, s3=False):
+def alias(name, engine, policy, s3=False, *, fault=False):
     pipe = example("terraform.yaml")
     pipe["metadata"].update(namespace=EXEC, name=name)
     for t in pipe["spec"]["tasks"]:
@@ -73,6 +73,8 @@ def alias(name, engine, policy, s3=False):
                 var["value"] = engine
             if var["name"] == "POLICY":
                 var["value"] = policy
+        if fault and t["name"] == "plan":
+            step["env"].append(dict(name="KIND_INTERRUPT", value="true"))
         if s3:
             env = dict(
                 IACSTACK_BACKEND="s3",

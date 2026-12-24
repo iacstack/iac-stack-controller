@@ -4,6 +4,14 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.6.0 — Periodic remediation windows, delegated retry and dependency checks
+
+- Keep Argo as the default. Add experimental Tekton aliases, native PipelineRun and TaskRun observations, and one managed decision through a CustomRun. Existing aliases keep their original contract.
+- Limit the start of periodic drift remediation with opt-in allow and deny schedules. Preserve the origin of retries. Expose execution closure, next opening, retry eligibility and blocking reason.
+- Add immutable retry and read-only check requests, scoped impact discovery and optional checks on verified output changes. Separate approval from the technical claim and opt in to verification of the sanitized review bytes.
+- Add five cache-derived metrics. No new dashboard installation or durable history service is required.
+- Upgrade from v0.5.0 by applying all seven CRDs before Helm. Retain the original four and keep their UIDs. Preserve bindings, identities and state. Read the [migration limits](website/content/docs/reference/qualification-v060.md) before any downgrade. This entry describes the candidate scope. Qualification and public release are separate decisions.
+
 ## v0.5.0 — Fleet observability and individual Day2 requests
 
 - Add opt-in `OnDemand` reconciliation and immutable `IaCStackRunRequest` operations with explicit allowed overrides, preconditions, bounded admission/retention, attempt snapshots and CLI diagnostics. Omitted reconciliation mode remains `Continuous`; individual requests retain authorization, approval and execution exclusivity.

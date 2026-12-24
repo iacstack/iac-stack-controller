@@ -13,7 +13,11 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
-**Requirements:** Kubernetes and Argo Workflows. Reuse your existing modules, state, and scripts, but adapt execution steps to a registered Argo WorkflowTemplate. Start with [installation on Kubernetes](https://iacstack.io/docs/getting-started/helm/). The optional [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) needs neither AWS nor Argo CD.
+**Default installation** requires Kubernetes and Argo Workflows. Reuse your existing modules, state, and scripts, but adapt execution steps to a registered Argo WorkflowTemplate. Start with [installation on Kubernetes](https://iacstack.io/docs/getting-started/helm/). The optional [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) needs neither AWS nor Argo CD.
+
+## v0.6.0 qualification
+
+This branch adds [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm. The published version and examples below remain the stable baseline until qualification and distribution review finish.
 
 ## What a stack looks like
 

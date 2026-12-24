@@ -10,6 +10,10 @@ import (
 func TestOperationalEligibilityJSON(t *testing.T) {
 	var s fleetStack
 	x := &s.Status.Execution
+	x.Integration.TemplateRef = "registered"
+	if view := summarizeStatus(s, time.Now()); view.Execution.Engine != "argo" || view.Execution.Kind != "Workflow" {
+		t.Fatal(view)
+	}
 	x.RetryBlockedReason = "NotTechnicalFailure"
 	x.NextAllowedWindow = "2026-05-10T06:00:00Z"
 	no := false

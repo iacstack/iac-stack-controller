@@ -78,7 +78,7 @@ type fleetStack struct {
 			RetryEligible                                                                                                                 *bool
 			Sequence                                                                                                                      int64
 			Intent                                                                                                                        struct{ UID string }
-			Integration                                                                                                                   struct{ Namespace, Engine, APIVersion, Kind string }
+			Integration                                                                                                                   struct{ Namespace, Engine, APIVersion, Kind, TemplateRef string }
 			Approval                                                                                                                      struct{ Pending bool }
 		}
 	}

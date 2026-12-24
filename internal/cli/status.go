@@ -89,6 +89,11 @@ func summarizeStatus(s fleetStack, now time.Time) stackView {
 	v.Execution.ApprovalState = x.ApprovalState
 	v.Execution.RetryEligible, v.Execution.RetryBlockedReason = x.RetryEligible, x.RetryBlockedReason
 	v.Execution.Engine, v.Execution.APIVersion, v.Execution.Kind = x.Integration.Engine, x.Integration.APIVersion, x.Integration.Kind
+	// The original Argo snapshot identifies the adapter by templateRef.
+	// Keep it readable without rewriting the persisted attempt.
+	if x.Integration.Engine == "" && x.Integration.TemplateRef != "" {
+		v.Execution.Engine, v.Execution.APIVersion, v.Execution.Kind = "argo", "argoproj.io/v1alpha1", "Workflow"
+	}
 	v.Execution.Origin, v.Execution.WindowPolicy, v.Execution.NextAllowedWindow = x.Origin, x.WindowPolicy, x.NextAllowedWindow
 	if v.Reason == "InvalidExecution" || v.Reason == "ExecutionMissing" ||
 		v.Workflow == nil || !execution.ValidOpaque(x.WorkflowUID) || x.Intent.UID != s.Metadata.UID || x.Sequence < 1 {

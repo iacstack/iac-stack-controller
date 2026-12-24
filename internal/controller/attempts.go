@@ -306,10 +306,10 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		next["retryRequest"] = conditions.retry
 		next["delegated"] = true
 	}
-	if trigger == "Retry" && yes(run["delegated"]) {
+	if (trigger == "Retry" || trigger == "ManualRetry") && yes(run["delegated"]) {
 		next["delegated"] = true
 	}
-	if (trigger == "Retry" || conditions.retry != nil) && len(obj(run["runRequest"])) > 0 {
+	if (trigger == "Retry" || trigger == "ManualRetry") && len(obj(run["runRequest"])) > 0 {
 		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = copyMap(obj(run["runRequest"])), copyMap(obj(run["baseIntent"])), run["requestAcceptedAt"]
 	}
 	next["integration"] = desiredEngine.Snapshot()

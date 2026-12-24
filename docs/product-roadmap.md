@@ -61,6 +61,8 @@ The products stay independent. The official integration is optional, workflow-fi
 
 ### Sprint 4 — February 15–26: MCP, observability and platform experience
 
+The [RFC-006 MCP integration proposal](design/rfc-006-mcp-integration.md) defines two optional, independently released, read-only servers (Stack diagnostics and Gate evaluation), with no presumed controller changes. RFC-005 remains a separate drift-remediation-window proposal.
+
 - [ ] Policy Gate MCP: local, read-only evaluation and structured feedback; no mutation of source code or infrastructure by the server.
 - [ ] IaC Stack MCP: read-only status, block and drift diagnostics, pending approval, workflow steps, logs and authorized artifact references. Preserve Kubernetes RBAC and protect sensitive artifacts. Neither MCP may approve or execute changes autonomously in this phase.
 - [ ] Add contract tests for the MCP surfaces and their authorization/error behavior.

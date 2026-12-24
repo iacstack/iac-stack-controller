@@ -29,7 +29,8 @@ def capture(vpc, aws):
     require(re.fullmatch(r"vpc-[0-9a-f]+", vpc), "Invalid exact owned VPC")
     result = {"vpcId": vpc, "scope": "exact session CloudFormation VPC and its compute/network; not an account-wide audit"}
     for name, (operation, key, filter_name) in QUERIES.items():
-        response = aws(operation, "--filters", "Name=" + filter_name + ",Values=" + vpc)
+        flag = "--filter" if operation == "describe-nat-gateways" else "--filters"
+        response = aws(operation, flag, "Name=" + filter_name + ",Values=" + vpc)
         require(isinstance(response.get(key), list), "Inventory response unknown: " + operation)
         result[name] = response[key]
     return result
@@ -55,13 +56,44 @@ def exact_ids(before):
     require(all(re.fullmatch(r"igw-[0-9a-f]+", x) for x in gateways), "Invalid recorded gateway identity")
     return {"volumes": sorted(volumes), "gateways": sorted(gateways)}
 
+def archived_inventory(resources, session, aws):
+    """Verify scoped remnants after a previous down. Never invent pre-delete IDs."""
+    require(re.fullmatch(r"[a-z][a-z0-9-]{3,23}", session), "Unexpected session")
+    rows = resources["StackResourceSummaries"]
+    require(all(r.get("ResourceStatus") == "DELETE_COMPLETE" for r in rows),
+            "Archived stack still has non-deleted resources")
+    gateways = [r["PhysicalResourceId"] for r in rows if r["ResourceType"] == "AWS::EC2::InternetGateway"]
+    require(len(gateways) == 1 and re.fullmatch(r"igw-[a-f0-9]+", gateways[0]), "Missing archived gateway ID")
+    snapshot = capture(owned_vpc(resources), aws)
+    counts, blocked = remaining(snapshot)
+    # The attached gateway query alone would miss a detached gateway.
+    cluster = "iacstack-e2e-" + session
+    filters = [("describe-internet-gateways", "InternetGateways", "internet-gateway-id", gateways[0]),
+               ("describe-volumes", "Volumes", "tag:IaCStackSession", session),
+               ("describe-volumes", "Volumes", "tag:eks:cluster-name", cluster),
+               ("describe-volumes", "Volumes", "tag-key", "kubernetes.io/cluster/" + cluster)]
+    for volume in exact_ids(snapshot)["volumes"]:
+        filters.append(("describe-volumes", "Volumes", "volume-id", volume))
+    extra = {}
+    for operation, key, name, identity in filters:
+        hits = aws(operation, "--filters", f"Name={name},Values={identity}").get(key)
+        require(isinstance(hits, list), "Unknown archive inventory response")
+        extra[name + "=" + identity] = hits
+        blocked = blocked or bool(hits)
+    snapshot.update(counts=counts, archivedChecks=extra, zeroInCheckedScope=not blocked,
+                    preDeleteVolumeInventoryAvailable=False,
+                    limitation="Detached untagged volumes without surviving mappings cannot be excluded.")
+    return snapshot
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["before", "after"])
+    parser.add_argument("stage", choices=["before", "after", "archived"])
     args = parser.parse_args()
     output = Path(os.environ["EKS_TEST_OUTPUT_DIR"])
-    vpc = owned_vpc(json.loads((output / "own-resources.json").read_text()))
+    resources = json.loads((output / "own-resources.json").read_text())
+    vpc = owned_vpc(resources)
     def aws(operation, *extra, absent=None):
         process = subprocess.run(["aws", "ec2", operation, *extra, "--output", "json"], capture_output=True, text=True)
         if process.returncode:
@@ -75,6 +107,11 @@ def main():
         snapshot["exactResourceIds"] = exact_ids(snapshot)
         snapshot["retention"] = {"bootstrapS3Days": 14, "bootstrapECRDays": 14, "liveLifecycleVerified": False, "reason": "No new lifecycle-read permissions requested; existing resources require separate review"}
         path.write_text(json.dumps(snapshot, indent=2) + "\n")
+        return
+    if args.stage == "archived":
+        snapshot = archived_inventory(resources, os.environ["EKS_SESSION_ID"], aws)
+        path.write_text(json.dumps(snapshot, indent=2) + "\n")
+        require(snapshot["zeroInCheckedScope"], "Remnant found in archived session scope")
         return
     before = json.loads((output / "v050-inventory-before.json").read_text())
     require(before["vpcId"] == vpc, "Inventory VPC changed")

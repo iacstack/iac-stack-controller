@@ -21,9 +21,9 @@ class SessionGuards(unittest.TestCase):
             'printf "%s\\n" "$*" >> "$AWS_TEST_CALLS"\n'
             'case "$1 $2" in\n'
             ' "sts get-caller-identity") echo "$FAKE_AWS_ACCOUNT" ;;\n'
-            ' "cloudformation describe-stacks") [ -n "$LAB_RECORD" ] && echo "$LAB_RECORD" ;;\n'
+            ' "cloudformation describe-stacks") if [ "$ARCHIVED" = 1 ] && [ "$4" != owned ]; then echo "(ValidationError) does not exist" >&2; exit 254; fi; [ -n "$LAB_RECORD" ] && echo "$LAB_RECORD" ;;\n'
             ' "cloudformation delete-stack") : ;;\n'
-            ' "cloudformation list-stack-resources") [ "$CFN_LIST_DENY" != 1 ] || exit 254; echo \'{"StackResourceSummaries":[{"ResourceType":"AWS::EC2::VPC","PhysicalResourceId":"vpc-01234"}]}\' ;;\n'
+            ' "cloudformation list-stack-resources") if [ "$ARCHIVED" = 1 ]; then echo "$ARCHIVE_LIST"; exit; fi; [ "$CFN_LIST_DENY" != 1 ] || exit 254; echo \'{"StackResourceSummaries":[{"ResourceType":"AWS::EC2::VPC","PhysicalResourceId":"vpc-01234"}]}\' ;;\n'
             ' "ec2 describe-instances") [ "$INVENTORY_DENY" != 1 ] || exit 254; echo \'{"Reservations":[]}\' ;;\n'
             ' "ec2 describe-vpcs") echo \'{"Vpcs":[]}\' ;;\n'
             ' "ec2 describe-subnets") echo \'{"Subnets":[]}\' ;;\n'
@@ -31,7 +31,9 @@ class SessionGuards(unittest.TestCase):
             ' "ec2 describe-security-groups") echo \'{"SecurityGroups":[]}\' ;;\n'
             ' "ec2 describe-route-tables") echo \'{"RouteTables":[]}\' ;;\n'
             ' "ec2 describe-internet-gateways") echo \'{"InternetGateways":[]}\' ;;\n'
-            ' "ec2 describe-nat-gateways") echo \'{"NatGateways":[]}\' ;;\n'
+            ' "s3 cp") echo "$MANIFEST" > "$4" ;;\n'
+            ' "ec2 describe-volumes") echo \'{"Volumes":[]}\' ;;\n'
+            ' "ec2 describe-nat-gateways") [ "$3" = --filter ] || exit 252; echo \'{"NatGateways":[]}\' ;;\n'
             ' "eks describe-cluster") echo "(ResourceNotFoundException)" >&2; exit 254 ;;\n'
             ' "cloudformation wait") exit "${WAIT_STATUS:-0}" ;;\n'
             ' "s3api list-object-versions") echo "{}" ;;\n'
@@ -106,6 +108,32 @@ class SessionGuards(unittest.TestCase):
         self.assertLess(calls.index("stack-delete-complete"), calls.index("list-object-versions"))
         self.assertIn("--expected-bucket-owner 123456789012", calls)
         self.assertIn("--prefix iacstack-eks-e2e/alpha3-01/workspace/", calls)
+
+    def test_resume_uses_only_verified_archived_stack_and_never_deletes_again(self):
+        cluster = "iacstack-e2e-alpha3-01"
+        record = {"Stacks": [{"StackId": "owned", "StackName": cluster, "StackStatus": "DELETE_COMPLETE",
+                  "Tags": [{"Key": "IaCStackLab", "Value": "eks-e2e"},
+                           {"Key": "IaCStackSession", "Value": "alpha3-01"},
+                           {"Key": "IaCStackCandidate", "Value": self.env["EKS_CANDIDATE_SHA"]}]}]}
+        resources = {"StackResourceSummaries": [
+            {"ResourceStatus": "DELETE_COMPLETE", "ResourceType": "AWS::EC2::" + kind, "PhysicalResourceId": uid}
+            for kind, uid in [("VPC", "vpc-01234"), ("InternetGateway", "igw-01234")]]}
+        options = dict(EKS_DESTROY_CONFIRM=cluster, ARCHIVED="1", ARCHIVE_LIST=json.dumps(resources),
+                       MANIFEST=json.dumps(dict(stack="owned", session="alpha3-01", account=self.env["AWS_ACCOUNT_ID"],
+                                                region=self.env["AWS_REGION"], expires=1)))
+        result = self.run_script("session.sh", LAB_RECORD=json.dumps(record), **options)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.calls.read_text()
+        self.assertNotIn("delete-stack", calls)
+        self.assertIn("describe-stacks --stack-name owned", calls)
+        self.assertIn("Name=internet-gateway-id,Values=igw-01234", calls)
+        self.assertIn("Name=tag:eks:cluster-name,Values=" + cluster, calls)
+        self.assertIn("s3api list-object-versions", calls)
+        self.assertFalse((self.work / "private/v050-inventory-before.json").exists())
+        record["Stacks"][0]["StackStatus"] = "DELETE_IN_PROGRESS"
+        self.calls.unlink()
+        self.assertNotEqual(self.run_script("session.sh", LAB_RECORD=json.dumps(record), **options).returncode, 0)
+        self.assertNotIn("s3api list-object-versions", self.calls.read_text())
 
     def test_inventory_read_denial_does_not_prevent_owned_stack_teardown(self):
         record = json.dumps({"Stacks": [{"StackId": "owned", "Tags": [

@@ -201,17 +201,21 @@ case "$EKS_OPERATION" in
     verify_stack "$record"
     id=$(jq -er '.Stacks[0].StackId' "$record")
     step_end PASS 0
-    step_begin inventory-owned-resources
-    # Every inventory read is inside the guard: discovery failures must not
-    # prevent deletion of the stack whose ownership was already verified.
-    if aws cloudformation list-stack-resources --stack-name "$id" --output json > "$EKS_TEST_OUTPUT_DIR/own-resources.json" &&
-       python3 tests/eks/v050/inventory.py before; then
+    if $already_deleted; then
+      step_begin list-archived-resources
+      aws cloudformation list-stack-resources --stack-name "$id" --output json > "$EKS_TEST_OUTPUT_DIR/own-resources.json"
       step_end PASS 0
     else
-      printf '%s\n' '{"status":"BLOCKED","stage":"owned-resource-inventory-before"}' > "$EKS_TEST_OUTPUT_DIR/v050-inventory-blocked.json"
-      step_end FAIL 1
-    fi
-    if ! $already_deleted; then
+      step_begin inventory-owned-resources
+      # Every inventory read is inside the guard: discovery failures must not
+      # prevent deletion of the stack whose ownership was already verified.
+      if aws cloudformation list-stack-resources --stack-name "$id" --output json > "$EKS_TEST_OUTPUT_DIR/own-resources.json" &&
+         python3 tests/eks/v050/inventory.py before; then
+        step_end PASS 0
+      else
+        printf '%s\n' '{"status":"BLOCKED","stage":"owned-resource-inventory-before"}' > "$EKS_TEST_OUTPUT_DIR/v050-inventory-blocked.json"
+        step_end FAIL 1
+      fi
       step_begin cloudformation-delete
       aws cloudformation delete-stack --stack-name "$id"
       step_end PASS 0
@@ -225,8 +229,14 @@ case "$EKS_OPERATION" in
     fi
     grep -q '(ResourceNotFoundException)' "$EKS_TEST_OUTPUT_DIR/deleted.err"
     step_end PASS 0
-    step_begin verify-owned-compute-network-absent
-    python3 tests/eks/v050/inventory.py after
+    if $already_deleted; then
+      # No pre-delete snapshot in a new job. Report this narrower proof explicitly.
+      step_begin verify-archived-vpc-gateway-tagged-volumes
+      python3 tests/eks/v050/inventory.py archived
+    else
+      step_begin verify-owned-compute-network-absent
+      python3 tests/eks/v050/inventory.py after
+    fi
     step_end PASS 0
     step_begin cleanup-transient-workspace
     python3 tests/eks/cleanup_workspace.py

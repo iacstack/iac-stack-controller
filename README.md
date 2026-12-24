@@ -19,6 +19,8 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 This branch adds [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm. The published version and examples below remain the stable baseline until qualification and distribution review finish.
 
+[Architecture and ownership](docs/architecture.md) · [Implementation and adapters](docs/implementation-architecture.md) · [Seven-resource API](docs/api-reference.md)
+
 ## What a stack looks like
 
 This `IaCStack` from the [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) points to a Terraform module, passes an input, and selects the `direct` workflow alias. The workflow creates a ConfigMap locally, without an AWS account.
@@ -85,7 +87,7 @@ Example excerpt after the stack is verified, with no reconcile request present:
 
 ## What is IaC Stack Controller?
 
-IaC Stack Controller manages the operational lifecycle around an `IaCStack`, from the first provisioning request to Day-2 operations. The stack declares intent, the Go controller coordinates eligible runs and tracks outcomes, and Argo Workflows runs the registered pipeline. The workflow defines its stages, policies, approvals, and tools.
+IaC Stack Controller manages the operational lifecycle around an `IaCStack`, from the first provisioning request to Day-2 operations. The stack declares intent, the Go controller coordinates eligible runs and tracks outcomes, and the selected engine orchestrates the registered pipeline. Argo Workflows is the default. The workflow defines its stages, policies, approvals, and tools.
 
 ### The problem it solves
 
@@ -94,6 +96,8 @@ Terraform and OpenTofu can apply a change. A pipeline run alone doesn't keep tra
 You can bring an existing Terraform or OpenTofu pipeline into continuous reconciliation by adapting its execution steps to Argo Workflows. Teams declare infrastructure in Git or through the Kubernetes API and follow its status on the `IaCStack`. The platform team keeps its modules, state backend, and rules for how changes are planned, reviewed, and applied.
 
 ## How it works
+
+This walkthrough uses the default Argo integration. A human decision and a technical claim serve different purposes. Always verify the approved plan, effective identity, target and backend before mutation.
 
 ![An IaCStack goes from the Kubernetes API through the controller and Argo to Terraform or OpenTofu. Argo reports the execution result, the controller updates the stack status, and drift checks bring the stack back through the same loop.](docs/diagrams/continuous-reconciliation.svg)
 
@@ -135,7 +139,7 @@ Workflow registrations use `executionBinding`, `executionProgress`, `authorizati
 
 ## Bring your own pipeline
 
-Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, register it under an alias, and publish results with the `iacstack` CLI or the execution contract directly. Argo Workflows is the supported engine today; you can't import a GitHub Actions workflow as-is. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
+Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, register it under an alias, and publish results with the `iacstack` CLI or the execution contract directly. For the v0.6.0 candidate, an experimental Tekton registration can instead pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
 
 [Create or adapt a workflow](https://iacstack.io/docs/tutorials/create-workflow/) · [Execution contract](docs/iacstack-execution-contract.md) · [API reference](docs/api-reference.md) · [Helm chart](charts/iacstack-controller/)
 

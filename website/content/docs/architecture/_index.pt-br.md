@@ -4,13 +4,13 @@ description: Entenda intenção, orquestração, execução e propriedade do sta
 weight: 23
 ---
 
-A `IaCStack` é uma declaração persistente na API do Kubernetes. O IaC Stack Controller reconcilia esse recurso e delega cada execução a um WorkflowTemplate registrado no Argo. O mesmo cluster pode ter vários aliases com pipelines e permissões diferentes.
+A `IaCStack` é uma declaração persistente na API do Kubernetes. O IaC Stack Controller reconcilia esse recurso por um alias registrado. Argo Workflows é o padrão. A candidata v0.6.0 também oferece Tekton Pipelines como opção experimental. O mesmo cluster pode ter vários aliases com pipelines e permissões diferentes.
 
 ![Arquitetura da intenção no Kubernetes até a execução com Argo Workflows e Terraform ou OpenTofu]({{< site-asset "diagrams/architecture.pt-br.svg" >}}?rev=2)
 
 As setas contínuas mostram o caminho da intenção e da execução. As tracejadas mostram o resultado voltando pelo Argo e o controller atualizando o status da stack. O adapter Argo faz parte do controller, não é um serviço instalado à parte.
 
-A figura mostra Terraform/OpenTofu como exemplo de execução. Um workflow registrado também pode usar Ansible ou scripts próprios; o controller não instala nem executa esses motores. Gatilhos por intervalo, cron ou pedido pela API entram no mesmo ciclo.
+A figura representa o perfil padrão com Argo e mostra Terraform/OpenTofu como exemplo de execução. Um workflow registrado também pode usar Ansible ou scripts próprios; o controller não instala nem executa esses motores. Gatilhos por intervalo, cron ou pedido pela API entram no mesmo ciclo.
 
 ## Separação de responsabilidades
 
@@ -23,7 +23,19 @@ A figura mostra Terraform/OpenTofu como exemplo de execução. Um workflow regis
 | Workflow e runner | Resolver fonte, alvo, identidade e backend. Validar, planejar, aplicar governança, executar e verificar o resultado. |
 | Terraform ou OpenTofu e backend | Calcular e aplicar a mudança. Manter o state e usar o lock oferecido pelo backend configurado. |
 
-## Da declaração ao apply
+## Seleção do motor na candidata v0.6.0
+
+A equipe da plataforma associa o alias a um namespace de execução, uma ServiceAccount e uma definição. No Argo, o adapter cria um Workflow a partir de um WorkflowTemplate. No Tekton, verifica a especificação aprovada da Pipeline e observa a PipelineRun e suas TaskRuns. Para revisão humana, uma CustomRun aguarda a mesma `IaCStackApproval` tratada pelo controller. A espera dispensa pod de runner. Um auxiliar de armazenamento pode permanecer ativo. Instalações só com Tekton dispensam Argo. O perfil misto precisa dos CRDs e das permissões dos dois motores.
+
+No modo contínuo, a stack pode monitorar drift por intervalo ou Cron. A janela vale apenas para o início da remediação periódica e seus retries. Integrações compatíveis continuam a detecção. Alterações declarativas, pedidos explícitos, OnDemand e Destroy mantêm a própria governança. Uma checagem de dependência pode diagnosticar diferenças sem iniciar Apply.
+
+[Controles e migração da candidata]({{< relref "/docs/reference/qualification-v060" >}}) · [Pedidos e evidências]({{< relref "/docs/reference/iacstack-api" >}})
+
+## Adoção de infraestrutura existente
+
+Identifique quem escreve nos recursos e na chave de backend. Registre a linhagem, verifique o plano sem aplicar e interrompa o escritor anterior antes de permitir uma mutação. Preserve o state e confira o resultado real. Portais e automações usam a mesma API com permissões próprias.
+
+## Da declaração ao apply com Argo
 
 1. O controller recebe uma mudança, um pedido de reconciliação ou um horário de drift. Ele usa o alias, o nome pelo qual a stack escolhe seu WorkflowTemplate.
 2. O adapter entrega a intenção ao Argo. O workflow informa qual revisão Git realmente usou e qual destino e state vai operar.

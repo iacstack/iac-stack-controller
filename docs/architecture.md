@@ -1,62 +1,48 @@
 # Architecture
 
-![Architecture showing IaCStack, the controller, the execution contract, and Argo Workflows orchestrating Terraform or OpenTofu](diagrams/architecture.svg)
+IaC Stack Controller reconciles an infrastructure declaration through the Kubernetes API. The declaration can outlive many runs. An attempt captures one intent, uses a registered integration and leaves evidence about what happened. The workflow verifies the target. The controller decides whether that evidence still belongs to the current intent.
 
-### Separation of responsibilities
+## Responsibilities and trust
 
-| Component | Responsibility |
+| Boundary | Owner and responsibility |
 | --- | --- |
-| IaCStack | Represent declarative infrastructure intent |
-| Controller | Manage reconciliation, lifecycle, dependencies, concurrency, and authorization |
-| Execution contract | Standardize intent, resolved source and binding, progress, authorization, and result |
-| Execution adapter | Translate the execution contract to the supported workflow engine |
-| Workflow engine | Orchestrate the execution |
-| Custom workflow | Implement execution logic, governance, identity, state handling, and verification |
-| IaC tool | Manage infrastructure resources |
+| Desired state | The stack owner declares source, inputs, dependencies, reconciliation mode and lifecycle in `IaCStack`. Kubernetes stores the object and enforces API access. A GitOps system is one possible writer. |
+| Coordination | The controller evaluates readiness, suspension, schedules, deletion, retry and exclusivity per stack. It reserves attempts, validates evidence, handles technical authorization and projects status. |
+| Registration | The platform team registers allowed aliases, engine, execution namespace, ServiceAccount and contract capabilities. A stack selects an alias. Protect the registration, templates, pipeline definitions, runner images and write access to native resources. |
+| Orchestration | An adapter translates the execution contract. Argo Workflows is the default. The experimental Tekton adapter is opt-in. The chosen engine schedules work and records native progress. |
+| Execution | A trusted workflow resolves the actual revision, verifies identity, target and backend, plans, evaluates policy, obtains required decisions, applies the exact authorized change and checks the outcome. |
+| State | Terraform and OpenTofu are reference tools. The configured backend holds state and its locking mechanism. Its owner manages access, versions, backups and recovery. |
+| Consumption | The optional kubectl plugin, portals and automation read the API under their own RBAC. Separate roles can submit requests or decisions. A client never needs to patch controller status to request work. |
 
-A workflow must report its result and resolved source according to the contract. It remains responsible for validating the target, protecting state, enforcing its governance policies, and verifying the outcome. The controller does not interpret tool-specific commands or internal workflow stages.
+A reservation protects one stack. Two stacks can still address the same state key. Assign a single writer to each target, use backend locking and keep plans, credentials and state private. Platform registration is a trust boundary. A controller cannot prevent an arbitrary privileged script from writing directly to a provider.
 
-### Architectural principles
+## From intent to a verified outcome
 
-| Principle | Meaning |
-| --- | --- |
-| Kubernetes Native | Build on Kubernetes APIs, CRDs, reconciliation, status, events, and RBAC |
-| Tool Agnostic Core | Keep tool-specific execution logic outside the controller |
-| GitOps Agnostic | Do not require a specific GitOps implementation; Kubernetes API clients can submit intent |
-| Extensible Execution Architecture | Isolate execution-engine integration behind adapters |
-| Contract-Driven Integration | Standardize communication without prescribing the internal workflow |
-| Governance by Design | Provide coordination and authorization mechanisms without mandating a specific policy engine |
-| Separation of Concerns | Separate lifecycle management, orchestration, and infrastructure execution |
-| Composable Architecture | Leverage existing ecosystem components |
-| Observable by Design | Expose operational signals independently of workflow internals |
+1. Evaluate the current UID and generation, revision, mode, dependencies and lifecycle. A replacement with the same name is a different object. A daily schedule, a declarative edit and an individual request have different origins.
+2. Reserve one attempt and bind it to the selected integration and native execution UID. Observe that execution across reconciles and leader changes. Keep old decisions and receipts bound to their original identities.
+3. The workflow resolves its source and state binding and computes a plan. It can report no changes, deny the change, or require a human decision. Managed review binds one `IaCStackApproval` to a particular stack, execution, node and plan. When enabled, review integrity also covers the exact sanitized preview.
+4. For a governed mutation the integration requests technical authorization. The controller rechecks the current intent and applicable policies. The runner must successfully claim a valid grant before writing. Approval alone grants no right to mutate. A later window closure does not revoke an effective claim.
+5. The workflow executes and verifies. The controller checks the identity and result and records conditions. A missing execution or an uncertain write requires investigation. Preserve evidence and inspect the live target and state before deciding on recovery.
+
+## Scheduling and dependency boundaries
+
+- Continuous reconciliation reacts to declared changes. Optional interval or Cron checks detect drift. The remediation calendar limits the start of periodic repair, including retries of that origin. Detection can continue with a compatible integration. A deny overrides an allow. Creation, declarative edits, explicit reconciliation, OnDemand and Destroy follow their own controls.
+- OnDemand uses individual immutable `IaCStackRunRequest` objects. Only permitted runtime overrides belong to that attempt. The continuous reconciliation request remains a coalescing slot. A retry identifies a failed attempt and retains its origin and inputs.
+- `dependsOn` coordinates readiness in the same namespace. Impact traversal reports possible consumers. A verified change of published output evidence may trigger an opted-in, read-only check of a direct dependent. A diagnostic grants no permission to apply. The controller does not parse infrastructure code to infer impact.
+- Deleting a stack follows its lifecycle policy. Retain can leave resources and state behind. Destroy requires compatible execution and verification. Inspect a blocked finalizer before intervening.
 
 ## Integrations
 
-### Workflow engine
+Argo maps an alias to a WorkflowTemplate and observes a Workflow. Tekton binds a pinned Pipeline specification to a PipelineRun, checks intermediate TaskRun results and handles a managed review through a CustomRun. No runner Pod waits for the human. Storage helpers can still exist. Each installation requires the engines, CRDs, watches and permissions selected by its registrations. Mixed installations need both. Neither adapter implements a second policy engine.
 
-Argo Workflows orchestrates execution. The controller submits intent through its Argo adapter and reads back workflow progress and results. Teams can submit stack intent through any Kubernetes API client, including GitOps tools such as Argo CD and Flux.
+![Argo integration example with a Terraform or OpenTofu runner](diagrams/architecture.svg)
 
-### Infrastructure tools
+The diagram shows the default deployment. [Implementation architecture](implementation-architecture.md) traces both paths. [API reference](api-reference.md) and [execution contract](iacstack-execution-contract.md) describe the public interfaces.
 
-| Tool | Status |
-| --- | --- |
-| Terraform | Initial reference workflow |
-| OpenTofu | Initial reference workflow |
-| Pulumi | Potential integration |
+## Brownfield adoption and non-goals
 
-The controller's execution contract is independent of the IaC tool. Additional tools require compatible workflows and validation of their lifecycle, identity, state, and verification semantics before they can be considered supported integrations.
+Inventory the current owner, revision, identity, backend key or workspace, state lineage and locking. Check the existing resources against a non-mutating plan. Quiesce the previous writer, preserve the backend and verify the first controlled attempt before enabling automatic repair. Do not infer ownership from a matching stack name.
 
-## Non-goals
+The project provides declarative lifecycle management. It does not provide an IaC language, a workflow builder, a policy evaluator, a credential broker, a portal or a state store. Tool support depends on a validated integration. Status and metrics describe observations. Historical inspection depends on retention of native runs, decisions, logs and artifacts.
 
-IaC Stack Controller is not intended to be:
-
-- A new Infrastructure as Code language or a replacement for Terraform or OpenTofu.
-- A CI/CD or workflow engine, or a replacement for Argo Workflows.
-- An Internal Developer Portal.
-- A policy engine.
-- A complete infrastructure automation platform.
-- A proprietary infrastructure state manager.
-
-Its focus is declarative infrastructure lifecycle management while preserving freedom of execution.
-
-[Concepts](concepts.md) · [Workflow walkthroughs](workflow-examples.md) · [Execution CLI design](design/execution-cli.md)
+[Concepts](concepts.md) · [Workflow walkthroughs](workflow-examples.md) · [Execution CLI](iacstack-execution-cli.md)

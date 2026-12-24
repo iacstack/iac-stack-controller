@@ -4,13 +4,13 @@ description: Understand intent, orchestration, execution, and state ownership.
 weight: 23
 ---
 
-The `IaCStack` is a persistent declaration in the Kubernetes API. IaC Stack Controller reconciles it and delegates each execution to a registered Argo WorkflowTemplate. The same cluster can use multiple workflow aliases with different pipelines and permissions.
+The `IaCStack` is a persistent declaration in the Kubernetes API. IaC Stack Controller reconciles it through a registered alias. The default adapter uses Argo Workflows. The v0.6.0 candidate also offers Tekton Pipelines as an experimental opt-in. The same cluster can use multiple workflow aliases with different pipelines and permissions.
 
 ![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}}?rev=2)
 
 Solid arrows show intent and execution. Dashed arrows show the result returning through Argo and the controller updating the stack status. The Argo adapter is part of the controller, not a separately deployed service.
 
-The diagram uses Terraform/OpenTofu as an execution example. A registered workflow may also use Ansible or custom scripts; the controller neither installs nor runs those tools. Drift intervals, cron and request-API calls enter the same reconciliation path.
+This diagram illustrates the default Argo deployment and uses Terraform/OpenTofu as an execution example. A registered workflow may also use Ansible or custom scripts; the controller neither installs nor runs those tools. Drift intervals, cron and request-API calls enter the same reconciliation path.
 
 ## Separation of responsibilities
 
@@ -18,12 +18,20 @@ The diagram uses Terraform/OpenTofu as an execution example. A registered workfl
 | --- | --- |
 | Kubernetes API and `IaCStack` | Store desired source revision, inputs, workflow alias, lifecycle policy, and status. GitOps can deliver the manifest. |
 | IaC Stack Controller | Evaluate dependencies, suspension, retries and drift schedules. Coordinate an active execution, validate authorization and report status. |
-| Execution contract and Argo adapter | Transport intent and correlate resolved source, target binding, progress, authorization and results with the correct attempt. |
+| Execution contract and engine adapter | Transport intent and correlate resolved source, target binding, progress, authorization and results with the correct attempt. |
 | Argo Workflows | Orchestrate the selected WorkflowTemplate, its task Pods, outputs and approval gates. |
 | Workflow and runner | Resolve source, target, identity, and backend. Validate, plan, apply governance, execute, and verify the result. |
 | Terraform or OpenTofu and backend | Compute and apply the change. Maintain state and use the backend locking supported by the workflow. |
 
-## From declaration to apply
+## Engine selection in the v0.6.0 candidate
+
+An administrator binds the alias to an execution namespace, ServiceAccount and definition. In Argo the adapter submits a Workflow from a WorkflowTemplate. With Tekton it verifies a pinned Pipeline and observes the PipelineRun and its TaskRuns. For managed review a CustomRun waits for the same `IaCStackApproval` used by the controller. No runner Pod needs to wait. A storage helper may remain. A Tekton-only deployment can omit Argo. A mixed deployment needs the CRDs and permissions of both engines.
+
+A continuous stack can monitor drift by interval or Cron. A calendar applies only to periodic repair and retries of that origin. Compatible integrations continue detection. Declarative changes, explicit requests, OnDemand and Destroy retain their own governance. A read-only dependency check may report a difference without starting an Apply.
+
+[Candidate controls and migration]({{< relref "/docs/reference/qualification-v060" >}}) · [Requests and evidence]({{< relref "/docs/reference/iacstack-api" >}})
+
+## From declaration to apply with Argo
 
 1. The controller sees a change, a reconciliation request, or a scheduled drift check. It uses the alias, the name the stack uses to select its WorkflowTemplate.
 2. The adapter hands the intent to Argo. The workflow reports the Git revision it actually resolved and the target and state it will operate on.
@@ -34,9 +42,13 @@ The diagram uses Terraform/OpenTofu as an execution example. A registered workfl
 
 The approved plan belongs to the workflow. Store it with restricted access, check its integrity and reject stale approval when an intent changes. One active attempt per stack is a controller guarantee. Protect backend state separately and assign one writer per state target.
 
+## Existing infrastructure
+
+Confirm which writer owns the resources and backend key. Record lineage, check a read-only plan and stop the previous writer before enabling a mutating attempt. Preserve state and review the live result. Portals and automation use the same API and require their own RBAC.
+
 ## Deployment boundaries
 
-Argo Workflows is installed in its own Helm release. Install the controller separately. A workflow may run in a dedicated namespace watched by Argo, using a ServiceAccount scoped to its target and state. The base controller image and a workflow runner image are distinct artifacts. The WorkflowTemplate decides which image each step uses.
+In the default profile, Argo Workflows is installed in its own Helm release. Install the controller separately. A workflow may run in a dedicated namespace watched by Argo, using a ServiceAccount scoped to its target and state. The base controller image and a workflow runner image are distinct artifacts. The WorkflowTemplate decides which image each step uses.
 
 [How it works]({{< relref "/docs/how-it-works" >}}) · [Operations]({{< relref "/docs/operations" >}}) · [Execution reference]({{< relref "/docs/reference/execution-contract" >}}) · [Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
 

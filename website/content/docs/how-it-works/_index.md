@@ -6,7 +6,7 @@ toc_hide: true
 hide_summary: true
 ---
 
-An `IaCStack` is a Kubernetes API resource that describes infrastructure intent. The controller watches the declaration, determines when an execution can start, and tracks its result. Argo Workflows runs the selected pipeline.
+An `IaCStack` is a Kubernetes API resource that describes infrastructure intent. The controller watches the declaration, determines when an execution can start, and tracks its result. This diagram shows the default engine, Argo Workflows. The v0.6.0 candidate also offers experimental Tekton aliases. See [integration boundaries]({{< relref "/docs/architecture" >}}).
 
 {{< execution-flow >}}
 

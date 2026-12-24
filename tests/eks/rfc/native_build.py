@@ -83,12 +83,21 @@ def adapt(source):
         source,
         '        subprocess.run(["bash", scripts / "apply.sh"], check=True, stdout=subprocess.DEVNULL)',
         """
-        # Keep the signal chain intact on Pod termination. The script
-        # handles the provider interrupt and must report no success on failure.
-        import signal as posix
-        child = subprocess.Popen(["bash", scripts / "apply.sh"], stdout=subprocess.DEVNULL)
-        posix.signal(posix.SIGTERM, lambda *_: child.terminate())
-        require(child.wait() == 0)""",
+        # Tekton v1.18 forwards TERM to the entire step process group. Only
+        # the interruption fixture installs forward.sh. Give that shell its
+        # own group so the engine gets exactly one graceful interrupt, and
+        # wait for the provider to persist state and release its own lock.
+        if source["path"] == "tests/eks/suite/interruption":
+            import signal as posix
+            child = subprocess.Popen(["bash", scripts / "apply.sh"], stdout=subprocess.DEVNULL,
+                                     start_new_session=True)
+            def stop_once(*_):
+                posix.signal(posix.SIGTERM, posix.SIG_IGN)
+                child.terminate()
+            posix.signal(posix.SIGTERM, stop_once)
+            require(child.wait() == 0)
+        else:
+            subprocess.run(["bash", scripts / "apply.sh"], check=True, stdout=subprocess.DEVNULL)""",
     )
     return source
 

@@ -7,6 +7,9 @@ import tempfile
 import unittest
 import shutil
 import subprocess
+import signal
+import time
+import textwrap
 from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
@@ -125,6 +128,46 @@ class Native(unittest.TestCase):
                     self.assertNotIn("AWS_SECRET_ACCESS_KEY", env)
         with self.assertRaises(AssertionError):
             pipeline(template, lab, "unregistered", "image")
+
+    @unittest.skipUnless(
+        (CANDIDATE / "examples/tekton/terraform.yaml").exists(), "set PARITY_CANDIDATE to pinned source"
+    )
+    def test_group_termination_is_forwarded_to_the_interrupted_engine_once(self):
+        # Simulate Tekton sending SIGTERM to its entire step process group.
+        source = adapt((CANDIDATE / "examples/tekton/execute.py").read_text())
+        code = source.split('        os.environ["TOKEN"] = token')[1].split('    (results / "result")')[0]
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "engine").write_text("""#!/usr/bin/env python3
+import signal,sys,time
+from pathlib import Path
+def stop(sig,frame):
+    Path("signal").write_text(str(sig))
+    sys.exit(1)
+signal.signal(signal.SIGINT,stop)
+signal.signal(signal.SIGTERM,stop)
+Path("running").touch()
+time.sleep(10)
+""")
+            (root / "engine").chmod(0o700)
+            (root / "apply.sh").write_text(
+                "set -eu\nmodule=tests/eks/suite/interruption\nIAC_ENGINE=./engine\nplan=test\n" +
+                (HERE / "suite/interruption/forward.sh").read_text())
+            runner = """import subprocess
+from pathlib import Path
+scripts=Path(".")
+source={"path":"tests/eks/suite/interruption"}
+def require(ok):
+    if not ok: raise SystemExit(2)
+""" + textwrap.dedent(code)
+            with subprocess.Popen([sys.executable, "-c", runner], cwd=root, start_new_session=True) as step:
+                deadline = time.monotonic() + 5
+                while not (root / "running").exists() and time.monotonic() < deadline:
+                    time.sleep(.025)
+                self.assertTrue((root / "running").exists())
+                os.killpg(step.pid, signal.SIGTERM)
+                self.assertEqual(step.wait(timeout=5), 2)
+            self.assertEqual((root / "signal").read_text(), str(signal.SIGINT))
 
     @unittest.skipUnless(
         (CANDIDATE / "examples/tekton/terraform.yaml").exists(), "set PARITY_CANDIDATE to pinned source"

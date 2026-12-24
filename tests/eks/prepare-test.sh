@@ -49,6 +49,7 @@ for stage in controller e2e-runner-terraform e2e-runner-opentofu; do
 done
 [[ -f "$context/examples/composable-pipeline/kubectl-iacstack" ]]
 
+if [[ "$EKS_TEST_SUITE" != tekton-native ]]; then
 prepare_begin pod-identity
 aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER_NAME" --namespace argo-workflows \
   --service-account argo-workflows-server --output json > "$EKS_TEST_OUTPUT_DIR/argo-identity.json"
@@ -102,13 +103,14 @@ kubectl -n argo-workflows rollout status deployment/argo-workflows-server --time
 kubectl -n argo-workflows rollout status deployment/argo-workflows-workflow-controller --timeout=180s
 [[ $(kubectl -n argo-workflows get deployment argo-workflows-server -o jsonpath='{.spec.template.spec.serviceAccountName}') == argo-workflows-server ]]
 
+fi
 prepare_begin registry-login
 host="${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 export DOCKER_CONFIG="$RUNNER_TEMP/iacstack-docker"
 mkdir -m 700 -p "$DOCKER_CONFIG"
 aws ecr get-login-password | docker login --username AWS --password-stdin "$host"
 with_policy_gate=false
-if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
+if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate || "$EKS_TEST_SUITE" == tekton-native ]]; then
   : "${EKS_POLICY_GATE_BUILD_DIR:?missing verified Policy Gate release}"
   [[ -x "$EKS_POLICY_GATE_BUILD_DIR/iac-policy-gate" && -d "$EKS_POLICY_GATE_BUILD_DIR/third-party" ]]
   with_policy_gate=true
@@ -154,7 +156,7 @@ docker cp "$cli_container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
 install -m 0755 "$context/examples/composable-pipeline/kubectl-iacstack" "$cli_dir/kubectl-iacstack"
 cli_help=$(PATH="$cli_dir:$PATH" "$cli_dir/kubectl-iacstack" list --help)
 [[ "$cli_help" == 'Usage: kubectl iacstack list '* && "$cli_help" == *'--state STATE'* ]]
-printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "$cert" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+printf 'export EKS_TERMINAL_BIN=%q\nexport EKS_TERMINAL_CA=%q\n' "$cli_dir" "${cert:-}" >> "$EKS_TEST_OUTPUT_DIR/images.env"
 
 # Policy Gate is a lab-only derivative of the immutable candidate runner.
 if [[ "$with_policy_gate" == true ]]; then
@@ -171,6 +173,24 @@ fi
 
 # Private, session-scoped derivatives only. Never modify or distribute release images.
 case "$EKS_TEST_SUITE" in
+  tekton-native)
+    prepare_begin tekton-infrastructure-image
+    # Package only reviewed files. Reuse the already verified Policy Gate binary.
+    stage=$(mktemp -d "$RUNNER_TEMP/eks-native.XXXXXX")
+    cp "$context/examples/tekton/execute.py" "$stage/"
+    cp -R "$context/examples/composable-pipeline/"{scripts,policy} "$stage/"
+    cp -R tests/eks/policy-gate "$stage/"
+    cp tests/eks/rfc/native_build.py tests/eks/policy_gate.py "$stage/"
+    cp tests/eks/suite/interruption/forward.sh "$stage/"
+    cp tests/eks/rfc/check.py "$stage/"
+    tag="$sha-$run-native"
+    docker buildx build --platform linux/amd64 --provenance=false --push \
+      -t "$host/$ECR_REPOSITORY:$tag" --build-arg "BASE_IMAGE=$host/$ECR_REPOSITORY@$digest" \
+      --build-arg "SOURCE_SHA=$GITHUB_SHA" -f tests/eks/rfc/native.Dockerfile "$stage" >&2
+    native_digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+    [[ "$native_digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+    printf 'export EKS_COMPANION_IMAGE=%q\n' "$host/$ECR_REPOSITORY@$native_digest" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+    ;;
   impact|rfc|tekton)
     prepare_begin companion-image
     tag="$sha-$run-companion"

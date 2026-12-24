@@ -68,6 +68,9 @@ class Matrix:
         self.source = Path(os.environ["EKS_CANDIDATE_DIR"])
         self.values = deepcopy(values)
         self.values["controller"]["watchAllNamespaces"] = False
+        if lab.suite == "tekton-native":
+            # Preserve all pinned native aliases when installing the test calendar.
+            return
         self.values["workflows"] = [a for a in self.values["workflows"]
                                     if a["name"] in {"compose-direct", "compose-manual"}]
         self.direct, self.manual = self.values["workflows"]
@@ -184,11 +187,14 @@ class Matrix:
                 spec["upstream"]["sha256"] == hashlib.sha256(b"contract-v2").hexdigest() and
                 spec["upstream"]["workflowUID"] == latest["workflowUID"] and
                 spec["stackRef"]["uid"] == lab.get("iacstack", child)["metadata"]["uid"], "Unbound impact")
-        wf = lab.get("workflow", status["workflow"])
-        pod = lab.get("pod", status["workflow"])
-        main, = [c for c in pod["spec"]["containers"] if c["name"] == "main"]
-        require(wf["spec"]["automountServiceAccountToken"] is False and len(wf["spec"]["templates"]) == 1
-                and not any(m["name"] == "exec-sa-token" for m in main.get("volumeMounts", [])), "Unsafe check")
+        if lab.suite == "tekton-native":
+            lab.extension.read_only(status)
+        else:
+            wf = lab.get("workflow", status["workflow"])
+            pod = lab.get("pod", status["workflow"])
+            main, = [c for c in pod["spec"]["containers"] if c["name"] == "main"]
+            require(wf["spec"]["automountServiceAccountToken"] is False and len(wf["spec"]["templates"]) == 1
+                    and not any(m["name"] == "exec-sa-token" for m in main.get("volumeMounts", [])), "Unsafe check")
         for resource in ("iacstackclaims", "iacstackrunrequests", "iacstackapprovals"):
             require(lab.k("auth", "can-i", "create", resource, "--as=system:serviceaccount:"+lab.ns+":checker",
                           check=False).stdout.strip() == "no", "Checker can mutate")
@@ -219,7 +225,7 @@ class Matrix:
                     return float(rows[0].split()[-1]) if len(rows) == 1 else None
                 key = f'stack="{name}"'
                 if not ("iacstack_resource_health_available 1" in data and
-                        value("execution_engine", key, 'engine="argo"') == 1 and
+                        value("execution_engine", key, 'engine="tekton"' if lab.suite == "tekton-native" else 'engine="argo"') == 1 and
                         value("retry_eligible", key) == 0 and
                         value("drift_monitoring_configured", key) == int(bool(opening)) and
                         value("next_remediation_window_timestamp_seconds", key) == opening):
@@ -231,7 +237,7 @@ class Matrix:
 
     def window(self):
         lab = self.lab
-        name = "compose-calendar"
+        name = "compose-window" if lab.suite == "tekton-native" else "compose-calendar"
         # A real, closed-then-open calendar. Leave time for first-run image pulls.
         edge = (datetime.now(timezone.utc) + timedelta(minutes=6)).replace(second=0, microsecond=0)
         self.values["driftRemediationWindows"] = [dict(name="lab", kind="allow", namespaces=[lab.ns],

@@ -40,6 +40,8 @@ CASES = {
 }
 ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
+CASES["tekton-native"] = ALL + ("v050-ondemand", "v050-observability", "impact", "window",
+                                "customrun", "decline", "deny", "expire", "cancel", "tamper")
 # Separate dispatches reuse the same EKS session. Experimental Tekton cannot
 # short-circuit either cumulative Argo suite.
 CASES.update(rfc=("upgrade", "impact", "window"), impact=("impact",), window=("window",),
@@ -272,6 +274,12 @@ class Lab:
         self.association = json.loads(self.a(
             "eks", "create-pod-identity-association", "--cluster-name", self.cluster, "--namespace",
             self.ns, "--service-account", self.sa, "--role-arn", self.role).stdout)["association"]["associationId"]
+        if self.suite == "tekton-native":
+            from rfc.infra import Infra
+            self.identity()
+            self.extension = Infra(self)
+            self.extension.setup()
+            return
         self.bind("runner", [self.sa], [
             dict(apiGroups=["argoproj.io"], resources=["workflowtaskresults"], verbs=["create", "patch"]),
             dict(apiGroups=[""], resources=["configmaps"], verbs=["get", "list", "watch", "create", "patch",
@@ -561,11 +569,15 @@ fi
 
     def submit(self, name, run, decision="Approve", *, who="reviewer", fields=None, plan=None, check=True):
         gate = run["approval"]
+        native = self.suite == "tekton-native"
+        if native and decision == "Approve" and not plan and self.active(name).get("workflowUID") == run["workflowUID"]:
+            self.extension.review(name, run)
         return self.k(f"--as=system:serviceaccount:{self.ns}:{who}", "create", "-f", "-", data=json.dumps(body(
             "IaCStackApproval", gate["recordName"], self.ns, "iacstack.io/v1alpha1", spec={
                 "stack": name, "stackUID": self.get("iacstack", name)["metadata"]["uid"],
                 "workflowUID": gate["workflowUID"], "nodeID": gate["nodeID"], "planID": plan or gate["planID"],
-                "decision": decision, "fields": fields if fields is not None else
+                **({"reviewDigest": gate["preview"]["sha256"]} if native and decision == "Approve" else {}),
+                "decision": decision, "fields": fields if fields is not None else {} if native and name != "compose-guards" else
                 ({"chg": "CHG042"} if decision == "Approve" else {}),
             })), check=check)
 
@@ -778,13 +790,14 @@ fi
 
     def approval_guards(self):
         name = "compose-guards"
-        self.new(name, "manual")
+        native = self.suite == "tekton-native"
+        self.new(name, "guards" if native else "manual")
         run = self.gate(name)
         denied = self.submit(name, run, who="reader", check=False)
         require(denied.returncode and "Forbidden" in denied.stderr, "Reader could submit approval")
         can_patch = self.k(f"--as=system:serviceaccount:{self.ns}:reviewer", "auth", "can-i", "patch",
-                           "workflows.argoproj.io", check=False)
-        require(can_patch.stdout.strip() == "no", "Reviewer can edit Argo workflow")
+                           "pipelineruns.tekton.dev" if native else "workflows.argoproj.io", check=False)
+        require(can_patch.stdout.strip() == "no", "Reviewer can edit native execution")
         wrong = "0" * 64 if run["approval"]["planID"] != "0" * 64 else "1" * 64
         self.submit(name, run, plan=wrong)
         wait(lambda: self.active(name).get("approvalState") == "InvalidDecision", "Wrong plan not rejected")
@@ -798,6 +811,8 @@ fi
         self.done(name, "ReconcileBlocked")
         self.state_absent(name)
         require(not self.cm(name), "Rejected plan changed the target")
+        if native:
+            return  # Native expiration has its own CustomRun case.
         expires = "compose-expires"
         self.new(expires, "expires")
         old = self.gate(expires)
@@ -841,7 +856,7 @@ fi
         require(resumed.get("approval", {}).get("workflowUID") == pending["approval"]["workflowUID"] and
                 resumed.get("approval", {}).get("planID") == pending["approval"]["planID"],
                 "Controller restarted with a different review target")
-        self.k("delete", "workflow", pending["workflow"], "--cascade=foreground", "--timeout=150s", timeout=170)
+        self.k("delete", "pipelinerun" if self.suite=="tekton-native" else "workflow", pending["workflow"], "--cascade=foreground", "--timeout=150s", timeout=170)
         lost = wait(lambda: (r := self.active(name)).get("reason") == "ExecutionMissing" and r,
                     "Missing execution not acknowledged", 150)
         require(lost.get("closure") == "Unknown" and not lost.get("finishedAt") and
@@ -967,12 +982,14 @@ fi
         name = "compose-aws-state"
         self.new(name, "aws", aws=True)
         run = self.gate(name)
-        workflow = self.workflow(run)
+        native = self.suite == "tekton-native"
+        workflow = self.extension.pr(run) if native else self.workflow(run)
+        template = workflow["spec"]["taskRunTemplate"] if native else workflow["spec"]
         require(workflow["metadata"]["namespace"] == self.ns and
-                workflow["spec"]["serviceAccountName"] == self.sa,
+                template["serviceAccountName"] == self.sa,
                 "AWS workflow did not use the stack namespace and runner ServiceAccount")
         pods = json.loads(self.k("get", "pods", "-l",
-                                 f"workflows.argoproj.io/workflow={run['workflow']}",
+                                 ("tekton.dev/pipelineRun=" if native else "workflows.argoproj.io/workflow=") + run["workflow"],
                                  "-o", "json").stdout)["items"]
         require(pods and all(p["metadata"]["namespace"] == self.ns and
                              p["spec"]["serviceAccountName"] == self.sa for p in pods),
@@ -1167,10 +1184,13 @@ fi
         old_gate, current_gate = old_run["approval"], current["approval"]
         for key in ("workflowUID", "recordName", "planID"):
             require(old_gate[key] != current_gate[key], f"Supersession reused {key}")
-        old_workflow = self.workflow(old_run)
-        require(old_workflow["status"]["phase"] in ("Error", "Failed"), "Superseded workflow is not terminal")
-        require(not any(n.get("displayName") == "apply" and n.get("phase") not in ("Skipped", "Omitted")
-                        for n in old_workflow["status"].get("nodes", {}).values()), "Superseded workflow ran Apply")
+        if self.suite == "tekton-native":
+            self.extension.refused(old_run)
+        else:
+            old_workflow = self.workflow(old_run)
+            require(old_workflow["status"]["phase"] in ("Error", "Failed"), "Superseded workflow is not terminal")
+            require(not any(n.get("displayName") == "apply" and n.get("phase") not in ("Skipped", "Omitted")
+                            for n in old_workflow["status"].get("nodes", {}).values()), "Superseded workflow ran Apply")
 
         # A late but otherwise valid decision for A must never resume B.
         self.submit(name, old_run)
@@ -1217,6 +1237,8 @@ fi
             self.assert_cm(second, "baseline")
             if phase != "Applying" or not self.state_lock(name):
                 return None
+            if self.suite == "tekton-native":
+                return self.extension.apply_pod(interrupted)
             nodes = self.workflow(interrupted)["status"].get("nodes", {})
             active = [ident for ident, n in nodes.items() if n.get("displayName") == "apply" and n.get("phase") == "Running"]
             require(len(active) <= 1, "More than one Apply node was active")
@@ -1270,7 +1292,7 @@ fi
         # These files can contain private state references and may only go to
         # the lab evidence store; report.sh never uploads them as public artifacts.
         records = {}
-        for resource in ("iacstacks", "workflows", "pods", "events"):
+        for resource in ("iacstacks", "pipelineruns" if self.suite == "tekton-native" else "workflows", "pods", "events"):
             p = self.k("get", resource, "-o", "json", check=False)
             if p.returncode == 0:
                 records[resource] = json.loads(p.stdout)
@@ -1331,7 +1353,7 @@ fi
             self.k("scale", "deployment/iacstack-controller", "--replicas=0")
             wait(lambda: not json.loads(self.k("get", "pods", "-l", "app=iacstack-controller",
                                                "-o", "json").stdout)["items"], "Controller did not stop", 120)
-        self.k("delete", "workflow", "--all", "--cascade=foreground", "--timeout=150s", timeout=165)
+        self.k("delete", "pipelinerun" if self.suite == "tekton-native" else "workflow", "--all", "--cascade=foreground", "--timeout=150s", timeout=165)
         for name in self.names:
             for group in self.security_groups(name):
                 # AWS runner owns ordinary destroy. This fallback only removes an exact, tagged test SG.
@@ -1372,7 +1394,9 @@ def main():
             started = time.monotonic()
             progress("status=START")
             try:
-                if case.startswith("v050-"):
+                if suite == "tekton-native":
+                    lab.extension.run(case)
+                elif case.startswith("v050-"):
                     require(lab.qualification is not None, "Missing protected qualification companion")
                     getattr(lab.qualification, case.removeprefix("v050-"))()
                 elif suite in ("rfc", "impact", "window", "tekton"):
@@ -1387,7 +1411,7 @@ def main():
                 roots = Path(__file__).resolve().parents[1]
                 for frame in traceback.extract_tb(sys.exc_info()[2]):
                     file = Path(frame.filename).resolve()
-                    if file.is_relative_to(roots) and file.name in ("run.py", "profile.py", "observability.py", "tekton.py", "matrix.py"):
+                    if file.is_relative_to(roots) and file.name in ("run.py", "profile.py", "observability.py", "tekton.py", "matrix.py", "infra.py"):
                         progress(f"fixture={file.name} line={frame.lineno}")
                 progress(f"status=FAIL elapsed_s={time.monotonic()-started:.2f}")
                 traceback.print_exc()

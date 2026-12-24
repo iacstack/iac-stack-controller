@@ -1,0 +1,130 @@
+"""Offline only. No AWS, Docker, GitHub, or Kubernetes calls."""
+
+from pathlib import Path
+import os
+import sys
+import tempfile
+import unittest
+import shutil
+import subprocess
+from types import SimpleNamespace
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE / "suite"))
+from rfc.infra import Infra, pipeline, RECIPES, SHARED
+from rfc.native_build import adapt, build
+from run import ALL, CASES
+
+CANDIDATE = Path(os.environ.get("PARITY_CANDIDATE", "candidate"))
+
+
+class Native(unittest.TestCase):
+    def test_policy_denial_cannot_contain_mutation(self):
+        # A native True is valid only for an explicit plan denial without apply.
+        pr = {
+            "status": {"conditions": [{"status": "True"}], "childReferences": [{"pipelineTaskName": "plan"}]}
+        }
+        plan = {"status": {"results": [{"name": "decision", "value": "Deny"}]}}
+        subject = SimpleNamespace(pr=lambda run: pr, child=lambda *a: (plan, {}))
+        Infra.refused(subject, {"result": "ReconcileBlocked"})
+        with self.assertRaises(AssertionError):
+            Infra.refused(subject, {"result": "Ready"})
+        pr["status"]["childReferences"].append({"pipelineTaskName": "apply"})
+        with self.assertRaises(AssertionError):
+            Infra.refused(subject, {"result": "ReconcileBlocked"})
+
+    def test_check_requires_the_bound_identity(self):
+        p = {"metadata": {"uid": "a"}, "status": {"childReferences": [{"pipelineTaskName": "check"}]}}
+        pod = {"spec": {"serviceAccountName": "checker", "automountServiceAccountToken": False}}
+        subject = SimpleNamespace(lab=SimpleNamespace(get=lambda *a: p), child=lambda *a: ({}, pod))
+        check = {"workflowUID": "a", "workflow": "w", "engine": "tekton"}
+        Infra.read_only(subject, check)
+        with self.assertRaises(AssertionError):
+            Infra.read_only(subject, check | {"workflowUID": "b"})
+        pod["spec"]["automountServiceAccountToken"] = True
+        with self.assertRaises(AssertionError):
+            Infra.read_only(subject, check)
+
+    def test_inventory(self):
+        self.assertTrue(set(SHARED) <= set(ALL))
+        self.assertEqual(CASES["tekton-native"][: len(ALL)], ALL)
+        self.assertEqual(len(set(CASES["tekton-native"])), 25)
+        self.assertNotIn("upgrade", CASES["tekton-native"])
+        self.assertEqual(CASES["full"], ALL)
+        workflow = (HERE.parents[1] / ".github/workflows/eks-homologation.yml").read_text()
+        self.assertIn("tekton-native", workflow)
+        self.assertIn("github.ref == 'refs/heads/test/alpha3-eks-homologation'", workflow)
+        self.assertIn("environment: aws-e2e", workflow)
+        self.assertEqual(len(ALL), 15)
+        self.assertEqual(set(ALL) - set(SHARED) - set(RECIPES), {"approval-guards", "policy-gate"})
+        self.assertIn("af0d649836f501a9d2e931a20eec309da84dc689", workflow)
+
+    def test_adaptation_requires_matching_reference(self):
+        with self.assertRaises(ValueError):
+            adapt("")
+
+    def test_workflow_excludes_argo_bootstrap(self):
+        script = (HERE / "prepare-test.sh").read_text()
+        start = script.index('if [[ "$EKS_TEST_SUITE" != tekton-native ]]')
+        end = script.index("prepare_begin registry-login")
+        self.assertIn("prepare_begin argo-rollout", script[start:end])
+        self.assertNotIn("helm upgrade", script[end:])
+
+    @unittest.skipUnless(
+        (CANDIDATE / "examples/tekton/terraform.yaml").exists(), "set PARITY_CANDIDATE to pinned source"
+    )
+    def test_all_profiles_no_mutable_retries(self):
+        template = (CANDIDATE / "examples/tekton/terraform.yaml").read_text()
+        for engine in ["terraform", "tofu"]:
+            lab = SimpleNamespace(
+                ns="fixture",
+                bucket="lab",
+                region="us-east-1",
+                s3prefix="session/state/run",
+                prefix="session",
+                vpc="vpc-abcdef",
+                run_id="run",
+                session="fixture",
+                engine=engine,
+                account="123456789012",
+            )
+            for recipe in RECIPES:
+                spec = pipeline(template, lab, recipe, "image")["spec"]
+                self.assertNotIn("workspaces", spec)
+                self.assertNotIn("finally", spec)
+                plan, gate, apply = spec["tasks"]
+                self.assertEqual(gate["taskRef"]["kind"], "IaCStackApprovalGate")
+                for task in (plan, apply):
+                    self.assertNotIn("retries", task)
+                    (step,) = task["taskSpec"]["steps"]
+                    env = {x["name"]: x["value"] for x in step["env"]}
+                    self.assertEqual(env["PROFILE"], engine)
+                    self.assertEqual(env["IACSTACK_BACKEND"], "s3")
+                    self.assertEqual(env["IACSTACK_S3_PREFIX"], lab.s3prefix)
+                    self.assertNotIn("AWS_SECRET_ACCESS_KEY", env)
+        with self.assertRaises(AssertionError):
+            pipeline(template, lab, "unregistered", "image")
+
+    @unittest.skipUnless(
+        (CANDIDATE / "examples/tekton/terraform.yaml").exists(), "set PARITY_CANDIDATE to pinned source"
+    )
+    def test_candidate_hooks_and_shell(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shutil.copytree(CANDIDATE / "examples/composable-pipeline/scripts", root / "scripts")
+            shutil.copy(CANDIDATE / "examples/tekton/execute.py", root)
+            shutil.copy(HERE / "suite/interruption/forward.sh", root)
+            previous = os.getcwd()
+            try:
+                os.chdir(root)
+                build()
+                source = Path("execute.py").read_text()
+                self.assertLess(
+                    source.index('transport("get-object")'), source.index("require(plan_id() == token)")
+                )
+                self.assertIn('"--if-none-match","*"', source)
+                self.assertIn('"/lab/policy-gate/evaluate.sh"', source)
+                for script in root.rglob("*.sh"):
+                    subprocess.run(["bash", "-n", script], check=True)
+            finally:
+                os.chdir(previous)

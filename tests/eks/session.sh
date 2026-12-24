@@ -153,6 +153,13 @@ case "$EKS_OPERATION" in
     [[ $(kubectl --kubeconfig "$KUBECONFIG" config current-context) == "$EKS_KUBE_CONTEXT" ]]
     kubectl wait --for=condition=Ready node --all --timeout=180s
     step_end PASS 0
+    # Named subsets keep the full profile intact and isolate a disruptive retest.
+    case "$EKS_TEST_SUITE" in
+      tekton-tail|tekton-apply)
+        export EKS_NATIVE_SEGMENT="$EKS_TEST_SUITE"
+        export EKS_TEST_SUITE=tekton-native
+        ;;
+    esac
     step_begin prepare-test-images
     bash tests/eks/prepare-test.sh
     step_end PASS 0

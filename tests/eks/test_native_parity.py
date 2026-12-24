@@ -13,12 +13,24 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "suite"))
 from rfc.infra import Infra, pipeline, RECIPES, SHARED
 from rfc.native_build import adapt, build
-from run import ALL, CASES
+from run import ALL, CASES, native_segment
 
 CANDIDATE = Path(os.environ.get("PARITY_CANDIDATE", "candidate"))
 
 
 class Native(unittest.TestCase):
+    def test_named_native_retests_keep_original_order_and_exclude_unexecuted_cases(self):
+        full = CASES["tekton-native"]
+        self.assertEqual(native_segment(full, "tekton-native", None), full)
+        self.assertEqual(native_segment(full, "tekton-native", "tekton-apply"), ("apply-interruption",))
+        tail = native_segment(full, "tekton-native", "tekton-tail")
+        self.assertEqual((len(tail), tail[0]), (12, "policy-gate"))
+        self.assertEqual(full[:12] + ("apply-interruption",) + tail, full)
+        with self.assertRaises(AssertionError):
+            native_segment(full, "full", "tekton-tail")
+        with self.assertRaises(AssertionError):
+            native_segment(full, "tekton-native", "other")
+
     def test_image_checks_runtime_account_after_private_staging(self):
         recipe = (HERE / "rfc/native.Dockerfile").read_text()
         setup, runtime = recipe.split("USER 10001:10001")

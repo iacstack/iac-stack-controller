@@ -1460,6 +1460,17 @@ fi
         require(not cleanup_errors, "; ".join(cleanup_errors))
 
 
+def native_segment(selected, suite, segment):
+    if not segment:
+        return selected
+    require(suite == "tekton-native", "Only the native suite supports segments")
+    first = selected.index("apply-interruption")
+    if segment == "tekton-apply":
+        return selected[first:first + 1]
+    require(segment == "tekton-tail", "Unknown native segment")
+    return selected[first + 1:]
+
+
 def main():
     global PROGRESS_CONTEXT
     suite = os.environ["EKS_TEST_SUITE"]
@@ -1467,6 +1478,7 @@ def main():
     require(engine in ("terraform", "tofu") and suite in CASES, "Unsupported homologation request")
     from v050.profile import selected_cases
     selected = selected_cases(CASES[suite], suite, os.environ.get("EKS_QUALIFICATION_PROFILE"))
+    selected = native_segment(selected, suite, os.environ.get("EKS_NATIVE_SEGMENT"))
     result_path = Path(os.environ["EKS_PUBLIC_RESULTS"])
     records = {case: "NOT_RUN" for case in selected}
     records["cleanup"] = "NOT_RUN"

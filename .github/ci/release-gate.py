@@ -822,11 +822,45 @@ def packet(args, scope, source, scope_hash):
                 upstreamVerificationSHA256=manifest["upstream_sources"]["sha256"])
 
 
+def integrated_product(root, approval, approved_main, api=gh):
+    candidate = approval["candidateSHA"]
+    if api("compare/" + candidate + "..." + approved_main)["status"] in ("ahead", "identical"):
+        return
+    # Linear protected history cannot retain a non-fast-forward PR head.
+    # Require the exact integration selected in the trusted G2 record.
+    record = approval.get("squashIntegration")
+    need(isinstance(record, dict) and SHA.fullmatch(record["sha"]), "Missing reviewed squash identity")
+    pr = api("pulls/" + run_id(record["pr"]))
+    commit = record["sha"]
+    need(pr["merged"] and pr["merge_commit_sha"] == commit and pr["base"]["ref"] == "main"
+         and pr["head"]["sha"] == candidate
+         and all(pr[k]["repo"]["full_name"] == REPO for k in ("head", "base")),
+         "Frozen product was not integrated by the reviewed PR")
+    subprocess.run(["git", "merge-base", "--is-ancestor", commit, approved_main], cwd=root, check=True)
+    parents = git(root, "show", "-s", "--format=%P", commit).split()
+    need(len(parents) == 1 and git(root, "rev-parse", candidate + "^{tree}") == approval["candidateTree"],
+         "Unexpected squash parents or frozen source tree")
+    need(git(root, "merge-tree", "--write-tree", parents[0], candidate)
+         == git(root, "rev-parse", commit + "^{tree}"), "Squash differs from exact clean merge")
+    # No product, dependency, chart, example or executable may have changed,
+    # either before integration or in the commits between integration and G2.
+    control = {".github/ci/release-gate.py", ".github/ci/scope.py",
+               ".github/workflows/release-process-validation.yml", "tests/release/test_release_gate.py",
+               "AGENTS.md", "RELEASE_PROCESS.md", "docs/release-normal.md",
+               "licensing/release-scopes/" + approval["version"] + ".json",
+               "licensing/artifact-reviews/" + approval["version"] + "-" + approval["packetSHA256"] + ".json"}
+    for revision in (commit, approved_main):
+        diff = git(root, "diff", "--no-renames", "--name-only", "-z", candidate, revision)
+        for path in filter(None, diff.split("\0")):
+            need(path in control or path == "README.md" or
+                 (path.startswith(("docs/", "website/content/docs/")) and path.endswith(".md")),
+                 "Integrated product differs from approved source: " + path)
+
+
 def promote(args, approval, approved_main):
     need(git(CONTROL, "rev-parse", "HEAD") == approved_main,
          "Promotion requires the exact current trusted main control checkout")
-    need(gh("compare/" + approval["candidateSHA"] + "..." + approved_main)["status"] in ("ahead", "identical"),
-         "Frozen product source must be an ancestor of main")
+    integrated_product(CONTROL, approval, approved_main)
     # Verify existing Git tag identity (if any) before copying anything.
     # A different tag is never overwritten.
     existing = subprocess.run(["git", "ls-remote", "--tags", "https://github.com/" + REPO,
@@ -953,6 +987,8 @@ def main():
                  "Producer is not an ancestor of the trusted review")
             approval = dict(data, status="FULL_ARTIFACT_REVIEW_APPROVED", packetSHA256=h,
                             reviewMainSHA=approved_main, reviewSHA256=review_hash)
+            if "squashIntegration" in review:
+                approval["squashIntegration"] = review["squashIntegration"]
             if args.phase == "authorize":
                 print(encode(approval).decode(), end="")
             else:

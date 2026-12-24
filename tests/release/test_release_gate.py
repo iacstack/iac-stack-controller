@@ -103,6 +103,45 @@ class ReleaseGate(unittest.TestCase):
             cli.write_bytes(b"rebuilt")
             with self.assertRaises(ValueError): check()
 
+    def test_squash_requires_trusted_review_pr_and_exact_git_tree(self):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Test", "-c",
+                    "user.email=local@example.invalid", *args], cwd=root, text=True).strip()
+            git("init", "-q", "-b", "main")
+            def commit(name, content):
+                (root / name).write_text(content)
+                git("add", name)
+                git("commit", "-qm", name)
+                return git("rev-parse", "HEAD")
+            commit("go.mod", "module test")
+            git("checkout", "-qb", "candidate")
+            source = commit("controller.go", "frozen")
+            tree = git("rev-parse", "HEAD^{tree}")
+            git("checkout", "-q", "main")
+            commit("AGENTS.md", "control")
+            git("merge", "-q", "--squash", "candidate")
+            git("commit", "-qm", "integrate")
+            merged = git("rev-parse", "HEAD")
+            current = commit("README.md", "release")
+            data = dict(candidateSHA=source, candidateTree=tree, packetSHA256=H, version=V,
+                        squashIntegration=dict(pr=1, sha=merged))
+            repo = dict(full_name=g.REPO)
+            pr = dict(merged=True,merge_commit_sha=merged,base=dict(ref="main",repo=repo),
+                      head=dict(sha=source,repo=repo))
+            def api(key):return pr if key=="pulls/1" else dict(status="diverged")
+            def check(ref=current):g.integrated_product(root,data,ref,api)
+            check()
+            for bad in (dict(merged=False),dict(merge_commit_sha=current),dict(head=dict(sha=current,repo=repo))):
+                with patch.dict(pr,bad),self.assertRaises(ValueError): check()
+            with patch.dict(data,candidateTree=current),self.assertRaises(ValueError): check()
+            with patch.dict(data,squashIntegration=None),self.assertRaises(ValueError): check()
+            changed=commit("controller.go", "different")
+            with self.assertRaises(ValueError): check(changed)
+
     def test_generic_next_version(self):
         scope, manifest, report, accept, security, docs, packet, review = fixture()
         g.scope_check(scope,V,S)

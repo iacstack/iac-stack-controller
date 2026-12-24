@@ -44,6 +44,7 @@ CASES["full"] = ALL
 # short-circuit either cumulative Argo suite.
 CASES.update(rfc=("upgrade", "impact", "window"), impact=("impact",), window=("window",),
              operations=("v050-ondemand", "v050-observability"),
+             observability=("v050-observability",), day2=("v050-ondemand",),
              tekton=("customrun", "decline", "deny", "expire", "cancel", "tamper"))
 AWS_MODULE = "tests/eks/suite/aws"
 INTERRUPTION_MODULE = "tests/eks/suite/interruption"
@@ -385,7 +386,7 @@ fi
             if template == "terminal":
                 alias["contract"] = dict(alias["contract"], reviewDigest=True)
             values["workflows"].append(alias)
-        if os.environ.get("EKS_QUALIFICATION_PROFILE") == "v050" and self.suite in ("full", "operations"):
+        if os.environ.get("EKS_QUALIFICATION_PROFILE") == "v050" and self.suite in ("full", "operations", "observability", "day2"):
             from v050.profile import Qualification
             self.qualification = Qualification(self)
             self.qualification.configure(values)
@@ -1382,6 +1383,12 @@ def main():
                     getattr(lab, case.replace("-", "_"))()
             except Exception:
                 records[case] = "FAIL"
+                # Emit only static source locations. All actual API text stays private.
+                roots = Path(__file__).resolve().parents[1]
+                for frame in traceback.extract_tb(sys.exc_info()[2]):
+                    file = Path(frame.filename).resolve()
+                    if file.is_relative_to(roots) and file.name in ("run.py", "profile.py", "observability.py", "tekton.py", "matrix.py"):
+                        progress(f"fixture={file.name} line={frame.lineno}")
                 progress(f"status=FAIL elapsed_s={time.monotonic()-started:.2f}")
                 traceback.print_exc()
                 break # Fail closed; do not use a compromised test namespace for later tests.

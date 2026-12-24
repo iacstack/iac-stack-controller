@@ -15,7 +15,7 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers, rfc, tekton, operations, impact, window]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers, rfc, tekton, operations, impact, window, day2, observability]
         default: full
       engine:
         description: IaC engine for test only

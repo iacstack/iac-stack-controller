@@ -59,6 +59,16 @@ class Companions(unittest.TestCase):
         for after in [before | {"metadata":{"uid":"recreated","resourceVersion":"42"}}, before | {"metadata":{"uid":"original","resourceVersion":"43"}}, before | {"data":{"agent":"absent","other":"unexpected"}}]:
             with self.assertRaises(AssertionError):assert_prepare_rejection(request,workflow,before,after)
 
+    def test_named_request_conflict_is_not_a_generic_client_error(self):
+        from v050.profile import assert_conflict
+        original = {"metadata":{"uid":"a"}, "spec":{"operation":"verify"}}
+        reply = SimpleNamespace(returncode=5, stdout="", stderr="iacstack: Conflict: existing request payload or stack preconditions differ")
+        assert_conflict(reply, original, original)
+        for rc, error, after in [(2,reply.stderr,original),(5,"Forbidden",original),
+                                 (5,reply.stderr,dict(original, spec={})),(5,reply.stderr,dict(original, metadata={"uid":"b"}))]:
+            with self.assertRaises(AssertionError):
+                assert_conflict(SimpleNamespace(returncode=rc, stdout="", stderr=error), original, after)
+
     def test_full_preserves_all_fifteen_before_features(self):
         baseline = run.CASES["full"]
         self.assertEqual(len(baseline), 15)

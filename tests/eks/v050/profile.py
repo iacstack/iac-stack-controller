@@ -14,6 +14,14 @@ TERMINAL = {"Succeeded", "Failed", "Blocked", "Rejected", "Cancelled", "Expired"
 def selected_cases(baseline, suite, profile):
     return tuple(baseline) + (COMPANIONS if profile == "v050" and suite == "full" else ())
 
+def assert_conflict(response, before, after):
+    # The public CLI maps server-side conflicts to exitOperational. Invalid
+    # local arguments would return 2 without proving the request exists.
+    require(response.returncode == 5 and "Conflict: existing request payload" in response.stderr and
+            not response.stdout.strip() and before["metadata"]["uid"] == after["metadata"]["uid"] and
+            before["spec"] == after["spec"], "Divergent payload was not a verified conflict")
+
+
 def assert_immutable_rejection(response, before, after):
     admission = response.stderr.lower()
     require(response.returncode != 0 and ("cannot be changed" in admission or "immutable" in admission) and before == after,
@@ -153,7 +161,8 @@ class Qualification:
             first = self.request("v050-01-install-a")
             self.run("v050-01-install-a", "local-a", "install")
             require(self.request("v050-01-install-a")["metadata"]["uid"] == first["metadata"]["uid"], "Idempotent submission replaced the request")
-            require(self.run("v050-01-install-a", "local-a", "verify", check=False).returncode == 2, "Divergent idempotency payload did not conflict")
+            conflict = self.run("v050-01-install-a", "local-a", "verify", check=False)
+            assert_conflict(conflict, first, self.request("v050-01-install-a"))
             mutation = self.k("day2-operations", "patch", "iacstackrunrequest", "v050-01-install-a", "--type=merge", "-p", json.dumps({"spec": {"runtimeOverrides": {"operation": "verify"}}}), check=False)
             assert_immutable_rejection(mutation, first["spec"], self.request("v050-01-install-a")["spec"])
         finally:

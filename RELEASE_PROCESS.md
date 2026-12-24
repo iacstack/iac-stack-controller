@@ -1,5 +1,7 @@
 # Release process
 
+For new versions after maintainer adoption, use the [normal version-independent release gate](docs/release-normal.md). The existing version-specific examples and v0.4/v0.5 exceptions below retain their historical scope and are not authorization for another release. The normal gate uses the frozen executable source, private staged artifacts and separate G1/G2 records; it does not change the product contract.
+
 This release process draws on the [Tofu Controller release process](https://github.com/flux-iac/tofu-controller/blob/main/RELEASE_PROCESS.md) and [Kubernetes project practices](https://github.com/kubernetes/kubernetes-template-project), adapted to IaC Stack Controller's release artifacts and validation gates.
 
 For new release candidates, use the [manual qualification flow](docs/release-qualification.md) and [package-once promotion guide](docs/release-artifact-promotion.md). The legacy rebuild workflow below was used for [v0.1.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.1.0). Do not substitute it for promotion after testing a bundle.

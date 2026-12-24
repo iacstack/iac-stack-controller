@@ -1,0 +1,547 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Version-independent release evidence gate. No registry writes."""
+import argparse
+import base64
+from functools import lru_cache
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+REPO = "iacstack/iac-stack-controller"
+SHA = re.compile(r"[a-f0-9]{40}")
+HASH = re.compile(r"[a-f0-9]{64}")
+VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.(0|[1-9][0-9]*))?")
+ID = re.compile(r"[a-zA-Z0-9_.:-]{1,100}")
+TARGETS = {"controller", "runner-opentofu", "runner-terraform", "chart"}
+sys.dont_write_bytecode = True
+CONTROL = Path(__file__).resolve().parents[2]
+# Only these paths can differ when mapping functional test source to the
+# packaged candidate. All unknown paths (including Dockerfile, chart, code,
+# dependencies, runner assets and build scripts) require exact identity.
+HARNESS = (".github/workflows/", "tests/")
+ENVIRONMENTS = {"Kind", "EKS"}
+ENGINES = {"argo", "tekton"}
+TOOLS = {"terraform", "tofu"}
+
+
+def need(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def encode(value):
+    return (json.dumps(value, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def sha(path):
+    need(path.is_file() and not path.is_symlink(), "Missing or linked evidence")
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def read(path):
+    need(path.is_file() and not path.is_symlink() and path.stat().st_size <= 16 * 1024**2,
+         "Missing, linked or oversized JSON evidence")
+    def pairs(items):
+        data = {}
+        for key, value in items:
+            need(key not in data, "Duplicate JSON key: " + key)
+            data[key] = value
+        return data
+    return json.loads(path.read_bytes(), object_pairs_hook=pairs)
+
+
+def write(path, value):
+    with path.open("xb") as stream:
+        stream.write(encode(value))
+
+
+def git(root, *args):
+    return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+
+@lru_cache(maxsize=2048)
+def gh(endpoint):
+    return json.loads(subprocess.check_output(["gh", "api", "repos/" + REPO + "/" + endpoint],
+                                            stderr=subprocess.DEVNULL, timeout=60))
+
+
+def trusted_main(path):
+    main = gh("git/ref/heads/main")["object"]["sha"]
+    need(SHA.fullmatch(main), "Unverified main identity")
+    result = gh("contents/" + path + "?ref=" + main)
+    need(result.get("type") == "file" and result.get("path") == path and result.get("encoding") == "base64",
+         "Missing trusted main record")
+    raw = base64.b64decode("".join(result["content"].split()), validate=True)
+    need(len(raw) <= 16 * 1024**2, "Oversized main record")
+    return json.loads(raw), main, digest(raw)
+
+
+def private_dir(path):
+    need(path.is_absolute() and path.is_dir() and not path.is_symlink(), "Explicit existing private directory required")
+    need(path.resolve() == path and path.stat().st_uid == os.getuid()
+         and not path.stat().st_mode & 0o077, "Private release directory must be owned and mode 0700")
+    return path
+
+
+def source_id(root):
+    return dict(candidateSHA=git(root, "rev-parse", "HEAD"), candidateTree=git(root, "rev-parse", "HEAD^{tree}"))
+
+
+def scope_check(scope, version, source):
+    need(VERSION.fullmatch(version), "Invalid exact release version")
+    need(scope.get("schema") == 1 and scope.get("status") == "approved" and scope.get("gate") == "G1"
+         and scope.get("version") == version and all(scope.get(k) == v for k, v in source.items()),
+         "G1 scope does not approve this exact candidate")
+    previous = scope.get("previousVersion", "")
+    need(VERSION.fullmatch(previous) and previous != version, "Exact previous release baseline required")
+    need(scope.get("distributionModel") == "free-self-hosted-no-linked-paid-service-support",
+         "Changed distribution model needs independent legal review")
+    cases = scope["qualification"]
+    need(isinstance(cases, list) and cases, "No approved qualification cases")
+    keys = set()
+    groups = set()
+    for case in cases:
+        key = case["id"]
+        group = (case["environment"], case["engine"], case["tool"])
+        need(ID.fullmatch(key) and key not in keys and group[0] in ENVIRONMENTS
+             and group[1] in ENGINES and group[2] in TOOLS, "Invalid or duplicate scope case")
+        keys.add(key)
+        groups.add(group)
+    # Normal route requires both motors and tools in both environments;
+    # scoped historical exceptions remain historical and are not implicit.
+    need(groups == {(e, m, t) for e in ENVIRONMENTS for m in ENGINES for t in TOOLS},
+         "Normal qualification must cover both environments, engines and tools")
+    acceptance = scope["acceptance"]
+    need(isinstance(acceptance, list) and acceptance, "No approved packaged acceptance cases")
+    keys = set()
+    installed = set()
+    upgrades = set()
+    for case in acceptance:
+        key = case["id"]
+        need(ID.fullmatch(key) and key not in keys and case["engine"] in ENGINES
+             and case["tool"] in TOOLS and case["mode"] in {"install", "upgrade-rollback"}, "Invalid acceptance scope")
+        keys.add(key)
+        (installed if case["mode"] == "install" else upgrades).add((case["engine"], case["tool"]))
+    need(installed == {(m, t) for m in ENGINES for t in TOOLS}
+         and all(("argo", t) in upgrades for t in TOOLS), "Missing install or published-baseline upgrade/rollback")
+    return scope
+
+
+def source_correspondence(root, candidate, tested):
+    need(SHA.fullmatch(tested), "Invalid tested source")
+    if candidate == tested:
+        return
+    # Refuse missing commits, renames (checked as delete/add), and any
+    # changes outside explicitly recognized harness paths.
+    diff = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", candidate, tested], cwd=root)
+    for item in diff.split(b"\0"):
+        if item:
+            name = item.decode()
+            need(name.startswith(HARNESS), "Tested source differs outside harness: " + name)
+
+
+def run_id(value):
+    need(type(value) is int and value > 0, "Run/job/attempt IDs must be positive integers")
+    return str(value)
+
+
+def pinned_eks_source(repo_root, harness, source):
+    # EKS lab workflows can run from an independent old harness branch
+    # while building an explicit separately checked-out product commit.
+    # Read the exact immutable workflow used by the run, not branch HEAD.
+    workflow = git(repo_root, "show", harness + ":.github/workflows/eks-homologation.yml")
+    for key, expected in (("EKS_CANDIDATE_SHA", source["candidateSHA"]),
+                          ("EKS_EXPECTED_CANDIDATE_TREE", source["candidateTree"])):
+        matches = re.findall(r"^\s*" + key + r":\s*['\"]?([a-f0-9]{40})['\"]?\s*$", workflow, re.M)
+        need(matches == [expected], "EKS workflow does not pin the exact frozen product " + key)
+    need("path: candidate-source" in workflow and "env.EKS_CANDIDATE_SHA" in workflow
+         and "rev-parse HEAD" in workflow and "HEAD^{tree}" in workflow and "EKS_CANDIDATE_DIR" in workflow,
+         "EKS separate checkout/identity verification is absent")
+
+
+def verified_job(repo_root, row, source, api=gh, source_check=source_correspondence, eks_pin=pinned_eks_source):
+    harness = row.get("harnessSHA", row["testedSHA"])
+    need(SHA.fullmatch(harness) and SHA.fullmatch(row["testedSHA"]), "Invalid harness/product identity")
+    run = api("actions/runs/" + run_id(row["runID"]))
+    expected_path = ".github/workflows/iacstack-kind-e2e.yml" if row["environment"] == "Kind" else ".github/workflows/eks-homologation.yml"
+    need(run["id"] == row["runID"] and run["run_attempt"] == row["runAttempt"]
+         and run.get("repository", {}).get("full_name") == REPO
+         and run.get("head_repository", {}).get("full_name") == REPO
+         and run["path"].split("@")[0] == expected_path
+         and run["status"] == "completed" and run["conclusion"] == "success"
+         and run["head_sha"] == harness, "Missing, failed, stale or untrusted qualification run")
+    job = api("actions/jobs/" + run_id(row["jobID"]))
+    need(job["id"] == row["jobID"] and job["run_id"] == row["runID"] and job.get("run_attempt") == row["runAttempt"]
+         and job["head_sha"] == harness and job["name"] == row["jobName"]
+         and job["status"] == "completed" and job["conclusion"] == "success",
+         "Qualification job does not belong to the successful run/attempt")
+    if harness != row["testedSHA"]:
+        need(row["environment"] == "EKS" and row["testedSHA"] == source["candidateSHA"],
+             "Independent harness source is only allowed with explicit EKS product pin")
+        eks_pin(repo_root, harness, source)
+    else:
+        source_check(repo_root, source["candidateSHA"], row["testedSHA"])
+
+
+def rows_exact(rows, expected, keys):
+    need(isinstance(rows, list), "Evidence rows missing")
+    indexed = {}
+    for row in rows:
+        key = row["id"]
+        need(key not in indexed and key in expected, "Unexpected or duplicate evidence case")
+        need(all(row[k] == expected[key][k] for k in keys), "Evidence case scope differs")
+        need(row.get("status") == "PASS" and row.get("assertionsComplete") is True
+             and row.get("cleanupComplete") is True, "Case failed, incomplete or cleanup unproved")
+        indexed[key] = row
+    need(set(indexed) == set(expected), "Required case is missing")
+    return indexed
+
+
+def qualification(report, scope, source, repo_root, verify=verified_job):
+    need(report.get("schema") == 1 and all(report.get(k) == v for k, v in source.items()),
+         "Qualification is for a different candidate")
+    rows = rows_exact(report["cases"], {c["id"]: c for c in scope["qualification"]}, ("environment", "engine", "tool"))
+    for row in rows.values():
+        need(HASH.fullmatch(row["reportSHA256"]), "Missing actual case report digest")
+        verify(repo_root, row, source)
+    # EKS teardown is a separate successful run/receipt, not inferred from
+    # successful tests or count of cases. One cleanup required per named session.
+    sessions = {r["session"] for r in rows.values() if r["environment"] == "EKS"}
+    need(sessions and all(ID.fullmatch(s) for s in sessions), "Missing EKS session identity")
+    actual = set()
+    for row in report["eksCleanup"]:
+        need(row["session"] in sessions and row["session"] not in actual
+             and row["status"] == "PASS" and row["cleanupComplete"] is True
+             and HASH.fullmatch(row["reportSHA256"]), "EKS session cleanup not established")
+        verify(repo_root, dict(row, environment="EKS"), source)
+        actual.add(row["session"])
+    need(sessions == actual, "EKS session is missing cleanup evidence")
+    return report
+
+
+def evidence_file(folder, checksum):
+    need(HASH.fullmatch(checksum), "Invalid evidence digest")
+    path = folder / "reports" / checksum
+    need(path.resolve().is_relative_to(folder) and sha(path) == checksum, "Missing or changed actual private report")
+    return path
+
+
+def verify_reports(folder, report, scope):
+    for row in report["cases"] + report["eksCleanup"]:
+        evidence_file(folder, row["reportSHA256"])
+
+
+def validate_security_reports(folder, security):
+    evidence_file(folder, security["codeReportSHA256"])
+    for scan in security["images"].values():
+        path = evidence_file(folder, scan["reportSHA256"])
+        # Require actual Trivy JSON and verify counts instead of relying
+        # exclusively on the producer's asserted PASS.
+        raw = read(path)
+        need(raw.get("SchemaVersion") == 2 and isinstance(raw.get("Results"), list)
+             and raw["Results"], "Missing scanner results")
+        critical = high_fixable = 0
+        for result in raw["Results"]:
+            vulnerabilities = result.get("Vulnerabilities", []) or []
+            need(isinstance(vulnerabilities, list), "Invalid vulnerabilities")
+            for vuln in vulnerabilities:
+                critical += vuln["Severity"] == "CRITICAL"
+                high_fixable += vuln["Severity"] == "HIGH" and bool(vuln.get("FixedVersion"))
+        need(critical == scan["critical"] == 0 and high_fixable == scan["highFixable"] == 0,
+             "Exact artifact scanner threshold not met")
+
+
+def legal_inputs(root):
+    # Compare only durable license/build/dependency and tracked input facts.
+    # Final artifact inventory still checked by the existing verifier; this
+    # is not an authorization for any new binary.
+    names = git(root, "ls-files", "-z").split("\0")
+    selected = {}
+    for name in names:
+        if name and (name in {"LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "go.mod", "go.sum", "Dockerfile",
+                             "website/package-lock.json"} or name.startswith(("LICENSES/", "licensing/"))
+                         and not name.startswith(("licensing/artifact-reviews/", "licensing/release-scopes/"))
+                         and name != "licensing/source-only-publication-policy.json"):
+            selected[name] = sha(root / name)
+    need(all(k in selected for k in ("LICENSE", "NOTICE", "go.mod", "go.sum", "Dockerfile",
+                                    "licensing/release-review.json", "licensing/upstream-source-index.json")),
+         "Required license/dependency inputs missing")
+    return selected
+
+
+def inventory(bundle):
+    need(bundle.is_dir() and not bundle.is_symlink(), "Private bundle missing")
+    rows = []
+    for path in sorted(bundle.rglob("*")):
+        need(not path.is_symlink() and (path.is_dir() or path.is_file()), "Linked or nonregular bundle member")
+        if path.is_file():
+            need(path.stat().st_nlink == 1, "Hardlinked bundle member")
+            rows.append(dict(path=path.relative_to(bundle).as_posix(), bytes=path.stat().st_size, sha256=sha(path)))
+    need(rows, "Empty release bundle")
+    return rows
+
+
+def manifest_check(manifest, version, source):
+    need(manifest["version"] == version and manifest["source_sha"] == source["candidateSHA"]
+         and manifest["source_tree"] == source["candidateTree"]
+         and set(manifest["digests"]) == TARGETS
+         and all(re.fullmatch(r"sha256:[a-f0-9]{64}", d) for d in manifest["digests"].values())
+         and all(HASH.fullmatch(manifest[key]) for key in ("chart_archive_sha256", "source_archive_sha256"))
+         and re.fullmatch(r"sha256:[a-f0-9]{64}", manifest["source_oci_digest"])
+         and HASH.fullmatch(manifest["upstream_sources"]["sha256"])
+         and HASH.fullmatch(manifest["upstream_sources"]["source_index_sha256"]),
+         "Artifact manifest lacks exact version, source or digest identity")
+
+
+def packet_checks(accept, security, docs, scope, source, manifest, manifest_sha):
+    common = dict(source, version=manifest["version"], manifestSHA256=manifest_sha)
+    for record in (accept, security, docs):
+        need(record.get("schema") == 1 and all(record.get(k) == v for k, v in common.items())
+             and record.get("status") == "PASS", "Stale, failed or incorrectly bound release receipt")
+    rows = rows_exact(accept["cases"], {c["id"]: c for c in scope["acceptance"]}, ("engine", "tool", "mode"))
+    for row in rows.values():
+        need(row.get("digests") == manifest["digests"] and HASH.fullmatch(row["reportSHA256"]),
+             "Packaged acceptance is not bound to actual artifact digests/report")
+        if row["mode"] == "upgrade-rollback":
+            need(row["previousVersion"] == scope["previousVersion"] and row.get("identityPreserved") is True
+                 and row.get("rollbackComplete") is True, "Published baseline upgrade/rollback unproved")
+    targets = TARGETS - {"chart"}
+    need(set(security["images"]) == targets and security.get("codeStatus") == "PASS"
+         and HASH.fullmatch(security["codeReportSHA256"]), "Missing security scope or code report")
+    for target, scan in security["images"].items():
+        need(scan["digest"] == manifest["digests"][target] and scan["status"] == "PASS"
+             and type(scan["critical"]) is int and scan["critical"] == 0
+             and type(scan["highFixable"]) is int and scan["highFixable"] == 0
+             and HASH.fullmatch(scan["reportSHA256"]), "Image security proof is incomplete or failed")
+    need(docs.get("languages") == ["en", "pt-br"] and docs.get("contractReviewed") is True
+         and docs.get("upgradeReviewed") is True and HASH.fullmatch(docs["reportSHA256"]),
+         "Documentation handoff incomplete")
+
+
+def review_check(review, packet_hash, packet):
+    need(review.get("schema") == 1 and review.get("gate") == "G2"
+         and review.get("status") == "approved" and review.get("unresolved") == []
+         and review.get("packetSHA256") == packet_hash
+         and all(review.get(k) == packet[k] for k in ("version", "candidateSHA", "candidateTree",
+                                                     "manifestSHA256", "bundleIndexSHA256", "scopeSHA256"))
+         and review.get("legalInputsReviewed") is True and review.get("actualPayloadAndNoticesReviewed") is True
+         and review.get("applicableUpstreamSourceVerified") is True
+         and review.get("distributionModelUnchanged") is True
+         and review.get("qualificationReviewed") is True and review.get("acceptanceReviewed") is True
+         and review.get("securityReviewed") is True and review.get("documentationReviewed") is True
+         and review.get("approveSourceThenBinary") is True,
+         "G2 missing, unresolved, wrong candidate/digest or wrong distribution scope")
+
+
+def stage(args, scope, source, scope_hash, report):
+    bundle = args.private / "bundle"
+    need(not bundle.exists(), "Existing candidate: reuse exact artifact, never rebuild over it")
+    need(not (args.private / "producer.json").exists(), "Existing producer receipt")
+    # Private staging must be deliberately configured by operator. Packaging
+    # never receives a GitHub or registry publication credential.
+    env = {k: v for k, v in os.environ.items() if k not in
+           {"GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG", "ORAS_REGISTRY_CONFIG", "DOCKER_CONFIG"}}
+    # Empty local auth config; do not inherit an ambient registry login.
+    auth = args.private / "empty-docker-auth"
+    auth.mkdir(mode=0o700)
+    (auth / "config.json").write_text('{"auths":{}}')
+    env["DOCKER_CONFIG"] = str(auth)
+    env.update(VERSION=args.version, BUNDLE=str(bundle), IACSTACK_PRODUCT_SHA=source["candidateSHA"],
+               GITHUB_SHA=git(CONTROL, "rev-parse", "HEAD"),
+               GITHUB_WORKFLOW_SHA=git(CONTROL, "rev-parse", "HEAD"),
+               GITHUB_REPOSITORY=REPO, GITHUB_SERVER_URL="https://github.com",
+               GITHUB_STEP_SUMMARY=str(args.private / "private-summary.md"),
+               EVIDENCE_RUN_ID=str(next(row["runID"] for row in report["cases"] if row["environment"] == "Kind")))
+    with (args.private / "private-package.log").open("xb") as log:
+        subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "package"],
+                       cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+    manifest = read(bundle / "manifest.json")
+    manifest_check(manifest, args.version, source)
+    write(args.private / "bundle-index.json", {"schema": 1, "files": inventory(bundle)})
+    write(args.private / "producer.json", dict(source, schema=1, version=args.version,
+          controlPlaneSHA=env["GITHUB_SHA"], scopeSHA256=scope_hash,
+          qualificationSHA256=sha(args.private / "qualification.json"), manifestSHA256=sha(bundle / "manifest.json"),
+          bundleIndexSHA256=sha(args.private / "bundle-index.json"), legalInputs=legal_inputs(args.candidate)))
+    print("Private candidate staged. No publication; retain directory; use packet after acceptance.")
+
+
+def packet(args, scope, source, scope_hash):
+    folder, bundle = args.private, args.private / "bundle"
+    manifest = read(bundle / "manifest.json")
+    manifest_check(manifest, args.version, source)
+    manifest_sha = sha(bundle / "manifest.json")
+    index = read(folder / "bundle-index.json")
+    need(index == {"schema": 1, "files": inventory(bundle)}, "Payload differs from staged artifact")
+    producer = read(folder / "producer.json")
+    expected = dict(source, schema=1, version=args.version, scopeSHA256=scope_hash,
+                    qualificationSHA256=sha(folder / "qualification.json"), manifestSHA256=manifest_sha,
+                    bundleIndexSHA256=sha(folder / "bundle-index.json"), legalInputs=legal_inputs(args.candidate))
+    need(all(producer.get(k) == v for k, v in expected.items()), "Producer binding or license inputs changed")
+    need(SHA.fullmatch(producer["controlPlaneSHA"]), "Producer control-plane identity missing")
+    # Independently recheck OCI, exact source archive and recorded actual
+    # upstream inspection using the candidate's existing tools. No downloads.
+    env = dict(os.environ, VERSION=args.version, BUNDLE=str(bundle))
+    subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "check"],
+                   cwd=args.candidate, env=env, check=True, stdout=subprocess.DEVNULL)
+    acceptance, security, docs = (read(folder / name) for name in ("acceptance.json", "security.json", "documentation.json"))
+    packet_checks(acceptance, security, docs, scope, source, manifest, manifest_sha)
+    for row in acceptance["cases"]:
+        evidence_file(folder, row["reportSHA256"])
+    validate_security_reports(folder, security)
+    evidence_file(folder, docs["reportSHA256"])
+    # Whitelist sanitized metadata only. Private paths, case logs, cloud
+    # identifiers, full file inventory and scanner reports stay on private disk.
+    return dict(source, schema=1, version=args.version, manifestSHA256=manifest_sha,
+                bundleIndexSHA256=expected["bundleIndexSHA256"], scopeSHA256=scope_hash,
+                producerSHA256=sha(folder / "producer.json"), qualificationSHA256=expected["qualificationSHA256"],
+                acceptanceSHA256=sha(folder / "acceptance.json"), securitySHA256=sha(folder / "security.json"),
+                documentationSHA256=sha(folder / "documentation.json"), legalInputsSHA256=digest(encode(expected["legalInputs"])),
+                digests=manifest["digests"], sourceArchiveSHA256=manifest["source_archive_sha256"],
+                sourceOCIDigest=manifest["source_oci_digest"], sourceIndexSHA256=manifest["upstream_sources"]["source_index_sha256"],
+                upstreamVerificationSHA256=manifest["upstream_sources"]["sha256"])
+
+
+def promote(args, approval, approved_main):
+    need(git(CONTROL, "rev-parse", "HEAD") == approved_main,
+         "Promotion requires the exact current trusted main control checkout")
+    need(gh("compare/" + approval["candidateSHA"] + "..." + approved_main)["status"] in ("ahead", "identical"),
+         "Frozen product source must be an ancestor of main")
+    # Verify existing Git tag identity (if any) before copying anything.
+    # A different tag is never overwritten.
+    existing = subprocess.run(["git", "ls-remote", "--tags", "https://github.com/" + REPO,
+                               "refs/tags/" + args.version, "refs/tags/" + args.version + "^{}"],
+                              capture_output=True, text=True, check=True)
+    refs = dict((ref, value) for value, ref in (line.split() for line in existing.stdout.splitlines()))
+    if refs:
+        tag = "refs/tags/" + args.version
+        need(refs.get(tag + "^{}", refs.get(tag)) == approval["candidateSHA"], "Existing Git tag differs")
+    token, actor = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_ACTOR")
+    need(token and actor, "Explicit authorized registry credentials required")
+    bundle = args.private / "bundle"
+    manifest_path = bundle / "manifest.json"
+    manifest = read(manifest_path)
+    need(sha(manifest_path) == approval["manifestSHA256"], "Approved manifest changed")
+    spec = importlib.util.spec_from_file_location("release_source", args.candidate / ".github/ci/release-source.py")
+    helper = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(helper)
+    helper.check(bundle, manifest_path)
+    targets = {t: ("ghcr.io/iacstack/charts/iacstack-controller:" + args.version[1:] if t == "chart"
+                   else "ghcr.io/iacstack/iacstack-" + t + ":" + args.version) for t in sorted(TARGETS)}
+    with tempfile.TemporaryDirectory(prefix="release-auth-", dir=args.private) as temporary:
+        config = Path(temporary) / "registry.json"
+        config.write_text('{"auths":{}}')
+        config.chmod(0o600)
+        env = dict(os.environ, ORAS_REGISTRY_CONFIG=str(config), DOCKER_CONFIG=temporary)
+        subprocess.run(["oras", "login", "--registry-config", str(config), "ghcr.io", "--username", actor,
+                        "--password-stdin"], input=token.encode(), env=env, capture_output=True, check=True)
+        skip = set()
+        for target, ref in targets.items():
+            actual = subprocess.run(["oras", "manifest", "fetch", "--registry-config", str(config),
+                                     "--descriptor", ref], env=env, capture_output=True, text=True)
+            if actual.returncode == 0:
+                need(json.loads(actual.stdout)["digest"] == manifest["digests"][target],
+                     "Existing registry tag differs")
+                skip.add(target)
+            else:
+                need(re.search(r"MANIFEST_UNKNOWN|NAME_UNKNOWN|404\s*Not\s*Found|manifest unknown|name unknown|: not found",
+                               actual.stderr, re.I), "Cannot verify registry destination state")
+        # G2 authorizes the specific source and binaries, in that order.
+        # Publish source only, then prove actual anonymous access before
+        # allowing any non-source copy. The legacy fixed-version gate is
+        # neither invoked nor relaxed; this gate is independent.
+        helper.copy_source(bundle, manifest, "iacstack", ["--registry-config", str(config)], env)
+        source_proof = helper.verify(manifest_path, "iacstack")
+        need(source_proof["sha256"] == manifest["source_archive_sha256"], "Source anonymous access proof differs")
+        # Detect private transport drift again before public binary writes.
+        need(read(args.private / "bundle-index.json") == {"schema": 1, "files": inventory(bundle)}
+             and sha(args.private / "bundle-index.json") == approval["bundleIndexSHA256"], "Accepted bundle changed")
+        for target, ref in targets.items():
+            want = manifest["digests"][target]
+            if target not in skip:
+                subprocess.run(["oras", "cp", "--to-registry-config", str(config), "--from-oci-layout",
+                                str(bundle / target) + "@" + want, ref], env=env, check=True,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            actual = json.loads(subprocess.check_output(["oras", "manifest", "fetch", "--registry-config", str(config),
+                                                         "--descriptor", ref], env=env, stderr=subprocess.DEVNULL))
+            need(actual["digest"] == want, "Published image/chart digest differs")
+    # Anonymous manifest fetch only. Full anonymous consumer pull and
+    # release draft / Latest are separate post-promotion acceptance tasks.
+    with tempfile.TemporaryDirectory(prefix="release-anonymous-", dir=args.private) as temporary:
+        config = Path(temporary) / "registry.json"
+        config.write_text('{"auths":{}}')
+        env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
+        env.update(ORAS_REGISTRY_CONFIG=str(config), DOCKER_CONFIG=temporary)
+        for target, ref in targets.items():
+            actual = json.loads(subprocess.check_output(["oras", "manifest", "fetch", "--registry-config", str(config),
+                                                         "--descriptor", ref], env=env, stderr=subprocess.DEVNULL))
+            need(actual["digest"] == manifest["digests"][target], "Anonymous registry digest differs")
+    receipt = dict(manifest, publication_profile="generic-private-g2", main_sha=approved_main,
+                   accepted_manifest_sha256=approval["manifestSHA256"], packet_sha256=approval["packetSHA256"],
+                   review_sha256=approval["reviewSHA256"], corresponding_source=source_proof)
+    out = args.private / "promotion.json"
+    if out.exists():
+        need(read(out) == receipt, "Existing promotion receipt differs")
+    else:
+        write(out, receipt)
+    print("PASS: promoted exact accepted digests; anonymous source and manifest reads verified. No GitHub release/tag created.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("phase", choices=("preflight", "stage", "packet", "authorize", "promote"))
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--candidate", type=Path, required=True)
+    parser.add_argument("--private", type=Path, required=True)
+    args = parser.parse_args()
+    private_dir(args.private)
+    need(VERSION.fullmatch(args.version), "Exact release version required")
+    need(not git(args.candidate, "status", "--porcelain"), "Candidate checkout is dirty")
+    need(not git(CONTROL, "status", "--porcelain"), "Release control checkout is dirty")
+    source = source_id(args.candidate)
+    scope, main_sha, scope_hash = trusted_main("licensing/release-scopes/" + args.version + ".json")
+    scope_check(scope, args.version, source)
+    subprocess.run([sys.executable, "-B", str(args.candidate / "scripts/check-license.py")],
+                   cwd=args.candidate, check=True, stdout=subprocess.DEVNULL)
+    if args.phase == "preflight":
+        print("PASS: exact source, static legal inputs and approved G1 scope; no distribution authorization")
+        return
+    report = qualification(read(args.private / "qualification.json"), scope, source, args.candidate)
+    verify_reports(args.private, report, scope)
+    if args.phase == "stage":
+        stage(args, scope, source, scope_hash, report)
+    else:
+        data = packet(args, scope, source, scope_hash)
+        raw = encode(data)
+        if args.phase == "packet":
+            print(raw.decode(), end="")
+        else:
+            h = digest(raw)
+            review, approved_main, review_hash = trusted_main("licensing/artifact-reviews/" + args.version + "-" + h + ".json")
+            review_check(review, h, data)
+            need(gh("compare/" + read(args.private / "producer.json")["controlPlaneSHA"] + "..." + approved_main)["status"] in ("ahead", "identical"),
+                 "Producer is not an ancestor of the trusted review")
+            approval = dict(data, status="FULL_ARTIFACT_REVIEW_APPROVED", packetSHA256=h,
+                            reviewMainSHA=approved_main, reviewSHA256=review_hash)
+            if args.phase == "authorize":
+                print(encode(approval).decode(), end="")
+            else:
+                promote(args, approval, approved_main)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:
+        raise SystemExit("RELEASE BLOCKED: " + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__)) from None

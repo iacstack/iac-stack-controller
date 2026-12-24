@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Offline tests of the ordinary release gate; no credentials, cluster or registry."""
+import importlib.util
+from pathlib import Path
+import copy
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location("gate", ROOT / ".github/ci/release-gate.py")
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+S = {"candidateSHA": "a"*40, "candidateTree": "b"*40}
+H = "c"*64
+D = {t: "sha256:" + "d"*64 for t in g.TARGETS}
+V = "v3.2.1"
+
+
+def fixture():
+    q = [dict(id=f"{e}-{m}-{t}-lifecycle", environment=e, engine=m, tool=t)
+         for e in ("Kind","EKS") for m in ("argo","tekton") for t in ("terraform","tofu")]
+    a = [dict(id=f"{m}-{t}-install", engine=m, tool=t, mode="install")
+         for m in ("argo", "tekton") for t in ("terraform", "tofu")]
+    a += [dict(id=f"argo-{t}-upgrade", engine="argo", tool=t, mode="upgrade-rollback") for t in ("terraform","tofu")]
+    scope = dict(S, schema=1, status="approved", gate="G1", version=V, previousVersion="v3.2.0",
+                 distributionModel="free-self-hosted-no-linked-paid-service-support", qualification=q, acceptance=a)
+    manifest = dict(version=V, source_sha=S["candidateSHA"], source_tree=S["candidateTree"], digests=D,
+                    chart_archive_sha256=H, source_archive_sha256=H, source_oci_digest="sha256:"+H,
+                    upstream_sources=dict(sha256=H, source_index_sha256=H))
+    verified = dict(status="PASS", assertionsComplete=True, cleanupComplete=True, reportSHA256=H)
+    rows = [dict(c, **verified, session="test-session", runID=123, runAttempt=1, jobID=456, jobName="session",
+                 testedSHA=S["candidateSHA"]) for c in q]
+    report = dict(S, schema=1, cases=rows, eksCleanup=[dict(verified, session="test-session", runID=124, runAttempt=1,
+                                   jobID=457, jobName="session", testedSHA=S["candidateSHA"])])
+    common = dict(S, schema=1, version=V, manifestSHA256=H, status="PASS")
+    accept = dict(common, cases=[dict(c, **verified, digests=D, previousVersion=scope["previousVersion"],
+                                       identityPreserved=True, rollbackComplete=True) for c in a])
+    security = dict(common, codeStatus="PASS", codeReportSHA256=H, images={
+        t: dict(digest=D[t], status="PASS", critical=0, highFixable=0, reportSHA256=H) for t in g.TARGETS-{"chart"}})
+    docs = dict(common, languages=["en", "pt-br"], contractReviewed=True, upgradeReviewed=True, reportSHA256=H)
+    packet = dict(S, version=V, manifestSHA256=H, bundleIndexSHA256=H, scopeSHA256=H)
+    review = dict(packet, schema=1, gate="G2", status="approved", unresolved=[], packetSHA256=H,
+                  **{k: True for k in ("legalInputsReviewed", "actualPayloadAndNoticesReviewed",
+                    "applicableUpstreamSourceVerified", "distributionModelUnchanged", "qualificationReviewed",
+                    "acceptanceReviewed", "securityReviewed", "documentationReviewed", "approveSourceThenBinary")})
+    return scope, manifest, report, accept, security, docs, packet, review
+
+
+class ReleaseGate(unittest.TestCase):
+    def test_generic_next_version(self):
+        scope, manifest, report, accept, security, docs, packet, review = fixture()
+        g.scope_check(scope,V,S)
+        g.manifest_check(manifest,V,S)
+        g.qualification(report,scope,S,Path("."),verify=lambda *a: None)
+        g.packet_checks(accept,security,docs,scope,S,manifest,H)
+        g.review_check(review,H,packet)
+
+    def test_scope_approved_and_complete(self):
+        for mutation in (lambda s: s.update(status="pending"),lambda s: s.update(version="v3.1.1"),
+                         lambda s: s.update(candidateSHA="f"*40),
+                         lambda s: s.update(distributionModel="paid"),
+                         lambda s: s["qualification"].pop(),
+                         lambda s: s["acceptance"].pop()):
+            scope = fixture()[0]
+            mutation(scope)
+            with self.assertRaises(ValueError):
+                g.scope_check(scope,V,S)
+
+    def test_qualification_cases_invalid(self):
+        for mutation in (lambda s: s["cases"].pop(), lambda s: s["cases"].append(s["cases"][0]),
+                         lambda s: s["cases"][0].update(status="FAIL"),
+                         lambda s: s["cases"][0].update(assertionsComplete=False),
+                         lambda s: s.update(eksCleanup=[]),
+                         lambda s: s["eksCleanup"][0].update(cleanupComplete=False)):
+            scope, _, report, *_=fixture()
+            mutation(report)
+            with self.assertRaises(ValueError):
+                g.qualification(report,scope,S,Path("."),verify=lambda *a: None)
+
+    def test_remote_job_identity_and_failure(self):
+        scope, _, report, *_ = fixture()
+        row = report["cases"][0]
+        run = dict(id=123, run_attempt=1, repository={"full_name":g.REPO}, head_repository={"full_name":g.REPO},
+                   path=".github/workflows/iacstack-kind-e2e.yml",status="completed",conclusion="success",head_sha=S["candidateSHA"])
+        job = dict(id=456, run_id=123, run_attempt=1, head_sha=S["candidateSHA"], name="session",
+                   status="completed", conclusion="success")
+        def api(p): return run if "/runs/" in p else job
+        g.verified_job(Path("."),row,S,api,lambda *a: None)
+        for field,value in (("conclusion","failure"),("run_attempt",2),("head_sha","f"*40)):
+            with patch.dict(run,{field:value}):
+                with self.assertRaises(ValueError): g.verified_job(Path("."),row,S,api,lambda *a: None)
+        with patch.dict(job,{"run_attempt":2}):
+            with self.assertRaises(ValueError): g.verified_job(Path("."),row,S,api,lambda *a: None)
+
+    def test_separate_eks_harness_pins_exact_candidate(self):
+        _, _, report, *_ = fixture()
+        row = next(r for r in report["cases"] if r["environment"] == "EKS")
+        row["harnessSHA"] = "f"*40
+        run = dict(id=123, run_attempt=1, repository={"full_name":g.REPO}, head_repository={"full_name":g.REPO},
+                   path=".github/workflows/eks-homologation.yml",status="completed",conclusion="success",head_sha=row["harnessSHA"])
+        job = dict(id=456, run_id=123, run_attempt=1, head_sha=row["harnessSHA"], name="session",
+                   status="completed", conclusion="success")
+        def api(p): return run if "/runs/" in p else job
+        workflow = f"EKS_CANDIDATE_SHA: '{S['candidateSHA']}'\nEKS_EXPECTED_CANDIDATE_TREE: '{S['candidateTree']}'\npath: candidate-source\nenv.EKS_CANDIDATE_SHA\nrev-parse HEAD\nHEAD^{{tree}}\nEKS_CANDIDATE_DIR"
+        with patch.object(g,"git",return_value=workflow):
+            g.verified_job(Path("."),row,S,api)
+        with patch.object(g,"git",return_value=workflow.replace(S["candidateTree"],"e"*40)):
+            with self.assertRaises(ValueError):
+                g.verified_job(Path("."),row,S,api)
+
+    def test_exact_source_or_harness_only(self):
+        g.source_correspondence(Path("."),S["candidateSHA"],S["candidateSHA"])
+        with patch.object(g.subprocess,"check_output",return_value=b"tests/e2e/fixture.py\0.github/workflows/eks-homologation.yml\0"):
+            g.source_correspondence(Path("."),S["candidateSHA"],"f"*40)
+        for name in (b"internal/controller/controller.go\0",b"Dockerfile\0",b"go.sum\0",b"new-unknown-file\0"):
+            with patch.object(g.subprocess,"check_output",return_value=name):
+                with self.assertRaises(ValueError):
+                    g.source_correspondence(Path("."),S["candidateSHA"],"f"*40)
+
+    def test_artifact_acceptance_and_security(self):
+        for mutation in (lambda a,s,d: a["cases"][0].update(digests={}),
+                         lambda a,s,d: a["cases"][-1].update(rollbackComplete=False),
+                         lambda a,s,d: a.update(manifestSHA256="f"*64),
+                         lambda a,s,d: s["images"]["controller"].update(highFixable=1),
+                         lambda a,s,d: s["images"].pop("runner-terraform"),
+                         lambda a,s,d: d.update(contractReviewed=False)):
+            scope, manifest, _, accept, security, docs, *_ = fixture()
+            mutation(accept,security,docs)
+            with self.assertRaises(ValueError):
+                g.packet_checks(accept,security,docs,scope,S,manifest,H)
+
+    def test_no_premature_publication_and_g2_binding(self):
+        for field,value in (("status","pending"),("approveSourceThenBinary",False),("legalInputsReviewed",False),
+                            ("actualPayloadAndNoticesReviewed",False),("unresolved",["source unresolved"]),
+                            ("candidateTree","f"*40),("packetSHA256","f"*64),("bundleIndexSHA256","f"*64),
+                            ("scopeSHA256","f"*64),("manifestSHA256","f"*64)):
+            *_, packet, review = fixture()
+            review[field] = value
+            with self.assertRaises(ValueError): g.review_check(review,H,packet)
+        # Actual orchestrator refuses approval before promotion call.
+        # The only registry write entry is promote; all other phases are read-only/private.
+        import inspect
+        main = inspect.getsource(g.main)
+        self.assertLess(main.index("review_check(review, h, data)"),main.index("promote(args, approval, approved_main)"))
+        promote = inspect.getsource(g.promote)
+        self.assertLess(promote.index("helper.verify(manifest_path"),promote.index('"oras", "cp"'))
+        self.assertNotIn("upload-artifact", inspect.getsource(g.stage))
+
+
+if __name__ == "__main__":
+    unittest.main()

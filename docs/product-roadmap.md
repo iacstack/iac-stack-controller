@@ -61,9 +61,9 @@ The products stay independent. The official integration is optional, workflow-fi
 
 ### Sprint 4 — February 15–26: MCP, observability and platform experience
 
-The [RFC-006 MCP integration proposal](design/rfc-006-mcp-integration.md) defines two optional, independently released servers (Stack diagnostics plus authorized requests, and read-only Gate evaluation), with no presumed controller changes. The Stack MCP read-only milestone is internal; its first public delivery includes qualified opt-in operations. RFC-005 remains a separate controller proposal for drift-remediation windows and safe manual retry.
+The [RFC-006 MCP integration proposal](design/rfc-006-mcp-integration.md) defines two optional, independently released servers (Stack diagnostics plus authorized requests, and read-only Gate evaluation), with no presumed controller changes. The initial implementation is Stack MCP only; Gate MCP is deferred to a future independent delivery. The Stack MCP read-only milestone is internal; its first public delivery includes qualified opt-in operations. RFC-005 remains a separate controller proposal for drift-remediation windows and safe manual retry.
 
-- [ ] Policy Gate MCP: local, read-only evaluation and structured feedback; no mutation of source code or infrastructure by the server.
+- [ ] Policy Gate MCP (deferred, separate future delivery): local, read-only evaluation and structured feedback; no mutation of source code or infrastructure by the server.
 - [ ] IaC Stack MCP (RFC-006): diagnostic reads (status, fleet, dependencies, available history, steps, logs and authorized artifact references) and qualified opt-in reconcile/OnDemand requests with explicit confirmation; retry only if supported safely. Preserve RBAC, GitOps ownership and governance; no autonomous approval, direct apply or spec edits.
 - [ ] Add contract tests for the MCP surfaces and their authorization/error behavior.
 - [ ] Deliver Backstage plugin under [RFC-004](design/rfc-004-backstage-integration.md): catalog/self-service, diagnostic reads, history, dependency topology and authorized operations. Read-only is an internal milestone, not the public plugin scope. Existing POC preview is not live integration evidence.

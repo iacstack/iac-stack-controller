@@ -58,8 +58,17 @@ func (a *Adapter) Get(ctx context.Context, req ex.Request) (*ex.Run, error) {
 	if err != nil {
 		return nil, err
 	}
-	run, _ := a.observe(req, pr, children)
-	return run, nil
+	run, gate := a.observe(req, pr, children)
+	return publicObservation(run, gate), nil
+}
+
+func publicObservation(run *ex.Run, gate *Object) *ex.Run {
+	// The CustomRun controller must acknowledge the gate before exposing a
+	// decision. The CLI and DeliverApproval both require an initialized gate.
+	if gate != nil && run.Approval != nil && run.Approval.Pending && State(gate) != "Unknown" {
+		run.Approval = nil
+	}
+	return run
 }
 
 func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Object) (*ex.Run, *Object) {

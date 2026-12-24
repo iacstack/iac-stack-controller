@@ -32,6 +32,13 @@ func TestIntermediateGate(t *testing.T) {
 	if w.ContractError || w.Phase != ex.Waiting || !w.Approval.Pending || w.Authorization != "" {
 		t.Fatal(w)
 	}
+	if publicObservation(w, gate).Approval == nil {
+		t.Fatal("initialized gate was hidden")
+	}
+	delete(obj(gate.Object["status"]), "conditions")
+	if got := publicObservation(a.observe(req, pr, children)); got.Approval != nil || got.Authorization != "" {
+		t.Fatal("gate was exposed before acknowledgement")
+	}
 	obj(gate.Object["status"])["conditions"] = []any{M{"type": "Succeeded", "status": "True"}}
 	if got, _ := a.observe(req, pr, children); !got.ContractError {
 		t.Fatal("native success without delivery accepted")

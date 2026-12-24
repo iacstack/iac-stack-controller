@@ -2,7 +2,7 @@
 
 - **Status:** Proposta para refinamento, implementação e homologação. Não representa funcionalidade publicada.
 - **Baseline:** IaC Stack Controller v0.5.0 e IaC Policy Gate v1.1.0.
-- **Roadmap:** Q1 2027, experiência agent-friendly. Evolução independente das RFC-004 (Backstage) e RFC-005 (janelas de remediação de drift). Não condicionar o release estável do core à maturidade de integrações opcionais.
+- **Roadmap:** Q1 2027, experiência agent-friendly. Evolução independente das RFC-004 (Backstage) e RFC-005 (janelas de remediação de drift e retry manual). Não condicionar o release estável do core à maturidade de integrações opcionais.
 - **Relacionados:** [contrato de execução](../iacstack-execution-contract.md), [gatilhos](../reconciliation-triggers.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-002](rfc-002-observability-grafana.md), [RFC-003](rfc-003-ondemand-overrides.md), [RFC-004](rfc-004-backstage-integration.md), [RFC-005](rfc-005-change-windows.md), [roadmap](../product-roadmap.md).
 
 ## 1. Contexto e objetivo
@@ -67,7 +67,7 @@ Apresentar histórico disponível por stack a partir dos pedidos e execuções/a
 | --- | --- |
 | `request_reconciliation` | Solicitar nova reconciliação de IaCStack existente via slot IaCStackReconcileRequest, com UID, sequence e precondição de concorrência. Não patchar spec/status nem iniciar Workflow diretamente. |
 | `request_run` | Criar IaCStackRunRequest imutável para stack elegível, tipagem/allowlist de runtimeOverrides, alvo autorizado, UID/generation/revision e idempotência. Não criar IaCStack nem trocar alias, fonte, backend, credenciais ou política. |
-| `request_retry` | Só se houver contrato público de retry manual delegável e comprovadamente seguro. A v0.5.0 possui política automática de retry; isso não comprova um comando/API manual específico. Inventariar no protótipo; se não existir, manter indisponível com explicação e propor evolução aditiva separada, sem simular retry com novo run ou patch/unlock administrativo. |
+| `request_retry` | Só se houver contrato público de retry manual delegável e comprovadamente seguro. A v0.5.0 possui política automática e mecanismo administrativo por anotação; a [RFC-005](rfc-005-change-windows.md#9-retry-manual-seguro-e-delegável) propõe o contrato delegável e CLI. Manter indisponível até publicação/qualificação; não simular retry com novo run ou patch/unlock administrativo. |
 | `get_operation_result` | Acompanhar solicitação até estado terminal quando disponível, distinguindo aceite, bloqueio, espera, rejeição e resultado, inclusive timeout/retentativa. Não fazer polling infinito nem concluir sucesso pela resposta de criação. |
 
 O mesmo usuário pode pedir reconciliação de stack existente e operação OnDemand permitida sem alterar sua intenção GitOps. A execução continua seguindo workflow, aprovação humana, política, autorização técnica, janelas de drift quando aplicáveis à origem e exclusividade. Um pedido intencional não é autorização de apply.

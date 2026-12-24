@@ -14,6 +14,36 @@ WORKFLOW = ".github/workflows/release.yml"
 PHASES = ("stage", "prepare-acceptance", "scan-controller", "packet", "promote", "latest")
 
 
+def verify_image_attestations(bundle, digests):
+    """Verify BuildKit OCI reference, attestation bytes and SPDX package inventory."""
+    for image in ("controller", "runner-terraform", "runner-opentofu"):
+        layout = bundle / image
+        def blob(digest):
+            algorithm, separator, value = digest.partition(":")
+            g["need"](algorithm == "sha256" and separator and g["HASH"].fullmatch(value), "Invalid OCI digest")
+            path = layout / "blobs/sha256" / value
+            g["need"](g["sha"](path) == value, "OCI attestation digest differs")
+            return g["read"](path)
+        descriptors = blob(digests[image])["manifests"]
+        runtime, = [d for d in descriptors if d.get("platform") == {"os": "linux", "architecture": "amd64"}]
+        proofs = set()
+        for descriptor in descriptors:
+            annotations = descriptor.get("annotations", {})
+            if (annotations.get("vnd.docker.reference.type") != "attestation-manifest"
+                    or annotations.get("vnd.docker.reference.digest") != runtime["digest"]):
+                continue
+            for layer in blob(descriptor["digest"])["layers"]:
+                if layer["mediaType"] != "application/vnd.in-toto+json":
+                    continue
+                statement = blob(layer["digest"])
+                kind, contents = statement["predicateType"], statement["predicate"]
+                if kind == "https://spdx.dev/Document" and contents.get("spdxVersion") and contents.get("packages"):
+                    proofs.add("sbom")
+                if kind == "https://slsa.dev/provenance/v1" and contents.get("buildDefinition") and contents.get("runDetails"):
+                    proofs.add("provenance")
+        g["need"](proofs == {"sbom", "provenance"}, "Missing packaged SPDX inventory or provenance for " + image)
+
+
 def verify_producer(folder, version):
     producer = g["read"](folder / "producer.json")
     run = g["gh"]("actions/runs/" + g["run_id"](producer["producerRunID"]))
@@ -87,6 +117,9 @@ def main():
         print("Review packet SHA-256", g["digest"](raw))
     else:
         subprocess.run(command, check=True)
+        if args.phase == "stage":
+            bundle = folder / "bundle"
+            verify_image_attestations(bundle, g["read"](bundle / "manifest.json")["digests"])
 
 
 if __name__ == "__main__":

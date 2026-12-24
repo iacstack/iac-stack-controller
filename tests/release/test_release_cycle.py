@@ -1,6 +1,9 @@
 import importlib.util
 from pathlib import Path
 import unittest
+import hashlib
+import json
+import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,3 +44,30 @@ class ProducerTests(unittest.TestCase):
         scope["cloudScope"]["providerInputsChanged"] = True
         with self.assertRaises(ValueError):
             gate.scope_check(scope, fixture["V"], fixture["S"])
+
+    def test_attestation_must_reference_runtime_and_contain_packages(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            def layout(image, packages):
+                folder = root / image / "blobs/sha256"
+                folder.mkdir(parents=True, exist_ok=True)
+                def blob(data):
+                    raw = json.dumps(data).encode()
+                    value = hashlib.sha256(raw).hexdigest()
+                    (folder / value).write_bytes(raw)
+                    return "sha256:" + value
+                runtime = blob({"layers": []})
+                layers = []
+                for kind, predicate in [("https://spdx.dev/Document", dict(spdxVersion="SPDX-2.3", packages=packages)),
+                                        ("https://slsa.dev/provenance/v1", dict(buildDefinition={"x": 1}, runDetails={"x": 1}))]:
+                    layers.append(dict(mediaType="application/vnd.in-toto+json",
+                                       digest=blob(dict(predicateType=kind, predicate=predicate))))
+                return blob({"manifests": [dict(platform=dict(os="linux", architecture="amd64"), digest=runtime),
+                            dict(digest=blob(dict(layers=layers)), annotations={
+                                "vnd.docker.reference.type": "attestation-manifest",
+                                "vnd.docker.reference.digest": runtime})]})
+            digests = {k: layout(k, [{"name": k}]) for k in ("controller", "runner-terraform", "runner-opentofu")}
+            cycle.verify_image_attestations(root, digests)
+            digests["runner-terraform"] = layout("runner-terraform", [])
+            with self.assertRaisesRegex(ValueError, "runner-terraform"):
+                cycle.verify_image_attestations(root, digests)

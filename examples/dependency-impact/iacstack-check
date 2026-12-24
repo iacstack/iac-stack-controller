@@ -15,9 +15,15 @@ def require(valid):
 request = json.loads(base64.b64decode(os.environ["IACSTACK_CHECK"], validate=True))
 spec = request["spec"]
 require(request["version"] == "v1" and spec["operation"] == "Check")
-require(request["resolvedSource"] == {"reference": "v1", "binding": "local"})
+if spec["alias"] == "window-probe":
+    require(request["resolvedSource"] == {"reference": "v1", "binding": "local"})
+elif spec["alias"] == "tofu":
+    require(request["resolvedSource"] == {
+        "reference": "1cb0b8cf6fba47fd7e514285cee0a7ad6bbb723d",
+        "binding": "kind:iacstack-quickstart/" + spec["stackRef"]["name"]})
+else:
+    raise SystemExit("unregistered profile")
 require(not Path("/var/run/secrets/kubernetes.io/serviceaccount/token").exists())
-require(spec["alias"] == "window-probe")
 source = spec.get("upstream")
 # The explicit path checks the pinned local profile. For a dependency event
 # compare the versioned contract with the known v1 compatibility fingerprint.

@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 import time
 
-from run import BASELINE, Lab, SOURCE, STACKS, TARGET, WORKFLOWS, configmap, require
+from run import BASELINE, Lab, SOURCE, STACKS, TARGET, WORKFLOWS, cluster_prefix, configmap, require
 
 
 def seconds(start, end):
@@ -189,6 +189,7 @@ def collect_bounded(lab):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cluster-prefix", default="iacstack-e2e", type=cluster_prefix)
     parser.add_argument("--ladder", action="store_true", help="Run 5/10/20/40; stop on first failed level.")
     parser.add_argument("--total", type=int, default=300)
     parser.add_argument("--in-flight", type=int, default=100)

@@ -71,3 +71,16 @@ O campo permitido para override é apenas `cidr`, limitado por enum e pattern; s
 - Para um cenário novo, registre-o em `SCENARIOS`, inclua-o em um grupo do workflow e documente o resultado esperado na tabela acima.
 
 Para inspecionar o cluster depois da execução, use `--keep-cluster` e o kubeconfig impresso. Ao terminar, remova o cluster com `kind delete cluster --name <nome-impresso>`. Remova as imagens locais do teste pelas tags com o mesmo nome de cluster e apague o kubeconfig de diagnóstico quando ele não for mais necessário.
+
+## Recorte de desenvolvimento das RFCs 005, 007 e 008
+
+`run.py` e `stress.py` aceitam `--cluster-prefix iacstack-rfc005-007` e geram um sufixo aleatório. As imagens são locais e a configuração da API é exclusiva. `rfc_kind.py` usa um cluster descartável já criado. Restrinja `KUBECONFIG` ao arquivo dentro de um diretório chamado exatamente como o cluster, com prefixo `iacstack-rfc005-007-`. O programa verifica o contexto e atua apenas nesse laboratório. Usa as permissões administrativas do laboratório para injetar falhas, inclusive revogação temporária do grant, remoção do líder e troca de um Secret de revisão sintético.
+
+Prepare namespaces vazios `production`, `iacstack-execution` e `iacstack-quickstart`. Instale Argo v4.1.7 no namespace de execução com o chart verificado do harness e Tekton Pipelines v1.18.0. Carregue no nó o controller local e um runner baseado no target `e2e-runner-terraform` com `tofu` do target `runner-opentofu`, mais `examples/tekton/execute.py` em `/runner/execute.py` e `examples/composable-pipeline/scripts` em `/runner/scripts`. Use uma imagem Python 3 mínima, UID/GID 10001, com o [exemplo offline](../../examples/dependency-impact/iacstack-check) executável em `/iacstack-check`, carregada e referenciada pelo digest do manifesto. A CLI e o plugin kubectl devem ser os do checkout. Não injete credenciais externas.
+
+```sh
+python3 tests/e2e/rfc_kind.py --controller "$LOCAL_MANAGER" --runner "$LOCAL_RUNNER" --check "$CHECK_DIGEST_REF" \
+  setup metrics impact manual retry deny decline expire cancel tamper terraform tofu tekton_check queue scrape window
+```
+
+A sequência exige cluster novo e uma janela de alguns minutos sem outra mudança de configuração. Para repetir só provas afetadas use `TRIAL`, `SUFFIX` ou `CHECK_NAME` inéditos no caso correspondente. `propagate` requer a topologia já instalada e cria a próxima versão do contrato. `graph` apenas lê a topologia. O teste de janela escreve um recibo descartável. Os casos terraform e tofu verificam recursos reais no Kubernetes local. Reserve a política de retenção e coleta de evidências do ambiente antes de destruir exclusivamente o cluster criado para este teste.

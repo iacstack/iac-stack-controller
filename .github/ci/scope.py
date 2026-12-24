@@ -22,7 +22,6 @@ def verified_release_pr(event, git, request):
     pr = event.get("pull_request", {})
     repo = "iacstack/iac-stack-controller"
     if (pr.get("base", {}).get("ref") != "main"
-            or pr["head"]["ref"] != "test/release-homologation"
             or any(pr[k]["repo"]["full_name"] != repo for k in ("base", "head"))):
         return None
     head, base = pr["head"]["sha"], pr["base"]["sha"]
@@ -40,8 +39,11 @@ def verified_release_pr(event, git, request):
         for name in git("diff", "--name-only", "--no-renames", "-z", head, "HEAD").split("\0"):
             if name and name != path and name not in CONTROL:
                 raise ValueError("Additional input on top of qualified source: " + name)
-        expected = {"Kind / " + tool + " / " + group for tool in ("terraform", "tofu")
-                    for group in ("governance", "independent", "lifecycle", "recovery", "active-execution", "adoption")}
+        expected = {row["jobName"] for row in scope["qualification"]
+                    if row["environment"] == "Kind" and row["event"] == "workflow_dispatch"
+                    and row["branch"] == pr["head"]["ref"]}
+        if not expected:
+            continue
         runs = request("actions/workflows/iacstack-kind-e2e.yml/runs?event=workflow_dispatch&head_sha=" + head)
         for run in runs["workflow_runs"]:
             if (run["head_sha"] == head and run["head_branch"] == pr["head"]["ref"]
@@ -49,7 +51,7 @@ def verified_release_pr(event, git, request):
                     and run["path"] == KIND_WORKFLOW and run["event"] == "workflow_dispatch"):
                 jobs = request("actions/runs/" + str(run["id"]) + "/jobs?per_page=100")
                 actual = [j for j in jobs["jobs"] if j["name"].startswith("Kind / ")]
-                if (len(actual) == len(expected) and {j["name"] for j in actual} == expected
+                if (expected <= {j["name"] for j in actual}
                         and all(j["conclusion"] == "success" for j in actual)):
                     return run["id"]
         raise ValueError("Cannot prove all qualified Kind jobs for the G1 release PR")
@@ -174,7 +176,7 @@ def main():
         reused = release_evidence()
         if reused:
             selected["smoke"] = False
-            print("Verified 12 exact Kind jobs from run " + str(reused), file=sys.stderr)
+            print("Verified scoped Kind jobs from run " + str(reused), file=sys.stderr)
     for key, value in selected.items():
         print(f"{key}={'true' if value else 'false'}")
     print(f"kind_profile={kind_profile(paths, full=args.full)}")

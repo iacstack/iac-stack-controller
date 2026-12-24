@@ -34,6 +34,16 @@ def main():
     p.add_argument("--self-test", action="store_true")
     args = p.parse_args()
     if args.self_test:
+        for file in (ROOT / "licensing/release-scopes").glob("*.json"):
+            scope = g["read"](file)
+            g["scope_check"](scope, file.stem, {k: scope[k] for k in ("candidateSHA", "candidateTree")})
+        for file in (ROOT / "licensing/artifact-reviews").glob("*.json"):
+            record = g["read"](file)
+            if "packet" in record:
+                packet = record["packet"]
+                digest = g["digest"](g["encode"](packet))
+                g["need"](file.stem == packet["version"] + "-" + digest, "Review filename mismatch")
+                g["review_check"](record, digest, packet)
         import unittest
         suite = unittest.defaultTestLoader.discover(str(ROOT / "tests/release"), pattern="test_release_cycle.py")
         sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())

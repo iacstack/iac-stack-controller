@@ -116,6 +116,8 @@ class Delivery(unittest.TestCase):
         response = {"workflow_runs": [run], "jobs": [dict(name="Kind / "+t+" / "+group, conclusion="success")
                     for t in ("terraform", "tofu") for group in
                     ("governance", "independent", "lifecycle", "recovery", "active-execution", "adoption")]}
+        scope["qualification"] = [dict(environment="Kind", event="workflow_dispatch",
+                                       branch=run["head_branch"], jobName=j["name"]) for j in response["jobs"]]
         def git(cmd, *args):
             return {"ls-tree": "licensing/release-scopes/v1.2.3.json", "show": json.dumps(scope),
                     "rev-parse": "tree", "diff": diff}[cmd]

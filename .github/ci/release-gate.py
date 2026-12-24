@@ -877,6 +877,8 @@ def integrated_product(root, approval, approved_main, api=gh):
 
 
 def promote(args, approval, approved_main):
+    need(os.environ.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/release.yml@refs/heads/main"
+         and os.environ.get("GITHUB_JOB") == "promote", "Publish through the protected Controller release job")
     need(git(CONTROL, "rev-parse", "HEAD") == approved_main,
          "Promotion requires the exact current trusted main control checkout")
     integrated_product(CONTROL, approval, approved_main)

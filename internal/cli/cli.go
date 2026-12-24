@@ -24,7 +24,7 @@ const (
 )
 
 const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
-  kubectl status|plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
+  kubectl status|impact|check|retry|plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
   report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO
@@ -93,6 +93,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	}
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
+	var outputDigest string
 	var reference, binding, phase, outcome, token, reason, message string
 	var drift bool
 	var timeout time.Duration
@@ -119,6 +120,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 			flags.DurationVar(&timeout, "timeout", 30*time.Second, "")
 		}
 	case "result":
+		flags.StringVar(&outputDigest, "outputs-sha256", "", "")
 		flags.StringVar(&outcome, "outcome", "", "")
 	default:
 		return fail(exitInvalid, "comando inválido. Use --help")
@@ -228,6 +230,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 	case "result":
 		result := execution.Result{Identity: req.Identity, Outcome: execution.Outcome(outcome), Diagnostics: diagnostics}
+		if outputDigest != "" {
+			uid := getenv("IACSTACK_WORKFLOW_UID")
+			result.Outputs = &execution.OutputEvidence{Version: "v1", SHA256: outputDigest, WorkflowUID: uid}
+			if result.Outcome != execution.Verified || req.Intent.Operation != execution.Apply || !result.Outputs.ValidFor(uid) {
+				return fail(exitInvalid, "invalid verified output evidence")
+			}
+		}
 		switch result.Outcome {
 		case execution.NoChanges:
 			if req.Intent.Operation != execution.Apply {

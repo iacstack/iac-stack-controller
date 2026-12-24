@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"github.com/iacstack/iac-stack-controller/internal/fleet"
 	"io/fs"
 	"regexp"
 	"strings"
@@ -196,26 +197,11 @@ func dependencyReason(all []unstructured.Unstructured, o *unstructured.Unstructu
 			}
 		}
 	}
-	visiting, visited := map[string]bool{}, map[string]bool{}
-	var cycle func(string) bool
-	cycle = func(name string) bool {
-		if visiting[name] {
-			return true
-		}
-		if visited[name] {
-			return false
-		}
-		visiting[name] = true
-		for _, dep := range nodes[name].spec.DependsOn {
-			if cycle(dep.Name) {
-				return true
-			}
-		}
-		delete(visiting, name)
-		visited[name] = true
-		return false
+	graph := fleet.Graph{}
+	for name, node := range nodes {
+		graph[name] = node.spec.DependsOn
 	}
-	if cycle(o.GetName()) {
+	if graph.Cycle(o.GetName()) {
 		return "DependencyCycle"
 	}
 	current := func(other *unstructured.Unstructured, condition string) bool {

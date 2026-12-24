@@ -19,6 +19,7 @@ const retryAnnotation = "iacstack.io/retry-execution"
 type Reconciler struct {
 	client.Client
 	Windows            Calendar
+	Checks             map[string]CheckProfile
 	Reader             client.Reader // Leitura consistente antes de decisões de autorização.
 	Engines            map[string]execengine.Engine
 	DefaultWorkflow    string
@@ -179,6 +180,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		desiredRef = s.WorkflowRef.Name
 	}
 	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(desiredRef, o.GetNamespace())
+	if r.Checks != nil {
+		if handled, res, err := r.reconcileCheckState(ctx, o, status, run, d, desiredName, desiredEngine, desiredErr, e); handled {
+			return res, err
+		}
+	}
 	// Retain removes only the finalizer; it does not require an executor.
 	if !active && e == nil && d["operation"] != string(execengine.Retain) && desiredErr != nil {
 		return done(r.report(ctx, o, "ReconcileBlocked", "UnknownWorkflow", "Integração solicitada não cadastrada ou inválida.", M{}))

@@ -27,7 +27,10 @@ rules:
     resources: [iacstackclaims, iacstackretryrequests]
     verbs: [get, list, watch]
   - apiGroups: [iacstack.io]
-    resources: [iacstackretryrequests/status]
+    resources: [iacstackcheckrequests]
+    verbs: [get, list, watch, create]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackretryrequests/status, iacstackcheckrequests/status]
     verbs: [update]
   - apiGroups: [iacstack.io]
     resources: [iacstackapprovals]
@@ -220,5 +223,30 @@ metadata:
 subjects:
   - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ $.Release.Namespace | quote }}}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ printf "%s-tekton" $name | quote }}}
+{{- end }}
+{{- end }}
+{{- range .Values.workflows }}
+{{- if .check }}
+{{- $role := printf "%s-check-%s" $name (sha256sum .name | trunc 12) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $role | quote }}
+  namespace: {{ .namespace | quote }}
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    resourceNames: [{{ .check.serviceAccountName | quote }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role | quote }}
+  namespace: {{ .namespace | quote }}
+subjects:
+  - {kind: ServiceAccount, name: {{ $account | quote }}, namespace: {{ $.Release.Namespace | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $role | quote }}}
 {{- end }}
 {{- end }}

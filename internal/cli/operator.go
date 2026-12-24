@@ -34,6 +34,8 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   status [-o json]                      show stack and derived request status
   plan                                  fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
+  check --name REQUEST [-o json]        request one pinned read-only check
+  impact                                list possible downstream impacts in this namespace
   retry [--execution-uid UID] [-o json] request a retry of the current failed attempt
   steps                                 list nodes in the current execution
   artifacts [--step STEP | --node ID] [--artifact NAME]
@@ -47,6 +49,7 @@ Fetches use IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
 `
 
 type operatorOptions struct {
+	checkName                                                         string
 	executionUID                                                      string
 	action, stack, namespace, step, node, artifact, container, output string
 	decisionArgs                                                      []string
@@ -81,10 +84,15 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		case "-n", "--namespace":
 			key, opt.namespace = "namespace", value
 		case "-o", "--output":
-			if (opt.action != "status" && opt.action != "retry") || (value != "json" && value != "table") {
+			if (opt.action != "status" && opt.action != "retry" && opt.action != "impact" && opt.action != "check") || (value != "json" && value != "table") {
 				return opt, invalid
 			}
 			key, opt.output = "output", value
+		case "--name":
+			if opt.action != "check" || len(validation.IsDNS1123Subdomain(value)) != 0 || strings.HasPrefix(value, "impact-") {
+				return opt, invalid
+			}
+			opt.checkName = value
 		case "--execution-uid":
 			if opt.action != "retry" || !execution.ValidOpaque(value) {
 				return opt, invalid
@@ -116,7 +124,10 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		return opt, invalid
 	}
 	switch opt.action {
-	case "status", "retry", "plan", "steps":
+	case "check", "status", "impact", "retry", "plan", "steps":
+		if opt.action == "check" && opt.checkName == "" {
+			return opt, invalid
+		}
 		if opt.step+opt.node+opt.artifact+opt.container != "" || len(opt.decisionArgs) != 0 {
 			return opt, invalid
 		}
@@ -298,6 +309,12 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 	if json.Unmarshal(raw, &stack) != nil || stack.Kind != "IaCStack" || stack.APIVersion != "iacstack.io/v1alpha1" ||
 		stack.Metadata.Namespace != opt.namespace || stack.Metadata.Name != opt.stack || !execution.ValidOpaque(stack.Metadata.UID) {
 		return errors.New("unexpected IaCStack identity")
+	}
+	if opt.action == "check" {
+		return submitCheck(ctx, opt, kube, raw, out)
+	}
+	if opt.action == "impact" {
+		return impact(ctx, opt, stack.Metadata.UID, kube, out)
 	}
 	x := stack.Status.Execution
 	ns, workflow := x.Integration.Namespace, x.Workflow

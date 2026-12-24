@@ -156,6 +156,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	if applying && kind != "Ready" && kind != "Destroyed" {
 		kind, reason, phase = "ReconcileBlocked", "OutcomeUncertain", execengine.Blocked
 	}
+	if kind == "Ready" && reason == "Verified" && !changed && !suspended && eligible && len(obj(run["runRequest"])) == 0 {
+		recordOutputEvidence(o, run, w, values)
+	}
 	resultKind := kind
 	if len(obj(run["runRequest"])) > 0 && kind == "Ready" {
 		run["requestResultReason"] = reason

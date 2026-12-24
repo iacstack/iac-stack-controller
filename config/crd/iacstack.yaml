@@ -146,6 +146,9 @@ spec:
                       name:
                         type: string
                         minLength: 1
+                      checkOnOutputChange:
+                        type: boolean
+                        description: Request a read-only check after verified output changes on this edge.
                 suspend:
                   type: boolean
                   default: false
@@ -213,6 +216,15 @@ spec:
             status:
               type: object
               properties:
+                capabilities:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputEvidence:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                check:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
                 observedGeneration:
                   type: integer
                   format: int64

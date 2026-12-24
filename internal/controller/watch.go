@@ -97,6 +97,9 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []Eng
 		}
 		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: o.GetNamespace(), Name: name}}}
 	})
+	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-check-request").For(checkObject()).Complete(checkReconciler{r}); err != nil {
+		return err
+	}
 	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-retry-request").For(retryObject()).Complete(retryProjection{r}); err != nil {
 		return err
 	}
@@ -109,6 +112,7 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []Eng
 		Watches(ReconcileRequestObject(), requests, builder.WithPredicates(changed)).
 		Watches(execengine.Object("IaCStackClaim"), individualRequests, builder.WithPredicates(changed)).
 		Watches(execengine.Object("IaCStackRetryRequest"), individualRequests, builder.WithPredicates(changed)).
+		Watches(checkObject(), individualRequests, builder.WithPredicates(changed)).
 		Watches(RunRequestObject(), individualRequests, builder.WithPredicates(changed)).
 		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers})
 	for _, w := range watches {

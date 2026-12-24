@@ -66,6 +66,8 @@ type fleetStack struct {
 		Generation           int64
 	}
 	Status struct {
+		Capabilities         *capabilityView
+		Check                *checkReceipt
 		LastReconcileRequest *requestReceipt
 		Result               struct {
 			Reason  string

@@ -22,11 +22,17 @@ type Config struct {
 type NamedWorkflow struct {
 	Name string `json:"name"`
 	argo.WorkflowConfig
+	Check       *CheckProfile      `json:"check,omitempty"`
 	Engine      string             `json:"engine,omitempty"`
 	PipelineRef tekton.PipelineRef `json:"pipelineRef,omitempty"`
 }
 
 func (w NamedWorkflow) Validate() error {
+	if w.Check != nil {
+		if err := w.Check.validate(w); err != nil {
+			return err
+		}
+	}
 	switch w.Engine {
 	case "", "argo":
 		if w.PipelineRef != (tekton.PipelineRef{}) {

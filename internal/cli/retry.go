@@ -60,6 +60,6 @@ func submitRetry(ctx context.Context, opt operatorOptions, kube kubeCall, raw []
 	if opt.output == "json" {
 		return json.NewEncoder(out).Encode(map[string]any{"name": saved.GetName(), "namespace": opt.namespace, "phase": phase, "spec": q.Object["spec"], "failure": run["reason"]})
 	}
-	_, err = fmt.Fprintf(out, "%s/%s %s generation=%d attempt=%v execution=%s failure=%v request=%s\\n", opt.namespace, opt.stack, phase, gen, run["attempt"], uid, run["reason"], q.GetName())
+	_, err = fmt.Fprintf(out, "%s/%s %s generation=%d attempt=%v execution=%s failure=%v request=%s\n", opt.namespace, opt.stack, phase, gen, run["attempt"], uid, run["reason"], q.GetName())
 	return err
 }

@@ -56,6 +56,8 @@ type policyView struct {
 }
 
 type stackView struct {
+	Capabilities *capabilityView `json:"capabilities,omitempty"`
+	Check        *checkReceipt   `json:"check,omitempty"`
 	fleetRow
 	ObservedAt        time.Time       `json:"observedAt"`
 	RequestReadStatus string          `json:"requestReadStatus"`
@@ -86,6 +88,7 @@ var reasonCode = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
 func summarizeStatus(s fleetStack, now time.Time) stackView {
 	v := stackView{fleetRow: summarizeFleetStack(s, now), ObservedAt: now.UTC(), Last: s.Status.LastReconcileRequest}
 	x := s.Status.Execution
+	v.Capabilities, v.Check = s.Status.Capabilities, s.Status.Check
 	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
 	v.Execution.Closure = x.Closure
 	v.Execution.ApprovalState = x.ApprovalState
@@ -236,6 +239,13 @@ func printStackStatus(out io.Writer, v stackView) error {
 	}
 	line("STACK", v.Namespace+"/"+v.Name)
 	line("STATE", v.State)
+	if caps := v.Capabilities; caps != nil {
+		line("ALIAS", caps.Alias)
+		line("CLAIM_PROTOCOL", caps.ClaimProtocol)
+	}
+	if check := v.Check; check != nil {
+		line("CHECK", check.Name+" "+check.Phase+" "+check.Reason)
+	}
 	line("REASON", v.Reason)
 	line("DERIVED_REQUEST", v.Request.State)
 	if v.Request.Sequence != nil {

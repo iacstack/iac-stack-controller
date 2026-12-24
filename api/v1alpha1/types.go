@@ -90,7 +90,8 @@ type SourceRef struct {
 	Version    string `json:"version,omitempty"`
 }
 type Dependency struct {
-	Name string `json:"name"`
+	CheckOnOutputChange bool   `json:"checkOnOutputChange,omitempty"`
+	Name                string `json:"name"`
 }
 type RetryPolicy struct {
 	Strategy    string `json:"strategy,omitempty"`

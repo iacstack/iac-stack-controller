@@ -7,4 +7,5 @@ resources:
   - crd/run-request.yaml
   - crd/claim.yaml
   - crd/retry-request.yaml
+  - crd/check-request.yaml
   - controller

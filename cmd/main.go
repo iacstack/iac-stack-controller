@@ -85,6 +85,7 @@ func main() {
 	objects := map[client.Object]cache.ByObject{
 		controller.StackObject():                 {Namespaces: stackNamespaces},
 		controller.ReconcileRequestObject():      {Namespaces: stackNamespaces},
+		execution.Object("IaCStackCheckRequest"): {Namespaces: stackNamespaces},
 		execution.Object("IaCStackClaim"):        {Namespaces: stackNamespaces},
 		execution.Object("IaCStackRetryRequest"): {Namespaces: stackNamespaces},
 		controller.RunRequestObject():            {Namespaces: stackNamespaces},
@@ -109,7 +110,11 @@ func main() {
 		os.Exit(1)
 	}
 	engines := make(map[string]execution.Engine, len(integrations))
+	checks := map[string]controller.CheckProfile{}
 	for name, integration := range integrations {
+		if integration.Check != nil {
+			checks[name] = *integration.Check
+		}
 		if integration.Engine == "tekton" {
 			engines[name] = &tekton.Adapter{Client: manager.GetClient(), Reader: manager.GetAPIReader(), Config: integration.Tekton()}
 		} else {
@@ -124,7 +129,7 @@ func main() {
 	metrics.Registry.MustRegister(observability.NewRunRequestCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
 	windows, _ := controller.CompileWindows(config.Windows)
-	r := &controller.Reconciler{Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
+	r := &controller.Reconciler{Checks: checks, Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
 	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))
 	if e != nil {
 		logger.Error(e, "tracing configuration")

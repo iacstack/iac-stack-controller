@@ -10,4 +10,4 @@ weight: 25
 - [Individual run requests (v0.5.0)]({{< relref "/docs/reference/run-requests" >}}).
 
 - [Observability: metrics, health and alerting]({{< relref "/docs/operations/observability" >}}).
-- [Candidate v0.6.0]({{< relref "/docs/reference/qualification-v060" >}}).
+- [v0.6.0]({{< relref "/docs/reference/qualification-v060" >}}).

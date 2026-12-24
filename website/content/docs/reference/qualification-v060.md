@@ -1,9 +1,9 @@
 ---
-title: Candidate v0.6.0
+title: v0.6.0
 weight: 28
 ---
 
-Use a dedicated test installation. A release tag and a successful distribution review are separate requirements for public consumption. Argo is the default. Tekton is experimental. Select it per registered alias with a pinned Pipeline spec and the corresponding RBAC. A Tekton-only installation does not require Argo. In a mixed installation, use separate service accounts, namespaces or permissions as appropriate. Changing the alias of a live execution may invalidate its binding.
+Test the upgrade in isolation. Verify the [published digests](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0) before installation. Argo is the default. Tekton is experimental. Select it per registered alias with a pinned Pipeline spec and the corresponding RBAC. A Tekton-only installation does not require Argo. In a mixed installation, use separate service accounts, namespaces or permissions as appropriate. Changing the alias of a live execution may invalidate its binding.
 
 ## Upgrade from v0.5.0
 

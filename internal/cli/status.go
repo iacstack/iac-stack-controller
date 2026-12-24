@@ -62,19 +62,21 @@ type stackView struct {
 	Request           requestView     `json:"request"`
 	Last              *requestReceipt `json:"lastReconcileRequest,omitempty"`
 	Execution         struct {
-		Engine        string                 `json:"engine,omitempty"`
-		APIVersion    string                 `json:"apiVersion,omitempty"`
-		Kind          string                 `json:"kind,omitempty"`
-		Origin        string                 `json:"origin,omitempty"`
-		WindowPolicy  string                 `json:"windowPolicy,omitempty"`
-		NextWindow    string                 `json:"nextWindow,omitempty"`
-		Sequence      int64                  `json:"sequence,omitempty"`
-		Phase         string                 `json:"phase,omitempty"`
-		Trigger       string                 `json:"trigger,omitempty"`
-		WorkflowUID   string                 `json:"workflowUID,omitempty"`
-		ApprovalState string                 `json:"approvalState,omitempty"`
-		Policy        *policyView            `json:"policy,omitempty"`
-		RunRequest    *runRequestAttemptView `json:"runRequest,omitempty"`
+		RetryEligible      *bool                  `json:"retryEligible,omitempty"`
+		RetryBlockedReason string                 `json:"retryBlockedReason,omitempty"`
+		Engine             string                 `json:"engine,omitempty"`
+		APIVersion         string                 `json:"apiVersion,omitempty"`
+		Kind               string                 `json:"kind,omitempty"`
+		Origin             string                 `json:"origin,omitempty"`
+		WindowPolicy       string                 `json:"windowPolicy,omitempty"`
+		NextAllowedWindow  string                 `json:"nextAllowedWindow,omitempty"`
+		Sequence           int64                  `json:"sequence,omitempty"`
+		Phase              string                 `json:"phase,omitempty"`
+		Trigger            string                 `json:"trigger,omitempty"`
+		WorkflowUID        string                 `json:"workflowUID,omitempty"`
+		ApprovalState      string                 `json:"approvalState,omitempty"`
+		Policy             *policyView            `json:"policy,omitempty"`
+		RunRequest         *runRequestAttemptView `json:"runRequest,omitempty"`
 	} `json:"execution"`
 }
 
@@ -85,8 +87,9 @@ func summarizeStatus(s fleetStack, now time.Time) stackView {
 	x := s.Status.Execution
 	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
 	v.Execution.ApprovalState = x.ApprovalState
+	v.Execution.RetryEligible, v.Execution.RetryBlockedReason = x.RetryEligible, x.RetryBlockedReason
 	v.Execution.Engine, v.Execution.APIVersion, v.Execution.Kind = x.Integration.Engine, x.Integration.APIVersion, x.Integration.Kind
-	v.Execution.Origin, v.Execution.WindowPolicy, v.Execution.NextWindow = x.Origin, x.WindowPolicy, x.NextWindow
+	v.Execution.Origin, v.Execution.WindowPolicy, v.Execution.NextAllowedWindow = x.Origin, x.WindowPolicy, x.NextAllowedWindow
 	if v.Reason == "InvalidExecution" || v.Reason == "ExecutionMissing" ||
 		v.Workflow == nil || !execution.ValidOpaque(x.WorkflowUID) || x.Intent.UID != s.Metadata.UID || x.Sequence < 1 {
 		return v
@@ -241,6 +244,12 @@ func printStackStatus(out io.Writer, v stackView) error {
 	if w := v.Workflow; w != nil {
 		line("WORKFLOW", w.Namespace+"/"+w.Name)
 		line("WORKFLOW_UID", v.Execution.WorkflowUID)
+		if v.Execution.RetryEligible != nil {
+			line("RETRY_ELIGIBLE", fmt.Sprint(*v.Execution.RetryEligible))
+		}
+		if v.Execution.RetryBlockedReason != "" {
+			line("RETRY_BLOCKED_REASON", v.Execution.RetryBlockedReason)
+		}
 		if v.Execution.Engine != "" {
 			line("ENGINE", v.Execution.Engine)
 		}
@@ -250,8 +259,8 @@ func printStackStatus(out io.Writer, v stackView) error {
 		if v.Execution.WindowPolicy != "" {
 			line("WINDOW_POLICY", v.Execution.WindowPolicy)
 		}
-		if v.Execution.NextWindow != "" {
-			line("NEXT_WINDOW_UTC", v.Execution.NextWindow)
+		if v.Execution.NextAllowedWindow != "" {
+			line("NEXT_WINDOW_UTC", v.Execution.NextAllowedWindow)
 		}
 	}
 	if v.Execution.Sequence > 0 {

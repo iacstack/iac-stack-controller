@@ -104,7 +104,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			values["resolvedSource"] = resolved
 		}
 	}
-	if w != nil && w.Progress != nil && w.Progress.DriftDetected && !yes(run["drift"]) && !contractError {
+	if w != nil && !yes(run["drift"]) && !contractError && ((w.Progress != nil && w.Progress.DriftDetected) || (periodic(run) && (w.ApprovalExpected || w.Phase == execengine.AuthorizationRequested))) {
 		run["drift"] = true
 		if len(obj(run["runRequest"])) == 0 {
 			values["lastDriftTime"] = r.stamp()
@@ -115,6 +115,11 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	}
 	if w != nil && !w.Phase.Terminal() && !contractError && !changed && !suspended && eligible && !applying &&
 		(w.ApprovalExpected || yes(run["approvalExpected"])) {
+		if periodic(run) && w.Approval != nil && w.Approval.Pending && yes(obj(run["integration"])["controllerClaim"]) {
+			if open, _ := r.Windows.scoped(o.GetNamespace()).evaluate(r.clock()); !open {
+				return r.deferWindow(ctx, o, run, values)
+			}
+		}
 		handled, result, err := r.reconcileApproval(ctx, o, run, engine, request, w)
 		if handled {
 			return result, err
@@ -238,9 +243,9 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 				open, edge := rules.evaluate(now)
 				if !open {
 					at, wake := rules.nextOpen(edge)
-					delete(run, "nextWindow")
+					delete(run, "nextAllowedWindow")
 					if !at.IsZero() {
-						run["nextWindow"] = at.UTC().Format(time.RFC3339)
+						run["nextAllowedWindow"] = at.UTC().Format(time.RFC3339)
 					}
 					if wake.After(now) && (wait == 0 || wake.Sub(now) < wait) {
 						wait = wake.Sub(now)

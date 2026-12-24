@@ -73,45 +73,101 @@ func (r *Reconciler) syncRetry(ctx context.Context, s *unstructured.Unstructured
 	return r.requestStatus(ctx, q, status)
 }
 
+// retryBlock is the single eligibility predicate for the public projection
+// and for admission. Empty means eligible at this observation only.
+func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructured, run M, target desiredExecution, c attemptConditions) (string, error) {
+	switch {
+	case len(run) == 0:
+		return "NoExecution", nil
+	case run["finishedAt"] == nil:
+		return "ExecutionActive", nil
+	case run["reason"] == "OutcomeUncertain":
+		return "OutcomeUncertain", nil
+	case run["reason"] == "ExecutionMissing":
+		return "ExecutionMissing", nil
+	case run["reason"] != "ExecutionFailed" || run["result"] != "Failed":
+		return "NotTechnicalFailure", nil
+	case c.suspended:
+		return "Suspended", nil
+	case c.dependency != "":
+		return c.dependency, nil
+	case !s.GetDeletionTimestamp().IsZero():
+		return "StackDeleting", nil
+	case c.changed || intentDigest(run["intent"]) != run["intentHash"]:
+		return "StaleAttempt", nil
+	case target.engine == nil || !equal(run["integration"], target.engine.Snapshot()) || !equal(run["workflowRef"], target.alias):
+		return "IntegrationChanged", nil
+	case str(run["workflowUID"]) == "":
+		return "ExecutionUnconfirmed", nil
+	case len(obj(obj(s.Object["status"])["claim"])) > 0:
+		return "ClaimRecorded", nil
+	case !authorizationRequired(obj(run["integration"])):
+		return "AuthorizationRequired", nil
+	case yes(run["invalidExecution"]) || yes(run["invalidContract"]) || yes(run["cancelling"]):
+		return "InvalidExecution", nil
+	case run["approvalState"] == "Expired" || obj(run["acceptedApproval"])["decision"] == "Reject":
+		return "ApprovalClosed", nil
+	case periodic(run) && len(r.Windows.scoped(s.GetNamespace())) > 0 && !yes(target.engine.Snapshot()["controllerClaim"]):
+		return "WindowHandshakeRequired", nil
+	}
+	resolved := obj(run["resolvedSource"])
+	if fallback(str(resolved["reference"]), str(run["pinnedReference"])) == "" || fallback(str(resolved["binding"]), str(run["binding"])) == "" {
+		return "UnresolvedTarget", nil
+	}
+	req, err := requestFor(run)
+	if err != nil {
+		return "InvalidExecution", nil
+	}
+	w, err := target.engine.Get(ctx, req)
+	if err != nil {
+		return "EvidenceUnavailable", err
+	}
+	if w == nil || !w.Valid || w.UID != run["workflowUID"] || w.ContractError || w.Phase != execengine.Failed || !resolutionCurrent(run, w) {
+		return "ExecutionUnconfirmed", nil
+	}
+	return "", nil
+}
+
+func projectRetry(run M, reason string) {
+	delete(run, "retryBlockedReason")
+	run["retryEligible"] = reason == ""
+	if reason != "" {
+		run["retryBlockedReason"] = reason
+	}
+	if reason == "EvidenceUnavailable" {
+		delete(run, "retryEligible")
+	}
+}
+
 func (r *Reconciler) delegatedRetry(ctx context.Context, s *unstructured.Unstructured, run M, target desiredExecution, c attemptConditions) (M, error) {
 	if run["reason"] != "ExecutionFailed" {
 		return nil, nil
+	}
+	block, err := r.retryBlock(ctx, s, run, target, c)
+	projectRetry(run, block)
+	if err != nil {
+		return nil, err
 	}
 	q := retryObject()
 	if err := r.Reader.Get(ctx, client.ObjectKey{Namespace: s.GetNamespace(), Name: "retry-" + str(run["workflow"])}, q); err != nil {
 		return nil, client.IgnoreNotFound(err)
 	}
 	if obj(q.Object["status"])["phase"] != nil || q.GetUID() == "" || !q.GetDeletionTimestamp().IsZero() {
+		if block == "" {
+			projectRetry(run, "RetryRequestExists")
+		}
 		return nil, nil
 	}
-	reject := func(reason string) (M, error) { return nil, r.rejectRequest(ctx, q, "Rejected", reason) }
-	if !equal(q.Object["spec"], execengine.RetrySpec(run)) || str(run["workflowUID"]) == "" || c.changed || !equal(run["integration"], target.engine.Snapshot()) || !equal(run["workflowRef"], target.alias) || intentDigest(run["intent"]) != run["intentHash"] {
-		return reject("StaleAttempt")
+	finished, parseErr := time.Parse(time.RFC3339Nano, str(run["finishedAt"]))
+	if parseErr != nil || (!q.GetCreationTimestamp().Time.IsZero() && q.GetCreationTimestamp().Time.Before(finished.Truncate(time.Second))) || !equal(q.Object["spec"], execengine.RetrySpec(run)) {
+		block = "StaleAttempt"
 	}
-	if c.suspended || c.dependency != "" || !s.GetDeletionTimestamp().IsZero() || !r.clock().Before(q.GetCreationTimestamp().Add(24*time.Hour)) && !q.GetCreationTimestamp().Time.IsZero() {
-		return reject("StackUnavailable")
+	if !q.GetCreationTimestamp().Time.IsZero() && !r.clock().Before(q.GetCreationTimestamp().Add(24*time.Hour)) {
+		block = "RequestExpired"
 	}
-	if run["result"] != "Failed" || str(run["finishedAt"]) == "" || len(obj(obj(s.Object["status"])["claim"])) > 0 || !authorizationRequired(obj(run["integration"])) || yes(run["invalidExecution"]) || yes(run["invalidContract"]) || yes(run["cancelling"]) || run["approvalState"] == "Expired" || obj(run["acceptedApproval"])["decision"] == "Reject" {
-		return reject("UnsafeRetry")
-	}
-	if periodic(run) && len(r.Windows.scoped(s.GetNamespace())) > 0 && !yes(target.engine.Snapshot()["controllerClaim"]) {
-		return reject("WindowHandshakeRequired")
-	}
-	// Do not turn an unpinned branch or a newly selected destination into a retry.
-	resolved := obj(run["resolvedSource"])
-	if fallback(str(resolved["reference"]), str(run["pinnedReference"])) == "" || fallback(str(resolved["binding"]), str(run["binding"])) == "" {
-		return reject("UnresolvedTarget")
-	}
-	req, err := requestFor(run)
-	if err != nil {
-		return nil, err
-	}
-	w, err := target.engine.Get(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	if w == nil || !w.Valid || w.UID != run["workflowUID"] || w.ContractError || w.Phase != execengine.Failed || !resolutionCurrent(run, w) {
-		return reject("ExecutionUnconfirmed")
+	if block != "" {
+		projectRetry(run, block)
+		return nil, r.rejectRequest(ctx, q, "Rejected", block)
 	}
 	return M{"name": q.GetName(), "uid": string(q.GetUID()), "acceptedAt": r.stamp()}, nil
 }

@@ -212,6 +212,11 @@ func observeWithDiagnostic(w *unstructured.Unstructured, names OutputParameters,
 		}
 		switch key {
 		case names.State, names.Authorization, names.Result, names.ResolvedSource:
+			// Terminate can leave the skipped apply output declared without
+			// a value. This is never evidence of successful execution.
+			if key == names.Result && param["value"] == nil && native == "Failed" && obj(w.Object["spec"])["shutdown"] == "Terminate" {
+				continue
+			}
 			value, ok := param["value"].(string)
 			if _, exists := outputs[key]; exists || !ok {
 				return invalid("DuplicateOrNonStringOutput", key)

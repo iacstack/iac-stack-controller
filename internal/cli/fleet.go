@@ -74,11 +74,12 @@ type fleetStack struct {
 		Conditions   []metav1.Condition
 		DriftPending *bool
 		Execution    struct {
-			Workflow, WorkflowUID, FinishedAt, ApprovalState, Phase, Trigger, Origin, WindowPolicy, NextWindow string
-			Sequence                                                                                           int64
-			Intent                                                                                             struct{ UID string }
-			Integration                                                                                        struct{ Namespace, Engine, APIVersion, Kind string }
-			Approval                                                                                           struct{ Pending bool }
+			Workflow, WorkflowUID, FinishedAt, ApprovalState, Phase, Trigger, Origin, WindowPolicy, NextAllowedWindow, RetryBlockedReason string
+			RetryEligible                                                                                                                 *bool
+			Sequence                                                                                                                      int64
+			Intent                                                                                                                        struct{ UID string }
+			Integration                                                                                                                   struct{ Namespace, Engine, APIVersion, Kind string }
+			Approval                                                                                                                      struct{ Pending bool }
 		}
 	}
 }

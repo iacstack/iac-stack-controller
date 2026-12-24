@@ -48,6 +48,9 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 		switch {
 		case matchesApproval(run, gate, gate.Delivered):
 			run["approvalState"] = "Delivered"
+			if !gate.DeliveredAt.IsZero() {
+				run["approvalDeliveredAt"] = gate.DeliveredAt.UTC().Format(time.RFC3339Nano)
+			}
 		case !now.Before(gate.ExpiresAt):
 			run["approvalState"] = "Expired"
 		default:
@@ -81,7 +84,7 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 
 	var d execengine.ApprovalDecision
 	if err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj(record.Object["spec"]), &d); err != nil ||
-		!d.ValidFor(*gate, req) || record.GetUID() == "" {
+		!d.ValidFor(*gate, req) || record.GetUID() == "" || !record.GetDeletionTimestamp().IsZero() {
 		run["approvalState"] = "InvalidDecision"
 		return wait("Waiting", "Decision does not match the pending gate or required fields.")
 	}

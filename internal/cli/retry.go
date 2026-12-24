@@ -21,13 +21,16 @@ func submitRetry(ctx context.Context, opt operatorOptions, kube kubeCall, raw []
 	run, _, _ := unstructured.NestedMap(s.Object, "status", "execution")
 	uid, _, _ := unstructured.NestedString(run, "workflowUID")
 	name, _, _ := unstructured.NestedString(run, "workflow")
-	_, claimed, _ := unstructured.NestedMap(s.Object, "status", "claim")
-	gen, _, _ := unstructured.NestedInt64(run, "intent", "generation")
 	if opt.executionUID != "" && opt.executionUID != uid {
 		return errors.New("execution UID changed")
 	}
-	if gen != s.GetGeneration() || claimed || run["result"] != "Failed" || run["reason"] != "ExecutionFailed" || run["finishedAt"] == nil {
-		return errors.New("no eligible failed attempt for this generation")
+	gen, _, _ := unstructured.NestedInt64(run, "intent", "generation")
+	if run["retryEligible"] != true || gen != s.GetGeneration() {
+		reason, _, _ := unstructured.NestedString(run, "retryBlockedReason")
+		if !reasonCode.MatchString(reason) {
+			reason = "EvidenceUnavailable"
+		}
+		return fmt.Errorf("retry unavailable (%s), inspect kubectl iacstack status", reason)
 	}
 	q := execution.Object("IaCStackRetryRequest")
 	q.SetNamespace(opt.namespace)

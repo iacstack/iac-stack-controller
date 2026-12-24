@@ -101,6 +101,23 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 	}
 	status["observedGeneration"] = o.GetGeneration()
 	status["conditions"] = conditions
+	run := obj(status["execution"])
+	if len(run) > 0 {
+		if reason != windowWait {
+			delete(run, "nextAllowedWindow")
+		}
+		switch {
+		case reason == "InvalidIntent" || reason == "UnknownWorkflow" || reason == "IntegrationChanged" || reason == "ExecutionMissing" || reason == "InvalidExecution":
+			projectRetry(run, reason)
+		case run["finishedAt"] == nil:
+			projectRetry(run, "ExecutionActive")
+		case run["reason"] != "ExecutionFailed":
+			block, _ := r.retryBlock(ctx, o, run, desiredExecution{}, attemptConditions{})
+			projectRetry(run, block)
+		case run["retryEligible"] == nil:
+			projectRetry(run, "EvidenceUnavailable")
+		}
+	}
 	observability.EnrichStatus(old, status, r.clock())
 	if equal(status, old) {
 		return nil
@@ -192,8 +209,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		if saved := obj(run["integration"]); len(saved) > 0 && !equal(saved, engine.Snapshot()) {
 			return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Contrato alterado durante execução; restaurar configuração anterior.", M{}))
 		}
-		if periodic(run) && len(r.Windows.scoped(o.GetNamespace())) > 0 && !yes(engine.Snapshot()["controllerClaim"]) && !applying && !yes(run["created"]) {
-			return done(r.report(ctx, o, "ReconcileBlocked", "WindowHandshakeRequired", "Drain legacy attempts before enabling windows.", M{}))
+		if periodic(run) && len(r.Windows.scoped(o.GetNamespace())) > 0 && !yes(engine.Snapshot()["controllerClaim"]) && !applying {
+			delete(run, "authorization")
+			return done(r.report(ctx, o, "ReconcileBlocked", "WindowHandshakeRequired", "Drain legacy attempts before enabling windows.", M{"execution": run}))
 		}
 		var err error
 		request, err = requestFor(run)
@@ -211,10 +229,10 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			}
 			return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecution", "A identidade da execução diverge da solicitação.", M{"execution": run}))
 		}
-		if w != nil && w.Children != nil {
+		if w != nil && !w.ContractError && w.Children != nil {
 			run["children"] = w.Children
 		}
-		if w != nil && w.Review != nil {
+		if w != nil && !w.ContractError && w.Review != nil {
 			if run["review"] != nil && !equal(run["review"], w.Review) {
 				w.ContractError = true
 			} else {
@@ -285,6 +303,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if !active && desiredErr == nil && e == nil && operation != "retain" {
 		c := attemptConditions{changed: changed, suspended: s.Suspend, dependency: dependency}
 		retry, err := r.delegatedRetry(ctx, o, run, target, c)
+		if run["reason"] == "ExecutionFailed" && retry == nil && !equal(run, status["execution"]) {
+			if updateErr := r.report(ctx, o, "Failed", "ExecutionFailed", str(run["workflow"]), M{"execution": run}); updateErr != nil {
+				return done(updateErr)
+			}
+			status = obj(o.Object["status"])
+		}
 		if err != nil {
 			return done(err)
 		}
@@ -293,6 +317,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			target.intent = copyMap(obj(run["intent"]))
 			return r.scheduleNextAttempt(ctx, o, status, run, target, c)
 		}
+	}
+	// Never turn an uncertain individual outcome into an automatic base
+	// apply. A new definition or an explicit business operation has its own identity.
+	if !active && applying && run["reason"] == "OutcomeUncertain" && !changed {
+		return done(r.report(ctx, o, "ReconcileBlocked", "OutcomeUncertain", "Inspect the external result before recovery.", M{}))
 	}
 	// A partial request never verifies Continuous convergence. Reconcile the
 	// registered base after it finishes, before reporting the stack Ready.

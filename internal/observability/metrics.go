@@ -32,6 +32,7 @@ func NewHealthCollector(reader client.Reader, namespace string) *HealthCollector
 	add("execution_active", "One if an unfinished execution is recorded.", "namespace", "stack")
 	add("suspended", "One if the stack is suspended.", "namespace", "stack")
 	add("observed_generation_current", "One if status observes the current generation.", "namespace", "stack")
+	add("drift_window_waiting", "Whether periodic drift remediation is waiting for a window.", "namespace", "stack")
 	add("drift_pending", "Reported drift not yet confirmed converged; absent if unknown.", "namespace", "stack")
 	add("last_check_timestamp_seconds", "Last completed execution timestamp.", "namespace", "stack")
 	add("last_success_timestamp_seconds", "Last confirmed successful apply reconciliation.", "namespace", "stack")
@@ -77,6 +78,7 @@ func (c *HealthCollector) Collect(ch chan<- prometheus.Metric) {
 		}
 		labels := []string{h.Namespace, h.Stack}
 		emit("condition", 1, h.Namespace, h.Stack, h.Condition, h.Reason)
+		emit("drift_window_waiting", flag(h.Reason == "WaitingForDriftRemediationWindow"), labels...)
 		emit("execution_phase", 1, h.Namespace, h.Stack, h.Phase)
 		emit("execution_active", flag(h.Active), labels...)
 		emit("suspended", flag(h.Suspended), labels...)
@@ -140,11 +142,11 @@ func flag(v bool) float64 {
 }
 
 type Metrics struct {
-	executions                                     *prometheus.CounterVec
-	policy                                         *prometheus.CounterVec
-	duration                                       *prometheus.HistogramVec
-	scheduleDelay                                  prometheus.Histogram
-	contractErrors, drift, retries, authorizations *prometheus.CounterVec
+	executions                                                  *prometheus.CounterVec
+	policy                                                      *prometheus.CounterVec
+	duration                                                    *prometheus.HistogramVec
+	scheduleDelay                                               prometheus.Histogram
+	windowWaits, contractErrors, drift, retries, authorizations *prometheus.CounterVec
 }
 
 func NewMetrics(reg prometheus.Registerer) *Metrics {
@@ -158,6 +160,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		executions:     counter("executions_total", "Observed persisted terminal execution transitions.", "phase", "trigger"),
 		contractErrors: counter("contract_errors_total", "Observed transitions to invalid contract or identity.", "reason"),
 		drift:          counter("drift_detected_total", "Observed newly reported drift.", "trigger"),
+		windowWaits:    counter("drift_window_waits_total", "Observed transitions into a drift window wait.", "trigger"),
 		retries:        counter("retries_total", "Observed newly scheduled retry attempts.", "trigger"),
 		authorizations: counter("authorization_requests_total", "Observed authorization grants.", "trigger"),
 		duration:       prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: "iacstack", Name: "execution_duration_seconds", Help: "Time from scheduling to terminal result, including waits.", Buckets: []float64{1, 5, 15, 30, 60, 300, 900, 3600, 14400, 86400}}, []string{"phase"}),
@@ -189,7 +192,7 @@ func (m *Metrics) Observe(old, next Data) {
 			m.scheduleDelay.Observe(reservation.Sub(slot).Seconds())
 		}
 	}
-	if newRun && trigger == "Retry" {
+	if newRun && (trigger == "Retry" || trigger == "ManualRetry") {
 		m.retries.WithLabelValues(trigger).Inc()
 	}
 	if boolean(after["drift"]) && (newRun || !boolean(before["drift"])) {
@@ -200,6 +203,9 @@ func (m *Metrics) Observe(old, next Data) {
 	}
 	_, previousReason := currentCondition(old)
 	_, reason := currentCondition(next)
+	if reason == "WaitingForDriftRemediationWindow" && previousReason != reason {
+		m.windowWaits.WithLabelValues(trigger).Inc()
+	}
 	if (reason == "InvalidExecutionContract" || reason == "InvalidExecution") && (newRun || previousReason != reason) {
 		m.contractErrors.WithLabelValues(reason).Inc()
 	}

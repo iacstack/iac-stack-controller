@@ -156,7 +156,7 @@ def independent_template(name, claim, image, engine):
 class Lab:
     def __init__(self, args):
         self.args = args
-        self.cluster = f"iacstack-e2e-{uuid.uuid4().hex[:8]}"
+        self.cluster = f"{getattr(args, 'cluster_prefix', 'iacstack-e2e')}-{uuid.uuid4().hex[:8]}"
         self.diagnostics = Path(args.diagnostics).expanduser().resolve() / self.cluster
         self.kubeconfig = self.diagnostics / "kubeconfig"
         self.created = False
@@ -1690,8 +1690,15 @@ SCENARIOS = {
 }
 
 
+def cluster_prefix(value):
+    if not re.fullmatch(r"iacstack-[a-z0-9][a-z0-9-]{0,22}", value):
+        raise argparse.ArgumentTypeError("Expected a short iacstack- cluster prefix")
+    return value
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cluster-prefix", default="iacstack-e2e", type=cluster_prefix)
     parser.add_argument("--engine", choices=("tofu", "terraform"), default="tofu",
                         help="Binário usado em todos os cenários. Padrão: tofu.")
     parser.add_argument("--scenario", action="append", choices=SCENARIOS, help="Executa apenas os cenários escolhidos.")

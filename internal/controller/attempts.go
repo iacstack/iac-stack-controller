@@ -262,6 +262,16 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 				due = true
 			}
 			if !due {
+				// A transient loss of parent readiness may have hidden an
+				// unchanged, verified child. Restore its existing observation
+				// after dependency validation, without starting a new Apply.
+				if run["result"] == "Ready" && run["closure"] == "Confirmed" && equal(run["integration"], desiredEngine.Snapshot()) && conditionTrue(o, "ReconcilePending") {
+					for _, v := range arr(status["conditions"]) {
+						if c := obj(v); c["status"] == "True" && c["reason"] == "DependencyBlocked" {
+							return ctrl.Result{RequeueAfter: wait}, r.report(ctx, o, "Ready", str(run["reason"]), str(run["workflow"]), M{})
+						}
+					}
+				}
 				return ctrl.Result{RequeueAfter: wait}, nil
 			}
 			trigger = "DriftCheck"

@@ -89,6 +89,13 @@ func TestCheckReservationAndUnsafeIdentity(t *testing.T) {
 	workflowStatus(t, r, "Succeeded", "", "NoChanges", "")
 	tick(t, r, 2)
 	before := getRun(t, r)
+	if err := r.report(ctx, getStack(t, r), "ReconcilePending", "DependencyBlocked", "parent updating", M{}); err != nil {
+		t.Fatal(err)
+	}
+	tick(t, r, 1)
+	if !conditionTrue(getStack(t, r), "Ready") || !equal(before, getRun(t, r)) {
+		t.Fatal("unchanged child remained blocked or was replayed")
+	}
 	r.Checks = map[string]CheckProfile{r.DefaultWorkflow: {Account: "read-only", AccountUID: "pinned", Image: "runner@sha256:" + strings.Repeat("a", 64), Executor: "executor"}}
 	tick(t, r, 1)
 	s := getStack(t, r)

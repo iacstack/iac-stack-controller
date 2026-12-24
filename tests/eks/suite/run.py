@@ -527,7 +527,8 @@ fi
     def active(self, name):
         return self.get("iacstack", name).get("status", {}).get("execution", {})
 
-    def new(self, name, recipe, message="reference-configuration", *, aws=False, drift=None, module=None, depends=None):
+    def new(self, name, recipe, message="reference-configuration", *, aws=False, drift=None, module=None,
+            depends=None, destroy_on_delete=False):
         self.bind("claim-" + name, [self.sa], [
             dict(apiGroups=["iacstack.io"], resources=["iacstacks"], resourceNames=[name], verbs=["get"]),
             *([] if self.extension else [dict(apiGroups=["iacstack.io"], resources=["iacstacks/status"], resourceNames=[name], verbs=["patch"])]),
@@ -536,7 +537,7 @@ fi
             "sourceRef": {"repository": "https://github.com/iacstack/iac-stack-controller.git",
                           "version": self.sha, "path": module or (AWS_MODULE if aws else KIND_MODULE)},
             "workflowRef": {"name": "compose-" + recipe}, "inputs": {"message": message},
-            "lifecycle": {"deletionPolicy": "Retain"},
+            "lifecycle": {"deletionPolicy": "Destroy" if destroy_on_delete else "Retain"},
             **({"reconciliation": {"driftCheckInterval": drift}} if drift else {}),
             **({"dependsOn": [{"name": depends, "checkOnOutputChange": True}]} if depends else {}),
         }))
@@ -566,6 +567,34 @@ fi
                 return run
             require(not (run.get("finishedAt") or run.get("observationEndedAt")), f"{name}: reached terminal state before managed gate: {run}")
         return wait(available, f"Managed gate {name}")
+
+    def destroy_gate(self, name, stable):
+        # Set Destroy at creation. A later spec patch can launch an Apply between
+        # the verified revision and deletion. Never approve that intermediate run.
+        require(name in self.names, "Not a stack created by this suite")
+        stack = self.get("iacstack", name)
+        meta = stack["metadata"]
+        uid = meta["uid"]
+        current = stack.get("status", {}).get("execution", {})
+        intent = current.get("intent", {})
+        require(not meta.get("deletionTimestamp") and
+                stack["spec"].get("lifecycle", {}).get("deletionPolicy") == "Destroy" and
+                current.get("sequence") == stable["sequence"] and current.get("workflowUID") and
+                current["workflowUID"] == stable["workflowUID"] and
+                current.get("closure") == "Confirmed" and current.get("finishedAt") and
+                current.get("reason") == "Verified" and current.get("result") == "Ready" and
+                intent.get("operation") == "apply" and intent.get("uid") == uid and
+                intent.get("generation") == meta["generation"],
+                "Refusing delete without the current verified Apply")
+        self.k("delete", "iacstack", name, "--wait=false")
+        pending = self.gate(name, after=stable["sequence"])
+        target = pending.get("intent", {})
+        require(target.get("operation") == "destroy" and target.get("deleting") is True and
+                target.get("uid") == uid and pending.get("workflowUID") and
+                pending["workflowUID"] != stable["workflowUID"] and
+                pending["approval"].get("workflowUID") == pending["workflowUID"],
+                "Refusing approval without a new matching Destroy")
+        return pending
 
     def submit(self, name, run, decision="Approve", *, who="reviewer", fields=None, plan=None, check=True):
         gate = run["approval"]
@@ -720,7 +749,7 @@ fi
                 require(any(n.get("templateName") == "opa" and n.get("phase") in ("Failed", "Error")
                             for n in nodes), "Failure did not occur in Policy Gate evaluation")
 
-        self.new(automatic, "pg-uat")
+        self.new(automatic, "pg-uat", destroy_on_delete=True)
         stable = self.done(automatic)
         require(not stable.get("approval"), "Policy Gate Allow opened a human gate")
         self.assert_cm(automatic)
@@ -778,9 +807,7 @@ fi
         self.no_lock(combined)
 
         # Exercise real operation context. Only destroy this test's own ConfigMap.
-        self.patch(automatic, lifecycle={"deletionPolicy": "Destroy"})
-        self.k("delete", "iacstack", automatic, "--wait=false")
-        pending = self.gate(automatic, after=stable["sequence"])
+        pending = self.destroy_gate(automatic, stable)
         require(self.cm(automatic) and self.state(automatic) == version,
                 "Destroy took effect before approval")
         self.submit(automatic, pending)
@@ -980,7 +1007,7 @@ fi
 
     def aws_state(self):
         name = "compose-aws-state"
-        self.new(name, "aws", aws=True)
+        self.new(name, "aws", aws=True, destroy_on_delete=True)
         run = self.gate(name)
         native = self.suite == "tekton-native"
         workflow = self.extension.pr(run) if native else self.workflow(run)
@@ -1002,9 +1029,7 @@ fi
                 "Expected exactly one disposable security group with no traffic permitted")
         self.state(name)
         self.no_lock(name)
-        self.patch(name, lifecycle={"deletionPolicy": "Destroy"})
-        self.k("delete", "iacstack", name, "--wait=false")
-        destroy = self.gate(name, after=stable["sequence"])
+        destroy = self.destroy_gate(name, stable)
         self.submit(name, destroy)
         def deleted():
             current = self.get("iacstack", name, missing=True)

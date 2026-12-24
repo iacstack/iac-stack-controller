@@ -235,11 +235,59 @@ class TestFixture(unittest.TestCase):
         lab.k.assert_called_once()
         self.assertEqual(lab.k.call_args.args[:2], ("logs", "failed"))
 
+    def test_deletion_policy_selected_at_creation_only_for_destroy_fixtures(self):
+        lab = self.prepare_lab()
+        lab.bind, lab.apply = Mock(), Mock()
+        for name, destroy, policy in (("ordinary", False, "Retain"), ("aws", True, "Destroy")):
+            lab.new(name, "aws", aws=True, **({"destroy_on_delete": True} if destroy else {}))
+            self.assertEqual(lab.apply.call_args.args[0]["spec"]["lifecycle"]["deletionPolicy"], policy)
+
+    def destroy_fixture(self):
+        lab = self.prepare_lab()
+        lab.names.append("owned")
+        stable = dict(sequence=1, workflowUID="apply", reason="Verified", closure="Confirmed",
+                      result="Ready", finishedAt="now", intent=dict(operation="apply", uid="stack", generation=1))
+        stack = dict(metadata=dict(uid="stack", generation=1), spec=dict(lifecycle=dict(deletionPolicy="Destroy")),
+                     status=dict(execution=stable.copy()))
+        pending = dict(sequence=2, workflowUID="destroy", approvalState="Pending",
+                       intent=dict(operation="destroy", uid="stack", deleting=True),
+                       approval=dict(pending=True, workflowUID="destroy"))
+        lab.get, lab.active, lab.k = Mock(return_value=stack), Mock(return_value=pending), Mock()
+        return lab, stable, stack, pending
+
+    def test_destroy_uses_direct_delete_and_only_a_new_matching_gate(self):
+        lab, stable, _, pending = self.destroy_fixture()
+        self.assertEqual(lab.destroy_gate("owned", stable), pending)
+        lab.k.assert_called_once_with("delete", "iacstack", "owned", "--wait=false")
+
+    def test_destroy_refuses_stale_or_uncertain_source_before_delete(self):
+        for change in ({"workflowUID": "other"}, {"closure": "Unknown"}, {"sequence": 3}):
+            lab, stable, stack, _ = self.destroy_fixture()
+            stack["status"]["execution"].update(change)
+            with self.assertRaisesRegex(AssertionError, "current verified Apply"):
+                lab.destroy_gate("owned", stable)
+            lab.k.assert_not_called()
+
+    def test_destroy_refuses_wrong_gate_or_cancelled_apply(self):
+        for change in ({"operation": "apply"}, {"uid": "replacement"}, {"deleting": False}, {}):
+            lab, stable, _, pending = self.destroy_fixture()
+            pending["intent"].update(change)
+            if not change:
+                pending["approval"]["workflowUID"] = "different"
+            with self.assertRaisesRegex(AssertionError, "new matching Destroy"):
+                lab.destroy_gate("owned", stable)
+        lab, stable, _, _ = self.destroy_fixture()
+        lab.active.return_value = dict(sequence=2, phase="Cancelled", finishedAt="now",
+                                       intent=dict(operation="apply", uid="stack"))
+        with self.assertRaisesRegex(AssertionError, "terminal state before managed gate"):
+            lab.destroy_gate("owned", stable)
+
     def test_destroy_fails_on_terminal_result_instead_of_waiting_until_timeout(self):
         lab = self.prepare_lab()
         for method in ("new", "submit", "state", "no_lock", "patch", "k"):
             setattr(lab, method, Mock())
-        lab.gate = Mock(side_effect=[{"sequence": 1, "workflow": "fixture-workflow"}, {"sequence": 2}])
+        lab.gate = Mock(return_value={"sequence": 1, "workflow": "fixture-workflow"})
+        lab.destroy_gate = Mock(return_value={"sequence": 2})
         lab.workflow = Mock(return_value={"metadata": {"namespace": lab.ns},
                                           "spec": {"serviceAccountName": lab.sa}})
         lab.k = Mock(return_value=subprocess.CompletedProcess([], 0, json.dumps({"items": [
@@ -252,6 +300,8 @@ class TestFixture(unittest.TestCase):
         }}})
         with self.assertRaisesRegex(AssertionError, "IaCStack destroy did not finish: Failed, WorkflowFailed"):
             lab.aws_state()
+        lab.new.assert_called_once_with("compose-aws-state", "aws", aws=True, destroy_on_delete=True)
+        lab.patch.assert_not_called()
 
     def test_explicit_rendered_templates_share_s3_workspace_privately(self):
         lab = self.prepare_lab()

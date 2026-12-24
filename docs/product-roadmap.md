@@ -61,7 +61,7 @@ The products stay independent. The official integration is optional, workflow-fi
 
 ### Sprint 4 — February 15–26: MCP, observability and platform experience
 
-The [RFC-006 MCP integration proposal](design/rfc-006-mcp-integration.md) defines two optional, independently released servers (Stack diagnostics plus authorized requests, and read-only Gate evaluation), with no presumed controller changes. The Stack MCP read-only milestone is internal; its first public delivery includes qualified opt-in operations. RFC-005 remains a separate drift-remediation-window proposal.
+The [RFC-006 MCP integration proposal](design/rfc-006-mcp-integration.md) defines two optional, independently released servers (Stack diagnostics plus authorized requests, and read-only Gate evaluation), with no presumed controller changes. The Stack MCP read-only milestone is internal; its first public delivery includes qualified opt-in operations. RFC-005 remains a separate controller proposal for drift-remediation windows and safe manual retry.
 
 - [ ] Policy Gate MCP: local, read-only evaluation and structured feedback; no mutation of source code or infrastructure by the server.
 - [ ] IaC Stack MCP (RFC-006): diagnostic reads (status, fleet, dependencies, available history, steps, logs and authorized artifact references) and qualified opt-in reconcile/OnDemand requests with explicit confirmation; retry only if supported safely. Preserve RBAC, GitOps ownership and governance; no autonomous approval, direct apply or spec edits.
@@ -106,7 +106,7 @@ MCP, SARIF and Backstage remain ambitious Q1 objectives with their own maturity 
 
 ### Parallel or post-v1.0 opportunities
 
-- [RFC-005 — Drift remediation windows](design/rfc-005-change-windows.md): proposed temporal authorization exclusively for periodic automatic drift remediation while continuing detection; explicit creation, updates, API requests and Day-2 operations retain existing governance. Independent of Backstage, release target pending refinement.
+- [RFC-005 — Drift remediation windows and manual retry](design/rfc-005-change-windows.md): proposed temporal authorization exclusively for periodic automatic drift remediation while continuing detection; explicit creation, updates, API requests and Day-2 operations retain existing governance. Also formalizes the existing administrative retry as a safe delegable request and official CLI command for Backstage/MCP, preserving GitOps intent and original trigger. Core release target pending refinement.
 
 - Additional Backstage capabilities beyond the RFC-004 first public delivery.
 - Brownfield adoption without resource recreation, staged agent rollout, emergency observe-only operation and additional Day-2 recipes.

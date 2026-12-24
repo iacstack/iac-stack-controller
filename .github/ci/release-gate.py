@@ -76,14 +76,21 @@ def git(root, *args):
 
 
 def github_read(endpoint):
-    # Log redirects and larger authenticated reads can transiently fail.
+    # gh protects terminals against control sequences. Only an exact job log
+    # may contain ANSI output here. Capture it privately for eks_log_proof;
+    # never stream any part of a log or a signed redirect to a terminal.
+    command = ["gh", "api", "repos/" + REPO + "/" + endpoint]
+    is_log = re.fullmatch(r"actions/jobs/[1-9][0-9]*/logs", endpoint)
     for attempt in range(3):
         try:
-            return subprocess.check_output(["gh", "api", "repos/" + REPO + "/" + endpoint],
-                                           stderr=subprocess.DEVNULL, timeout=90)
-        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            return subprocess.check_output(command, stderr=subprocess.PIPE, timeout=90)
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
             if attempt == 2:
-                raise
+                raise ValueError("GitHub evidence read failed: " + endpoint) from None
+            if (is_log and b"--allow-escape-sequences" in (exc.stderr or b"")
+                    and "--allow-escape-sequences" not in command):
+                command = command + ["--allow-escape-sequences"]
+                continue
             time.sleep(2 ** attempt)
 
 

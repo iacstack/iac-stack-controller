@@ -16,6 +16,22 @@ D = {t: "sha256:" + "d"*64 for t in g.TARGETS}
 V = "v3.2.1"
 
 
+class CapturedJobLogs(unittest.TestCase):
+    def test_ansi_only_in_private_log_pipe(self):
+        blocked = g.subprocess.CalledProcessError(1, ["gh"], stderr=b"pass --allow-escape-sequences")
+        payload = b"\\x1b[32m[eks] engine=tofu case=setup status=PASS\\x1b[0m"
+        with patch.object(g.subprocess, "check_output", side_effect=[blocked, payload]) as reader:
+            self.assertEqual(g.github_read("actions/jobs/12/logs"), payload)
+            first, second = reader.call_args_list
+            self.assertNotIn("--allow-escape-sequences", first.args[0])
+            self.assertEqual(second.args[0], first.args[0] + ["--allow-escape-sequences"])
+            self.assertEqual(second.kwargs["stderr"], g.subprocess.PIPE)
+        with patch.object(g.time, "sleep"), patch.object(g.subprocess, "check_output", side_effect=blocked) as reader:
+            with self.assertRaisesRegex(ValueError, "evidence read failed"):
+                g.github_read("actions/jobs/12")
+            self.assertTrue(all("--allow-escape-sequences" not in call.args[0] for call in reader.call_args_list))
+
+
 def fixture():
     q = [dict(id=f"{e}-{m}-{t}-lifecycle", environment=e, engine=m, tool=t, branch="test/eks" if e=="EKS" else "test/kind", event="workflow_dispatch", caseName="lifecycle", jobName="session")
          for e in ("Kind","EKS") for m in ("argo","tekton") for t in ("terraform","tofu")]

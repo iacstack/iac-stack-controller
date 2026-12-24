@@ -4,6 +4,8 @@ description: Try the published release in a disposable local Kubernetes cluster.
 weight: 10
 ---
 
+**Published Argo walkthrough**. These commands use the v0.6.0 chart and matching runner. See [installation and migration]({{< relref "/docs/operations/helm-lifecycle" >}}) before enabling new controls. Choosing Terraform or OpenTofu selects the IaC tool. Selecting a registered alias determines the orchestration engine.
+
 **Local · No AWS · Set aside 10–15 min with prerequisites installed.**
 
 Create your first `IaCStack` in Kind: Argo runs a workflow that creates a ConfigMap. No AWS account or local image build needed.
@@ -30,8 +32,8 @@ Install the controller with the example alias:
 ```bash
 cd quickstart
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.5.0
-APP_VERSION=v0.5.0
+CHART_VERSION=0.6.0
+APP_VERSION=v0.6.0
 {{< quickstart-command "install" >}}
 ```
 

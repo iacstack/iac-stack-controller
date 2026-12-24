@@ -4,9 +4,11 @@ description: Install the controller from an OCI chart and configure a workflow o
 weight: 20
 ---
 
-Use this Helm-based installation on a compatible Kubernetes cluster. Argo Workflows is required; install it in step 1 if it is missing. The IaC Stack Controller chart installs the controller, its configuration, the release’s bundled CRDs, and controller RBAC. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
+**Published Argo walkthrough**. These commands use the v0.6.0 chart and matching runner. See [installation and migration]({{< relref "/docs/operations/helm-lifecycle" >}}) before enabling new controls. Choosing Terraform or OpenTofu selects the IaC tool. Selecting a registered alias determines the orchestration engine.
 
-The commands below use release `v0.5.0` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. If you do not have a cluster, use the [local quickstart]({{< relref "/docs/getting-started/quickstart" >}}).
+Use this Helm-based installation on a compatible Kubernetes cluster. This walkthrough uses Argo Workflows. Install it in step 1 if needed. A Tekton-only setup uses the experimental [Tekton adapter](https://github.com/iacstack/iac-stack-controller/tree/v0.6.0/examples/tekton) and needs no Argo installation. The IaC Stack Controller chart installs the controller, its configuration, the release’s bundled CRDs, and controller RBAC. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.
+
+The commands below use release `v0.6.0` and its corresponding OCI chart. The release images target Linux/amd64. Use Helm 3 or later, kubectl, curl and a Bash-compatible shell. If you do not have a cluster, use the [local quickstart]({{< relref "/docs/getting-started/quickstart" >}}).
 
 ## Kubernetes cluster requirements
 
@@ -48,8 +50,8 @@ cd quickstart
 
 ```bash
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.5.0
-APP_VERSION=v0.5.0
+CHART_VERSION=0.6.0
+APP_VERSION=v0.6.0
 ```
 
 ```bash

@@ -26,7 +26,7 @@ O time de plataforma mantém os módulos, o backend de state e as regras de exec
 ## O que ele não substitui
 
 - **Suas ferramentas e seu state.** O IaC Stack coordena a reconciliação e registra o resultado. Terraform ou OpenTofu continua gerenciando a infraestrutura com o próprio backend. Seu time mantém os módulos, o state e a configuração de locking.
-- **Seu motor de workflow ou CI de uso geral.** O Argo Workflows executa a pipeline registrada e segue as políticas e aprovações que você configurou. Dá pra reaproveitar scripts do GitHub Actions, mas é preciso adaptar o workflow para o Argo. Se você só precisa rodar CI num pull request ou não pode usar Argo Workflows, o IaC Stack não é a melhor opção hoje.
+- **Seu motor de workflow ou CI de uso geral.** O motor executa a pipeline registrada. Argo Workflows é o padrão. Tekton é uma opção experimental por alias. Para reaproveitar scripts do GitHub Actions, adapte a execução ao contrato da IaCStack. Mantenha a CI de pull requests na sua plataforma.
 
 ## Os componentes principais
 

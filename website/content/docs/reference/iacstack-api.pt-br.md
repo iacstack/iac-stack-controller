@@ -3,6 +3,46 @@ title: API da IaCStack
 weight: 10
 ---
 
+## Sete recursos por namespace na v0.6.0
+
+Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atualizar o controller. Conceda somente os verbos e namespaces necessários para cada tipo de recurso.
+
+| Recurso | Quando usar |
+| --- | --- |
+| `IaCStack` | Declara intenção persistente, alias e ciclo de vida. Consulte observações e condições em status. |
+| `IaCStackReconcileRequest` | Pede reconciliação no modo contínuo. O mesmo objeto agrupa avanços de `spec.sequence` e se vincula a `spec.stackUID`. |
+| `IaCStackRunRequest` | Registra uma operação OnDemand individual imutável, com referência da stack e `runtimeOverrides` validados. Consulte o status do pedido. |
+| `IaCStackApproval` | Registra uma decisão para os UIDs da stack e da execução, o nó e o plano exatos. Inclua `reviewDigest` quando a integração exigir. |
+| `IaCStackClaim` | O runner confiável solicita autorização técnica vinculada à concessão vigente. Reserve essa permissão à integração. |
+| `IaCStackRetryRequest` | Pede nova tentativa de uma falha elegível. O pedido imutável preserva origem, snapshot, identidade da stack e execução anterior. O RunRequest terminal permanece encerrado. |
+| `IaCStackCheckRequest` | Fixa revisão e integração para uma checagem somente leitura. Consulte o recibo. Alvo desatualizado ou integração incompatível impedem a checagem, sem iniciar Apply. |
+
+`spec.workflowRef.name` seleciona um alias registrado. Argo é o padrão. Tekton é experimental. Com `spec.dependsOn[].checkOnOutputChange: true` a stack solicita checagem quando muda a evidência verificada e comparável de outputs daquela dependência direta. O primeiro digest estabelece a referência. A consulta de impacto lista descendentes potenciais visíveis no namespace. O grafo sozinho não comprova alteração.
+
+### Como interpretar o resultado
+
+Compare `metadata.generation` com `status.observedGeneration`. Em `kubectl iacstack status -o json`, leia `execution` e `capabilities` na raiz. No recurso Kubernetes, ambos ficam sob `status`. A CLI apresenta uma seleção dos campos do recurso.
+
+- `execution.workflowUID` identifica a tentativa nativa observada. `closure` pode ser `Active`, `Confirmed` ou `Unknown`. Um pedido bloqueado pode ter encerramento comprovado. Uma execução desaparecida ou um resultado incerto não comprovam encerramento.
+- `execution.retryEligible` pode ser verdadeiro, falso ou ausente. Consulte `execution.retryBlockedReason` quando disponível. Confira o UID antes de pedir retry. O RBAC e as precondições atuais continuam valendo.
+- `execution.nextAllowedWindow` indica em UTC e RFC 3339 a próxima abertura calculável para remediação periódica. A ausência do campo não permite inferir uma data. Uma negação prevalece. Pedidos explícitos seguem a própria governança.
+- `capabilities` descreve o registro observado. Um valor ausente é diferente de falso. A configuração não comprova disponibilidade nem autoriza uma operação.
+
+Comece pelas consultas de leitura.
+
+```sh
+kubectl iacstack status consumer -n team -o json
+kubectl iacstack impact source -n team -o json
+kubectl get iacstackcheckrequests,iacstackretryrequests -n team
+```
+
+Escolha o pedido que se aplica ao caso. Cada comando cria um recurso. A checagem exige uma integração compatível somente leitura. Para retry, use o UID exato da tentativa com falha e encerramento confirmado.
+
+```sh
+kubectl iacstack check consumer --name inspect-42 -n team -o json
+kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
+```
+
 ## Da primeira stack ao resultado
 
 No [exemplo de instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}), a stack `hello-stack` escolhe `spec.workflowRef.name: direct`. O [registro do exemplo](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/controller-config.yaml) liga `direct` ao `WorkflowTemplate/iacstack-quickstart-direct`. Na sua instalação, `governed` também só funciona se estiver registrado; o template escolhido é que define as políticas e aprovações.

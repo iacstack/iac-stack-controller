@@ -4,6 +4,8 @@ description: Commands, Argo output transport, result semantics and authorization
 weight: 25
 ---
 
+**Engine boundary in v0.6.0**. The transport examples below use Argo. Tekton is experimental and opt-in. It observes intermediate TaskRun results before authorizing Apply. A managed CustomRun waits for the controller's existing approval decision. Verify the sanitized preview against its own digest when required and validate the private saved plan independently. The runner must obtain the required technical claim before mutation. [Architecture]({{< relref "/docs/architecture" >}}) · [Operator API]({{< relref "/docs/reference/iacstack-api" >}})
+
 The `iacstack` CLI runs inside workflow Pods. It is the reference client of the execution contract, not a replacement for kubectl, Terraform, OpenTofu or your pipeline. Use the binary included in the release runner or copy it into [your own image]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 ## 1. Receive the intent
@@ -119,7 +121,7 @@ iacstack authorization claim --token "$TOKEN" --timeout 30s
 # Verify the actual outcome before publishing Verified.
 ```
 
-The mutation Pod must be authorized to read the target IaCStack and patch its status. Restrict those permissions to the workflow identity and intended namespace, with admission controls for claim-only writes where available. Do not grant arbitrary status writes to untrusted workloads. The Argo task-result permissions and infrastructure/state permissions are separate.
+With `ControllerClaimV1`, grant the trusted runner `get` on the target IaCStack and `create` on `iacstackclaims` in the stack namespace. The controller records the claim in status. The runner waits for the matching UID and grant before mutation. Only the older `LegacyPatch` protocol requires a status patch, restricted by admission to the permitted identity and claim. Keep engine, infrastructure and backend permissions separate. Never give operational clients status write access.
 
 The claim uses Kubernetes API credentials and an atomic resourceVersion check. Timeout defaults to 30s and must be positive, at most five minutes. Exit codes:
 
@@ -150,7 +152,7 @@ The workflow owns Git, backend identity and locking, policy, credentials, plan i
 
 ## Individual-request UID (v0.5.0)
 
-For `IaCStackRunRequest`, use the matching v0.5.0 CLI and set this in the mutation Pod alongside INTENT and WORKFLOW:
+For `IaCStackRunRequest`, use the CLI that matches the controller version and set this in the mutation Pod alongside INTENT and WORKFLOW:
 
 ```yaml
 env:

@@ -7,7 +7,7 @@ description: Controller Kubernetes para orquestrar provisionamento e operações
 
 IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
 
-A [v0.5.0 publicada](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.5.0) inclui pedidos individuais OnDemand e observabilidade opcional de frota.
+A [v0.6.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0) inclui janelas de remediação de drift periódico, retry e checagens de dependências. Argo permanece o padrão. Tekton é experimental e opcional.
 
 Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.
 

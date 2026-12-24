@@ -1,9 +1,9 @@
 ---
-title: Candidata v0.6.0
+title: v0.6.0
 weight: 28
 ---
 
-Use uma instalação isolada de teste. A distribuição pública depende da aprovação dos artefatos e da tag de release. Argo continua como padrão. Tekton é experimental e exige adesão por alias, especificação de Pipeline fixada por digest e RBAC correspondente. Uma instalação só com Tekton dispensa Argo. Em modo misto, isole identidades e permissões. Alterar o alias de uma execução ativa pode invalidar o vínculo.
+Teste a atualização em ambiente isolado. Confira os [digests publicados](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0) antes da instalação. Argo continua como padrão. Tekton é experimental e exige adesão por alias, especificação de Pipeline fixada por digest e RBAC correspondente. Uma instalação só com Tekton dispensa Argo. Em modo misto, isole identidades e permissões. Alterar o alias de uma execução ativa pode invalidar o vínculo.
 
 ## Atualização a partir da v0.5.0
 

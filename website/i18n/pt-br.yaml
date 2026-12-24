@@ -10,7 +10,7 @@ iac_flow_declare_desc: A IaCStack guarda o módulo, os inputs e o alias do workf
 iac_flow_reconcile: Coordene as mudanças
 iac_flow_reconcile_desc: O IaC Stack Controller inicia e acompanha as tentativas.
 iac_flow_execute: Execute sua pipeline
-iac_flow_execute_desc: O Argo Workflows roda suas etapas e informa o resultado.
+iac_flow_execute_desc: "O motor registrado executa as etapas e informa o resultado."
 iac_search_empty: Nenhuma página encontrada.
 iac_search_error: A busca está temporariamente indisponível.
 iac_language: Idioma
@@ -29,11 +29,11 @@ iac_flow_sync: Entregue a partir do Git
 iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.
 iac_flow_label: Da intenção declarada à execução
 iac_choose_lab: Explore os laboratórios
-iac_home_argo_requirement: "O Argo Workflows é necessário para executar stacks. O quickstart em Kind configura tudo localmente, sem AWS nem Argo CD."
+iac_home_argo_requirement: "Argo Workflows é o padrão. Tekton é opcional e experimental. O quickstart com Kind usa Argo e dispensa AWS e Argo CD."
 iac_home_reuse_link: "Veja o que dá para reaproveitar da sua esteira."
 iac_home_kind_requirements: "Primeiro passo com Docker ou outro runtime Kind, Kind, kubectl, Helm 3+, curl e Bash. Use nós Linux/amd64; não precisa de conta AWS."
 iac_home_kind_next: "Depois, siga o quickstart para instalar o Argo Workflows e o IaC Stack e conferir o ConfigMap"
-iac_home_release_status: "Status do projeto: pré-1.0. O escopo da homologação da release é Terraform e OpenTofu em Kind."
+iac_home_release_status: "Versão pré-1.0. Testamos a v0.6.0 com Terraform e OpenTofu em Kind e EKS."
 iac_home_gitops: "Próximo passo: sincronize uma stack a partir do Git"
 iac_home_use_title: "O que você pode executar"
 iac_home_use_provision: "Provisione com Terraform ou OpenTofu"

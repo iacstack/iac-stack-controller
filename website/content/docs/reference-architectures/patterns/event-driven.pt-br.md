@@ -1,12 +1,12 @@
 ---
-title: Operações orientadas a eventos
+title: Event-Driven e OnDemand
 description: Converta eventos externos em solicitações OnDemand autenticadas, deduplicadas e governadas.
 weight: 50
 ---
 
 Algumas automações de infraestrutura precisam reagir a uma mudança em vez de aguardar uma verificação periódica. Um webhook, um alerta, outra aplicação ou um transporte de eventos pode sinalizar uma operação autorizada, como instalar um agente de monitoramento em um host recém-disponível. O IaC Stack não assina a fonte de eventos nativamente: um adaptador externo transforma o evento em uma solicitação para a API Kubernetes.
 
-[![Eventos externos ou alertas chegam a um adaptador autenticado, que cria uma RunRequest para uma stack OnDemand declarada; o workflow valida a solicitação e verifica a operação.]({{< site-asset "media/reference-architectures/08-event-driven.pt-br.svg" >}})]({{< site-asset "media/reference-architectures/08-event-driven.pt-br.svg" >}})
+[![Eventos externos ou alertas chegam a um adaptador autenticado, que cria uma IaCStackRunRequest para uma stack OnDemand declarada; o workflow valida a solicitação e verifica a operação.]({{< site-asset "media/reference-architectures/08-event-driven.pt-br.svg" >}})]({{< site-asset "media/reference-architectures/08-event-driven.pt-br.svg" >}})
 
 ## Como a arquitetura funciona
 

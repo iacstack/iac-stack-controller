@@ -125,7 +125,9 @@ func main() {
 	if watchAll {
 		metricsNamespace = ""
 	}
-	metrics.Registry.MustRegister(observability.NewHealthCollector(manager.GetCache(), metricsNamespace))
+	health := observability.NewHealthCollector(manager.GetCache(), metricsNamespace)
+	health.DriftConfigured = controller.DriftMonitoringConfigured
+	metrics.Registry.MustRegister(health, observability.NewCheckRequestCollector(manager.GetCache(), metricsNamespace))
 	metrics.Registry.MustRegister(observability.NewRunRequestCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
 	windows, _ := controller.CompileWindows(config.Windows)

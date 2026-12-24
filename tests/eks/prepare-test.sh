@@ -43,8 +43,8 @@ context=${EKS_CANDIDATE_DIR:?}
 python3 tests/eks/v050/preflight.py source
 run=${EKS_TEST_RUN_ID:?}
 [[ $run =~ ^[0-9]+-[0-9]+$ ]]
-[[ ${EKS_TEST_ENGINE:?} == terraform ]]
-for stage in controller e2e-runner-terraform; do
+[[ "$EKS_TEST_ENGINE" =~ ^(terraform|tofu)$ ]]
+for stage in controller e2e-runner-terraform e2e-runner-opentofu; do
   grep -Eq "^FROM .+ AS ${stage}$" "$context/Dockerfile"
 done
 [[ -f "$context/examples/composable-pipeline/kubectl-iacstack" ]]
@@ -96,7 +96,7 @@ if ! kubectl -n argo-workflows get deployment argo-workflows-server -o json 2>/d
   --arg arg "--tls-certificate-secret-name=$tls_secret" \
   '.spec.template.spec.containers[] | .args[] | select(. == $arg)' >/dev/null; then
   helm upgrade --install argo-workflows "$chart" -n argo-workflows --create-namespace \
-    -f tests/e2e/fixtures/argo-values.yaml -f "$tls_settings" --set singleNamespace=false --wait --timeout 7m
+    -f tests/e2e/fixtures/argo-values.yaml -f "$tls_settings" --set singleNamespace=false --set controller.extraEnv[0].name=DEFAULT_REQUEUE_TIME --set-string controller.extraEnv[0].value=1s --wait --timeout 7m
 fi
 kubectl -n argo-workflows rollout status deployment/argo-workflows-server --timeout=180s
 kubectl -n argo-workflows rollout status deployment/argo-workflows-workflow-controller --timeout=180s
@@ -114,7 +114,7 @@ if [[ ${EKS_TEST_SUITE:-} == full || ${EKS_TEST_SUITE:-} == policy-gate ]]; then
   with_policy_gate=true
 fi
 # Read by digest, not by mutable label, when deploying.
-for name in controller terraform; do
+for name in controller "$EKS_TEST_ENGINE"; do
   prepare_begin "$name-image"
   tag="${sha}-$run-$name"
   case "$name" in
@@ -144,9 +144,11 @@ prepare_begin terminal-cli
 cli_dir="$EKS_TEST_OUTPUT_DIR/terminal-bin"
 mkdir -p -- "$cli_dir"
 source "$EKS_TEST_OUTPUT_DIR/images.env"
-docker pull --platform linux/amd64 "$EKS_TERRAFORM_IMAGE" >&2
-[[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$EKS_TERRAFORM_IMAGE") == "$sha" ]]
-cli_container=$(docker create --platform linux/amd64 "$EKS_TERRAFORM_IMAGE" /bin/false)
+runner_var="EKS_${EKS_TEST_ENGINE^^}_IMAGE"
+runner_image="${!runner_var}"
+docker pull --platform linux/amd64 "$runner_image" >&2
+[[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$runner_image") == "$sha" ]]
+cli_container=$(docker create --platform linux/amd64 "$runner_image" /bin/false)
 docker cp "$cli_container:/usr/local/bin/iacstack" "$cli_dir/iacstack"
 [[ -x "$cli_dir/iacstack" ]]
 install -m 0755 "$context/examples/composable-pipeline/kubectl-iacstack" "$cli_dir/kubectl-iacstack"
@@ -160,9 +162,29 @@ if [[ "$with_policy_gate" == true ]]; then
   tag="${sha}-$run-policy"
   docker buildx build --platform linux/amd64 --provenance=false --push \
     -t "$host/$ECR_REPOSITORY:$tag" \
-    --build-arg "BASE_IMAGE=$EKS_TERRAFORM_IMAGE" \
+    --build-arg "BASE_IMAGE=$runner_image" \
     -f tests/eks/policy-gate/candidate-runner.Dockerfile "$EKS_POLICY_GATE_BUILD_DIR" >&2
   digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
   [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
   printf 'export EKS_POLICY_GATE_IMAGE=%q\n' "$host/$ECR_REPOSITORY@$digest" >> "$EKS_TEST_OUTPUT_DIR/images.env"
 fi
+
+# Private, session-scoped derivatives only. Never modify or distribute release images.
+case "$EKS_TEST_SUITE" in
+  impact|rfc|tekton)
+    prepare_begin companion-image
+    tag="$sha-$run-companion"
+    if [[ "$EKS_TEST_SUITE" == tekton ]]; then
+      docker buildx build --platform linux/amd64 --provenance=false --push \
+        -t "$host/$ECR_REPOSITORY:$tag" --build-arg "BASE_IMAGE=$runner_image" \
+        -f tests/eks/rfc/tekton.Dockerfile "$context/examples/tekton" >&2
+    else
+      docker buildx build --platform linux/amd64 --provenance=false --push \
+        -t "$host/$ECR_REPOSITORY:$tag" --build-arg "SOURCE_SHA=$GITHUB_SHA" \
+        -f tests/eks/rfc/check.Dockerfile tests/eks/rfc >&2
+    fi
+    digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+    [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+    printf 'export EKS_COMPANION_IMAGE=%q\n' "$host/$ECR_REPOSITORY@$digest" >> "$EKS_TEST_OUTPUT_DIR/images.env"
+    ;;
+esac

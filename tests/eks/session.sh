@@ -226,11 +226,13 @@ case "$EKS_OPERATION" in
     grep -q '(ResourceNotFoundException)' "$EKS_TEST_OUTPUT_DIR/deleted.err"
     step_end PASS 0
     step_begin verify-owned-compute-network-absent
-    python3 tests/eks/v050/inventory.py after
-    step_end PASS 0
+    inventory_rc=0
+    python3 tests/eks/v050/inventory.py after || inventory_rc=$?
+    if ((inventory_rc)); then step_end FAIL "$inventory_rc"; else step_end PASS 0; fi
     step_begin cleanup-transient-workspace
     python3 tests/eks/cleanup_workspace.py
     step_end PASS 0
+    (( inventory_rc == 0 )) || exit 1
     # Retain Terraform state/locks, review artifacts, diagnostics and bootstrap IAM.
     ;;
   *) exit 2;;

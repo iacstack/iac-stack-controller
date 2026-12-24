@@ -15,12 +15,12 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers, rfc, tekton, operations, impact, window]
         default: full
       engine:
         description: IaC engine for test only
         type: choice
-        options: [terraform]
+        options: [terraform, tofu]
         default: terraform
       evidence_run:
         description: For diagnose only, GitHub run ID and attempt, e.g. 47332809208-1
@@ -93,7 +93,7 @@ jobs:
           [[ "$EKS_LAB_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
           [[ "$EKS_OPERATION" =~ ^(preflight|up|test|down|diagnose)$ ]]
           if [[ "$EKS_OPERATION" == test ]]; then
-            [[ "$EKS_TEST_ENGINE" == terraform ]]
+            [[ "$EKS_TEST_ENGINE" =~ ^(terraform|tofu)$ ]]
           fi
           if [[ "$EKS_OPERATION" == diagnose ]]; then
             [[ "$EKS_EVIDENCE_RUN" =~ ^[0-9]{8,20}-[1-9][0-9]{0,2}$ ]]
@@ -125,6 +125,13 @@ jobs:
           printf 'EKS_CANDIDATE_DIR=%s\n' "$candidate" >> "$GITHUB_ENV"
           EKS_CANDIDATE_DIR="$candidate" python3 tests/eks/v050/preflight.py source
           printf 'Candidate commit: `%s`\nCandidate tree: `%s`\n' "$EKS_CANDIDATE_SHA" "$EKS_EXPECTED_CANDIDATE_TREE" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retrieve the released four-CRD chart for the first session test
+        if: inputs.operation == 'test' && inputs.suite == 'rfc'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: '441065d5efef9e6b9236f6c97954dec6258b4d0a'
+          path: released-source
+          persist-credentials: false
       - name: Check out public Policy Gate fixtures for v1.0.0
         if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate')
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2

@@ -1,0 +1,5 @@
+FROM python:3.14-alpine@sha256:9d944bbbe74e157fd2489f44c5217fdf29c5edde90a11f1a99626570ae0ce193
+ARG SOURCE_SHA
+ENV SOURCE_SHA=$SOURCE_SHA
+COPY --chmod=0555 check.py /iacstack-check
+USER 10001:10001

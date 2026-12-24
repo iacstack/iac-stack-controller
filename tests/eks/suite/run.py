@@ -40,6 +40,11 @@ CASES = {
 }
 ALL = tuple(dict.fromkeys(case for cases in CASES.values() for case in cases))
 CASES["full"] = ALL
+# Separate dispatches reuse the same EKS session. Experimental Tekton cannot
+# short-circuit either cumulative Argo suite.
+CASES.update(rfc=("upgrade", "impact", "window"), impact=("impact",), window=("window",),
+             operations=("v050-ondemand", "v050-observability"),
+             tekton=("customrun", "decline", "deny", "expire", "cancel", "tamper"))
 AWS_MODULE = "tests/eks/suite/aws"
 INTERRUPTION_MODULE = "tests/eks/suite/interruption"
 KIND_MODULE = "website/static/examples/quickstart/module"
@@ -197,6 +202,8 @@ class Lab:
         self.names = []
         self.reported_phase = {}
         self.qualification = None
+        self.suite = os.environ.get("EKS_TEST_SUITE")
+        self.extension = None
         require(re.fullmatch(r"iacstack-e2e-[0-9]+-[0-9]+-(tofu|terraform)", self.ns), "Unsafe test namespace")
         require(len(self.ns) <= 63 and re.fullmatch(r"[a-z][a-z0-9-]{3,23}", self.session), "Invalid lab session")
         require(self.prefix == f"iacstack-eks-e2e/{self.session}", "Invalid lab prefix")
@@ -300,6 +307,22 @@ class Lab:
                 obj["data"].update(IAC_ENGINE=self.engine, IACSTACK_BACKEND="s3", IACSTACK_S3_BUCKET=self.bucket,
                                    IACSTACK_S3_REGION=self.region, IACSTACK_S3_PREFIX=self.s3prefix)
             if prefix == "iacstack-compose-scripts":
+                # Run the pinned product approval publisher on the original
+                # EKS fixture. The source module remains at the harness SHA.
+                approval = Path(os.environ["EKS_CANDIDATE_DIR"]) / "examples/composable-pipeline/scripts/approval-request.sh"
+                obj["data"]["approval-request.sh"] = approval.read_text()
+                if self.suite in ("rfc", "impact"):
+                    marker = "iacstack result --outcome Verified"
+                    require(obj["data"]["apply.sh"].count(marker) == 1, "Apply publisher changed")
+                    obj["data"]["apply.sh"] = obj["data"]["apply.sh"].replace(marker, """
+if [[ "$stack" == compose-producer ]]; then
+  live=$(kubectl -n "$IACSTACK_E2E_NAMESPACE" get configmap "$stack" -o json | jq -er '.data.message')
+  [[ "$live" == "$TF_VAR_message" ]]
+  iacstack result --outcome Verified --outputs-sha256 "$(printf %s "$live" | sha256sum | cut -d' ' -f1)"
+else
+  iacstack result --outcome Verified
+fi
+""")
                 if self.policy_gate_image:
                     obj["data"]["plan.sh"] = add_plan_export(obj["data"]["plan.sh"])
                 backend = obj["data"]["backend.sh"]
@@ -359,17 +382,29 @@ class Lab:
             if template == "aws":
                 alias.pop("namespace", None)
                 alias["namespaceMode"] = "stack"
+            if template == "terminal":
+                alias["contract"] = dict(alias["contract"], reviewDigest=True)
             values["workflows"].append(alias)
-        if os.environ.get("EKS_QUALIFICATION_PROFILE") == "v050" and os.environ.get("EKS_TEST_SUITE") == "full":
+        if os.environ.get("EKS_QUALIFICATION_PROFILE") == "v050" and self.suite in ("full", "operations"):
             from v050.profile import Qualification
             self.qualification = Qualification(self)
             self.qualification.configure(values)
+        if self.suite in {"rfc", "impact", "window"}:
+            from rfc.matrix import Matrix
+            self.extension = Matrix(self, values)
+            self.identity()
+            self.extension.setup()
+            return
         dest = self.output / "suite-values.yaml"
         dest.write_text(yaml.safe_dump(values))
         self.release = True
         command("helm", "upgrade", "--install", "iacstack-controller", str(Path(os.environ["EKS_CANDIDATE_DIR"]) / "charts/iacstack-controller"),
                 "-n", self.ns, "-f", str(dest), "--wait", "--timeout", "5m", timeout=340)
         self.identity()
+        if self.suite == "tekton":
+            from rfc.tekton import Experimental
+            self.extension = Experimental(self, values)
+            self.extension.setup()
 
     def workflow_template(self, variant, base, *, apply=True):
         raw = self.templates[f"iacstack-compose-{'adoption' if variant == 'adoption' else base}"]
@@ -436,6 +471,13 @@ class Lab:
         # The EKS runner uses private S3 artifacts across stages, not a shared volume.
         from workspace_s3 import convert
         convert(obj, self.bucket, self.region, self.prefix)
+        if variant == "terminal":
+            from rfc.matrix import digest_transport
+            digest_transport(templates)
+        if self.suite in ("rfc", "window", "impact"):
+            for item in templates.values():
+                if "env" in item.get("container", {}) and item["name"] != "approval-request":
+                    item["container"]["env"].append({"name":"IACSTACK_WORKFLOW_UID", "value":"{{workflow.uid}}"})
         if apply:
             self.apply(obj)
         return obj
@@ -476,10 +518,10 @@ class Lab:
     def active(self, name):
         return self.get("iacstack", name).get("status", {}).get("execution", {})
 
-    def new(self, name, recipe, message="reference-configuration", *, aws=False, drift=None, module=None):
+    def new(self, name, recipe, message="reference-configuration", *, aws=False, drift=None, module=None, depends=None):
         self.bind("claim-" + name, [self.sa], [
             dict(apiGroups=["iacstack.io"], resources=["iacstacks"], resourceNames=[name], verbs=["get"]),
-            dict(apiGroups=["iacstack.io"], resources=["iacstacks/status"], resourceNames=[name], verbs=["patch"]),
+            *([] if self.extension else [dict(apiGroups=["iacstack.io"], resources=["iacstacks/status"], resourceNames=[name], verbs=["patch"])]),
         ])
         self.apply(body("IaCStack", name, self.ns, "iacstack.io/v1alpha1", spec={
             "sourceRef": {"repository": "https://github.com/iacstack/iac-stack-controller.git",
@@ -487,6 +529,7 @@ class Lab:
             "workflowRef": {"name": "compose-" + recipe}, "inputs": {"message": message},
             "lifecycle": {"deletionPolicy": "Retain"},
             **({"reconciliation": {"driftCheckInterval": drift}} if drift else {}),
+            **({"dependsOn": [{"name": depends, "checkOnOutputChange": True}]} if depends else {}),
         }))
         self.names.append(name)
 
@@ -512,7 +555,7 @@ class Lab:
                 return None
             if run.get("approvalState") == "Pending" and run.get("approval", {}).get("pending"):
                 return run
-            require(not run.get("finishedAt"), f"{name}: reached terminal state before managed gate: {run}")
+            require(not (run.get("finishedAt") or run.get("observationEndedAt")), f"{name}: reached terminal state before managed gate: {run}")
         return wait(available, f"Managed gate {name}")
 
     def submit(self, name, run, decision="Approve", *, who="reviewer", fields=None, plan=None, check=True):
@@ -798,7 +841,10 @@ class Lab:
                 resumed.get("approval", {}).get("planID") == pending["approval"]["planID"],
                 "Controller restarted with a different review target")
         self.k("delete", "workflow", pending["workflow"], "--cascade=foreground", "--timeout=150s", timeout=170)
-        lost = self.done(name, "Failed", after=stable["sequence"])
+        lost = wait(lambda: (r := self.active(name)).get("reason") == "ExecutionMissing" and r,
+                    "Missing execution not acknowledged", 150)
+        require(lost.get("closure") == "Unknown" and not lost.get("finishedAt") and
+                lost.get("retryEligible") is False, "Missing execution was marked closed or retryable")
         require(lost.get("reason") == "ExecutionMissing", "Missing pre-apply workflow was not reported")
         self.no_lock(name)
         require(self.state(name) == state, "Interrupted pre-apply workflow changed S3 state")
@@ -1055,12 +1101,18 @@ class Lab:
             if exercise_steps:
                 self.custom_terminal_step(name, run, terminal)
             plan = command("kubectl", "iacstack", "plan", name, "-n", self.ns, env=terminal).stdout
+            import hashlib
+            preview = gate["preview"]
+            require(preview["workflowUID"] == gate["workflowUID"] and
+                    preview["sha256"] == hashlib.sha256(plan.encode()).hexdigest() != gate["planID"],
+                    "Terminal preview does not match the bytes published by the trusted plan step")
             require("kubernetes_config_map_v1.example" in plan and all(x in plan for x in expected),
                     "Terminal plan did not include the actual desired/detected changes")
             command("kubectl", "iacstack", "approve", name, "-n", self.ns, "--plan-id", gate["planID"],
                     "--field", "chg=CHG-EKS-TERMINAL", env=terminal)
         submitted = self.get("iacstackapproval", gate["recordName"])
-        require(submitted["spec"]["planID"] == gate["planID"] and
+        require(submitted["spec"]["reviewDigest"] == gate["preview"]["sha256"] and
+                submitted["spec"]["planID"] == gate["planID"] and
                 submitted["spec"]["workflowUID"] == gate["workflowUID"] and
                 submitted["spec"]["fields"]["chg"] == "CHG-EKS-TERMINAL",
                 "Terminal did not create the decision for the reviewed plan")
@@ -1184,7 +1236,11 @@ class Lab:
         # interrupt. A surviving stale lock is a release-gate failure, not removed by this suite.
         self.k("delete", "pod", pod, "--grace-period=30", "--wait=true", "--timeout=75s", timeout=85)
         require(not self.get("pod", pod, missing=True), "Interrupted Apply Pod still exists")
-        failed = self.done(name, "Failed", after=stable["sequence"])
+        failed = wait(lambda: (r := self.active(name)).get("reason") == "OutcomeUncertain" and r,
+                      "Post-claim interruption did not fail closed", 240)
+        require(failed.get("closure") == "Unknown" and not failed.get("finishedAt") and
+                failed.get("retryEligible") is False and failed.get("retryBlockedReason") == "OutcomeUncertain",
+                "Post-claim failure was incorrectly marked retryable")
         require(failed["sequence"] == interrupted["sequence"], "Failed apply was replaced without review")
         self.assert_cm(name, "interrupt-middle")
         self.assert_cm(second, "baseline")
@@ -1245,6 +1301,11 @@ class Lab:
         if not self.namespace_created:
             return
         cleanup_errors = []
+        if self.extension:
+            try:
+                self.extension.close()
+            except Exception as exc:
+                cleanup_errors.append("extension cleanup: " + type(exc).__name__)
         if self.qualification:
             try:
                 self.qualification.close()
@@ -1313,6 +1374,8 @@ def main():
                 if case.startswith("v050-"):
                     require(lab.qualification is not None, "Missing protected qualification companion")
                     getattr(lab.qualification, case.removeprefix("v050-"))()
+                elif getattr(lab, "extension", None):
+                    lab.extension.run(case)
                 elif case in NAMES:
                     lab.pipeline(case)
                 else:

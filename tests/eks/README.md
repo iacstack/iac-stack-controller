@@ -61,12 +61,24 @@ gh workflow run eks-homologation.yml -R "$REPO" -r "$REF" \
   -f operation=down -f session="$SESSION" -f confirm_destroy="iacstack-e2e-$SESSION"
 ```
 
-Na qualificação v0.5.0, rode `full` uma vez com Terraform na mesma sessão.
-Não execute OpenTofu no EKS nesta demanda; os registros antigos dos dois motores
-permanecem como evidência histórica. O teste tem limite de 100 minutos,
-incluindo sua limpeza; use os tempos reais para decidir se o orçamento é suficiente.
-Depois, sempre execute `down`, inclusive após falha ou cancelamento de `up`/`test`.
-Não é possível garantir um trap após cancelamento abrupto ou expiração do runner.
+Nesta rodada, faça `test` primeiro com `suite=rfc` em Terraform no cluster novo.
+O teste instala o controller v0.5.0 por digest e o chart do commit publicado,
+migra os quatro CRDs em lugar, testa rollback quiescente sem retirar CRDs,
+e volta à candidata. A seguir testa a projeção de uma ConfigMap realmente
+aplicada contra contrato Git imutável lido sem credenciais, e a abertura da
+janela após drift real do alvo. O leitor é específico dessa inscrição e
+recusa fontes desconhecidas. Não executa plan genérico de providers.
+
+Execute `full` em Terraform e OpenTofu, separadamente. Cada rodada exige
+limpeza e confirmação de encerramento do endpoint. Há 15 casos cumulativos
+e dois complementos de Day2 e observabilidade. `terminal` valida o digest
+de preview Argo em bytes publicados no S3. `impact`, `window` e `operations`
+permitem retestes separados. O último dispatch de teste, `tekton`, é opcional
+e usa o exemplo Day2 com recibo local em PipelineRun e CustomRun nativos,
+sem EBS. O comportamento real dos providers fica nos testes Argo. O manifesto
+Tekton é fixado por SHA-256 e fica restrito ao cluster descartável.
+Finalmente execute `down` com confirmação exata e confira o inventário.
+O limite por job é 100 minutos. Não lance execuções simultâneas.
 Para investigar uma parte, rode uma das baterias menores abaixo. As execuções do lab são serializadas
 no GitHub; não dispare operações concorrentes. Cada execução usa seus próprios
 nomes e chaves de state. O plano binário e o workspace passam entre Pods pelo S3 privado, sem PVC

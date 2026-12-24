@@ -139,7 +139,7 @@ class Qualification:
         command("kubectl", "apply", "-f", str(source / "setup.yaml"))
         workflow = (source / "workflow.yaml").read_text()
         require(workflow.count("REPLACE_WITH_RUNNER_IMAGE") == 1, "Unexpected runner-image substitution contract")
-        command("kubectl", "apply", "-f", "-", data=workflow.replace("REPLACE_WITH_RUNNER_IMAGE", lab.images["terraform"]))
+        command("kubectl", "apply", "-f", "-", data=workflow.replace("REPLACE_WITH_RUNNER_IMAGE", lab.images[lab.engine]))
         command("kubectl", "apply", "-f", str(source / "stack.yaml"))
         wait(lambda: any(c.get("type") == "Idle" and c.get("status") == "True" for c in self.get("day2-operations", "iacstack", "local-day2").get("status", {}).get("conditions", [])), "OnDemand did not become idle", 120)
         require(self.workflow_count() == 0, "OnDemand creation automatically executed")

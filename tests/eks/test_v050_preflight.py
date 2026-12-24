@@ -91,7 +91,7 @@ class ProfileGuards(unittest.TestCase):
         self.assertIn('export KUBECONFIG="$EKS_TEST_OUTPUT_DIR/kubeconfig"', session)
         self.assertNotIn("iacstack-lab", session)
         prepare = (HERE / "prepare-test.sh").read_text()
-        self.assertIn('for name in controller terraform; do', prepare)
+        self.assertIn('for name in controller "$EKS_TEST_ENGINE"; do', prepare)
         self.assertNotIn('for name in controller terraform tofu', prepare)
 
 if __name__ == "__main__": unittest.main()

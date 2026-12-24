@@ -61,12 +61,12 @@ The products stay independent. The official integration is optional, workflow-fi
 
 ### Sprint 4 — February 15–26: MCP, observability and platform experience
 
-The [RFC-006 MCP integration proposal](design/rfc-006-mcp-integration.md) defines two optional, independently released, read-only servers (Stack diagnostics and Gate evaluation), with no presumed controller changes. RFC-005 remains a separate drift-remediation-window proposal.
+The [RFC-006 MCP integration proposal](design/rfc-006-mcp-integration.md) defines two optional, independently released servers (Stack diagnostics plus authorized requests, and read-only Gate evaluation), with no presumed controller changes. The Stack MCP read-only milestone is internal; its first public delivery includes qualified opt-in operations. RFC-005 remains a separate drift-remediation-window proposal.
 
 - [ ] Policy Gate MCP: local, read-only evaluation and structured feedback; no mutation of source code or infrastructure by the server.
-- [ ] IaC Stack MCP: read-only status, block and drift diagnostics, pending approval, workflow steps, logs and authorized artifact references. Preserve Kubernetes RBAC and protect sensitive artifacts. Neither MCP may approve or execute changes autonomously in this phase.
+- [ ] IaC Stack MCP (RFC-006): diagnostic reads (status, fleet, dependencies, available history, steps, logs and authorized artifact references) and qualified opt-in reconcile/OnDemand requests with explicit confirmation; retry only if supported safely. Preserve RBAC, GitOps ownership and governance; no autonomous approval, direct apply or spec edits.
 - [ ] Add contract tests for the MCP surfaces and their authorization/error behavior.
-- [ ] Pilot the Backstage plugin v0.1 as read-only: stacks, drift, failures, pending approvals and policy decision/report by domain. Existing POC preview is not live integration evidence.
+- [ ] Deliver Backstage plugin under [RFC-004](design/rfc-004-backstage-integration.md): catalog/self-service, diagnostic reads, history, dependency topology and authorized operations. Read-only is an internal milestone, not the public plugin scope. Existing POC preview is not live integration evidence.
 - [ ] Provide optional Prometheus/Grafana dashboards grounded in actual controller metrics; no Grafana dependency in the controller.
 - [ ] Validate a mixed-state fleet of 100 stacks: queue, latency, stability, filters, namespace boundaries, restart/recovery and no duplicate applies. Increase execution concurrency gradually; 100 stacks do not imply 100 simultaneous applies.
 
@@ -108,10 +108,10 @@ MCP, SARIF and Backstage remain ambitious Q1 objectives with their own maturity 
 
 - [RFC-005 — Drift remediation windows](design/rfc-005-change-windows.md): proposed temporal authorization exclusively for periodic automatic drift remediation while continuing detection; explicit creation, updates, API requests and Day-2 operations retain existing governance. Independent of Backstage, release target pending refinement.
 
-- Backstage write actions (run/retry/request/approval) through existing API and RBAC with explicit authorization.
+- Additional Backstage capabilities beyond the RFC-004 first public delivery.
 - Brownfield adoption without resource recreation, staged agent rollout, emergency observe-only operation and additional Day-2 recipes.
 - Port, Tekton and other adapters when justified by adopter feedback.
-- Mutating MCP operations only after explicit authorization design, audit, security and contract review.
+- Additional MCP operations beyond the limited RFC-006 request scope only after explicit authorization design, audit, security and contract review.
 
 ### Working agreements and public launch
 
@@ -197,8 +197,8 @@ After recording the evidence, consolidate these with the earlier walkthroughs in
 ## 3. Event-driven Day 2, experience and adapters
 
 - **Events and actions:** start with Kubernetes dependency readiness as an event source and reuse the existing request, queue and approval path. Deduplicate events, preserve concurrency limits, and apply maintenance windows where needed. Keep continuous reconciliation separate from one-off actions. Add scoped shell/CLI start-stop and remediation recipes, and add external event sources only for concrete use cases.
-- **Backstage:** pilot a plugin with read-only stack and execution views by domain, including drift, approvals and reports. The POC's preview does not establish live integration. Add retry, run-now and approval through the same API and RBAC only after validating the read path. Port is a later integration.
-- **MCP:** start with read-only diagnostics via the structured API and CLI; no infrastructure mutation or approval.
+- **Backstage:** RFC-004 first public delivery includes catalog, read views, history, topology and authorized actions via existing API/RBAC after validating the read path. The POC's preview does not establish live integration. Port is a later integration.
+- **MCP:** RFC-006 starts with read-only diagnostics via structured API/CLI and then qualifies opt-in reconciliation and OnDemand requests in the first public delivery; never directly mutate infrastructure, edit GitOps manifests or approve changes.
 - **In-cluster adapters:** Argo Workflows remains the reference. Add Tekton with a pilot adopter and evaluate a lightweight Kubernetes Job adapter for simple runs. GitHub Actions and GitLab CI remain clients or triggers, not controller executors. Preserve the execution contract and workload identity across adapters.
 
 ## Release versioning

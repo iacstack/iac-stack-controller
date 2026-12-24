@@ -10,6 +10,7 @@ import re
 import select
 import shutil
 import subprocess
+import os
 import sys
 import tempfile
 import time
@@ -258,6 +259,8 @@ class Lab:
             command("helm", "upgrade", "--install", "argo-workflows", chart,
                     "--kubeconfig", self.kubeconfig, "--namespace", WORKFLOWS,
                     "-f", FIXTURES / "argo-values.yaml", *extra,
+                    *(["--set", "controller.extraEnv[0].name=DEFAULT_REQUEUE_TIME",
+                       "--set-string", "controller.extraEnv[0].value=1s"] if os.getenv("IACSTACK_KIND_FAST_REQUEUE")=="1" else []),
                     *(["--set", "singleNamespace=false"] if self.multinamespace else []),
                     "--wait", "--timeout", "5m", capture=False)
         self.kubectl("wait", "--for=condition=Established",

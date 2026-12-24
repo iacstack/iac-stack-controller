@@ -137,6 +137,10 @@ iacstack approval request --plan-id "$(cat /workspace/token)" --artifact plan-re
         spec["templates"].extend(
             [gate, dict(name="authorize", container=container, outputs=dict(parameters=[auth]))]
         )
+        # Publish a typed refusal. A skipped Apply alone is inconclusive.
+        refusal = deepcopy(next(t for t in reference["templates"] if t["name"] == "report-result"))
+        refusal["container"]["image"] = RUNNER
+        spec["templates"].append(refusal)
         approved = "{{steps.approval.outputs.parameters.approval}} == Approve"
         entry["steps"] = [
             entry["steps"][0],
@@ -150,6 +154,19 @@ iacstack approval request --plan-id "$(cat /workspace/token)" --artifact plan-re
                                 name="iacstack-approval-request",
                                 value="{{steps.plan.outputs.parameters.approval-envelope}}",
                             )
+                        ]
+                    ),
+                )
+            ],
+            [
+                dict(
+                    name="approval-rejected",
+                    template="report-result",
+                    when="{{steps.approval.outputs.parameters.approval}} != Approve",
+                    arguments=dict(
+                        parameters=[
+                            dict(name="outcome", value="Blocked"),
+                            dict(name="reason", value="ApprovalRejected"),
                         ]
                     ),
                 )
@@ -601,6 +618,19 @@ def batch(count, inflight, review=False):
         if inflight > 1:
             assert summary["workflows"]["both"]
         save("verified-states", verify(names))
+        expected = {row["uid"] for row in rows.values()}
+        claims = [
+            dict(
+                uid=c["metadata"]["uid"],
+                name=c["metadata"]["name"],
+                created=c["metadata"]["creationTimestamp"],
+                workflowUID=c["spec"]["workflowUID"],
+            )
+            for c in items(NS, "iacstackclaims")
+            if c["metadata"]["name"].startswith("claim-compose-burst-")
+        ]
+        save("claims", claims)
+        assert len(claims) == len(expected) and {c["workflowUID"] for c in claims} == expected
 
 
 def resilience():

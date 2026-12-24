@@ -128,10 +128,8 @@ def classify(paths, full=False):
     return result
 
 def kind_profile(paths, *, full=False):
-    # Route former standalone PR triggers through the single CI Kind job.
-    if full or any(path.startswith("tests/e2e/") or path == KIND_WORKFLOW for path in paths):
-        return "full"
-    return "smoke"
+    # Full qualification is available by explicit dispatch and on schedule.
+    return "full" if full else "smoke"
 
 
 def self_test():
@@ -155,7 +153,7 @@ def self_test():
         assert classify(release + [runtime])["smoke"]
     assert all(classify([], full=True).values())
     for paths in (["tests/e2e/run.py"], [KIND_WORKFLOW], ["docs/roadmap.md", "tests/e2e/fixture.yaml"]):
-        assert classify(paths)["smoke"] and kind_profile(paths) == "full", paths
+        assert classify(paths)["smoke"] and kind_profile(paths) == "smoke", paths
     for paths in (["internal/controller/controller.go"], ["website/static/examples/quickstart/stack.yaml"]):
         assert classify(paths)["smoke"] and kind_profile(paths) == "smoke", paths
     for paths in (["README.md"], ["website/content/docs/tutorials/create-workflow.md"]):

@@ -19,6 +19,18 @@ To trace one stack across these signals, use the [troubleshooting guide]({{< rel
 For one affected stack, start with [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 The complete [metrics contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/observability-contract.md) defines labels, freshness, replica semantics and known limits. For a guided setup, use [Your fleet in Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).
 
+## Five snapshot metrics in the v0.6.0 candidate
+
+| Metric | Interpretation |
+| --- | --- |
+| `iacstack_drift_monitoring_configured` | One means a valid interval or Cron on a continuous Apply target. Zero includes valid OnDemand without monitoring. Suspension preserves configuration. Invalid or unavailable intent omits the series. |
+| `iacstack_retry_eligible` | Zero means observed ineligibility. Absence leaves the answer unknown. Inspect the status reason and verify caller RBAC. |
+| `iacstack_next_remediation_window_timestamp_seconds` | Unix seconds for a calculable opening during a periodic wait. Leave gaps unfilled. |
+| `iacstack_execution_engine` | One series with value 1 and `engine` set to `argo`, `tekton` or `unknown` from the observed binding. |
+| `iacstack_check_requests` | Retained checks by namespace and phase. A missing namespace leaves the count unknown. |
+
+The first four use namespace and stack. Inspect `iacstack_resource_health_available` and scrape freshness. Checks use their own cache. Verify the presence of `iacstack_check_requests{phase="Unknown"}` per instance and namespace. Deduplicate replicas before aggregating. None of these signals authorize writes.
+
 ## Fleet dashboard (optional)
 
 Follow the [short import guide]({{< relref "/docs/tutorials/fleet-dashboard" >}}) to use the complete dashboard with your Grafana and Prometheus. Stale data, missing data and replica disagreement are not shown as success. The default installation remains independent of these tools.

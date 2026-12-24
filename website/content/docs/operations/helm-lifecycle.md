@@ -12,14 +12,18 @@ Use an isolated environment. Start with the verified local chart archive, contro
 
 For an upgrade, quiesce writers, finish active attempts, save values and state, and record stack UIDs, bindings and state lineage. Keep the four existing CRDs and add Claim, RetryRequest and CheckRequest. Inspect the exact package before changing the cluster.
 
+Helm 3.19 can concatenate definitions without document separators in `helm show crds`. Preserve the individual files from the verified archive.
+
 ```bash
 : "${CHART_PACKAGE:?}" "${REVIEWED_VALUES:?}" "${RELEASE_NAME:?}" "${NAMESPACE:?}"
 helm show chart "$CHART_PACKAGE"
-helm show crds "$CHART_PACKAGE" > candidate-crds.yaml
-kubectl diff --server-side -f candidate-crds.yaml
+STAGE="$(mktemp -d)"
+tar -xzf "$CHART_PACKAGE" -C "$STAGE" iacstack-controller/crds
+CRD_DIR="$STAGE/iacstack-controller/crds"
+kubectl diff --server-side -f "$CRD_DIR"
 ```
 
-A diff exit code of 1 indicates differences. Investigate errors or ownership conflicts before continuing. Have the existing CRD manager apply `candidate-crds.yaml` **in place**. Never force a field ownership transfer. Helm upgrades do not update CRDs automatically. Verify all seven before upgrading the controller.
+A diff exit code of 1 indicates differences. Investigate errors or ownership conflicts before continuing. Have the existing CRD manager apply the seven files in `$CRD_DIR` **in place**. Never force a field ownership transfer. Helm upgrades do not update CRDs automatically. Verify all seven before upgrading the controller.
 
 ```bash
 kubectl wait --for=condition=Established --timeout=120s \

@@ -12,14 +12,18 @@ Use um ambiente isolado. Valide o pacote local do chart, o digest da imagem do c
 
 Antes de atualizar, interrompa novas escritas, conclua tentativas ativas e salve os valores e o state. Registre UIDs, vínculos e linhagem. Mantenha os quatro CRDs existentes e inclua Claim, RetryRequest e CheckRequest. Inspecione o pacote antes de modificar o cluster.
 
+O Helm 3.19 pode concatenar os CRDs sem separar os documentos no comando `helm show crds`. Preserve os arquivos individuais do pacote verificado.
+
 ```bash
 : "${CHART_PACKAGE:?}" "${REVIEWED_VALUES:?}" "${RELEASE_NAME:?}" "${NAMESPACE:?}"
 helm show chart "$CHART_PACKAGE"
-helm show crds "$CHART_PACKAGE" > candidate-crds.yaml
-kubectl diff --server-side -f candidate-crds.yaml
+STAGE="$(mktemp -d)"
+tar -xzf "$CHART_PACKAGE" -C "$STAGE" iacstack-controller/crds
+CRD_DIR="$STAGE/iacstack-controller/crds"
+kubectl diff --server-side -f "$CRD_DIR"
 ```
 
-O código 1 do diff indica diferenças. Investigue erros e conflitos de propriedade antes de continuar. Aplique `candidate-crds.yaml` **no lugar**, com o gerenciador atual de CRDs. Evite transferir propriedade à força. O Helm não atualiza os CRDs durante o upgrade. Verifique os sete antes de atualizar o controller.
+O código 1 do diff indica diferenças. Investigue erros e conflitos de propriedade antes de continuar. Aplique os sete arquivos de `$CRD_DIR` **no lugar**, com o gerenciador atual de CRDs. Evite transferir propriedade à força. O Helm não atualiza os CRDs durante o upgrade. Verifique os sete antes de atualizar o controller.
 
 ```bash
 kubectl wait --for=condition=Established --timeout=120s \

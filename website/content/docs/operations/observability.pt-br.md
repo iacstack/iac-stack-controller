@@ -19,6 +19,18 @@ Para seguir uma stack específica entre esses sinais, use o [guia de troubleshoo
 Para investigar uma stack específica, comece pelo [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 O [contrato completo de métricas](https://github.com/iacstack/iac-stack-controller/blob/main/docs/observability-contract.md) define labels, atualização, semântica de réplicas e limites conhecidos. Para conectar as ferramentas passo a passo, use [Sua frota no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).
 
+## Cinco métricas da candidata v0.6.0
+
+| Métrica | Interpretação |
+| --- | --- |
+| `iacstack_drift_monitoring_configured` | Um indica intervalo ou Cron válido no modo contínuo para Apply. Zero inclui OnDemand válido sem monitoramento. Suspender a stack preserva a configuração. Intenção inválida ou indisponível omite a série. |
+| `iacstack_retry_eligible` | Zero indica inelegibilidade observada. Ausência deixa o resultado desconhecido. Consulte a razão no status e verifique o RBAC do solicitante. |
+| `iacstack_next_remediation_window_timestamp_seconds` | Instante Unix em segundos para uma abertura calculável durante espera periódica. Não preencha lacunas com zero. |
+| `iacstack_execution_engine` | Uma série com valor 1 e `engine` igual a `argo`, `tekton` ou `unknown`, conforme o vínculo observado. |
+| `iacstack_check_requests` | Pedidos de checagem retidos por namespace e fase. Ausência do namespace deixa a contagem desconhecida. |
+
+As quatro primeiras usam namespace e stack. Consulte `iacstack_resource_health_available` e a idade do scrape. A família de checagens usa seu próprio cache. Confira a presença de `iacstack_check_requests{phase="Unknown"}` por instância e namespace. Elimine duplicações entre réplicas antes de agregar. Nenhum desses sinais autoriza escrita.
+
 ## Dashboard de frota (opcional)
 
 Siga o [guia curto de importação]({{< relref "/docs/tutorials/fleet-dashboard" >}}) para usar o dashboard completo com seu Grafana e Prometheus. Estados obsoletos, ausência de dados e divergência entre réplicas não são apresentados como sucesso. A instalação padrão permanece independente dessas ferramentas.

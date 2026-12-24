@@ -1,6 +1,7 @@
 """Compare effective controller install permissions, not Helm resource names."""
 
 from pathlib import Path
+import json
 import subprocess
 import unittest
 
@@ -18,8 +19,9 @@ def documents(*args):
 def crd_specs(resources):
     crds = {d["metadata"]["name"]: d["spec"] for d in resources
             if d["kind"] == "CustomResourceDefinition"}
-    if not {"iacstacks.iacstack.io", "iacstackapprovals.iacstack.io",
-            "iacstackreconcilerequests.iacstack.io", "iacstackrunrequests.iacstack.io"}.issubset(crds):
+    expected = {"iacstack" + name + ".iacstack.io" for name in (
+        "s", "approvals", "reconcilerequests", "runrequests", "claims", "retryrequests", "checkrequests")}
+    if set(crds) != expected or any(spec["scope"] != "Namespaced" for spec in crds.values()):
         raise AssertionError(f"Missing controller CRDs in {sorted(crds)}")
     return crds
 
@@ -76,6 +78,9 @@ class InstallParityTest(unittest.TestCase):
         self.assertEqual({(rule["apiGroups"], rule["resources"], rule["verbs"])
                           for rule in cluster_rules}, {
             (("iacstack.io",), ("iacstackapprovals",), ("get",)),
+            (("iacstack.io",), ("iacstackclaims", "iacstackretryrequests"), ("get", "list", "watch")),
+            (("iacstack.io",), ("iacstackcheckrequests",), ("create", "get", "list", "watch")),
+            (("iacstack.io",), ("iacstackcheckrequests/status", "iacstackretryrequests/status"), ("update",)),
             (("iacstack.io",), ("iacstackreconcilerequests",), ("get", "list", "watch")),
             (("iacstack.io",), ("iacstackrunrequests",), ("get", "list", "watch")),
             (("iacstack.io",), ("iacstackrunrequests/status",), ("update",)),
@@ -87,6 +92,33 @@ class InstallParityTest(unittest.TestCase):
         restricted_rules = [dict(rule) for identity, rules in grants.items()
                              if identity[0] == "RoleBinding" for rule in rules]
         self.assertEqual([rule["resources"] for rule in restricted_rules], [("leases",)])
+
+
+    def test_native_permissions_follow_installed_engines(self):
+        example = yaml.safe_load((ROOT / "examples/tekton/mixed.yaml").read_text())
+        for mixed in (False, True):
+            aliases = example["workflows"][:2 if mixed else 1]
+            with self.subTest(mixed=mixed):
+                docs = documents("helm", "template", "iacstack-controller",
+                                 "charts/iacstack-controller", "--namespace", "platform-system",
+                                 "--set", "controller.watchAllNamespaces=false",
+                                 "--set", "defaultWorkflow=" + aliases[0]["name"],
+                                 "--set-json", "workflows=" + json.dumps(aliases))
+                rules = bound_rules(docs)
+                self.assertTrue(all(k[0] == "RoleBinding" for k in rules))
+                native = {(k[1], r["apiGroups"], r["resources"], r["verbs"])
+                          for k, group in rules.items() for r in map(dict, group)
+                          if r["apiGroups"] in (("argoproj.io",), ("tekton.dev",))}
+                ns = "iacstack-execution"
+                expected = {
+                    (ns, ("tekton.dev",), ("pipelines",), ("get",)),
+                    (ns, ("tekton.dev",), ("pipelineruns",), ("create", "get", "list", "patch", "watch")),
+                    (ns, ("tekton.dev",), ("customruns", "taskruns"), ("get", "list", "watch")),
+                    (ns, ("tekton.dev",), ("customruns/status",), ("update",)),
+                }
+                if mixed:
+                    expected.add((ns, ("argoproj.io",), ("workflows",), ("create", "get", "list", "patch", "watch")))
+                self.assertEqual(native, expected)
 
 
 if __name__ == "__main__":

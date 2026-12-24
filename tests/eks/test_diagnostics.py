@@ -24,6 +24,11 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertEqual(summarize_session("raw credential fixture"),
                          ["- No allowlisted session error was identified."])
 
+    def test_tekton_workload_classification_omits_names_and_messages(self):
+        pod = dict(metadata=dict(labels={"tekton.dev/pipelineRun": "private", "tekton.dev/pipelineTask": "plan"}),
+                   status=dict(containerStatuses=[dict(name="step-main", state=dict(terminated=dict(exitCode=1, message="private")))]))
+        self.assertEqual(summarize_workload({"pods":{"items":[pod]}}), ["- Tekton plan failed (generic)."])
+
     def test_session_diagnose_reads_only_the_selected_object(self):
         root = Path(__file__).resolve().parents[2]
         workflow = (root / ".github/workflows/eks-homologation.yml").read_text()

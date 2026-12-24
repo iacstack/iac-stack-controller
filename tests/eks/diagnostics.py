@@ -158,6 +158,20 @@ def workflow_operation(workflow):
 
 def summarize_workload(document):
     lines = set()
+    for pod in document.get("pods", {}).get("items", []):
+        labels = pod.get("metadata", {}).get("labels", {})
+        step = labels.get("tekton.dev/pipelineTask")
+        if step not in ("plan", "apply") or not labels.get("tekton.dev/pipelineRun"):
+            continue
+        for entry in pod.get("status", {}).get("containerStatuses", []):
+            term = entry.get("state", {}).get("terminated", {})
+            code = term.get("exitCode")
+            if entry.get("name") == "step-main" and code:
+                category = {1: "generic", 2: "configuration", 126: "permission",
+                            127: "missing executable", 137: "killed", 143: "termination"}.get(code, "other")
+                lines.add(f"- Tekton {step} failed ({category}).")
+            elif entry.get("name") == "step-main" and code == 0:
+                lines.add(f"- Tekton {step} completed.")
     for workflow in document.get("workflows", {}).get("items", []):
         status = workflow.get("status", {})
         if status.get("phase") not in ("Failed", "Error"):
@@ -242,6 +256,10 @@ if __name__ == "__main__":
             messages = summarize_session(src.read())
         elif mode == "status":
             messages = summarize_workload(json.load(src))
+            # Only these static classification labels go to the diagnostic step log.
+            for message in messages:
+                if message.startswith("- Tekton ") or any(message == "- " + v for _, v in SAFE_REASONS):
+                    print(message, file=sys.stderr)
         else:
             messages = summarize(json.load(src))
     print("\n".join(messages or ["- No classified CloudFormation failures were recorded."]))

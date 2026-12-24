@@ -23,8 +23,11 @@ if ! aws s3api get-object --bucket "$EKS_LAB_BUCKET" --key "$key" --expected-buc
   echo 'Private evidence could not be read for this run and session.' >> "$GITHUB_STEP_SUMMARY"
   exit 1
 fi
-if ! python3 tests/eks/diagnostics.py "$file" "$mode" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null; then
+if ! python3 tests/eks/diagnostics.py "$file" "$mode" >> "$GITHUB_STEP_SUMMARY" 2>"$EKS_TEST_OUTPUT_DIR/classification"; then
   echo 'Private evidence could not be parsed.' >> "$GITHUB_STEP_SUMMARY"
   exit 1
+fi
+if [[ $mode == status ]]; then
+  grep -Ex -- '- Tekton (plan|apply) (completed|failed \((generic|configuration|permission|missing executable|killed|termination|other)\))\.' "$EKS_TEST_OUTPUT_DIR/classification" || :
 fi
 printf '\nThe raw evidence was not copied to GitHub.\n' >> "$GITHUB_STEP_SUMMARY"

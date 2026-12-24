@@ -1,0 +1,78 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: governed-terraform
+spec:
+  params:
+    - {name: intent, type: string}
+  workspaces:
+    - name: work
+  tasks:
+    - name: plan
+      workspaces:
+        - {name: work, workspace: work}
+      params:
+        - {name: intent, value: "$(params.intent)"}
+        - {name: uid, value: "$(context.pipelineRun.uid)"}
+      taskSpec:
+        params:
+          - {name: intent, type: string}
+          - {name: uid, type: string}
+        workspaces:
+          - {name: work, mountPath: /workspace}
+        results:
+          - {name: signal, type: string}
+          - {name: decision, type: string}
+          - {name: plan-id, type: string}
+        steps:
+          - name: main
+            image: iacstack-terraform-runner:dev
+            imagePullPolicy: IfNotPresent
+            command: ["python3", "/runner/execute.py", "plan"]
+            env:
+              - {name: INTENT, value: "$(params.intent)"}
+              - {name: IACSTACK_WORKFLOW_UID, value: "$(params.uid)"}
+              - {name: PROFILE, value: terraform}
+              - {name: POLICY, value: RequireApproval}
+    - name: approval
+      when:
+        - input: "$(tasks.plan.results.decision)"
+          operator: in
+          values: ["RequireApproval"]
+      taskRef:
+        apiVersion: iacstack.io/v1alpha1
+        kind: IaCStackApprovalGate
+      timeout: 2h
+      params:
+        - {name: plan-id, value: "$(tasks.plan.results.plan-id)"}
+    - name: apply
+      runAfter: [approval]
+      when:
+        - input: "$(tasks.plan.results.decision)"
+          operator: in
+          values: [Allow, RequireApproval]
+      workspaces:
+        - {name: work, workspace: work}
+      params:
+        - {name: intent, value: "$(params.intent)"}
+        - {name: uid, value: "$(context.pipelineRun.uid)"}
+        - {name: plan-id, value: "$(tasks.plan.results.plan-id)"}
+      taskSpec:
+        params:
+          - {name: intent, type: string}
+          - {name: uid, type: string}
+          - {name: plan-id, type: string}
+        workspaces:
+          - {name: work, mountPath: /workspace}
+        results:
+          - {name: result, type: string}
+        steps:
+          - name: main
+            image: iacstack-terraform-runner:dev
+            imagePullPolicy: IfNotPresent
+            command: ["python3", "/runner/execute.py", "apply"]
+            env:
+              - {name: INTENT, value: "$(params.intent)"}
+              - {name: IACSTACK_WORKFLOW_UID, value: "$(params.uid)"}
+              - {name: PROFILE, value: terraform}
+              - {name: PLAN_ID, value: "$(params.plan-id)"}

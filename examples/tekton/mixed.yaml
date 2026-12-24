@@ -1,0 +1,30 @@
+defaultWorkflow: governed-tekton
+workflows:
+  - name: governed-tekton
+    engine: tekton
+    namespace: iacstack-execution
+    serviceAccountName: iacstack-runner
+    pipelineRef:
+      name: governed
+      # Replace with the hash of the approved, admitted Pipeline spec.
+      sha256: "0000000000000000000000000000000000000000000000000000000000000000"
+  - name: window-probe
+    namespace: iacstack-execution
+    engine: argo
+    serviceAccountName: iacstack-runner
+    templateRef: {name: window-probe}
+    contract: {authorization: true, controllerClaim: true}
+    parameters:
+      input: {intent: intent}
+      output:
+        executionProgress: execution-state
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: resolved-source
+driftRemediationWindows:
+  - name: freeze
+    kind: deny
+    namespaces: [production]
+    cron: "* * * * *"
+    duration: 2m
+    timeZone: UTC

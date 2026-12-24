@@ -79,6 +79,10 @@ func custom(ref M) bool {
 	return ref["kind"] == gateKind && ref["apiVersion"] == gateVersion && str(ref["name"]) == "" && ref["resolver"] == nil
 }
 func safePipeline(s M) bool {
+	spaces := arr(s["workspaces"])
+	if len(spaces) > 1 || len(spaces) == 1 && obj(spaces[0])["name"] != "work" {
+		return false
+	}
 	if len(arr(s["finally"])) > 0 {
 		return false
 	}
@@ -126,8 +130,11 @@ func (a *Adapter) Create(ctx context.Context, req ex.Request) error {
 	pr.SetName(req.Workflow)
 	pr.SetNamespace(a.Namespace)
 	pr.SetAnnotations(map[string]string{"iacstack.io/stack": req.Intent.Stack, "iacstack.io/namespace": req.Intent.Namespace, "iacstack.io/uid": req.Intent.UID})
-	pr.Object["spec"] = M{"pipelineSpec": spec, "params": params(req), "taskRunTemplate": M{"serviceAccountName": a.Account}, "timeouts": M{"pipeline": "26h0m0s"},
-		"workspaces": []any{M{"name": "work", "volumeClaimTemplate": M{"spec": M{"accessModes": []any{"ReadWriteOnce"}, "resources": M{"requests": M{"storage": "1Gi"}}}}}}}
+	body := M{"pipelineSpec": spec, "params": params(req), "taskRunTemplate": M{"serviceAccountName": a.Account}, "timeouts": M{"pipeline": "26h0m0s"}}
+	if len(arr(spec["workspaces"])) > 0 {
+		body["workspaces"] = []any{M{"name": "work", "volumeClaimTemplate": M{"spec": M{"accessModes": []any{"ReadWriteOnce"}, "resources": M{"requests": M{"storage": "1Gi"}}}}}}
+	}
+	pr.Object["spec"] = body
 	return a.Client.Create(ctx, pr)
 }
 func (a *Adapter) parent(ctx context.Context, req ex.Request) (*Object, error) {

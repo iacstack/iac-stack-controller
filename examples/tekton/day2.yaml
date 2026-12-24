@@ -1,0 +1,16 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: receipt
+  namespace: production
+spec:
+  workflowRef:
+    name: governed-tekton
+  reconciliation:
+    mode: OnDemand
+  sourceRef: {repository: local, path: day2, version: v1}
+  inputs:
+    message: ready
+  allowedOverrides:
+    message:
+      enum: [ready, reviewed]

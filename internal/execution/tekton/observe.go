@@ -2,8 +2,9 @@ package tekton
 
 import (
 	"context"
-	ex "github.com/iacstack/iac-stack-controller/internal/execution"
 	"time"
+
+	ex "github.com/iacstack/iac-stack-controller/internal/execution"
 )
 
 func State(o *Object) string {
@@ -78,6 +79,9 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 	}
 	for role, child := range children {
 		spec := obj(child.Object["spec"])
+		if role != "approval" && (spec["taskRef"] != nil || spec["retries"] != nil && wire(spec["retries"]) != "0") {
+			return bad()
+		}
 		if spec["serviceAccountName"] != a.Account || State(child) == "Invalid" || len(arr(obj(child.Object["status"])["retriesStatus"])) > 0 {
 			return bad()
 		}
@@ -105,8 +109,11 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 	run.Resolution = &s.Resolution
 	run.Progress = &ex.Progress{Identity: req.Identity, Phase: ex.Running, DriftDetected: s.Drift}
 	if s.Decision == "Deny" || s.Decision == "NoChanges" {
-		if gate != nil || apply != nil || s.Approval != nil || s.PlanID != "" || s.Decision == "NoChanges" && req.Intent.Operation != ex.Apply {
+		if gate != nil || apply != nil || s.Approval != nil || s.PlanID != "" || s.Decision == "NoChanges" && req.Intent.Operation != ex.Apply || s.ReviewDigest != "" || s.SecretUID != "" || data["plan-id"] != "none" {
 			return bad()
+		}
+		if terminal && cancelled {
+			run.Phase = ex.Cancelled
 		}
 		if terminal && !cancelled {
 			if s.Decision == "Deny" {
@@ -175,6 +182,9 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		return bad()
 	}
 	if cancelled {
+		if terminal {
+			run.Phase = ex.Cancelled
+		}
 		return run, gate
 	}
 	run.Authorization = s.PlanID

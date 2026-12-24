@@ -1,11 +1,12 @@
 package tekton
 
 import (
-	ex "github.com/iacstack/iac-stack-controller/internal/execution"
-	"k8s.io/apimachinery/pkg/types"
 	"strings"
 	"testing"
 	"time"
+
+	ex "github.com/iacstack/iac-stack-controller/internal/execution"
+	"k8s.io/apimachinery/pkg/types"
 )
 
 func TestIntermediateGate(t *testing.T) {

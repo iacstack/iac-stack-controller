@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"time"
 
 	ex "github.com/iacstack/iac-stack-controller/internal/execution"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
 func deadline(gate *Object, expiry time.Time) time.Time {
@@ -74,7 +74,10 @@ func (g GateReconciler) Reconcile(ctx context.Context, key reconcile.Request) (r
 		return reconcile.Result{}, client.IgnoreNotFound(err)
 	}
 	x := obj(obj(stack.Object["status"])["execution"])
-	if x["workflow"] != pr.GetName() || x["workflowUID"] != string(pr.GetUID()) || string(stack.GetUID()) != pr.GetAnnotations()["iacstack.io/uid"] {
+	if x["workflow"] != pr.GetName() || string(stack.GetUID()) != pr.GetAnnotations()["iacstack.io/uid"] || x["finishedAt"] != nil {
+		return reconcile.Result{}, nil
+	}
+	if x["workflowUID"] != string(pr.GetUID()) {
 		return reconcile.Result{RequeueAfter: 10 * time.Second}, nil
 	}
 	a, err := g.Resolve(str(x["workflowRef"]), ns)

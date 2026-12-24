@@ -1,8 +1,8 @@
 # Native EKS regression plan
 
-**Pending live qualification for both binaries.** This branch only stages the harness for product `af0d649836f501a9d2e931a20eec309da84dc689`. The earlier six Day2 results for `tekton` do not qualify the new `tekton-native` infrastructure profile. No load benchmark is part of this profile.
+**Pending live qualification for both binaries.** This branch only stages the harness for product `ec20cee51f28b1d1ff482939f8c433f3ed59cad6`. The earlier six Day2 results for `tekton` do not qualify the new `tekton-native` infrastructure profile. No load benchmark is part of this profile.
 
-The protected workflow continues to guard repository, actor, session, sandbox account, cluster endpoint, candidate tree and AWS environment. The staging branch cannot run the EKS job. Keep the Argo session separate. Do not reuse its cluster for the native profile. The default `full` job still exercises Argo. Use the existing preflight, provision, test, cleanup and evidence processes. The native test skips Argo bootstrap, requires its CRD to be absent and installs the pinned Tekton release in a fresh sandbox. The two binary runs can share the same dedicated native session sequentially, using distinct run namespaces, service accounts, image digests and state keys.
+The protected workflow continues to guard repository, actor, session, sandbox account, cluster endpoint, candidate tree and AWS environment. The staging branch cannot run the EKS job. Start on a fresh session with the two Tekton rounds. Never start Tekton-only after an Argo installation. After both native jobs have cleaned up their workloads and identities, run the Argo jobs on that same session. The Argo controller must not enable Tekton aliases. Record the remaining engine CRDs and do not claim this second phase as an Argo-only cluster. The default `full` job still exercises Argo. Use the existing preflight, provision, test, cleanup and evidence processes. The native test skips Argo bootstrap, requires its CRD to be absent and installs the pinned Tekton release in a fresh sandbox. The two binary runs can share the same dedicated native session sequentially, using distinct run namespaces, service accounts, image digests and state keys.
 
 ## Inventory
 
@@ -43,9 +43,9 @@ for suite in tests/eks tests/eks/suite tests/eks/adoption tests/eks/iam; do
 done
 ```
 
-## Future dispatch only
+## Protected dispatch after the Kind gate
 
-After a new authorization and review of the exact staging diff into the protected lab ref, use the following commands individually. Wait for each job and inspect its results before continuing. A failure after provisioning still requires teardown. Check stack deletion, inventory, versioned workspace cleanup and session costs. The existing 100-minute job limit remains in force. Stop and diagnose timeouts without replaying successful scenarios or changing credentials.
+With authorization and review of the exact staging diff into the protected lab ref, use the following commands individually. Wait for each job and inspect its results before continuing. A failure after provisioning still requires teardown. Check stack deletion, inventory, versioned workspace cleanup and session costs. The existing 100-minute job limit remains in force. Stop and diagnose timeouts without replaying successful scenarios or changing credentials.
 
 ```bash
 ref=test/alpha3-eks-homologation
@@ -54,7 +54,13 @@ gh workflow run eks-homologation.yml --ref "$ref" -f operation=preflight -f sess
 gh workflow run eks-homologation.yml --ref "$ref" -f operation=up -f session="$SESSION"
 gh workflow run eks-homologation.yml --ref "$ref" -f operation=test -f session="$SESSION" -f suite=tekton-native -f engine=terraform
 gh workflow run eks-homologation.yml --ref "$ref" -f operation=test -f session="$SESSION" -f suite=tekton-native -f engine=tofu
+# Only after native cleanup. Run one job at a time, checking its conclusion and receipts.
+for engine in terraform tofu; do
+  for suite in full impact window; do
+    echo "gh workflow run eks-homologation.yml --ref $ref -f operation=test -f session=$SESSION -f suite=$suite -f engine=$engine"
+  done
+done
 gh workflow run eks-homologation.yml --ref "$ref" -f operation=down -f session="$SESSION" -f confirm_destroy="iacstack-e2e-$SESSION"
 ```
 
-For a separate Argo session, use `suite=full` for each binary and `suite=rfc` for the Argo upgrade, impact and window. Existing evidence remains attributed to its actual product and harness commits. The new native job still needs image build, admission, runner identity, IAM prefix enforcement, real provider, task interruption, cleanup and cost verification.
+The loop prints the individual commands to review. Never dispatch them concurrently. The upgrade-only prerequisite of `suite=rfc` is zero IaCStack CRDs. After native installation, use separate impact and window selections. Keep the prior Argo EKS upgrade evidence separate from the new Kind upgrade. Never delete CRDs to make a lab look new. Existing evidence remains attributed to its actual product and harness commits. The new native job still needs image build, admission, runner identity, IAM prefix enforcement, real provider, task interruption, cleanup and cost verification.

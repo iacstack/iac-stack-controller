@@ -16,7 +16,7 @@ import (
 
 // Project only public fields. An omitted capability is unknown.
 type capabilityView struct {
- ResolutionHash string `json:"resolutionHash,omitempty"`
+	ResolutionHash  string `json:"resolutionHash,omitempty"`
 	Version         string `json:"version"`
 	Alias           string `json:"alias"`
 	Engine          string `json:"engine"`
@@ -57,8 +57,10 @@ func submitCheck(ctx context.Context, opt operatorOptions, kube kubeCall, raw []
 	q.SetNamespace(opt.namespace)
 	q.SetName(opt.checkName)
 	q.Object["spec"] = map[string]any{"operation": "Check", "stackRef": map[string]any{"name": opt.stack, "uid": string(s.GetUID()), "generation": s.GetGeneration(), "revisionAnnotation": s.GetAnnotations()[api.RevisionAnnotation]}, "alias": caps.Alias, "intentHash": caps.IntentHash, "integrationHash": caps.IntegrationHash}
-	if caps.ResolutionHash!=""{q.Object["spec"].(map[string]any)["resolutionHash"]=caps.ResolutionHash}
- wire, err := q.MarshalJSON()
+	if caps.ResolutionHash != "" {
+		q.Object["spec"].(map[string]any)["resolutionHash"] = caps.ResolutionHash
+	}
+	wire, err := q.MarshalJSON()
 	if err != nil {
 		return err
 	}

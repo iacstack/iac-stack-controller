@@ -334,10 +334,15 @@ class Lab:
         self.kubectl("apply", "-f", ROOT / "config/crd/iacstack.yaml",
                      "-f", ROOT / "config/crd/approval.yaml",
                      "-f", ROOT / "config/crd/reconcile-request.yaml",
-                     "-f", ROOT / "config/crd/run-request.yaml")
+                     "-f", ROOT / "config/crd/run-request.yaml",
+                     "-f", ROOT / "config/crd/claim.yaml",
+                     "-f", ROOT / "config/crd/retry-request.yaml",
+                     "-f", ROOT / "config/crd/check-request.yaml")
         self.kubectl("wait", "--for=condition=Established", "crd/iacstacks.iacstack.io",
                      "crd/iacstackapprovals.iacstack.io", "crd/iacstackreconcilerequests.iacstack.io",
-                     "crd/iacstackrunrequests.iacstack.io", "--timeout=120s")
+                     "crd/iacstackrunrequests.iacstack.io", "crd/iacstackclaims.iacstack.io",
+                     "crd/iacstackretryrequests.iacstack.io", "crd/iacstackcheckrequests.iacstack.io",
+                     "--timeout=120s")
         self.kubectl("apply", "-f", CONTROLLER / "rbac.yaml")
         deployment = yaml.safe_load((CONTROLLER / "deployment.yaml").read_text())
         deployment["spec"]["replicas"] = 1

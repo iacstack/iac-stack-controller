@@ -44,10 +44,10 @@ func (r *Reconciler) capabilities(alias string, engine ex.Engine, intent M, stac
 	}
 	profile, ok := r.Checks[alias]
 	caps := M{"version": "v1", "alias": alias, "engine": fallback(str(snap["engine"]), "argo"), "claimProtocol": protocol, "check": ok, "retry": authorizationRequired(snap), "reviewDigest": yes(snap["reviewDigest"]), "generation": intent["generation"], "intentHash": intentDigest(intent), "integrationHash": intentDigest([]any{snap, profile})}
-	if resolved:=obj(obj(stack.Object["status"])["resolvedSource"]); len(resolved)>0{
- caps["resolutionHash"]=intentDigest(resolved)
- }
- if snap["engine"] != "tekton" {
+	if resolved := obj(obj(stack.Object["status"])["resolvedSource"]); len(resolved) > 0 {
+		caps["resolutionHash"] = intentDigest(resolved)
+	}
+	if snap["engine"] != "tekton" {
 		caps["managedApproval"] = snap["approvalRequest"] != nil
 	} else if yes(snap["reviewDigest"]) {
 		caps["managedApproval"] = true
@@ -58,7 +58,7 @@ func (r *Reconciler) capabilities(alias string, engine ex.Engine, intent M, stac
 // Store this evidence in the same stack CAS as Verified. Only a change
 // relative to an established baseline on the same binding is an event.
 func recordOutputEvidence(o *unstructured.Unstructured, run M, w *ex.Run, values M) {
-	if w == nil || w.Result == nil || w.Result.Outcome!=ex.Verified || !w.Result.Outputs.ValidFor(w.UID) || w.Resolution == nil || w.UID != run["workflowUID"] {
+	if w == nil || w.Result == nil || w.Result.Outcome != ex.Verified || !w.Result.Outputs.ValidFor(w.UID) || w.Resolution == nil || w.UID != run["workflowUID"] {
 		return
 	}
 	old := obj(obj(o.Object["status"])["outputEvidence"])
@@ -97,8 +97,10 @@ func subscribed(o *unstructured.Unstructured, parent string) bool {
 
 func checkSpec(o *unstructured.Unstructured, caps, event M) M {
 	spec := M{"operation": "Check", "stackRef": M{"name": o.GetName(), "uid": string(o.GetUID()), "generation": o.GetGeneration(), "revisionAnnotation": o.GetAnnotations()[revision]}, "intentHash": caps["intentHash"], "alias": caps["alias"], "integrationHash": caps["integrationHash"]}
-	if caps["resolutionHash"]!=nil{spec["resolutionHash"]=caps["resolutionHash"]}
- if len(event) > 0 {
+	if caps["resolutionHash"] != nil {
+		spec["resolutionHash"] = caps["resolutionHash"]
+	}
+	if len(event) > 0 {
 		spec["upstream"] = event
 	}
 	return spec
@@ -134,7 +136,7 @@ func (r *Reconciler) dispatch(ctx context.Context, o *unstructured.Unstructured,
 		alias, eng, lookup := r.resolveStackEngine(str(obj(obj(target.Object["spec"])["workflowRef"])["name"]), target.GetNamespace())
 		caps := M{"alias": alias, "integrationHash": intentDigest(nil), "intentHash": intentDigest(d)}
 		if err == nil && lookup == nil {
-			caps = r.capabilities(alias, eng, d,target)
+			caps = r.capabilities(alias, eng, d, target)
 		}
 		q := checkObject()
 		q.SetName(eventName(source, string(target.GetUID())))
@@ -165,7 +167,7 @@ func (r *Reconciler) dispatch(ctx context.Context, o *unstructured.Unstructured,
 func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Unstructured, status, run, d M, alias string, engine ex.Engine, lookup, intentErr error) (bool, ctrl.Result, error) {
 	var caps M
 	if lookup == nil && intentErr == nil {
-		caps = r.capabilities(alias, engine, d,o)
+		caps = r.capabilities(alias, engine, d, o)
 	}
 	next := copyMap(status)
 	dirty := false

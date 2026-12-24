@@ -110,7 +110,7 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 	if err != nil || !supported {
 		return reject("UnsupportedIntegration")
 	}
-	caps := r.capabilities(alias, eng, base,s)
+	caps := r.capabilities(alias, eng, base, s)
 	source := obj(spec["upstream"])
 	if !equal(spec, checkSpec(s, caps, source)) {
 		return reject("StaleTarget")
@@ -128,9 +128,9 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		if err != nil {
 			return done(err)
 		}
-		upRun:=obj(obj(parent.Object["status"])["execution"])
- upAlias,upEngine,e:=r.resolveStackEngine(str(obj(obj(parent.Object["spec"])["workflowRef"])["name"]),k.Namespace)
- if e!=nil||upAlias!=upRun["workflowRef"]||!equal(upRun["integration"],upEngine.Snapshot())||!equal(source, sourceEvent(parent)) {
+		upRun := obj(obj(parent.Object["status"])["execution"])
+		upAlias, upEngine, e := r.resolveStackEngine(str(obj(obj(parent.Object["spec"])["workflowRef"])["name"]), k.Namespace)
+		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, sourceEvent(parent)) {
 			return reject("StaleSource")
 		}
 	} else if len(q.GetName()) >= 7 && q.GetName()[:7] == "impact-" {
@@ -179,7 +179,7 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		return report("Waiting", reason)
 	}
 	resolved := obj(run["resolvedSource"])
-	if spec["resolutionHash"]!=intentDigest(resolved)|| !ex.ValidOpaque(str(resolved["reference"])) || !ex.ValidOpaque(str(resolved["binding"])) {
+	if spec["resolutionHash"] != intentDigest(resolved) || !ex.ValidOpaque(str(resolved["reference"])) || !ex.ValidOpaque(str(resolved["binding"])) {
 		return reject("UnresolvedTarget")
 	}
 	if !reserved {

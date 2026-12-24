@@ -74,6 +74,11 @@ END
 fi
 kind load docker-image "parity-controller:$LAB" "parity-artifacts:$LAB" --name "$LAB"
 REV=base bash "$p/load.sh"
-kubectl apply -f config/crd
+if [[ ${QUALIFY_UPGRADE:-0} == 1 ]]; then
+  [[ $1 == argo ]]
+  bash "$p/upgrade.sh"
+else
+  kubectl apply -f config/crd
+fi
 kubectl apply -f examples/tekton/rbac.yaml
 if [[ $1 == tekton ]]; then python3 -B "$p/lab.py" --engine terraform setup; fi

@@ -1,4 +1,5 @@
 """Offline checks for the real EKS fixture renderer; never call AWS or Kubernetes."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -117,6 +118,9 @@ class TestFixture(unittest.TestCase):
         templates = {t["name"]: t for t in workflow["spec"]["templates"]}
         names = [step["name"] for group in templates["pipeline"]["steps"] for step in group]
         self.assertLess(names.index("team-check"), names.index("review"))
+        step = templates["approval-request"]
+        self.assertEqual(step["inputs"]["artifacts"][0]["path"], "/tmp/published.txt")
+        self.assertEqual(dict((v["name"], v["value"]) for v in step["container"]["env"])["IACSTACK_WORKFLOW_UID"], "{{workflow.uid}}")
         self.assertEqual({a["name"] for a in templates["team-check"]["outputs"]["artifacts"]},
                          {"team-report", "team-notes"})
         self.assertEqual(workflow["spec"]["artifactRepositoryRef"],
@@ -125,13 +129,15 @@ class TestFixture(unittest.TestCase):
     def test_terminal_review_uses_public_plugin_and_exact_current_plan(self):
         lab = self.prepare_lab()
         name, plan_id, uid = "compose-terminal", "0" * 64, "fixture-uid"
-        gate = {"workflow": "current-workflow", "workflowUID": uid,
+        report = "kubernetes_config_map_v1.example from-old-value to-new-value"
+        digest = hashlib.sha256(report.encode()).hexdigest()
+        gate = {"workflow": "current-workflow", "workflowUID": uid, "preview": {"workflowUID":uid,"sha256":digest},
                 "recordName": "approval-name", "planID": plan_id}
         run = {"approvalState": "Pending", "approval": gate}
         result = {
             ("get", "iacstacks"): f"NAME STATUS WORKFLOW\n{name} ExecutionWaiting {gate['workflow']}\n",
             ("get", "iacstack"): json.dumps({"status": {"execution": run}}),
-            ("iacstack", "plan"): "kubernetes_config_map_v1.example from-old-value to-new-value",
+            ("iacstack", "plan"): report,
             ("iacstack", "approve"): "approval/created",
         }
         calls = []
@@ -144,7 +150,7 @@ class TestFixture(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, stdout=result[args[1:3]])
 
         with patch.object(lab, "delete_plan_pod") as deleted, patch.object(lab, "get", return_value={
-            "spec": {"planID": plan_id, "workflowUID": uid, "fields": {"chg": "CHG-EKS-TERMINAL"}}
+            "spec": {"planID": plan_id, "workflowUID": uid, "reviewDigest":digest, "fields": {"chg": "CHG-EKS-TERMINAL"}}
         }), patch.object(lab, "argo_forward", return_value=nullcontext("https://127.0.0.1:1234")), \
                 patch.object(lab, "terminal_identity", return_value=nullcontext({"KUBECONFIG": "fixture"})), \
                 patch("run.command", side_effect=terminal):
@@ -154,6 +160,10 @@ class TestFixture(unittest.TestCase):
                                          "--plan-id", plan_id, "--field", "chg=CHG-EKS-TERMINAL"))
             result[("iacstack", "plan")] = "missing desired changes"
             calls.clear()
+            with self.assertRaisesRegex(AssertionError, "preview does not match"):
+                lab.terminal_review(name, run, ("from-old-value", "to-new-value"))
+            self.assertNotIn(("iacstack", "approve"), [call[1:3] for call in calls])
+            gate["preview"]["sha256"] = hashlib.sha256(result[("iacstack", "plan")].encode()).hexdigest()
             with self.assertRaisesRegex(AssertionError, "did not include"):
                 lab.terminal_review(name, run, ("from-old-value", "to-new-value"))
             self.assertNotIn(("iacstack", "approve"), [call[1:3] for call in calls])

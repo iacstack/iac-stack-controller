@@ -1374,7 +1374,7 @@ def main():
                 if case.startswith("v050-"):
                     require(lab.qualification is not None, "Missing protected qualification companion")
                     getattr(lab.qualification, case.removeprefix("v050-"))()
-                elif getattr(lab, "extension", None):
+                elif suite in ("rfc", "impact", "window", "tekton"):
                     lab.extension.run(case)
                 elif case in NAMES:
                     lab.pipeline(case)

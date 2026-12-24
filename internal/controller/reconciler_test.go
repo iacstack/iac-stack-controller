@@ -781,6 +781,23 @@ func TestRetryBudgetStopsDriftAcrossRestart(t *testing.T) {
 	}
 }
 
+func TestClaimedFailureCannotReplayThroughLegacyAnnotation(t *testing.T) {
+	r, _ := fixture(t)
+	tick(t, r, 4)
+	grantAndClaim(t, r)
+	previous := getRun(t, r)
+	workflowStatus(t, r, "Failed", "", "", "")
+	tick(t, r, 2)
+	requestRetry(t, r)
+	tick(t, r, 5)
+	run := getRun(t, r)
+	if reason(t, r) != "OutcomeUncertain" || run["closure"] != "Unknown" ||
+		run["finishedAt"] != nil || run["retryEligible"] != false || run["retryBlockedReason"] != "OutcomeUncertain" ||
+		run["workflow"] != previous["workflow"] || run["sequence"] != previous["sequence"] {
+		t.Fatal(run)
+	}
+}
+
 func TestMissingClaimedExecutionRequiresAcknowledgement(t *testing.T) {
 	r, _ := fixture(t)
 	tick(t, r, 4)

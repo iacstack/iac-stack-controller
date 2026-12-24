@@ -212,6 +212,12 @@ class Qualification:
 
     def observability(self):
         from v050.observability import observe
+        if self.lab.suite == "observability":
+            # No previous cases in this fresh namespace. Exercise a real target.
+            name = "compose-metric"
+            self.lab.new(name, "direct")
+            self.lab.done(name)
+            self.lab.assert_cm(name)
         observe(self)
 
     def close(self):

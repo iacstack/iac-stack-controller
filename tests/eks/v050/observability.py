@@ -49,6 +49,15 @@ def api(origin, path, payload=None, password=None):
     except urllib.error.HTTPError as error:
         return error.code, {}
 
+def evaluated_rules(loaded, expected_alerts):
+    rows = [r for g in loaded["data"]["groups"] for r in g["rules"]]
+    actual = {r["name"] for r in rows if r["type"] == "alerting"}
+    require(expected_alerts and expected_alerts.issubset(actual), "Candidate product alerts not loaded")
+    require(all(r.get("health") in {"unknown", "ok"} and not r.get("lastError") for r in rows),
+            "Actual rule evaluation error")
+    return all(r["health"] == "ok" for r in rows)
+
+
 def known_readable(samples, expected=2):
     try:
         return len(samples) == expected and all(float(row["value"][1]) == 1 for row in samples)
@@ -103,11 +112,13 @@ def observe(q):
             wait(lambda: known_readable(query(signal + scope)), "Both candidate replicas not known readable: " + signal, 180)
         count = query('count(count by(namespace,stack)(iacstack_stack_state{cluster="' + q.owner + '",job="iacstack-controller"}))')
         require(count and float(count[0]["value"][1]) > 0, "Actual fleet metrics missing")
-        code, loaded = api(prom, "/api/v1/rules")
-        require(code == 200, "Rule API unavailable")
-        actual = {r["name"] for g in loaded["data"]["groups"] for r in g["rules"] if r["type"] == "alerting"}
-        require(expected_alerts.issubset(actual), "Candidate product alerts not loaded")
-        require(all(r.get("health") == "ok" for g in loaded["data"]["groups"] for r in g["rules"]), "Actual rule evaluation error")
+        def healthy():
+            code, loaded = api(prom, "/api/v1/rules")
+            require(code == 200, "Rule API unavailable")
+            return evaluated_rules(loaded, expected_alerts)
+        # The reference group has interval 1m. Successful discovery and a
+        # first scrape can precede that group's initial evaluation.
+        wait(healthy, "Rules never completed a successful evaluation", 135)
         datasource = {"name": "EKS candidate Prometheus", "uid": "iacstack-eks-prometheus", "type": "prometheus", "access": "proxy", "url": "http://prometheus:9090", "isDefault": True}
         require(api(grafana, "/api/datasources", datasource, password)[0] in {200, 201}, "Grafana datasource creation failed")
         dashboard.pop("__inputs", None); dashboard["id"] = None

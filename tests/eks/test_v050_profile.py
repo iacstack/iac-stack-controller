@@ -18,6 +18,19 @@ from v050.profile import COMPANIONS, Qualification, selected_cases, assert_nocha
 from v050 import observability
 
 class Companions(unittest.TestCase):
+    def test_unknown_before_first_rule_evaluation_is_not_success_or_error(self):
+        row = {"type":"alerting", "name":"ProductAlert", "health":"unknown"}
+        data = {"data":{"groups":[{"rules":[row]}]}}
+        expected = {"ProductAlert"}
+        self.assertFalse(observability.evaluated_rules(data, expected))
+        row["health"] = "ok"
+        self.assertTrue(observability.evaluated_rules(data, expected))
+        with self.assertRaises(AssertionError):
+            observability.evaluated_rules(data, {"different"})
+        row["health"] = "err"
+        with self.assertRaises(AssertionError):
+            observability.evaluated_rules(data, expected)
+
     def test_missing_unknown_or_partial_metrics_never_count_as_readable(self):
         for rows in [[], [{"value":[0,"1"]}], [{"value":[0,"1"]},{"value":[0,"0"]}], [{},{}]]:
             self.assertFalse(observability.known_readable(rows))

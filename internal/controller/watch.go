@@ -92,6 +92,9 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, executionObje
 		}
 		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: o.GetNamespace(), Name: name}}}
 	})
+	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-retry-request").For(retryObject()).Complete(retryProjection{r}); err != nil {
+		return err
+	}
 	if err := ctrl.NewControllerManagedBy(m).Named("iacstack-run-request").For(RunRequestObject(), builder.WithPredicates(changed)).WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers}).Complete(&RunRequestReconciler{Parent: r}); err != nil {
 		return err
 	}

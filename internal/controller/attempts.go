@@ -18,6 +18,7 @@ type attemptConditions struct {
 	suspended   bool
 	dependency  string
 	manualRetry bool
+	retry       M
 }
 
 type activeExecution struct {
@@ -147,6 +148,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	if yes(run["windowDeferred"]) && !applying && !contractError {
 		kind, reason, phase = "ExecutionWaiting", windowWait, execengine.Waiting
 	}
+	if applying && kind == "Failed" {
+		kind, reason, phase = "ReconcileBlocked", "OutcomeUncertain", execengine.Blocked
+	}
 	resultKind := kind
 	if len(obj(run["runRequest"])) > 0 && kind == "Ready" {
 		run["requestResultReason"] = reason
@@ -207,8 +211,13 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			return done(err)
 		}
 		switch {
+		case run["reason"] == "OutcomeUncertain":
+			return done(nil)
 		case manualRetry && (run["result"] == "Failed" || run["result"] == "ReconcileBlocked"):
 			trigger = "ManualRetry"
+			if conditions.retry != nil {
+				attempt = num(run["attempt"]) + 1
+			}
 		case run["reason"] == "Cancelled" && yes(run["dependencyInterrupted"]):
 			trigger, attempt = "DependencyReady", num(run["attempt"])
 		case run["result"] == "Ready" || run["reason"] == windowWait:
@@ -288,7 +297,14 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		next["triggerSchedule"] = scheduleKind
 		next["scheduledFor"] = scheduledFor.UTC().Format(time.RFC3339Nano)
 	}
-	if trigger == "Retry" && len(obj(run["runRequest"])) > 0 {
+	if conditions.retry != nil {
+		next["retryRequest"] = conditions.retry
+		next["delegated"] = true
+	}
+	if trigger == "Retry" && yes(run["delegated"]) {
+		next["delegated"] = true
+	}
+	if (trigger == "Retry" || conditions.retry != nil) && len(obj(run["runRequest"])) > 0 {
 		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = copyMap(obj(run["runRequest"])), copyMap(obj(run["baseIntent"])), run["requestAcceptedAt"]
 	}
 	next["integration"] = desiredEngine.Snapshot()

@@ -131,6 +131,9 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if deleting && !slices.Contains(o.GetFinalizers(), finalizer) {
 		return done(nil)
 	}
+	if err := r.syncRetry(ctx, o, run); err != nil {
+		return done(err)
+	}
 	if err := r.syncRunRequest(ctx, o, run); err != nil {
 		return done(err)
 	}
@@ -268,6 +271,19 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 		changed = changed || !current
 	}
+	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
+	if !active && desiredErr == nil && e == nil && operation != "retain" {
+		c := attemptConditions{changed: changed, suspended: s.Suspend, dependency: dependency}
+		retry, err := r.delegatedRetry(ctx, o, run, target, c)
+		if err != nil {
+			return done(err)
+		}
+		if retry != nil {
+			c.manualRetry, c.retry = true, retry
+			target.intent = copyMap(obj(run["intent"]))
+			return r.scheduleNextAttempt(ctx, o, status, run, target, c)
+		}
+	}
 	// A partial request never verifies Continuous convergence. Reconcile the
 	// registered base after it finishes, before reporting the stack Ready.
 	if !active && len(obj(run["runRequest"])) > 0 && !onDemand(o) && !r.requestCanRetry(o, run) {
@@ -283,7 +299,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		observed := activeExecution{engine: engine, request: request, workflow: w, applying: applying, requiresAuthorization: requiresAuthorization}
 		return r.reconcileActiveExecution(ctx, o, run, observed, dispatch)
 	}
-	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
 	if handled, result, err := r.reconcileRequestedAttempt(ctx, o, status, run, target, dispatch); handled {
 		return result, err
 	}

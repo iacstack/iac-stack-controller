@@ -34,7 +34,8 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   status [-o json]                      show stack and derived request status
   plan                                  fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
-  steps                                 list nodes in the current Workflow
+  retry [--execution-uid UID] [-o json] request a retry of the current failed attempt
+  steps                                 list nodes in the current execution
   artifacts [--step STEP | --node ID] [--artifact NAME]
                                         list node outputs, or stream one exact artifact
   logs (--step STEP | --node ID) [--container NAME]
@@ -46,6 +47,7 @@ Fetches use IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
 `
 
 type operatorOptions struct {
+	executionUID                                                      string
 	action, stack, namespace, step, node, artifact, container, output string
 	decisionArgs                                                      []string
 }
@@ -79,10 +81,15 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		case "-n", "--namespace":
 			key, opt.namespace = "namespace", value
 		case "-o", "--output":
-			if opt.action != "status" || (value != "json" && value != "table") {
+			if (opt.action != "status" && opt.action != "retry") || (value != "json" && value != "table") {
 				return opt, invalid
 			}
 			key, opt.output = "output", value
+		case "--execution-uid":
+			if opt.action != "retry" || !execution.ValidOpaque(value) {
+				return opt, invalid
+			}
+			opt.executionUID = value
 		case "--step":
 			opt.step = value
 		case "--node":
@@ -109,7 +116,7 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		return opt, invalid
 	}
 	switch opt.action {
-	case "status", "plan", "steps":
+	case "status", "retry", "plan", "steps":
 		if opt.step+opt.node+opt.artifact+opt.container != "" || len(opt.decisionArgs) != 0 {
 			return opt, invalid
 		}
@@ -295,6 +302,9 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 	if len(validation.IsDNS1123Label(ns)) != 0 || len(validation.IsDNS1123Subdomain(workflow)) != 0 ||
 		!execution.ValidOpaque(x.WorkflowUID) {
 		return errors.New("IaCStack does not yet identify a Workflow by namespace, name, and UID")
+	}
+	if opt.action == "retry" {
+		return submitRetry(ctx, opt, kube, raw, out)
 	}
 	// Decisions are bound to the reviewed plan and workflow UID in stack
 	// status. Keep the original least-privilege contract: the client need

@@ -338,7 +338,7 @@ func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructur
 	if !request.GetDeletionTimestamp().IsZero() {
 		return false, nil
 	}
-	if requestTerminal(str(obj(request.Object["status"])["phase"])) && str(run["finishedAt"]) == "" {
+	if requestTerminal(str(obj(request.Object["status"])["phase"])) && !yes(run["delegated"]) && str(run["finishedAt"]) == "" {
 		return false, nil
 	}
 

@@ -1467,6 +1467,8 @@ def native_segment(selected, suite, segment):
     first = selected.index("apply-interruption")
     if segment == "tekton-apply":
         return selected[first:first + 1]
+    if segment == "tekton-requests":
+        return selected[selected.index("v050-ondemand"):]
     require(segment == "tekton-tail", "Unknown native segment")
     return selected[first + 1:]
 

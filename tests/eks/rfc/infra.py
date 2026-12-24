@@ -36,6 +36,21 @@ SHARED = (
 )
 
 
+def stack_runs(items, namespace, name, uid):
+    # The adapter binds the stack by annotations. Correlate native UIDs
+    # against the receipts as well, rather than counting names or labels.
+    matches = set()
+    for item in items:
+        metadata = item["metadata"]
+        ann = metadata.get("annotations", {})
+        if (ann.get("iacstack.io/namespace"), ann.get("iacstack.io/stack")) != (namespace, name):
+            continue
+        require(ann.get("iacstack.io/uid") == uid and metadata.get("namespace") == namespace and
+                metadata.get("uid") and metadata["uid"] not in matches, "Ambiguous PipelineRun identity")
+        matches.add(metadata["uid"])
+    return matches
+
+
 def pipeline(template, lab, recipe, image):
     require(recipe in RECIPES, "Invalid recipe")
     p = yaml.safe_load(template)
@@ -354,9 +369,8 @@ class Infra(Experimental):
             )
 
             def runs():
-                return json.loads(
-                    lab.k("get", "pipelinerun", "-l", "iacstack.io/stack-name=" + name, "-o", "json").stdout
-                )["items"]
+                items = json.loads(lab.k("get", "pipelinerun", "-o", "json").stdout)["items"]
+                return stack_runs(items, lab.ns, name, current["metadata"]["uid"])
 
             require(not runs(), "Automatic execution of OnDemand stack")
             receipts = []
@@ -431,7 +445,7 @@ class Infra(Experimental):
                 ids.add(result["workflow"]["uid"])
                 sequences.append(result["sequence"])
             require(
-                len(ids) == len(runs()) == 3 and sequences == sorted(set(sequences)),
+                len(ids) == 3 and runs() == ids and sequences == sorted(set(sequences)),
                 "Coalesced or reordered requests",
             )
             ref = dict(
@@ -467,7 +481,7 @@ class Infra(Experimental):
                     == "Rejected",
                     "Request did not fail closed",
                 )
-            require(len(runs()) == 3, "Rejected request started a PipelineRun")
+            require(runs() == ids, "Rejected request changed the PipelineRun set")
             lab.assert_cm(name, "second")
             return
         if case == "policy-gate":

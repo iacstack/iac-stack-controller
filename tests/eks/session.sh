@@ -155,7 +155,7 @@ case "$EKS_OPERATION" in
     step_end PASS 0
     # Named subsets keep the full profile intact and isolate a disruptive retest.
     case "$EKS_TEST_SUITE" in
-      tekton-tail|tekton-apply)
+      tekton-tail|tekton-apply|tekton-requests)
         export EKS_NATIVE_SEGMENT="$EKS_TEST_SUITE"
         export EKS_TEST_SUITE=tekton-native
         ;;

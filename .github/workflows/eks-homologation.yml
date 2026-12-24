@@ -15,7 +15,7 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers, rfc, tekton, tekton-native, tekton-tail, tekton-apply, operations, impact, window, day2, observability]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers, rfc, tekton, tekton-native, tekton-tail, tekton-apply, tekton-requests, operations, impact, window, day2, observability]
         default: full
       engine:
         description: IaC engine for test only
@@ -133,7 +133,7 @@ jobs:
           path: released-source
           persist-credentials: false
       - name: Check out public Policy Gate fixtures for v1.0.0
-        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate' || inputs.suite == 'tekton-native' || inputs.suite == 'tekton-tail' || inputs.suite == 'tekton-apply')
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate' || inputs.suite == 'tekton-native' || inputs.suite == 'tekton-tail' || inputs.suite == 'tekton-apply' || inputs.suite == 'tekton-requests')
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           repository: iacstack/iac-policy-gate
@@ -141,7 +141,7 @@ jobs:
           path: .eks-policy-gate-source
           persist-credentials: false
       - name: Verify the public Policy Gate release before assuming the AWS role
-        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate' || inputs.suite == 'tekton-native' || inputs.suite == 'tekton-tail' || inputs.suite == 'tekton-apply')
+        if: inputs.operation == 'test' && (inputs.suite == 'full' || inputs.suite == 'policy-gate' || inputs.suite == 'tekton-native' || inputs.suite == 'tekton-tail' || inputs.suite == 'tekton-apply' || inputs.suite == 'tekton-requests')
         run: |
           dir=$(mktemp -d "$RUNNER_TEMP/eks-policy-gate.XXXXXXXX")
           bash tests/eks/policy-gate/fetch-release.sh "$dir"

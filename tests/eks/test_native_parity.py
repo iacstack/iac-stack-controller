@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "suite"))
-from rfc.infra import Infra, pipeline, RECIPES, SHARED
+from rfc.infra import Infra, pipeline, RECIPES, SHARED, stack_runs
 from rfc.native_build import adapt, build
 from run import ALL, CASES, native_segment
 
@@ -22,6 +22,18 @@ CANDIDATE = Path(os.environ.get("PARITY_CANDIDATE", "candidate"))
 
 
 class Native(unittest.TestCase):
+    def test_ondemand_matches_attempt_uids_through_native_annotations(self):
+        def run(uid, stack="target", owner="a"):
+            ann = {"iacstack.io/stack": stack, "iacstack.io/namespace": "lab", "iacstack.io/uid": owner}
+            return {"metadata": dict(uid=uid, namespace="lab", annotations=ann)}
+
+        items = [run("first"), run("second"), run("third"), run("other", stack="other")]
+        items.append({"metadata": {"labels": {"iacstack.io/stack-name": "target"}}})
+        self.assertEqual(stack_runs(items, "lab", "target", "a"), {"first", "second", "third"})
+        for bad in (run("first"), run("new", owner="replacement")):
+            with self.assertRaises(AssertionError):
+                stack_runs(items + [bad], "lab", "target", "a")
+
     def test_named_native_retests_keep_original_order_and_exclude_unexecuted_cases(self):
         full = CASES["tekton-native"]
         self.assertEqual(native_segment(full, "tekton-native", None), full)
@@ -29,6 +41,7 @@ class Native(unittest.TestCase):
         tail = native_segment(full, "tekton-native", "tekton-tail")
         self.assertEqual((len(tail), tail[0]), (12, "policy-gate"))
         self.assertEqual(full[:12] + ("apply-interruption",) + tail, full)
+        self.assertEqual(native_segment(full, "tekton-native", "tekton-requests"), tail[2:])
         with self.assertRaises(AssertionError):
             native_segment(full, "full", "tekton-tail")
         with self.assertRaises(AssertionError):

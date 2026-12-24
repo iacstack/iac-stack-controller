@@ -205,19 +205,20 @@ func (r *Reconciler) requestStatus(ctx context.Context, request *unstructured.Un
 	return r.Status().Update(ctx, request)
 }
 func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string) error {
-	return r.requestStatus(ctx, request, M{"phase": phase, "reason": reason, "message": "The request did not reserve an execution.", "finishedAt": r.stamp(), "stackRef": copyMap(obj(obj(request.Object["spec"])["stackRef"]))})
+	return r.requestStatus(ctx, request, M{"closure": "NotStarted", "phase": phase, "reason": reason, "message": "The request did not reserve an execution.", "finishedAt": r.stamp(), "stackRef": copyMap(obj(obj(request.Object["spec"])["stackRef"]))})
 }
 
 // Unknown closure is not a new admission rejection or a confirmed finish.
 func (r *Reconciler) blockLostRequest(ctx context.Context, request *unstructured.Unstructured, reason string) error {
 	status := copyMap(obj(request.Object["status"]))
 	status["phase"], status["reason"], status["message"] = "Blocked", reason, "Inspect the recorded execution before recovery; its closure is unknown."
+	status["closure"] = "Unknown"
 	delete(status, "finishedAt")
 	return r.requestStatus(ctx, request, status)
 }
 
 func (r *Reconciler) requestCanRetry(stack *unstructured.Unstructured, run M) bool {
-	if str(run["finishedAt"]) == "" || run["result"] != "Failed" || !stack.GetDeletionTimestamp().IsZero() {
+	if attemptEnd(run) == "" || run["result"] != "Failed" || !stack.GetDeletionTimestamp().IsZero() {
 		return false
 	}
 	base, err := Intent(stack)
@@ -282,7 +283,7 @@ func (r *Reconciler) syncRunRequest(ctx context.Context, stack *unstructured.Uns
 			status["startedAt"] = r.stamp()
 		}
 	}
-	if str(run["finishedAt"]) != "" {
+	if attemptEnd(run) != "" {
 		reason = str(run["reason"])
 		switch str(run["result"]) {
 		case "RunSucceeded":
@@ -310,7 +311,7 @@ func (r *Reconciler) syncRunRequest(ctx context.Context, stack *unstructured.Uns
 		if previous["phase"] == "Running" && phase == "Accepted" && reason != "RetryScheduled" {
 			return nil
 		}
-		if previous["reason"] == "RetryScheduled" && str(run["finishedAt"]) == "" {
+		if previous["reason"] == "RetryScheduled" && attemptEnd(run) == "" {
 			return nil
 		}
 	}
@@ -319,6 +320,7 @@ func (r *Reconciler) syncRunRequest(ctx context.Context, stack *unstructured.Uns
 		delete(status, "finishedAt")
 	}
 	status["phase"], status["reason"] = phase, reason
+	requestClosure(run, status)
 	return r.requestStatus(ctx, request, status)
 }
 
@@ -338,7 +340,7 @@ func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructur
 	if !request.GetDeletionTimestamp().IsZero() {
 		return false, nil
 	}
-	if requestTerminal(str(obj(request.Object["status"])["phase"])) && !yes(run["delegated"]) && str(run["finishedAt"]) == "" {
+	if requestTerminal(str(obj(request.Object["status"])["phase"])) && !yes(run["delegated"]) && attemptEnd(run) == "" {
 		return false, nil
 	}
 
@@ -579,7 +581,7 @@ func (rr *RunRequestReconciler) Reconcile(ctx context.Context, key ctrl.Request)
 		eligible++
 	}
 	phase, reason := "Pending", "Queued"
-	if yes(obj(stack.Object["spec"])["suspend"]) || str(run["workflow"]) != "" && str(run["finishedAt"]) == "" {
+	if yes(obj(stack.Object["spec"])["suspend"]) || str(run["workflow"]) != "" && attemptEnd(run) == "" {
 		phase, reason = "WaitingForExecution", "StackBusy"
 	}
 	spec, err := specOf(stack)

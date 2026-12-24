@@ -103,13 +103,14 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 	status["conditions"] = conditions
 	run := obj(status["execution"])
 	if len(run) > 0 {
+		run["closure"] = closure(run, reason)
 		if reason != windowWait {
 			delete(run, "nextAllowedWindow")
 		}
 		switch {
 		case reason == "InvalidIntent" || reason == "UnknownWorkflow" || reason == "IntegrationChanged" || reason == "ExecutionMissing" || reason == "InvalidExecution":
 			projectRetry(run, reason)
-		case run["finishedAt"] == nil:
+		case attemptEnd(run) == "":
 			projectRetry(run, "ExecutionActive")
 		case run["reason"] != "ExecutionFailed":
 			block, _ := r.retryBlock(ctx, o, run, desiredExecution{}, attemptConditions{})
@@ -172,7 +173,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			e = fmt.Errorf("intenção de exclusão diverge do snapshot")
 		}
 	}
-	active := len(run) > 0 && str(run["finishedAt"]) == ""
+	active := len(run) > 0 && attemptEnd(run) == ""
 	desiredRef := ""
 	if s.WorkflowRef != nil {
 		desiredRef = s.WorkflowRef.Name

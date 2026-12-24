@@ -249,6 +249,12 @@ spec:
                     workflowRef:
                       type: string
                       description: Alias da integração selecionada para a tentativa.
+                    closure:
+                      type: string
+                      enum: [Active, Confirmed, Unknown]
+                    observationEndedAt:
+                      type: string
+                      format: date-time
                     nextAllowedWindow:
                       type: string
                       format: date-time

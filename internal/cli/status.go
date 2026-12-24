@@ -62,6 +62,7 @@ type stackView struct {
 	Request           requestView     `json:"request"`
 	Last              *requestReceipt `json:"lastReconcileRequest,omitempty"`
 	Execution         struct {
+		Closure            string                 `json:"closure,omitempty"`
 		RetryEligible      *bool                  `json:"retryEligible,omitempty"`
 		RetryBlockedReason string                 `json:"retryBlockedReason,omitempty"`
 		Engine             string                 `json:"engine,omitempty"`
@@ -86,6 +87,7 @@ func summarizeStatus(s fleetStack, now time.Time) stackView {
 	v := stackView{fleetRow: summarizeFleetStack(s, now), ObservedAt: now.UTC(), Last: s.Status.LastReconcileRequest}
 	x := s.Status.Execution
 	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
+	v.Execution.Closure = x.Closure
 	v.Execution.ApprovalState = x.ApprovalState
 	v.Execution.RetryEligible, v.Execution.RetryBlockedReason = x.RetryEligible, x.RetryBlockedReason
 	v.Execution.Engine, v.Execution.APIVersion, v.Execution.Kind = x.Integration.Engine, x.Integration.APIVersion, x.Integration.Kind
@@ -249,6 +251,9 @@ func printStackStatus(out io.Writer, v stackView) error {
 	if w := v.Workflow; w != nil {
 		line("WORKFLOW", w.Namespace+"/"+w.Name)
 		line("WORKFLOW_UID", v.Execution.WorkflowUID)
+		if v.Execution.Closure != "" {
+			line("CLOSURE", v.Execution.Closure)
+		}
 		if v.Execution.RetryEligible != nil {
 			line("RETRY_ELIGIBLE", fmt.Sprint(*v.Execution.RetryEligible))
 		}

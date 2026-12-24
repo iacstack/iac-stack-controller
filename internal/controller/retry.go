@@ -59,7 +59,7 @@ func (r *Reconciler) syncRetry(ctx context.Context, s *unstructured.Unstructured
 		status["phase"] = "Running"
 		status["reason"] = run["phase"]
 	}
-	if run["finishedAt"] != nil {
+	if attemptEnd(run) != "" {
 		status["finishedAt"], status["reason"] = run["finishedAt"], run["reason"]
 		switch run["result"] {
 		case "RunSucceeded", "Ready", "Destroyed":
@@ -70,6 +70,7 @@ func (r *Reconciler) syncRetry(ctx context.Context, s *unstructured.Unstructured
 			status["phase"] = "Blocked"
 		}
 	}
+	requestClosure(run, status)
 	return r.requestStatus(ctx, q, status)
 }
 
@@ -79,7 +80,7 @@ func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructure
 	switch {
 	case len(run) == 0:
 		return "NoExecution", nil
-	case run["finishedAt"] == nil:
+	case attemptEnd(run) == "":
 		return "ExecutionActive", nil
 	case run["reason"] == "OutcomeUncertain":
 		return "OutcomeUncertain", nil
@@ -97,7 +98,7 @@ func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructure
 		return "StaleAttempt", nil
 	case target.engine == nil || !equal(run["integration"], target.engine.Snapshot()) || !equal(run["workflowRef"], target.alias):
 		return "IntegrationChanged", nil
-	case str(run["workflowUID"]) == "":
+	case str(run["workflowUID"]) == "" || run["closure"] != "Confirmed":
 		return "ExecutionUnconfirmed", nil
 	case len(obj(obj(s.Object["status"])["claim"])) > 0:
 		return "ClaimRecorded", nil

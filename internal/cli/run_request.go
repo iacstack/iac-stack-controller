@@ -194,7 +194,7 @@ type runRequestDocument struct {
 	Spec   json.RawMessage
 	Status struct {
 		ObservedGeneration                        int64
-		Phase, Reason                             string
+		Phase, Reason, Closure                    string
 		StackRef                                  *api.RunRequestStackRef
 		Workflow                                  *api.RunRequestWorkflowRef
 		Sequence, Attempt                         int64
@@ -211,6 +211,7 @@ type individualRequestStack struct {
 }
 
 type individualRequestView struct {
+	Closure            string                     `json:"closure,omitempty"`
 	Namespace          string                     `json:"namespace"`
 	Name               string                     `json:"name"`
 	UID                string                     `json:"uid"`
@@ -283,6 +284,10 @@ func summarizeIndividualRequest(o runRequestDocument, spec api.RunRequestSpec) i
 		return v
 	}
 	v.Phase = s.Phase
+	switch s.Closure {
+	case "Confirmed", "NotStarted", "Unknown", "Active":
+		v.Closure = s.Closure
+	}
 	if reasonCode.MatchString(s.Reason) {
 		v.Reason = s.Reason
 	}

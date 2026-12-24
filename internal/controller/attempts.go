@@ -45,7 +45,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 				return done(r.report(ctx, o, "Failed", "ExecutionMissing", "Confirme o encerramento do executor antes de solicitar retry.", M{}))
 			}
 			delete(run, "authorization")
-			run["finishedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), "Failed", "ExecutionMissing", string(execengine.Failed)
+			run["observationEndedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), "Failed", "ExecutionMissing", string(execengine.Failed)
 			return again(r.report(ctx, o, "Failed", "ExecutionMissing", request.Workflow, M{"execution": run, "lastCheckTime": r.stamp()}))
 		}
 		if !eligible && !changed && !suspended {
@@ -153,7 +153,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	if yes(run["windowDeferred"]) && !applying && !contractError {
 		kind, reason, phase = "ExecutionWaiting", windowWait, execengine.Waiting
 	}
-	if applying && kind == "Failed" {
+	if applying && kind != "Ready" && kind != "Destroyed" {
 		kind, reason, phase = "ReconcileBlocked", "OutcomeUncertain", execengine.Blocked
 	}
 	resultKind := kind
@@ -164,6 +164,10 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		reason = "RunSucceeded"
 	}
 	run["finishedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), resultKind, reason, string(phase)
+	if reason == "OutcomeUncertain" || w == nil {
+		run["observationEndedAt"] = run["finishedAt"]
+		delete(run, "finishedAt")
+	}
 	if len(obj(run["runRequest"])) == 0 {
 		values["lastCheckTime"] = r.stamp()
 	}
@@ -211,7 +215,7 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			o.SetFinalizers(slices.DeleteFunc(o.GetFinalizers(), func(v string) bool { return v == finalizer }))
 			return done(r.Update(ctx, o))
 		}
-		finished, err := time.Parse(time.RFC3339, str(run["finishedAt"]))
+		finished, err := time.Parse(time.RFC3339, attemptEnd(run))
 		if err != nil {
 			return done(err)
 		}

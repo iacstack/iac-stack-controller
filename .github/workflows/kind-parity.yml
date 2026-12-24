@@ -1,0 +1,81 @@
+name: Native Kind regression and baseline
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        required: true
+        options: [regression, benchmark]
+      executionEngine:
+        type: choice
+        required: true
+        options: [argo, tekton]
+      engine:
+        description: Regression binary. Benchmark always mixes both.
+        type: choice
+        options: [terraform, tofu]
+        default: terraform
+      count:
+        description: Even number of performance stacks (2 to 100)
+        type: number
+        default: 100
+      inFlight:
+        description: Admission limit (1 to 8)
+        type: number
+        default: 5
+      waiting:
+        description: Pending gates (2 to 30)
+        type: number
+        default: 30
+permissions:
+  contents: read
+concurrency:
+  group: kind-parity
+  cancel-in-progress: false
+jobs:
+  kind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 160
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install local test tools
+        run: |
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install PyYAML
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Run a single isolated profile
+        env:
+          MODE: ${{ inputs.operation }}
+          DRIVER: ${{ inputs.executionEngine }}
+          BINARY: ${{ inputs.engine }}
+          COUNT: ${{ inputs.count }}
+          LIMIT: ${{ inputs.inFlight }}
+          WAITING: ${{ inputs.waiting }}
+        run: |
+          set -euo pipefail
+          args=(--execution-engine "$DRIVER" --output "$RUNNER_TEMP/parity")
+          if [[ "$MODE" == regression ]]; then
+            args+=(--engine "$BINARY")
+          else
+            args+=(--count "$COUNT" --in-flight "$LIMIT" --waiting "$WAITING")
+          fi
+          python3 -Bu tests/e2e/parity/suite.py "$MODE" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kind-public-measurements
+          if-no-files-found: ignore
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/parity/*/benchmark/*.json
+            ${{ runner.temp }}/parity/*/benchmark/samples.jsonl
+            ${{ runner.temp }}/parity/*/terminal*.txt

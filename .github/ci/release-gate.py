@@ -158,7 +158,14 @@ def scope_check(scope, version, source):
         groups.add(group)
     # Normal route requires both motors and tools in both environments;
     # scoped historical exceptions remain historical and are not implicit.
-    need(groups == {(e, m, t) for e in ENVIRONMENTS for m in ENGINES for t in TOOLS},
+    environments = ENVIRONMENTS
+    if "cloudScope" in scope:
+        cloud = scope["cloudScope"]
+        need(cloud.get("decision") == "out-of-scope" and isinstance(cloud.get("reason"), str)
+             and cloud["reason"].strip() and cloud.get("providerInputsChanged") is False,
+             "An explicit reviewed G1 cloud scope and rationale are required")
+        environments = {"Kind"}
+    need(groups == {(e, m, t) for e in environments for m in ENGINES for t in TOOLS},
          "Normal qualification must cover both environments, engines and tools")
     acceptance = scope["acceptance"]
     need(isinstance(acceptance, list) and acceptance, "No approved packaged acceptance cases")
@@ -413,7 +420,7 @@ def qualification(report, scope, source, repo_root, verify=verified_job, folder=
     # EKS teardown is a separate successful run/receipt, not inferred from
     # successful tests or count of cases. One cleanup required per named session.
     sessions = {r["session"] for r in rows.values() if r["environment"] == "EKS"}
-    need(sessions and all(ID.fullmatch(s) for s in sessions), "Missing EKS session identity")
+    need((sessions or scope.get("cloudScope", {}).get("decision") == "out-of-scope") and all(ID.fullmatch(s) for s in sessions), "Missing EKS session identity")
     actual = set()
     for row in report["eksCleanup"]:
         need(row["session"] in sessions and row["session"] not in actual
@@ -596,6 +603,8 @@ def review_check(review, packet_hash, packet):
 
 
 def stage(args, scope, source, scope_hash, report):
+    need(os.environ.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/release.yml@refs/heads/main",
+         "Stage through the protected GitHub Actions release workflow")
     bundle = args.private / "bundle"
     need(not bundle.exists(), "Existing candidate: reuse exact artifact, never rebuild over it")
     need(not (args.private / "producer.json").exists(), "Existing producer receipt")
@@ -622,6 +631,7 @@ def stage(args, scope, source, scope_hash, report):
     write(args.private / "bundle-index.json", {"schema": 1, "files": inventory(bundle)})
     write(args.private / "producer.json", dict(source, schema=1, version=args.version,
           controlPlaneSHA=env["GITHUB_SHA"], scopeSHA256=scope_hash,
+          producerRunID=int(os.environ["GITHUB_RUN_ID"]), producerAttempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
           qualificationSHA256=sha(args.private / "qualification.json"), manifestSHA256=sha(bundle / "manifest.json"),
           bundleIndexSHA256=sha(args.private / "bundle-index.json"), legalInputs=legal_inputs(args.candidate)))
     print("Private candidate staged. No publication; retain directory; use packet after acceptance.")
@@ -867,6 +877,8 @@ def integrated_product(root, approval, approved_main, api=gh):
 
 
 def promote(args, approval, approved_main):
+    need(os.environ.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/release.yml@refs/heads/main"
+         and os.environ.get("GITHUB_JOB") == "promote", "Publish through the protected Controller release job")
     need(git(CONTROL, "rev-parse", "HEAD") == approved_main,
          "Promotion requires the exact current trusted main control checkout")
     integrated_product(CONTROL, approval, approved_main)

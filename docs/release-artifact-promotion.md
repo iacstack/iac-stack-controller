@@ -1,5 +1,7 @@
 # Package and promote a release without rebuilding
 
+**Current operator entry point.** Follow the [Controller delivery cycle](release-cycle.md) for PR routing, source qualification, the private Actions build, artifact acceptance, G2, promotion and documentation. Earlier release-specific commands below describe their original versions.
+
 This is the package-once path for new release candidates. See the
 [qualification playbook](release-qualification.md), [CI and test strategy](ci-validation.md),
 [Kind scenarios](../tests/e2e/README.md) and

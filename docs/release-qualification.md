@@ -1,5 +1,7 @@
 # Release qualification playbook
 
+**Current operator entry point.** Follow the [Controller delivery cycle](release-cycle.md) for PR routing, source qualification, the private Actions build, artifact acceptance, G2, promotion and documentation. Earlier release-specific commands below describe their original versions.
+
 This playbook defines how a change becomes a qualified IaC Stack Controller release, from opening a branch to verifying the published version. The [release process](../RELEASE_PROCESS.md) remains the reference for packaging, registries and release publication. The product's AWS homologation lab is on **Amazon EKS** and is separate from the Platform Engineering POC. **The release qualification suite is on demand.** Commits and pushes to a release branch do not trigger this process. David or a maintainer selects a candidate SHA and manually starts the local smoke or dispatches the full qualification in GitHub Actions; Dot may run or dispatch it when explicitly requested. Do not add push, PR, schedule or label triggers for release qualification. Existing CI is separate; this document does not enable, disable or change any current workflow trigger.
 
 ```mermaid

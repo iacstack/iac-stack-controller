@@ -1,10 +1,12 @@
 # Controller development guide
 
+**Current operator entry point.** Follow the [Controller delivery cycle](docs/release-cycle.md) for PR routing, source qualification, the private Actions build, artifact acceptance, G2, promotion and documentation. Earlier release-specific commands below describe their original versions.
+
 This repository owns the Kubernetes-native IaC lifecycle coordinator. It does not own the execution engine, infrastructure state, policy evaluation, GitOps, Backstage or MCP. Do not add cross-product changes implicitly.
 
 ## Read before design or change
 - [Architecture](docs/architecture.md), [implementation architecture](docs/implementation-architecture.md), [execution contract](docs/iacstack-execution-contract.md), [API reference](docs/api-reference.md), [integration examples](docs/workflow-examples.md), and the relevant [design/RFCs](docs/design/).
-- Review existing ADRs under `docs/adr/` when present. The initial decision index is under review in [PR #142](https://github.com/iacstack/iac-stack-controller/pull/142); do not assume unmerged documentation is released.
+- Review existing ADRs under `docs/adr/` when present. Read the [decision index](docs/adr/README.md) and relevant successors before changing their contracts.
 - [Test documentation](tests/README.md), [CI validation](docs/ci-validation.md), [release qualification](docs/release-qualification.md), [normal release gate](docs/release-normal.md), [licensing](docs/licensing.md).
 
 ## Maintainer handoffs

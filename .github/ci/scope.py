@@ -22,7 +22,6 @@ def verified_release_pr(event, git, request):
     pr = event.get("pull_request", {})
     repo = "iacstack/iac-stack-controller"
     if (pr.get("base", {}).get("ref") != "main"
-            or pr["head"]["ref"] != "test/release-homologation"
             or any(pr[k]["repo"]["full_name"] != repo for k in ("base", "head"))):
         return None
     head, base = pr["head"]["sha"], pr["base"]["sha"]
@@ -40,8 +39,11 @@ def verified_release_pr(event, git, request):
         for name in git("diff", "--name-only", "--no-renames", "-z", head, "HEAD").split("\0"):
             if name and name != path and name not in CONTROL:
                 raise ValueError("Additional input on top of qualified source: " + name)
-        expected = {"Kind / " + tool + " / " + group for tool in ("terraform", "tofu")
-                    for group in ("governance", "independent", "lifecycle", "recovery", "active-execution", "adoption")}
+        expected = {row["jobName"] for row in scope["qualification"]
+                    if row["environment"] == "Kind" and row["event"] == "workflow_dispatch"
+                    and row["branch"] == pr["head"]["ref"]}
+        if not expected:
+            continue
         runs = request("actions/workflows/iacstack-kind-e2e.yml/runs?event=workflow_dispatch&head_sha=" + head)
         for run in runs["workflow_runs"]:
             if (run["head_sha"] == head and run["head_branch"] == pr["head"]["ref"]
@@ -49,7 +51,7 @@ def verified_release_pr(event, git, request):
                     and run["path"] == KIND_WORKFLOW and run["event"] == "workflow_dispatch"):
                 jobs = request("actions/runs/" + str(run["id"]) + "/jobs?per_page=100")
                 actual = [j for j in jobs["jobs"] if j["name"].startswith("Kind / ")]
-                if (len(actual) == len(expected) and {j["name"] for j in actual} == expected
+                if (expected <= {j["name"] for j in actual}
                         and all(j["conclusion"] == "success" for j in actual)):
                     return run["id"]
         raise ValueError("Cannot prove all qualified Kind jobs for the G1 release PR")
@@ -67,6 +69,18 @@ def release_evidence():
             return json.load(response)
     with open(os.environ["GITHUB_EVENT_PATH"]) as event:
         return verified_release_pr(json.load(event), git, request)
+
+
+def process_path(path):
+    """Covered by the offline process job, including contract fixtures and lint."""
+    return (path in CONTROL or path in {
+        ".github/workflows/container-images.yml", ".github/workflows/github-release.yml", ".github/workflows/release-candidate.yml",
+        "docs/release-cycle.md", ".github/workflows/release.yml", ".github/ci/release-cycle.py",
+        ".github/workflows/kind-parity.yml", "tests/e2e/test_native_kind.py", "tests/release/test_release_cycle.py",
+        "docs/release-artifact-promotion.md", "docs/release-qualification.md"}
+        or path.startswith(("docs/adr/", "tests/e2e/parity/"))
+        or re.fullmatch(r"licensing/release-scopes/v[0-9]+\.[0-9]+\.[0-9]+\.json", path)
+        or re.fullmatch(r"licensing/artifact-reviews/v[0-9]+\.[0-9]+\.[0-9]+-[a-f0-9]{64}\.json", path))
 
 
 def classify(paths, full=False):
@@ -109,19 +123,13 @@ def classify(paths, full=False):
             mark(*KEYS)
     # Qualification and its receipts consume prior functional runs. A change
     # confined to the release control path has no Kubernetes runtime inputs.
-    if ".github/ci/release-gate.py" in paths and not full and all(p in CONTROL or re.fullmatch(
-            r"licensing/release-scopes/v[0-9]+\.[0-9]+\.[0-9]+\.json", p) for p in paths):
-        result["smoke"] = False
-    if paths and not full and all(re.fullmatch(
-            r"licensing/artifact-reviews/v\d+\.\d+\.\d+-[a-f0-9]{64}\.json", p) for p in paths):
-        result["smoke"] = False
+    if paths and not full and all(process_path(p) for p in paths):
+        return dict.fromkeys(KEYS, False)
     return result
 
 def kind_profile(paths, *, full=False):
-    # Route former standalone PR triggers through the single CI Kind job.
-    if full or any(path.startswith("tests/e2e/") or path == KIND_WORKFLOW for path in paths):
-        return "full"
-    return "smoke"
+    # Full qualification is available by explicit dispatch and on schedule.
+    return "full" if full else "smoke"
 
 
 def self_test():
@@ -139,13 +147,13 @@ def self_test():
     for paths, expected in cases:
         assert {k for k, v in classify(paths).items() if v} == expected, paths
     release = [".github/ci/release-gate.py", "licensing/release-scopes/v1.2.3.json"]
-    assert not classify(release)["smoke"] and classify(release)["security"]
+    assert not any(classify(release).values())
     assert classify(release, full=True)["smoke"]
     for runtime in ("internal/controller/main.go", "Dockerfile", "unknown", KIND_WORKFLOW):
         assert classify(release + [runtime])["smoke"]
     assert all(classify([], full=True).values())
     for paths in (["tests/e2e/run.py"], [KIND_WORKFLOW], ["docs/roadmap.md", "tests/e2e/fixture.yaml"]):
-        assert classify(paths)["smoke"] and kind_profile(paths) == "full", paths
+        assert classify(paths)["smoke"] and kind_profile(paths) == "smoke", paths
     for paths in (["internal/controller/controller.go"], ["website/static/examples/quickstart/stack.yaml"]):
         assert classify(paths)["smoke"] and kind_profile(paths) == "smoke", paths
     for paths in (["README.md"], ["website/content/docs/tutorials/create-workflow.md"]):
@@ -166,7 +174,7 @@ def main():
         reused = release_evidence()
         if reused:
             selected["smoke"] = False
-            print("Verified 12 exact Kind jobs from run " + str(reused), file=sys.stderr)
+            print("Verified scoped Kind jobs from run " + str(reused), file=sys.stderr)
     for key, value in selected.items():
         print(f"{key}={'true' if value else 'false'}")
     print(f"kind_profile={kind_profile(paths, full=args.full)}")

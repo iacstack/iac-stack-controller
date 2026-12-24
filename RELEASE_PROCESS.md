@@ -1,5 +1,7 @@
 # Release process
 
+**Current operator entry point.** Follow the [Controller delivery cycle](docs/release-cycle.md) for PR routing, source qualification, the private Actions build, artifact acceptance, G2, promotion and documentation. Earlier release-specific commands below describe their original versions.
+
 For new versions after maintainer adoption, use the [normal version-independent release gate](docs/release-normal.md). The existing version-specific examples and v0.4/v0.5 exceptions below retain their historical scope and are not authorization for another release. The normal gate uses the frozen executable source, private staged artifacts and separate G1/G2 records; it does not change the product contract.
 
 This release process draws on the [Tofu Controller release process](https://github.com/flux-iac/tofu-controller/blob/main/RELEASE_PROCESS.md) and [Kubernetes project practices](https://github.com/kubernetes/kubernetes-template-project), adapted to IaC Stack Controller's release artifacts and validation gates.

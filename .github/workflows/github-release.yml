@@ -15,7 +15,16 @@ permissions:
   contents: read
   actions: read
 jobs:
+  historical:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Use Controller release on main
+        run: |
+          echo "::error::Historical workflow. Use release.yml and docs/release-cycle.md."
+          exit 1
   draft:
+    needs: historical
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15

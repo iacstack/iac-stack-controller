@@ -104,6 +104,8 @@ MCP, SARIF and Backstage remain ambitious Q1 objectives with their own maturity 
 
 ### Parallel or post-v1.0 opportunities
 
+- [RFC-005 — Drift remediation windows](design/rfc-005-change-windows.md): proposed temporal authorization exclusively for periodic automatic drift remediation while continuing detection; explicit creation, updates, API requests and Day-2 operations retain existing governance. Independent of Backstage, release target pending refinement.
+
 - Backstage write actions (run/retry/request/approval) through existing API and RBAC with explicit authorization.
 - Brownfield adoption without resource recreation, staged agent rollout, emergency observe-only operation and additional Day-2 recipes.
 - Port, Tekton and other adapters when justified by adopter feedback.

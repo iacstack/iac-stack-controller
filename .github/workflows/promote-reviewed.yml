@@ -1,0 +1,129 @@
+name: Publish reviewed release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version approved in G1 and G2
+        type: string
+        required: true
+      packet_sha256:
+        description: SHA-256 of the approved G2 review packet
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+env:
+  VERSION: ${{ inputs.version }}
+  PACKET: ${{ inputs.packet_sha256 }}
+
+jobs:
+  promote:
+    if: github.repository == 'iacstack/iac-stack-controller' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: write
+      actions: read
+      pull-requests: read
+      packages: write
+    outputs:
+      draft: ${{ steps.open.outputs.draft }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
+        with:
+          version: 1.2.3
+      - name: Require trusted G2 and create ephemeral recipient
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/delivery"
+          python3 -B control/.github/ci/reviewed-release.py open --work "$RUNNER_TEMP/delivery"
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          ref: ${{ steps.open.outputs.candidate }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Share public encryption key only
+        uses: actions/upload-artifact@v4
+        with:
+          name: recipient-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/delivery/ticket.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Receive encrypted handoff and verify every file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B control/.github/ci/reviewed-release.py receive --work "$RUNNER_TEMP/delivery"
+      - name: Remove this attempt's transfer from the draft
+        if: always() && steps.open.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B control/.github/ci/reviewed-release.py cleanup --work "$RUNNER_TEMP/delivery"
+      - name: Verify evidence and promote source before images and chart
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B control/.github/ci/release-gate.py promote --version "$VERSION" \
+            --candidate "$GITHUB_WORKSPACE/candidate" --private "$RUNNER_TEMP/delivery/private"
+      - name: Verify anonymous consumer pulls and accepted CLI
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/delivery/private"
+          receipt="$root/promotion.json"
+          test "$(jq -er .packet_sha256 "$receipt")" = "$PACKET"
+          test "$(jq -er .main_sha "$receipt")" = "$GITHUB_SHA"
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous-docker"
+          export HELM_REGISTRY_CONFIG="$RUNNER_TEMP/anonymous-helm.json"
+          mkdir "$DOCKER_CONFIG"
+          printf '{"auths":{}}\n' > "$HELM_REGISTRY_CONFIG"
+          for target in controller runner-opentofu runner-terraform; do
+            repo="ghcr.io/iacstack/iacstack-$target"
+            ref="$repo:$VERSION"
+            digest=$(jq -er --arg t "$target" '.digests[$t]' "$receipt")
+            docker pull --platform linux/amd64 "$ref"
+            docker inspect "$ref" | jq -e --arg want "$repo@$digest" --arg v "$VERSION" \
+              --arg src "$(jq -er .source_sha "$receipt")" '.[0] |
+              (.RepoDigests | index($want) != null) and
+              .Config.Labels["org.opencontainers.image.revision"] == $src and
+              .Config.Labels["org.opencontainers.image.version"] == $v'
+            if [[ "$target" != controller ]]; then
+              cid=$(docker create --pull never "$ref")
+              docker cp "$cid:/usr/local/bin/iacstack" "$RUNNER_TEMP/$target-cli"
+              docker rm "$cid"
+              cmp "$root/acceptance-cli/iacstack" "$RUNNER_TEMP/$target-cli"
+            fi
+          done
+          helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version "${VERSION#v}" \
+            --destination "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/chart-pull.log"
+          test "$(awk '/^Digest: sha256:/ {print $2}' "$RUNNER_TEMP/chart-pull.log")" = "$(jq -er .digests.chart "$receipt")"
+          echo "$(jq -er .chart_archive_sha256 "$receipt")  $RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" | sha256sum -c -
+          jq '{version,source_sha,source_tree,main_sha,packet_sha256,accepted_manifest_sha256,review_sha256,digests,
+            corresponding_source,chart_archive_sha256}' "$receipt" | tee -a "$GITHUB_STEP_SUMMARY"
+  latest:
+    needs: promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish empty verified draft at frozen revision and verify Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT_ID: ${{ needs.promote.outputs.draft }}
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/finish"
+          python3 -B .github/ci/reviewed-release.py latest --work "$RUNNER_TEMP/finish"

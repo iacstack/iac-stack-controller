@@ -762,8 +762,8 @@ def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source
     # Check the same artifacts extracted by prepare-acceptance, not a rebuild.
     inputs = read(folder / "acceptance-inputs.json")
     need(all(inputs.get(k) == v for k,v in source.items()) and inputs["manifestSHA256"] == manifest_sha
-         and inputs["chartSHA256"] == manifest["chart_archive_sha256"] == sha(Path(inputs["chart"]))
-         and inputs["cliSHA256"] == sha(Path(inputs["cli"])), "Prepared package inputs changed")
+         and inputs["chartSHA256"] == manifest["chart_archive_sha256"] == sha(folder / "bundle" / ("iacstack-controller-" + manifest["version"][1:] + ".tgz"))
+         and inputs["cliSHA256"] == sha(folder / "acceptance-cli/iacstack"), "Prepared package inputs changed")
     for case in acceptance["cases"]:
         proof = read(evidence_file(folder, case["reportSHA256"]))
         need(all(proof[k] == case[k] for k in ("id", "mode", "engine", "tool", "digests"))
@@ -845,6 +845,8 @@ def integrated_product(root, approval, approved_main, api=gh):
     # No product, dependency, chart, example or executable may have changed,
     # either before integration or in the commits between integration and G2.
     control = {".github/ci/release-gate.py", ".github/ci/scope.py",
+               ".github/ci/reviewed-release.py", ".github/workflows/promote-reviewed.yml",
+               "tests/release/test_reviewed_release.py",
                ".github/workflows/release-process-validation.yml", "tests/release/test_release_gate.py",
                "AGENTS.md", "RELEASE_PROCESS.md", "docs/release-normal.md",
                "licensing/release-scopes/" + approval["version"] + ".json",

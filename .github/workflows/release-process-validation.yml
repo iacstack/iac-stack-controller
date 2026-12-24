@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - '.github/ci/release-gate.py'
+      - '.github/ci/reviewed-release.py'
+      - '.github/workflows/promote-reviewed.yml'
+      - 'tests/release/test_reviewed_release.py'
       - '.github/workflows/release-process-validation.yml'
       - 'tests/release/test_release_gate.py'
       - 'docs/release-normal.md'
@@ -10,6 +13,9 @@ on:
     branches: [main]
     paths:
       - '.github/ci/release-gate.py'
+      - '.github/ci/reviewed-release.py'
+      - '.github/workflows/promote-reviewed.yml'
+      - 'tests/release/test_reviewed_release.py'
       - '.github/workflows/release-process-validation.yml'
       - 'tests/release/test_release_gate.py'
       - 'docs/release-normal.md'
@@ -26,7 +32,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Verify exact-release gates without cluster or publication
-        run: python3 -B tests/release/test_release_gate.py
+        run: |
+          python3 -B tests/release/test_release_gate.py
+          python3 -B tests/release/test_reviewed_release.py
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -34,4 +42,4 @@ jobs:
       - name: Lint workflow
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-process-validation.yml
+          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-process-validation.yml .github/workflows/promote-reviewed.yml

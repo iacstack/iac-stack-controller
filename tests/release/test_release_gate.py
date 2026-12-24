@@ -77,11 +77,13 @@ class ReleaseGate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp)
             (base/"reports").mkdir()
-            cli,chart=base/"cli",base/"chart"
+            cli,chart=base/"acceptance-cli/iacstack",base/"bundle/iacstack-controller-1.2.3.tgz"
+            cli.parent.mkdir()
+            chart.parent.mkdir(exist_ok=True)
             cli.write_bytes(b"binary")
             chart.write_bytes(b"archive")
-            manifest=dict(chart_archive_sha256=g.sha(chart),digests=D)
-            inp=dict(S,cli=str(cli),chart=str(chart),chartSHA256=g.sha(chart),cliSHA256=g.sha(cli),
+            manifest=dict(version="v1.2.3",chart_archive_sha256=g.sha(chart),digests=D)
+            inp=dict(S,cli="/producer/cli",chart="/producer/chart",chartSHA256=g.sha(chart),cliSHA256=g.sha(cli),
                      images={k:dict(digest=v,config="sha256:"+H) for k,v in D.items()},manifestSHA256=H)
             g.write(base/"acceptance-inputs.json",inp)
             old=dict(uid="stack",lineage="lineage",stateSHA256=H)

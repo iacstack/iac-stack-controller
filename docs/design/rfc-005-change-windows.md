@@ -1,11 +1,11 @@
-# RFC-005 — Janelas de remediação de drift
+# RFC-005 — Janelas de remediação de drift e retry manual
 
 - **Status:** Proposta para avaliação, implementação e homologação. Não representa recurso publicado.
 - **Baseline:** IaC Stack Controller v0.5.0.
-- **Roadmap:** evolução de governança operacional, independente da RFC-004; prioridade e release a definir.
+- **Roadmap:** evolução de governança operacional do controller antes da estabilização; fornece contrato de retry também para RFC-004 e RFC-006, sem acoplar suas releases. Prioridade e release a definir.
 - **Relacionados:** [contrato de execução](../iacstack-execution-contract.md), [gatilhos](../reconciliation-triggers.md), [RFC-001: Policy Gate](rfc-001-iac-policy-gate-integration.md), [RFC-002: observabilidade](rfc-002-observability-grafana.md), [RFC-003: OnDemand](rfc-003-ondemand-overrides.md), [RFC-004: Backstage](rfc-004-backstage-integration.md).
 
-## 1. Problema e objetivo
+## 1. Problema e objetivo — janelas de drift
 
 Times de plataforma precisam decidir quando uma divergência detectada automaticamente pode ser corrigida. Por exemplo, um desvio em produção detectado às 14h deve ser visível imediatamente, mas sua remediação automática pode aguardar uma janela entre 22h e 02h ou um congelamento de fechamento contábil. Hoje o agendamento de drift define quando verificar; suspendê-lo perderia a visibilidade durante o congelamento.
 
@@ -114,13 +114,66 @@ Prometheus/Grafana: gauge de stacks aguardando janela de remediação e contador
 
 A aprovação da RFC não significa aceite desses cenários. A implementação precisa comprovar que nenhuma das origens explícitas foi bloqueada indevidamente e que remediação periódica não começa fora da janela.
 
-## 8. Fora do escopo
+## 8. Fora do escopo das janelas
 
 - Controle temporal geral de provisionamento/deploy/apply, operações OnDemand, pedidos explícitos e destruição.
 - Aprovação CAB/ServiceNow, calendário empresarial, break-glass automático ou autorização extraordinária.
 - Interrupção forçada/rollback de remediação ativa ou garantia de conclusão até o fim da janela.
 - Novo executor, state manager, engine de política ou linguagem de workflows.
 
-## 9. Referência de mercado
+## 9. Retry manual seguro e delegável
+
+### 9.1 Contexto e objetivo
+
+O retry automático por `spec.reconciliation.retryPolicy` já existe, incluindo backoff e limite. O código v0.5.0 também contém um mecanismo administrativo manual: a anotação `iacstack.io/retry-execution` vinculada ao nome do Workflow corrente dispara `ManualRetry` no reconciliador quando aplicável, inclusive caminho de recuperação de ExecutionMissing que exige confirmação administrativa do encerramento anterior. Há testes do comportamento legado em [reconciler_test.go](../../internal/controller/reconciler_test.go).
+
+Não criar um segundo scheduler nem confundir retry com uma nova intenção: a evolução é **formalizar um contrato público e delegável**, com comando CLI oficial e integração aos clientes (Backstage/MCP), reutilizando o caminho de retry existente com precondições mais fortes. Sem exigir patch de YAML/metadata da IaCStack por cliente operacional; GitOps continua fonte de verdade. Preservar a compatibilidade do mecanismo administrativo legado, explicar sua diferença e revisar como ele fica protegido no escopo de remediação de drift.
+
+### 9.2 Experiência planejada
+
+Exemplo de comando de usuário proposto (ainda não implementado):
+
+```bash
+kubectl iacstack status ec2-api -n cartoes-prd
+kubectl iacstack retry ec2-api -n cartoes-prd
+```
+
+O comando consulta a tentativa elegível corrente e captura a identidade exata antes de submeter. Exibir namespace, nome, motivo de falha, revisão e tentativa, com erro acionável se a identidade mudou. Disponibilizar modo JSON para automação, referência explícita de tentativa quando a CLI for utilizada em integração e mecanismo de idempotência para repetição de transporte; sintaxe/flags definitivas após design. Retorno de aceite significa pedido registrado, não infraestrutura corrigida. Acompanhamento por status/request e código de saída compatível com os contratos existentes. Demonstrar um erro transitório (por exemplo falha de rede antes de mutação), correção da causa e retry seguro.
+
+A RFC-004 e a RFC-006 reutilizam o mesmo contrato público, permissões e precondições. Não criar caminhos especiais de retry no Backstage ou no MCP. O MCP requer confirmação contextual e autorização efetiva para submeter o pedido, conforme sua RFC.
+
+### 9.3 Contrato e classificação
+
+- Definir uma solicitação dedicada de retry, imutável e escopada por namespace, com nome/chave idempotente, stack UID/generation/revisão, identidade da execução anterior (sequence, attempt, Workflow UID quando disponível, intent hash e tipo de trigger), vínculo ao pedido individual original se houver, razão opcional não confiável como identidade. Avaliar extensão segura da API de pedidos existente versus recurso aditivo específico; não sobrecarregar semântica do slot coalescente de reconciliação ou do RunRequest com payload diferente.
+- Retry nunca muda origem, intenção, inputs, parâmetros efetivos do OnDemand, identidade do backend/destino, código pinado ou workflow registrado da tentativa anterior. Replanejar/revalidar revisão e evidência conforme contrato, gerando uma tentativa distinta com autorização/claim novos; nunca herdar aprovação, plano expirado ou grant anterior. Se definição ou alvo mudou, não reaplicar a intenção velha: declarar conflito e orientar nova solicitação normal.
+- O retry de uma tentativa de drift periódico continua de origem periódica e sujeito à janela de remediação desta RFC, inclusive quando pedido manualmente. Retry de criação, atualização, RunRequest ou reconciliação explícita continua sujeito à semântica original, sem nova janela de mudança. Não deduzir origem a partir apenas do nome `ManualRetry`; preservar proveniência confiável no snapshot.
+- Reaproveitar exclusividade e CAS do reconciliador, mesmo se duas réplicas ou dois clientes solicitarem o mesmo retry. Uma única reserva lógica por identidade elegível; nova tentativa deve ter identificador próprio e ligação causal com a falha. Não avançar com executor ativo ou resultado incerto. Não reabrir registros terminais de RunRequest (garantia v0.5.0); para retry de pedido individual encerrado, projetar um registro de retry vinculado ao original preservando o histórico, sem alterar seus inputs, terminal ou idempotência.
+- Elegibilidade inicial: erro técnico com resultado terminal conhecido, executor anterior encerrado e contexto verificável, sem tentativa ativa, após revalidar elegibilidade, dependências, suspensão, target e risco de repetição. Rejeição de política, aprovação humana negada/expirada, estado de sucesso, intenção obsoleta ou resultado de execução desconhecido não são motivos para liberar retry delegado automaticamente. Reavaliar política/aprovação em nova tentativa elegível, não aproveitar decisão antiga como autorização.
+- Se já houve claim ou escrita e o efeito é desconhecido, manter bloqueado para recuperação administrativa e verificação do estado real; não repetir operação não idempotente. Mesmo com resultado conhecido após escrita parcial, somente retry quando workflow comprovar estratégia de recuperação/idempotência e a segurança da operação. Não fazer force-unlock, cancelar workflow ativo ou remover finalizer para liberar retry. O retry não promete exatamente uma execução de efeito externo.
+- Retry automático e manual compartilham mecanismo de exclusividade e política de recuperação. Um retry manual explícito pode iniciar nova tentativa após orçamento técnico automático esgotado, se elegível; não resetar ciclos indefinidamente nem confundir janela de espera com falha. Definir competição com retry automático e requests pendentes, retenção/limites e regras de consumo de uma solicitação.
+
+### 9.4 Identidade, status e evidência
+
+Acesso operacional mínimo: leitura da stack/tentativa e ação de retry específica, com autorização efetiva de target e segregação por namespace. Não conceder patch genérico de IaCStack, status, workflow, Secrets, state ou credenciais cloud. Caso recurso de pedido seja criado via API, RBAC create não limita referência interna para stack específica; usar namespace adequado ou admissão/integração de autorização confiável. O controller valida novamente identidade do alvo e precondições de execução; identidade do ator vem do mecanismo autenticado/auditoria, não de campo livre.
+
+Registrar status do pedido (recebido, aceito/em espera, rejeitado/conflito, execução vinculada e resultado quando conhecido), referência à falha original, revisão, gatilho original, reason e timestamps. Mostrar na CLI/Backstage/MCP; métrica de retries com origem/resultado agregados, sem UIDs/tokens/segredos como labels. A ausência de evidência não vira sucesso. Retenção bounded e distinção de resultado conhecido/incerto; preservar status original de solicitação encerrada.
+
+### 9.5 Implementação e homologação do retry
+
+Definir schema e evidência de contrato antes do código; inventariar mecanismo da anotação e testes atuais. Reutilizar caminho seguro de ManualRetry/admissão/retry, evoluir APIs, CLI e RBAC apenas quando necessário; manter compatibilidade e documentar exemplos simples. Homologar separadamente no Labs, com Terraform/OpenTofu e operação individual idempotente. Nenhuma implementação é autorizada apenas por este documento.
+
+| ID | Cenário de aceite |
+| --- | --- |
+| R01 | Falha técnica antes da mutação, retries automáticos esgotados; CLI solicita retry elegível, observação/resultado corretos, identidade nova e intenção preservada. |
+| R02 | Pedido repetido, resposta perdida, corrida de dois usuários/controllers e retry automático simultâneo; não duplicar reserva/mutação. |
+| R03 | Stack suspensa, dependência não pronta, tentativa/UID/revisão stale, stack recriada ou execução em andamento; negar/esperar conforme contrato, sem execução fora de escopo. |
+| R04 | Policy Deny, aprovação rejeitada/expirada e autorização antiga; retry não contorna governança nem reutiliza autorização. |
+| R05 | Executor faltante/claim já registrado e resultado desconhecido; retry delegado não libera escrita sem prova de segurança. Após intervenção administrativa, recuperação qualificada. |
+| R06 | OnDemand com falha terminal e overrides; retry ligado ao pedido anterior, parâmetros congelados e registro terminal original imutável. Novo pedido de negócio permanece distinto. |
+| R07 | Retry de drift fora da janela permanece bloqueado para remediação; retry de criação/atualização ou operação explícita mantém regra original. |
+| R08 | Identidade sem autorização não pede retry de stack/namespace alheio; não pode editar spec/status/Workflow. CLI JSON, razões, auditoria e projeções Backstage/MCP coerentes. |
+| R09 | Upgrade preserva stacks, backend/state key, comportamento automático e mecanismo administrativo legado; sem mudança de intenção GitOps por executar CLI retry. |
+
+## 10. Referência de mercado
 
 - [Burrito — Sync Windows](https://docs.burrito.tf/latest/user-guide/sync-windows/): inspiração para allow/deny temporais. O IaC Stack propõe escopo deliberadamente menor: autorizar temporalmente **apenas correção de drift detectado no ciclo periódico**, não todo apply.

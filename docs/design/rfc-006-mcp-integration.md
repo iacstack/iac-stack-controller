@@ -2,7 +2,7 @@
 
 - **Status:** Proposta para refinamento, implementação e homologação. Não representa funcionalidade publicada.
 - **Baseline:** IaC Stack Controller v0.5.0 e IaC Policy Gate v1.1.0.
-- **Roadmap:** Q1 2027, experiência agent-friendly. Evolução independente das RFC-004 (Backstage) e RFC-005 (janelas de remediação de drift). Não condicionar o release estável do core à maturidade de integrações opcionais.
+- **Roadmap:** Q1 2027, experiência agent-friendly. Evolução independente das RFC-004 (Backstage) e RFC-005 (janelas de remediação de drift e retry manual). Não condicionar o release estável do core à maturidade de integrações opcionais.
 - **Relacionados:** [contrato de execução](../iacstack-execution-contract.md), [gatilhos](../reconciliation-triggers.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-002](rfc-002-observability-grafana.md), [RFC-003](rfc-003-ondemand-overrides.md), [RFC-004](rfc-004-backstage-integration.md), [RFC-005](rfc-005-change-windows.md), [roadmap](../product-roadmap.md).
 
 ## 1. Contexto e objetivo
@@ -36,7 +36,7 @@ IDE / cliente de IA
 | Policy Gate | Motor determinístico de política, versão e resultado. |
 | Backstage / Grafana | Interface humana operacional e observabilidade; permanecem independentes. |
 
-Não embutir servidor HTTP, LLM, SDK MCP ou lógica de agentes no processo reconciliador. Preferir componente/binary separado, reutilizando código de projeção tipado e contratos da CLI, sem shell genérico. Escolher linguagem, empacotamento, nomes e repositórios após protótipo (Go pode reutilizar as bibliotecas dos produtos). Cada servidor possui versão/matriz de compatibilidade e pode evoluir sem nova release do controller. Nenhuma alteração no core é pressuposta; uma lacuna de API comprovada abre revisão aditiva de contrato antes de qualquer mudança.
+Não embutir servidor HTTP, LLM, SDK MCP ou lógica de agentes no processo reconciliador. Preferir componente/binary separado, reutilizando código de projeção tipado e contratos da CLI, sem shell genérico. **Decisão de organização:** manter a implementação em repositório próprio do ecossistema, `iacstack/iacstack-mcp`, separado dos repositórios do IaC Stack Controller e IaC Policy Gate. Organizar dois componentes instaláveis de forma independente (Stack MCP e Policy Gate MCP), com distribuição, releases e matriz de compatibilidade próprias; bibliotecas comuns podem ser compartilhadas dentro desse workspace sem exigir que ambos os servidores estejam instalados. Cada servidor consome apenas APIs/contratos públicos versionados do produto correspondente e pode evoluir sem nova release do controller nem depender do outro MCP. Fixar linguagem, empacotamento, nomes finais dos binários/pacotes e pipeline independente durante protótipo; Go é uma opção. Não importar pacotes Go `internal` de outro repositório nem acoplar release ao checkout do core. O repositório Controller mantém esta RFC e os contratos, sem implementação do servidor MCP. Nenhuma alteração no core é pressuposta; uma lacuna de API comprovada abre revisão aditiva de contrato antes de qualquer mudança.
 
 ## 3. Escopo IaC Stack MCP — etapa 1, diagnóstico
 
@@ -67,7 +67,7 @@ Apresentar histórico disponível por stack a partir dos pedidos e execuções/a
 | --- | --- |
 | `request_reconciliation` | Solicitar nova reconciliação de IaCStack existente via slot IaCStackReconcileRequest, com UID, sequence e precondição de concorrência. Não patchar spec/status nem iniciar Workflow diretamente. |
 | `request_run` | Criar IaCStackRunRequest imutável para stack elegível, tipagem/allowlist de runtimeOverrides, alvo autorizado, UID/generation/revision e idempotência. Não criar IaCStack nem trocar alias, fonte, backend, credenciais ou política. |
-| `request_retry` | Só se houver contrato público de retry manual delegável e comprovadamente seguro. A v0.5.0 possui política automática de retry; isso não comprova um comando/API manual específico. Inventariar no protótipo; se não existir, manter indisponível com explicação e propor evolução aditiva separada, sem simular retry com novo run ou patch/unlock administrativo. |
+| `request_retry` | Só se houver contrato público de retry manual delegável e comprovadamente seguro. A v0.5.0 possui política automática e mecanismo administrativo por anotação; a [RFC-005](rfc-005-change-windows.md#9-retry-manual-seguro-e-delegável) propõe o contrato delegável e CLI. Manter indisponível até publicação/qualificação; não simular retry com novo run ou patch/unlock administrativo. |
 | `get_operation_result` | Acompanhar solicitação até estado terminal quando disponível, distinguindo aceite, bloqueio, espera, rejeição e resultado, inclusive timeout/retentativa. Não fazer polling infinito nem concluir sucesso pela resposta de criação. |
 
 O mesmo usuário pode pedir reconciliação de stack existente e operação OnDemand permitida sem alterar sua intenção GitOps. A execução continua seguindo workflow, aprovação humana, política, autorização técnica, janelas de drift quando aplicáveis à origem e exclusividade. Um pedido intencional não é autorização de apply.

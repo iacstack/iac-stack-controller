@@ -1,0 +1,37 @@
+name: Verify ordinary release gate
+on:
+  pull_request:
+    paths:
+      - '.github/ci/release-gate.py'
+      - '.github/workflows/release-process-validation.yml'
+      - 'tests/release/test_release_gate.py'
+      - 'docs/release-normal.md'
+  push:
+    branches: [main]
+    paths:
+      - '.github/ci/release-gate.py'
+      - '.github/workflows/release-process-validation.yml'
+      - 'tests/release/test_release_gate.py'
+      - 'docs/release-normal.md'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact-release gates without cluster or publication
+        run: python3 -B tests/release/test_release_gate.py
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Lint workflow
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-process-validation.yml

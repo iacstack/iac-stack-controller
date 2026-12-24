@@ -14,6 +14,8 @@ ASSETS = (
     "internal/controller/run_request.go", "internal/cli/run_request.go",
     "examples/day2-ondemand/workflow.yaml", "examples/day2-ondemand/setup.yaml",
     "examples/day2-ondemand/stack.yaml", "examples/day2-ondemand/controller-values.yaml",
+    "config/crd/claim.yaml", "config/crd/retry-request.yaml", "config/crd/check-request.yaml",
+    "examples/tekton/execute.py", "examples/dependency-impact/iacstack-check",
     "examples/observability/grafana-dashboard.json", "examples/observability/prometheus-rules.yaml",
 )
 

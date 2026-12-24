@@ -74,7 +74,10 @@ class ProfileGuards(unittest.TestCase):
 
     def test_dispatch_guards_and_pre_aws_source_order_remain(self):
         workflow = (HERE.parents[1] / ".github/workflows/eks-homologation.yml").read_text()
-        self.assertIn("EKS_CANDIDATE_SHA: '" + preflight.OLD_SOURCE + "'", workflow)
+        self.assertIn("EKS_CANDIDATE_SHA: 'af0d649836f501a9d2e931a20eec309da84dc689'", workflow)
+        self.assertIn("EKS_EXPECTED_CANDIDATE_TREE: '2021b5a4c066675e08731901af46ce7c51a67faa'", workflow)
+        self.assertNotIn(preflight.OLD_SOURCE, workflow)
+        self.assertIn("if: inputs.operation != 'diagnose' && inputs.operation != 'preflight'", workflow)
         self.assertIn("EKS_QUALIFICATION_PROFILE: 'v050'", workflow)
         self.assertIn("github.ref == '" + preflight.BRANCH + "'", workflow)
         self.assertIn("timeout-minutes: 100", workflow)

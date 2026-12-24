@@ -5,32 +5,15 @@ identidade, state, armazenamento e a operação de um IaCStack sob condições q
 a simulação local não reproduz. Não é teste de carga e não publica release.
 
 
-## Preparação v0.5.0 — sem execução autorizada por esta branch de trabalho
+## Candidata RFC-005/007/008
 
-O perfil interno `v050` preserva a entrada humana `suite=full`: a bateria
-existente contém **15 casos** (os 14 anteriores mais `reconciliation-triggers`).
-A qualificação atual é somente Terraform; os registros antigos dos dois motores
-abaixo são históricos. Os complementos RFC-002/RFC-003 reutilizarão o mesmo
-controller, sessão e limpeza, com Day 2 local em ConfigMaps, sem alegação EC2/SSM.
-
-O pin histórico `d1f258b`/tree `12a9731` continua deliberadamente inalterado.
-O preflight do perfil novo rejeita esse código **antes de assumir a role AWS**,
-tanto em `up` quanto em `test`. Somente depois de Kind/CI estáveis, revisão do
-harness e seleção explícita de um commit/tree público imutável e aprovado deve
-um PR focado atualizar esse pin. Não há publicação de bundle público nesta rota.
-
-O job confere a conta, ARN/sessão STS e trust OIDC **realmente retornadas pela
-AWS**, sem registrar tokens. YAML sozinho não prova a configuração instalada.
-O kubeconfig fica exclusivamente no diretório privado do run e o contexto tem
-nome da sessão e do run; nunca usa contexto pré-existente. IAM/trust/permissões,
-dois nós `t3.large`, OIDC 7200s, timeout de 100 minutos e serialização permanecem.
-Retenção S3/ECR de 14 dias é a configuração declarada do bootstrap; deve ser
-reportada como não verificada no job se a role não puder consultar o lifecycle.
-Não se amplia IAM para transformar essa lacuna em um resultado verde.
-
-Nenhum teste offline, desenvolvimento do harness ou pin de arquivo equivale à
-execução real de EKS. A homologação e o `down` com inventário próprio continuam
-pendentes até uma execução protegida autorizada e concluída.
+A homologação usa o código de produto congelado em `af0d649836f501a9d2e931a20eec309da84dc689`
+e a árvore `2021b5a4c066675e08731901af46ce7c51a67faa`. O workflow parte exclusivamente de
+`test/alpha3-eks-homologation`, com a identidade e o ambiente aws-e2e existentes.
+A operação `preflight` valida fonte, sessão, trust OIDC e acesso ao ECR sem
+chamar o script de provisionamento. Não substitui up, test ou down. As operações
+de teste reutilizam a mesma sessão e precisam terminar a limpeza da rodada
+anterior antes do próximo motor. Nunca recrie a sessão para repetir uma falha.
 
 ## Preparar uma vez
 

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "gate": "G2",
+  "version": "v0.6.0",
+  "status": "approved",
+  "unresolved": [],
+  "decision": {
+    "date": "2026-12-24T17:19:00-03:00",
+    "basis": "Maintainer authorization after presentation of this exact packet and review results. Scope limited to these accepted bytes through GitHub Actions, corresponding source first, then the images and chart, stable release and Latest. No rebuild or substitution.",
+    "workflow": ".github/workflows/promote-reviewed.yml"
+  },
+  "candidateSHA": "ec20cee51f28b1d1ff482939f8c433f3ed59cad6",
+  "candidateTree": "c8254d300fea642e09af5503b1571b96f82afd63",
+  "manifestSHA256": "e73e53623d9946fae6e06826638c6d7493d48bcca68696fe3aa7cd2e27121ed4",
+  "bundleIndexSHA256": "7ebc47159a4e0eb1849b05bf0ed2d50aac65db12389cf2159ed81d74ac7eb4f5",
+  "scopeSHA256": "35a556a263164af4c5e6d3160a29c97c573722f22b1245a0a2acbd1635cf4c70",
+  "packetSHA256": "cf86482b686251cc6d055f0816cbd93571386dd778cdb43202b1917e173da8a9",
+  "handoffSHA256": "07c999de80fae0a4eef3da3f314788bfd07e6e3f46ad56df055384b21755a8df",
+  "squashIntegration": {
+    "pr": 146,
+    "sha": "d8ae423c0cef68eccb1941ab3387ca696eea1e1b"
+  },
+  "legalInputsReviewed": true,
+  "actualPayloadAndNoticesReviewed": true,
+  "applicableUpstreamSourceVerified": true,
+  "distributionModelUnchanged": true,
+  "qualificationReviewed": true,
+  "acceptanceReviewed": true,
+  "securityReviewed": true,
+  "documentationReviewed": true,
+  "approveSourceThenBinary": true,
+  "packet": {
+    "acceptanceSHA256": "5c0c6c09f3166dc98b03fce8f3aea0450b4c9dfd25922d7401f863ae05ea79fd",
+    "bundleIndexSHA256": "7ebc47159a4e0eb1849b05bf0ed2d50aac65db12389cf2159ed81d74ac7eb4f5",
+    "candidateSHA": "ec20cee51f28b1d1ff482939f8c433f3ed59cad6",
+    "candidateTree": "c8254d300fea642e09af5503b1571b96f82afd63",
+    "digests": {
+      "chart": "sha256:1f3c112ad847ec0453cc8984b59eae73bd7eb022fc855cf3add84d8c1d7cce04",
+      "controller": "sha256:d0845b7e6b74953954b714611e6e289a2362ce2a56c3a8525283ac49687cc802",
+      "runner-opentofu": "sha256:e230d5958bc8e18cb689cb883f163a87f40e5053bfda6dd40e522a98efecf478",
+      "runner-terraform": "sha256:0d536215e831dd7d7ba7b684add5006758009ac250bfd130a8b9785b41d47e6b"
+    },
+    "documentationSHA256": "b683e6089ddf103f5dd363d0842fbf368612372eab42f3edc8b0493b8a6a7557",
+    "legalInputsSHA256": "b64e93ce0c4fa7814f721cbcc0e6ac476a80089237d8a96e6f81c89f080f5b07",
+    "manifestSHA256": "e73e53623d9946fae6e06826638c6d7493d48bcca68696fe3aa7cd2e27121ed4",
+    "producerSHA256": "9f7715c136674e222cafe62511e6058e494dcca7a7b9968dc1da225f02c899de",
+    "qualificationSHA256": "c396d8ac1baab14d1896b27bc749fe266be29c841b0f1f942bc88e5d774053ee",
+    "schema": 1,
+    "scopeSHA256": "35a556a263164af4c5e6d3160a29c97c573722f22b1245a0a2acbd1635cf4c70",
+    "securitySHA256": "6ec64cacac511cb7542700799946bbb59df8747cae6917e7ff001b6d4c3bcf7c",
+    "sourceArchiveSHA256": "daea906a9a3c5af5cdc0547f527aa62cd1cfc7d681deacddc14d92e2ffc65d7a",
+    "sourceIndexSHA256": "3106d61d9c456637d7ab91451db2be6ce375c35e91ba3a08dd93518090616748",
+    "sourceOCIDigest": "sha256:e9e4a7376060e591c5c7e5073eba90f64e092f5ab642ff30a5a39f88c844b327",
+    "upstreamVerificationSHA256": "b645f542c4c87862b9f288ed886d863f307e77ffeeeb6bf90c82cfe6eb82c9ba",
+    "version": "v0.6.0"
+  }
+}

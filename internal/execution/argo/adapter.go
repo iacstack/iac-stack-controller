@@ -155,7 +155,7 @@ func (a *Adapter) Cancel(ctx context.Context, req execution.Request) error {
 	if err != nil || w == nil {
 		return err
 	}
-	if !a.valid(w, req) {
+	if !a.valid(w, req) || (req.NativeUID != "" && req.NativeUID != string(w.GetUID())) {
 		return fmt.Errorf("identidade de execução inválida")
 	}
 	spec := obj(w.Object["spec"])

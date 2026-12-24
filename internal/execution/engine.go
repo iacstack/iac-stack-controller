@@ -46,6 +46,8 @@ type Identity struct {
 }
 
 type Request struct {
+	NativeUID string `json:"-"`
+	Children  Data   `json:"-"`
 	Identity
 	Intent          Intent `json:"intent"`
 	PinnedReference string `json:"pinnedReference,omitempty"`
@@ -115,6 +117,8 @@ type ResolvedSource struct {
 
 // Run é a observação do adapter. A fase Applying só é registrada a partir do claim na API.
 type Run struct {
+	Children Data
+	Review   Data
 	// UID identifies the concrete executor object after the adapter verifies its identity.
 	UID              string
 	Phase            Phase

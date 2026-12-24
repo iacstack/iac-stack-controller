@@ -47,7 +47,7 @@ func fixture(t *testing.T) (*Reconciler, *unstructured.Unstructured) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	r := &Reconciler{Engines: map[string]execengine.Engine{defaultName: &argo.Adapter{Client: cl, Reader: cl, Config: configs[defaultName]}}, DefaultWorkflow: defaultName, Client: cl, Reader: cl, StackNamespace: "platform-system", Now: func() time.Time { return fixed }}
+	r := &Reconciler{Engines: map[string]execengine.Engine{defaultName: &argo.Adapter{Client: cl, Reader: cl, Config: configs[defaultName].WorkflowConfig}}, DefaultWorkflow: defaultName, Client: cl, Reader: cl, StackNamespace: "platform-system", Now: func() time.Time { return fixed }}
 	return r, o
 }
 func getStack(t *testing.T, r *Reconciler) *unstructured.Unstructured {

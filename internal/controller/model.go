@@ -118,6 +118,7 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 
 func requestFor(run M) (execengine.Request, error) {
 	req := execengine.Request{
+		NativeUID: str(run["workflowUID"]), Children: obj(run["children"]),
 		Identity:        execengine.Identity{Workflow: str(run["workflow"]), IntentHash: str(run["intentHash"])},
 		PinnedReference: str(run["pinnedReference"]),
 		Binding:         str(run["binding"]),

@@ -25,21 +25,31 @@ jobs:
         run: |
           python3 -B - <<'PY'
           import os,re,subprocess,time
-          start=time.monotonic()
-          actions = ["actions/runs/51570647010"]
-          actions.extend("actions/jobs/159388364"+str(n) for n in [236,263,267,268,280,291,304,352,367,370,391,403])
-          for run,job in [(51596001983,159472756855),(51601917037,159492538500),(51605984143,159506090750),(51608001639,159512894462),(51612619570,159528407121),(51623528839,159565013256),(51635313461,159604437593),(51645947032,159639810030)]:
-            actions.extend(["actions/runs/"+str(run),"actions/jobs/"+str(job),"actions/jobs/"+str(job)+"/logs"])
-          actions += ["compare/df81d35a47b61348e0dedb9293f8d9874895b50c...249e6d58264b60e6ad3cfed67f63dbd8d1dc7212"]
-          fail=False
-          for path in actions:
-            r=subprocess.run(["gh","api","repos/iacstack/iac-stack-controller/"+path],capture_output=True)
-            print(path,r.returncode,len(r.stdout),re.findall(rb"HTTP [0-9]+|Resource not accessible|rate limit|Unauthorized|not found|redirect|timeout",r.stderr,re.I),round(time.monotonic()-start,1),flush=True)
-            fail=fail or bool(r.returncode)
-          for ref in ['1ae2e1d','8d6e055','c663850','dfd73b8']:
-            subprocess.run(["git","show",ref+":.github/workflows/eks-homologation.yml"],stdout=subprocess.DEVNULL,check=True)
-          r=subprocess.run(["oras","login","--registry-config",os.environ["RUNNER_TEMP"]+"/registry.json","ghcr.io","--username",os.environ["GITHUB_ACTOR"],"--password-stdin"],input=os.environ["GH_TOKEN"].encode(),capture_output=True)
-          print("Job token registry authentication",r.returncode,re.findall(rb"HTTP [0-9]+|denied|unauthorized",r.stderr,re.I))
-          assert not r.returncode and not fail
+          job="159472756855"
+          path="repos/iacstack/iac-stack-controller/actions/jobs/"+job+"/logs"
+          print(subprocess.check_output(["gh","version"],text=True).splitlines()[0])
+          r=subprocess.run(["gh","api",path],capture_output=True)
+          print("gh status",r.returncode,"bytes",len(r.stdout),"error category",re.sub(r"[^a-zA-Z ]"," ",r.stderr.decode().split("https:")[0])[:92])
+          import urllib.request,urllib.parse
+          class LogRequest(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self,req,fp,code,msg,headers,newurl):
+              print("redirect",code,urllib.parse.urlsplit(newurl).hostname)
+              assert newurl.startswith("https://")
+              redirected=super().redirect_request(req,fp,code,msg,headers,newurl)
+              assert not redirected.has_header("Authorization")
+              return redirected
+          req=urllib.request.Request("https://api.github.com/"+path)
+          req.add_unredirected_header("Authorization","Bearer "+os.environ["GH_TOKEN"])
+          try:
+            with urllib.request.build_opener(LogRequest).open(req,timeout=60) as res:
+              body=res.read()
+              print("GET",res.status,"bytes",len(body),"anchor",b"[eks] engine=" in body)
+              assert b"[eks] engine=" in body
+          except urllib.error.HTTPError as err:
+            print("GET failed",err.code)
+            raise SystemExit(1)
+          except Exception as e:
+            print("GET failed",type(e).__name__)
+            raise SystemExit(1)
           PY
 

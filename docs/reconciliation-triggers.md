@@ -271,3 +271,7 @@ name and UID. Recheck the UID if reconciliation advanced between commands.
 Use the exact node ID from `steps` to distinguish retries. These commands
 require their existing [Workflow, Pod or artifact permissions](managed-approval.md).
 No historical Workflow lookup is implied by a receipt.
+
+## Development branch extensions
+
+[Periodic drift remediation and delegated retry](design/rfc-005-007-development.md) add optional observations under Stack `status.execution` and CLI JSON `execution`. A deferred periodic correction may expose `nextAllowedWindow` in UTC. Consumers should read `retryEligible` and `retryBlockedReason` from the controller. A missing boolean means unknown. Request creation still requires Kubernetes authorization and fresh evidence at reservation. A terminal individual request never reopens.

@@ -94,3 +94,7 @@ Artifact reads require Workflow read access. The Argo Server reads storage using
 The test workflow exercises Terraform and OpenTofu on disposable Kind clusters. It checks artifact access after deleting the Plan Pod, Kubernetes RBAC, wrong-plan and expired decisions, approval and rejection, and all five example pipelines.
 
 **Next step:** [Reuse your existing modules and scripts](https://iacstack.io/docs/tutorials/bring-your-own/) without handing ownership of the same state to two pipelines.
+
+## Experimental Tekton transport
+
+The [development adapter](design/rfc-007-tekton-engine.md) represents the human wait with a CustomRun. There is still one IaCStackApproval per gate and plan. The same manager validates and delivers the decision before rechecking eligibility for the independent technical claim. See the [reference profile](../examples/tekton/README.md) for private evidence and required permissions.

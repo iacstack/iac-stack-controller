@@ -115,3 +115,7 @@ Deleting a request is not an instantaneous cross-object revocation. Once reserve
 ## Engineering validation record (pre-release snapshots)
 
 The technical RFC records the evidence scope and remaining gates. In Kind, source `edbb4ca2e1f45be8806a6c0893b2b72da4aa0fb6` demonstrated separate request identities, frozen retry/defaults, fail-closed preconditions and claim UID, reservation recovery before Workflow creation, post-claim recovery, backlog 100 plus one accepted active request, explicit overflow rejection, bounded FIFO drain and administrative terminal-record deletion without a duplicate over 36 seconds. The actual 24-hour expiry was not observed live: exact 24h-1ns/24h boundaries were tested in a private frozen-source unit overlay. Long retention soak, exhaustive races and AWS behavior are not established by these cases. This is candidate engineering evidence, not a release or legal approval. See [RFC-003](design/rfc-003-ondemand-overrides.md#registro-da-candidata-2026-12-23).
+
+## Delegated recovery on the development branch
+
+Use [the separate immutable retry request](design/rfc-005-007-development.md#public-observations-and-retry) for an eligible technical failure. Do not resubmit an individual operation under another name to retry it. The original RunRequest remains terminal and its UID and authorized effective inputs stay bound to the new attempt. Follow the retry resource for the result.

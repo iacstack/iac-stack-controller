@@ -6,6 +6,10 @@ O contrato liga o controller, o adapter Argo e o WorkflowTemplate pela Kubernete
 
 A [CLI de execução](iacstack-execution-cli.md) é o cliente de referência nos runners de exemplo. Ela preserva este formato de transporte e o workflow mantém a governança e a lógica de infraestrutura.
 
+## Extensões em desenvolvimento
+
+O contrato lançado continua sendo a referência para o Argo legado. Nesta branch, consulte [janelas e retry](design/rfc-005-change-windows.md), [Tekton e CustomRun](design/rfc-007-tekton-engine.md) e o [guia operacional](design/rfc-005-007-development.md). O transporte opcional de claim troca o patch direto pelo pedido imutável do runner. O controller é o único escritor de status nesse perfil. O runner precisa da CLI desta branch e de `IACSTACK_WORKFLOW_UID` com o UID nativo. O registro do alias e a política de acesso são administrados pela plataforma.
+
 ## Solicitação
 
 O adapter publica um parâmetro global de entrada chamado `intent` na pipeline de referência. Seu conteúdo tem esta estrutura.

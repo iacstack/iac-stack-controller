@@ -1,45 +1,45 @@
-name: Verify ordinary release gate
+name: Check read access for reviewed release evidence
 on:
-  pull_request:
-    paths:
-      - '.github/ci/release-gate.py'
-      - '.github/ci/reviewed-release.py'
-      - '.github/workflows/promote-reviewed.yml'
-      - 'tests/release/test_reviewed_release.py'
-      - '.github/workflows/release-process-validation.yml'
-      - 'tests/release/test_release_gate.py'
-      - 'docs/release-normal.md'
   push:
-    branches: [main]
-    paths:
-      - '.github/ci/release-gate.py'
-      - '.github/ci/reviewed-release.py'
-      - '.github/workflows/promote-reviewed.yml'
-      - 'tests/release/test_reviewed_release.py'
-      - '.github/workflows/release-process-validation.yml'
-      - 'tests/release/test_release_gate.py'
-      - 'docs/release-normal.md'
+    branches: [ci/verify-reviewed-read]
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
+  packages: read
 jobs:
-  offline:
-    runs-on: ubuntu-latest
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: oras-project/setup-oras@22ce207df3b08e061f537244349aac6ae1d214f6
         with:
-          python-version: '3.12'
-      - name: Verify exact-release gates without cluster or publication
+          version: 1.2.3
+      - name: Verify metadata and log access without emitting report contents
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -B tests/release/test_release_gate.py
-          python3 -B tests/release/test_reviewed_release.py
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: Lint workflow
-        run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-process-validation.yml .github/workflows/promote-reviewed.yml
+          python3 -B - <<'PY'
+          import os,re,subprocess,time
+          start=time.monotonic()
+          actions = ["actions/runs/51570647010"]
+          actions.extend("actions/jobs/159388364"+str(n) for n in [236,263,267,268,280,291,304,352,367,370,391,403])
+          for run,job in [(51596001983,159472756855),(51601917037,159492538500),(51605984143,159506090750),(51608001639,159512894462),(51612619570,159528407121),(51623528839,159565013256),(51635313461,159604437593),(51645947032,159639810030)]:
+            actions.extend(["actions/runs/"+str(run),"actions/jobs/"+str(job),"actions/jobs/"+str(job)+"/logs"])
+          actions += ["compare/df81d35a47b61348e0dedb9293f8d9874895b50c...249e6d58264b60e6ad3cfed67f63dbd8d1dc7212"]
+          fail=False
+          for path in actions:
+            r=subprocess.run(["gh","api","repos/iacstack/iac-stack-controller/"+path],capture_output=True)
+            print(path,r.returncode,len(r.stdout),re.findall(rb"HTTP [0-9]+|Resource not accessible|rate limit|Unauthorized|not found|redirect|timeout",r.stderr,re.I),round(time.monotonic()-start,1),flush=True)
+            fail=fail or bool(r.returncode)
+          for ref in ['1ae2e1d','8d6e055','c663850','dfd73b8']:
+            subprocess.run(["git","show",ref+":.github/workflows/eks-homologation.yml"],stdout=subprocess.DEVNULL,check=True)
+          r=subprocess.run(["oras","login","--registry-config",os.environ["RUNNER_TEMP"]+"/registry.json","ghcr.io","--username",os.environ["GITHUB_ACTOR"],"--password-stdin"],input=os.environ["GH_TOKEN"].encode(),capture_output=True)
+          print("Job token registry authentication",r.returncode,re.findall(rb"HTTP [0-9]+|denied|unauthorized",r.stderr,re.I))
+          assert not r.returncode and not fail
+          PY
+

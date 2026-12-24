@@ -35,7 +35,7 @@ class Inventory(unittest.TestCase):
         self.assertEqual(len(data["archivedChecks"]), 4)
         for item in data["archivedChecks"]:
             def leak(op, flag, query):
-                return {k: [{}] if query == "Name=" + item else [] for k in aws(op, flag, query)}
+                return {k: [{}] if query == "Name=" + item.replace("=", ",Values=", 1) else [] for k in aws(op, flag, query)}
             self.assertFalse(archived_inventory(resources, "alpha3-01", leak)["zeroInCheckedScope"])
         with self.assertRaises(ValueError):
             archived_inventory(resources, "alpha3-01", lambda op, *args: {} if op == "describe-volumes" else aws(op, *args))

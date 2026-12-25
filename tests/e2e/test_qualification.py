@@ -29,6 +29,15 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(set(SCENARIOS) - set(cases), set(q.ARGO))
             self.assertFalse(set(cases) & set(q.ARGO))
 
+    def test_continuous_case_manifest(self):
+        source = (HERE / "continuous.py").read_text()
+        compile(source, "continuous.py", "exec")
+        cases = re.findall(r'with checkpoint\("([a-z-]+)"\)', source)
+        self.assertCountEqual(q.required("continuous"), cases)
+        self.assertIn("partial", cases)
+        self.assertIn("direct-drift", cases)
+        self.assertEqual(q.plan("continuous", Path("tmp"))[:2], ("argo", "terraform"))
+
     def test_dispatch_requires_explicit_success(self):
         jobs = self.workflow["jobs"]
         events = self.workflow.get("on", self.workflow.get(True))
@@ -53,6 +62,22 @@ class ProfileTests(unittest.TestCase):
                     self.assertEqual(result.returncode == 0, status == "success")
         with self.assertRaises(ValueError):
             q.plan("unknown", Path("/tmp/test"))
+
+    def test_targeted_tekton_is_distinct_from_full_profile(self):
+        for profile in ("tekton-terraform", "tekton-tofu"):
+            self.assertEqual(q.selection(profile, ""), [])
+            self.assertEqual(q.required(profile), set(q.inventory("tekton", [])) | {"setup", "cleanup"})
+            for raw in ("  ", "unknown", "setup", "cleanup", "governed --output"):
+                with self.assertRaises(ValueError):
+                    q.selection(profile, raw)
+            cases = q.selection(profile, "window governed governed")
+            cmd = q.plan(profile, Path("/tmp/output"), cases)[2]
+            self.assertEqual(cmd[-4:], ["--scenario", "governed", "--scenario", "window"])
+            self.assertEqual(q.required(profile, cases), {"setup", "governed", "impact", "window", "cleanup"})
+            self.assertEqual(q.required(profile, q.selection(profile, "helm-uninstall")),
+                             {"setup", "quickstart", "helm-uninstall", "cleanup"})
+        with self.assertRaises(ValueError):
+            q.selection("argo-contracts", "governed")
 
     def test_only_bounded_markers_for_the_selected_engine_and_tool(self):
         line = "PASS case=governed engine=tekton binary=tofu child=CustomRun check=approval_identity"

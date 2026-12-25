@@ -94,7 +94,10 @@ Use **IaCStack E2E em Kind** on the reviewed harness branch. Keep the product co
 | --- | --- | --- |
 | `full` | Existing six groups per IaC tool, including lifecycle, failures, approvals, immutable requests and concurrency | Argo. Does not run the profiles below. |
 | `argo-contracts` | Existing managed approval, HTML opt-in and local S3 API tests with Terraform | Shared contract sample. Moto cannot verify AWS IAM. |
+| `continuous` | Terraform with a technical claim. Check denied submission, protected key redaction, pre-claim failure, a concurrent stale request, a real partial apply, blocked replay after restart, recovery with new intent and periodic direct remediation | A conflicting second Kubernetes resource forces failure after the first write. The second resource belongs to the test. |
 | `adoption-pvc` | [Native lookup, plan review, restart, claim, read-only drift, individual request, retained history and rejection](adoption/README.md) | One OpenTofu fixture in a disposable Argo cluster. Package installation and EKS are separate. |
 | `tekton-terraform`, `tekton-tofu` | [Full native regression](parity/README.md) with the chosen binary, including CustomRun and retained attempts | No Argo installation. Controller-only probes do not exercise the provider. |
 
 Run profiles only when the affected behavior warrants them. No performance benchmark runs through these choices. A failed profile must be diagnosed before retesting. Evaluate changes to product, setup, identity and fixtures before reusing any previous result. Keep raw diagnostics on the isolated runner. An absent case marker, failed process or failed cleanup blocks that profile.
+
+For a diagnosed Tekton failure, set the optional `tekton_cases` input to space-separated case names on the same engine and binary profile, for example `governed window`. The suite adds required prerequisites, setup and cleanup. A targeted job has a separate name and can only attest its selected cases. It cannot replace a full regression receipt. Leave the input empty for the complete inventory.

@@ -12,7 +12,7 @@ You can run this scenario immediately after setup. OPA uses the rules in `policy
 
 ## 1. Check EKS and the workflow
 
-Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs" >}}). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
+Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#how-to-read-the-lab-files). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
 
 ```bash
 kubectl config current-context

@@ -1,11 +1,10 @@
 ---
-title: 2. Apply with approval
+title: HTML report and native Argo approval
 weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-**Recommended path:** [Manual approval quickstart]({{< relref "/docs/getting-started/manual-quickstart" >}}). This page preserves the existing procedure; do not substitute the gate or versions without qualification.
-
+This optional tutorial uses the Argo form in a separate environment. To review text and decide with the CLI, use the [EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}}).
 
 **AWS sandbox · EKS setup and Argo access required · Set aside 15–20 min for the exercise.**
 
@@ -15,7 +14,7 @@ Create an approval-gated security group in the lab VPC. You can run this scenari
 
 ## 1. Check EKS and the workflow
 
-Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs" >}}). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
+Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#how-to-read-the-lab-files). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
 
 ```bash
 kubectl config current-context

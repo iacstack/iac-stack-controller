@@ -21,7 +21,7 @@ Faça estes exercícios no cluster descartável do [Apply direto com Kind]({{< r
 | [Governança com OPA](#2-governança-com-opa) | Rego permite um ConfigMap planejado e bloqueia outro. |
 | [Drift](#3-altere-um-configmap-fora-do-workflow) | A próxima verificação periódica corrige uma alteração feita fora do fluxo. |
 
-**Primeira vez aqui?** Comece pelo [Quickstart do Kind com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Os exercícios abaixo usam outro cluster e a aprovação nativa do Argo. Os exemplos de compatibilidade usam o chart v0.5.0 e o runner v0.4.0. Não instale esses values sobre o quickstart gerenciado.
+**Primeira vez aqui?** Comece pelo [Quickstart do Kind com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Os exercícios abaixo usam outro cluster e a aprovação nativa do Argo. Aguarde a publicação do chart e do runner v0.7.0 para usar estes exemplos. Não instale esses values sobre o quickstart gerenciado.
 
 ## Prepare os exemplos de workflow
 
@@ -36,7 +36,7 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
 }
 kubectl get storageclass
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.5.0
+CHART_VERSION=0.7.0
 {{< lab-assets "consumer" >}}
 {{< lab-assets "kind-lab" >}}
 kubectl apply -k consumer
@@ -48,7 +48,7 @@ helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
 Abra os [values dos aliases]({{< site-asset "examples/kind-lab/controller-values.yaml" >}}), o [workflow manual]({{< site-asset "examples/kind-lab/manual-workflow.yaml" >}}) e o [workflow com OPA]({{< site-asset "examples/consumer/workflow.yaml" >}}). Os values preservam o alias `direct` e registram `manual-lab` e `governed-lab`. Os workflows reutilizam a ServiceAccount e as permissões limitadas a namespaces do quickstart. Os manifests de consumo adicionam permissão de claim só para as três stacks do exemplo. Não use esses values para sobrescrever outra instalação.
 
 
-**Onde está a lógica?** Os dois workflows chamam os mesmos scripts de [plan]({{< site-asset "examples/consumer/scripts/plan.sh" >}}) e [apply]({{< site-asset "examples/consumer/scripts/apply.sh" >}}). O [Kustomize]({{< site-asset "examples/consumer/kustomization.yaml" >}}) coloca os scripts e a [regra Rego]({{< site-asset "examples/consumer/policies/policy.rego" >}}) em ConfigMaps distintos. Só o cenário com OPA lê a regra. Nos dois, revise o plano pelo log do Argo. Veja também [o mapa de arquivos do lab EKS]({{< relref "/docs/eks-labs" >}}#como-ler-os-arquivos-do-lab), que inclui os reports HTML opcionais.
+**Onde está a lógica?** Os dois workflows chamam os mesmos scripts de [plan]({{< site-asset "examples/consumer/scripts/plan.sh" >}}) e [apply]({{< site-asset "examples/consumer/scripts/apply.sh" >}}). O [Kustomize]({{< site-asset "examples/consumer/kustomization.yaml" >}}) coloca os scripts e a [regra Rego]({{< site-asset "examples/consumer/policies/policy.rego" >}}) em ConfigMaps distintos. Só o cenário com OPA lê a regra. Nos dois, revise o plano pelo log do Argo. Veja também [o mapa de arquivos do lab EKS]({{< relref "/docs/eks-labs" >}}), que inclui os reports HTML opcionais.
 
 ## 1. Aprovação manual
 

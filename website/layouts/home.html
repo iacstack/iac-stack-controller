@@ -8,8 +8,9 @@
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
       <p class="iac-hero__summary">{{ T "iac_home_benefit" }}</p>
       <div class="iac-actions">
-        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/manual-quickstart").RelPermalink }}">{{ T "iac_start_manual" }} <span aria-hidden="true">→</span></a>
-        <a class="iac-button" href="{{ (site.GetPage "/docs/labs").RelPermalink }}">{{ T "iac_choose_lab" }}</a>
+        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart-kubernetes").RelPermalink }}">{{ T "iac_kubernetes_quickstart" }} <span aria-hidden="true">→</span></a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_kind_quickstart" }}</a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/eks-labs").RelPermalink }}">{{ T "iac_eks_quickstart" }}</a>
       </div>
       <div class="iac-hero__note iac-hero__context">
         <p>{{ T "iac_home_argo_requirement" }} <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a></p>
@@ -39,15 +40,15 @@
 </section>
 <section class="iac-shell iac-home-quickstart" aria-labelledby="iac-home-quickstart">
   <div>
-    <p class="iac-home-kicker">Kind / Kubernetes</p>
-    <h2 id="iac-home-quickstart">{{ T "iac_start_kind" }}</h2>
-    <p>{{ T "iac_home_kind_requirements" }}</p>
-    <a class="iac-home-inline-link" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_start_kind" }} <span aria-hidden="true">→</span></a>
+    <p class="iac-home-kicker">Kubernetes / OpenTofu</p>
+    <h2 id="iac-home-quickstart">{{ T "iac_start_kubernetes" }}</h2>
+    <p>{{ T "iac_home_kubernetes_requirements" }}</p>
+    <a class="iac-home-inline-link" href="{{ (site.GetPage "/docs/getting-started/quickstart-kubernetes").RelPermalink }}">{{ T "iac_kubernetes_quickstart" }} <span aria-hidden="true">→</span></a>
   </div>
   <div class="iac-home-terminal">
     <div class="iac-home-terminal__bar"><span aria-hidden="true"></span> Bash</div>
-    <pre><code>kind create cluster --name iacstack-quickstart</code></pre>
-    <p>{{ T "iac_home_kind_next" }} <code>hello-stack</code> (<code>Hello from IaCStack</code>).</p>
+    <pre><code>kubectl iacstack status hello-stack -n platform-system</code></pre>
+    <p>{{ T "iac_home_kubernetes_next" }} <code>hello-stack</code> (<code>Hello from Kind</code>).</p>
   </div>
 </section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-usage-title">

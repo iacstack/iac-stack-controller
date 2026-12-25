@@ -52,3 +52,11 @@ Inventory the current owner, revision, identity, backend key or workspace, state
 The project provides declarative lifecycle management. It does not provide an IaC language, a workflow builder, a policy evaluator, a credential broker, a portal or a state store. Tool support depends on a validated integration. Status and metrics describe observations. Historical inspection depends on retention of native runs, decisions, logs and artifacts.
 
 [Concepts](concepts.md) · [Workflow walkthroughs](workflow-examples.md) · [Execution CLI](iacstack-execution-cli.md)
+
+## v0.7 adoption candidate
+
+The three manual labs share the Kubernetes approval API. A registered Argo workflow checks out a pinned root, runs OpenTofu or Terraform, and publishes bounded review text. Workflow readers can read that text. The CLI verifies its digest. An immutable decision covers a specific plan and workflow. Only a technical grant and a successful claim permit applying the private saved plan.
+
+The workflow owns its local backend. A dedicated PVC stores one stack's state under namespace, name and UID. An owner marker and volume identifier guard accidental reuse. The temporary workspace holds the checkout and saved plan and can be removed on workflow completion. A PVC is no backup and ReadWriteOnce does not serialize writers on one node. Keep native locking enabled and restrict who can schedule pods or mount these volumes. Use the S3 tutorial separately for remote state. Never point the PVC tutorial at an existing remote deployment.
+
+[Attempt identity](adr/0016-execution-intent-separation.md) describes the operational edit boundary. The [dynamic registry](adr/0015-opt-in-workflow-registry.md) is still proposed. A static Helm values update must include all aliases.

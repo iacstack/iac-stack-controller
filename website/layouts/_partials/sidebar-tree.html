@@ -3,9 +3,12 @@
 {{- $pt := eq $page.Site.Language.Lang "pt-br" -}}
 {{- $groups := slice
   (dict "title" (cond $pt "Comece aqui" "Start here") "items" (slice
+    (dict "path" "/docs/getting-started/quickstart-kubernetes" "label" (cond $pt "1. Kubernetes existente" "1. Existing Kubernetes"))
+    (dict "path" "/docs/getting-started/quickstart" "label" (cond $pt "2. Kind do zero" "2. Kind from scratch"))
+    (dict "path" "/docs/eks-labs" "label" (cond $pt "3. EKS em sandbox" "3. EKS sandbox"))
+    (dict "path" "/docs/getting-started/install-cli" "label" (cond $pt "Instale o plugin" "Install the plugin"))
     (dict "path" "/docs/what-is-iacstack" "label" (cond $pt "Visão geral" "Overview"))
     (dict "path" "/docs/architecture" "label" (cond $pt "Arquitetura" "Architecture"))
-    (dict "path" "/docs/getting-started/quickstart" "label" (cond $pt "Primeira stack no Kind" "First stack in Kind"))
     (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Core concepts"))
     (dict "path" "/docs/labs" "label" (cond $pt "Laboratórios" "Labs"))
     (dict "path" "/docs/tutorials" "label" (cond $pt "Guias" "Guides"))))
@@ -14,6 +17,7 @@
     (dict "path" "/docs/reference-architectures/platform" "label" (cond $pt "Engenharia de plataforma" "Platform engineering"))
     (dict "path" "/docs/reference-architectures/patterns" "label" (cond $pt "Casos de uso do IaC Stack" "IaC Stack use cases"))))
   (dict "title" (cond $pt "Operação e CLI" "Operations and CLI") "items" (slice
+    (dict "path" "/docs/reference/operator-cli" "label" (cond $pt "Instalação e comandos" "Installation and commands"))
     (dict "path" "/docs/operations/troubleshooting" "fragment" "#stack-status" "label" (cond $pt "Diagnóstico com a CLI" "Status CLI"))
     (dict "path" "/docs/operations/troubleshooting" "label" (cond $pt "Solução de problemas" "Troubleshooting"))
     (dict "path" "/docs/operations/approval" "label" (cond $pt "Aprovação e permissões" "Approval and permissions"))

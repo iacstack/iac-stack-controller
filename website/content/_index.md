@@ -11,7 +11,9 @@ The [v0.6.0 release](https://github.com/iacstack/iac-stack-controller/releases/t
 
 Reuse your modules and state backend. Keep approvals and diagnostics in the same workflow while respecting cluster RBAC.
 
-[Start with manual approval]({{< relref "/docs/getting-started/manual-quickstart" >}}) · [How it works]({{< relref "/docs/what-is-iacstack" >}}#how-it-works) · [Explore the workflows]({{< relref "/docs/tutorials" >}})
+Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Wait for qualification and publication of the v0.7.0 packages.
+
+[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS sandbox]({{< relref "/docs/eks-labs" >}})
 
 ## Three principles
 

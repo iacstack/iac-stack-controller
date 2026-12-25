@@ -1,0 +1,31 @@
+# v0.7 adoption and qualification map
+
+Development scope, pending qualification. Follow the [delivery cycle](../release-cycle.md). Use the [release workflow](../../.github/workflows/release.yml) for the build, acceptance of exact bytes, distribution review and promotion. Never count a local image or a simulated shell session as a published installation.
+
+## What changes
+
+| Scope | Development change | Evidence required before promotion |
+| --- | --- | --- |
+| DX-01 through DX-06, DX-08 | Three manual quickstarts. Pinned runner checkout, local backend and digest-bound approval. Direct, OPA and optional reports remain separate. | Complete the guides on the actual supported platforms. Test stale plans, missing claim RBAC, rejected decisions, verification and cleanup. |
+| DX-07, DX-13 | Standalone plugin in the single package cycle. Existing documentation acceptance reads the same Linux install and Kind command blocks as users. | Private candidate acceptance, native plugin discovery, checksum, notices and upgrade. Public readback after promotion. Krew indexing is undecided. |
+| DX-09, DX-14 | [Registry options](../adr/0015-opt-in-workflow-registry.md). | Decision needed for dynamic registration, discovery, admission, cache loss and migration. Static alias lists remain authoritative. |
+| DX-10 | UID-bound failure details for supported steps and hints for logs. | Validate real native failures and denial of access to logs. Omit uncertain evidence. |
+| DX-11, DX-12 | Sandbox preparation, temporary EC2 role and ownership-aware teardown. | Verify the provider identity and VPC, security group, tags, rules and external drift in EKS. Test denial of cross-VPC, untagged and non-lab changes. No access to S3 is needed for the PVC profile. |
+
+## Reuse existing tests by assertion
+
+* DRIFT-01, 08–11, 14–15. Use the [controller regressions](../../internal/controller/run_request_continuous_test.go), runner claim tests and the [identity ADR](../adr/0016-execution-intent-separation.md). Verify hash continuity, no cancellation, current generation for new requests, and upgrade from a v0.6 attempt. Exercise edits before and after claim.
+* DRIFT-02–07, 12–13, 16. Run the [drift exercise](../../website/content/docs/tutorials/manual-drift.md) and existing Direct, OPA, check, calendar, window and recovery cases. Verify the same persistent state after controller and pod restarts. The read-only check needs an explicitly registered compatible profile. Scheduled drift still uses the normal workflow.
+* EVENT-01–07, 11–12, 15–17. Use the [event exercise](../../website/content/docs/tutorials/manual-run-request.md), existing RunRequest admission, projection, authorization, governance and concurrency suites. Include current runner compatibility, immutable UID/generation and key-only rejection diagnostics.
+* EVENT-08–10, 13–14. Verify preserved prior base after no-op or confirmed pre-claim failure, safe restoration after changed overrides, uncertain outcome without automatic replay, actual spec changes, workflow retention and request lookup after a newer attempt.
+* For shared controller changes cover Argo and experimental Tekton, Terraform and OpenTofu in qualification. The three adopter workflows use Argo. Provider testing must use a separately authorized EKS session after Kind. Test the advanced S3 path independently, including lock contention, identity and artifact retrieval. Never switch a live stack between backends as a tutorial exercise.
+
+## Copy and paste acceptance
+
+Start with a fresh terminal, empty work directory, separate kubeconfig and the tools listed in each guide. Verify the exact release ZIP and notices. Execute the rendered English or Portuguese blocks in order. Stop on any substitution, missing prerequisite, unexpected exit or manual workaround. Test approval and rejection in separate sessions. Verify the real target, run UID, saved-plan digest, review digest, technical claim and persistent volume. Require an independent reviewed destroy and verified absence before releasing persistent state on a shared infrastructure platform. Record cluster, images, chart, CLI, guide revision, results, teardown and exclusions privately.
+
+The [consumer acceptance](../../tests/acceptance/consumer.sh) checks the published Linux plugin and the pinned [Kind guide](../../tests/acceptance/manual_kind.py) on protected main. The existing contract tests compare language pairs and reject markup, identity and asset mismatches. No AWS operations run from documentation automatically.
+
+## Design boundaries
+
+Keep the current table and raw logs compatible. Consider a compact view with explicit detail selection and unambiguous retry/node identifiers. A future sequence selector would resolve namespaced stack UID, sequence, execution UID and authorized retained engine objects. Missing history should report the retention limit, never reuse a same-name replacement. No new storage, CRD, history command, automatic remediation shortcut or portal integration is implied.

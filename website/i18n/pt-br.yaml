@@ -24,17 +24,19 @@ iac_pillar_workflow_desc: Seus workflows, suas regras. Escolha imagens, etapas, 
 iac_pillar_lifecycle: Reconcilie ao longo do tempo
 iac_pillar_lifecycle_desc: Use a API Kubernetes para reconciliação, dependências, drift e status de execução.
 iac_start_kind: Teste localmente com Kind
-iac_start_manual: Comece com aprovação manual
-iac_home_manual_status: "O roteiro recomendado aponta para as receitas atuais; o primeiro provisionamento simplificado com aprovação gerenciada depende de homologação."
+iac_start_kubernetes: "Comece pelo seu cluster de testes"
+iac_kubernetes_quickstart: "Kubernetes existente"
+iac_kind_quickstart: "Kind do zero"
+iac_home_manual_status: "Revise o plano e aprove ou rejeite pelo terminal. Os guias da v0.7.0 aguardam homologação e publicação. A sandbox do EKS gera custos na AWS."
 iac_start_eks: Explore os labs no EKS
 iac_flow_sync: Entregue a partir do Git
 iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.
 iac_flow_label: Da intenção declarada à execução
-iac_choose_lab: Explore os laboratórios
-iac_home_argo_requirement: "Argo Workflows é o padrão. Tekton é opcional e experimental. O quickstart com Kind usa Argo e dispensa AWS e Argo CD."
+iac_eks_quickstart: "EKS em sandbox"
+iac_home_argo_requirement: "Estes laboratórios usam Argo Workflows por padrão. Tekton é experimental e opcional."
 iac_home_reuse_link: "Veja o que dá para reaproveitar da sua esteira."
-iac_home_kind_requirements: "Primeiro passo com Docker ou outro runtime Kind, Kind, kubectl, Helm 3+, curl e Bash. Use nós Linux/amd64; não precisa de conta AWS."
-iac_home_kind_next: "Depois, siga o quickstart para instalar o Argo Workflows e o IaC Stack e conferir o ConfigMap"
+iac_home_kubernetes_requirements: "Use um cluster isolado com StorageClass padrão. Instale o plugin e revise o plano antes de o OpenTofu criar uma ServiceAccount."
+iac_home_kubernetes_next: "Depois de aprovar o plano no guia, confira a mensagem na ServiceAccount"
 iac_home_release_status: "Versão pré-1.0. Testamos a v0.6.0 com Terraform e OpenTofu em Kind e EKS."
 iac_home_gitops: "Próximo passo: sincronize uma stack a partir do Git"
 iac_home_use_title: "O que você pode executar"
@@ -48,7 +50,7 @@ iac_home_optional_controls: "Adicione políticas, aprovações ou checagens de d
 iac_home_status_intro: "A CLI de operação diagnostica uma stack sem ler o Workflow no Argo. Por exemplo, se você tem uma stack chamada network-uat"
 iac_home_status_link: "Veja permissões e exemplos"
 iac_path_try: Rodar um laboratório
-iac_path_try_desc: Comece no Kind sem AWS ou teste Terraform em um EKS de sandbox que você já tem.
+iac_path_try_desc: "Escolha um cluster de testes existente, um novo Kind local ou uma sandbox EKS."
 iac_path_learn: Entender o produto
 iac_path_learn_desc: Veja o que o controller coordena e como os workflows executam.
 iac_path_integrate: Trazer sua pipeline

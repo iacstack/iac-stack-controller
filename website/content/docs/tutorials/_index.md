@@ -6,7 +6,12 @@ weight: 30
 aliases: ["/guides/", "/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-security-review/", "/docs/tutorials/infracost-review/"]
 ---
 
-Start here when you have run a stack and want to adapt it to your tools or team. If you haven't run one yet, use the [Kubernetes installation guide]({{< relref "/docs/getting-started/helm" >}}) first. The guides use a compatible Kubernetes cluster with the required workflows, identities and access; a disposable example environment is optional.
+Start here when you have run a stack and want to adapt it to your tools or team. If you haven't run one yet, use the [manual approval quickstart]({{< relref "/docs/getting-started" >}}) first. The guides use a compatible Kubernetes cluster with the required workflows, identities and access; a disposable example environment is optional.
+
+**After verifying your first 0.7 manual stack**
+
+- [Detect drift and decide whether to correct it]({{< relref "/docs/tutorials/manual-drift" >}}).
+- [Submit an individual RunRequest and inspect the result]({{< relref "/docs/tutorials/manual-run-request" >}}).
 
 **[Explore usage patterns]({{< relref "/docs/tutorials/usage-patterns" >}}).** Find an architecture worth trying before choosing a step-by-step guide.
 

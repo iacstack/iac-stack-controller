@@ -4,9 +4,9 @@ weight: 10
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
-**AWS sandbox · Quickstart EKS concluído · Reserve 10–15 min para o exemplo de Security Group.**
+**AWS sandbox · Requer preparação separada do laboratório · Reserve 10–15 min para o exemplo de Security Group.**
 
-Aplique o manifesto preparado no [guia EKS]({{< relref "/docs/eks-labs" >}}). Este cenário cria um Security Group na VPC de sandbox sem aguardar aprovação humana.
+Aplique o manifesto preparado no [guia EKS]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#como-ler-os-arquivos-do-lab). Este cenário cria um Security Group na VPC de sandbox sem aguardar aprovação humana.
 
 ## 1. Envie e confira a stack
 

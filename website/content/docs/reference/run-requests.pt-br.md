@@ -93,3 +93,7 @@ Limites: 32 regras/entradas; chaves ASCII 1–64; valores com até 256 caractere
 ## Observações de campo no EKS v0.6.0
 
 Use um runner compatível com o controller: o runner v0.4.0 testado rejeitou o envelope de intenção mais novo, enquanto o v0.6.0 concluiu uma request sem overrides como `Succeeded / NoChanges`. Uma chave de override não declarada foi rejeitada como `InvalidOverrides`; somente inputs existentes explicitamente permitidos podem ser sobrescritos. Uma execução GitOps subsequente foi observada após uma request com falha e após uma request bem-sucedida sem mudanças. Não presuma um workflow por request nesta versão. Consulte diretamente o recurso da request e preserve a referência do workflow para diagnóstico; `DERIVED_REQUEST` no status da stack refere-se a outro slot de request. A entrega externa via EventBridge não foi testada nesta sessão.
+
+## Prévia da v0.7
+
+Um plano confirmado sem mudanças preserva a base já verificada. Uma falha confirmada antes do claim continua visível. Se o apply usou valores diferentes da base, o controller volta a reconciliar a declaração. Investigue resultados incertos antes de tentar recuperar. A chave `event_source` contém o termo protegido `source`. O recibo pode indicar a chave rejeitada sem mostrar seu valor. [Teste o pedido individual]({{< relref "/docs/tutorials/manual-run-request" >}}).

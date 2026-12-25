@@ -1,0 +1,25 @@
+---
+title: Rejeite o plano do EKS
+description: Recuse a criação e confirme a ausência do grupo.
+weight: 12
+---
+
+Use um laboratório novo. Pare após [ler o plano]({{< relref "/docs/eks-labs" >}}#review), sem aprovar. Mantenha o mesmo terminal e a identidade do revisor. Confira os dois IDs e rejeite uma vez em até uma hora. Se algum ID mudar, refaça a revisão.
+
+```bash
+test -n "$WORKFLOW_UID"
+test -n "$PLAN_ID"
+test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack "$STACK" -n "$NS" -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+kubectl iacstack reject "$STACK" -n "$NS" --plan-id "$PLAN_ID"
+```
+
+Aguarde `ApprovalRejected`. Confirme que a contagem de grupos é zero.
+
+```bash
+kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
+kubectl iacstack status "$STACK" -n "$NS"
+aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)'
+```
+
+[Remova as permissões do sandbox]({{< relref "/docs/eks-labs/manual-cleanup" >}}). Se você rejeitou um plano de destruição, o grupo permanece na AWS. Pare e confira o state antes de tentar novamente.

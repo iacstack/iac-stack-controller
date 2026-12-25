@@ -5,28 +5,17 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-**Recommended path:** [Manual approval quickstart]({{< relref "/docs/getting-started/manual-quickstart" >}}). This page preserves the existing procedure; do not substitute the gate or versions without qualification.
+Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Wait for qualification and publication of the v0.7.0 packages.
 
+1. **[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Create a ServiceAccount with OpenTofu in a test cluster you already have.
+2. **[Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}})** — Create a disposable local cluster and the same ServiceAccount without an AWS account.
+3. **[EKS sandbox]({{< relref "/docs/eks-labs" >}})** — Create a security group using Terraform and Pod Identity. Use a disposable AWS account. The scoped EC2 policy awaits EKS validation. Charges apply.
 
-## Learn the approval lifecycle first
+Approval applies to the reviewed plan. Before changing the resource, the runner still needs controller authorization and a successful claim.
 
-Understand how intent becomes a reviewed change: request, plan, review, approve or reject, apply and verify. Human approval does not replace the technical claim.
+## Configuration and next steps
 
-### 1. Choose an environment
-
-| Environment | Setup | Approval exercise |
-| --- | --- | --- |
-| Kind, no AWS | [Local cluster]({{< relref "/docs/getting-started/quickstart" >}}) | [Manual approval]({{< relref "/docs/getting-started/quickstart" >}}#review) |
-| Sandbox EKS | [EKS setup]({{< relref "/docs/eks-labs" >}}) | [EKS manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) |
-| Existing Kubernetes | [Helm installation]({{< relref "/docs/getting-started/helm" >}}) | [Approval configuration]({{< relref "/docs/operations/approval" >}}) |
-
-Current executable examples still include direct bootstrap and legacy gates. A managed manual-first provisioning path depends on newly qualified manifests. Check each recipe's versions and limitations; do not mix runners and controllers.
-
-### 2. Follow the execution
-
-Use the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}) to inspect status, steps and logs. For managed approval, review the exact artifact and use its plan ID. For a legacy gate, follow the recipe-specific procedure.
-
-### 3. Explore other capabilities
+[Install with Helm]({{< relref "/docs/getting-started/helm" >}}) · [Approval and permissions]({{< relref "/docs/operations/approval" >}})
 
 After understanding approval, compare [Direct, OPA and drift]({{< relref "/docs/labs" >}}), [periodic reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) and [on-demand execution]({{< relref "/docs/reference/run-requests" >}}).
 

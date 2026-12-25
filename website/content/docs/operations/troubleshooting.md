@@ -10,26 +10,15 @@ On an existing installation, the new columns require the updated CRD. See [Helm 
 
 ## Read one stack’s diagnostics {#stack-status}
 
-For a local CLI installation, build from the release tag with the Go version declared in `go.mod`. The kubectl plugin wraps that binary, so both must be on `PATH`.
+Check [plugin installation]({{< relref "/docs/reference/operator-cli" >}}#install). If you see `iacstack: not found`, use `kubectl plugin list` to locate a legacy wrapper on `PATH`. The 0.7 preview uses one executable and depends on package publication. Verify the context and namespace before inspecting the stack.
 
 ```bash
-git clone --depth 1 --branch v0.5.0 https://github.com/iacstack/iac-stack-controller.git iacstack-v0.5.0
-cd iacstack-v0.5.0
-mkdir -p "$HOME/.local/bin"
-go build -o "$HOME/.local/bin/iacstack" ./cmd/iacstack
-install -m 0755 examples/composable-pipeline/kubectl-iacstack "$HOME/.local/bin/kubectl-iacstack"
-export PATH="$HOME/.local/bin:$PATH"
-kubectl plugin list
-```
-
-Use the v0.5.0 plugin to inspect a stack and its same-name reconcile request slot:
-
-```bash
+kubectl config current-context
 kubectl iacstack status hello-stack -n platform-system
 kubectl iacstack status hello-stack -n platform-system -o json
 ```
 
-Text mode shows fields such as `STACK`, `STATE`, `REASON`, `DERIVED_REQUEST` and, when available, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
+Text mode shows fields such as `STACK`, `STATE`, `REASON` and, when available, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
 
 Grant named `get` access to the stack and, to diagnose requests, its same-name request slot in the stack namespace (`resourceNames` in the Role). The command never queries Argo. Inspecting steps, logs or artifacts has separate read permissions, and a Workflow recorded in status may no longer exist. `Accepted` means a request was accepted, not that it finished or received approval.
 
@@ -158,12 +147,12 @@ When reporting an issue, include the code revision, Kubernetes and Argo versions
 
 | Symptom | Check |
 | --- | --- |
-| `go: command not found` | Source compilation requires the Go version in the selected release's go.mod. |
-| `exec: iacstack: not found` | The plugin wrapper exists but the binary is missing from PATH. |
+| `go: command not found` | Use the verified ZIP after 0.7 publication. The standalone plugin runs without Go. |
+| `exec: iacstack: not found` | Check PATH order. An old wrapper can hide the standalone plugin. |
 | `InvalidOverrides` | Inspect the request and the stack's allowedOverrides; do not retry with arbitrary keys. |
 | `DERIVED_REQUEST: NotFound` | The same-name reconcile slot may be absent; inspect individual RunRequests separately. |
 | Waiting with no approval ID | Check whether the workflow uses a legacy Argo gate or managed approval. Do not patch Workflow status as a normal approval mechanism. |
 | Logs show a later successful execution | Capture the failing workflow reference and inspect that workflow with authorized Argo/Kubernetes tools before retention expires. |
 | Invalid intent envelope | Verify runner/controller protocol compatibility before changing inputs. |
 
-For the current execution, use `kubectl iacstack steps STACK -n NAMESPACE` and `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, replacing placeholders and using the exact step name. See [execution CLI]({{< relref "/docs/reference/execution-cli" >}}).
+For the current execution, use `kubectl iacstack steps STACK -n NAMESPACE` and `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, replacing placeholders and using the exact step name. See the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}).

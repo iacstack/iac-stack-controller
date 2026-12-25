@@ -1,0 +1,25 @@
+---
+title: Reject the EKS plan
+description: Decline creation and verify that no group was created.
+weight: 12
+---
+
+Use a fresh lab. Stop after [reading the plan]({{< relref "/docs/eks-labs" >}}#review) without approving. Keep the same terminal and reviewer identity. Check both IDs and reject once within an hour. If either ID changed, review again.
+
+```bash
+test -n "$WORKFLOW_UID"
+test -n "$PLAN_ID"
+test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack "$STACK" -n "$NS" -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+kubectl iacstack reject "$STACK" -n "$NS" --plan-id "$PLAN_ID"
+```
+
+Wait for `ApprovalRejected`. Confirm that the group count is zero.
+
+```bash
+kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
+kubectl iacstack status "$STACK" -n "$NS"
+aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)'
+```
+
+[Remove sandbox permissions]({{< relref "/docs/eks-labs/manual-cleanup" >}}). If you rejected a destroy plan, the group remains in AWS. Stop and check state before retrying.

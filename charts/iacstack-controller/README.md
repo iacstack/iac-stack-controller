@@ -14,7 +14,7 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
   --values values.yaml --wait --timeout 4m
 ```
 
-Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. From a checkout, the [quickstart values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [Helm-first quickstart](https://iacstack.io/docs/getting-started/) includes a complete workflow using release images. For local builds, see the [development quickstart](../../docs/development-quickstart.md).
+Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. For the v0.7 development labs, review the [manual Kubernetes values](../../website/static/examples/kind-lab/quickstart-values.yaml) or [manual EKS values](../../website/static/examples/eks-lab/quickstart-values.yaml). Keep the full alias list on upgrade. Helm replaces lists, including when reusing values. The [direct example values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [Helm-first quickstart](https://iacstack.io/docs/getting-started/) includes a complete workflow using release images. For local builds, see the [development quickstart](../../docs/development-quickstart.md).
 
 | Value | Behavior |
 | --- | --- |

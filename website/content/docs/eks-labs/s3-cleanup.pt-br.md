@@ -1,0 +1,88 @@
+---
+title: Lab avançado com S3 – Limpe o laboratório manual do EKS
+description: Destrua apenas o grupo do lab, revogue permissões e remova as instalações exclusivas.
+weight: 33
+---
+
+Volte à identidade do operador e ao terminal inicial. Use somente os IDs anotados no [preparo]({{< relref "/docs/eks-labs/s3-setup" >}}). Pare se houver divergência, execução ativa ou resultado incerto.
+
+```bash
+set -eo pipefail
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+kubectl iacstack status "$STACK" -n "$NS"
+```
+
+## 1. Destrua o grupo se foi criado
+
+Pule este passo se rejeitou a criação. Caso contrário, confira ID e VPC do grupo e solicite a destruição. Com `Retain`, excluir a stack primeiro deixa o grupo na AWS.
+
+```bash
+unset WORKFLOW_UID PLAN_ID
+kubectl patch iacstack "$STACK" -n "$NS" --type merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
+```
+
+[Revise e aprove o novo plano]({{< relref "/docs/eks-labs/s3" >}}#review) apenas se ele remover o grupo exato. Volte aqui após aprovar. Aguarde `Destroyed`.
+
+## 2. Confirme o encerramento e a ausência
+
+Como operador, exija destruição confirmada ou criação rejeitada e zero grupos com o nome do lab. Preserve state e permissões para investigação se uma verificação falhar.
+
+```bash
+kubectl iacstack status "$STACK" -n "$NS"
+kubectl get iacstack "$STACK" -n "$NS" -o json | jq -e '
+  .status | .execution.closure == "Confirmed" and
+  (.execution.result == "Destroyed" or (.execution.intent.operation == "apply" and .result.reason == "ApprovalRejected"))'
+test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)" = 0
+```
+
+## 3. Remova a stack e as permissões do runner
+
+Confira a propriedade antes de cada exclusão. Se o preparo parou antes do fim, remova apenas o que criou.
+
+```bash
+unset IACSTACK_ARGO_TOKEN
+kubectl delete -f stack.yaml
+kubectl delete -f workflow.yaml
+kubectl delete -f "$LAB/quickstart-claim.yaml"
+```
+
+Exclua a associação do runner. Desanexe **as duas** políticas FullAccess e confirme que não sobrou nenhuma.
+
+```bash
+test "$(aws iam get-role --role-name "$ROLE_NAME" --query Role.Arn --output text)" = "$ROLE_ARN"
+test "$(aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
+  --association-id "$ASSOC_ID" --query association.roleArn --output text)" = "$ROLE_ARN"
+aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID"
+kubectl delete -f "$LAB/quickstart-runner.yaml"
+aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$EC2_POLICY"
+aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$S3_POLICY"
+test "$(aws iam list-attached-role-policies --role-name "$ROLE_NAME" --query 'length(AttachedPolicies)' --output text)" = 0
+aws iam delete-role --role-name "$ROLE_NAME"
+```
+
+## 4. Revogue a leitura e desinstale
+
+Confira a identidade de leitura exclusiva antes de excluí-la.
+
+```bash
+test "$(aws iam get-role --role-name "$READER_ROLE" --query Role.Arn --output text)" = "$READER_ARN"
+test "$(aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
+  --association-id "$READER_ID" --query association.roleArn --output text)" = "$READER_ARN"
+aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$READER_ID"
+aws iam delete-role-policy --role-name "$READER_ROLE" --policy-name lab-review
+aws iam delete-role --role-name "$READER_ROLE"
+```
+
+Desinstale apenas as releases do lab. Confirme que os dois IDs de associação desapareceram.
+
+```bash
+helm uninstall iacstack-controller -n "$NS"
+helm uninstall argo-workflows -n "$ARGO_NS"
+aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" --query 'associations[].associationId'
+aws s3api list-object-versions --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" --query 'length(Versions || `[]`)'
+```
+
+O cluster original, os CRDs e o bucket versionado permanecem. Os custos continuam. Quando a retenção permitir, remova versões e marcadores de exclusão **apenas deste bucket do lab** no console S3, exclua o bucket vazio e confirme a ausência. Siga o processo da plataforma para o cluster.

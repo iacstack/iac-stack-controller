@@ -93,3 +93,7 @@ Bounds: 32 rules/entries; ASCII keys 1–64; values at most 256 Unicode characte
 ## v0.6.0 EKS field observations
 
 Use a runner compatible with the controller: the tested v0.4.0 runner rejected the newer intent envelope, whereas v0.6.0 completed a request without overrides as `Succeeded / NoChanges`. An undeclared override key was rejected as `InvalidOverrides`; only explicitly allowed existing inputs may be overridden. A subsequent GitOps execution was observed after both a failed request and a successful no-change request. Do not assume one workflow per request in this release. Inspect the request resource directly and retain its workflow reference for diagnostics; `DERIVED_REQUEST` in stack status refers to a separate request slot. External EventBridge delivery was not tested in this session.
+
+## v0.7 preview
+
+A confirmed no-op preserves a previously verified base. A confirmed failure before claim remains visible. Applying changed overrides requires new base reconciliation. Inspect an uncertain outcome before recovery. A rejected key such as `event_source` contains the protected substring `source`. The receipt can name the key without exposing its value. [Try the individual request lab]({{< relref "/docs/tutorials/manual-run-request" >}}).

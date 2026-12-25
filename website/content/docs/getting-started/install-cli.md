@@ -1,0 +1,48 @@
+---
+title: Install kubectl iacstack
+description: Verify and install the operator plugin for Kubernetes.
+weight: 11
+---
+
+**v0.7.0 preview.** Wait for publication of the signed-off package. The standalone ZIP is absent from v0.6.0.
+
+Use Bash in an empty directory on Linux or WSL x86-64. You need kubectl, unzip and sha256sum. You can skip Go, cloning the repository and installing the Argo CLI.
+
+## 1. Verify the download
+
+Save these two files from [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases) in that directory. Stop if either file is missing.
+
+- `kubectl-iacstack-v0.7.0-linux-amd64.zip`
+- `kubectl-iacstack-SHA256SUMS`
+
+```bash
+set -eo pipefail
+umask 077
+VERSION=v0.7.0
+ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
+sha256sum "$ASSET"
+grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
+```
+
+Both lines must match the release digest. Stop on any difference.
+
+## 2. Install and verify
+
+Extract the executable and notices into a new directory. Put it first on PATH in this terminal.
+
+```bash
+BIN="$HOME/.local/opt/kubectl-iacstack/$VERSION"
+test ! -e "$BIN"
+mkdir -p "$BIN"
+unzip -q "$ASSET" -d "$BIN"
+chmod +x "$BIN/kubectl-iacstack"
+export PATH="$BIN:$PATH"
+kubectl plugin list
+kubectl iacstack version
+test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
+kubectl iacstack --help
+```
+
+Expect a single `kubectl-iacstack` and `kubectl-iacstack v0.7.0`. Resolve duplicate plugins before continuing. In a new terminal, add the same directory to PATH again.
+
+Continue with [existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}), [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs" >}}). See the [CLI reference]({{< relref "/docs/reference/operator-cli" >}}#install) for other platforms.

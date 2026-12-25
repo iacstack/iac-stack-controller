@@ -6,19 +6,31 @@ weight: 24
 
 The operator CLI uses your authorized Kubernetes context. It is distinct from the [internal runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
 
-## Installation and prerequisites
+## Installation and prerequisites {#install}
 
-See the [current installation procedure]({{< relref "/docs/operations/troubleshooting#stack-status" >}}). Both the kubectl-iacstack wrapper and iacstack executable must be on PATH. Source compilation is the existing procedure; this guide does not establish availability of Krew or precompiled distribution.
+**0.7 preview.** Wait for qualification and publication of the package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. Krew index publication is under evaluation.
+
+On Linux or WSL x86-64, follow the [installation guide]({{< relref "/docs/getting-started/install-cli" >}}) to verify the SHA-256 and extract the plugin. For other systems, choose only a platform listed in the release. Check the ZIP digest against `kubectl-iacstack-SHA256SUMS` and the release notes. Extract into a new directory and add it to `PATH`. The Windows executable is `kubectl-iacstack.exe`.
+
+The plugin needs kubectl. You can skip Go, the repository checkout, a shell wrapper and the Argo CLI. Confirm that only one plugin is active and that the version matches the guide.
+
+```bash
+kubectl plugin list
+kubectl iacstack version
+kubectl iacstack --help
+```
 
 ## Follow a stack
 
-Replace the stack name and namespace with your environment's values.
+Check the current context before using the Kind example. Substitute your stack name and namespace.
 
 ```bash
-kubectl iacstack --help
+kubectl config current-context
 kubectl iacstack list -n platform-system
 kubectl iacstack status hello-stack -n platform-system
 kubectl iacstack steps hello-stack -n platform-system
+kubectl iacstack logs hello-stack -n platform-system --step plan
+kubectl iacstack artifacts hello-stack -n platform-system
 ```
 
 ## Command reference
@@ -33,11 +45,25 @@ kubectl iacstack steps hello-stack -n platform-system
 | plan STACK | Retrieve the exact pending approval artifact. |
 | approve STACK | Approve with --plan-id ID and required --field KEY=VALUE fields. |
 | reject STACK | Reject with --plan-id ID and required fields. |
+| run STACK --name REQUEST | Submit an individual request. |
+| request REQUEST / requests | Inspect a request or list visible requests. |
+| impact STACK | List possible downstream impacts in the namespace. |
+| check STACK --name REQUEST | Request a read-only check for a compatible alias. |
+| retry STACK --execution-uid UID | Request a retry of an eligible execution. |
 
-Use the exact name returned by steps. The default container is main. Logs select the current execution; retain previous workflow references for diagnosis.
+Use the exact `STEP` or `NAME` from `steps`. To disambiguate attempts, pass the `NODE_ID` value to `--node`. Logs default to the `main` container. Commands show the current execution. Keep previous references according to your retention policy.
 
-## Approval and security
+## Review and permissions
 
-Approval requires a compatible managed gate, artifact access and appropriate permissions. Approval is distinct from the technical claim. Do not patch Argo status to approve. Artifact retrieval may require IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN. See [approval]({{< relref "/docs/operations/approval" >}}) and [RBAC]({{< relref "/docs/operations/rbac-identity" >}}).
+- `status` reads IaC Stack resources. On Argo, `steps` and `artifacts` read the Workflow. Logs also require permission to list pods and read `pods/log` in the execution namespace.
+- On [Kind]({{< relref "/docs/getting-started/quickstart" >}}#review) and [EKS with a PVC]({{< relref "/docs/eks-labs" >}}#review), `plan` reads text embedded in the Workflow. Anyone who can read the Workflow can see that text. Use sample data.
+- In [the advanced S3 lab]({{< relref "/docs/eks-labs/s3" >}}#review), the plan is external. For download and approval, set `IACSTACK_ARGO_URL` to the trusted HTTPS endpoint and `IACSTACK_ARGO_TOKEN` to a short-lived token. Listing artifacts does not download their contents.
+- These guides use `IaCStackApproval`. The reviewer needs permission to create a decision. Check the execution and exact plan ID before deciding. The plugin verifies the preview digest when reading and approving these plans. If retrieval fails or identity changes, stop and repeat the review. Technical authorization and claim are still required before mutation.
 
-The syntax above matches the help observed in the v0.6.0 EKS lab; consult your installed version's help for additional commands.
+See [approval]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) and [troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).
+
+## Inspect a v0.7 attempt
+
+`EXECUTION_SEQUENCE` counts reservations for this stack. `ATTEMPT` starts at zero and increments for automatic retries. `READ_ONLY_CHECK` describes the separate check operation. A scheduled `DriftCheck` can still reach apply through the workflow's normal controls.
+
+`RUN_REQUEST` and `RUN_REQUEST_UID` identify an individual operation. Check the current receipt with `kubectl iacstack request NAME -n NS`. A missing reconcile slot is normal. JSON still carries its status. When a failed step can be tied to the native execution, status can show the step, node and exit code with a suggested log command. If evidence is missing, inspect `steps`. Access to logs is separate from access to status.

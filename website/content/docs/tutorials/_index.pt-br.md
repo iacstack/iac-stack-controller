@@ -6,7 +6,12 @@ weight: 30
 aliases: ["/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-security-review/", "/docs/tutorials/infracost-review/"]
 ---
 
-Use estes guias depois de rodar uma stack, quando quiser adaptar o workflow às ferramentas e aos controles do time. Se ainda não rodou uma, use primeiro o [guia de instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}). Os guias usam um cluster Kubernetes compatível, com os workflows, identidades e acessos necessários; um ambiente de exemplo descartável é opcional.
+Use estes guias depois de rodar uma stack, quando quiser adaptar o workflow às ferramentas e aos controles do time. Se ainda não rodou uma, use primeiro o [quickstart com aprovação manual]({{< relref "/docs/getting-started" >}}). Os guias usam um cluster Kubernetes compatível, com os workflows, identidades e acessos necessários; um ambiente de exemplo descartável é opcional.
+
+**Depois de verificar a primeira stack Manual da série 0.7**
+
+- [Detecte drift e decida se deve corrigi-lo]({{< relref "/docs/tutorials/manual-drift" >}}).
+- [Envie uma RunRequest individual e confira o resultado]({{< relref "/docs/tutorials/manual-run-request" >}}).
 
 **[Explore os padrões de uso]({{< relref "/docs/tutorials/usage-patterns" >}}).** Escolha uma ideia para o seu cenário antes de ir para um passo a passo.
 

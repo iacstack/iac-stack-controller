@@ -1,22 +1,18 @@
 ---
 title: Manual approval quickstart
 weight: 8
-description: Learn the review and approval lifecycle on Kind or EKS.
+description: Review a plan and approve or reject it on Kubernetes.
 ---
 
-This is the recommended learning path. Simplified managed-approval manifests for first provisioning still require qualification. The links below lead to existing procedures; this is not a newly qualified executable recipe.
+Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Wait for qualification and publication of the v0.7.0 packages.
 
-## 1. Prepare the environment
+1. **[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Create a ServiceAccount with OpenTofu in a test cluster you already have.
+2. **[Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}})** — Create a disposable local cluster and the same ServiceAccount without an AWS account.
+3. **[EKS sandbox]({{< relref "/docs/eks-labs" >}})** — Create a security group using Terraform and Pod Identity. Use a disposable AWS account. The scoped EC2 policy awaits EKS validation. Charges apply.
 
-- **Kind** — [Create a local ConfigMap with managed approval]({{< relref "/docs/getting-started/quickstart" >}}). Follow that page through cleanup. No AWS account or CLI plugin is required.
-- **EKS:** [prepare the sandbox]({{< relref "/docs/eks-labs" >}}), including Pod Identity, S3 state and artifacts. Do not run the Direct exercise before Manual.
-- **Existing cluster:** [install with Helm]({{< relref "/docs/getting-started/helm" >}}) and configure the workflow and [approval permissions]({{< relref "/docs/operations/approval" >}}).
+These labs use persistent volumes for state. The plugin reads the review text through Kubernetes. Keep sensitive inputs out of the lab.
 
-## 2. Register the workflow and request infrastructure
-
-Follow the [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs/manual-approval" >}}) recipe. Check the alias, runner identity, version and namespace before submitting the stack.
-
-## 3. Follow and review
+## Follow and review
 
 With the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}) installed, replace STACK and NAMESPACE with actual values:
 
@@ -47,12 +43,12 @@ kubectl iacstack reject STACK -n NAMESPACE --plan-id "$REVIEWED_ID"
 
 Include `--field KEY=VALUE` as required by the gate contract. If the execution or plan changes, restart review. These commands do not convert a native gate into managed approval. Do not patch internal Argo nodes to bypass authorization.
 
-## 4. Verify and clean up
+## Verify and clean up
 
-After approval, wait for the result and verify the target ConfigMap or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
+After approval, wait for the result and verify the target ServiceAccount or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
 
-Use the [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs/cleanup" >}}) recipe cleanup. Retain does not automatically delete AWS resources.
+Use the [existing cluster]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#cleanup), [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs" >}}#cleanup) recipe cleanup. Retain does not automatically delete AWS resources.
 
 ## Next steps
 
-[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/drift-inspection" >}}) · [RunRequest]({{< relref "/docs/tutorials/event-run-inspection" >}}).
+[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/manual-drift" >}}) · [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}).

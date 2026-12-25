@@ -10,6 +10,10 @@ hide_summary: true
 
 [All hands-on labs]({{< relref "/docs/labs" >}})
 
+## Release and approval guidance
+
+The recommended learning goal is manual review before apply. The commands on this page are preserved legacy v0.4.0 examples, not a qualified v0.6.0 manual-first quickstart. A separate live v0.6.0 EKS exercise verified provisioning and CLI inspection but used a legacy approval gate and required fixes. Do not mix controller and runner versions or use broad IAM permissions to bypass failures. Before starting, disable the AWS CLI pager (`export AWS_PAGER=""`), verify the AWS account against the EKS context, and pass the intended region explicitly. See [manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) and [identity requirements]({{< relref "/docs/operations/rbac-identity" >}}).
+
 ## What you will try
 
 On an existing sandbox EKS cluster, create a security group with no inbound rules. You don’t need the Argo UI for this first test.

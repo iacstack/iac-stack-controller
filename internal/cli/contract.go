@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -18,7 +20,8 @@ import (
 	sy "sigs.k8s.io/yaml"
 )
 
-func contractFile(path string, dest any) error {
+func contractFile(path string, dest any) error { return loadContract(path, dest, nil) }
+func loadContract(path string, dest any, sum *string) error {
 	f, e := os.Open(path)
 	if e != nil {
 		return e
@@ -27,6 +30,9 @@ func contractFile(path string, dest any) error {
 	raw, e := io.ReadAll(io.LimitReader(f, 1048577))
 	if e != nil || len(raw) > 1048576 {
 		return flag.ErrHelp
+	}
+	if sum != nil {
+		*sum = fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))))
 	}
 	var doc yaml.Node
 	d := yaml.NewDecoder(bytes.NewReader(raw))
@@ -52,7 +58,10 @@ func contractFile(path string, dest any) error {
 }
 
 func runContract(args []string, out, stderr io.Writer) int {
-	const help = "iacstack contract validate|test FILE [--profile FILE] [--output text|json] [--case C09] [--mode offline|cluster --context NAME --namespace NAME]"
+	return contractCommand(context.Background(), args, out, stderr, openLab)
+}
+func contractCommand(parent context.Context, args []string, out, stderr io.Writer, open labOpener) int {
+	const help = "iacstack contract validate|test FILE [--profile FILE] [--output text|json] [--case C09] [--mode offline|cluster --context NAME --namespace iacstack-lab --lab-config FILE --lab-uid UID --execute-lab]"
 	if len(args) == 1 && args[0] == "--help" || len(args) == 2 && args[1] == "--help" {
 		fmt.Fprintln(out, help)
 		return 0
@@ -70,18 +79,23 @@ func runContract(args []string, out, stderr io.Writer) int {
 	mode := f.String("mode", "offline", "")
 	ctx := f.String("context", "", "")
 	ns := f.String("namespace", "", "")
+	cfg := f.String("lab-config", "", "")
+	uid := f.String("lab-uid", "", "")
+	execute := f.Bool("execute-lab", false, "")
+	var fileHash string
+	receipt := labReceipt{Effect: "none", Cleanup: "not-needed"}
 	engine, proof := "unknown", "offline"
 	emit := func(code int, where, reason string) int {
 		if *format == "json" {
-			if json.NewEncoder(out).Encode(ex.Data{"code": code, "file": path, "path": where, "engine": engine, "case": *scenario, "reason": reason, "proof": proof, "effect": "none"}) != nil {
+			if json.NewEncoder(out).Encode(ex.Data{"code": code, "file": path, "path": where, "engine": engine, "case": *scenario, "reason": reason, "proof": proof, "effect": receipt.Effect, "cleanup": receipt.Cleanup, "receipt": receipt.UID, "resource": receipt.Name}) != nil {
 				return exitOperational
 			}
 		} else {
-			fmt.Fprintln(out, engine, proof, where, reason)
+			fmt.Fprintln(out, engine, proof, where, reason, receipt.Name, receipt.UID, receipt.Cleanup)
 		}
 		return code
 	}
-	if f.Parse(args[2:]) != nil || f.NArg() != 0 || *format != "text" && *format != "json" || *mode != "offline" && *mode != "cluster" || name == "validate" && (*scenario != "" || *mode != "offline") || *mode == "cluster" && (*ns == "" || *ctx == "") || *mode == "offline" && (*ns != "" || *ctx != "") {
+	if f.Parse(args[2:]) != nil || f.NArg() != 0 || *format != "text" && *format != "json" || *mode != "offline" && *mode != "cluster" || name == "validate" && (*scenario != "" || *mode != "offline") || *mode == "cluster" && (*ns == "" || *ctx == "") || *mode == "offline" && (*ns != "" || *ctx != "" || *cfg != "" || *uid != "" || *execute) {
 		return emit(2, "options", "InvalidOptions")
 	}
 	if *scenario != "" && !regexp.MustCompile("^C(0[1-9]|[12][0-9]|30)$").MatchString(*scenario) {
@@ -94,7 +108,7 @@ func runContract(args []string, out, stderr io.Writer) int {
 		Metadata   ex.Data `json:"metadata"`
 		Spec       ex.Data `json:"spec"`
 	}
-	if err := contractFile(path, &obj); err != nil {
+	if err := loadContract(path, &obj, &fileHash); err != nil {
 		if _, ok := err.(*os.PathError); ok {
 			return emit(5, "file", "Unreadable")
 		}
@@ -192,11 +206,24 @@ func runContract(args []string, out, stderr io.Writer) int {
 	if name == "validate" {
 		return emit(0, "spec", "StaticProfileValid")
 	}
-	if *mode == "cluster" {
-		return emit(6, "mode", "ApprovedClusterFixtureRequired")
-	}
+
 	if *scenario != "" && *scenario != "C01" && *scenario != "C09" {
 		return emit(6, "case", "AdditionalEvidenceRequired")
+	}
+	if *mode == "cluster" {
+		proof = "cluster-unverified"
+		if !*execute || *cfg == "" || *uid == "" || *profile != "" || *ns != "iacstack-lab" || !labContext.MatchString(*ctx) || fileHash != labPins[engine] || (*scenario != "" && *scenario != "C01") {
+			return emit(6, "mode", "ApprovedClusterFixtureRequired")
+		}
+		client, err := open(*cfg, *ctx)
+		if err != nil {
+			return emit(5, "context", "LabUnavailable")
+		}
+		code, reason := exerciseLab(parent, client, engine, *ns, *uid, obj.Spec, &receipt)
+		if code == 0 {
+			proof = "cluster-plan"
+		}
+		return emit(code, "lab", reason)
 	}
 	intent := ex.Intent{Stack: "web", Namespace: "lab", UID: "sample", Generation: 1, Operation: ex.Apply, SourceRef: api.SourceRef{Repository: "lab", Path: "web", Version: "v1"}, Inputs: ex.Data{"label": "007", "enabled": false, "replicas": int64(0), "ports": []any{int64(443), int64(8443)}, "text": "false", "empty": "", "options": ex.Data{"flags": []any{}, "limits": ex.Data{}}}}
 	raw, _ := json.Marshal(intent)

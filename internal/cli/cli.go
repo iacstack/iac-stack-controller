@@ -76,7 +76,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	command := args[0]
 	args = args[1:]
 	if command == "contract" {
-		return runContract(args, stdout, stderr)
+		return contractCommand(ctx, args, stdout, stderr, openLab)
 	}
 	if command == "kubectl" {
 		return runOperatorCLI(ctx, args, getenv, stdout, stderr)

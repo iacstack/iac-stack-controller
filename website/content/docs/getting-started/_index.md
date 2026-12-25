@@ -5,6 +5,10 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
+## Recommended learning path
+
+Start with the manual approval scenario to understand intent, plan review and apply authorization. The existing installation and Kind quickstart still use direct apply for bootstrap; the manual-first executable quickstarts require separate qualification. Do not substitute runner versions or approval mechanisms in the published commands.
+
 ## Choose where to start
 
 | Track | What you need | First result |

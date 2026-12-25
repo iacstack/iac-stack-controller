@@ -64,6 +64,11 @@ func validateRunConfiguration(o *unstructured.Unstructured) error {
 	if mode != "" && mode != "Continuous" && mode != "OnDemand" {
 		return fmt.Errorf("invalid reconciliation mode")
 	}
+	if driftMode, present := reconciliation["driftCheckMode"]; present {
+		if mode == "OnDemand" || (driftMode != api.DriftReadOnly && driftMode != api.DriftReconcile) {
+			return fmt.Errorf("driftCheckMode requires Continuous and must be ReadOnly or Reconcile")
+		}
+	}
 	if mode == "OnDemand" {
 		life := obj(spec["lifecycle"])
 		if reconciliation["driftCheckInterval"] != nil || reconciliation["driftCheckSchedule"] != nil || yes(life["destroy"]) || life["deletionPolicy"] == "Destroy" {
@@ -596,7 +601,7 @@ func (rr *RunRequestReconciler) Reconcile(ctx context.Context, key ctrl.Request)
 		return done(r.rejectRequest(ctx, request, "Rejected", reason, detail))
 	}
 	workflowRef := str(obj(obj(stack.Object["spec"])["workflowRef"])["name"])
-	_, engine, engineErr := r.resolveStackEngine(workflowRef, stack.GetNamespace())
+	_, engine, engineErr := r.resolveStackEngine(ctx, workflowRef, stack.GetNamespace())
 	if engineErr != nil {
 		return done(r.rejectRequest(ctx, request, "Rejected", "UnknownWorkflow"))
 	}

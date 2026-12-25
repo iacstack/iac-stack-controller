@@ -4,6 +4,7 @@ import (
 	"context"
 	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -35,6 +36,9 @@ func (r *Reconciler) checkQueue(ctx context.Context, s, q *unstructured.Unstruct
 		if obj(obj(entry.Object["spec"])["stackRef"])["uid"] == string(s.GetUID()) && !requestTerminal(str(obj(entry.Object["status"])["phase"])) && entry.GetDeletionTimestamp().IsZero() {
 			items = append(items, entry)
 		}
+	}
+	if q == nil {
+		return len(items), nil
 	}
 	sort.Slice(items, func(i, j int) bool {
 		a, b := items[i].GetCreationTimestamp().Time, items[j].GetCreationTimestamp().Time
@@ -101,12 +105,24 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 	run := obj(ss["execution"])
 	reservation := obj(ss["check"])
 	reserved := reservation["phase"] == "Reserved" && reservation["uid"] == string(q.GetUID())
+	scheduled := len(q.GetName()) == len(scheduledCheckPrefix)+48 && strings.HasPrefix(q.GetName(), scheduledCheckPrefix)
+	if scheduled && !reserved {
+		// Only the scheduling CAS can grant a scheduled UID. A watch may
+		// observe CREATE a few milliseconds before the Stack update.
+		if status["acceptedAt"] == nil && r.clock().Before(q.GetCreationTimestamp().Add(30*time.Second)) {
+			return ctrl.Result{RequeueAfter: 2 * time.Second}, nil
+		}
+		return reject("LostReservation")
+	}
+	if scheduled && (reservation["trigger"] != "DriftCheck" || reservation["name"] != q.GetName() || !ex.ReadOnlyDrift(s)) {
+		return reject("StaleTarget")
+	}
 	base, err := Intent(s)
 	if err != nil || !s.GetDeletionTimestamp().IsZero() || spec["operation"] != "Check" || s.GetUID() == "" || q.GetUID() == "" || base["operation"] != "apply" || onDemand(s) {
 		return reject("UnsupportedTarget")
 	}
-	alias, eng, err := r.resolveStackEngine(str(obj(base["workflowRef"])["name"]), s.GetNamespace())
-	profile, supported := r.Checks[alias]
+	alias, eng, err := r.resolveStackEngine(ctx, str(obj(base["workflowRef"])["name"]), s.GetNamespace())
+	profile, supported := r.checkProfile(alias, eng)
 	if err != nil || !supported {
 		return reject("UnsupportedIntegration")
 	}
@@ -129,7 +145,7 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 			return done(err)
 		}
 		upRun := obj(obj(parent.Object["status"])["execution"])
-		upAlias, upEngine, e := r.resolveStackEngine(str(obj(obj(parent.Object["spec"])["workflowRef"])["name"]), k.Namespace)
+		upAlias, upEngine, e := r.resolveStackEngine(ctx, str(obj(obj(parent.Object["spec"])["workflowRef"])["name"]), k.Namespace)
 		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, sourceEvent(parent)) {
 			return reject("StaleSource")
 		}
@@ -169,7 +185,7 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 	if config.Suspend {
 		reason = "Suspended"
 	}
-	if reason == "" && (!conditionTrue(s, "Ready") || !equal(run["intent"], base) || run["result"] != "Ready" || run["closure"] != "Confirmed" || !equal(run["integration"], eng.Snapshot()) || run["workflowRef"] != alias || attemptEnd(run) == "") {
+	if reason == "" && (!conditionTrue(s, "Ready") || !sameDefinition(s, base, run) || (run["result"] != "Ready" && !preservesBase(run, claimed(ss, run))) || run["closure"] != "Confirmed" || !equal(run["integration"], eng.Snapshot()) || run["workflowRef"] != alias || attemptEnd(run) == "") {
 		reason = "WaitingForReady"
 	}
 	if reason != "" {
@@ -179,6 +195,9 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		return report("Waiting", reason)
 	}
 	resolved := obj(run["resolvedSource"])
+	if len(obj(run["runRequest"])) > 0 {
+		resolved = obj(ss["resolvedSource"])
+	}
 	if spec["resolutionHash"] != intentDigest(resolved) || !ex.ValidOpaque(str(resolved["reference"])) || !ex.ValidOpaque(str(resolved["binding"])) {
 		return reject("UnresolvedTarget")
 	}

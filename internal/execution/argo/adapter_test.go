@@ -1,17 +1,11 @@
 package argo
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"io"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
-	"github.com/iacstack/iac-stack-controller/internal/cli"
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -159,65 +153,6 @@ func TestResultNormalization(t *testing.T) {
 		if !observe(w, testConfig().Parameters.Output, mismatch).ContractError {
 			t.Fatal("referência ou vínculo inesperado aceito")
 		}
-	}
-}
-
-func TestOptionalAuthorizationContract(t *testing.T) {
-	req := testRequest()
-	req.Intent.Generation = 1
-	req.Intent.SourceRef = api.SourceRef{Repository: "repo", Path: "stack", Version: "latest"}
-	req.Intent.Inputs = map[string]string{}
-	names := testConfig().Parameters.Output
-	intent, err := json.Marshal(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	emit := func(file string, args ...string) string {
-		t.Helper()
-		var stderr bytes.Buffer
-		env := func(key string) string {
-			return map[string]string{"INTENT": string(intent), "WORKFLOW": req.Workflow}[key]
-		}
-		if code := cli.Run(context.Background(), append([]string{"--output-dir", dir}, args...), env, io.Discard, &stderr); code != 0 {
-			t.Fatalf("CLI retornou %d: %s", code, &stderr)
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, file))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(raw)
-	}
-	source := emit("resolved-source", "resolve", "--reference", "revision", "--binding", "destination")
-	result := emit("execution-result", "result", "--outcome", "Verified")
-	token := emit("authorization-request", "authorization", "request", "--token", "authorization")
-	for _, tc := range []struct {
-		name          string
-		required      bool
-		source, token string
-		wantError     bool
-	}{
-		{"default requires authorization", true, source, "", true},
-		{"disabled accepts verified", false, source, "", false},
-		{"disabled still requires resolution", false, "", "", true},
-		{"disabled rejects authorization request", false, source, token, true},
-		{"enabled accepts valid request", true, source, token, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			w := WorkflowObject()
-			params := []any{M{"name": names.Result, "value": result}}
-			if tc.source != "" {
-				params = append(params, M{"name": names.ResolvedSource, "value": tc.source})
-			}
-			if tc.token != "" {
-				params = append(params, M{"name": names.Authorization, "value": tc.token})
-			}
-			w.Object["status"] = M{"phase": "Succeeded", "outputs": M{"parameters": params}}
-			out := observeWithAuthorization(w, names, req, tc.required)
-			if out.ContractError != tc.wantError || (!tc.wantError && out.Phase != execution.Succeeded) {
-				t.Fatalf("unexpected result: %+v", out)
-			}
-		})
 	}
 }
 

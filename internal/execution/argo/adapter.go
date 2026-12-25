@@ -2,8 +2,10 @@ package argo
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"k8s.io/apimachinery/pkg/runtime"
 	"strconv"
 	"strings"
 
@@ -29,6 +31,10 @@ type Adapter struct {
 	Client client.Client
 	Reader client.Reader
 	Config WorkflowConfig
+	// Dynamic registrations submit the exact reviewed spec inline. Only its
+	// digest is persisted on the stack, never the template body.
+	Registration M
+	Inline       M
 }
 
 var _ execution.Engine = (*Adapter)(nil)
@@ -38,7 +44,18 @@ func str(v any) string { s, _ := v.(string); return s }
 func arr(v any) []any  { a, _ := v.([]any); return a }
 
 func (a *Adapter) Validate() error { return a.Config.Validate() }
-func (a *Adapter) Snapshot() M     { return a.Config.Snapshot() }
+func (a *Adapter) Snapshot() M {
+	snap := a.Config.Snapshot()
+	if a.Registration != nil {
+		snap["registration"] = a.Registration
+	}
+	return snap
+}
+
+func inlineDigest(spec M) string {
+	b, _ := json.Marshal(spec)
+	return fmt.Sprintf("%x", sha256.Sum256(b))
+}
 
 // ForStackNamespace returns a dedicated adapter with a concrete execution binding.
 func (a *Adapter) ForStackNamespace(namespace string) (execution.Engine, error) {
@@ -91,6 +108,21 @@ func (a *Adapter) body(req execution.Request) (*unstructured.Unstructured, error
 		"workflowTemplateRef": M{"name": a.Config.TemplateRef.Name},
 		"arguments":           M{"parameters": []any{M{"name": a.Config.Parameters.Input.Intent, "value": string(intent)}}},
 	}
+	if a.Registration != nil {
+		if a.Inline == nil || inlineDigest(a.Inline) != a.Registration["digest"] {
+			return nil, fmt.Errorf("registered template unavailable")
+		}
+		annotations := w.GetAnnotations()
+		if annotations == nil {
+			annotations = map[string]string{}
+		}
+		data, _ := json.Marshal(a.Snapshot())
+		annotations["iacstack.io/native-binding"] = string(data)
+		w.SetAnnotations(annotations)
+		spec := runtime.DeepCopyJSON(a.Inline)
+		spec["arguments"] = obj(w.Object["spec"])["arguments"]
+		w.Object["spec"] = spec
+	}
 	return w, nil
 }
 
@@ -106,14 +138,30 @@ func (a *Adapter) Create(ctx context.Context, req execution.Request) error {
 	return err
 }
 
+// Matches checks the same execution binding for read-only history discovery.
+func (a *Adapter) Matches(w *unstructured.Unstructured, req execution.Request) bool {
+	return a.valid(w, req)
+}
+
 func (a *Adapter) valid(w *unstructured.Unstructured, req execution.Request) bool {
 	labels, spec := w.GetLabels(), obj(w.Object["spec"])
 	if w.GetName() != req.Workflow || w.GetNamespace() != a.Config.Namespace ||
 		labels[workflowLabel] != workflowLabelValue ||
 		labels[uidLabel] != req.Intent.UID || stackName(w) != req.Intent.Stack ||
 		(labels[stackNamespaceKey] != "" && labels[stackNamespaceKey] != req.Intent.Namespace) ||
-		spec["serviceAccountName"] != a.Config.ServiceAccountName ||
-		obj(spec["workflowTemplateRef"])["name"] != a.Config.TemplateRef.Name ||
+		spec["serviceAccountName"] != a.Config.ServiceAccountName {
+		return false
+	}
+	if a.Registration != nil {
+		original := runtime.DeepCopyJSON(spec)
+		if original["shutdown"] == "Terminate" {
+			delete(original, "shutdown")
+		}
+		original["arguments"] = M{"parameters": []any{M{"name": a.Config.Parameters.Input.Intent}}}
+		if inlineDigest(original) != a.Registration["digest"] {
+			return false
+		}
+	} else if obj(spec["workflowTemplateRef"])["name"] != a.Config.TemplateRef.Name ||
 		obj(spec["workflowTemplateRef"])["clusterScope"] == true {
 		return false
 	}

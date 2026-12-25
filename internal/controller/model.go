@@ -1,13 +1,11 @@
 package controller
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
 	"io/fs"
 	"regexp"
-	"strings"
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -174,14 +172,8 @@ func retryDelay(p api.RetryPolicy, attempt int64) (time.Duration, error) {
 }
 func execution(d, old M, trigger string, attempt int64) M {
 	sequence := num(old["sequence"]) + 1
-	sum := sha256.Sum256([]byte(canonical(d)))
-	suffix := fmt.Sprintf("-%x-%d", sum[:8], sequence)
-	prefix := strings.ReplaceAll(str(d["stack"]), ".", "-")
-	// Argo usa o nome do Workflow como valor de label dos Pods.
-	if limit := 63 - len(suffix); len(prefix) > limit {
-		prefix = strings.TrimRight(prefix[:limit], "-")
-	}
-	return M{"intent": d, "intentHash": fmt.Sprintf("%x", sum), "workflow": prefix + suffix, "sequence": sequence, "attempt": attempt, "trigger": trigger, "phase": string(execengine.Pending)}
+	id := execengine.AttemptIdentity(d, sequence)
+	return M{"intent": d, "intentHash": id.IntentHash, "workflow": id.Workflow, "sequence": sequence, "attempt": attempt, "trigger": trigger, "phase": string(execengine.Pending)}
 }
 func conditionTrue(o *unstructured.Unstructured, kind string) bool {
 	status := obj(o.Object["status"])

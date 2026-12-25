@@ -13,6 +13,7 @@ import (
 
 // Config é o contrato de instalação, mantido pelo Platform Team.
 type Config struct {
+	NativeWorkflows []NativeProfile     `json:"nativeWorkflows,omitempty"`
 	Windows         []Window            `json:"driftRemediationWindows,omitempty"`
 	Controller      ControllerConfig    `json:"controller"`
 	Workflow        argo.WorkflowConfig `json:"workflow,omitempty"`
@@ -102,11 +103,17 @@ func (c Config) Validate() error {
 		return err
 	}
 	_, _, err := c.Integrations()
-	return err
+	if err != nil {
+		return err
+	}
+	return c.validateNative()
 }
 
 // Integrations resolves the installation allowlist and its default alias.
 func (c Config) Integrations() (string, map[string]NamedWorkflow, error) {
+	if len(c.Workflows) == 0 && c.Workflow == (argo.WorkflowConfig{}) && len(c.NativeWorkflows) > 0 && c.DefaultWorkflow == "" {
+		return "", map[string]NamedWorkflow{}, nil
+	}
 	if len(c.Workflows) == 0 {
 		if err := c.Workflow.Validate(); err != nil {
 			return "", nil, err

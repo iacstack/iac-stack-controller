@@ -31,9 +31,13 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- if and (not $default) (eq (len .Values.workflows) 1) -}}
   {{- $default = (index .Values.workflows 0).name -}}
 {{- end -}}
-{{- if not (hasKey $names $default) -}}
+{{- if and (not (hasKey $names $default)) (or (gt (len $names) 0) (not .Values.nativeWorkflows) (ne $default "")) -}}
   {{- fail "defaultWorkflow must name an integration in workflows" -}}
 {{- end -}}
+{{- with .Values.nativeWorkflows }}
+nativeWorkflows:
+{{- toYaml . | nindent 2 }}
+{{- end }}
 controller:
   stackNamespace: {{ include "iacstack.stackNamespace" . | quote }}
   watchAllNamespaces: {{ .Values.controller.watchAllNamespaces }}

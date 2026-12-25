@@ -88,6 +88,8 @@ func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructure
 		return "ExecutionMissing", nil
 	case run["reason"] != "ExecutionFailed" || run["result"] != "Failed":
 		return "NotTechnicalFailure", nil
+	case periodic(run) && execengine.ReadOnlyDrift(s):
+		return "ReadOnlyDrift", nil
 	case c.suspended:
 		return "Suspended", nil
 	case c.dependency != "":

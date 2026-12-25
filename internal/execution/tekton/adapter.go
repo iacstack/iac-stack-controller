@@ -40,7 +40,8 @@ type Config struct {
 }
 type Adapter struct {
 	client.Client
-	Reader client.Reader
+	Reader       client.Reader
+	Registration M
 	Config
 }
 
@@ -59,6 +60,14 @@ func (a *Adapter) ForStackNamespace(ns string) (ex.Engine, error) {
 	}
 	return &b, b.Validate()
 }
+func (a *Adapter) Snapshot() M {
+	s := a.Config.Snapshot()
+	if a.Registration != nil {
+		s["registration"] = a.Registration
+	}
+	return s
+}
+
 func (c Config) Snapshot() M {
 	s := M{"engine": "tekton", "apiVersion": "tekton.dev/v1", "kind": "PipelineRun", "namespace": c.Namespace, "serviceAccountName": c.Account, "pipelineRef": c.Pipeline.Name, "sha256": c.Pipeline.SHA256, "controllerClaim": true}
 	if c.ReviewDigest {
@@ -83,6 +92,9 @@ const gateKind = "IaCStackApprovalGate"
 func custom(ref M) bool {
 	return ref["kind"] == gateKind && ref["apiVersion"] == gateVersion && str(ref["name"]) == "" && ref["resolver"] == nil
 }
+
+// AllowedPipeline checks the native profile before exposing an alias.
+func AllowedPipeline(s M) bool { return safePipeline(s) }
 func safePipeline(s M) bool {
 	spaces := arr(s["workspaces"])
 	if len(spaces) > 1 || len(spaces) == 1 && obj(spaces[0])["name"] != "work" {
@@ -128,7 +140,7 @@ func (a *Adapter) Create(ctx context.Context, req ex.Request) error {
 		return err
 	}
 	spec := obj(p.Object["spec"])
-	if Digest(spec) != a.Pipeline.SHA256 || !safePipeline(spec) {
+	if Digest(spec) != a.Pipeline.SHA256 || !safePipeline(spec) || (a.Registration != nil && string(p.GetUID()) != a.Registration["templateUID"]) {
 		return fmt.Errorf("untrusted Pipeline definition or unsupported task topology")
 	}
 	pr := Native("PipelineRun")
@@ -138,6 +150,11 @@ func (a *Adapter) Create(ctx context.Context, req ex.Request) error {
 	body := M{"pipelineSpec": spec, "params": params(req), "taskRunTemplate": M{"serviceAccountName": a.Account}, "timeouts": M{"pipeline": "26h0m0s"}}
 	if len(arr(spec["workspaces"])) > 0 {
 		body["workspaces"] = []any{M{"name": "work", "volumeClaimTemplate": M{"spec": M{"accessModes": []any{"ReadWriteOnce"}, "resources": M{"requests": M{"storage": "1Gi"}}}}}}
+	}
+	if a.Registration != nil {
+		annotations := pr.GetAnnotations()
+		annotations["iacstack.io/native-binding"] = wire(a.Snapshot())
+		pr.SetAnnotations(annotations)
 	}
 	pr.Object["spec"] = body
 	return a.Client.Create(ctx, pr)
@@ -149,6 +166,10 @@ func (a *Adapter) parent(ctx context.Context, req ex.Request) (*Object, error) {
 	}
 	return pr, nil
 }
+
+// Matches checks the same execution binding for read-only history discovery.
+func (a *Adapter) Matches(pr *Object, req ex.Request) bool { return a.valid(pr, req) }
+
 func (a *Adapter) valid(pr *Object, req ex.Request) bool {
 	s := obj(pr.Object["spec"])
 	annotations := pr.GetAnnotations()

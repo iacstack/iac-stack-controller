@@ -49,6 +49,7 @@ func (a *Adapter) update(ctx context.Context, gate *Object, state, reason, plan 
 type GateReconciler struct {
 	Reader  client.Reader
 	Resolve func(string, string) (*Adapter, error)
+	Restore func(context.Context, string, string, M) (*Adapter, error)
 	Watches func(string) bool
 }
 
@@ -80,7 +81,13 @@ func (g GateReconciler) Reconcile(ctx context.Context, key reconcile.Request) (r
 	if x["workflowUID"] != string(pr.GetUID()) {
 		return reconcile.Result{RequeueAfter: 10 * time.Second}, nil
 	}
-	a, err := g.Resolve(str(x["workflowRef"]), ns)
+	var a *Adapter
+	var err error
+	if g.Restore != nil && obj(x["integration"])["registration"] != nil {
+		a, err = g.Restore(ctx, str(x["workflowRef"]), ns, obj(x["integration"]))
+	} else {
+		a, err = g.Resolve(str(x["workflowRef"]), ns)
+	}
 	if err != nil || a == nil || a.Namespace != key.Namespace || wire(x["integration"]) != wire(a.Snapshot()) {
 		return reconcile.Result{}, nil
 	}

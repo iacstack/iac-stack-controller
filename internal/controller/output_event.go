@@ -42,7 +42,7 @@ func (r *Reconciler) capabilities(alias string, engine ex.Engine, intent M, stac
 	} else if yes(snap["controllerClaim"]) {
 		protocol = "ControllerClaimV1"
 	}
-	profile, ok := r.Checks[alias]
+	profile, ok := r.checkProfile(alias, engine)
 	caps := M{"version": "v1", "alias": alias, "engine": fallback(str(snap["engine"]), "argo"), "claimProtocol": protocol, "check": ok, "retry": authorizationRequired(snap), "reviewDigest": yes(snap["reviewDigest"]), "generation": intent["generation"], "intentHash": intentDigest(intent), "integrationHash": intentDigest([]any{snap, profile})}
 	if resolved := obj(obj(stack.Object["status"])["resolvedSource"]); len(resolved) > 0 {
 		caps["resolutionHash"] = intentDigest(resolved)
@@ -133,7 +133,7 @@ func (r *Reconciler) dispatch(ctx context.Context, o *unstructured.Unstructured,
 			return nil
 		}
 		d, err := Intent(target)
-		alias, eng, lookup := r.resolveStackEngine(str(obj(obj(target.Object["spec"])["workflowRef"])["name"]), target.GetNamespace())
+		alias, eng, lookup := r.resolveStackEngine(ctx, str(obj(obj(target.Object["spec"])["workflowRef"])["name"]), target.GetNamespace())
 		caps := M{"alias": alias, "integrationHash": intentDigest(nil), "intentHash": intentDigest(d)}
 		if err == nil && lookup == nil {
 			caps = r.capabilities(alias, eng, d, target)
@@ -214,6 +214,7 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 			obj(next["check"])["reason"] = "CheckRequestMissing"
 			obj(next["check"])["closure"] = "Unknown"
 		}
+		r.completeScheduledCheck(o, next, run, caps, q)
 		o.Object["status"] = next
 		return true, ctrl.Result{Requeue: true}, r.Status().Update(ctx, o)
 	}

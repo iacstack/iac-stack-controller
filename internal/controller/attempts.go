@@ -234,6 +234,18 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		switch {
 		case run["reason"] == "OutcomeUncertain":
 			return done(nil)
+		case execengine.ReadOnlyDrift(o) && periodic(run) && run["result"] != "Ready":
+			// A failed, interrupted or window-deferred mutable attempt cannot
+			// become a retry under ReadOnly. Require fresh explicit governance.
+			reconcileRequest, err = r.pendingReconcileRequest(ctx, o, status)
+			if err != nil {
+				return done(err)
+			}
+			if reconcileRequest == nil {
+				delete(run, "nextRetryAt")
+				return done(r.report(ctx, o, "ReconcileBlocked", "ReadOnlyDrift", "Verify the previous periodic attempt before requesting explicit reconciliation.", M{"execution": run}))
+			}
+			trigger = "OnDemand"
 		case manualRetry && (run["result"] == "Failed" || run["result"] == "ReconcileBlocked"):
 			trigger = "ManualRetry"
 			if conditions.retry != nil {
@@ -259,6 +271,10 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 				}
 			}
 			now := r.clock()
+			// Switching modes must not replay the occurrence just observed.
+			if last, err := time.Parse(time.RFC3339Nano, str(status["lastScheduledCheckTime"])); err == nil && last.After(finished) {
+				finished = last
+			}
 			due, wait := drift.driftDue(finished, now)
 			if run["reason"] == windowWait && !due {
 				if drift.calendar == nil && drift.interval == 0 {
@@ -308,6 +324,9 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 				scheduleKind, scheduledFor = "Cron", now.Truncate(minute)
 			} else {
 				scheduleKind, scheduledFor = "Interval", finished.Add(drift.interval)
+			}
+			if execengine.ReadOnlyDrift(o) {
+				return r.scheduleReadOnly(ctx, o, run, target, scheduleKind, scheduledFor)
 			}
 		case run["result"] == "Failed":
 			delay, err := retryDelay(retryPolicy, num(run["attempt"]))

@@ -22,6 +22,8 @@ type Reconciler struct {
 	Checks             map[string]CheckProfile
 	Reader             client.Reader // Leitura consistente antes de decisões de autorização.
 	Engines            map[string]execengine.Engine
+	Native             map[string]NativeProfile
+	NativeCache        client.Reader
 	DefaultWorkflow    string
 	StackNamespace     string
 	WatchAllNamespaces bool
@@ -32,7 +34,11 @@ type Reconciler struct {
 // resolveEngine uses only installation-authorized aliases. It never mutates the
 // reconciler: concurrent stacks may use different integrations.
 // resolveStackEngine pins an optional namespace-aware integration before taking its snapshot.
-func (r *Reconciler) resolveStackEngine(name, namespace string) (string, execengine.Engine, error) {
+func (r *Reconciler) resolveStackEngine(ctx context.Context, name, namespace string) (string, execengine.Engine, error) {
+	if _, static := r.Engines[name]; !static && name != "" && r.Native[namespace].Namespace != "" {
+		engine, err := r.nativeEngine(ctx, name, namespace)
+		return name, engine, err
+	}
 	alias, engine, err := r.resolveEngine(name)
 	if err != nil {
 		return alias, nil, err
@@ -179,8 +185,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if s.WorkflowRef != nil {
 		desiredRef = s.WorkflowRef.Name
 	}
-	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(desiredRef, o.GetNamespace())
-	if r.Checks != nil {
+	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(ctx, desiredRef, o.GetNamespace())
+	if r.Checks != nil || obj(status["check"])["phase"] == "Reserved" {
 		if handled, res, err := r.reconcileCheckState(ctx, o, status, run, d, desiredName, desiredEngine, desiredErr, e); handled {
 			return res, err
 		}
@@ -200,7 +206,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		// Legacy attempts without an alias can only use the current default
 		// and must still match their persisted integration snapshot.
 		var selectionErr error
-		selectedName, engine, selectionErr = r.resolveStackEngine(selectedName, o.GetNamespace())
+		if snapshot := obj(run["integration"]); snapshot["registration"] != nil {
+			engine, selectionErr = r.RestoreNative(ctx, selectedName, o.GetNamespace(), snapshot)
+		} else {
+			selectedName, engine, selectionErr = r.resolveStackEngine(ctx, selectedName, o.GetNamespace())
+		}
 		if selectionErr != nil {
 			return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Integração da tentativa indisponível; restaurar configuração anterior.", M{}))
 		}
@@ -228,6 +238,13 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		w, err = engine.Get(ctx, request)
 		if err != nil {
 			return done(err)
+		}
+		if w == nil && obj(run["integration"])["registration"] != nil && !yes(run["created"]) && str(run["workflowUID"]) == "" {
+			// A new submission must still refer to exactly the reserved revision.
+			if desiredErr != nil || selectedName != desiredName || !equal(desiredEngine.Snapshot(), engine.Snapshot()) {
+				return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Restore the reserved native template before submission.", M{}))
+			}
+			engine = desiredEngine
 		}
 		if w != nil && (!w.Valid || (str(run["workflowUID"]) != "" && w.UID != str(run["workflowUID"]))) {
 			run["invalidExecution"] = true
@@ -294,7 +311,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 	eligible := dependency == ""
 	logger.V(1).Info("dependencies evaluated", "event", "dependency.evaluated", "eligible", eligible, "reason", dependency)
-	changed := !sameDefinition(o, d, run) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
+	changed := !sameDefinition(o, d, run) || (desiredErr != nil && !(active && obj(run["integration"])["registration"] != nil)) || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
 	if !active && !changed && (run["result"] == "Ready" || run["result"] == "RunSucceeded") && len(obj(run["integration"])) > 0 && desiredEngine != nil {
 		// A completed stack must converge on a changed registered target.
 		// In-flight attempts remain bound to their original snapshot above.

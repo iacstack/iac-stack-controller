@@ -158,7 +158,7 @@ spec:
                   x-kubernetes-validations:
                     - rule: "!(has(self.driftCheckInterval) && has(self.driftCheckSchedule))"
                       message: Configure either driftCheckInterval or driftCheckSchedule, not both.
-                    - rule: "!has(self.mode) || self.mode != 'OnDemand' || (!has(self.driftCheckInterval) && !has(self.driftCheckSchedule))"
+                    - rule: "!has(self.mode) || self.mode != 'OnDemand' || (!has(self.driftCheckInterval) && !has(self.driftCheckSchedule) && !has(self.driftCheckMode))"
                       message: OnDemand does not permit periodic drift schedules.
                   properties:
                     mode:
@@ -170,6 +170,10 @@ spec:
                       type: string
                       pattern: '^([0-9]+(s|m|h))+$'
                       description: Intervalo de verificação de drift, não de apply automático.
+                    driftCheckMode:
+                      type: string
+                      enum: [Reconcile, ReadOnly]
+                      description: Periodic checks use normal governance by default. ReadOnly requires an isolated check profile and never starts remediation.
                     driftCheckSchedule:
                       type: object
                       required: [cron, timeZone]
@@ -380,6 +384,10 @@ spec:
                 lastCheckTime:
                   type: string
                   format: date-time
+                lastScheduledCheckTime:
+                  type: string
+                  format: date-time
+                  description: Completion or refusal time of the last scheduled read-only check. Used for cadence only.
                 resolvedSource:
                   type: object
                   description: Revisão imutável e vínculo do destino confirmados pelo executor.

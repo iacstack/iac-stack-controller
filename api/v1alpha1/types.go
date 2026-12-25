@@ -111,6 +111,11 @@ type DriftCheckSchedule struct {
 	TimeZone string `json:"timeZone"`
 }
 
+const (
+	DriftReadOnly  = "ReadOnly"
+	DriftReconcile = "Reconcile"
+)
+
 type StackSpec struct {
 	WorkflowRef      *WorkflowRef            `json:"workflowRef,omitempty"`
 	SourceRef        SourceRef               `json:"sourceRef"`
@@ -125,6 +130,7 @@ type StackSpec struct {
 	Reconciliation struct {
 		Mode               ReconciliationMode  `json:"mode,omitempty"`
 		DriftCheckInterval string              `json:"driftCheckInterval,omitempty"`
+		DriftCheckMode     string              `json:"driftCheckMode,omitempty"`
 		DriftCheckSchedule *DriftCheckSchedule `json:"driftCheckSchedule,omitempty"`
 		RetryPolicy        RetryPolicy         `json:"retryPolicy,omitempty"`
 	} `json:"reconciliation,omitempty"`

@@ -1,17 +1,22 @@
 """Prove each opt-in profile supplements the shared matrix and fails closed."""
 
 import json
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import yaml
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import qualification as q  # noqa: E402
+from adoption.typed.smoke import CASES as TYPED_CASES  # noqa: E402
 from run import SCENARIOS  # noqa: E402
 
 
@@ -78,6 +83,53 @@ class ProfileTests(unittest.TestCase):
                              {"setup", "quickstart", "helm-uninstall", "cleanup"})
         with self.assertRaises(ValueError):
             q.selection("argo-contracts", "governed")
+
+    def test_typed_inputs_are_dispatch_only_and_require_native_pairs(self):
+        args = ("typed-inputs", "mixed", "both")
+        self.assertEqual(q.plan(args[0], Path("tmp")), (*args[1:], ["bash", "tests/e2e/adoption/typed/qualify.sh"]))
+        with self.assertRaises(ValueError):
+            q.selection(args[0], "governed")
+        validate = self.workflow["jobs"]["evidence"]["steps"][-1]["run"]
+        self.assertIn(args[0], validate)
+        if sys.platform == "linux":
+            for event, targeted, reuse, valid in (("workflow_dispatch", "", "", True),
+                                                  ("workflow_dispatch", "window", "", False),
+                                                  ("workflow_dispatch", "", "123", False),
+                                                  ("schedule", "", "", False)):
+                env = dict(PROFILE=args[0], TEKTON_CASES=targeted, REUSE_RUN_ID=reuse, GITHUB_EVENT_NAME=event)
+                self.assertEqual(subprocess.run(["bash", "-e", "-c", validate], env=env).returncode == 0, valid)
+        line = "PASS case=typed-values engine=tekton binary=tofu child=TaskRun check=plan"
+        self.assertEqual(q.marker(line, *args), line)
+        for src, bad in (("tekton", "argo"), ("tofu", "terraform"), ("TaskRun", "Workflow"),
+                         ("plan", "payload"), ("typed-values", "unrelated")):
+            self.assertIsNone(q.marker(line.replace(src, bad), *args))
+
+    def test_typed_gate_rejects_duplicate_engine_missing_cleanup_or_failure(self):
+        def markers(engine, tool, child):
+            return [f"PASS case=typed-{case} engine={engine} binary={tool} child={child} check=plan"
+                    for case in TYPED_CASES]
+
+        argo = markers("argo", "terraform", "Workflow")
+        tekton = markers("tekton", "tofu", "TaskRun")
+        setup = "PASS case=setup engine=mixed binary=both child=none check=both_ready"
+        cleanup = "PASS case=cleanup engine=mixed binary=both child=none check=lab_removed"
+        complete = [setup, *argo, *tekton, cleanup]
+        failure = tekton[0].replace("PASS", "FAIL").replace("check=plan", "check=line_123")
+        self.assertEqual(len(q.required("typed-inputs")), 12)
+        with (tempfile.TemporaryDirectory() as tmp, patch.dict(q.os.environ, RUNNER_TEMP=tmp),
+              patch.object(sys, "argv", ["qualification.py", "typed-inputs"]), patch.object(q.os, "chdir"),
+              patch.object(q.subprocess, "check_output", return_value=""), patch.object(q.subprocess, "Popen") as popen,
+              redirect_stdout(StringIO()) as log):
+            proc = popen.return_value.__enter__.return_value
+            proc.wait.return_value = 0
+            proc.stdout = [line.encode() for line in [*complete, "::notice::private"]]
+            q.main()
+            self.assertNotIn("private", log.getvalue())
+            for lines, reason in (([setup, *argo, *argo, cleanup], "tekton/typed-"),
+                                  (complete[:-1], "cleanup"), ([*complete, failure], "Failed typed-inputs")):
+                proc.stdout = [line.encode() for line in lines]
+                with self.assertRaisesRegex(SystemExit, reason):
+                    q.main()
 
     def test_only_bounded_markers_for_the_selected_engine_and_tool(self):
         line = "PASS case=governed engine=tekton binary=tofu child=CustomRun check=approval_identity"

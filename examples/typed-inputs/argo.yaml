@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: typed-inputs
+  namespace: argo-workflows
+spec:
+  serviceAccountName: typed-inputs
+  entrypoint: plan
+  arguments:
+    parameters:
+      - name: intent
+  templates:
+    - name: plan
+      activeDeadlineSeconds: 180
+      container:
+        image: typed-terraform:dev
+        imagePullPolicy: Never
+        command: [python3, -B, /opt/typed/run.py, argo]
+        env:
+          - {name: INTENT, value: "{{workflow.parameters.intent}}"}
+          - {name: WORKFLOW, value: "{{workflow.name}}"}
+          - {name: IACSTACK_WORKFLOW_UID, value: "{{workflow.uid}}"}
+        securityContext:
+          allowPrivilegeEscalation: false
+          runAsNonRoot: true
+          capabilities: {drop: [ALL]}
+          seccompProfile: {type: RuntimeDefault}
+      outputs:
+        parameters:
+          - name: execution-binding
+            globalName: execution-binding
+            valueFrom: {path: /tmp/resolved-source, default: ""}
+          - name: execution-result
+            globalName: execution-result
+            valueFrom: {path: /tmp/execution-result, default: ""}

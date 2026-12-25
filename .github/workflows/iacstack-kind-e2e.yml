@@ -8,7 +8,7 @@ on:
       profile:
         description: Select a regression matrix or a single supplementary profile
         type: choice
-        options: [full, adoption-pvc, continuous, argo-contracts, tekton-terraform, tekton-tofu, terraform-v040]
+        options: [full, adoption-pvc, typed-inputs, continuous, argo-contracts, tekton-terraform, tekton-tofu, terraform-v040]
         default: full
       tekton_cases:
         description: Optional targeted Tekton retest only, space-separated scenario names
@@ -78,7 +78,7 @@ jobs:
             exit 0
           fi
           case "$PROFILE" in
-            adoption-pvc|continuous|argo-contracts|tekton-terraform|tekton-tofu)
+            adoption-pvc|typed-inputs|continuous|argo-contracts|tekton-terraform|tekton-tofu)
               [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$REUSE_RUN_ID" ]]
               exit 0 ;;
           esac
@@ -179,7 +179,7 @@ jobs:
     needs: evidence
     if: >-
       github.event_name == 'workflow_dispatch' &&
-      contains(fromJSON('["adoption-pvc","continuous","argo-contracts","tekton-terraform","tekton-tofu"]'), inputs.profile)
+      contains(fromJSON('["adoption-pvc","typed-inputs","continuous","argo-contracts","tekton-terraform","tekton-tofu"]'), inputs.profile)
     name: ${{ inputs.tekton_cases && 'Kind targeted retest' || 'Kind' }} / ${{ inputs.profile }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ startsWith(inputs.profile, 'tekton-') && 160 || 60 }}
@@ -226,7 +226,7 @@ jobs:
         run: |
           test "$EVIDENCE" = success
           case "$PROFILE" in
-            adoption-pvc|continuous|argo-contracts|tekton-terraform|tekton-tofu)
+            adoption-pvc|typed-inputs|continuous|argo-contracts|tekton-terraform|tekton-tofu)
               test "$MATRIX_RESULT" = skipped
               test "$ADDITIONAL_RESULT" = success
               exit 0 ;;

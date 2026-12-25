@@ -1,0 +1,48 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: typed-inputs
+  namespace: typed-tekton
+spec:
+  params:
+    - {name: intent, type: string}
+  tasks:
+    - name: plan
+      params:
+        - {name: intent, value: "$(params.intent)"}
+        - {name: uid, value: "$(context.pipelineRun.uid)"}
+      taskSpec:
+        params:
+          - {name: intent, type: string}
+          - {name: uid, type: string}
+        results:
+          - {name: signal, type: string}
+          - {name: decision, type: string}
+          - {name: plan-id, type: string}
+        steps:
+          - name: main
+            image: typed-tofu:dev
+            imagePullPolicy: Never
+            command: [python3, -B, /opt/typed/run.py, tekton]
+            env:
+              - {name: INTENT, value: "$(params.intent)"}
+              - {name: IACSTACK_WORKFLOW_UID, value: "$(params.uid)"}
+            securityContext:
+              allowPrivilegeEscalation: false
+              runAsNonRoot: true
+              capabilities: {drop: [ALL]}
+              seccompProfile: {type: RuntimeDefault}
+    # The adapter requires an apply task. NoChanges skips it. Even if invoked
+    # unexpectedly it fails without running any operation or making a claim.
+    - name: apply
+      runAfter: [plan]
+      when:
+        - input: "$(tasks.plan.results.decision)"
+          operator: in
+          values: [Allow, RequireApproval]
+      taskSpec:
+        steps:
+          - name: main
+            image: typed-tofu:dev
+            imagePullPolicy: Never
+            command: [/usr/bin/false]

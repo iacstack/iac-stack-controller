@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 
-from run import BASELINE, CHANGE, STACKS, TARGET, Lab, configmap, require_cidr
+from run import BASELINE, CHANGE, STACKS, TARGET, Lab, configmap, independent_template, require_cidr
 
 NAME = "continuous-request"
 RESOURCE = "iacstackrunrequest"
@@ -58,6 +58,16 @@ def wait_phase(lab, ticket, phase):
 
 def exercise(lab):
     with checkpoint("admission"):
+        # The shared fixture calls its private script with "mutate". Keep that
+        # command intact, but register this lab's native apply task under a
+        # recognized diagnostic role. Arbitrary template names stay private.
+        template = independent_template("iacstack-claim", True, lab.runner_image, lab.args.engine)
+        tasks = template["spec"]["templates"]
+        task = next(entry for entry in tasks if entry["name"] == "mutate")
+        assert task["container"]["args"] == ["mutate"]
+        task["name"] = "apply"
+        tasks[0]["steps"][-1][0] = {"name": "apply", "template": "apply"}
+        lab.apply(template)
         lab.new(NAME, workflow="iacstack-claim", inputs={"cidr": BASELINE, "second": "false"},
                 allowedOverrides={"cidr": {"enum": [BASELINE, CHANGE]}, "second": {"enum": ["true", "false"]}})
         base = lab.terminal(NAME, "Ready", reason="Verified")
@@ -77,7 +87,12 @@ def exercise(lab):
         assert failed["closure"] == "Confirmed" and failed["sequence"] == 2
         run = lab.execution(NAME)
         assert run["workflowUID"] == failed["workflow"]["uid"] and run["trigger"] == "RunRequest"
-        assert run["failedStep"] and run["exitCode"] == 1
+        assert run["failedStep"] == "apply" and run["exitCode"] == 1
+        assert run["failureWorkflowUID"] == run["workflowUID"]
+        native = lab.active_workflow(NAME)
+        assert native["metadata"]["uid"] == run["workflowUID"]
+        node = native["status"]["nodes"][run["failedNodeID"]]
+        assert node["templateName"] == "apply" and node["outputs"]["exitCode"] == "1"
         assert not lab.stack(NAME)["status"].get("claim")
         require_cidr(lab, NAME, BASELINE)
 

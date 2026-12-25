@@ -14,9 +14,11 @@ from parity.suite import inventory
 ROOT = Path(__file__).resolve().parents[2]
 ARGO = ("managed-approval", "s3-state", "html-report")
 ADOPTION = {"bootstrap", "review", "approve", "readonly", "event", "reject", "cleanup"}
-PROFILES = ("continuous", "adoption-pvc", "argo-contracts", "tekton-terraform", "tekton-tofu")
+TYPED = {"argo": ("terraform", "Workflow"), "tekton": ("tofu", "TaskRun")}
+TYPED_CASES = {"typed-values", "typed-empty", "typed-omitted", "typed-wrong-type", "typed-event"}
+PROFILES = ("continuous", "adoption-pvc", "typed-inputs", "argo-contracts", "tekton-terraform", "tekton-tofu")
 MARKER = re.compile(
-    r"(START|ASSERT|PASS|FAIL) case=([a-z0-9-]{1,64}) engine=(argo|tekton) binary=(terraform|tofu)"
+    r"(START|ASSERT|PASS|FAIL) case=([a-z0-9-]{1,64}) engine=(argo|tekton|mixed) binary=(terraform|tofu|both)"
     r" child=(none|CustomRun|TaskRun|Workflow|PipelineRun) check=([a-z0-9_-]{1,64})"
 )
 
@@ -36,6 +38,8 @@ def selection(profile, raw):
 
 
 def plan(profile, dest, selected=()):
+    if profile == "typed-inputs":
+        return "mixed", "both", ["bash", "tests/e2e/adoption/typed/qualify.sh"]
     if profile == "continuous":
         return "argo", "terraform", [sys.executable, "-Bu", "tests/e2e/continuous.py", str(dest)]
     if profile == "adoption-pvc":
@@ -64,12 +68,36 @@ def marker(line, profile, engine, binary):
                 return f"FAIL case={case} engine=argo binary=terraform child=Workflow check=scenario"
         return None
     match = MARKER.fullmatch(line)
+    if match and profile == "typed-inputs":
+        outcome, case, driver, tool, child, check = match.groups()
+        if driver == "mixed":
+            if (tool, child) != ("both", "none") or case not in {"setup", "cleanup"}:
+                return None
+            target = "both_ready" if case == "setup" else "lab_removed"
+        elif TYPED.get(driver) == (tool, child) and case in TYPED_CASES | {"typed-setup"}:
+            target = "plan" if case in TYPED_CASES else None
+        else:
+            return None
+        if outcome == "PASS" and check == target:
+            return line
+        if outcome == "FAIL" and (check == "lab_removed" or re.fullmatch(r"line_[0-9]+", check)):
+            return line
+        return None
     if match and match.group(3, 4) == (engine, binary):
         return line
     return None
 
 
+def evidence_key(profile, line):
+    _, case, driver, *_ = MARKER.fullmatch(line).groups()
+    if profile == "typed-inputs" and driver != "mixed":
+        return driver + "/" + case
+    return case
+
+
 def required(profile, selected=()):
+    if profile == "typed-inputs":
+        return {"setup", "cleanup"} | {engine + "/" + case for engine in TYPED for case in TYPED_CASES}
     if profile == "argo-contracts":
         return set(ARGO)
     if profile == "adoption-pvc":
@@ -110,7 +138,7 @@ def main():
                     if item:
                         print(item, flush=True)
                         if item.startswith("PASS "):
-                            passed.add(item.split()[1].split("=")[1])
+                            passed.add(evidence_key(profile, item))
                         elif item.startswith("FAIL "):
                             failed = True
                 code = proc.wait()

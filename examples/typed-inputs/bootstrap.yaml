@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: typed-argo
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: typed-tekton
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: typed-inputs
+  namespace: argo-workflows
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: typed-inputs-results
+  namespace: argo-workflows
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: typed-inputs-results
+  namespace: argo-workflows
+subjects:
+  - {kind: ServiceAccount, name: typed-inputs, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: typed-inputs-results
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: typed-inputs
+  namespace: typed-tekton
+automountServiceAccountToken: false

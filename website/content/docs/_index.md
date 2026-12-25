@@ -30,5 +30,5 @@ IaC Stack coordinates infrastructure changes from intents in the Kubernetes API.
 
 - [Manual approval on EKS]({{< relref "/docs/eks-labs/manual-approval" >}}): learn the review-before-apply flow. Check the lab prerequisites and limitations.
 - [Kind without AWS]({{< relref "/docs/getting-started/quickstart" >}}): prepare a local environment and explore the available scenarios.
-- [Execution CLI]({{< relref "/docs/reference/execution-cli" >}}): inspect status, steps, logs and approvals.
+- [Execution CLI]({{< relref "/docs/reference/operator-cli" >}}): inspect status, steps, logs and approvals.
 - [On-demand executions]({{< relref "/docs/reference/run-requests" >}}) and [reconciliation triggers]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): understand Day 2 operations.

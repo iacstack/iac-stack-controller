@@ -28,3 +28,10 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0019 — Lifecycle invariants](0019-lifecycle-invariants.md) — Accepted
 - [ADR 0020 — Authorized execution profiles](0020-authorized-execution-profiles.md) — Accepted. Partially supersedes 0002 and 0008 for alias selection.
 - [ADR 0021 — Tekton contract roles](0021-tekton-contract-roles.md) — Accepted. Tekton remains experimental.
+
+- [ADR 0022 · consumer-conformance-bundle](0022-consumer-conformance-bundle.md) · Accepted
+- [ADR 0023 · review-and-drift-observation](0023-review-and-drift-observation.md) · Accepted
+- [ADR 0024 · workflow-conformance-and-recipes](0024-workflow-conformance-and-recipes.md) · Accepted
+- [ADR 0025 · external-target-ownership](0025-external-target-ownership.md) · Accepted
+- [ADR 0026 · external-events-and-evidence](0026-external-events-and-evidence.md) · Accepted
+- [ADR 0027 · independent-consumer-rollout](0027-independent-consumer-rollout.md) · Accepted

@@ -3,7 +3,9 @@
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import shutil
+import stat
 import subprocess
 import tempfile
 import zipfile
@@ -11,11 +13,18 @@ import zipfile
 SUPPORTED = {f"{system}/{arch}" for system in ("linux", "darwin", "windows")
              for arch in ("amd64", "arm64")}
 CHECKSUMS = "kubectl-iacstack-SHA256SUMS"
+KREW = "iacstack.yaml"
+REQUIRED_NOTICES = {
+    "legal/LICENSE", "legal/NOTICE", "legal/THIRD_PARTY_NOTICES.md",
+    "legal/LICENSES/Apache-2.0.txt", "legal/third-party/go/LICENSE",
+    "legal/toolchain.txt", "legal/go-modules.tsv",
+}
 
 
 def platforms(scope):
     selected = scope.get("cliPlatforms")
-    if (not isinstance(selected, list) or not selected or len(set(selected)) != len(selected)
+    if (not isinstance(selected, list) or not selected or not all(isinstance(t, str) for t in selected)
+            or len(set(selected)) != len(selected)
             or not set(selected) <= SUPPORTED):
         raise ValueError("G1 must select a unique supported cliPlatforms list")
     return sorted(selected)
@@ -23,6 +32,10 @@ def platforms(scope):
 
 def filename(version, target):
     return f"kubectl-iacstack-{version}-{target.replace('/', '-')}.zip"
+
+
+def executable(system):
+    return "kubectl-iacstack.exe" if system == "windows" else "kubectl-iacstack"
 
 
 def checksum(path):
@@ -40,7 +53,14 @@ def write_archive(folder, destination):
             if path.is_symlink():
                 raise ValueError("Linked file in plugin package")
             if path.is_file():
-                archive.write(path, path.relative_to(folder).as_posix())
+                name = path.relative_to(folder).as_posix()
+                entry = zipfile.ZipInfo.from_file(path, name)
+                entry.create_system = 3  # Unix mode, including when testing on Windows.
+                mode = 0o755 if name == executable("linux") else 0o644
+                entry.external_attr = (stat.S_IFREG | mode) << 16
+                entry.compress_type = zipfile.ZIP_DEFLATED
+                with path.open("rb") as src, archive.open(entry, "w") as dest:
+                    shutil.copyfileobj(src, dest)
 
 
 def package(candidate, bundle, scope, env):
@@ -52,7 +72,7 @@ def package(candidate, bundle, scope, env):
         build_env = dict(env, GOOS=system, GOARCH=arch, CGO_ENABLED="0", GOWORK="off", GOFLAGS="")
         with tempfile.TemporaryDirectory(dir=bundle.parent) as temp:
             folder = Path(temp)
-            binary = folder / ("kubectl-iacstack.exe" if system == "windows" else "kubectl-iacstack")
+            binary = folder / executable(system)
             subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false",
                             "-ldflags", "-s -w -X main.version=" + version,
                             "-o", str(binary), "./cmd/iacstack"], cwd=candidate, env=build_env, check=True)
@@ -66,23 +86,68 @@ def package(candidate, bundle, scope, env):
                               run=env["GITHUB_RUN_ID"], attempt=env["GITHUB_RUN_ATTEMPT"])
             (folder / "provenance.json").write_text(json.dumps(provenance, sort_keys=True) + "\n")
             write_archive(folder, assets / filename(version, target))
-    sums = "".join(f"{checksum(path)}  {path.name}\n" for path in sorted(assets.glob("*.zip")))
-    (assets / CHECKSUMS).write_bytes(sums.encode())
-    # Evaluation only. Keep this proposal private and outside the upload list.
-    manifest = krew_manifest(scope, asset_hashes(bundle, scope))
-    (bundle / "iacstack.yaml").write_text(json.dumps(manifest, indent=2) + "\n")
+            verify_archive(assets / filename(version, target), scope, target,
+                           env["GITHUB_RUN_ID"], env["GITHUB_RUN_ATTEMPT"])
+    hashes = {path.name: checksum(path) for path in assets.glob("*.zip")}
+    (assets / KREW).write_bytes(manifest_bytes(scope, hashes))
+    hashes[KREW] = checksum(assets / KREW)
+    (assets / CHECKSUMS).write_bytes(checksum_list(hashes))
+
+
+def verify_archive(path, scope, target, run, attempt):
+    """Inspect the actual ZIP without extracting or executing its contents."""
+    system, arch = target.split("/")
+    binary = executable(system)
+    public = {binary, "go-build.txt", "provenance.json"}
+    with zipfile.ZipFile(path) as archive:
+        names = set()
+        for member in archive.infolist():
+            name = member.filename
+            if (name in names or name != str(PurePosixPath(name))
+                    or ".." in PurePosixPath(name).parts or "\\" in name or ":" in name
+                    or not stat.S_ISREG(member.external_attr >> 16)
+                    or not (name in public or name.startswith("legal/"))):
+                raise ValueError("Unexpected file in plugin archive")
+            names.add(name)
+        if not (REQUIRED_NOTICES | public) <= names or any(
+                not archive.getinfo(name).file_size for name in REQUIRED_NOTICES | public):
+            raise ValueError("Incomplete plugin archive or notices")
+        if system != "windows" and not (archive.getinfo(binary).external_attr >> 16) & stat.S_IXUSR:
+            raise ValueError("Plugin is not executable")
+        with archive.open(binary) as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        expected = dict(version=scope["version"], platform=target, source=scope["candidateSHA"],
+                        tree=scope["candidateTree"], binarySHA256=digest, run=str(run), attempt=str(attempt))
+        if json.loads(archive.read("provenance.json")) != expected:
+            raise ValueError("Plugin binary or producer provenance differs")
+        info = archive.read("go-build.txt").decode().splitlines()
+        if not {"\tpath\tgithub.com/iacstack/iac-stack-controller/cmd/iacstack",
+                "\tbuild\tGOOS=" + system, "\tbuild\tGOARCH=" + arch, "\tbuild\tCGO_ENABLED=0"} <= set(info):
+            raise ValueError("Plugin build metadata differs from target")
+
+
+def checksum_list(hashes):
+    return "".join(f"{value}  {name}\n" for name, value in sorted(hashes.items())).encode()
+
+
+def manifest_bytes(scope, hashes):
+    # JSON is a YAML subset. Keep the exact same encoding across producer and verification.
+    return (json.dumps(krew_manifest(scope, hashes), indent=2) + "\n").encode()
 
 
 def asset_hashes(bundle, scope):
     folder = bundle / "kubectl-plugin"
-    names = {filename(scope["version"], target) for target in platforms(scope)} | {CHECKSUMS}
+    names = {filename(scope["version"], target) for target in platforms(scope)} | {KREW}
     if (folder.resolve() != folder.absolute() or not folder.is_dir()
-            or {p.name for p in folder.iterdir()} != names):
+            or {p.name for p in folder.iterdir()} != names | {CHECKSUMS}):
         raise ValueError("Unexpected CLI asset set")
     hashes = {name: checksum(folder / name) for name in sorted(names)}
-    sums = "".join(f"{hashes[name]}  {name}\n" for name in sorted(names - {CHECKSUMS}))
-    if (folder / CHECKSUMS).read_bytes() != sums.encode():
+    hashes_list = checksum(folder / CHECKSUMS)
+    if (folder / CHECKSUMS).read_bytes() != checksum_list(hashes):
         raise ValueError("CLI checksum list differs")
+    if (folder / KREW).read_bytes() != manifest_bytes(scope, hashes):
+        raise ValueError("Krew manifest differs from selected archives")
+    hashes[CHECKSUMS] = hashes_list
     return hashes
 
 
@@ -95,7 +160,10 @@ def krew_manifest(scope, hashes):
         name = filename(version, target)
         entries.append(dict(selector=dict(matchLabels=dict(os=system, arch=arch)),
                             uri=f"{repo}/releases/download/{version}/{name}", sha256=hashes[name],
-                            bin="kubectl-iacstack.exe" if system == "windows" else "kubectl-iacstack"))
+                            bin=executable(system)))
     return dict(apiVersion="krew.googlecontainertools.github.com/v1alpha2", kind="Plugin",
                 metadata=dict(name="iacstack"), spec=dict(version=version, homepage=repo,
-                shortDescription="Review and operate IaC stacks", platforms=entries))
+                shortDescription="Review and operate IaC stacks",
+                description="Inspect IaC Stack Controller executions, review plans and submit approval decisions "
+                            "using your current Kubernetes context and permissions.",
+                platforms=entries))

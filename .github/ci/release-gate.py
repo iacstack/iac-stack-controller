@@ -818,9 +818,12 @@ def plugin_receipts(folder, scope, acceptance):
     need(read(folder / "acceptance-inputs.json")["cliAssets"] == assets, "Prepared CLI assets changed")
     reports = acceptance.get("cliReports", {})
     need(set(reports) == set(plugin["platforms"](scope)), "Missing native CLI acceptance")
+    producer = read(folder / "producer.json")
     for target, checksum in reports.items():
         report = read(evidence_file(folder, checksum))
         name = plugin["filename"](scope["version"], target)
+        plugin["verify_archive"](folder / "bundle/kubectl-plugin" / name, scope, target,
+                                 producer["producerRunID"], producer["producerAttempt"])
         need(report["version"] == scope["version"] and report["platform"] == target
              and report["assetSHA256"] == assets[name] and report["candidateSHA"] == scope["candidateSHA"]
              and report["status"] == "PASS" and report["pluginDiscovered"] is True
@@ -902,6 +905,13 @@ def integrated_product(root, approval, approved_main, api=gh):
                  "Integrated product differs from approved source: " + path)
 
 
+def promotion_receipt(manifest, approval, approved_main, source_proof):
+    return dict(manifest, publication_profile="generic-private-g2", main_sha=approved_main,
+                accepted_manifest_sha256=approval["manifestSHA256"], packet_sha256=approval["packetSHA256"],
+                review_sha256=approval["reviewSHA256"], corresponding_source=source_proof,
+                cliAssets=approval["cliAssets"])
+
+
 def promote(args, approval, approved_main):
     need(os.environ.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/release.yml@refs/heads/main"
          and os.environ.get("GITHUB_JOB") == "promote", "Publish through the protected Controller release job")
@@ -977,9 +987,7 @@ def promote(args, approval, approved_main):
             actual = json.loads(subprocess.check_output(["oras", "manifest", "fetch", "--registry-config", str(config),
                                                          "--descriptor", ref], env=env, stderr=subprocess.DEVNULL))
             need(actual["digest"] == manifest["digests"][target], "Anonymous registry digest differs")
-    receipt = dict(manifest, publication_profile="generic-private-g2", main_sha=approved_main,
-                   accepted_manifest_sha256=approval["manifestSHA256"], packet_sha256=approval["packetSHA256"],
-                   review_sha256=approval["reviewSHA256"], corresponding_source=source_proof)
+    receipt = promotion_receipt(manifest, approval, approved_main, source_proof)
     out = args.private / "promotion.json"
     if out.exists():
         need(read(out) == receipt, "Existing promotion receipt differs")

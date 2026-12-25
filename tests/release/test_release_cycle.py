@@ -1,9 +1,11 @@
+import copy
 import importlib.util
 from pathlib import Path
 import unittest
 import hashlib
 import json
 import tempfile
+import zipfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,7 +79,8 @@ class PluginDistributionTests(unittest.TestCase):
     def setUp(self):
         self.plugin = cycle.g["plugin"]
         self.scope = dict(version="v1.2.3", candidateSHA="a"*40, candidateTree="b"*40,
-                          cliPlatforms=["linux/amd64", "darwin/arm64", "windows/amd64"])
+                          cliPlatforms=[f"{os}/{arch}" for os in ("linux", "darwin", "windows")
+                                        for arch in ("amd64", "arm64")])
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
         self.folder = Path(workspace.name).resolve()
@@ -87,37 +90,112 @@ class PluginDistributionTests(unittest.TestCase):
     def fixture(self):
         # Exercise packaging and its allowlist using inert data, without compiling.
         def stub(command, **kwargs):
+            env = kwargs["env"]
+            self.assertEqual(env["CGO_ENABLED"], "0")
             if command[0] == "go":
-                Path(command[command.index("-o") + 1]).write_bytes(b"inert fixture")
+                self.assertIn("-s -w -X main.version=v1.2.3", command)
+                path = Path(command[command.index("-o") + 1])
+                path.write_bytes(f"inert {env['GOOS']}/{env['GOARCH']}".encode())
             else:
-                target = Path(command[2])
-                target.mkdir()
-                (target / "NOTICE").write_bytes(b"fixture notice")
+                self.assertEqual(command[1], "scripts/collect-licenses.sh")
+                for name in self.plugin["REQUIRED_NOTICES"]:
+                    path = Path(command[2]).parent / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(b"fixture notice")
+
+        def metadata(command, **kwargs):
+            env = kwargs["env"]
+            return (f"{command[-1]}: go1.26\n"
+                    "\tpath\tgithub.com/iacstack/iac-stack-controller/cmd/iacstack\n"
+                    f"\tbuild\tGOOS={env['GOOS']}\n\tbuild\tGOARCH={env['GOARCH']}\n"
+                    "\tbuild\tCGO_ENABLED=0\n").encode()
 
         env = dict(GITHUB_RUN_ID="77", GITHUB_RUN_ATTEMPT="1")
-        with patch("subprocess.run", side_effect=stub), patch("subprocess.check_output", return_value=b"go toolchain"):
+        with patch("subprocess.run", side_effect=stub), patch("subprocess.check_output", side_effect=metadata):
             self.plugin["package"](ROOT, self.bundle, self.scope, env)
         return self.plugin["asset_hashes"](self.bundle, self.scope)
 
     def test_archive_contents_and_krew_pin(self):
-        import zipfile
         assets = self.fixture()
-        self.assertEqual(len(assets), 4)
-        manifest = cycle.g["read"](self.bundle / "iacstack.yaml")
+        folder = self.bundle / "kubectl-plugin"
+        self.assertEqual(len(assets), 8)
+        manifest = cycle.g["read"](folder / "iacstack.yaml")
+        self.assertEqual(manifest["metadata"], {"name": "iacstack"})
+        self.assertEqual(manifest["spec"]["version"], self.scope["version"])
+        self.assertTrue(manifest["spec"]["description"])
+        self.assertEqual(len(manifest["spec"]["platforms"]), 6)
+        selectors = []
         for entry in manifest["spec"]["platforms"]:
-            name = entry["uri"].split("/")[-1]
-            self.assertEqual(entry["sha256"], assets[name])
-            with zipfile.ZipFile(self.bundle / "kubectl-plugin" / name) as archive:
-                self.assertEqual(set(archive.namelist()), {entry["bin"], "legal/NOTICE", "go-build.txt", "provenance.json"})
-                self.assertEqual(json.loads(archive.read("provenance.json"))["source"], self.scope["candidateSHA"])
-        (self.bundle / "kubectl-plugin/private.log").write_bytes(b"private")
+            labels = entry["selector"]["matchLabels"]
+            system, arch = labels["os"], labels["arch"]
+            target = system + "/" + arch
+            selectors.append(target)
+            name = f"kubectl-iacstack-v1.2.3-{system}-{arch}.zip"
+            self.assertEqual(entry["uri"], "https://github.com/iacstack/iac-stack-controller/releases/download/v1.2.3/" + name)
+            self.assertEqual(entry["sha256"], hashlib.sha256((folder / name).read_bytes()).hexdigest())
+            self.assertEqual(entry["bin"], "kubectl-iacstack.exe" if system == "windows" else "kubectl-iacstack")
+            self.assertNotIn("files", entry)  # retain the complete legal tree
+            with zipfile.ZipFile(folder / name) as archive:
+                self.assertEqual(set(archive.namelist()), {entry["bin"], "go-build.txt", "provenance.json"}
+                                 | self.plugin["REQUIRED_NOTICES"])
+                proof = json.loads(archive.read("provenance.json"))
+                self.assertEqual(proof["source"], self.scope["candidateSHA"])
+                self.assertEqual(proof["binarySHA256"], hashlib.sha256(archive.read(entry["bin"])).hexdigest())
+                self.assertNotIn(str(self.folder).encode(), archive.read("go-build.txt"))
+        self.assertCountEqual(selectors, self.scope["cliPlatforms"])
+        self.assertEqual(hashlib.sha256((folder / "iacstack.yaml").read_bytes()).hexdigest(), assets["iacstack.yaml"])
+        self.assertIn(assets["iacstack.yaml"] + "  iacstack.yaml", (folder / self.plugin["CHECKSUMS"]).read_text())
+        (folder / "private.log").write_bytes(b"private")
         with self.assertRaisesRegex(ValueError, "asset set"):
             self.plugin["asset_hashes"](self.bundle, self.scope)
+
+    def test_krew_rejects_changed_url_even_with_new_checksums(self):
+        self.scope["cliPlatforms"] = ["linux/amd64"]
+        assets = self.fixture()
+        folder = self.bundle / "kubectl-plugin"
+        path = folder / "iacstack.yaml"
+        self.assertEqual(len(cycle.g["read"](path)["spec"]["platforms"]), 1)
+        path.write_bytes(path.read_bytes().replace(b"v1.2.3/", b"latest/"))
+        assets["iacstack.yaml"] = self.plugin["checksum"](path)
+        del assets[self.plugin["CHECKSUMS"]]
+        (folder / self.plugin["CHECKSUMS"]).write_bytes(self.plugin["checksum_list"](assets))
+        with self.assertRaisesRegex(ValueError, "Krew manifest"):
+            self.plugin["asset_hashes"](self.bundle, self.scope)
+
+    def test_plugin_validation_checks_actual_archive(self):
+        self.scope["cliPlatforms"] = ["linux/amd64"]
+        self.fixture()
+        original = next((self.bundle / "kubectl-plugin").glob("*.zip"))
+        verify = self.plugin["verify_archive"]
+        with self.assertRaisesRegex(ValueError, "provenance"):
+            verify(original, self.scope, "linux/amd64", 77, 2)
+        with zipfile.ZipFile(original) as archive:
+            for field, value, error in (("legal/NOTICE", b"", "notices"), ("go-build.txt", b"other", "metadata"),
+                                        ("kubectl-iacstack", b"other", "provenance"),
+                                        ("legal/../private", b"leak", "Unexpected")):
+                modified = self.folder / "modified.zip"
+                with zipfile.ZipFile(modified, "w") as out:
+                    for i in archive.infolist():
+                        content = archive.read(i)
+                        out.writestr(copy.copy(i),
+                                     value if i.filename == field else content)
+                    if field not in archive.namelist():
+                        out.writestr(field, value)
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, error):
+                    verify(modified, self.scope, "linux/amd64", 77, 1)
+
+    def test_promoted_receipt_includes_g2_cli_assets_for_latest(self):
+        approved = dict(manifestSHA256="a"*64, reviewSHA256="b"*64, packetSHA256="c"*64, cliAssets=self.fixture())
+        receipt = cycle.g["promotion_receipt"]({}, approved, "d"*40, {})
+        self.assertEqual(receipt["cliAssets"], approved["cliAssets"])
+        self.assertEqual(receipt["packet_sha256"], approved["packetSHA256"])
+        self.assertEqual(receipt["main_sha"], "d"*40)
 
     def test_each_platform_needs_exact_acceptance(self):
         assets = self.fixture()
         write = cycle.g["write"]
         write(self.folder / "acceptance-inputs.json", dict(cliAssets=assets))
+        write(self.folder / "producer.json", dict(producerRunID=77, producerAttempt=1))
         (self.folder / "reports").mkdir()
         reports = {}
         for target in self.scope["cliPlatforms"]:
@@ -139,7 +217,7 @@ class PluginDistributionTests(unittest.TestCase):
 
     def test_g1_bounds_and_new_g2_review(self):
         import runpy
-        for selected in ([], ["linux/amd64"] * 2, ["bad/target"]):
+        for selected in ([], ["linux/amd64"] * 2, ["bad/target"], [{}]):
             with self.assertRaises(ValueError):
                 self.plugin["platforms"](dict(cliPlatforms=selected))
         fixture = runpy.run_path(str(ROOT / "tests/release/test_release_gate.py"))

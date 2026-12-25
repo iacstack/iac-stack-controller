@@ -268,8 +268,8 @@ def notes(record, packet):
         body += "- `" + name + "` — `" + value + "`\n"
     if "cliAssets" in data:
         body += "\n## kubectl plugin\n\n"
-        body += "Verify the platform archive against `kubectl-iacstack-SHA256SUMS`. "
-        body += "Install the extracted executable on PATH and run `kubectl iacstack version`.\n\n"
+        body += "Verify the platform archive and `iacstack.yaml` against `kubectl-iacstack-SHA256SUMS`. "
+        body += "Install the executable on PATH or use the local Krew manifest. Run `kubectl iacstack version`.\n\n"
         for name, checksum in sorted(data["cliAssets"].items()):
             body += "- `" + name + "` — `" + checksum + "`\n"
     body += "\n## Corresponding source\n\n`oras pull ghcr.io/iacstack/iacstack-controller@"

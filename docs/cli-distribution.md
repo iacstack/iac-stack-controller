@@ -3,7 +3,9 @@
 Development contract for the [Controller release workflow](release-cycle.md).
 The v0.6.0 release predates these assets. Check the selected GitHub Release
 for the target archive, checksum file and G2 reference before following these
-instructions. The Krew index submission remains a separate decision.
+instructions. The [local Krew route](../website/content/docs/getting-started/krew.md)
+uses the manifest from the same approved release. Submission to a public
+index remains a separate decision.
 
 ## Install from an approved release
 
@@ -98,8 +100,11 @@ also require a trusted HTTPS endpoint and token as described in the
    Use the approved Go toolchain and clean caches. Each ZIP includes the
    executable, target-specific legal tree, Go module/build information and
    provenance bound to the candidate, tree, producer attempt and binary digest.
-   The private bundle inventory covers the ZIPs, SHA-256 list and a proposed
-   Krew manifest. No signing or notarization claim is made for these ZIPs.
+   The private bundle inventory covers the ZIPs, the SHA-256 list and
+   `iacstack.yaml` under `bundle/kubectl-plugin/`. The Krew manifest selects
+   each approved platform and points to its versioned ZIP URL and
+   archive SHA-256. The checksum list covers all the ZIPs and that manifest.
+   No signing or notarization claim is made for these ZIPs.
 3. Use the same private ZIPs and checksum list under
    `bundle/kubectl-plugin/` for clean installation on each selected platform.
    Follow the extraction and discovery steps above, without a source checkout,
@@ -119,8 +124,21 @@ also require a trusted HTTPS endpoint and token as described in the
    failures. Identical completed uploads are reused. Conflicting or unexpected
    assets block publication. Verify the release downloads from an anonymous
    client and repeat discovery after publication.
-5. Review the private [Krew manifest](https://krew.sigs.k8s.io/docs/developer-guide/plugin-manifest/)
-   at `bundle/iacstack.yaml`. Its platform selectors, URLs and hashes come from
-   the proposed release. Test it against the published assets only after
-   promotion. Krew installation requires the Krew client and a published
-   index entry. This workflow does not submit an entry.
+5. Review the [Krew manifest](https://krew.sigs.k8s.io/docs/developer-guide/plugin-manifest/)
+   under `bundle/kubectl-plugin/iacstack.yaml`. The gate regenerates its canonical
+   contents from the exact tag, approved platforms and actual archive hashes.
+   It checks the embedded binary digest, source revision, tree, producing run
+   and attempt, Go build target and required legal files. G2 binds
+   `iacstack.yaml`, the ZIPs and their checksum list in `cliAssets`. The same
+   map must reach `promotion.json` and match the private bundle before Latest.
+6. Optional [local Krew validation](https://krew.sigs.k8s.io/docs/developer-guide/testing-locally/)
+   uses the manifest and native ZIP together on a clean machine with Krew.
+   Verify both against the reviewed checksum list first. Keep the installation
+   separate from the direct ZIP test so PATH cannot mask a failure. Confirm
+   plugin discovery, version, help and the installed legal directory.
+   Record host, architecture, client version, asset digests and actual results
+   in the private report. A cross-platform selector test alone provides no
+   native execution evidence. Re-test from public downloads after promotion.
+   The pipeline never writes an index. A local manifest update requires
+   verifying the next release, removing the prior Krew install and installing
+   the new manifest. Preserve the prior release for rollback.

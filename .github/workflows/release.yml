@@ -140,7 +140,7 @@ jobs:
           test "$(awk '/^Digest: sha256:/ {print $2}' "$RUNNER_TEMP/chart-pull.log")" = "$(jq -er .digests.chart "$receipt")"
           echo "$(jq -er .chart_archive_sha256 "$receipt")  $RUNNER_TEMP/iacstack-controller-${VERSION#v}.tgz" | sha256sum -c -
           jq '{version,source_sha,source_tree,main_sha,packet_sha256,accepted_manifest_sha256,review_sha256,digests,
-            corresponding_source,chart_archive_sha256}' "$receipt" | tee -a "$GITHUB_STEP_SUMMARY"
+            corresponding_source,chart_archive_sha256,cliAssets}' "$receipt" | tee -a "$GITHUB_STEP_SUMMARY"
   latest:
     needs: promote
     environment: controller-release

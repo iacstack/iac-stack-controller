@@ -33,7 +33,7 @@ The v0.7 candidate adds [native JSON inputs](docs/api-reference.md#native-json-i
 
 A candidata v0.7 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md). A homologação está pendente.
 
-The [v0.7.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
+The [v0.7.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. The v0.7 design lets platform authors mark evidence producers in their own Pipeline graph. See [task roles](website/content/docs/reference/tekton-roles.md) and [papéis das tarefas](website/content/docs/reference/tekton-roles.pt-br.md). A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
 
 [Architecture and ownership](docs/architecture.md) · [Implementation and adapters](docs/implementation-architecture.md) · [Seven-resource API](docs/api-reference.md)
 
@@ -117,7 +117,7 @@ This walkthrough uses the default Argo integration. A human decision and a techn
 
 ![An IaCStack goes from the Kubernetes API through the controller and Argo to Terraform or OpenTofu. Argo reports the execution result, the controller updates the stack status, and drift checks bring the stack back through the same loop.](docs/diagrams/continuous-reconciliation.svg)
 
-1. **Declare the desired state.** An `IaCStack` points to the module and revision, supplies inputs, and selects a registered workflow alias. The controller watches the stack and starts an eligible run in Argo.
+1. **Declare the desired state.** An `IaCStack` points to the module and revision, supplies inputs, and selects a definition in an authorized namespace or a static alias. The controller watches the stack and starts an eligible run in Argo.
 2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run the tools selected by the workflow, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
 3. **Keep reconciling after apply.** Changes to the declaration can trigger a new run. If drift checks are configured, the controller also starts runs to compare the actual infrastructure with the desired state. The workflow decides whether to correct drift directly, require approval before applying the correction, or report it without applying.
 
@@ -154,7 +154,7 @@ Workflow registrations use `executionBinding`, `executionProgress`, `authorizati
 
 ## Bring your own pipeline
 
-Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, register it under an alias, and publish results with the `iacstack` CLI or the execution contract directly. With the experimental Tekton adapter, you can pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
+Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, publish it within an authorized native profile or register a static alias, and publish results with the `iacstack` CLI or the execution contract directly. With the experimental Tekton adapter, you can pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
 
 [Create or adapt a workflow](https://iacstack.io/docs/tutorials/create-workflow/) · [Execution contract](docs/iacstack-execution-contract.md) · [API reference](docs/api-reference.md) · [Helm chart](charts/iacstack-controller/)
 

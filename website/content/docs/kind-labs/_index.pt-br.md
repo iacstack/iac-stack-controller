@@ -23,6 +23,10 @@ Faça estes exercícios no cluster descartável do [Quickstart com Kind]({{< rel
 
 Use o chart v0.5.0 para o controller. Os templates de compatibilidade preservados ainda pinam o runner v0.4.0; eles exercitam workflows Continuous, não RunRequests individuais. Para instalar a versão atual e criar sua primeira stack, comece pelo [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
+## Ordem recomendada de aprendizado
+
+Após o bootstrap direto existente, priorize o exercício de aprovação manual e depois compare apply direto, OPA e drift. Estes templates de compatibilidade usam aprovação legada; o quickstart manual com aprovação gerenciada exige homologação separada. O sucesso de um ConfigMap local não comprova IAM no EKS, locking S3 ou permissões de artefatos.
+
 ## Prepare os exemplos de workflow
 
 Tenha o Git instalado para baixar os exemplos da branch padrão (`main`).

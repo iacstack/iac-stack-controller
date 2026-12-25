@@ -13,6 +13,8 @@ Use the Kubernetes API to check a stack's current state, logs to investigate dec
 | Pipeline logs and artifacts | Argo UI or Workflow Pods | What did Terraform or OpenTofu, the backend, or the policy step report? |
 | Metrics | `GET /metrics` on the controller, port `8080` | How many attempts are active? Which stacks have outstanding drift? How long do attempts take? |
 
+In the v0.7 candidate, a schedule edit can preserve the plan and original execution generation. Fleet state and policy decision stay unknown while status or the Condition is stale. Once both observe the current generation, the same valid approval may show its original wait start again. Verify UID, revision and deadline on the resource. Metrics never authorize apply.
+
 To trace one stack across these signals, use the [troubleshooting guide]({{< relref "/docs/operations/troubleshooting" >}}).
 
 

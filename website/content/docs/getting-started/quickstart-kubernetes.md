@@ -4,7 +4,7 @@ description: Use OpenTofu and manual approval in an isolated test cluster you al
 weight: 9
 ---
 
-**v0.7.0.** Use the plugin, chart, runner and manifests from this release. Stop if any matching file is missing.
+**v0.7.0 candidate. Wait for qualification and publication.** Use the plugin, chart, runner and manifests from this release. Stop if any matching file is missing.
 
 You will review an OpenTofu plan and decide whether to create the `hello-stack` ServiceAccount in `iacstack-quickstart`. You can do this with kubectl. Workflow readers can see the plan, so use sample data only.
 

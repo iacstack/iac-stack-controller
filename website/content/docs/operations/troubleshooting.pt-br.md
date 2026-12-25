@@ -156,3 +156,12 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 | Envelope de intenção inválido | Confira a compatibilidade do protocolo runner/controller antes de alterar inputs. |
 
 Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
+
+## Diagnóstico da candidata v0.7
+
+| Sintoma | Próxima verificação |
+| --- | --- |
+| `InvalidOverrides` ou tipo recusado | Confira nome autorizado e tipo. `--input replicas=2` envia texto. `--input-json replicas=2` envia número. Use somente valores autorizados e preserve pedidos imutáveis. Não registre o payload. |
+| Nome visível, execução bloqueada | Confira precedência do alias estático, namespace, UID do runner e revisão da definição. A remoção do template também impede um novo destroy. |
+| Gate ausente ou logs ambíguos no Tekton | Confira os [papéis e o sinal]({{< relref "/docs/reference/tekton-roles" >}}). Use `steps --verbose` para localizar a tarefa e `logs --node ID --container NAME` com os dados observados. A CustomRun não tem pod. Nunca edite o status para retomar. |
+| Falha após claim | Confira alvo, state, lock e filhos retidos. Se uma notificação final falhou, não repita o apply para recuperá-la. |

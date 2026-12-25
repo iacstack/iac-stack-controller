@@ -25,3 +25,6 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0016 — Execution intent separation](0016-execution-intent-separation.md) — Accepted for development
 - [ADR 0017 — Native workflow references](0017-native-workflow-references.md) — Accepted for development
 - [ADR 0018 — Native JSON inputs](0018-native-json-inputs.md) — Accepted for development
+- [ADR 0019 — Lifecycle invariants](0019-lifecycle-invariants.md) — Accepted
+- [ADR 0020 — Authorized execution profiles](0020-authorized-execution-profiles.md) — Accepted. Partially supersedes 0002 and 0008 for alias selection.
+- [ADR 0021 — Tekton contract roles](0021-tekton-contract-roles.md) — Accepted. Tekton remains experimental.

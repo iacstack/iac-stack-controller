@@ -8,7 +8,7 @@ The operator CLI uses your authorized Kubernetes context. It is distinct from th
 
 ## Installation and prerequisites {#install}
 
-**v0.7.0.** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
+**v0.7.0 candidate. Wait for qualified packages.** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
 
 On Linux or WSL x86-64, follow the [installation guide]({{< relref "/docs/getting-started/install-cli" >}}) to verify the SHA-256 and extract the plugin. For other systems, choose only a platform listed in the release. Check the ZIP digest against `kubectl-iacstack-SHA256SUMS` and the release notes. Extract into a new directory and add it to `PATH`. The Windows executable is `kubectl-iacstack.exe`.
 
@@ -75,7 +75,7 @@ You need read access to the stack and list access to Workflows or PipelineRuns i
 
 History covers only the currently recorded engine and namespace. Incompatible binding changes, retention, Pod deletion and Argo node offloading can make evidence unavailable. There is no permanent archive. For Tekton also grant read access to the bound TaskRuns and CustomRuns and the selected Pod. Review download requires get access to the specific immutable Secret. An approval CustomRun has no Pod logs.
 
-`logs` uses `main` on Argo and `step-main` on Tekton. By default it skips empty lines and the exact successful Argo executor footer. `--raw` preserves all bytes returned by kubectl. Treat logs and artifacts as sensitive.
+`logs` defaults to `main` in Argo. In Tekton, `--step plan` and `--step apply` select the role even when the task has another name. The names `plan`, `approval` and `apply` always select roles. Use `steps --verbose` to find the TaskRun UID in `NODE_ID`. For multiple steps supply `--node ID --container step-NAME` using a container from that TaskRun. The [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify evidence even when task names differ. For an auxiliary TaskRun, use `logs STACK --step preflight` with the actual task name. For a matrix, supply the full TaskRun name from `kubectl get taskruns` in the execution namespace. Only the selected child is fetched for auxiliary logs. An auxiliary failure cannot establish an apply failure. By default `logs` skips empty lines and the exact successful Argo executor footer. `--raw` preserves bytes returned by kubectl. Protect logs and artifacts.
 
 ## Review and permissions
 

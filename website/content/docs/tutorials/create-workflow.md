@@ -4,11 +4,11 @@ description: Connect an Argo WorkflowTemplate to an IaCStack.
 weight: 65
 ---
 
-An IaCStack chooses a workflow alias. The alias points to an Argo WorkflowTemplate, and Argo starts a runner pod to execute it. See [How it works]({{< relref "/docs/how-it-works" >}}) for the full path.
+This advanced example uses a static alias to select an Argo WorkflowTemplate. See [How it works]({{< relref "/docs/how-it-works" >}}) and the alternative [namespace profile]({{< relref "/docs/getting-started/helm" >}}) in the v0.7 candidate.
 
 ## 1. Clone a working WorkflowTemplate
 
-Use a Kubernetes cluster with the controller, Argo Workflows and the direct example installed through the [Helm installation guide]({{< relref "/docs/getting-started/helm" >}}). Keep its example directory and chart variables. Confirm the selected context and adapt names/namespaces if your installation differs. Save a copy of the installed template without changing the original:
+This example requires an isolated cluster with the controller, Argo Workflows and the legacy Direct example from `website/static/examples/quickstart` already installed. The Manual quickstart uses a different template. Keep its example directory and chart variables. Confirm the selected context and adapt names/namespaces if your installation differs. Save a copy of the installed template without changing the original:
 
 ```bash
 kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct -o yaml > my-workflow.yaml

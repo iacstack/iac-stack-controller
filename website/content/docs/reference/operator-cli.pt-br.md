@@ -8,7 +8,7 @@ A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI 
 
 ## Instalação e pré-requisitos {#install}
 
-**v0.7.0.** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). A v0.6.0 não inclui o ZIP independente. Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
+**Candidata v0.7.0. Aguarde os pacotes homologados.** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). A v0.6.0 não inclui o ZIP independente. Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
 
 No Linux ou WSL x86-64, siga o [guia de instalação]({{< relref "/docs/getting-started/install-cli" >}}) para verificar o SHA-256 e extrair o plugin. Para outros sistemas, escolha somente uma plataforma listada na release. Confira o SHA-256 do ZIP em `kubectl-iacstack-SHA256SUMS` e nas notas da release. Extraia os arquivos numa pasta nova e inclua essa pasta no `PATH`. No Windows, o executável se chama `kubectl-iacstack.exe`.
 
@@ -75,7 +75,7 @@ kubectl iacstack artifacts hello-stack -n platform-system --sequence 2
 
 O histórico cobre somente o motor e namespace registrados atualmente. Mudanças de configuração incompatíveis, retenção, exclusão de pods e descarregamento dos nós do Argo podem impedir a consulta. Não há arquivo permanente. No Tekton, permita também ler as TaskRuns e CustomRuns vinculadas e o pod selecionado. O download da revisão requer leitura do Secret imutável específico. Um CustomRun de aprovação não tem logs de pod.
 
-`logs` usa `main` no Argo e `step-main` no Tekton. Por padrão omite linhas vazias e o rodapé exato de saída bem-sucedida do executor Argo. `--raw` preserva todos os bytes devolvidos por kubectl. Trate logs e artefatos como dados sensíveis.
+`logs` usa `main` por padrão no Argo. No Tekton, `--step plan` e `--step apply` selecionam o papel mesmo se a tarefa tiver outro nome. Os nomes `plan`, `approval` e `apply` sempre selecionam papéis. Use `steps --verbose` para obter o UID da TaskRun em `NODE_ID`. Se houver vários passos, informe `--node ID --container step-NOME` com o nome de um contêiner dessa TaskRun. Os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidência mesmo com nomes de tarefas diferentes. Para uma TaskRun auxiliar, use `logs STACK --step preflight` com o nome real da tarefa. Para uma matriz, informe o nome completo da TaskRun obtido por `kubectl get taskruns` no namespace de execução. A consulta de logs auxiliares busca somente o filho selecionado. A CLI não infere falha de apply a partir de um auxiliar. Por padrão, `logs` omite linhas vazias e o rodapé exato de sucesso do executor Argo. `--raw` preserva os bytes retornados por kubectl. Proteja logs e artefatos.
 
 ## Revisão e permissões
 

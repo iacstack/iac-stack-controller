@@ -4,7 +4,11 @@ description: Entenda os builds e o escopo dos checks de segurança do controller
 weight: 18
 ---
 
-PRs que alteram código Go executam checks de segurança de código; alterações nos inputs de build também executam o gate da imagem do controller. Scans completos rodam diariamente, sob demanda e antes da release. O workflow de release constrói e executa smoke tests nas imagens do controller e dos runners Terraform e OpenTofu. Também executa o workflow de segurança antes de publicar as imagens e o chart Helm no GHCR. Atualmente, as imagens de release são destinadas a Linux/amd64 e incluem atestações de SBOM e de proveniência do build.
+O caminho oficial da candidata v0.7 usa `release.yml` no GitHub Actions. A qualificação da fonte e o aceite dos artefatos são etapas diferentes. Após verificar a fonte, o job de build gera uma vez o pacote em um runner e volume privados autorizados. Os testes de instalação, upgrade e rollback compatível devem usar exatamente esses bytes.
+
+Verifique os digests das imagens e do chart, a proveniência, a SBOM, as licenças, os avisos, os resultados de segurança e os checksums da CLI. A aprovação humana de distribuição identifica os digests exatos. A promoção reutiliza o mesmo pacote. Em caso de falha, preserve a evidência e retome a etapa afetada. A publicação e a verificação de consumo dos artefatos da candidata estão pendentes.
+
+As imagens têm como alvo Linux/amd64. Os seis ZIPs previstos para o plugin cobrem Linux, macOS e Windows em amd64 e arm64. Compilação cruzada não comprova execução em cada plataforma. Um [manifesto Krew local]({{< relref "/docs/getting-started/krew" >}}) não significa que o plugin entrou no índice público.
 
 | Verificação | Gate de release |
 | --- | --- |

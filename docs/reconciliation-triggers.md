@@ -1,6 +1,6 @@
 # Reconciliation triggers
 
-The controller owns trigger admission and starts the registered Argo workflow. Triggers never grant workflow authorization or human approval.
+The controller admits triggers through an authorized execution profile. Argo is the default and Tekton is experimental. Triggers never grant workflow authorization or human approval.
 
 `Continuous` is the default when `spec.reconciliation.mode` is absent. It retains create/spec-change reconciliation and optional periodic checks. `OnDemand` (v0.5.0) waits for an explicit request: create, definition edits and elapsed time do not start a workflow. It reports Idle while eligible and waiting, rejects drift interval/cron and destroy settings, and retains infrastructure on definition deletion. Suspension, dependencies, exclusivity and retry checks remain in force.
 
@@ -15,6 +15,30 @@ See the [request API/queue/retention contract](run-request-api.md), [local Day-2
 Updating only the interval, calendar or retry policy does not itself launch GitOps or replace an active managed approval. The execution hash belongs to its frozen attempt. A subsequent reservation uses the current generation. Disable a schedule to stop future checks. Review an existing request separately. A due schedule can fire immediately after editing. See [migration and safety boundaries](adr/0016-execution-intent-separation.md).
 
 A periodic `DriftCheck` uses the registered workflow and can reach apply after governance and claim. The separate `capabilities.check` flag concerns read-only check requests. The execution sequence increments on each reservation. Attempt starts at zero and increments for automatic retries, bounded by maxRetries. Legacy annotation retries and new business operations can reset attempt.
+
+## Trigger and permission boundaries in the v0.7 candidate
+
+```mermaid
+flowchart TD
+  Spec[Declarative change] --> Base[Continuous base work]
+  Event[Individual request] --> Admit[Check UID, generation and revision]
+  Timer[Interval or Cron due] --> Mode{Drift mode}
+  Mode -->|ReadOnly| Check[Isolated CheckRequest]
+  Mode -->|Reconcile| Periodic[Periodic attempt]
+  Retry[Eligible retry] --> Origin{Original cause}
+  Origin -->|Periodic| Periodic
+  Origin -->|Explicit| Admit
+  Base --> Guard[Dependencies and exclusive reservation]
+  Admit --> Guard
+  Periodic --> Guard
+  Guard --> Plan[Plan and governance]
+  Plan -->|Eligible mutation| Start{Periodic repair}
+  Start -->|Yes| Window[Recheck window at grant and claim]
+  Window --> Claim[Claim before mutation]
+  Start -->|No| Claim
+```
+
+Changing only the scheduling controls differs from a due event. Removing an interval blocks future ticks. Switching to ReadOnly invalidates an unclaimed periodic write, including a retry of that origin. A missing checker blocks the check. Never convert its failure into apply. An accepted claim proceeds to observation. See [all decision paths](design/rfc-009-execution-identity-and-native-inputs.md#decisions).
 
 ## Periodic checks (Continuous)
 

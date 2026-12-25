@@ -4,8 +4,13 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+The following candidate awaits qualification and publication.
+
 ## v0.7.0 — Native workflow references, reviewed plans and execution history
 
+- Preserve strings, booleans, numbers, lists and objects in one `intent.inputs` object. Use `--input-json KEY=JSON` for typed RunRequest values and `--input KEY=VALUE` for text. Replace only an allowed, existing value of the same type. [Reader compatibility and migration](website/content/docs/operations/helm-lifecycle.md#legacy-inputs) cover retained status and terminal requests that can block rollback to a string-only reader.
+- Mark [experimental Tekton producers](website/content/docs/reference/tekton-roles.md) in platform-authored Pipelines. Keep the unmarked literal profile. Verify the bound decision, gate when required, running apply TaskRun, claim and final evidence separately.
+- Keep current fleet observations distinct from the original execution generation. A valid timer edit can preserve approval identity and wait start after status catches up. Stale observations remain unknown.
 - Choose a namespaced Argo WorkflowTemplate or experimental Tekton Pipeline directly by name inside an administrator-configured native profile. Static aliases retain precedence. Restrict template authors and apply admission policies before sharing a profile.
 - Separate infrastructure intent from scheduling and retry edits. Preserve the evidence of a converged base across equivalent individual requests. Keep uncertain outcomes blocked and re-evaluate real changes under the normal authorization and claim rules.
 - Opt in to periodic read-only checks with a separate checker identity. The default remains governed reconciliation. A missing or incompatible checker blocks the check.

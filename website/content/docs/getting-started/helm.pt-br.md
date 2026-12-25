@@ -62,3 +62,5 @@ Argo é o padrão. Um perfil com `engine: tekton` seleciona uma Pipeline no name
 ## Preserve os aliases
 
 A busca nativa é opcional. O chart mantém por padrão o alias estático `iacstack`, `namespaceMode: stack` e `controller.watchAllNamespaces: true`. Um alias estático em `workflows` tem precedência em caso de nomes iguais. Omitir `workflowRef` usa o padrão estático. Com apenas perfis nativos, informe o nome. Use o arquivo completo de valores no upgrade. O Helm substitui listas mesmo com `--reuse-values`.
+
+Se um alias estático estiver indisponível, a tentativa para. Não há busca por um nome igual em outro perfil ou motor. Confira colisões antes de remover aliases. Publique definições em namespaces protegidos e reveja os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) antes de permitir auxiliares e referências externas.

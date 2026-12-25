@@ -18,7 +18,7 @@ Um **WorkflowTemplate** é a receita reutilizável. Um **Workflow** é uma tenta
 
 ## Antes da primeira execução
 
-Esta é a ordem do [guia de instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}). Você pode preparar o runner e o template antes. O importante é que controller, alias, template e identidade do runner estejam prontos **antes** de aplicar a primeira stack.
+O exemplo abaixo explica o fluxo Direct legado com alias estático e ConfigMap. Para a primeira instalação, use o [Quickstart Manual]({{< relref "/docs/getting-started/quickstart" >}}). Ele usa uma ServiceAccount como alvo. A candidata v0.7 também permite selecionar uma definição pelo nome em um [perfil autorizado por namespace]({{< relref "/docs/getting-started/helm" >}}). Um alias estático de mesmo nome tem precedência.
 
 1. **Tenha Kubernetes e Argo Workflows rodando.** O Argo precisa observar o namespace que vai receber os Workflows. No lab, é `argo-workflows`. A entrega por GitOps é opcional; este lab não precisa de Argo CD nem de nuvem.
 2. **Instale o IaC Stack Controller e registre o alias.** O [chart Helm]({{< relref "/docs/getting-started/helm" >}}) instala o controller, o CRD de `IaCStack` e suas permissões. Nos values, cada alias aponta para um namespace do Argo, um template, a identidade do runner e o mapeamento dos parâmetros. Este é o registro do lab direto:
@@ -45,11 +45,11 @@ Esta é a ordem do [guia de instalação no Kubernetes]({{< relref "/docs/gettin
 
 3. **Aplique o conjunto de manifests do workflow.** Ele contém o ServiceAccount do runner e suas permissões, o ConfigMap de scripts e o `WorkflowTemplate`. O ServiceAccount permite ao pod reportar os resultados das tarefas e acessar o destino e o backend de state. O template define a etapa inicial, recebe o JSON `intent`, escolhe a imagem do runner e chama o script montado `validate-plan-apply.sh`. Ele publica os arquivos gravados pelo runner nas duas saídas mapeadas. É aqui que você coloca seus scripts e ferramentas, não no controller.
 
-[Veja o exemplo completo de WorkflowTemplate e alias]({{< relref "/docs/tutorials/create-workflow" >}}) · [Execute o lab passo a passo]({{< relref "/docs/getting-started/quickstart" >}})
+[Veja o exemplo completo de WorkflowTemplate e alias]({{< relref "/docs/tutorials/create-workflow" >}}) · [Siga o Quickstart Manual]({{< relref "/docs/getting-started/quickstart" >}})
 
 ## 1. Declare a stack
 
-Este é o manifesto do laboratório de [Primeiros passos]({{< relref "/docs/getting-started" >}}). Ele cria um ConfigMap com um módulo pequeno de OpenTofu.
+Este é o manifesto Direct legado. Ele cria um ConfigMap com um módulo pequeno de OpenTofu.
 
 ```yaml
 {{< quickstart-stack >}}
@@ -81,7 +81,7 @@ kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.status.execut
 kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 ```
 
-O resultado `Ready` indica uma execução concluída para aquela intenção. A razão ajuda a distinguir `Verified`, quando o workflow aplicou e verificou a mudança, de `NoChanges`, quando o plan confirmou o estado atual. Na aprovação manual nativa, abra o nó correspondente no Argo para revisar o plano. Se a tentativa falhar ou for bloqueada, compare a condição da stack com o resultado e os logs do workflow.
+O resultado `Ready` indica uma execução concluída para aquela intenção. A razão ajuda a distinguir `Verified`, quando o workflow aplicou e verificou a mudança, de `NoChanges`, quando o plan confirmou o estado atual. Para a [aprovação gerenciada]({{< relref "/docs/operations/approval" >}}), confira o plano e registre a decisão com `kubectl iacstack`. Se a tentativa falhar ou for bloqueada, compare a condição da stack com o resultado e os logs do workflow.
 
 ## 4. Reconcilie após a primeira execução
 

@@ -1,5 +1,7 @@
 # ADR 0018 — Preserve native JSON inputs in the existing intent
 
+> v0.7 design. [RFC 009](../design/rfc-009-execution-identity-and-native-inputs.md) specifies the wire limits and downgrade checks. [ADR 0019](0019-lifecycle-invariants.md) covers decisions using this data.
+
 Accepted for v0.7 development. Qualification and publication pending.
 
 ## Context and alternatives

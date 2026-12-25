@@ -10,7 +10,7 @@ hide_summary: true
 
 Crie um Security Group em um EKS Auto Mode de sandbox, revise o plano do Terraform no terminal, aprove, confira o resultado no EC2 e remova o grupo. Use uma única sessão Bash e um diretório privado novo. Execute um bloco por vez. Pare em caso de erro.
 
-> **v0.7.0.** Use os arquivos da mesma versão. Confirme a homologação no EKS antes de executar o laboratório. A política EC2 ainda precisa de teste real. Há custos na AWS. Use um cluster dedicado e uma conta descartável, sem outras cargas ou dados. Mantenha identificadores e logs em privado.
+> **Candidata v0.7.0. Aguarde homologação e publicação.** Use os arquivos da mesma versão. Confirme a homologação no EKS antes de executar o laboratório. A política EC2 ainda precisa de teste real. Há custos na AWS. Use um cluster dedicado e uma conta descartável, sem outras cargas ou dados. Mantenha identificadores e logs em privado.
 
 ## 1. Confira os acessos {#setup}
 
@@ -320,6 +320,8 @@ kubectl iacstack logs "$STACK" -n platform-system --step plan
 ```
 
 ## 15. Revise o plano exato {#review}
+
+A associação mostra a configuração pretendida. Antes do apply, confira com o responsável pelo sandbox a identidade efetiva dos pods de plano e a ausência de fallback para a role do nó. Verifique também o principal das chamadas de apply nos registros de auditoria autorizados. A mesma conta AWS pode conter várias roles. Se não for possível confirmar a identidade, pare. Este perfil PVC dispensa acesso do runner ao S3.
 
 Como revisor, capture o UID do workflow e o ID do plano. O plugin confere o digest da revisão via Kubernetes. Pare se a prévia estiver ausente, alterada ou ilegível.
 

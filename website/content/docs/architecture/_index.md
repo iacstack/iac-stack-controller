@@ -4,7 +4,7 @@ description: Understand intent, orchestration, execution, and state ownership.
 weight: 23
 ---
 
-The `IaCStack` is a persistent declaration in the Kubernetes API. IaC Stack Controller reconciles it through a registered alias. The default adapter uses Argo Workflows. Version 0.6.0 also offers Tekton Pipelines as an experimental opt-in. The same cluster can use multiple workflow aliases with different pipelines and permissions.
+An `IaCStack` declares intent in the Kubernetes API. The v0.7 candidate supports a static alias or a named definition in a platform-authorized profile. Argo Workflows is the default. Tekton remains experimental and opt-in. Candidate qualification is pending.
 
 ![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}}?rev=2)
 
@@ -16,22 +16,25 @@ This diagram illustrates the default Argo deployment and uses Terraform/OpenTofu
 
 | Component | Responsibility |
 | --- | --- |
-| Kubernetes API and `IaCStack` | Store desired source revision, inputs, workflow alias, lifecycle policy, and status. GitOps can deliver the manifest. |
+| Kubernetes API and `IaCStack` | Store desired source revision, JSON inputs, workflow reference, lifecycle policy, and status. GitOps can deliver the manifest. |
 | IaC Stack Controller | Evaluate dependencies, suspension, retries and drift schedules. Coordinate an active execution, validate authorization and report status. |
 | Execution contract and engine adapter | Transport intent and correlate resolved source, target binding, progress, authorization and results with the correct attempt. |
 | Argo Workflows | Orchestrate the selected WorkflowTemplate, its task Pods, outputs and approval gates. |
+| Tekton Pipelines | Orchestrate the PipelineRun, TaskRuns and approval CustomRun when required. |
 | Workflow and runner | Resolve source, target, identity, and backend. Validate, plan, apply governance, execute, and verify the result. |
 | Terraform or OpenTofu and backend | Compute and apply the change. Maintain state and use the backend locking supported by the workflow. |
 
 ## Consumption, registry and evidence boundaries
 
-A human, GitOps controller, Backstage portal or external event integration uses the Kubernetes API under its own permissions. The optional operator CLI does not run Terraform; the runner CLI provides execution evidence inside the workflow. The platform-owned alias registry is currently static Helm configuration, not a separate CRD. The engine orchestrates the runner, the IaC backend owns state and locking, and a separate artifact repository retains review files. Reviewers need authorized evidence access, not the runner's cloud identity.
+A person, GitOps controller, portal or integration uses the API with its own permissions. The operator CLI reads Kubernetes. The runner CLI provides evidence inside the workflow. The backend owns state and locking. Review text can live in the Workflow, a private repository or an immutable Secret. Limit readers and keep the saved plan separate.
 
-A trigger identifies why a run started, `sequence` identifies the execution and `attempt` identifies technical retries. A read-only check capability is distinct from periodic reconciliation. Field observations in v0.6.0 demonstrate that editing the schedule can trigger GitOps and that an individual request can be followed by another base reconciliation. [Drift inspection]({{< relref "/docs/tutorials/drift-inspection" >}}) and [individual request inspection]({{< relref "/docs/tutorials/event-run-inspection" >}}) describe those limits. A dynamic catalog and separate scheduling/intent identity remain proposed changes.
+The platform sets engine, execution namespace and ServiceAccount in the [authorized profile]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). A static alias takes precedence even when invalid. Trusted authors publish definitions. Admission controls which definitions a caller may select and permitted images, sources and inputs. A visible name grants no permission.
 
-## Engine selection in v0.6.0
+`trigger` identifies the cause, `sequence` the reservation and `attempt` the technical attempt. In the v0.7 candidate an interval or retry edit alone can preserve the reviewed execution. A new input or source requires fresh evaluation. An individual no-op can preserve previously proven convergence. An uncertain write blocks automatic replay. See [drift]({{< relref "/docs/tutorials/manual-drift" >}}) and [individual operations]({{< relref "/docs/tutorials/manual-run-request" >}}).
 
-An administrator binds the alias to an execution namespace, ServiceAccount and definition. In Argo the adapter submits a Workflow from a WorkflowTemplate. With Tekton it verifies a pinned Pipeline and observes the PipelineRun and its TaskRuns. For managed review a CustomRun waits for the same `IaCStackApproval` used by the controller. No runner Pod needs to wait. A storage helper may remain. A Tekton-only deployment can omit Argo. A mixed deployment needs the CRDs and permissions of both engines.
+## Engine selection
+
+In the v0.7 candidate, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify evidence within a graph authored by the platform. In Argo the adapter submits a Workflow from a WorkflowTemplate. With Tekton it verifies a pinned Pipeline and observes the PipelineRun and its TaskRuns. For managed review a CustomRun waits for the same `IaCStackApproval` used by the controller. No runner Pod needs to wait. A storage helper may remain. A Tekton-only deployment can omit Argo. A mixed deployment needs the CRDs and permissions of both engines.
 
 A continuous stack can monitor drift by interval or Cron. A calendar applies only to periodic repair and retries of that origin. Compatible integrations continue detection. Declarative changes, explicit requests, OnDemand and Destroy retain their own governance. A read-only dependency check may report a difference without starting an Apply.
 
@@ -39,7 +42,7 @@ A continuous stack can monitor drift by interval or Cron. A calendar applies onl
 
 ## From declaration to apply with Argo
 
-1. The controller sees a change, a reconciliation request, or a scheduled drift check. It uses the alias, the name the stack uses to select its WorkflowTemplate.
+1. The controller sees a change, a reconciliation request, or a scheduled drift check. It resolves the WorkflowTemplate name through the authorized profile or alias.
 2. The adapter hands the intent to Argo. The workflow reports the Git revision it actually resolved and the target and state it will operate on.
 3. The workflow plans and evaluates policy or approval. If technical authorization is enabled, it asks the controller for permission and confirms it for that run just before apply. This does not replace human approval.
 4. The workflow verifies the outcome. The controller records the result and evaluates the next lifecycle event.
@@ -66,7 +69,7 @@ In the default profile, Argo Workflows is installed in its own Helm release. Ins
 
 ## Execution boundaries
 
-GitOps, scheduled drift and individual run requests are distinct triggers. A trigger is not authorization. Human approval, policy evaluation and the technical claim are separate controls. The current Helm alias registry is installation configuration: replacing its list can remove existing aliases. A dynamic registry and separate operational/intent identities are proposed changes, not current capabilities.
+GitOps, periodic drift and individual requests are distinct triggers. Policy and human review precede technical authorization when required. `ReadOnly` needs a separate integration and cannot start apply on check failure. Editing a timer cannot transfer approval to a different attempt.
 
 ```text
 GitOps / DriftCheck / RunRequest

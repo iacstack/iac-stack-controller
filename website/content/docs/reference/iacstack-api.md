@@ -27,6 +27,8 @@ In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/v0
 2. Otherwise, an explicit name uses the `nativeWorkflows` profile for the stack namespace. Native lookup is opt-in. There is no registry CRD or cross-namespace search.
 3. Native resolution checks the live template against the cache and records its UID, digest and runner account UID for the attempt. A missing or stale definition blocks a new launch. Limit template authors through RBAC. Enforce allowed names, images, input values and source repositories through external admission policies.
 
+A failing static alias blocks resolution. A stack name grants no right to publish code or choose a runner identity. The trusted Pipeline declares [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}). An input or override cannot select them.
+
 ### Periodic drift and retention
 
 Under `spec.reconciliation`, set either `driftCheckInterval` or `driftCheckSchedule` with a five-field cron and IANA time zone. Use `Continuous` for scheduling. `OnDemand` rejects schedules and `driftCheckMode`.

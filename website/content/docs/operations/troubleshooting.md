@@ -156,3 +156,12 @@ When reporting an issue, include the code revision, Kubernetes and Argo versions
 | Invalid intent envelope | Verify runner/controller protocol compatibility before changing inputs. |
 
 For the current execution, use `kubectl iacstack steps STACK -n NAMESPACE` and `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, replacing placeholders and using the exact step name. See the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}).
+
+## Diagnose the v0.7 candidate
+
+| Symptom | Next check |
+| --- | --- |
+| `InvalidOverrides` or rejected type | Check the allowed name and type. `--input replicas=2` supplies text. `--input-json replicas=2` supplies a number. Use only allowed values and preserve immutable requests. Never log the payload. |
+| Visible name but blocked start | Check static alias precedence, namespace, runner UID and definition revision. Removing a template also blocks a new destroy. |
+| Missing gate or ambiguous Tekton logs | Inspect [roles and signal]({{< relref "/docs/reference/tekton-roles" >}}). Use `steps --verbose` to locate the task and `logs --node ID --container NAME` with observed values. A CustomRun has no pod. Never edit status to resume. |
+| Failure after claim | Inspect the target, state, lock and retained children. Never replay apply to recover a failed final notification. |

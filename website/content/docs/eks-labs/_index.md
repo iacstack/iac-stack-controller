@@ -10,7 +10,7 @@ hide_summary: true
 
 Create one security group in an existing EKS Auto Mode sandbox, review the Terraform plan in your terminal, approve it, verify it in EC2 and remove it. Use one Bash session and a new private directory. Run one block at a time. Stop on any error.
 
-> **v0.7.0.** Use matching release assets. Confirm EKS qualification before running this lab. The EC2 policy still needs live testing. This lab incurs AWS charges. Use a dedicated cluster and disposable account, with no other workloads or data. Keep identifiers and logs private.
+> **v0.7.0 candidate. Wait for qualification and publication.** Use matching release assets. Confirm EKS qualification before running this lab. The EC2 policy still needs live testing. This lab incurs AWS charges. Use a dedicated cluster and disposable account, with no other workloads or data. Keep identifiers and logs private.
 
 ## 1. Check your access {#setup}
 
@@ -320,6 +320,8 @@ kubectl iacstack logs "$STACK" -n platform-system --step plan
 ```
 
 ## 15. Review the exact plan {#review}
+
+The association shows intended configuration. Before approving, verify the plan pods' actual identity with the sandbox owner and rule out fallback to the node role. Also verify the principal of apply calls in authorized audit records. Multiple roles can share an AWS account. Stop if you cannot establish identity. This PVC runner needs no S3 access.
 
 As the reviewer, capture the workflow UID and plan ID. The plugin checks the review digest through Kubernetes. Stop on a missing, altered or unreadable preview.
 

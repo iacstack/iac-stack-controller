@@ -1,19 +1,25 @@
 # Implementation architecture
 
-[Architecture](architecture.md) defines ownership. This page follows a reconciliation in v0.6.0 from an API event to an observed outcome. Argo remains the default. Tekton requires explicit configuration and is experimental.
+[Architecture](architecture.md) defines ownership. This page follows a reconciliation in the v0.7 candidate from an API event to an observed outcome. Argo remains the default. Tekton requires explicit configuration and is experimental.
 
 ## Control loop
 
 | Step | Implementation | Invariant |
 | --- | --- | --- |
 | Observe | [Watches](../internal/controller/watch.go), [reconciler](../internal/controller/reconciler.go) | Inspect current API state after a watch or requeue. A notification can be repeated or superseded. |
-| Resolve | [Stack model](../internal/controller/model.go), [execution interface](../internal/execution/engine.go) | Capture stack UID, generation, revision, operation, inputs and alias. Validate the registration and keep the selected reference and binding with the attempt. |
+| Resolve | [Stack model](../internal/controller/model.go), [execution interface](../internal/execution/engine.go) | Capture stack UID, generation, revision, operation, JSON inputs and selected execution profile. Validate the registration and keep the selected reference and binding with the attempt. |
 | Schedule | [Schedules](../internal/controller/drift_schedule.go), [windows](../internal/controller/windows.go), [retry](../internal/controller/retry.go) | Evaluate dependencies and suspension. Preserve trigger and retry origin. A periodic repair needs a valid window at authorization and claim. |
 | Reserve | [Attempts](../internal/controller/attempts.go), [requests](../internal/controller/run_request.go), [checks](../internal/controller/check.go) | Use API concurrency checks. Coordinate per stack across leaders and retries. A receipt belongs to one request. Request acceptance alone does not mean execution succeeded. |
 | Authorize | [Approval](../internal/controller/approval.go), [grant](../internal/controller/grant.go) | Keep human decisions separate from a technical grant and its effective claim. A stale grant cannot authorize a different attempt. |
 | Observe outcome | [Contract](../internal/execution/contract.go), [closure](../internal/controller/closure.go) | Validate identity and reported evidence. Distinguish terminal observation from a loss of evidence. The controller does not read provider state to invent success. |
 
 The registration defines what the integration can do. The stack owner sets `spec.workflowRef.name` to a native definition in the configured scope or a static alias. See [native resolution](../internal/controller/native.go) and [the trust boundary](adr/0017-native-workflow-references.md). Keep controller configuration, native status, approval decisions and claim permissions separate. Never give an operational client controller credentials. Validate repository, module, target and backend inside the trusted integration.
+
+## Reconcile from durable evidence
+
+The control loop separates [definition, base proof, effective intent and attempt](design/rfc-009-execution-identity-and-native-inputs.md). Read only the fields needed for the next decision. Missing, malformed, `false` and `0` have different meanings. Keep unrelated status fields intact, use the observed resource version and reobserve after conflicts. An uncertain operation cannot be replayed to make a receipt look complete.
+
+An operational edit may leave the attempt hash and generation unchanged. Evaluate generation compatibility with [the shared rule](../internal/execution/definition.go). The fleet projection still requires a current status and Condition. After a valid timer edit, a pending gate can regain its original wait timestamp once observed. See [lifecycle invariants](adr/0019-lifecycle-invariants.md).
 
 ## Adapter paths
 
@@ -25,6 +31,8 @@ The registration defines what the integration can do. The stack owner sets `spec
 | Apply and verify | The workflow enforces policy, checks the saved plan, claims where required, mutates and verifies. | A separate TaskRun follows the same contract. Do not add native retries for mutable work or move side effects into finally tasks. |
 
 The adapter is part of the controller. Engine installation, workload identities, storage and pipeline authorship remain platform responsibilities. Install the matching CRDs and permissions for each enabled engine. Argo-only and Tekton-only installations can run independently. In a mixed profile test the identity and RBAC of each alias independently.
+
+The [Tekton roles design](design/rfc-010-tekton-task-roles.md) maps producers from the verified inline definition. The adapter and readers compare the actual children against that map and previously observed UIDs. A skipped approval task cannot authorize a required review. For a marked write wait for the bound running apply child before granting. Auxiliary tasks do not produce contractual results. Check native completion and functional evidence even when the effect precedes a final notification.
 
 ## Request paths and evidence
 

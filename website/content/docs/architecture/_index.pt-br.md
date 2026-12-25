@@ -4,7 +4,7 @@ description: Entenda intenção, orquestração, execução e propriedade do sta
 weight: 23
 ---
 
-A `IaCStack` é uma declaração persistente na API do Kubernetes. O IaC Stack Controller reconcilia esse recurso por um alias registrado. Argo Workflows é o padrão. A v0.6.0 também oferece Tekton Pipelines como opção experimental. O mesmo cluster pode ter vários aliases com pipelines e permissões diferentes.
+A `IaCStack` declara a intenção na API Kubernetes. A candidata v0.7 aceita um alias estático ou uma definição selecionada pelo nome em um perfil autorizado pela plataforma. Argo Workflows é o padrão. Tekton continua opcional e experimental. A homologação da candidata está pendente.
 
 ![Arquitetura da intenção no Kubernetes até a execução com Argo Workflows e Terraform ou OpenTofu]({{< site-asset "diagrams/architecture.pt-br.svg" >}}?rev=2)
 
@@ -16,22 +16,25 @@ A figura representa o perfil padrão com Argo e mostra Terraform/OpenTofu como e
 
 | Componente | Responsabilidade |
 | --- | --- |
-| API do Kubernetes e `IaCStack` | Guardar a revisão desejada, os inputs, o alias, a política de ciclo de vida e o status. GitOps pode entregar o manifesto. |
+| API do Kubernetes e `IaCStack` | Guardar a revisão desejada, os inputs JSON, a referência do workflow, a política de ciclo de vida e o status. GitOps pode entregar o manifesto. |
 | IaC Stack Controller | Avaliar dependências, suspensão, tentativas e agenda de drift. Coordenar a execução ativa, validar a autorização e registrar o status. |
-| Contrato de execução e adapter Argo | Transportar a intenção e correlacionar fonte resolvida, vínculo, progresso, autorização e resultado com a tentativa correta. |
+| Contrato de execução e adapter | Transportar a intenção e correlacionar fonte resolvida, vínculo, progresso, autorização e resultado com a tentativa correta. |
 | Argo Workflows | Orquestrar o WorkflowTemplate selecionado, seus Pods, outputs e etapas de aprovação. |
+| Tekton Pipelines | Orquestrar a PipelineRun, as TaskRuns e o CustomRun da aprovação quando necessário. |
 | Workflow e runner | Resolver fonte, alvo, identidade e backend. Validar, planejar, aplicar governança, executar e verificar o resultado. |
 | Terraform ou OpenTofu e backend | Calcular e aplicar a mudança. Manter o state e usar o lock oferecido pelo backend configurado. |
 
 ## Limites de consumo, registro e evidência
 
-Uma pessoa, controller GitOps, portal Backstage ou integração de eventos usa a API do Kubernetes com permissões próprias. A CLI opcional do operador não executa Terraform; a CLI do runner fornece evidências dentro do workflow. O catálogo de aliases é hoje configuração estática Helm da plataforma, não um CRD separado. O motor orquestra o runner, o backend de IaC detém state e locking, e um repositório de artifacts separado preserva os arquivos de revisão. Revisores precisam de acesso autorizado à evidência, não da identidade cloud do runner.
+Uma pessoa, um controller GitOps, um portal ou uma integração usa a API com permissões próprias. A CLI do operador consulta o Kubernetes. A CLI do runner fornece evidências no workflow. O backend detém state e lock. O preview pode estar no Workflow, em um repositório privado ou em um Secret imutável. Limite os leitores e preserve o plano salvo separadamente.
 
-O trigger identifica por que a execução começou, `sequence` identifica a execução e `attempt` identifica tentativas técnicas. A capacidade de check somente leitura é diferente de reconciliação periódica. Os testes de campo da v0.6.0 mostram que editar a agenda pode disparar GitOps e que um pedido individual pode ser seguido por outra reconciliação da base. [Inspeção de drift]({{< relref "/docs/tutorials/drift-inspection" >}}) e [inspeção de pedido individual]({{< relref "/docs/tutorials/event-run-inspection" >}}) descrevem esses limites. Um catálogo dinâmico e a separação entre agenda e identidade de intenção permanecem propostas.
+A plataforma fixa o motor, o namespace de execução e a ServiceAccount no [perfil autorizado]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). Um alias estático tem precedência mesmo se estiver inválido. Autores confiáveis publicam as definições. A admissão restringe quem pode selecionar cada definição e quais imagens, fontes e inputs são permitidos. Um nome visível não concede permissão.
 
-## Seleção do motor na v0.6.0
+`trigger` identifica a origem, `sequence` a reserva e `attempt` a tentativa técnica. Na candidata v0.7, alterar só o intervalo ou retry pode preservar o plano da execução anterior. Alterar um input ou a origem exige nova avaliação. Um pedido sem efeito pode preservar a convergência anterior se houver prova suficiente. Uma escrita incerta impede replay automático. Consulte [drift]({{< relref "/docs/tutorials/manual-drift" >}}) e [pedidos individuais]({{< relref "/docs/tutorials/manual-run-request" >}}).
 
-A equipe da plataforma associa o alias a um namespace de execução, uma ServiceAccount e uma definição. No Argo, o adapter cria um Workflow a partir de um WorkflowTemplate. No Tekton, verifica a especificação aprovada da Pipeline e observa a PipelineRun e suas TaskRuns. Para revisão humana, uma CustomRun aguarda a mesma `IaCStackApproval` tratada pelo controller. A espera dispensa pod de runner. Um auxiliar de armazenamento pode permanecer ativo. Instalações só com Tekton dispensam Argo. O perfil misto precisa dos CRDs e das permissões dos dois motores.
+## Seleção do motor
+
+Na candidata v0.7, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidências no grafo criado pela plataforma. No Argo, o adapter cria um Workflow a partir de um WorkflowTemplate. No Tekton, verifica a especificação aprovada da Pipeline e observa a PipelineRun e suas TaskRuns. Para revisão humana, uma CustomRun aguarda a mesma `IaCStackApproval` tratada pelo controller. A espera dispensa pod de runner. Um auxiliar de armazenamento pode permanecer ativo. Instalações só com Tekton dispensam Argo. O perfil misto precisa dos CRDs e das permissões dos dois motores.
 
 No modo contínuo, a stack pode monitorar drift por intervalo ou Cron. A janela vale apenas para o início da remediação periódica e seus retries. Integrações compatíveis continuam a detecção. Alterações declarativas, pedidos explícitos, OnDemand e Destroy mantêm a própria governança. Uma checagem de dependência pode diagnosticar diferenças sem iniciar Apply.
 
@@ -43,7 +46,7 @@ Identifique quem escreve nos recursos e na chave de backend. Registre a linhagem
 
 ## Da declaração ao apply com Argo
 
-1. O controller recebe uma mudança, um pedido de reconciliação ou um horário de drift. Ele usa o alias, o nome pelo qual a stack escolhe seu WorkflowTemplate.
+1. O controller recebe uma mudança, um pedido de reconciliação ou um horário de drift. Ele resolve o nome do WorkflowTemplate pelo perfil autorizado ou alias.
 2. O adapter entrega a intenção ao Argo. O workflow informa qual revisão Git realmente usou e qual destino e state vai operar.
 3. O workflow produz o plano e avalia política ou aprovação. Se a autorização técnica estiver habilitada, ele pede permissão ao controller e confirma que pode aplicar naquela tentativa, imediatamente antes do apply. Isso não substitui aprovação humana.
 4. O workflow verifica o resultado. O controller registra o desfecho e avalia o próximo evento do ciclo de vida.
@@ -66,7 +69,7 @@ O Argo Workflows tem sua própria release Helm. O controller é instalado à par
 
 ## Fronteiras de execução
 
-GitOps, drift agendado e requests individuais são gatilhos distintos. Um gatilho não é autorização. Aprovação humana, avaliação de políticas e claim técnico são controles separados. O catálogo atual de aliases no Helm é configuração da instalação: substituir sua lista pode remover aliases existentes. Um catálogo dinâmico e identidades operacionais e de intenção separadas são propostas, não capacidades atuais.
+GitOps, drift periódico e pedidos individuais são gatilhos distintos. A política e a aprovação humana precedem a autorização técnica quando exigidas. O modo `ReadOnly` exige uma integração separada e não inicia apply se o check falhar. Alterar a agenda não transfere uma aprovação para outra tentativa.
 
 ```text
 GitOps / DriftCheck / RunRequest

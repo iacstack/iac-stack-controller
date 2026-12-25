@@ -11,7 +11,7 @@ O IaC Stack roda no Kubernetes e coordena os workflows registrados. Ele não pre
 
 ```text
 IaCStack (spec.workflowRef.name)
-  → alias registrado → WorkflowTemplate no Argo
+  → alias ou perfil autorizado → WorkflowTemplate ou Pipeline
   → Pod do runner (ServiceAccount Kubernetes)
        ├─ API do Kubernetes → RBAC do Kubernetes
        └─ workload identity / autenticação do provedor
@@ -27,6 +27,8 @@ A ServiceAccount identifica o Pod, não a pessoa que solicitou a stack. O RBAC d
 | Permissões do provedor | Quais chaves de state, locks, recursos ou locais de artefatos a identidade pode acessar | Responsável pela conta ou serviço do provedor |
 
 Um token válido autentica uma identidade; a autorização continua dependendo de suas permissões. O workflow deve verificar o alvo e o backend pretendidos antes de realizar alterações.
+
+Com o perfil por namespace, restrinja a criação de Workflows, PipelineRuns, filhos, pods e alterações de status. Admissão externa deve limitar nomes, fontes, imagens e inputs autorizados. Confira também o código de auxiliares, hooks e referências externas. Os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam produtores. Um claim vincula a tentativa à PipelineRun e não autentica uma tarefa específica. O leitor de revisão precisa de `get` no Secret exato. Não conceda listagem de Secrets.
 
 ## 1. Separe as identidades
 

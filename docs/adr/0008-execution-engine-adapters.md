@@ -1,5 +1,7 @@
 # ADR 0008 — Support Tekton as an opt-in alternative through adapters
 
+> v0.7 design. [ADR 0020](0020-authorized-execution-profiles.md) supersedes only the requirement for every integration to use a static alias. [ADR 0021](0021-tekton-contract-roles.md) adds opt-in evidence roles.
+
 - Status: Accepted (retrospective architecture/design record)
 - Date (UTC): 2026-12-24 (registration; CustomRun design decision recorded in RFC-007 on 2026-12-23)
 - Product / context: IaC Stack Controller

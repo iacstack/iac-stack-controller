@@ -4,7 +4,11 @@ description: Understand the build and scope of the controller security checks.
 weight: 18
 ---
 
-Pull requests touching Go code run code security checks; changes to build inputs also run the controller image gate. Full scans run nightly, on demand and before release. The release workflow builds and smoke-tests the controller, Terraform runner and OpenTofu runner, and runs the security workflow before publishing the images and Helm chart to GHCR. Release images currently target Linux/amd64 and include SBOM and build provenance attestations.
+The v0.7 candidate uses `release.yml` on GitHub Actions. Source qualification and artifact acceptance are separate stages. After source verification the official build creates one package on an approved private runner and volume. Installation, upgrade and compatible rollback tests must exercise those exact bytes.
+
+Review the image and chart digests, provenance, SBOM, licenses, notices, security findings and CLI checksums. Human distribution approval binds the exact digests. Promotion reuses that package. On failure retain evidence and resume the affected stage. Candidate distribution and public consumer checks are pending.
+
+Images target Linux/amd64. The six planned plugin ZIPs cover Linux, macOS and Windows on amd64 and arm64. Cross-compilation alone cannot establish native operation on each target. A [local Krew manifest]({{< relref "/docs/getting-started/krew" >}}) does not imply public index publication.
 
 | Check | Release gate |
 | --- | --- |

@@ -2,6 +2,12 @@
 
 Development branch only. Read the [trust and upgrade notes](../../docs/design/rfc-005-007-development.md) before installation. The examples assume an isolated Kubernetes cluster, two fresh namespaces named `production` and `iacstack-execution`, and a manager and CLI built from this branch. Use a disposable kubeconfig. The name `production` is a sample policy selector. Do not target a shared environment.
 
+## Which profile does this example use?
+
+The [literal Pipeline](pipeline.yaml) retains the v0.6 names. In the experimental v0.7 design the trusted Pipeline author can instead mark [contract producers](../../docs/design/rfc-010-tekton-task-roles.md). See a [plan-only example](../typed-inputs/tekton.yaml). Do not combine an incomplete set of markers with legacy role inference. The controller never interprets the graph as approval. Protect task authors and external dependencies, and require a successful claim before a write.
+
+The instructions below exercise the disposable development fixture only. For the consumer path, use the [standalone plugin](../../website/content/docs/getting-started/install-cli.md) from the matching release when available.
+
 ## Platform setup
 
 1. Install Tekton Pipelines separately. The small smoke used v1.18.0. Use the [CustomRun protocol](https://tekton.dev/docs/pipelines/customruns/), [custom tasks](https://tekton.dev/docs/pipelines/pipelines/#known-custom-tasks), [PipelineRun](https://tekton.dev/docs/pipelines/pipelineruns/), [TaskRun](https://tekton.dev/docs/pipelines/taskruns/) and [Task results](https://tekton.dev/docs/pipelines/tasks/) supported by your installation. No global [result settings](https://tekton.dev/docs/pipelines/additional-configs/) are required.

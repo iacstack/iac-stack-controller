@@ -22,18 +22,23 @@ In v0.7 development, use [native references](adr/0017-native-workflow-references
 
 ```mermaid
 flowchart LR
-  U[API or CLI] --> A[Cluster admission] --> S[IaCStack]
-  S --> C[Controller]
-  C --> D[Definition and execution identity]
-  T[WorkflowTemplate or Pipeline] --> D
-  D --> R[Inline Workflow or PipelineRun]
-  R --> P[Plan and review]
-  H[IaCStackApproval] --> P
-  P --> G[Authorization and claim]
-  G --> V[Apply and verify]
-  V --> B[External state]
-  C --> Q[Isolated read-only check]
+  U[Stack owner or GitOps] --> A[Admission and RBAC] --> S[IaCStack]
+  T[Trusted publisher] --> D[WorkflowTemplate or Pipeline]
+  S --> C[Reconcile and reserve]
+  D --> I[Authorized integration and identity]
+  I --> C
+  C --> R[Workflow or PipelineRun]
+  R --> P[Plan and policy evidence]
+  P -->|RequireApproval| H[Bound IaCStackApproval]
+  H --> G[Technical grant and claim]
+  P -->|Allow| G
+  P -->|Deny or NoChanges| O[Observe outcome]
+  G --> V[Apply and verify] --> O
+  V --> B[Backend state and lock]
+  C --> Q[Isolated check] --> O
 ```
+
+[Publication controls](adr/0020-authorized-execution-profiles.md) apply independently of stack permissions. On a collision, even an unavailable static alias blocks native lookup. A trusted publisher controls the graph. [Tekton roles](design/rfc-010-tekton-task-roles.md) identify evidence producers without imposing task order. The claim binds an attempt to a PipelineRun. It cannot identify which privileged helper invoked the API.
 
 [Execution identity](adr/0016-execution-intent-separation.md) separates base convergence, effective inputs, scheduling controls and the reserved attempt. A schedule edit alone preserves an existing plan. A periodic check in ReadOnly mode requires a separate check profile. A request without changes can preserve an already verified base. A possible partial write requires evidence before recovery.
 
@@ -74,4 +79,4 @@ The three manual labs share the Kubernetes approval API. A registered Argo workf
 
 The workflow owns its local backend. A dedicated PVC stores one stack's state under namespace, name and UID. An owner marker and volume identifier guard accidental reuse. The temporary workspace holds the checkout and saved plan and can be removed on workflow completion. A PVC is no backup and ReadWriteOnce does not serialize writers on one node. Keep native locking enabled and restrict who can schedule pods or mount these volumes. Use the S3 tutorial separately for remote state. Never point the PVC tutorial at an existing remote deployment.
 
-[Attempt identity](adr/0016-execution-intent-separation.md) describes the operational edit boundary. The [dynamic registry](adr/0015-opt-in-workflow-registry.md) is still proposed. A static Helm values update must include all aliases.
+[Attempt identity](adr/0016-execution-intent-separation.md) describes the operational edit boundary. The [registry proposal](adr/0015-opt-in-workflow-registry.md) was superseded by [native references](adr/0017-native-workflow-references.md). A static Helm values update must include all aliases.

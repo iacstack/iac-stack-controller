@@ -4,7 +4,7 @@ description: Use OpenTofu e aprovação manual em um cluster de testes que você
 weight: 9
 ---
 
-**v0.7.0.** Use o plugin, o chart, o runner e os manifestos desta versão. Pare se faltar algum arquivo.
+**Candidata v0.7.0. Aguarde homologação e publicação.** Use o plugin, o chart, o runner e os manifestos desta versão. Pare se faltar algum arquivo.
 
 Você vai revisar um plano do OpenTofu e decidir se cria a ServiceAccount `hello-stack` no namespace `iacstack-quickstart`. Acompanhe tudo pelo kubectl. Quem lê o Workflow pode ver o plano. Use apenas dados de exemplo.
 

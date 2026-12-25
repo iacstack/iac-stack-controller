@@ -68,6 +68,8 @@ Confirm the image, original stack UIDs, state lineage and resources before resum
 
 Stop new work. Check all watched namespaces. **Do not roll back to v0.6.0 with native references or read-only drift settings in use.** An older controller could run a normal reconciliation for a timer intended only for detection. Restore compatible static bindings and suspend affected schedules through a reviewed migration first. If any attempt, grant, approval, backend or schema is uncertain, recover forward.
 
+Before publishing Pipelines with [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}), inventory any use of the reserved `iacstack-contract-role` parameter in old definitions. Upgrade controller and readers before producers. To revert, drain attempts and restore compatible literal Pipelines and pins. Preserve bindings and required history. A marked run cannot be reinterpreted under the older profile.
+
 ### Check retained inputs before rollback {#legacy-inputs}
 
 Freeze **all writers** including GitOps, API clients, request producers and controllers after draining active work. Take a protected, restorable backup of the CRs including status, CRDs, release values and state. Keep writes frozen throughout the check and transition. A list across kinds is not an atomic snapshot.
@@ -78,6 +80,8 @@ Run the following from the reviewed v0.7 source tree with Python 3 and permissio
 set -eo pipefail
 kubectl get iacstacks,iacstackrunrequests -A -o json | python3 tests/acceptance/check_legacy_inputs.py
 ```
+
+The check includes `spec.inputs`, enums, `spec.runtimeOverrides`, `status.execution.intent`, `status.execution.baseIntent` and `status.deletionIntent`. Reconcile the inventory by namespace and UID. The checker cannot prove completeness of the reader's RBAC.
 
 Stop on any error or native non-string value in stack inputs, allowed values, RunRequest overrides or retained snapshots, including status and terminal records. Editing the live spec alone cannot make old snapshots readable. Never patch status, rewrite immutable requests, delete evidence or stringify data to pass the check. Recover forward if the old reader is incompatible. Even a successful check only covers inputs. Keep the upgraded schemas and prevent incompatible new writes for as long as old readers remain.
 

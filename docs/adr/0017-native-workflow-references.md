@@ -1,5 +1,7 @@
 # ADR 0017 — Use native definitions by name
 
+> v0.7 design. [ADR 0020](0020-authorized-execution-profiles.md) specifies precedence and publication controls. [ADR 0021](0021-tekton-contract-roles.md) extends the Tekton profile.
+
 Status: Accepted for v0.7 development. Qualification pending. Supersedes the [registry proposal](0015-opt-in-workflow-registry.md).
 
 ## Context

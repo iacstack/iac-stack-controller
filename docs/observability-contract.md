@@ -2,12 +2,16 @@
 
 The optional [dashboard and collection/alert examples](../examples/observability/README.md) consume the controller cache and committed transitions. The base chart retains its two replicas and cluster-wide watch default, with no Prometheus/Grafana/Alertmanager dependency or CRDs installed for monitoring.
 
+## Schedule changes and approval freshness
+
+The v0.7 candidate requires both the selected Condition and the observed stack status to match the current generation. An earlier execution generation can remain compatible after a scheduling-only edit if its frozen definition matches. Once status catches up, the same valid pending approval can report its original wait start. Before that, report unknown fleet state and policy decision without manufacturing a wait timestamp. A revision-only change or deletion also requires new identity checks. The observation never grants permission to write. See [RFC 009](design/rfc-009-execution-identity-and-native-inputs.md#decisions).
+
 ## Additive snapshot signals
 
 | Metric | Type and labels | Meaning |
 | --- | --- | --- |
 | `iacstack_stack_state` | Gauge 1; namespace, stack, state | One reported current classification: ready, running, waiting, approval, pending, suspended, drift, failed, blocked, destroyed, idle, unknown. Unknown unless condition and status observe the object's current positive generation. |
-| `iacstack_policy_decision` | Gauge 1; namespace, stack, decision | AutoApply, RequireApproval, Deny or Unknown. Only allowlisted diagnostics explicitly bound to the current stack UID, generation, exact revision annotation/deletion state, attempt sequence and Workflow UID. AutoApply corresponds to Allow on the policy side. |
+| `iacstack_policy_decision` | Gauge 1; namespace, stack, decision | AutoApply, RequireApproval, Deny or Unknown. Only allowlisted diagnostics explicitly bound to the current stack UID, compatible execution generation, exact revision annotation/deletion state, attempt sequence and Workflow UID. AutoApply corresponds to Allow on the policy side. |
 | `iacstack_approval_wait_start_timestamp_seconds` | Gauge; namespace, stack | First committed observation of the exact active managed approval gate. Absent for unknown start, native generic waits, expired/replaced/closed gates or stale attempts. |
 | `iacstack_run_request_health_available` | Gauge 0/1; no labels | Whether the existing request cache could be listed. A failure emits only availability=0, not false empty counts. |
 | `iacstack_run_requests` | Gauge; namespace, phase | Retained records by fixed phase enum. Unset/invalid status maps to Unknown. No request-name/UID/input labels. |

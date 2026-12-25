@@ -13,6 +13,10 @@ The controller does not run Ansible itself. Use an Argo WorkflowTemplate with a 
 
 You can keep provisioning and configuration as separate stacks. A dependency can order them; provide the configuration workflow with the exact target through a trusted output or inventory. Do not point both workflows at the same state writer.
 
+## Typed inputs in the local lab
+
+In the v0.7 candidate, the projection in `labs/ansible-kind` checks the source and `LAB_REVISION`, then writes a private JSON file for `ansible-playbook --extra-vars @file`. It accepts only `lab_heading` (up to 40 ASCII letters, digits, spaces or hyphens, starting with a letter or digit) and `lab_show_title` (boolean, default `true`). This keeps `"007"` a string and `false` a boolean. The workflow controls inventory, connection and credentials. Local validation of these values does not establish cluster execution or extend the v0.3.0 contract.
+
 ## Reference architectures {#reference-architectures}
 
 | Goal | How the flow fits together |

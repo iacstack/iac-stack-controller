@@ -12,6 +12,14 @@ Development scope, pending qualification. Follow the [delivery cycle](../release
 | DX-10 | UID-bound failure details for supported steps and hints for logs. | Validate real native failures and denial of access to logs. Omit uncertain evidence. |
 | DX-11, DX-12 | Sandbox preparation, temporary EC2 role and ownership-aware teardown. | Verify the provider identity and VPC, security group, tags, rules and external drift in EKS. Test denial of cross-VPC, untagged and non-lab changes. No access to S3 is needed for the PVC profile. |
 
+## Execution and publication boundaries
+
+For [lifecycle decisions](rfc-009-execution-identity-and-native-inputs.md), distinguish a stale observation from a still-bound earlier attempt after a timer edit. Verify unknown fleet readings until the status and Conditions catch up, and the original approval wait timestamp afterward. A changed revision, deletion or UID cannot inherit that approval.
+
+Apply the [authorized profile rules](../adr/0020-authorized-execution-profiles.md) to publisher and admission tests. The [experimental Tekton roles](rfc-010-tekton-task-roles.md) need a real marked write and a separate literal control. Include a required gate skipped by the graph, non-producer output collisions, true Allow without approval, a plan-only outcome, an ambiguous identity and a final notification failure after claim. Check actual child identities, state, target and claims. Unavailable features remain unverified.
+
+For performance comparisons measure idle and a bounded workload under the same CPU, memory, storage, queue retention and parallelism. Record warmup, sampling, latency, throughput, API pressure, failures and scope of available observations. Do not infer performance gains or add new scheduling indices from a single sample.
+
 ## Native JSON acceptance
 
 [ADR 0018](../adr/0018-native-json-inputs.md) extends one existing field. Preserve the string-only baseline. Cover native types, exact enum replacement, canonical equality and bounds in the API, plugin and runner. Exercise the same envelope on Argo and Tekton. Verify that requests and persisted snapshots block an unsafe application rollback. Track source and exact-package evidence separately.

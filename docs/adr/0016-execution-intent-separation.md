@@ -1,5 +1,7 @@
 # ADR 0016 — Evaluate separation of declarative intent, operational configuration and execution identity
 
+> v0.7 design. [ADR 0019](0019-lifecycle-invariants.md) and [RFC 009](../design/rfc-009-execution-identity-and-native-inputs.md) specify the decision boundaries for this design.
+
 - Status: Accepted for v0.7.0 development. Qualification pending.
 - Context: v0.6.0 Continuous, DriftCheck and individual request behavior.
 

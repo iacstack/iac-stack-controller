@@ -68,6 +68,8 @@ Confirme imagem, UIDs das stacks, linhagem do state e recursos antes de reabrir 
 
 Interrompa novos pedidos e confira todos os namespaces observados. **Não volte à v0.6.0 com referências nativas ou drift somente leitura em uso.** O controller antigo pode iniciar uma reconciliação normal em um horário reservado à detecção. Primeiro restaure os vínculos estáticos compatíveis e suspenda os agendamentos afetados por meio de migração revisada. Se houver dúvida sobre tentativa, concessão, aprovação, backend ou schema, corrija com uma versão compatível mais nova.
 
+Antes de publicar Pipelines com [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}), confira se o nome reservado `iacstack-contract-role` já aparece em definições antigas. Atualize controller e leitores antes dos produtores. Para reverter, drene tentativas e restaure Pipelines literais compatíveis e seus digests. Preserve os vínculos e o histórico necessário. Uma execução marcada não pode ser reinterpretada pelo perfil anterior.
+
 ### Confira os inputs persistidos antes do rollback {#legacy-inputs}
 
 Após encerrar as tentativas, **congele todas as gravações**, inclusive GitOps, clientes da API, produtores de pedidos e controllers. Faça um backup protegido e restaurável dos CRs com status, CRDs, valores da release e state. Mantenha o bloqueio durante a verificação e a transição. A lista de vários tipos de recurso não é um snapshot atômico.
@@ -78,6 +80,8 @@ Execute da árvore de código revisada da v0.7 com Python 3 e permissão para li
 set -eo pipefail
 kubectl get iacstacks,iacstackrunrequests -A -o json | python3 tests/acceptance/check_legacy_inputs.py
 ```
+
+O teste inclui `spec.inputs`, enums, `spec.runtimeOverrides`, `status.execution.intent`, `status.execution.baseIntent` e `status.deletionIntent`. Confira o inventário por namespace e UID. O verificador não comprova a abrangência do RBAC do leitor.
 
 Pare se houver erro ou qualquer valor que não seja string nos inputs, nas opções de enum, nos overrides de RunRequest ou nos snapshots retidos, inclusive em status e pedidos encerrados. Alterar a spec atual não torna snapshots antigos legíveis. Preserve status, pedidos imutáveis e evidências. Não converta dados em texto para passar no teste. Se a versão anterior não conseguir ler os recursos, corrija com uma versão compatível mais nova. O teste só cobre inputs. Mantenha os schemas atualizados e bloqueie novas gravações incompatíveis enquanto houver leitores antigos.
 

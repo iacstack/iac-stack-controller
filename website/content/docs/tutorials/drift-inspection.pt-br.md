@@ -41,6 +41,46 @@ kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Plan
 
 Confira se o plan contém somente a diferença de tag esperada. Pare se houver outras mudanças. Um plan sem mudanças pode terminar sem gate. Para gate gerenciado compatível, siga a [documentação de aprovação]({{< relref "/docs/operations/approval" >}}); o gate nativo do Argo tem procedimento separado. Detectar drift não autoriza a remediação. Nunca aprove um plan que não revisou.
 
+### EKS: exemplo de alteração de tag (somente sandbox autorizado)
+
+Estes comandos pressupõem uma stack já provisionada e a agenda ativa. Use o profile AWS autorizado já selecionado, Bash, jq e AWS CLI. A checagem abaixo precisa mostrar exatamente o Security Group do lab, com a conta e VPC esperadas. Se falhar, **não execute** o próximo bloco. Confirme a propriedade da stack e que a tag proposta não faz parte da configuração gerenciada ou de uma política.
+
+```bash
+export AWS_PAGER=""
+read -r -p 'ID da conta AWS autorizada: ' EXPECTED_ACCOUNT
+read -r -p 'Região AWS: ' REGION
+read -r -p 'ID da VPC do lab: ' VPC_ID
+read -r -p 'ID do Security Group da stack: ' SG_ID
+ACTUAL_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+test -n "$EXPECTED_ACCOUNT" && test "$ACTUAL_ACCOUNT" = "$EXPECTED_ACCOUNT" &&
+  aws ec2 describe-security-groups --region "$REGION" --group-ids "$SG_ID" --output json |
+  jq -e --arg vpc "$VPC_ID" --arg sg "$SG_ID" --arg account "$EXPECTED_ACCOUNT" '
+    .SecurityGroups | select(length == 1) | .[0] |
+    select(.VpcId == $vpc and .GroupId == $sg and .OwnerId == $account)'
+```
+
+Somente após essa confirmação, crie a tag exclusiva se ela ainda não existir. Se já existir, pare e investigue; não a sobrescreva.
+
+```bash
+TAG_KEY=IaCStackDriftLab
+aws ec2 describe-security-groups --region "$REGION" --group-ids "$SG_ID" \
+  --output json |
+  jq -e --arg key "$TAG_KEY" '
+    .SecurityGroups | select(length == 1) | .[0] |
+    [(.Tags // [])[] | select(.Key == $key)] | length == 0' &&
+  aws ec2 create-tags --region "$REGION" --resources "$SG_ID" \
+    --tags "Key=$TAG_KEY,Value=out-of-band"
+```
+
+Aguarde o trigger periódico sem alterar o spec. Revise o plan antes de qualquer decisão. Após remediação autorizada, confira a tag:
+
+```bash
+aws ec2 describe-security-groups --region "$REGION" --group-ids "$SG_ID" \
+  --query "SecurityGroups[0].Tags[?Key=='IaCStackDriftLab']" --output json
+```
+
+A expectativa é `[]` se a tag foi removida pelo apply. Se não houve remediação, restaure apenas a tag criada por este experimento pelo fluxo autorizado; nunca remova tag de outro responsável. Este bloco reproduz a natureza da observação histórica, não atesta a correção de drift gerenciado na release.
+
 ## 3. Verifique e restaure
 
 Registre trigger, sequence, attempt, UID do workflow, resultado do plan, modo de aprovação e estado do recurso antes e depois. Uma rejeição não deve alterar o alvo. Se a execução estiver em estado terminal e o experimento terminou, restaure a tag exclusiva do lab e a agenda original pelo mesmo fluxo autorizado de gestão. Na v0.6.0, restaurar a agenda pode disparar outra execução; confira o resultado em vez de presumir que o controller está ocioso. Não exclua state, locks ou artifacts compartilhados.

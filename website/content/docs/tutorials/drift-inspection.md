@@ -41,6 +41,46 @@ kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Plan
 
 Inspect the plan for the expected tag difference only. Stop if it contains other changes. A no-change plan may finish without a gate. For a compatible managed gate, follow the [approval documentation]({{< relref "/docs/operations/approval" >}}); the native Argo gate uses a separate procedure. Detection is not authorization to correct drift. Never approve a plan that was not reviewed.
 
+### EKS: example tag mutation (authorized sandbox only)
+
+These commands assume an already provisioned stack and active schedule. Use the selected authorized AWS profile, Bash, jq and AWS CLI. The first check must return exactly the lab security group in the expected account and VPC. If it fails, **do not run** the next block. Verify stack ownership and that the proposed tag is not part of managed configuration or policy.
+
+```bash
+export AWS_PAGER=""
+read -r -p 'Authorized AWS account ID: ' EXPECTED_ACCOUNT
+read -r -p 'AWS region: ' REGION
+read -r -p 'Lab VPC ID: ' VPC_ID
+read -r -p 'Stack-owned security group ID: ' SG_ID
+ACTUAL_ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
+test -n "$EXPECTED_ACCOUNT" && test "$ACTUAL_ACCOUNT" = "$EXPECTED_ACCOUNT" &&
+  aws ec2 describe-security-groups --region "$REGION" --group-ids "$SG_ID" --output json |
+  jq -e --arg vpc "$VPC_ID" --arg sg "$SG_ID" --arg account "$EXPECTED_ACCOUNT" '
+    .SecurityGroups | select(length == 1) | .[0] |
+    select(.VpcId == $vpc and .GroupId == $sg and .OwnerId == $account)'
+```
+
+Only after that confirmation, create the lab-only tag if it does not already exist. If it exists, stop and investigate; do not overwrite it.
+
+```bash
+TAG_KEY=IaCStackDriftLab
+aws ec2 describe-security-groups --region "$REGION" --group-ids "$SG_ID" \
+  --output json |
+  jq -e --arg key "$TAG_KEY" '
+    .SecurityGroups | select(length == 1) | .[0] |
+    [(.Tags // [])[] | select(.Key == $key)] | length == 0' &&
+  aws ec2 create-tags --region "$REGION" --resources "$SG_ID" \
+    --tags "Key=$TAG_KEY,Value=out-of-band"
+```
+
+Wait for the periodic trigger without editing the spec. Review the plan before any decision. After authorized remediation, check the tag:
+
+```bash
+aws ec2 describe-security-groups --region "$REGION" --group-ids "$SG_ID" \
+  --query "SecurityGroups[0].Tags[?Key=='IaCStackDriftLab']" --output json
+```
+
+Expect `[]` if Apply removed the tag. If remediation did not occur, restore only the tag created by this exercise through the authorized path; never remove another owner's tag. This reproduces the nature of the historical observation, not proof of managed drift correction in the release.
+
 ## 3. Verify and restore
 
 Record the trigger, sequence, attempt, workflow UID, plan result, approval mode and resource state before and after. A rejection should not mutate the target. If the run is terminal and the experiment is complete, restore any lab-only tag and the original schedule via the same authorized ownership path. A schedule restoration can trigger another run in v0.6.0; inspect the outcome rather than assuming the controller is idle. Do not delete shared state, locks or artifacts.

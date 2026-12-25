@@ -16,6 +16,12 @@ IaC Stack Controller reconciles an infrastructure declaration through the Kubern
 
 A reservation protects one stack. Two stacks can still address the same state key. Assign a single writer to each target, use backend locking and keep plans, credentials and state private. Platform registration is a trust boundary. A controller cannot prevent an arbitrary privileged script from writing directly to a provider.
 
+## Current registration and lifecycle limits
+
+The current Helm-configured catalog is a static platform registration. Applying a native template does not register a selectable alias, and changing the list must preserve existing entries. See the [chart guide](../charts/iacstack-controller/README.md).
+
+The v0.6.0 field observations show a scheduled `DriftCheck` without the separate read-only check capability, schedule edits that cause a new GitOps execution, and an individual request followed by another base reconciliation. These observations motivate the proposed [opt-in workflow registry](adr/0015-opt-in-workflow-registry.md) and [execution identity separation](adr/0016-execution-intent-separation.md). Neither is an accepted or implemented contract. Preserve plan binding, claim and existing governance in any redesign.
+
 ## From intent to a verified outcome
 
 1. Evaluate the current UID and generation, revision, mode, dependencies and lifecycle. A replacement with the same name is a different object. A daily schedule, a declarative edit and an individual request have different origins.

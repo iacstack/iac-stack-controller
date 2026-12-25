@@ -4,9 +4,9 @@ description: Observe a scheduled check and request one through the Kubernetes AP
 weight: 20
 ---
 
-**Local · No AWS · Existing Kind quickstart** Allow at least a few minutes for the scheduled check.
+**Local · No AWS · Direct apply with Kind complete** Allow at least a few minutes for the scheduled check.
 
-Start with the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) and wait until its `hello-stack` ConfigMap exists. This exercise uses the default Continuous mode and triggers the same direct workflow twice in different ways. You do not need the IaC Stack CLI to complete it.
+Start with the [direct apply guide for Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}) and wait until its `hello-stack` ConfigMap exists. This exercise uses the default Continuous mode and triggers the same direct workflow twice in different ways. You do not need the IaC Stack CLI to complete it.
 
 ## 1. Request a run through the API
 

@@ -4,6 +4,9 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
+**Trilha recomendada:** [Quickstart com aprovação manual]({{< relref "/docs/getting-started/manual-quickstart" >}}). Esta página mantém o procedimento existente; não substitua o gate ou as versões sem homologação.
+
+
 **AWS sandbox · Requer configuração EKS e acesso ao Argo · Reserve 15–20 min para o exercício.**
 
 ## O que você vai testar

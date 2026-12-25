@@ -6,6 +6,10 @@ weight: 17
 
 Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) para instalar o controller. Versione os valores da release. O chart gera um ConfigMap imutável a partir desses valores e recria os Pods do controller quando a configuração muda.
 
+## Registre ou altere um alias de workflow
+
+A lista `workflows` dos values é o catálogo na release atual. Aplicar um WorkflowTemplate não registra um alias. Inclua a entrada revisada no arquivo completo de values versionado, preserve as demais entradas e o default e siga o procedimento de upgrade da versão instalada. Não dependa de `--reuse-values` para mesclar listas. Mudanças na configuração recriam os Pods do controller; conclua execuções ativas antes. Restrinja alterações do catálogo aos mantenedores confiáveis da plataforma. O registro dinâmico separado e opt-in é uma evolução proposta, não um CRD publicado nem um mecanismo disponível de hot reload.
+
 ## Atualize da v0.5.0 para a v0.6.0
 
 Use um ambiente isolado. Valide o pacote local do chart, o digest da imagem do controller, o plugin e o runner correspondentes. Defina `CHART_PACKAGE` com o caminho do arquivo e `REVIEWED_VALUES` com os valores revisados completos. Use `NAMESPACE` e `RELEASE_NAME` da instalação atual. Confira o contexto, o histórico da release e quem gerencia os campos dos CRDs. Em cluster novo, instale primeiro o motor escolhido. O Helm pode instalar os sete CRDs na primeira instalação. O chart do controller não instala o motor externo.

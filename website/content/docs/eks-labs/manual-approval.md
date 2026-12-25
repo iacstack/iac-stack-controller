@@ -4,6 +4,9 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
+**Recommended path:** [Manual approval quickstart]({{< relref "/docs/getting-started/manual-quickstart" >}}). This page preserves the existing procedure; do not substitute the gate or versions without qualification.
+
+
 **AWS sandbox · EKS setup and Argo access required · Set aside 15–20 min for the exercise.**
 
 ## What you will try

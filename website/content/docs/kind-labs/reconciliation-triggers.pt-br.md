@@ -4,9 +4,9 @@ description: Veja uma checagem agendada e solicite outra pela API do Kubernetes.
 weight: 20
 ---
 
-**Local · Sem AWS · Quickstart Kind já executado** Reserve alguns minutos para observar a checagem agendada.
+**Local · Sem AWS · Apply direto com Kind já executado** Reserve alguns minutos para observar a checagem agendada.
 
-Comece pelo [quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}) e espere o ConfigMap `hello-stack` aparecer. Este lab usa o modo padrão Continuous e dispara o mesmo workflow direto de dois jeitos. Não precisa da CLI do IaC Stack para concluir.
+Comece pelo [apply direto com Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}) e espere o ConfigMap `hello-stack` aparecer. Este lab usa o modo padrão Continuous e dispara o mesmo workflow direto de dois jeitos. Não precisa da CLI do IaC Stack para concluir.
 
 ## 1. Peça uma execução pela API
 

@@ -5,14 +5,29 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-## Choose where to start
+**Recommended path:** [Manual approval quickstart]({{< relref "/docs/getting-started/manual-quickstart" >}}). This page preserves the existing procedure; do not substitute the gate or versions without qualification.
 
-| Track | What you need | First result |
+
+## Learn the approval lifecycle first
+
+Understand how intent becomes a reviewed change: request, plan, review, approve or reject, apply and verify. Human approval does not replace the technical claim.
+
+### 1. Choose an environment
+
+| Environment | Setup | Approval exercise |
 | --- | --- | --- |
-| [Kubernetes: install on your cluster]({{< relref "/docs/getting-started/helm" >}}) | An authorized Kubernetes context, Helm, access to the required registries and Argo Workflows (installed or installable). | Run the direct workflow and create a ConfigMap. |
-| [Kind: try it without AWS]({{< relref "/docs/getting-started/quickstart" >}}) | Docker or another Kind-compatible runtime, plus Kind, kubectl, and Helm. | The controller runs a workflow and creates a ConfigMap. Then try approval, OPA, and drift in the same cluster. |
-| [EKS: run Terraform on AWS]({{< relref "/docs/eks-labs" >}}) | An existing sandbox EKS cluster, cluster access, Pod Identity, and S3 storage. The guide explains what to prepare. | A Security Group created by Terraform. Manual approval and OPA governance are available as separate exercises. |
+| Kind, no AWS | [Local cluster]({{< relref "/docs/getting-started/quickstart" >}}) | [Manual approval]({{< relref "/docs/getting-started/quickstart" >}}#review) |
+| Sandbox EKS | [EKS setup]({{< relref "/docs/eks-labs" >}}) | [EKS manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) |
+| Existing Kubernetes | [Helm installation]({{< relref "/docs/getting-started/helm" >}}) | [Approval configuration]({{< relref "/docs/operations/approval" >}}) |
 
-Already have a Kubernetes cluster? Start with [the Helm installation guide]({{< relref "/docs/getting-started/helm" >}}). If you do not have one, the local quickstart provides a disposable environment. The labs are optional, independent learning tracks.
+Current executable examples still include direct bootstrap and legacy gates. A managed manual-first provisioning path depends on newly qualified manifests. Check each recipe's versions and limitations; do not mix runners and controllers.
 
-[Compare all labs by scenario]({{< relref "/docs/labs" >}}) or [learn what the controller does]({{< relref "/docs/concepts" >}}) before installing.
+### 2. Follow the execution
+
+Use the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}) to inspect status, steps and logs. For managed approval, review the exact artifact and use its plan ID. For a legacy gate, follow the recipe-specific procedure.
+
+### 3. Explore other capabilities
+
+After understanding approval, compare [Direct, OPA and drift]({{< relref "/docs/labs" >}}), [periodic reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) and [on-demand execution]({{< relref "/docs/reference/run-requests" >}}).
+
+For platform administration, see [identity and RBAC]({{< relref "/docs/operations/rbac-identity" >}}), [architecture]({{< relref "/docs/architecture" >}}) and [workflow registration]({{< relref "/docs/tutorials/create-workflow" >}}).

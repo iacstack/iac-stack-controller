@@ -32,6 +32,9 @@ Follow [Run Day-2 scripts and CLIs]({{< relref "/docs/tutorials/day2-scripts" >}
 - [Schedule or request reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure periodic checks or request execution using the Kubernetes API.
 - [Run Day 2 on demand]({{< relref "/docs/tutorials/ondemand-day2" >}}): register once, request install/verify, and inspect the local result (v0.5.0).
 
+- [Inspect scheduled drift]({{< relref "/docs/tutorials/drift-inspection" >}}): diagnostic exercise and v0.6.0 limits.
+- [Inspect an event-driven RunRequest]({{< relref "/docs/tutorials/event-run-inspection" >}}): individual request and workflow tracking.
+
 ## Connect GitOps and governance
 
 - [Sync a stack from Git using Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}). Sync delivers the declaration; it does not replace approval in a workflow that requires it.

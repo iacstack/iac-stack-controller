@@ -4,6 +4,9 @@ description: Install the controller from an OCI chart and configure a workflow o
 weight: 20
 ---
 
+**Recommended path:** [Manual approval quickstart]({{< relref "/docs/getting-started/manual-quickstart" >}}). This page preserves the existing procedure; do not substitute the gate or versions without qualification.
+
+
 **Published Argo walkthrough**. These commands use the v0.6.0 chart and matching runner. See [installation and migration]({{< relref "/docs/operations/helm-lifecycle" >}}) before enabling new controls. Choosing Terraform or OpenTofu selects the IaC tool. Selecting a registered alias determines the orchestration engine.
 
 Use this Helm-based installation on a compatible Kubernetes cluster. This walkthrough uses Argo Workflows. Install it in step 1 if needed. A Tekton-only setup uses the experimental [Tekton adapter](https://github.com/iacstack/iac-stack-controller/tree/v0.6.0/examples/tekton) and needs no Argo installation. The IaC Stack Controller chart installs the controller, its configuration, the release’s bundled CRDs, and controller RBAC. WorkflowTemplates, runner images, and workflow ServiceAccounts are selected and managed separately.

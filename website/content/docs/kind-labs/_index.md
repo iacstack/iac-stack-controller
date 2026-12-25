@@ -6,21 +6,21 @@ toc_hide: true
 hide_summary: true
 ---
 
-**Local · No AWS · Kind quickstart complete · Set aside 10–15 min per exercise.**
+**Local · No AWS · Direct apply with Kind complete · Set aside 10–15 min per exercise.**
 
 [All hands-on labs]({{< relref "/docs/labs" >}})
 
 
-Run these exercises in the disposable cluster from [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}), where the first direct apply creates the `hello-stack` ConfigMap. All resources and IaC state stay in Kubernetes. No AWS account, credentials, S3 bucket or EKS cluster is needed.
+Run these exercises in the disposable cluster from [Direct apply with Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}), where the first direct apply creates the `hello-stack` ConfigMap. All resources and IaC state stay in Kubernetes. No AWS account, credentials, S3 bucket or EKS cluster is needed.
 
 | Exercise | What you will observe |
 | --- | --- |
-| [Direct apply]({{< relref "/docs/getting-started/quickstart" >}}) | The runner validates, plans and creates a ConfigMap without a gate. |
+| [Direct apply]({{< relref "/docs/getting-started/quickstart-direct" >}}) | The runner validates, plans and creates a ConfigMap without a gate. |
 | [Manual approval](#1-manual-approval) | A human reviews the saved plan and chooses whether to apply it; no OPA evaluation. |
 | [OPA governance](#2-opa-governance) | Rego allows one planned ConfigMap and denies another. |
 | [Drift](#3-change-a-configmap-outside-the-workflow) | An out-of-band edit is corrected on the next periodic check. |
 
-Use chart v0.5.0 for the controller. The preserved compatibility templates still pin the v0.4.0 runner; they exercise Continuous workflows, not individual RunRequests. For a first stack on the current release, start with [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}).
+**First time here?** Start with the [managed Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}). The exercises below use a different cluster and the older native Argo gate. Their compatibility values use chart v0.5.0 and runner v0.4.0. Do not install these values over the managed quickstart.
 
 ## Prepare the workflow examples
 

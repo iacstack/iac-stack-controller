@@ -6,11 +6,11 @@ This chart installs the IaCStack, approval, reconcile-slot and individual run-re
 
 ## Install
 
-Use the chart's version and the corresponding images from the same release. These commands use the release `v0.3.0`. Release images target Linux/amd64.
+Use the chart's version and the corresponding images from the same release. These commands use chart `0.6.0` and app `v0.6.0`, matching this chart's metadata. Release images target Linux/amd64.
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.3.0 --namespace platform-system --create-namespace \
+  --version 0.6.0 --namespace platform-system --create-namespace \
   --values values.yaml --wait --timeout 4m
 ```
 
@@ -28,6 +28,12 @@ Supply your integrations in `values.yaml`. The shipped default references an `ia
 | `resources`, `logLevel` | Set container requests and limits and the controller log level. |
 
 With cluster-wide observation the chart grants the controller cluster-scoped stack access; restricted mode grants it access in `controller.stackNamespace`. The default alias uses `namespaceMode: stack`. Argo must watch those namespaces, and each must have the referenced WorkflowTemplate and runner ServiceAccount with task-result, backend, target and applicable authorization-claim access. Explicit `namespace` entries continue to run in their fixed namespaces. Observation scope does not change the configured execution namespace. Metrics are served at `<release>-metrics:8080/metrics` inside the cluster.
+
+## Change or add an alias
+
+The `workflows` array is a static catalog in Helm values. A WorkflowTemplate by itself does not register its alias. Maintain the complete catalog in version control and inspect the rendered values before the upgrade. Helm replaces lists rather than appending new entries; `--reuse-values` is not an alias-merge mechanism. Drain active attempts before changing integration settings, preserve the default alias and check references to existing stacks. A separate dynamically reloaded registry is not part of this chart contract.
+
+See the [Manual approval learning path](https://iacstack.io/docs/getting-started/manual-quickstart/) for the recommended journey; the chart's direct example remains an alternative and does not implement managed approval by itself.
 
 ## Manage the CRD and upgrades
 

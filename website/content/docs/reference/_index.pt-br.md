@@ -3,6 +3,7 @@ title: Referência técnica
 weight: 25
 ---
 
+- [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 - [API da IaCStack (CRD)]({{< relref "/docs/reference/iacstack-api" >}}).
 - [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) e [CLI do runner]({{< relref "/docs/reference/execution-cli" >}}).
 - [RBAC e namespaces]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}) · [Segurança da release]({{< relref "/docs/operations/release-security" >}}).

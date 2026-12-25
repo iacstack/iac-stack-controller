@@ -1,0 +1,430 @@
+# Disposable Kind only. Review text is visible to Workflow readers. Use only sample data.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: iacstack-quickstart
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: iacstack-quickstart
+  namespace: argo-workflows
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart-results
+  namespace: argo-workflows
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart-results
+  namespace: argo-workflows
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-results
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart
+  namespace: iacstack-quickstart
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, secrets]
+    verbs: [create, get, list, patch, update, delete]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [create, get, list, patch, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart
+  namespace: iacstack-quickstart
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart-claim
+  namespace: platform-system
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks]
+    resourceNames: [hello-stack]
+    verbs: [get]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackclaims]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart-claim
+  namespace: platform-system
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-claim
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-kind-review
+  namespace: argo-workflows
+spec:
+  serviceAccountName: iacstack-quickstart
+  entrypoint: pipeline
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+    - name: intent
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+  - metadata:
+      name: workspace
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+  templates:
+  - name: pipeline
+    steps:
+    - - name: plan
+        template: plan
+    - - name: change
+        template: change
+        when: '{{steps.plan.outputs.parameters.plan-action}} == apply'
+        arguments:
+          parameters:
+          - name: token
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+          - name: text
+            value: '{{steps.plan.outputs.parameters.preview}}'
+  - name: plan
+    activeDeadlineSeconds: '900'
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.6.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      args:
+      - |
+        set -euo pipefail
+        umask 077
+        intent=$(iacstack intent read)
+        repo=https://github.com/iacstack/iac-stack-controller.git
+        module=website/static/examples/quickstart/module
+        revision=ec20cee51f28b1d1ff482939f8c433f3ed59cad6
+        binding=kind:iacstack-quickstart/hello-stack
+        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" --arg binding "$binding" '
+          .intent.namespace == "platform-system" and .intent.stack == "hello-stack" and
+          .intent.operation == "apply" and .intent.sourceRef.repository == $repo and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == "v0.6.0" and
+          ((.pinnedReference // "") | . == "" or . == $sha) and
+          ((.binding // "") | . == "" or . == $binding)' <<< "$intent" >/dev/null
+        intent_hash=$(jq -er '.intentHash' <<< "$intent")
+        message=$(jq -er '.intent.inputs.message | strings | select(test("^[A-Za-z0-9 ._-]{1,80}$"))' <<< "$intent")
+        export TF_VAR_stack_name=hello-stack TF_VAR_message="$message"
+        plan_token() {
+          local digest
+          digest=$(sha256sum /workspace/change.plan)
+          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" tofu | sha256sum | cut -d ' ' -f1
+        }
+        git clone -q --depth 1 --branch v0.6.0 --sparse "$repo" /workspace/source
+        git -C /workspace/source sparse-checkout set "$module"
+        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        iacstack resolve --reference "$revision" --binding "$binding"
+        cd "/workspace/source/$module"
+        tofu init -input=false -backend-config=secret_suffix=hello-stack
+        tofu validate
+        status=0
+        tofu plan -input=false -no-color -detailed-exitcode -out=/workspace/change.plan || status=$?
+        [[ "$status" == 0 || "$status" == 2 ]]
+        : > /tmp/execution-state
+        : > /tmp/execution-result
+        plan_token > /tmp/plan-token
+        # Keep identical bytes in the Argo parameter and the file used for the review digest.
+        text=$(tofu show -no-color /workspace/change.plan)
+        [[ -n "$text" && ${#text} -lt 12000 ]]
+        printf '%s' "$text" > /workspace/review.txt
+        if [[ "$status" == 0 ]]; then
+          echo none > /tmp/plan-action
+          iacstack result --outcome NoChanges
+        else
+          echo apply > /tmp/plan-action
+          iacstack progress --phase Waiting --reason ManualApproval
+        fi
+    outputs:
+      parameters:
+      - name: execution-binding
+        globalName: execution-binding
+        valueFrom:
+          path: /tmp/resolved-source
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      - name: plan-action
+        valueFrom:
+          path: /tmp/plan-action
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+      - name: execution-progress
+        globalName: execution-progress
+        valueFrom:
+          path: /tmp/execution-state
+      - name: preview
+        valueFrom:
+          path: /workspace/review.txt
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: OpenTofu-Plan
+  - name: change
+    inputs:
+      parameters:
+      - name: token
+      - name: text
+    steps:
+    - - name: review
+        template: review
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          artifacts:
+          - name: text
+            raw:
+              data: '{{inputs.parameters.text}}'
+    - - name: manual-approval
+        template: approval
+        arguments:
+          parameters:
+          - name: iacstack-approval-request
+            value: '{{steps.review.outputs.parameters.envelope}}'
+    - - name: authorize
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          - name: approval
+            value: '{{steps.manual-approval.outputs.parameters.approval}}'
+        template: authorize
+    - - name: apply
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+        template: apply
+        when: '{{steps.manual-approval.outputs.parameters.approval}} == Approve'
+  - name: review
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: text
+    steps:
+    - - name: announce
+        template: announce
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+    outputs:
+      parameters:
+      - name: envelope
+        valueFrom:
+          parameter: '{{steps.announce.outputs.parameters.envelope}}'
+      artifacts:
+      - name: plan-review-text
+        from: '{{inputs.artifacts.text}}'
+  - name: announce
+    inputs:
+      parameters:
+      - name: token
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.6.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      args:
+      - |
+        set -euo pipefail
+        iacstack approval request --plan-id "$TOKEN" --artifact plan-review-text --ttl 1h --review-file /workspace/review.txt
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+        readOnly: true
+    outputs:
+      parameters:
+      - name: envelope
+        globalName: approval-request
+        valueFrom:
+          path: /tmp/iacstack-approval-request
+  - name: approval
+    suspend:
+      duration: 1h
+    inputs:
+      parameters:
+      - name: approval
+        default: Reject
+        enum:
+        - Reject
+        - Approve
+      - name: iacstack-approval-request
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom:
+          supplied: {}
+          default: Reject
+  - name: authorize
+    inputs:
+      parameters:
+      - name: token
+      - name: approval
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.6.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: APPROVAL
+        value: '{{inputs.parameters.approval}}'
+      args:
+      - |
+        set -euo pipefail
+        umask 077
+        : > /tmp/authorization-request
+        : > /tmp/execution-result
+        if [[ "$APPROVAL" == Approve ]]; then
+          iacstack authorization request --token "$TOKEN"
+        else
+          iacstack result --outcome Blocked --reason ApprovalRejected
+        fi
+    outputs:
+      parameters:
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Execution-Authorization
+  - name: apply
+    activeDeadlineSeconds: '900'
+    inputs:
+      parameters:
+      - name: token
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.6.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      args:
+      - |
+        set -euo pipefail
+        umask 077
+        intent=$(iacstack intent read)
+        repo=https://github.com/iacstack/iac-stack-controller.git
+        module=website/static/examples/quickstart/module
+        revision=ec20cee51f28b1d1ff482939f8c433f3ed59cad6
+        binding=kind:iacstack-quickstart/hello-stack
+        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" --arg binding "$binding" '
+          .intent.namespace == "platform-system" and .intent.stack == "hello-stack" and
+          .intent.operation == "apply" and .intent.sourceRef.repository == $repo and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == "v0.6.0" and
+          ((.pinnedReference // "") | . == "" or . == $sha) and
+          ((.binding // "") | . == "" or . == $binding)' <<< "$intent" >/dev/null
+        intent_hash=$(jq -er '.intentHash' <<< "$intent")
+        message=$(jq -er '.intent.inputs.message | strings | select(test("^[A-Za-z0-9 ._-]{1,80}$"))' <<< "$intent")
+        export TF_VAR_stack_name=hello-stack TF_VAR_message="$message"
+        plan_token() {
+          local digest
+          digest=$(sha256sum /workspace/change.plan)
+          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" tofu | sha256sum | cut -d ' ' -f1
+        }
+        cd "/workspace/source/$module"
+        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        [[ "$(plan_token)" == "$TOKEN" ]]
+        iacstack authorization claim --token "$TOKEN" --timeout 30s
+        tofu apply -input=false -no-color /workspace/change.plan
+        tofu plan -input=false -no-color -detailed-exitcode
+        iacstack result --outcome Verified
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: OpenTofu-Apply

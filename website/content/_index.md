@@ -11,7 +11,7 @@ The [v0.6.0 release](https://github.com/iacstack/iac-stack-controller/releases/t
 
 Reuse your modules and state backend. Keep approvals and diagnostics in the same workflow while respecting cluster RBAC.
 
-[Get started]({{< relref "/docs/getting-started" >}}) · [How it works]({{< relref "/docs/what-is-iacstack" >}}#how-it-works) · [Explore the workflows]({{< relref "/docs/tutorials" >}})
+[Start with manual approval]({{< relref "/docs/getting-started/manual-quickstart" >}}) · [How it works]({{< relref "/docs/what-is-iacstack" >}}#how-it-works) · [Explore the workflows]({{< relref "/docs/tutorials" >}})
 
 ## Three principles
 

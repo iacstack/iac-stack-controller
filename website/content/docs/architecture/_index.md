@@ -23,6 +23,12 @@ This diagram illustrates the default Argo deployment and uses Terraform/OpenTofu
 | Workflow and runner | Resolve source, target, identity, and backend. Validate, plan, apply governance, execute, and verify the result. |
 | Terraform or OpenTofu and backend | Compute and apply the change. Maintain state and use the backend locking supported by the workflow. |
 
+## Consumption, registry and evidence boundaries
+
+A human, GitOps controller, Backstage portal or external event integration uses the Kubernetes API under its own permissions. The optional operator CLI does not run Terraform; the runner CLI provides execution evidence inside the workflow. The platform-owned alias registry is currently static Helm configuration, not a separate CRD. The engine orchestrates the runner, the IaC backend owns state and locking, and a separate artifact repository retains review files. Reviewers need authorized evidence access, not the runner's cloud identity.
+
+A trigger identifies why a run started, `sequence` identifies the execution and `attempt` identifies technical retries. A read-only check capability is distinct from periodic reconciliation. Field observations in v0.6.0 demonstrate that editing the schedule can trigger GitOps and that an individual request can be followed by another base reconciliation. [Drift inspection]({{< relref "/docs/tutorials/drift-inspection" >}}) and [individual request inspection]({{< relref "/docs/tutorials/event-run-inspection" >}}) describe those limits. A dynamic catalog and separate scheduling/intent identity remain proposed changes.
+
 ## Engine selection in v0.6.0
 
 An administrator binds the alias to an execution namespace, ServiceAccount and definition. In Argo the adapter submits a Workflow from a WorkflowTemplate. With Tekton it verifies a pinned Pipeline and observes the PipelineRun and its TaskRuns. For managed review a CustomRun waits for the same `IaCStackApproval` used by the controller. No runner Pod needs to wait. A storage helper may remain. A Tekton-only deployment can omit Argo. A mixed deployment needs the CRDs and permissions of both engines.
@@ -57,3 +63,21 @@ In the default profile, Argo Workflows is installed in its own Helm release. Ins
 ## Reference architectures
 
 [Explore eight reference designs]({{< relref "/docs/reference-architectures" >}}): platform topologies, governed provisioning, Day 2, self-service and event-driven workflows.
+
+## Execution boundaries
+
+GitOps, scheduled drift and individual run requests are distinct triggers. A trigger is not authorization. Human approval, policy evaluation and the technical claim are separate controls. The current Helm alias registry is installation configuration: replacing its list can remove existing aliases. A dynamic registry and separate operational/intent identities are proposed changes, not current capabilities.
+
+```text
+GitOps / DriftCheck / RunRequest
+              |
+       IaC Stack Controller
+              |
+       Registered workflow
+              |
+       Plan -> Governance -> Claim -> Apply -> Verify
+              |
+       Result -> Stack / Request status
+```
+
+This is a conceptual flow for a mutating, authorization-enabled workflow; no-change and rejected plans do not need an apply.

@@ -7,21 +7,21 @@ toc_hide: true
 hide_summary: true
 ---
 
-**Local · Sem AWS · Quickstart Kind concluído · Reserve 10–15 min por exercício.**
+**Local · Sem AWS · Apply direto com Kind concluído · Reserve 10–15 min por exercício.**
 
 [Todos os laboratórios]({{< relref "/docs/labs" >}})
 
 
-Faça estes exercícios no cluster descartável do [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}), onde o primeiro apply direto cria o ConfigMap `hello-stack`. Os recursos e o state ficam no Kubernetes. Não precisa de conta AWS, credenciais, bucket S3 nem EKS.
+Faça estes exercícios no cluster descartável do [Apply direto com Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}), onde o primeiro apply direto cria o ConfigMap `hello-stack`. Os recursos e o state ficam no Kubernetes. Não precisa de conta AWS, credenciais, bucket S3 nem EKS.
 
 | Exercício | O que você vai observar |
 | --- | --- |
-| [Apply direto]({{< relref "/docs/getting-started/quickstart" >}}) | O runner valida, planeja e cria um ConfigMap sem aprovação. |
+| [Apply direto]({{< relref "/docs/getting-started/quickstart-direct" >}}) | O runner valida, planeja e cria um ConfigMap sem aprovação. |
 | [Aprovação manual](#1-aprovação-manual) | Uma pessoa revisa o plano salvo e decide se aplica. O OPA não participa. |
 | [Governança com OPA](#2-governança-com-opa) | Rego permite um ConfigMap planejado e bloqueia outro. |
 | [Drift](#3-altere-um-configmap-fora-do-workflow) | A próxima verificação periódica corrige uma alteração feita fora do fluxo. |
 
-Use o chart v0.5.0 para o controller. Os templates de compatibilidade preservados ainda pinam o runner v0.4.0; eles exercitam workflows Continuous, não RunRequests individuais. Para instalar a versão atual e criar sua primeira stack, comece pelo [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}).
+**Primeira vez aqui?** Comece pelo [Quickstart do Kind com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Os exercícios abaixo usam outro cluster e a aprovação nativa do Argo. Os exemplos de compatibilidade usam o chart v0.5.0 e o runner v0.4.0. Não instale esses values sobre o quickstart gerenciado.
 
 ## Prepare os exemplos de workflow
 

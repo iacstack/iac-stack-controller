@@ -1,0 +1,76 @@
+# Isolated Kind fixture for the OPA tutorial, after the reviewed edit.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: observation, namespace: iacstack-quickstart}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: observation, namespace: iacstack-quickstart}
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    resourceNames: [hello-stack]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: observation, namespace: iacstack-quickstart}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: observation}
+subjects:
+  - {kind: ServiceAccount, name: observation, namespace: iacstack-quickstart}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: observation, namespace: iacstack-quickstart}
+spec:
+  selector: {app: observation}
+  ports: [{port: 8080}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: observation
+  namespace: iacstack-quickstart
+  labels: {app: observation}
+spec:
+  serviceAccountName: observation
+  containers:
+    - name: observation
+      image: CHECK_IMAGE
+      imagePullPolicy: Never
+      args: [serve]
+      readinessProbe:
+        httpGet: {path: /matches, port: 8080}
+        periodSeconds: 5
+      securityContext:
+        runAsNonRoot: true
+        allowPrivilegeEscalation: false
+        capabilities: {drop: ["ALL"]}
+        seccompProfile: {type: RuntimeDefault}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: check-readonly, namespace: argo-workflows}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: check-results, namespace: argo-workflows}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: check-results, namespace: argo-workflows}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: iacstack-quickstart-results}
+subjects:
+  - {kind: ServiceAccount, name: check-results, namespace: argo-workflows}
+---
+# Argo mounts this results-only identity into its executor, never the main
+# checker. No Kubernetes token is generated for the check-readonly account.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: check-results.service-account-token
+  namespace: argo-workflows
+  annotations:
+    kubernetes.io/service-account.name: check-results
+type: kubernetes.io/service-account-token

@@ -36,6 +36,8 @@ kubectl diff --server-side -f "$CRD_DIR"
 
 Diff exit code 1 indicates differences. Stop on errors or ownership conflicts. Ask the existing CRD owner to apply the reviewed files in place using its normal field manager. Never force ownership or delete and recreate CRDs. Helm upgrades skip existing CRDs.
 
+A chart installed by Helm 3 can own the whole `spec.versions` list through an update. A server-side apply can then report a conflict even when only one field was added. Check `kubectl get crd iacstacks.iacstack.io --show-managed-fields -o yaml`. The authorized owner can review an in-place update of the complete versions list using the live UID and resourceVersion as preconditions. Compare a server dry run with the existing schema first. Stop on any unrelated change, concurrent edit or unexpected owner. Keep the new schema on compatible application rollback.
+
 ```bash
 kubectl wait --for=condition=Established --timeout=120s -f "$CRD_DIR"
 kubectl get -f "$CRD_DIR" -o custom-columns=NAME:.metadata.name,UID:.metadata.uid

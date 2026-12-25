@@ -24,6 +24,8 @@ kubectl -n "$NS" get iacstack "$STACK" -o json |
 
 Exija geração atual, execução Ready com encerramento confirmado e `check: true`. A plataforma deve fornecer um verificador independente fixado por digest, com ServiceAccount dedicada, UID fixado, montagem automática de token desativada e sem credenciais de escrita externa. Restrinja admissão, acesso à rede e injeção de identidade. No Argo, use executor separado. A capacidade informa a configuração do perfil. Ela não comprova isolamento em execução nem concede acesso.
 
+No Argo, o executor pode precisar de um Secret de token da própria ServiceAccount para publicar resultados. Mantenha esse token fora do verificador. O [exemplo isolado no Kind](https://github.com/iacstack/iac-stack-controller/tree/dev/adoption-dx/tests/e2e/adoption#scheduled-observation-after-the-local-opa-lab) mostra essa separação para um único recurso.
+
 ## Escolha o modo na declaração da stack
 
 Incorpore este trecho à fonte de verdade autorizada. Preserve inputs, alias e política de retry. Para Cron, substitua o intervalo por `driftCheckSchedule: {cron: "0 * * * *", timeZone: UTC}`. OnDemand não aceita modo ou agendamento de drift.

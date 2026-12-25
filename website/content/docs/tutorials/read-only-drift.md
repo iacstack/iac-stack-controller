@@ -24,6 +24,8 @@ kubectl -n "$NS" get iacstack "$STACK" -o json |
 
 Require a current generation, a confirmed Ready execution and `check: true`. The platform must provide an independent digest-pinned checker, a dedicated service account with a pinned UID, disabled token mounting and no external write credentials. Restrict admission, network access and identity injection. Argo uses a separate executor. The capability flag describes the configured profile. It cannot prove runtime isolation or grant access.
 
+On Argo, the executor may require its own service account token Secret to publish workflow results. Keep it out of the checker. The [isolated Kind fixture](https://github.com/iacstack/iac-stack-controller/tree/dev/adoption-dx/tests/e2e/adoption#scheduled-observation-after-the-local-opa-lab) illustrates that separation for a single resource.
+
 ## Choose the mode in the stack declaration
 
 Merge this fragment into the authorized source of truth. Keep the existing inputs, alias and retry policy. For Cron, replace the interval with `driftCheckSchedule: {cron: "0 * * * *", timeZone: UTC}`. OnDemand does not accept a drift mode or schedule.

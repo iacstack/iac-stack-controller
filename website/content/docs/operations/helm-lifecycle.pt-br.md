@@ -36,6 +36,8 @@ kubectl diff --server-side -f "$CRD_DIR"
 
 O código 1 do diff indica diferenças. Pare em caso de erro ou conflito de propriedade. O responsável atual pelos CRDs deve aplicar os arquivos revisados no lugar com o gerenciador habitual. Nunca force a transferência nem apague e recrie CRDs. O upgrade do Helm ignora CRDs existentes.
 
+Uma instalação pelo Helm 3 pode ter gravado a lista `spec.versions` inteira por atualização. Nesse caso, o apply no servidor pode encontrar conflito mesmo com a inclusão de um único campo. Confira `kubectl get crd iacstacks.iacstack.io --show-managed-fields -o yaml`. O responsável autorizado pode revisar a atualização da lista completa no próprio CRD usando UID e resourceVersion atuais como precondições. Antes de gravar, compare a simulação no servidor com o schema atual. Pare se houver mudanças alheias ao upgrade, edição concorrente ou responsável inesperado. Em um rollback compatível da aplicação, mantenha o schema atualizado.
+
 ```bash
 kubectl wait --for=condition=Established --timeout=120s -f "$CRD_DIR"
 kubectl get -f "$CRD_DIR" -o custom-columns=NAME:.metadata.name,UID:.metadata.uid

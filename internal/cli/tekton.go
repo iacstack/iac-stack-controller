@@ -45,41 +45,46 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 	if x.Integration.Kind != pr.GetKind() || x.Integration.APIVersion != pr.GetAPIVersion() || string(pr.GetUID()) != x.WorkflowUID || pr.GetAnnotations()["iacstack.io/uid"] != stack.Metadata.UID {
 		return mismatch
 	}
-	if x.Integration.Registration != nil {
-		if err := verifyNativeBinding(stack, kube, pr); err != nil {
-			return err
-		}
+	if err := verifyNativeBinding(stack, kube, pr); err != nil {
+		return err
 	}
 	spec, _, _ := unstructured.NestedMap(pr.Object, "spec", "pipelineSpec")
 	if tekton.Digest(spec) != x.Integration.SHA256 {
 		return mismatch
 	}
-	refs, _, _ := unstructured.NestedSlice(pr.Object, "status", "childReferences")
-	byRole := map[string]*tekton.Object{}
-	for _, entry := range refs {
-		ref, _ := entry.(map[string]any)
-		role, _ := ref["pipelineTaskName"].(string)
-		name, _ := ref["name"].(string)
-		kind := "TaskRun"
-		if role == "approval" {
-			kind = "CustomRun"
-		} else if role != "plan" && role != "apply" {
-			return mismatch
-		}
-		if byRole[role] != nil || ref["kind"] != kind {
-			return mismatch
-		}
-		child, err := read(kind, name)
-		if err != nil {
-			return err
-		}
-		if !tekton.Owned(child, pr) || x.Children[role] != string(child.GetUID()) {
-			return mismatch
-		}
-		byRole[role] = child
+	names, ok := tekton.EvidenceTaskNames(pr)
+	if !ok {
+		return mismatch
 	}
+	known := tekton.M{}
+	for role, uid := range x.Children {
+		known[role] = uid
+	}
+	byRole, err := tekton.Children(ctx, historyReader{ns, kube}, pr, known)
+	if err != nil {
+		return err
+	}
+	if byRole == nil || len(byRole) != len(known) {
+		return mismatch
+	}
+	for role, child := range byRole {
+		if known[role] != string(child.GetUID()) {
+			return mismatch
+		}
+	}
+	// Canonical selectors are stable even if a publisher uses a role word
+	// as a native task name. Full child names and UIDs remain unambiguous.
 	selected := func(role string) bool {
-		return byRole[role] != nil && (opt.step == "" || opt.step == role || opt.step == byRole[role].GetName()) && (opt.node == "" || opt.node == string(byRole[role].GetUID()))
+		o := byRole[role]
+		if o == nil || opt.node != "" && opt.node != string(o.GetUID()) {
+			return false
+		}
+		switch opt.step {
+		case "plan", "approval", "apply":
+			return opt.step == role
+		default:
+			return opt.step == "" || opt.step == o.GetName() || opt.step == names[role]
+		}
 	}
 	if opt.action == "steps" {
 		if opt.verbose {
@@ -100,11 +105,49 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 		return nil
 	}
 	if opt.action == "logs" {
+		var task *tekton.Object
 		for _, role := range []string{"plan", "apply"} {
-			if !selected(role) {
-				continue
+			if selected(role) {
+				if task != nil {
+					return mismatch
+				}
+				task = byRole[role]
 			}
-			task := byRole[role]
+		}
+		if opt.step != "" && opt.step != "approval" && opt.step != "apply" && opt.step != "plan" {
+			// Auxiliary objects are fetched only by explicit name and under the
+			// caller's RBAC. They can never supply review or approval evidence.
+			refs, _, _ := unstructured.NestedSlice(pr.Object, "status", "childReferences")
+			for _, v := range refs {
+				ref, _ := v.(map[string]any)
+				label, _ := ref["pipelineTaskName"].(string)
+				full, _ := ref["name"].(string)
+				if label == names["plan"] || label == names["approval"] || label == names["apply"] || opt.step != label && opt.step != full {
+					continue
+				}
+				if task != nil {
+					return errors.New("ambiguous task, use the full TaskRun name")
+				}
+				if ref["kind"] != "TaskRun" || ref["apiVersion"] != "tekton.dev/v1" {
+					return mismatch
+				}
+				aux, err := read("TaskRun", full)
+				if err != nil {
+					return err
+				}
+				sa, _, _ := unstructured.NestedString(aux.Object, "spec", "serviceAccountName")
+				if !tekton.Owned(aux, pr) || aux.GetLabels()["tekton.dev/pipelineTask"] != label || sa != x.Integration.ServiceAccountName {
+					return mismatch
+				}
+				for _, child := range byRole {
+					if child.GetUID() == aux.GetUID() {
+						return mismatch
+					}
+				}
+				task = aux
+			}
+		}
+		if task != nil {
 			name, _, _ := unstructured.NestedString(task.Object, "status", "podName")
 			pod, err := read("Pod", name)
 			if err != nil {
@@ -117,7 +160,31 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 			if container == "main" {
 				container = "step-main"
 			}
-			if !strings.HasPrefix(container, "step-") {
+			steps, _, _ := unstructured.NestedSlice(task.Object, "status", "steps")
+			if !opt.explicitContainer && len(steps) > 1 {
+				return errors.New("select one Tekton step with --container step-NAME")
+			}
+			if !opt.explicitContainer && len(steps) == 1 {
+				item, _ := steps[0].(map[string]any)
+				container, _ = item["container"].(string)
+			}
+			observed := 0
+			for _, v := range steps {
+				item, _ := v.(map[string]any)
+				if item["container"] == container {
+					observed++
+				}
+			}
+			// Retained v0.6 TaskRuns can lack status.steps. Resolve only the
+			// single, literal step-main from their digest-bound inline spec.
+			if len(steps) == 0 && container == "step-main" && !opt.explicitContainer {
+				for role, child := range byRole {
+					if task == child && tekton.LegacyMain(pr, role) {
+						observed++
+					}
+				}
+			}
+			if observed != 1 || !strings.HasPrefix(container, "step-") || len(validation.IsDNS1123Label(container)) != 0 {
 				return errors.New("select a Tekton step container")
 			}
 			return streamLogs(ctx, kube, out, opt.raw, "-n", ns, "logs", "pod/"+name, "-c", container)

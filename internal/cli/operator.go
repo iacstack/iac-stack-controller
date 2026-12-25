@@ -55,7 +55,7 @@ External Argo artifacts require IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_A
 
 type operatorOptions struct {
 	sequence                                                          int64
-	verbose, raw                                                      bool
+	verbose, raw, explicitContainer                                   bool
 	checkName                                                         string
 	executionUID                                                      string
 	action, stack, namespace, step, node, artifact, container, output string
@@ -127,6 +127,7 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 			opt.artifact = value
 		case "--container":
 			opt.container = value
+			opt.explicitContainer = true
 		case "--plan-id", "--field":
 			opt.decisionArgs = append(opt.decisionArgs, key+"="+value)
 		default:

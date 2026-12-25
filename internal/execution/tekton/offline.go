@@ -40,3 +40,6 @@ func SimulatePlan(spec M, req ex.Request) bool {
 	duplicate, _ := a.observe(req, parent, children)
 	return duplicate.ContractError && duplicate.Result == nil
 }
+
+// LocalApprovalRef identifies the built-in CustomRun. External references need native evidence.
+func LocalApprovalRef(ref M) bool { return custom(ref) }

@@ -50,3 +50,18 @@ func TestReferenceCases(t *testing.T) {
 		t.Fatal("missing template")
 	}
 }
+
+func TestGovernedSamples(t *testing.T) {
+	for _, path := range []string{"../../examples/tekton/terraform.yaml", "../../examples/tekton/pipeline.yaml"} {
+		for _, op := range []string{"validate", "test"} {
+			var out bytes.Buffer
+			if code := runContract([]string{op, path, "--output", "json"}, &out, &out); code != 0 {
+				t.Errorf("%s %s: %s", op, path, out.String())
+			}
+		}
+	}
+	var buf bytes.Buffer
+	if code := runContract([]string{"test", "--help"}, &buf, &buf); code != 0 || !bytes.Contains(buf.Bytes(), []byte("--execute-lab")) {
+		t.Fatal(buf.String())
+	}
+}

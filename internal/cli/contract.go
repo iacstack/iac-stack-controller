@@ -193,7 +193,7 @@ func contractCommand(parent context.Context, args []string, out, stderr io.Write
 			for _, v := range items {
 				task, _ := v.(ex.Data)
 				ref, _ := task["taskRef"].(ex.Data)
-				if ref != nil && ref["kind"] != "IaCStackApproval" {
+				if ref != nil && !tekton.LocalApprovalRef(ref) {
 					return emit(6, "spec."+field, "ExternalReference")
 				}
 			}

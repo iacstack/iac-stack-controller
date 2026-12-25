@@ -5,8 +5,8 @@
   gather_facts: false
   vars:
     token_dir: /var/run/secrets/kubernetes.io/serviceaccount
-    namespace: "{{ lookup('ansible.builtin.file', token_dir + '/namespace') }}"
-    api_url: "https://kubernetes.default.svc/api/v1/namespaces/{{ namespace }}/configmaps"
+    lab_namespace: "{{ lookup('ansible.builtin.file', token_dir + '/namespace') }}"
+    api_url: "https://kubernetes.default.svc/api/v1/namespaces/{{ lab_namespace }}/configmaps"
     api_headers:
       Authorization: "Bearer {{ lookup('ansible.builtin.file', token_dir + '/token') }}"
     desired_data:

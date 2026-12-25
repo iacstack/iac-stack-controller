@@ -14,6 +14,28 @@ TERMINAL = {"Succeeded", "Failed", "Blocked", "Rejected", "Cancelled", "Expired"
 def selected_cases(baseline, suite, profile):
     return tuple(baseline) + (COMPANIONS if profile == "v050" and suite == "full" else ())
 
+def assert_terminal_replay(original, view, observed):
+    status = original["status"]
+    require(view["submission"] == "Existing" and view["controllerObserved"] is True
+            and status["phase"] == view["phase"] == "Succeeded"
+            and view["uid"] == original["metadata"]["uid"] == observed["metadata"]["uid"]
+            and view["stack"]["uid"] == original["spec"]["stackRef"]["uid"]
+            and view["stack"]["generation"] == original["spec"]["stackRef"]["generation"]
+            and view["closure"] == status["closure"] == "Confirmed" and view["finishedAt"]
+            and view["workflow"]["uid"] == status["workflow"]["uid"]
+            and view["sequence"] == status["sequence"] and view["attempt"] == status["attempt"]
+            and view["intentHash"] == status["intentHash"] and observed["status"] == status
+            and "runtimeOverrides" not in view,
+            "Terminal replay lost its immutable receipt or exposed input values")
+
+
+def assert_refused_key(view):
+    require(view["phase"] == "Rejected" and view["reason"] == "InvalidOverrides"
+            and view["invalidKey"] == "workflow" and view["closure"] == "NotStarted"
+            and "workflow" not in view and "sequence" not in view and "runtimeOverrides" not in view,
+            "Unsafe override was not diagnosed before reservation")
+
+
 def assert_conflict(response, before, after):
     # The public CLI maps server-side conflicts to exitOperational. Invalid
     # local arguments would return 2 without proving the request exists.
@@ -180,6 +202,9 @@ class Qualification:
         for name in ("local-a", "local-b"): require(self.target(name)["data"]["agent"] == "installed", "Actual local install missing")
         verified = self.get("day2-operations", "workflow", completed[1]["status"]["workflow"]["name"])
         assert_nochanges(completed[1], verified, self.target("local-a"))
+        replay = self.cli("run", "local-day2", "--name", "v050-02-verify-a", "--input",
+                          "instance_id=local-a", "--input", "operation=verify", "-o", "json")
+        assert_terminal_replay(completed[1], json.loads(replay.stdout), self.request("v050-02-verify-a"))
         listing = self.cli("requests", "--stack", "local-day2", "-o", "json").stdout
         detail = self.cli("request", "v050-01-install-a", "-o", "json").stdout
         require("runtimeOverrides" not in listing + detail and "intentHash" in detail, "CLI request projection exposed inputs or omitted binding")
@@ -192,6 +217,8 @@ class Qualification:
         for name, overrides, change in [("v050-stale-generation", {}, {"generation": old_generation}), ("v050-wrong-uid", {}, {"uid": "00000000-0000-0000-0000-000000000000"}), ("v050-wrong-revision", {}, {"revisionAnnotation": "stale"}), ("v050-outside-domain", {"instance_id": "outside-domain"}, {}), ("v050-unsafe-override", {"workflow": "other"}, {})]:
             self.create_request(name, inputs=overrides, changes=change)
             self.finished(name, "Rejected")
+            if name == "v050-unsafe-override":
+                assert_refused_key(json.loads(self.cli("request", name, "-o", "json").stdout))
             require(self.workflow_count() == 3, "Rejected request started a workflow")
         # A valid domain value still cannot verify an uninstalled target.
         self.k("day2-targets", "patch", "configmap", "local-b", "--type=merge", "-p", '{"data":{"agent":"absent"}}')

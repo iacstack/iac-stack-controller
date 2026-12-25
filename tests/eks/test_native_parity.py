@@ -94,7 +94,7 @@ class Native(unittest.TestCase):
         self.assertIn("environment: aws-e2e", workflow)
         self.assertEqual(len(ALL), 15)
         self.assertEqual(set(ALL) - set(SHARED) - set(RECIPES), {"approval-guards", "policy-gate"})
-        self.assertIn("ec20cee51f28b1d1ff482939f8c433f3ed59cad6", workflow)
+        self.assertIn("9a5ef1254e190f386f91dad22392e31012b02a65", workflow)
 
     def test_adaptation_requires_matching_reference(self):
         with self.assertRaises(ValueError):

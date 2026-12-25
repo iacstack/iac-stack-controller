@@ -9,7 +9,8 @@ import yaml
 from run import body, command, require, wait
 from rfc.matrix import Matrix, install, validate_image
 from rfc.tekton import Experimental
-from v050.profile import Qualification, assert_conflict, assert_immutable_rejection
+from v050.profile import (Qualification, assert_conflict, assert_immutable_rejection,
+                          assert_refused_key, assert_terminal_replay)
 
 RECIPES = (
     "direct",
@@ -451,6 +452,9 @@ class Infra(Experimental):
             ref = dict(
                 name=name, uid=current["metadata"]["uid"], generation=current["metadata"]["generation"]
             )
+            closed = lab.get("iacstackrunrequest", receipts[1])
+            replay = self.cli("run", name, "--name", receipts[1], "--input", "message=first", "-o", "json")
+            assert_terminal_replay(closed, json.loads(replay), lab.get("iacstackrunrequest", receipts[1]))
             outsider = "system:serviceaccount:" + lab.ns + ":outsider"
             require(
                 lab.k(
@@ -481,7 +485,8 @@ class Infra(Experimental):
                     == "Rejected",
                     "Request did not fail closed",
                 )
-            require(runs() == ids, "Rejected request changed the PipelineRun set")
+            assert_refused_key(json.loads(self.cli("request", "bad-unsafe", "-o", "json")))
+            require(runs() == ids, "Replayed or rejected request changed the PipelineRun set")
             lab.assert_cm(name, "second")
             return
         if case == "policy-gate":

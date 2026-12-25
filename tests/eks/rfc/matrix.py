@@ -272,8 +272,15 @@ class Matrix:
                          "No new managed approval at opening", 520)
         require(time.time() >= edge.timestamp() and next_gate["workflowUID"] != x["workflowUID"],
                 "Premature approval or reused plan")
+        if lab.suite == "tekton-native":
+            # Argo covers these edits in the existing terminal drift case.
+            lab.edit_pending_drift(name, next_gate)
+            lab.assert_cm(name, "external")
+            require(lab.state(name) == state, "State advanced before drift approval")
         lab.submit(name, next_gate)
         repaired = lab.done(name, after=next_gate["sequence"]-1)
+        require(repaired["closure"] == "Confirmed" and repaired["workflowUID"] == next_gate["workflowUID"],
+                "Drift approval did not close its original attempt")
         require(repaired["reason"] == "Verified" and lab.state(name) != state and
                 lab.get("iacstack", name)["status"]["claim"]["workflow"] == repaired["workflow"], "No verified repair")
         lab.assert_cm(name, "governed")

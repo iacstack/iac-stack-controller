@@ -182,6 +182,19 @@ def wait(probe, title, max_seconds=900):
     raise TimeoutError(title)
 
 
+def assert_same_drift_review(before, status):
+    run = status["execution"]
+    old, current = before["approval"], run["approval"]
+    require(run["closure"] == "Active" and run["approvalState"] == "Pending" and current["pending"]
+            and not run.get("cancelling") and not status.get("claim")
+            and all(before[k] == run[k] for k in
+                    ("trigger", "sequence", "attempt", "intentHash", "workflow", "workflowUID"))
+            and all(old[k] and old[k] == current[k] for k in ("workflowUID", "nodeID", "planID", "recordName"))
+            and current["workflowUID"] == run["workflowUID"]
+            and old["preview"]["sha256"] == current["preview"]["sha256"],
+            "Operational edit replaced or advanced a pending drift review")
+
+
 class Lab:
     def __init__(self):
         self.engine = os.environ["EKS_TEST_ENGINE"]
@@ -610,6 +623,39 @@ fi
                 return run
             require(not (run.get("finishedAt") or run.get("observationEndedAt")), f"{name}: reached terminal state before managed gate: {run}")
         return wait(available, f"Managed gate {name}")
+
+    def edit_pending_drift(self, name, gate):
+        # The timer has already fired. Neither an operational edit nor disabling
+        # future checks may invalidate this reviewed, unclaimed attempt.
+        stack = self.get("iacstack", name)
+        require(gate["trigger"] == "DriftCheck" and stack["spec"]["reconciliation"]["driftCheckInterval"],
+                "Expected an interval-triggered review")
+        for update in ({"retryPolicy": {"strategy": "None"}}, {"driftCheckInterval": None}):
+            generation = stack["metadata"]["generation"]
+            uid = stack["metadata"]["uid"]
+            # Compare UID/generation in the same write, never patch status.
+            key, value = next(iter(update.items()))
+            self.k("patch", "iacstack", name, "--type=json", "-p", json.dumps([
+                {"op": "test", "path": "/metadata/uid", "value": uid},
+                {"op": "test", "path": "/metadata/generation", "value": generation},
+                ({"op": "remove", "path": "/spec/reconciliation/driftCheckInterval"} if value is None else
+                 {"op": "add", "path": "/spec/reconciliation/retryPolicy", "value": value}),
+            ]))
+
+            def observed():
+                current = self.get("iacstack", name)
+                meta, status = current["metadata"], current["status"]
+                require(meta["uid"] == uid and meta["generation"] == generation + 1,
+                        "Unexpected concurrent stack edit")
+                if status.get("observedGeneration") != meta["generation"]:
+                    return None
+                rec = current["spec"]["reconciliation"]
+                require((key not in rec if value is None else rec[key]["strategy"] == "None"),
+                        "Operational edit not stored")
+                assert_same_drift_review(gate, status)
+                return current
+
+            stack = wait(observed, "Controller did not observe the operational edit", 90)
 
     def destroy_gate(self, name, stable):
         # Set Destroy at creation. A later spec patch can launch an Apply between
@@ -1045,8 +1091,10 @@ fi
         rerun = wait(lambda: (run := self.active(scheduled)).get("trigger") == "DriftCheck"
                      and run.get("sequence", 0) > first["sequence"] and run.get("finishedAt") and run,
                      "Non-UTC calendar through normal drift path", 360)
-        require(rerun["result"] == "Ready" and rerun.get("reason") == "NoChanges",
-                "Calendar changed a converged target")
+        require(rerun["result"] == "Ready" and rerun.get("reason") == "NoChanges"
+                and rerun["closure"] == "Confirmed" and rerun["sequence"] == first["sequence"] + 1
+                and rerun["workflowUID"] != first["workflowUID"] and rerun["triggerSchedule"] == "Cron",
+                "Calendar edit caused an extra execution or changed a converged target")
 
     def aws_state(self):
         name = "compose-aws-state"
@@ -1224,11 +1272,14 @@ fi
                 self.get("iacstack", name)["metadata"]["generation"] == original,
                 "Expected a true timer-triggered drift, not a Git/spec change")
         require(pending["approval"]["planID"] != initial["approval"]["planID"], "Drift reused the original plan ID")
+        self.edit_pending_drift(name, pending)
         self.assert_cm(name, external)
         require(self.state(name) == version, "Drift was written to S3 before review")
         self.terminal_review(name, pending, (external, desired))
         repaired = self.done(name, after=stable["sequence"])
-        require(repaired["reason"] == "Verified", "Drift repair was not verified")
+        require(repaired["reason"] == "Verified" and repaired["closure"] == "Confirmed"
+                and repaired["workflowUID"] == pending["workflowUID"],
+                "Original reviewed drift attempt did not finish")
         self.assert_cm(name, desired)
         require(self.cm(name)["metadata"]["uid"] == uid and self.state(name) != version,
                 "Repair did not update the same Kubernetes resource and remote state")

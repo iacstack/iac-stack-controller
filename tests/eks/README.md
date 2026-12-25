@@ -7,8 +7,8 @@ a simulação local não reproduz. Não é teste de carga e não publica release
 
 ## Candidata RFC-005/007/008
 
-A homologação usa o código de produto congelado em `ec20cee51f28b1d1ff482939f8c433f3ed59cad6`
-e a árvore `c8254d300fea642e09af5503b1571b96f82afd63`. O workflow parte exclusivamente de
+A homologação usa o código de produto congelado em `9a5ef1254e190f386f91dad22392e31012b02a65`
+e a árvore `7c17ad402572cdb5d9fa598cd564fb5b571d6c65`. O workflow parte exclusivamente de
 `test/alpha3-eks-homologation`, com a identidade e o ambiente aws-e2e existentes.
 A operação `preflight` valida fonte, sessão, trust OIDC e acesso ao ECR sem
 chamar o script de provisionamento. Não substitui up, test ou down. As operações

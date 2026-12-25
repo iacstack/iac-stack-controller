@@ -35,3 +35,4 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0025 · external-target-ownership](0025-external-target-ownership.md) · Accepted
 - [ADR 0026 · external-events-and-evidence](0026-external-events-and-evidence.md) · Accepted
 - [ADR 0027 · independent-consumer-rollout](0027-independent-consumer-rollout.md) · Accepted
+- [ADR 0028 · Generate native workflows from versioned, customizable recipes](0028-generate-native-workflows.md) · Accepted

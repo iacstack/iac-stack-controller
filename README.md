@@ -13,6 +13,8 @@
 
 [Executar sob demanda](website/content/docs/operations/orchestration.pt-br.md#executar-sob-demanda) · [Monitorar e corrigir drift](website/content/docs/operations/orchestration.pt-br.md#monitorar-e-corrigir-drift)
 
+[Generate a native workflow](docs/generate-workflow.md) · [Gerar um workflow nativo](docs/generate-workflow.pt-BR.md)
+
 [Local integration kit](examples/orchestration/v1/README.md) · [Consumer contract](docs/design/rfc-011-consumer-compatibility.md)
 
 > The v0.7.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.

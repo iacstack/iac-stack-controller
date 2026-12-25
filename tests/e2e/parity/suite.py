@@ -48,7 +48,7 @@ def inventory(engine, selected):
 def tekton_regression(target, env, binary, cases):
     # Only bounded case markers may reach the public console. The lab inherits
     # a separate FD, never passed through to kubectl, runners or Docker.
-    env = env | {"PARITY_BINARY": binary}
+    env = env | {"PARITY_BINARY": binary, "PARITY_COMPOSE": "governed" if "governed" in cases else ""}
     env.pop("PARITY_REPORT_FD", None)
     with (target / "private.log").open("xb") as log:
         log.write(("Candidate " + env["CANDIDATE"] + "\n").encode("ascii"))

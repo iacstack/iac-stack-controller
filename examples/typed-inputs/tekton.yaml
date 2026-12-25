@@ -7,12 +7,15 @@ spec:
   params:
     - {name: intent, type: string}
   tasks:
-    - name: plan
+    # A real plan-only profile. No approval or mutation producer is declared.
+    - name: preview
       params:
+        - {name: iacstack-contract-role, value: v1.plan}
         - {name: intent, value: "$(params.intent)"}
         - {name: uid, value: "$(context.pipelineRun.uid)"}
       taskSpec:
         params:
+          - {name: iacstack-contract-role, type: string}
           - {name: intent, type: string}
           - {name: uid, type: string}
         results:
@@ -32,17 +35,3 @@ spec:
               runAsNonRoot: true
               capabilities: {drop: [ALL]}
               seccompProfile: {type: RuntimeDefault}
-    # The adapter requires an apply task. NoChanges skips it. Even if invoked
-    # unexpectedly it fails without running any operation or making a claim.
-    - name: apply
-      runAfter: [plan]
-      when:
-        - input: "$(tasks.plan.results.decision)"
-          operator: in
-          values: [Allow, RequireApproval]
-      taskSpec:
-        steps:
-          - name: main
-            image: typed-tofu:dev
-            imagePullPolicy: Never
-            command: [/usr/bin/false]

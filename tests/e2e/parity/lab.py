@@ -14,6 +14,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from parity.evidence import report
+from parity import roles
 import rfc_kind as r
 from rfc_kind import (
     NS,
@@ -93,16 +94,9 @@ def alias(name, engine, policy, s3=False, *, fault=False):
                 AWS_SECRET_ACCESS_KEY="local",
             )
             step["env"].extend(dict(name=key, value=val) for key, val in env.items())
-    apply(pipe)
-    raw = json.dumps(get("pipeline", name, EXEC)["spec"], separators=(",", ":"), sort_keys=True)
-    cfg = dict(
-        name=name,
-        engine="tekton",
-        namespace=EXEC,
-        serviceAccountName="iacstack-runner",
-        pipelineRef=dict(name=name, sha256=hashlib.sha256(raw.encode()).hexdigest()),
-        contract=dict(reviewDigest=True),
-    )
+    if name == "composed-" + engine:
+        roles.compose(pipe["spec"], RUNNER)
+    cfg = register_pipeline(pipe)
     if name == engine:
         cfg["check"] = dict(
             serviceAccountName="checker",
@@ -110,6 +104,22 @@ def alias(name, engine, policy, s3=False, *, fault=False):
             serviceAccountUID=get("sa", "checker", EXEC)["metadata"]["uid"],
         )
     return cfg
+
+
+def register_pipeline(pipe):
+    name = pipe["metadata"]["name"]
+    apply(pipe)
+    raw = json.dumps(get("pipeline", name, EXEC)["spec"], separators=(",", ":"), sort_keys=True)
+    # Match Go encoding/json for the ASCII Python snippets in the Day-2 fixtures.
+    raw = raw.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
+    return dict(
+        name=name,
+        engine="tekton",
+        namespace=EXEC,
+        serviceAccountName="iacstack-runner",
+        pipelineRef=dict(name=name, sha256=hashlib.sha256(raw.encode()).hexdigest()),
+        contract=dict(reviewDigest=True),
+    )
 
 
 def validate_fixture(ref, runner):
@@ -148,6 +158,11 @@ def setup():
             ("s3-", "OPA"),
         ]:
             cfg["workflows"].append(alias(prefix + engine, engine, policy, prefix == "s3-"))
+    if os.getenv("PARITY_COMPOSE") == "governed":
+        cfg["workflows"].append(alias("composed-" + ENGINE, ENGINE, "OPA"))
+        if ENGINE == "terraform":
+            for case in roles.NEGATIVE:
+                cfg["workflows"].append(register_pipeline(roles.pipeline(case, "role-" + case, RUNNER)))
     install(cfg)
     for m in yaml.safe_load_all((ROOT / "tests/e2e/services.yaml").read_text()):
         if m["metadata"]["name"] == "artifact-store":
@@ -336,9 +351,10 @@ def retained(n, gate, request):
 
 def governed():
     n = name("policy")
-    new(n, "policy-")
+    new(n, "composed-")
     x = done(n)
     assert data(n) == "baseline"
+    assert_composed(n, x, False)
     change(n, "review-me")
     g = pending(n, x["workflowUID"])
     assert "update" in cli("plan", n)
@@ -346,6 +362,7 @@ def governed():
     approve(n, g)
     approved = done(n, x["sequence"])
     assert data(n) == "review-me" and approved["workflowUID"] == g["workflowUID"]
+    assert_composed(n, approved, True)
     request = unchanged_request(n, approved)
     slot(n, 1)
     x = done(n, request["sequence"], "NoChanges")
@@ -364,6 +381,33 @@ def governed():
     patch(n, reconciliation=None, inputs={"message": "deny-me"})
     y = done(n, x["sequence"], None)
     assert y["result"] == "ReconcileBlocked" and data(n) == "review-me" and not status(n).get("claim")
+    if ENGINE == "terraform":
+        for case in roles.NEGATIVE:
+            roles.exercise(case, "role-" + case)
+            report("ASSERT", "governed", ENGINE, "day2_" + case.replace("-", "_"), "PipelineRun")
+
+
+def assert_composed(n, x, human):
+    native = get("pipelinerun", x["workflow"], EXEC)
+    assert native["metadata"]["uid"] == x["workflowUID"]
+    tasks = roles.children(native)
+    expected = {"plan", "apply"} | ({"approval"} if human else set())
+    assert set(tasks) == expected
+    assert x["children"] == {role: task["metadata"]["uid"] for role, task in tasks.items()}
+    refs = [c["pipelineTaskName"] for c in native["status"]["childReferences"]]
+    for task in ("save-plan", "scan", "count", "inspect-target", "notify", "write"):
+        assert refs.count(task) == 1
+    assert [s["name"] for s in tasks["apply"]["status"]["steps"]] == ["main", "verify-target"]
+    plan = roles.named(tasks["plan"]["status"]["results"])
+    assert plan["decision"] == ("RequireApproval" if human else "Allow")
+    assert plan["plan-id"] == roles.named(tasks["apply"]["spec"]["params"])["plan-id"]
+    receipt = status(n)["claim"]
+    assert receipt["workflowUID"] == x["workflowUID"] and receipt["authorization"] == plan["plan-id"]
+    assert receipt["uid"] == get("iacstackclaim", "claim-" + x["workflow"])["metadata"]["uid"]
+    if human:
+        assert roles.named(tasks["approval"]["status"]["results"])["decision"] == "Approve"
+        assert x["acceptedApproval"]["reviewDigest"] == json.loads(plan["signal"])["reviewDigest"]
+    report("ASSERT", "governed", ENGINE, "composed_approved" if human else "composed_allow", "TaskRun")
 
 
 def independent():

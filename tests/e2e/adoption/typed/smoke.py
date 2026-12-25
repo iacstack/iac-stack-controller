@@ -102,6 +102,22 @@ def completed(ns, name, uid):
     raise TimeoutError()
 
 
+def verify_preview(native, run):
+    # The new profile has exactly one producer. "preview" is a platform name,
+    # while the durable receipt and CLI identify its contractual role as plan.
+    definition, = native["spec"]["pipelineSpec"]["tasks"]
+    child, = native["status"]["childReferences"]
+    require(definition["name"] == child["pipelineTaskName"] == "preview" and child["kind"] == "TaskRun")
+    task = get(native["metadata"]["namespace"], "taskruns.tekton.dev", child["name"])
+    require(run["children"] == {"plan": task["metadata"]["uid"]})
+    require(native["metadata"]["uid"] == run["workflowUID"])
+    require(any(ref.get("controller") and ref["uid"] == run["workflowUID"]
+                for ref in task["metadata"]["ownerReferences"]))
+    params = {p["name"]: p["value"] for p in task["spec"]["params"]}
+    require(params["iacstack-contract-role"] == "v1.plan" and params["uid"] == run["workflowUID"])
+    require(params["intent"] == native["spec"]["params"][0]["value"])
+
+
 def verify(engine, template, doc, negative):
     ns, name = doc["metadata"]["namespace"], doc["metadata"]["name"]
     uid = create(doc)["metadata"]["uid"]
@@ -125,12 +141,7 @@ def verify(engine, template, doc, negative):
         require(body["entrypoint"] == "plan" and len(body["templates"]) == 1)
     else:
         params = body["params"]
-        child, = native["status"]["childReferences"]
-        require(child["kind"] == "TaskRun" and child["pipelineTaskName"] == "plan")
-        task = get(execution_ns, "taskruns.tekton.dev", child["name"])
-        require(task["metadata"]["uid"] == run["children"]["plan"])
-        require(any(ref.get("controller") and ref["uid"] == run["workflowUID"]
-                    for ref in task["metadata"]["ownerReferences"]))
+        verify_preview(native, run)
     param, = params
     require(param["name"] == "intent")
     wire = json.loads(param["value"])
@@ -148,7 +159,7 @@ def verify(engine, template, doc, negative):
     require(not get(ns, "iacstackclaims")["items"] and not get(ns, "iacstackapprovals")["items"])
 
 
-def event(base, suffix):
+def event(engine, base, suffix):
     # Exercise kubectl plugin admission, the Kubernetes object, controller
     # snapshot and the same real file-based plan, without another base plan.
     doc = scenario(base, "event", suffix)
@@ -177,6 +188,8 @@ def event(base, suffix):
     require(run["workflowUID"] == receipt["status"]["workflow"]["uid"])
     require(canonical(run["intent"]["inputs"]) == canonical({**spec["inputs"], **changed}))
     require(canonical(run["baseIntent"]["inputs"]) == canonical(spec["inputs"]))
+    if engine == "tekton":
+        verify_preview(get(ns, "pipelineruns.tekton.dev", run["workflow"]), run)
     require(not get(ns, "iacstackclaims")["items"])
 
 
@@ -203,7 +216,7 @@ def main():
         template = create(doc)
         for case in args.case or CASES:
             if case == "event":
-                event(base, suffix)
+                event(engine, base, suffix)
             else:
                 verify(engine, template, scenario(base, case, suffix), case == "wrong-type")
             print(f"PASS case=typed-{case} engine={engine} binary={binary} child={child} check=plan", flush=True)

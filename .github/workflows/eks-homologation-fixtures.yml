@@ -18,8 +18,18 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Check out frozen examples for the offline fixtures
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: '17936e0a4640f6bfb7dc1c4e8081970966366a71'
+          path: candidate-source
+          persist-credentials: false
       - name: Validate script syntax and test EKS fixtures without AWS
+        env:
+          EKS_CANDIDATE_DIR: ${{ github.workspace }}/candidate-source
+          PARITY_CANDIDATE: ${{ github.workspace }}/candidate-source
         run: |
+          test -f "$PARITY_CANDIDATE/examples/tekton/terraform.yaml"
           python3 -m venv "$RUNNER_TEMP/eks-fixtures"
           "$RUNNER_TEMP/eks-fixtures/bin/pip" -q install PyYAML==6.0.3
           for script in tests/eks/prepare-test.sh tests/eks/policy-gate/*.sh; do bash -n "$script"; done

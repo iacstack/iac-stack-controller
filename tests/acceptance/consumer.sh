@@ -5,6 +5,12 @@ ENGINE="${ENGINE:?Set ENGINE to tofu or terraform}"
 SITE="${SITE:-https://iacstack.io}"
 [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]
 case "$ENGINE" in tofu) runner=opentofu;; terraform) runner=terraform;; *) exit 2;; esac
+# The public manual quickstart has one runtime (OpenTofu). Never execute
+# documentation from a pull request or on a developer's machine.
+if [[ "$ENGINE" == tofu && ${GITHUB_EVENT_NAME:-} == workflow_dispatch &&
+      ${GITHUB_REF:-} == refs/heads/main ]]; then
+  python3 "$(dirname "$0")/manual_kind.py" "$VERSION"
+fi
 work="$(mktemp -d)"
 export KUBECONFIG="$work/kubeconfig"
 cluster="iacstack-acceptance-$ENGINE-$$"
@@ -42,8 +48,7 @@ fetch_bundle() {
   bash "download-$name.sh"
 }
 
-# Follow the public quickstart, which downloads the individual files and
-# renders Kustomize. Applying the bare workflow cannot supply its script.
+# The separate Direct tutorial still uses a Kustomize script bundle.
 for file in controller-config.yaml workflow.yaml stack.yaml kustomization.yaml \
   kustomize-argo.yaml scripts/validate-plan-apply.sh; do
   fetch_file quickstart "$file"

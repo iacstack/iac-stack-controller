@@ -133,3 +133,7 @@ Consulte [configuração de repositório de artefatos do Argo](https://argo-work
 3. Valide workload identity, backend e acesso ao alvo independentemente em um sandbox.
 4. Confira que pedido, aprovação e revisão têm permissões distintas. Tente uma operação proibida com identidade de teste para validar a fronteira.
 5. Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) e o [guia de workflow]({{< relref "/docs/tutorials/create-workflow" >}}) adequados.
+
+## Homologação de permissões do laboratório EKS
+
+Valide a Pod Identity real do runner em sandbox contra o prefixo S3 do state, lockfile nativo do Terraform (`use_lockfile = true`, incluindo aquisição e liberação do lock), repositório de artefatos Argo e operações de Security Group EC2. Teste separadamente a identidade do revisor e confirme a negação de acesso a recursos não relacionados. Confira se a conta da AWS CLI corresponde ao contexto EKS antes de provisionar. Políticas gerenciadas FullAccess não substituem uma política de privilégio mínimo homologada. A homologação completa dessa política mínima no EKS permanece pendente.

@@ -181,6 +181,7 @@ spec:
 ```
 
 - Use up to 32 top-level names, eight levels of nesting and 256 Unicode characters per string value. Each top-level value starts at depth 1. The canonical JSON object must fit in 32 KiB. No `null` is valid at any depth. For compatibility, a string-only map may exceed 32 KiB after JSON escaping if the entire request still fits the original 64 KiB limit.
+- Before reservation, the controller checks the 65,536-byte limit on the complete JSON request, including identity, individual request metadata, `binding` and `pinnedReference` when present. For `RequestTooLarge`, reduce the data and correct the spec. No new sequence is consumed. A rejected `IaCStackRunRequest` stays terminal (`NotStarted`). Submit a new name against the current generation.
 - Use integers from −9007199254740991 to 9007199254740991 and finite binary64 fractions in that range. Use positive zero and avoid `-0.0`. `1` and `1.0` compare equal. `"1"` remains a string. Quote identifiers and exact decimal strings.
 - Arrays retain order. Object key order does not matter. The controller never parses JSON embedded in a string.
 - Validate names, types and domain constraints in the trusted workflow. Keep credentials out of inputs, overrides and snapshots. Readers of these resources may see their contents.

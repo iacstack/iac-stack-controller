@@ -185,6 +185,7 @@ spec:
 ```
 
 - Use até 32 nomes no primeiro nível, oito níveis de profundidade e 256 caracteres Unicode por valor textual. O valor de cada nome no primeiro nível conta como nível 1. O objeto JSON canônico deve caber em 32 KiB. Nenhum nível aceita `null`. Mapas compostos apenas por strings mantêm a compatibilidade com o limite antigo de 64 KiB para a solicitação completa, inclusive quando o escape JSON aumenta o tamanho.
+- Antes da reserva, o controller verifica se a solicitação JSON completa cabe em 65.536 bytes, incluindo identidade, vínculo da solicitação individual, `binding` e `pinnedReference` quando presentes. Com `RequestTooLarge`, reduza os dados e corrija a spec. Nenhuma sequência nova é consumida. Um `IaCStackRunRequest` rejeitado permanece terminal (`NotStarted`). Envie outro pedido com nome novo e geração atual.
 - Use inteiros de −9007199254740991 a 9007199254740991 e frações finitas em binary64 no mesmo intervalo. Use zero positivo e evite `-0.0`. `1` e `1.0` são equivalentes. `"1"` continua sendo texto. Use aspas em identificadores e valores decimais que exigem precisão exata.
 - A ordem dos elementos de uma lista importa. A ordem das chaves de um objeto é indiferente. O controller preserva texto que contenha JSON sem decodificá-lo.
 - Valide nomes, tipos e regras de negócio no workflow de confiança. Mantenha credenciais fora dos inputs, overrides e snapshots. Leitores desses recursos podem ver o conteúdo.

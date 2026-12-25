@@ -10,162 +10,394 @@ hide_summary: true
 
 [Todos os laboratórios]({{< relref "/docs/labs" >}})
 
-## Orientação de versão e aprovação
+Crie um Security Group na VPC do seu EKS Auto Mode. Primeiro você vê o plano. O Terraform só aplica a mudança depois que você aprova aquele plano e o controller autoriza a execução.
 
-O objetivo recomendado de aprendizado é revisar manualmente antes do apply. Os comandos desta página são exemplos legados v0.4.0 preservados, não um quickstart manual v0.6.0 homologado. Um exercício separado no EKS v0.6.0 verificou provisionamento e consulta pela CLI, mas usou gate legado e exigiu correções. Não misture versões de controller e runner nem use IAM amplo para contornar falhas. Antes de começar, desative o pager da AWS CLI (`export AWS_PAGER=""`), confira a conta AWS contra o contexto EKS e informe explicitamente a região desejada. Veja [aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) e [requisitos de identidade]({{< relref "/docs/operations/rbac-identity" >}}).
+**Prévia para laboratório.** O teste anterior chegou a `Waiting` com aprovação nativa do Argo. Este novo exemplo usa `IaCStackApproval` desde o primeiro provisionamento. A política IAM e o ciclo completo ainda precisam de validação em um EKS limpo. Há custos de AWS.
 
-## Jornada Manual-first desejada
+## Antes de começar
 
-O fluxo abaixo é o contrato do quickstart simplificado. **Ainda não é uma receita executável da v0.6.0**: o template único e a instalação distribuída da CLI precisam ser entregues e homologados. O procedimento de compatibilidade logo abaixo continua disponível, com gate nativo e arquivos legados.
+- Use um cluster descartável com EKS Pod Identity, nós Linux amd64 e acesso a GitHub, GHCR, Terraform Registry e APIs AWS. Reserve os namespaces `platform-system` e `argo-workflows` para o lab. Se já há um controller ou um catálogo de aliases, use outro cluster.
+- Use Bash em uma pasta vazia, AWS CLI v2 autenticada, kubectl, Helm, curl, jq, sed e sha256sum. Você precisa instalar CRDs, configurar RBAC, criar bucket e roles, passar a role ao EKS e consultar EC2.
+- Combine com a plataforma o acesso HTTPS confiável ao Argo Server e um token de curta duração para revisar o plano no passo 7. O Helm sozinho não configura esse acesso.
 
-| Passo | O que você faz | Resultado esperado |
-| --- | --- | --- |
-| 0 | Confere contexto, região, conta AWS e VPC | Nenhum recurso criado; divergência impede prosseguir. |
-| 1 | Prepara bucket privado para state, lockfile e artifacts | Backend e repositório de artifacts disponíveis. |
-| 2 | Instala ou reutiliza Argo Workflows | Controller do Argo pronto. |
-| 3 | Configura ServiceAccount, RBAC e Pod Identity com IAM mínimo | Identidade comprovada e acesso restrito. |
-| 4 | Instala o chart com o alias Manual e versões alinhadas | Controller pronto, alias registrado. |
-| 5 | Aplica um WorkflowTemplate versionado | Sem checkout local, scripts preparatórios ou relatório HTML obrigatório. |
-| 6 | Aplica a IaCStack | Validate → Plan → espera de aprovação. |
-| 7 | Revisa o plan e decide pela CLI oficial | Aprovação gerenciada vinculada ao plan; rejeição impede apply. |
-| 8 | Confere resultado e depois limpa o sandbox | Security Group verificado; teardown governado. |
-
-[CLI do operador]({{< relref "/docs/reference/operator-cli" >}}) · [Critérios de aceite](https://github.com/iacstack/iac-stack-controller/blob/main/docs/documentation-acceptance.md).
-
-## Procedimento existente (compatibilidade v0.4.0)
-
-## O que você vai testar
-
-Em um EKS de sandbox já disponível, crie um Security Group sem regras de entrada. Para o exercício Manual legado, você precisa acessar o gate do Argo. Direct é uma alternativa que não exige esse gate.
-
-Este guia usa chart e runner v0.4.0. Essa versão não foi requalificada no EKS.
-
-## 0. Confirme a conta e o contexto
-
-Use Bash no terminal do lab e selecione o profile AWS autorizado antes de rodar este bloco. Ele só realiza leituras; usa a entrada ARN canônica do kubeconfig EKS. Se houver divergência, o bloco interrompe o shell; selecione o contexto/profile correto antes de prosseguir. Anote os valores encontrados para o preparo legado.
+Se `kubectl iacstack --help` já funciona com a CLI v0.6.0, vá ao passo 0. No Linux ou WSL x86-64 com Docker, você pode extrair o binário da imagem do runner sem instalar Go. Este caminho alternativo ainda precisa de teste em uma máquina limpa.
 
 ```bash
+BIN="$HOME/.local/opt/iacstack-v0.6.0"
+IMG=ghcr.io/iacstack/iacstack-runner-terraform@sha256:0d536215e831dd7d7ba7b684add5006758009ac250bfd130a8b9785b41d47e6b
+mkdir -p "$BIN" &&
+CID=$(docker create --platform linux/amd64 "$IMG") &&
+docker cp "$CID:/usr/local/bin/iacstack" "$BIN/iacstack" &&
+docker rm "$CID" &&
+printf '%s\n' '#!/usr/bin/env bash' 'exec iacstack kubectl "$@"' > "$BIN/kubectl-iacstack" &&
+chmod +x "$BIN/iacstack" "$BIN/kubectl-iacstack" &&
+export PATH="$BIN:$PATH" &&
+kubectl iacstack --help
+```
+
+O `PATH` vale para este terminal. Se aparecer `exec: iacstack: not found`, confira `command -v iacstack` e `command -v kubectl-iacstack`. O plugin chama o binário.
+
+## 0. Confira a conta, o cluster e a VPC
+
+Abra um Bash separado com `bash`. Cole um bloco por vez na mesma sessão. Se usar um profile, selecione-o agora, por exemplo `export AWS_PROFILE=platform-hub`. Se um comando falhar, pare e corrija a causa. A verificação exige o ARN do cluster comercial no kubeconfig.
+
+```bash
+set -eo pipefail
+umask 077
 export AWS_PAGER=""
-EKS_ARN=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
-if [[ "$EKS_ARN" =~ ^arn:[^:]+:eks:([^:]+):([0-9]{12}):cluster/(.+)$ ]]; then
-  export AWS_REGION="${BASH_REMATCH[1]}"
-  export K8S_ACCOUNT_ID="${BASH_REMATCH[2]}"
-  export EKS_CLUSTER="${BASH_REMATCH[3]}"
-else
-  printf 'Selecione o contexto EKS canônico antes de continuar.\n' >&2
-  exit 1
-fi
-export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --region "$AWS_REGION" --query Account --output text)"
-test "$AWS_ACCOUNT_ID" = "$K8S_ACCOUNT_ID" || {
-  printf 'A conta da AWS CLI não corresponde à do EKS. Pare.\n' >&2
-  exit 1
-}
-CLUSTER_JSON="$(aws eks describe-cluster --name "$EKS_CLUSTER" --region "$AWS_REGION" --output json)" || exit 1
-test "$(jq -r '.cluster.arn' <<< "$CLUSTER_JSON")" = "$EKS_ARN" || exit 1
-test "$(jq -r '.cluster.endpoint' <<< "$CLUSTER_JSON")" = "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" || exit 1
-export LAB_VPC_ID="$(jq -er '.cluster.resourcesVpcConfig.vpcId | strings | select(length > 0)' <<< "$CLUSTER_JSON")" || exit 1
-printf 'Cluster: %s | Region: %s | VPC: %s | Account: %s\n' "$EKS_CLUSTER" "$AWS_REGION" "$LAB_VPC_ID" "$AWS_ACCOUNT_ID"
+STACK=manual-approval-security-group
+NS=platform-system
+SA=iacstack-aws-sg
+ARGO_NS=argo-workflows
+kubectl config current-context
+ARN=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
+[[ "$ARN" =~ ^arn:aws:eks:([a-z0-9-]+):([0-9]{12}):cluster/([a-zA-Z0-9_-]+)$ ]] || { echo "Expected EKS ARN" >&2; exit 1; }
+AWS_REGION=${BASH_REMATCH[1]}
+K8S_ACCOUNT_ID=${BASH_REMATCH[2]}
+EKS_CLUSTER=${BASH_REMATCH[3]}
+export AWS_REGION
+AWS_ACCOUNT_ID=$(aws sts get-caller-identity --region "$AWS_REGION" --query Account --output text)
+[[ "$AWS_ACCOUNT_ID" == "$K8S_ACCOUNT_ID" ]] || { echo "Check AWS_PROFILE" >&2; exit 1; }
+ENDPOINT=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
+LAB_VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER" --region "$AWS_REGION" --output json |
+  jq -er --arg url "$ENDPOINT" '.cluster | select(.status == "ACTIVE" and .endpoint == $url)
+    | .resourcesVpcConfig.vpcId | select(test("^vpc-[a-f0-9]+$"))')
+printf 'Account %s | Cluster %s | Region %s | VPC %s\n' "$AWS_ACCOUNT_ID" "$EKS_CLUSTER" "$AWS_REGION" "$LAB_VPC_ID"
+kubectl iacstack --help
 ```
 
-## 1. Confira os pré-requisitos
+Continue somente se a conta e a VPC forem as do laboratório. Anote os nomes e IDs impressos para a limpeza.
 
-- **EKS de sandbox já rodando**, com nós Linux/amd64. [Criação do cluster na AWS](https://docs.aws.amazon.com/eks/latest/userguide/create-cluster.html).
-- **Bucket S3 privado** para state e artefatos do lab. [Criação do bucket na AWS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/create-bucket-overview.html).
-- **EKS Pod Identity** disponível no cluster. Você associa as funções dos pods no passo 3. [Configurar Pod Identity na AWS](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html).
+## 1. Crie um bucket privado
 
-Use Bash, Git, curl, AWS CLI, kubectl, Helm e jq. Os labs criam recursos reais que podem gerar custos. Use só uma conta de sandbox e mantenha o state até terminar a [limpeza]({{< relref "/docs/eks-labs/cleanup" >}}).
-
-## 2. Baixe e prepare os exemplos
-
-Selecione no kubectl o contexto do seu EKS criado pela AWS e use a sessão AWS da conta sandbox. Em um diretório vazio, baixe os exemplos, informe o nome do cluster e o bucket que você já criou:
+O Terraform grava o estado e o lock em `states/`. O Argo grava os artefatos em `artifacts/`. Os dois prefixos podem conter dados sensíveis.
 
 ```bash
-{{< lab-assets "eks-lab" >}}
-cd eks-lab
-bash prepare.sh YOUR_CLUSTER_NAME YOUR_BUCKET_NAME || exit 1
+LAB_ID=$(date +%s)
+IACSTACK_BUCKET="iacstack-lab-$AWS_ACCOUNT_ID-$LAB_ID"
+aws s3 mb "s3://$IACSTACK_BUCKET" --region "$AWS_REGION"
+aws s3api put-public-access-block --bucket "$IACSTACK_BUCKET" --region "$AWS_REGION" \
+  --public-access-block-configuration 'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'
+aws s3api put-bucket-versioning --bucket "$IACSTACK_BUCKET" --region "$AWS_REGION" \
+  --versioning-configuration Status=Enabled
 ```
 
-O script confirma o contexto com a AWS e gera `rendered/`. Confira o contexto, a conta, a VPC e o bucket que ele mostra antes de continuar. Rode os comandos dos labs no diretório `eks-lab`.
+## 2. Instale o Argo Workflows
 
-## 3. Prepare o Argo e o acesso dos pods
-
-Se o Argo Workflows já monitora `argo-workflows`, pule a instalação:
+Pule a instalação se já existe um Argo compatível no namespace do lab. Confirme que ele observa esse namespace e aceita autenticação `client`.
 
 ```bash
-helm upgrade --install argo-workflows argo-workflows \
+helm install argo-workflows argo-workflows \
   --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
-  --namespace argo-workflows --create-namespace --wait --timeout 5m
+  --namespace "$ARGO_NS" --create-namespace \
+  --set server.secure=true --set 'server.authModes[0]=client' --wait --timeout 5m
 ```
 
-Instale as contas de serviço e as permissões Kubernetes dos exemplos:
+Confira as APIs antes de configurar o runner.
 
 ```bash
-kubectl wait --for=condition=Established \
-  crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io \
-  crd/workflowtaskresults.argoproj.io --timeout=120s
-kubectl apply -f rendered/shared.yaml -f rendered/reviewer-rbac.yaml
-kubectl -n argo-workflows create role iacstack-quickstart-results \
-  --verb=create,patch --resource=workflowtaskresults.argoproj.io \
-  --dry-run=client -o yaml | kubectl apply -f -
+kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io workflowtaskresults.argoproj.io
 ```
 
-No cenário direto, reutilize uma role autorizada ou crie uma com `rendered/sg-permissions.json` e a [trust policy]({{< site-asset "examples/eks-lab/pod-trust.json" >}}). Ela precisa acessar o state, o lock e os artefatos do lab no S3 e criar/remover o Security Group na VPC do lab. Associe a role à ServiceAccount `iacstack-aws-sg` em `argo-workflows` via Pod Identity. A identidade AWS é do runner, não do controller.
+## 3. Dê ao runner acesso ao Kubernetes e à AWS
 
-Se for criar a role, substitua `LAB_CLUSTER_NAME` pelo nome do cluster e `LAB_SERVICE_ACCOUNT` por `iacstack-aws-sg` na trust policy antes de salvá-la. Use `rendered/sg-permissions.json` como política de permissões da role.
+### Identidade e artefatos
+
+O único ConfigMap do exemplo informa ao Argo onde armazenar artefatos. Os scripts estão no template e o pod busca o código pelo Git.
 
 ```bash
-bash lab-aws.sh eks create-pod-identity-association \
-  --cluster-name YOUR_CLUSTER_NAME --namespace argo-workflows \
-  --service-account iacstack-aws-sg --role-arn YOUR_ROLE_ARN
+kubectl -n "$ARGO_NS" create serviceaccount "$SA"
+kubectl -n "$ARGO_NS" create role iacstack-sg-results \
+  --verb=create,patch --resource=workflowtaskresults.argoproj.io
+kubectl -n "$ARGO_NS" create rolebinding iacstack-sg-results \
+  --role=iacstack-sg-results --serviceaccount="$ARGO_NS:$SA"
+kubectl -n "$ARGO_NS" create configmap iacstack-lab-artifacts \
+  --from-literal=s3="$(printf 's3:\n  bucket: %s\n  endpoint: s3.%s.amazonaws.com\n  region: %s\n  useSDKCreds: true\n' \
+  "$IACSTACK_BUCKET" "$AWS_REGION" "$AWS_REGION")"
 ```
 
-Se a associação já existe com a role correta, pule esse comando.
+### Política do laboratório
 
-## 4. Instale o controller e os workflows
-
-Use uma instalação dedicada: os values registram os aliases dos labs e substituem a lista de aliases existente.
+Baixe os modelos fixados no commit da v0.6.0. O filtro limita o estado à stack manual, inclui a listagem de workspaces do Terraform e restringe a exclusão de objetos ao `.tflock`. Revise os dois arquivos antes de criar a role. As condições por tags também alcançam outros grupos com as mesmas tags na região. Use uma conta isolada.
 
 ```bash
-helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.4.0 --namespace platform-system --create-namespace \
-  --values rendered/controller-values.yaml --wait --timeout 4m
-kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s
-kubectl apply --dry-run=server -k rendered &&
-  kubectl apply -k rendered
-kubectl -n argo-workflows get workflowtemplate \
-  iacstack-direct-aws-sg iacstack-manual-aws-sg iacstack-governed-opa-aws
+BASE=https://raw.githubusercontent.com/iacstack/iac-stack-controller
+LAB="$BASE/ec20cee51f28b1d1ff482939f8c433f3ed59cad6/website/static/examples/eks-lab"
+curl -fsSL "$LAB/pod-trust.json" |
+  sed "s/LAB_CLUSTER_NAME/$EKS_CLUSTER/g; s/LAB_SERVICE_ACCOUNT/$SA/g" |
+  jq -e . > trust.json
+curl -fsSL "$LAB/sg-permissions.json" |
+  sed "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g; s/LAB_REGION/$AWS_REGION/g; s/LAB_VPC_ID/$LAB_VPC_ID/g; s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" |
+  jq -e '.Statement |= map(
+    if .Action == "s3:ListBucket" then
+      .Condition.StringLike["s3:prefix"] = ["env:/*","states/manual-approval-security-group/*","artifacts/aws-sg/*"]
+    elif .Action == "s3:DeleteObject" then
+      .Resource |= map(select(endswith("/manual-approval-security-group/terraform.tfstate.tflock")))
+    elif (.Resource | type) == "array" then
+      .Resource |= map(select(contains("direct-apply") | not))
+    else . end)' > runner.json
+cat trust.json runner.json
 ```
 
-## 5. Prepare o acesso à aprovação para o exercício Manual
+### EKS Pod Identity
 
-Direct não é pré-requisito. Para o exercício Manual existente, configure o leitor de relatórios e o acesso ao gate nativo do Argo. Para Direct, pule este passo. Para OPA, configure também a identidade adicional.
-
-Para OPA, associe `opa-permissions.json` à role de `iacstack-opa-aws`. Para ler HTML, associe uma role com `reader-permissions.json` à ServiceAccount do Argo Server.
-
-Se você já tem acesso à interface, use-o. Para um Argo dedicado ao lab, configure o acesso por token e TLS:
+Associe a role à conta de serviço dos pods. Aguarde a propagação da associação antes de iniciar a stack.
 
 ```bash
-helm upgrade argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
-  --version 2.0.20 -n argo-workflows --reuse-values -f rendered/argo-values.yaml \
-  --set server.secure=true --set 'server.authModes[0]=client' --wait
-kubectl -n argo-workflows create token iacstack-reviewer --duration=1h
-kubectl -n argo-workflows port-forward svc/argo-workflows-server 2746:2746
+ROLE_NAME="iacstack-lab-sg-$LAB_ID"
+ROLE_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$ROLE_NAME" \
+  --assume-role-policy-document file://trust.json --query Role.Arn --output text)
+aws iam put-role-policy --region "$AWS_REGION" --role-name "$ROLE_NAME" \
+  --policy-name lab-sg --policy-document file://runner.json
+ASSOC_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
+  --cluster-name "$EKS_CLUSTER" --namespace "$ARGO_NS" --service-account "$SA" \
+  --role-arn "$ROLE_ARN" --query association.associationId --output text)
+printf '%s %s %s\n' "$ROLE_ARN" "$ASSOC_ID" "$IACSTACK_BUCKET"
 ```
 
-Entre em [https://localhost:2746](https://localhost:2746) com o token temporário e escolha `argo-workflows`. Para manual ou OPA, se a role do leitor acabou de ser associada a um servidor em execução, reinicie o deployment do Argo Server antes de abrir os relatórios.
+**Leitura do plano.** A identidade AWS do Argo Server precisa de `s3:GetObject` para o caminho abaixo. Configure esse acesso na role dedicada do servidor com a plataforma. Mantenha o workspace binário e o estado fora dessa permissão.
 
-## 6. Escolha e execute o cenário
+```bash
+printf 'arn:aws:s3:::%s/artifacts/aws-sg/*/review.txt\n' "$IACSTACK_BUCKET"
+```
 
-- **Recomendado:** [Aprovação manual (gate Argo legado)]({{< relref "/docs/eks-labs/manual-approval" >}}).
-- Alternativa: [Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}).
-- Avançado: [Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
+## 4. Instale o controller com o alias manual
 
-## Onde editar {#como-ler-os-arquivos-do-lab}
+`manual-aws-sg` liga a stack ao template do passo 5. Esta instalação cria um catálogo com um alias. Em ambientes compartilhados, mantenha a lista completa de `workflows` no Git, pois o Helm substitui essa lista em um upgrade.
 
-- **Pedido e entradas:** [`direct-stack.yaml`]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}), em `spec.inputs` e `spec.workflowRef.name`.
-- **Alias, identidade e outputs:** [`controller-values.yaml`]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}). Preserve o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) ao editar os outputs.
-- **Workflow e etapas:** [`workflows/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}) define a sequência; [`workflows/steps/direct.yaml`]({{< site-asset "examples/eks-lab/workflows/steps/direct.yaml" >}}) define a imagem do runner e chama [o script de plan]({{< site-asset "examples/eks-lab/scripts/security-group/plan.sh" >}}). Consulte o [guia de WorkflowTemplates do Argo](https://argo-workflows.readthedocs.io/en/latest/workflow-templates/) para criar os seus.
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.6.0 --namespace "$NS" --create-namespace --wait --timeout 5m -f - <<'YAML'
+controller:
+  stackNamespace: platform-system
+  watchAllNamespaces: false
+defaultWorkflow: manual-aws-sg
+workflows:
+- name: manual-aws-sg
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-manual-aws-sg
+  serviceAccountName: iacstack-aws-sg
+  contract:
+    authorization: true
+    controllerClaim: true
+    reviewDigest: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      approvalRequest: approval-request
+      authorizationRequest: authorization-request
+      executionResult: execution-result
+YAML
+```
 
-O lab manual acrescenta a pausa e o [HTML de revisão]({{< site-asset "examples/eks-lab/reports/plan-review.html" >}}). No lab OPA, a [política Rego]({{< site-asset "examples/eks-lab/policies/policy.rego" >}}) decide o que fazer. Veja [como funciona]({{< relref "/docs/how-it-works" >}}) para entender como essas peças se conectam.
+O runner lê a stack e solicita autorização ao controller por `IaCStackClaim`. A permissão de decidir é do operador.
 
-[Personalize o Argo]({{< relref "/docs/argo-customization" >}}) · [Diagnostique uma falha]({{< relref "/docs/operations/troubleshooting" >}}) · [Limpe o laboratório]({{< relref "/docs/eks-labs/cleanup" >}})
+```bash
+kubectl -n "$NS" create -f - <<'YAML'
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-sg-claim
+rules:
+- apiGroups: ["iacstack.io"]
+  resources: ["iacstacks"]
+  resourceNames: ["manual-approval-security-group"]
+  verbs: ["get"]
+- apiGroups: ["iacstack.io"]
+  resources: ["iacstackclaims"]
+  verbs: ["create"]
+YAML
+kubectl -n "$NS" create rolebinding iacstack-sg-claim \
+  --role=iacstack-sg-claim --serviceaccount="$ARGO_NS:$SA"
+kubectl auth can-i create iacstackapprovals.iacstack.io -n "$NS"
+kubectl auth can-i get workflows.argoproj.io -n "$ARGO_NS"
+kubectl auth can-i get pods --subresource=log -n "$ARGO_NS"
+```
+
+## 5. Crie um único WorkflowTemplate
+
+[Inspecione o YAML](https://github.com/iacstack/iac-stack-controller/blob/f55eb6481bfab384a2512693290f2854ee2a652a/website/static/examples/eks-lab/quickstart-manual.yaml). O download usa um commit fixo desta prévia porque a tag v0.6.0 ainda não inclui o arquivo. O pod valida as revisões do módulo e da [configuração Terraform](https://github.com/iacstack/iac-stack-controller/blob/ec20cee51f28b1d1ff482939f8c433f3ed59cad6/website/static/examples/eks-lab/terraform/security-group/main.tf). O plano é texto simples.
+
+```bash
+REF=f55eb6481bfab384a2512693290f2854ee2a652a
+curl -fsSL "$BASE/$REF/website/static/examples/eks-lab/quickstart-manual.yaml" -o quickstart-manual.yaml
+echo 'a60a71d746143dc15cea09bef36bb8bf5a8fdb794f40dc3149bf9085dbd4cea2  quickstart-manual.yaml' | sha256sum -c -
+sed "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g; s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g; s/LAB_REGION/$AWS_REGION/g; s/LAB_VPC_ID/$LAB_VPC_ID/g" \
+  quickstart-manual.yaml > workflow.yaml
+kubectl create --dry-run=server -f workflow.yaml
+kubectl create -f workflow.yaml
+```
+
+## 6. Crie a stack e acompanhe o plano
+
+Confirme que o nome está livre na VPC. Espere `[]`. Se já houver um grupo, pare.
+
+```bash
+lab_security_group() {
+  aws ec2 describe-security-groups --region "$AWS_REGION" \
+    --filters "Name=vpc-id,Values=$LAB_VPC_ID" "Name=group-name,Values=iacstack-lab-manual-sg" \
+    --query 'SecurityGroups[].{ID:GroupId,VPC:VpcId,Name:GroupName,Tags:Tags}' --output json
+}
+lab_security_group | jq -e 'select(length == 0)'
+```
+
+Este é o pedido que inicia a execução. `Retain` preserva o recurso se alguém apagar a stack.
+
+```bash
+kubectl create -f - <<YAML
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: manual-approval-security-group
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/terraform-aws-modules/terraform-aws-security-group.git
+    path: examples/complete
+    version: v4.13.0
+  workflowRef:
+    name: manual-aws-sg
+  inputs:
+    vpc_id: "$LAB_VPC_ID"
+  lifecycle:
+    deletionPolicy: Retain
+YAML
+set +e
+kubectl iacstack status "$STACK" -n "$NS"
+```
+
+Repita `status` até aparecer o Workflow. Os steps e os logs só ficam disponíveis quando o Argo cria os respectivos nós e pods.
+
+```bash
+kubectl iacstack steps "$STACK" -n "$NS"
+kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Validate
+kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Plan
+```
+
+Na primeira execução, procure `1 to add, 0 to change, 0 to destroy` e aguarde `Waiting`. O grupo ainda deve estar ausente. Em uma execução posterior com `NoChanges` o fluxo termina sem pedir aprovação.
+
+## 7. Leia o plano que será aprovado
+
+Informe a URL HTTPS confiável do Argo Server e o token da sua identidade sem o prefixo `Bearer`. Para uma CA privada, exporte `CURL_CA_BUNDLE` com o caminho do certificado da CA. A CLI consulta a API do Argo e verifica o conteúdo do artefato.
+
+```bash
+read -rp 'Argo Server (https://...): ' IACSTACK_ARGO_URL
+read -rsp 'Argo token: ' IACSTACK_ARGO_TOKEN
+printf '\n'
+export IACSTACK_ARGO_URL IACSTACK_ARGO_TOKEN
+```
+
+O bloco abaixo guarda o ID somente se a execução e o plano continuarem os mesmos após a leitura. Se não aparecer `PLAN_ID`, pare e confira `status`.
+
+```bash
+pending_review() {
+  kubectl get iacstack "$STACK" -n "$NS" -o json |
+    jq -er '.status | select(.capabilities.managedApproval == true)
+      | .execution.approval | select(.pending == true)
+      | [.workflowUID, .planID, .preview.sha256]
+      | select(all(.[]; type == "string" and length > 0)) | @tsv'
+}
+unset PLAN_ID
+REVIEW=$(pending_review) &&
+  kubectl iacstack plan "$STACK" -n "$NS" &&
+  test "$REVIEW" = "$(pending_review)" &&
+  PLAN_ID=$(cut -f2 <<< "$REVIEW") &&
+  printf 'PLAN_ID=%s\n' "$PLAN_ID"
+```
+
+Confira a conta, a VPC, o nome `iacstack-lab-manual-sg`, as tags e todas as ações propostas. Os logs servem para diagnóstico. Use o plano verificado para decidir.
+
+## 8. Aprove ou rejeite
+
+Escolha **um** comando dentro de uma hora. Se o ID ou a execução mudou, volte ao passo 7.
+
+**Aprovar** autoriza a tentativa de aplicar o plano revisado.
+
+```bash
+test -n "${REVIEW:-}" && test "$REVIEW" = "$(pending_review)" &&
+  kubectl iacstack approve "$STACK" -n "$NS" --plan-id "${PLAN_ID:?Review step 7}"
+```
+
+**Rejeitar** encerra a tentativa sem aplicar a mudança. Confira o status e confirme que o grupo continua ausente se rejeitou a criação.
+
+```bash
+test -n "${REVIEW:-}" && test "$REVIEW" = "$(pending_review)" &&
+  kubectl iacstack reject "$STACK" -n "$NS" --plan-id "${PLAN_ID:?Review step 7}"
+```
+
+## 9. Confira o resultado na AWS
+
+Após aprovar, acompanhe até `Succeeded` com resultado `Verified`. Confirme um único grupo na VPC esperada e anote o ID.
+
+```bash
+kubectl iacstack status "$STACK" -n "$NS"
+kubectl iacstack steps "$STACK" -n "$NS"
+kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Apply
+lab_security_group
+```
+
+## 10. Remova o que o laboratório criou
+
+**Se criou o grupo**, confirme o ID, a conta e a VPC. Solicite a destruição explícita. Apagar a stack com `Retain` deixaria o grupo na AWS. Se rejeitou a criação e o grupo está ausente, pule a solicitação de destruição.
+
+```bash
+unset PLAN_ID REVIEW
+kubectl patch iacstack "$STACK" -n "$NS" --type merge \
+  -p '{"spec":{"lifecycle":{"destroy":true}}}'
+```
+
+Aguarde a **nova** execução em `Waiting`. Repita os passos 7 e 8 com o novo ID. Aprove somente se o plano remover apenas o grupo deste laboratório. Aguarde a conclusão e confirme `[]`. Em caso de falha ou resultado incerto, preserve a stack, o bucket e as permissões para investigar.
+
+```bash
+kubectl iacstack status "$STACK" -n "$NS"
+lab_security_group
+```
+
+Com a execução encerrada e o grupo ausente, limpe os recursos exclusivos deste lab. Se o controller já removeu a stack, o primeiro comando de exclusão pode não encontrar nada.
+
+```bash
+(
+  set -eo pipefail
+  lab_security_group | jq -e 'select(length == 0)'
+  kubectl delete iacstack "$STACK" -n "$NS" --ignore-not-found
+  kubectl delete -f workflow.yaml
+  kubectl -n "$NS" delete rolebinding,role iacstack-sg-claim
+  kubectl -n "$ARGO_NS" delete rolebinding,role iacstack-sg-results
+  kubectl -n "$ARGO_NS" delete configmap iacstack-lab-artifacts
+  aws eks delete-pod-identity-association --region "$AWS_REGION" \
+    --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID"
+  kubectl -n "$ARGO_NS" delete serviceaccount "$SA"
+  aws iam delete-role-policy --region "$AWS_REGION" --role-name "$ROLE_NAME" --policy-name lab-sg
+  aws iam delete-role --region "$AWS_REGION" --role-name "$ROLE_NAME"
+)
+unset IACSTACK_ARGO_TOKEN
+```
+
+Remova o acesso de leitura do Argo Server. O bucket versionado continua gerando custos. Após o prazo de retenção, remova as versões, marcadores de exclusão e o bucket conforme a política da conta. Desinstale **apenas** as releases que você criou para esse lab.
+
+```bash
+helm uninstall iacstack-controller -n "$NS"
+```
+
+Se instalou o Argo no passo 2 e nenhum outro fluxo o utiliza, remova-o também.
+
+```bash
+helm uninstall argo-workflows -n "$ARGO_NS"
+```
+
+## Se algo falhar
+
+| Sintoma | O que conferir |
+|---|---|
+| `ExecutionFailed` | Use `steps` e `logs --step` do passo 6 na execução que falhou. Confira o primeiro erro do pod. |
+| `AccessDenied` | Identifique a ação, a role e a chave. Confira `terraform.tfstate`, `terraform.tfstate.tflock` com `use_lockfile=true`, artefatos e tags do grupo separadamente. |
+| `plan` retorna 401, 403 ou erro TLS | Confira validade do token, RBAC, certificado e acesso do servidor a `review.txt`. |
+| `managedApproval: false` ou `approval gate does not match the recorded Workflow` | Confirme o alias do passo 4 e o template do passo 5. Pare se a execução usa o gate legado. Não altere o nó do Argo manualmente. |
+
+## Outros cenários {#como-ler-os-arquivos-do-lab}
+
+Os guias de [aprovação nativa]({{< relref "/docs/eks-labs/manual-approval" >}}), [apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) e [OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) usam outra preparação. Para reproduzi-los em um ambiente separado, siga o [guia anterior](https://github.com/iacstack/iac-stack-controller/blob/c8cbcb7218f5af1790aa32e9e58da4d4e1ad7f31/website/content/docs/eks-labs/_index.pt-br.md). No passo 2 daquele guia, substitua a diretiva `lab-assets` pela extração de `website/static/examples/eks-lab` do [arquivo da mesma revisão](https://github.com/iacstack/iac-stack-controller/archive/c8cbcb7218f5af1790aa32e9e58da4d4e1ad7f31.zip).

@@ -5,6 +5,10 @@ description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
+## Trilha de aprendizado recomendada
+
+Priorize o cenário de aprovação manual para entender intenção, revisão do plano e autorização do apply. A instalação e o quickstart Kind existentes ainda usam aplicação direta no bootstrap; os quickstarts executáveis com aprovação manual como padrão exigem homologação separada. Não substitua versões de runners ou mecanismos de aprovação nos comandos publicados.
+
 ## Escolha por onde começar
 
 | Trilha | Você precisa de | Primeiro resultado |

@@ -1,0 +1,75 @@
+{
+  "rule_files": [
+    "../../examples/observability/prometheus-rules.yaml"
+  ],
+  "evaluation_interval": "1m",
+  "tests": [
+    {
+      "interval": "1m",
+      "input_series": [
+        {
+          "series": "up{job=\"iacstack-controller\",cluster=\"test\",instance=\"a\"}",
+          "values": "1 1 1"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"iacstack-controller\",cluster=\"test\",instance=\"a\"}",
+          "values": "1 1 1"
+        },
+        {
+          "series": "iacstack_drift_observation_state{job=\"iacstack-controller\",cluster=\"test\",instance=\"a\",namespace=\"lab\",stack=\"sample\",state=\"Detected\"}",
+          "values": "1 1 1"
+        },
+        {
+          "series": "iacstack_drift_observation_since_timestamp_seconds{job=\"iacstack-controller\",cluster=\"test\",instance=\"a\",namespace=\"lab\",stack=\"sample\"}",
+          "values": "10 10 10"
+        },
+        {
+          "series": "iacstack_drift_observation_last_timestamp_seconds{job=\"iacstack-controller\",cluster=\"test\",instance=\"a\",namespace=\"lab\",stack=\"sample\"}",
+          "values": "90010 90010 90010"
+        },
+        {
+          "series": "up{job=\"iacstack-controller\",cluster=\"test\",instance=\"b\"}",
+          "values": "1 1 1"
+        },
+        {
+          "series": "iacstack_resource_health_available{job=\"iacstack-controller\",cluster=\"test\",instance=\"b\"}",
+          "values": "1 1 1"
+        },
+        {
+          "series": "iacstack_drift_observation_state{job=\"iacstack-controller\",cluster=\"test\",instance=\"b\",namespace=\"lab\",stack=\"sample\",state=\"Detected\"}",
+          "values": "1 1 1"
+        },
+        {
+          "series": "iacstack_drift_observation_since_timestamp_seconds{job=\"iacstack-controller\",cluster=\"test\",instance=\"b\",namespace=\"lab\",stack=\"sample\"}",
+          "values": "10 12 _"
+        },
+        {
+          "series": "iacstack_drift_observation_last_timestamp_seconds{job=\"iacstack-controller\",cluster=\"test\",instance=\"b\",namespace=\"lab\",stack=\"sample\"}",
+          "values": "90010 90010 90010"
+        }
+      ],
+      "promql_expr_test": [
+        {
+          "expr": "iacstack:confirmed_drift_seconds",
+          "eval_time": "0m",
+          "exp_samples": [
+            {
+              "labels": "iacstack:confirmed_drift_seconds{cluster=\"test\",job=\"iacstack-controller\",namespace=\"lab\",stack=\"sample\"}",
+              "value": 90000
+            }
+          ]
+        },
+        {
+          "expr": "iacstack:confirmed_drift_seconds",
+          "eval_time": "1m",
+          "exp_samples": []
+        },
+        {
+          "expr": "iacstack:confirmed_drift_seconds",
+          "eval_time": "2m",
+          "exp_samples": []
+        }
+      ]
+    }
+  ]
+}

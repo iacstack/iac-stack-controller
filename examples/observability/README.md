@@ -1,6 +1,6 @@
 # Fleet dashboard (opt-in)
 
-Use your existing Prometheus-compatible datasource and Grafana. The controller exposes `/metrics`; its chart does not install an observability stack. These artifacts describe the v0.5.0 metrics contract; use a compatible controller revision.
+Use your existing Prometheus-compatible datasource and Grafana. The controller exposes `/metrics`; its chart does not install an observability stack. The additional check and drift panels require compatible v0.8 metrics. An absent series has no implied success state.
 
 1. Scrape each controller Pod on port **8080**, path `/metrics`, with common `job` and `instance` labels (and `cluster` when collected). Keep the stack's exported `namespace` label (`honor_labels: true`). Select one controller installation's job. A shared backend may also provide a `cluster` label; it is optional.
 2. Import [grafana-dashboard.json](grafana-dashboard.json) in Grafana, then select the Prometheus datasource, controller job and namespace. No external plugin, script or fixed datasource URL is required. The native Text header includes the approved public symbol and an independent text title.
@@ -37,3 +37,5 @@ RunRequest diagnostics are cache-only retained-record counts (`iacstack_run_requ
 Do not expose the metrics endpoint publicly. Restrict scrape network access, and use authentication/TLS supplied by your environment. [network-policy.yaml](network-policy.yaml) is optional defense in depth and requires an enforcing CNI and selectors adapted to your authorized collector. Grafana/datasource permissions do not inherit Kubernetes namespace RBAC; separate datasources/access for separate trust domains. Metrics contain no inputs, plan, state, findings or approver identity.
 
 See the [technical metric contract](../../docs/observability-contract.md). Real Grafana/Prometheus, scale, restart and upgrade qualification is recorded separately; static and unit checks alone do not establish that acceptance.
+
+Run `promtool test rules tests/observability/coverage.test.yaml` from the repository root. The coverage cases include missing observations and replica disagreement. Use the native engine, check, retry and drift views together. A configured interval is independent of a successful observation. Treat a gap as missing coverage and resume elapsed-time measurements only from continuous evidence. Console import and live scrape behavior need separate verification.

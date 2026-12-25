@@ -71,3 +71,7 @@ Use the next sequence from your actual slot; multiple producers must coordinate 
 An external integration receives its event, authenticates and authorizes the request, then calls the Kubernetes API. The controller is not an event bus and accepts neither an event payload nor additional permission via a reconcile slot. The individual request contract is separate; its version and prerequisites are documented in the [API reference]({{< relref "/docs/reference/run-requests" >}}).
 
 [Inspect stack status]({{< relref "/docs/operations/troubleshooting" >}}) · [Configure governance]({{< relref "/docs/operations/approval" >}})
+
+## Operational caveats observed in v0.6.0
+
+A scheduled `DriftCheck` trigger does not imply a read-only execution. With `capabilities.check: false`, the EKS manual workflow still ran a full plan/approval pipeline. Changing or removing `driftCheckInterval` changed the intent hash and started another GitOps execution; removing it also cancelled a waiting attempt in the observed lab. Treat schedule changes as potentially execution-triggering until a fix is qualified. `execution.sequence` identifies successive executions, not the retry count; inspect `execution.attempt` and `retryPolicy.maxRetries` separately.

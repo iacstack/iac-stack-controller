@@ -12,9 +12,6 @@ spec:
     runAsGroup: 10001
     runAsNonRoot: true
     fsGroup: 10001
-  artifactRepositoryRef:
-    configMap: iacstack-lab-artifacts
-    key: s3
   volumes:
   - name: workspace
     emptyDir: {}
@@ -173,6 +170,10 @@ spec:
       - name: validated-source
         path: /workspace/source
         s3:
+          bucket: LAB_STATE_BUCKET
+          endpoint: s3.LAB_REGION.amazonaws.com
+          region: LAB_REGION
+          useSDKCreds: true
           key: artifacts/aws-sg/{{workflow.uid}}/validated-source.tgz
     metadata:
       annotations:
@@ -273,12 +274,20 @@ spec:
       - name: workspace
         path: /workspace
         s3:
+          bucket: LAB_STATE_BUCKET
+          endpoint: s3.LAB_REGION.amazonaws.com
+          region: LAB_REGION
+          useSDKCreds: true
           key: artifacts/aws-sg/{{workflow.uid}}/workspace.tgz
       - name: text
         path: /tmp/plan.txt
         archive:
           none: {}
         s3:
+          bucket: LAB_STATE_BUCKET
+          endpoint: s3.LAB_REGION.amazonaws.com
+          region: LAB_REGION
+          useSDKCreds: true
           key: artifacts/aws-sg/{{workflow.uid}}/plan.txt
       parameters:
       - name: execution-binding
@@ -346,6 +355,10 @@ spec:
         archive:
           none: {}
         s3:
+          bucket: LAB_STATE_BUCKET
+          endpoint: s3.LAB_REGION.amazonaws.com
+          region: LAB_REGION
+          useSDKCreds: true
           key: artifacts/aws-sg/{{workflow.uid}}/review.txt
   - name: approval
     suspend:

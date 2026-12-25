@@ -22,6 +22,10 @@ Run these exercises in the disposable cluster from [Quickstart with Kind]({{< re
 
 Use chart v0.5.0 for the controller. The preserved compatibility templates still pin the v0.4.0 runner; they exercise Continuous workflows, not individual RunRequests. For a first stack on the current release, start with [Quickstart with Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
+## Recommended learning order
+
+After the existing direct bootstrap, prioritize the manual approval exercise, then compare direct apply, OPA and drift. These compatibility templates use legacy approval; the managed-approval manual-first quickstart requires separate qualification. Do not treat a successful local ConfigMap exercise as proof of EKS IAM, S3 locking or artifact permissions.
+
 ## Prepare the workflow examples
 
 Have Git installed to fetch the examples from the default branch (`main`).

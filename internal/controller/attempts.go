@@ -169,9 +169,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	if yes(run["windowDeferred"]) && !applying && !contractError {
 		kind, reason, phase = "ExecutionWaiting", windowWait, execengine.Waiting
 	}
-	if applying && kind != "Ready" && kind != "Destroyed" {
-		kind, reason, phase = "ReconcileBlocked", "OutcomeUncertain", execengine.Blocked
-	}
+	kind, reason, phase = execengine.AfterClaim(applying, kind, reason, phase)
 	if kind == "Ready" && reason == "Verified" && !changed && !suspended && eligible && len(obj(run["runRequest"])) == 0 {
 		recordOutputEvidence(o, run, w, values)
 	}

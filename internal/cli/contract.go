@@ -11,6 +11,7 @@ import (
 	"os"
 	"reflect"
 	"regexp"
+	"strings"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	ex "github.com/iacstack/iac-stack-controller/internal/execution"
@@ -203,11 +204,14 @@ func contractCommand(parent context.Context, args []string, out, stderr io.Write
 	default:
 		return emit(2, "kind", "UnsupportedGVK")
 	}
+	if !graph(obj.Spec, engine) {
+		return emit(2, "spec", "InvalidGraph")
+	}
 	if name == "validate" {
 		return emit(0, "spec", "StaticProfileValid")
 	}
 
-	if *scenario != "" && *scenario != "C01" && *scenario != "C09" {
+	if *scenario != "" && *scenario != "C01" && *scenario != "C09" && *scenario != "C06" && *scenario != "C08" && *scenario != "C14" && *scenario != "C19" {
 		return emit(6, "case", "AdditionalEvidenceRequired")
 	}
 	if *mode == "cluster" {
@@ -234,6 +238,14 @@ func contractCommand(parent context.Context, args []string, out, stderr io.Write
 	decoded, err := ex.DecodeRequest(raw, request.Workflow)
 	if err != nil || !decoded.AcceptsResolution(ex.Resolution{Reference: "pinned", Binding: "lab"}) || decoded.AcceptsResolution(ex.Resolution{Reference: "changed", Binding: "lab"}) || !reflect.DeepEqual(intent.Inputs, decoded.Intent.Inputs) {
 		return emit(5, "intent", "SimulationFailed")
+	}
+	if *scenario == "C06" || *scenario == "C08" || *scenario == "C14" || *scenario == "C19" {
+		proof = "offline-reference"
+		outcomes, ok := simulateCase(*scenario)
+		if !ok {
+			return emit(5, "scenario", "ReferenceMismatch")
+		}
+		return emit(0, "scenario", strings.Join(outcomes, ","))
 	}
 	if *scenario == "C09" && engine != "tekton" {
 		return emit(6, "case", "TektonEvidenceRequired")

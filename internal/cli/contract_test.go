@@ -33,3 +33,20 @@ func TestContractOffline(t *testing.T) {
 		}
 	}
 }
+
+func TestReferenceCases(t *testing.T) {
+	for _, e := range []string{"argo", "tekton"} {
+		for _, c := range []string{"C06", "C08", "C14", "C19"} {
+			var buf bytes.Buffer
+			if runContract([]string{"test", "../../examples/typed-inputs/" + e + ".yaml", "--case", c, "--output", "json"}, &buf, &buf) != 0 || !bytes.Contains(buf.Bytes(), []byte("offline-reference")) {
+				t.Fatal(buf.String())
+			}
+		}
+	}
+	if graph(map[string]any{"tasks": []any{map[string]any{"name": "a", "runAfter": []any{"b"}}, map[string]any{"name": "b", "runAfter": []any{"a"}}}}, "tekton") {
+		t.Fatal("cycle")
+	}
+	if graph(map[string]any{"templates": []any{map[string]any{"name": "a", "steps": []any{[]any{map[string]any{"template": "absent"}}}}}}, "argo") {
+		t.Fatal("missing template")
+	}
+}

@@ -6,8 +6,8 @@ metadata:
 spec:
   sourceRef:
     repository: https://github.com/iacstack/iac-stack-controller.git
-    path: website/static/examples/kind-lab/module
-    version: 8e587214a600e5daca6842bf0ee6cc6e463990f6
+    path: website/static/examples/kind-lab/pvc-module
+    version: 8066f4d95788f123340573ea6a6625a5b0f03921
   workflowRef:
     name: manual-lab
   inputs:

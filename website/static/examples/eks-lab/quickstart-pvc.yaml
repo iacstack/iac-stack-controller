@@ -1,0 +1,410 @@
+# This claim belongs to the lab, never to an individual Workflow.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: iacstack-manual-sg-state
+  namespace: argo-workflows
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-manual-aws-sg
+  namespace: argo-workflows
+spec:
+  serviceAccountName: iacstack-aws-sg
+  entrypoint: pipeline
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+    - name: intent
+  volumes:
+  - name: backend
+    persistentVolumeClaim:
+      claimName: iacstack-manual-sg-state
+  # Only the private saved plan and working tree expire with the Workflow.
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+  - metadata:
+      name: workspace
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+  templates:
+  - name: pipeline
+    steps:
+    - - name: plan
+        template: plan
+    - - name: change
+        template: change
+        when: '{{steps.plan.outputs.parameters.plan-action}} == apply'
+        arguments:
+          parameters:
+          - name: token
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+          - name: text
+            value: '{{steps.plan.outputs.parameters.preview}}'
+  - name: plan
+    activeDeadlineSeconds: '900'
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TF_VAR_account_id
+        value: LAB_ACCOUNT_ID
+      - name: TF_VAR_region
+        value: LAB_REGION
+      - name: TF_VAR_vpc_id
+        value: LAB_VPC_ID
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: backend
+        mountPath: /state
+      args:
+      - |
+        set -euo pipefail
+        umask 077
+        intent=$(iacstack intent read)
+        repo=https://github.com/iacstack/iac-stack-controller.git
+        module=website/static/examples/eks-lab/terraform/pvc-security-group
+        revision=8066f4d95788f123340573ea6a6625a5b0f03921
+        stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
+        operation=$(jq -er '.intent.operation' <<< "$intent")
+        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
+          .intent.namespace == "platform-system" and .intent.stack == "manual-approval-security-group" and
+          (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
+          ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
+        intent_hash=$(jq -er '.intentHash' <<< "$intent")
+        [[ "$(jq -er '.intent.inputs.vpc_id' <<< "$intent")" == "$TF_VAR_vpc_id" ]]
+        root=/state/platform-system/manual-approval-security-group
+        owner="$root/owner"
+        if [[ ! -e "$owner" ]]; then
+          [[ "$operation" == apply && -z "$(jq -r '.binding // empty' <<< "$intent")" ]]
+          mkdir -p "$root/$stack_uid"
+          (set -C; printf '%s %s\n' "$stack_uid" "$(cat /proc/sys/kernel/random/uuid)" > "$owner")
+        fi
+        read -r saved_uid volume_id < "$owner"
+        [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
+        state="$root/$stack_uid/terraform.tfstate"
+        binding="pvc:argo-workflows/iacstack-manual-sg-state/platform-system/manual-approval-security-group/$stack_uid/$volume_id"
+        plan_args=()
+        if [[ "$operation" == destroy ]]; then
+          [[ -s "$state" ]]
+          plan_args+=(-destroy)
+        fi
+        previous=$(jq -r '.binding // empty' <<< "$intent")
+        [[ -z "$previous" || "$previous" == "$binding" ]]
+        plan_token() {
+          local digest
+          digest=$(sha256sum /workspace/change.plan)
+          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
+        }
+        git init -q /workspace/source
+        git -C /workspace/source sparse-checkout set "$module"
+        git -C /workspace/source fetch -q --depth 1 "$repo" "$revision"
+        git -C /workspace/source checkout -q --detach FETCH_HEAD
+        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        iacstack resolve --reference "$revision" --binding "$binding"
+        cd "/workspace/source/$module"
+        terraform init -input=false -backend-config="path=$state"
+        terraform validate
+        status=0
+        terraform plan -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}" -out=/workspace/change.plan >/dev/null || status=$?
+        [[ "$status" == 0 || "$status" == 2 ]]
+        : > /tmp/execution-state
+        : > /tmp/execution-result
+        plan_token > /tmp/plan-token
+        # Keep identical bytes in the Argo parameter and the file used for the review digest.
+        text=$(terraform show -no-color /workspace/change.plan |
+          sed -E 's/[0-9]{12}/[account]/g; s/(vpc|sg)-[0-9a-f]{8,17}/[network-id]/g')
+        [[ -n "$text" && ${#text} -lt 12000 ]]
+        printf '%s' "$text" > /workspace/review.txt
+        echo "$text"
+        if [[ "$status" == 0 && "$operation" == apply ]]; then
+          echo none > /tmp/plan-action
+          iacstack result --outcome NoChanges
+        else
+          echo apply > /tmp/plan-action
+          iacstack progress --phase Waiting --reason ManualApproval
+        fi
+    outputs:
+      parameters:
+      - name: execution-binding
+        globalName: execution-binding
+        valueFrom:
+          path: /tmp/resolved-source
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      - name: plan-action
+        valueFrom:
+          path: /tmp/plan-action
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+      - name: execution-progress
+        globalName: execution-progress
+        valueFrom:
+          path: /tmp/execution-state
+      - name: preview
+        valueFrom:
+          path: /workspace/review.txt
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Terraform-Plan
+  - name: change
+    inputs:
+      parameters:
+      - name: token
+      - name: text
+    steps:
+    - - name: review
+        template: review
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          artifacts:
+          - name: text
+            raw:
+              data: '{{inputs.parameters.text}}'
+    - - name: manual-approval
+        template: approval
+        arguments:
+          parameters:
+          - name: iacstack-approval-request
+            value: '{{steps.review.outputs.parameters.envelope}}'
+    - - name: authorize
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          - name: approval
+            value: '{{steps.manual-approval.outputs.parameters.approval}}'
+        template: authorize
+    - - name: apply
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+        template: apply
+        when: '{{steps.manual-approval.outputs.parameters.approval}} == Approve'
+  - name: review
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: text
+    steps:
+    - - name: announce
+        template: announce
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+    outputs:
+      parameters:
+      - name: envelope
+        valueFrom:
+          parameter: '{{steps.announce.outputs.parameters.envelope}}'
+      artifacts:
+      - name: plan-review-text
+        from: '{{inputs.artifacts.text}}'
+  - name: announce
+    inputs:
+      parameters:
+      - name: token
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      args:
+      - |
+        set -euo pipefail
+        iacstack approval request --plan-id "$TOKEN" --artifact plan-review-text --ttl 1h --review-file /workspace/review.txt
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+        readOnly: true
+    outputs:
+      parameters:
+      - name: envelope
+        globalName: approval-request
+        valueFrom:
+          path: /tmp/iacstack-approval-request
+  - name: approval
+    suspend:
+      duration: 1h
+    inputs:
+      parameters:
+      - name: approval
+        default: Reject
+        enum:
+        - Reject
+        - Approve
+      - name: iacstack-approval-request
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom:
+          supplied: {}
+          default: Reject
+  - name: authorize
+    inputs:
+      parameters:
+      - name: token
+      - name: approval
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: APPROVAL
+        value: '{{inputs.parameters.approval}}'
+      args:
+      - |
+        set -euo pipefail
+        umask 077
+        : > /tmp/authorization-request
+        : > /tmp/execution-result
+        if [[ "$APPROVAL" == Approve ]]; then
+          iacstack authorization request --token "$TOKEN"
+        else
+          iacstack result --outcome Blocked --reason ApprovalRejected
+        fi
+    outputs:
+      parameters:
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Execution-Authorization
+  - name: apply
+    activeDeadlineSeconds: '900'
+    inputs:
+      parameters:
+      - name: token
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      command:
+      - bash
+      - -c
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: TF_VAR_account_id
+        value: LAB_ACCOUNT_ID
+      - name: TF_VAR_region
+        value: LAB_REGION
+      - name: TF_VAR_vpc_id
+        value: LAB_VPC_ID
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: backend
+        mountPath: /state
+      args:
+      - |
+        set -euo pipefail
+        umask 077
+        intent=$(iacstack intent read)
+        repo=https://github.com/iacstack/iac-stack-controller.git
+        module=website/static/examples/eks-lab/terraform/pvc-security-group
+        revision=8066f4d95788f123340573ea6a6625a5b0f03921
+        stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
+        operation=$(jq -er '.intent.operation' <<< "$intent")
+        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
+          .intent.namespace == "platform-system" and .intent.stack == "manual-approval-security-group" and
+          (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
+          ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
+        intent_hash=$(jq -er '.intentHash' <<< "$intent")
+        [[ "$(jq -er '.intent.inputs.vpc_id' <<< "$intent")" == "$TF_VAR_vpc_id" ]]
+        root=/state/platform-system/manual-approval-security-group
+        owner="$root/owner"
+        read -r saved_uid volume_id < "$owner"
+        [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
+        state="$root/$stack_uid/terraform.tfstate"
+        binding="pvc:argo-workflows/iacstack-manual-sg-state/platform-system/manual-approval-security-group/$stack_uid/$volume_id"
+        plan_args=()
+        if [[ "$operation" == destroy ]]; then
+          [[ -s "$state" ]]
+          plan_args+=(-destroy)
+        fi
+        previous=$(jq -r '.binding // empty' <<< "$intent")
+        [[ -z "$previous" || "$previous" == "$binding" ]]
+        plan_token() {
+          local digest
+          digest=$(sha256sum /workspace/change.plan)
+          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
+        }
+        cd "/workspace/source/$module"
+        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        [[ "$(plan_token)" == "$TOKEN" ]]
+        iacstack authorization claim --token "$TOKEN" --timeout 30s
+        terraform apply -lock-timeout=30s -input=false -no-color /workspace/change.plan
+        terraform plan -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}"
+        iacstack result --outcome Verified
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Terraform-Apply

@@ -29,8 +29,8 @@ Run a recipe to see what happens in a real workflow. Choose **Kind** for a dispo
 
 **Prerequisites:** an existing sandbox EKS cluster with Linux/amd64 nodes, EKS Pod Identity, a private S3 bucket, and the tools and permissions in the [EKS setup guide]({{< relref "/docs/eks-labs" >}}). These recipes use Terraform, create real AWS resources, and can incur costs. They were not requalified on EKS for this release.
 
-- [Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}): create a security group with no inbound rules and verify it with the AWS CLI.
 - [Manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}): review the HTML plan before allowing the workflow to apply.
+- [Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}): create a security group with no inbound rules and verify it with the AWS CLI.
 - [OPA governance and drift]({{< relref "/docs/eks-labs/opa-governance" >}}): compare auto-apply, denial, and manual review.
 - [Clean up the sandbox lab]({{< relref "/docs/eks-labs/cleanup" >}}) after the run.
 

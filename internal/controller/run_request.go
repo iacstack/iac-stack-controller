@@ -155,21 +155,27 @@ func effectiveRequest(stack, request *unstructured.Unstructured, base M) (M, M, 
 	size := 0
 	effective := copyMap(base)
 	inputs := copyMap(obj(base["inputs"]))
-	for key, raw := range overrides {
+	keys := make([]string, 0, len(overrides))
+	for key := range overrides {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		raw := overrides[key]
 		value, ok := raw.(string)
 		size += len(key) + len(value)
 		if !ok || !inputKey.MatchString(key) || !safeInput(value) || size > 8192 || forbiddenOverride(key) {
-			return nil, nil, "InvalidOverrides"
+			return nil, M{"invalidKey": key}, "InvalidOverrides"
 		}
 		rule, allowed := rules[key].(map[string]any)
 		if !allowed {
-			return nil, nil, "OverrideNotAllowed"
+			return nil, M{"invalidKey": key}, "OverrideNotAllowed"
 		}
 		if _, exists := inputs[key]; !exists {
-			return nil, nil, "OverrideNotAllowed"
+			return nil, M{"invalidKey": key}, "OverrideNotAllowed"
 		}
 		if max := num(rule["maxLength"]); max > 0 && int64(utf8.RuneCountInString(value)) > max {
-			return nil, nil, "InvalidOverrideValue"
+			return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 		}
 		if values := arr(rule["enum"]); len(values) > 0 {
 			found := false
@@ -180,13 +186,13 @@ func effectiveRequest(stack, request *unstructured.Unstructured, base M) (M, M, 
 				}
 			}
 			if !found {
-				return nil, nil, "InvalidOverrideValue"
+				return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 			}
 		}
 		if pattern := str(rule["pattern"]); pattern != "" {
 			compiled, err := regexp.Compile("^(?:" + pattern + ")$")
 			if err != nil || !compiled.MatchString(value) {
-				return nil, nil, "InvalidOverrideValue"
+				return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 			}
 		}
 		inputs[key] = value
@@ -204,8 +210,14 @@ func (r *Reconciler) requestStatus(ctx context.Context, request *unstructured.Un
 	request.Object["status"] = status
 	return r.Status().Update(ctx, request)
 }
-func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string) error {
-	return r.requestStatus(ctx, request, M{"closure": "NotStarted", "phase": phase, "reason": reason, "message": "The request did not reserve an execution.", "finishedAt": r.stamp(), "stackRef": copyMap(obj(obj(request.Object["spec"])["stackRef"]))})
+func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string, detail ...M) error {
+	message := "The request did not reserve an execution."
+	if len(detail) == 1 {
+		if key := str(detail[0]["invalidKey"]); inputKey.MatchString(key) {
+			message = "Check runtimeOverrides." + key + " against allowedOverrides and protected names."
+		}
+	}
+	return r.requestStatus(ctx, request, M{"closure": "NotStarted", "phase": phase, "reason": reason, "message": message, "finishedAt": r.stamp(), "stackRef": copyMap(obj(obj(request.Object["spec"])["stackRef"]))})
 }
 
 // Unknown closure is not a new admission rejection or a confirmed finish.
@@ -218,11 +230,11 @@ func (r *Reconciler) blockLostRequest(ctx context.Context, request *unstructured
 }
 
 func (r *Reconciler) requestCanRetry(stack *unstructured.Unstructured, run M) bool {
-	if attemptEnd(run) == "" || run["result"] != "Failed" || !stack.GetDeletionTimestamp().IsZero() {
+	if yes(run["automaticRetriesClosed"]) || run["reason"] == "ExecutionMissing" || attemptEnd(run) == "" || run["result"] != "Failed" || !stack.GetDeletionTimestamp().IsZero() {
 		return false
 	}
 	base, err := Intent(stack)
-	if err != nil || !equal(base, run["baseIntent"]) {
+	if err != nil || !sameDefinition(stack, base, run) {
 		return false
 	}
 	spec, err := specOf(stack)
@@ -324,32 +336,41 @@ func (r *Reconciler) syncRunRequest(ctx context.Context, stack *unstructured.Uns
 	return r.requestStatus(ctx, request, status)
 }
 
-func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructured.Unstructured, run M) (bool, error) {
+func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructured.Unstructured, run M) (current, open bool, err error) {
 	binding := obj(run["runRequest"])
 	if len(binding) == 0 {
-		return true, nil
+		return true, false, nil
 	}
 	request := RunRequestObject()
-	err := r.Reader.Get(ctx, client.ObjectKey{Namespace: stack.GetNamespace(), Name: str(binding["name"])}, request)
+	err = r.Reader.Get(ctx, client.ObjectKey{Namespace: stack.GetNamespace(), Name: str(binding["name"])}, request)
 	if apierrors.IsNotFound(err) {
-		return false, nil
+		return false, false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if !request.GetDeletionTimestamp().IsZero() {
-		return false, nil
+		return false, false, nil
 	}
-	if requestTerminal(str(obj(request.Object["status"])["phase"])) && !yes(run["delegated"]) && attemptEnd(run) == "" {
-		return false, nil
+	open = !requestTerminal(str(obj(request.Object["status"])["phase"]))
+	if !open && !yes(run["delegated"]) && attemptEnd(run) == "" {
+		return false, false, nil
 	}
 
 	base, err := Intent(stack)
 	if err != nil {
-		return false, nil
+		return false, false, nil
 	}
-	effective, ref, reason := effectiveRequest(stack, request, base)
-	return reason == "" && equal(base, run["baseIntent"]) && equal(ref, binding) && equal(effective, run["intent"]), nil
+	if !sameDefinition(stack, base, run) {
+		return false, false, nil
+	}
+	// Admission used the original generation. Only an already reserved
+	// request may be revalidated against that immutable snapshot.
+	frozen := stack.DeepCopy()
+	frozen.SetGeneration(num(obj(run["baseIntent"])["generation"]))
+	base["generation"] = frozen.GetGeneration()
+	effective, ref, reason := effectiveRequest(frozen, request, base)
+	return reason == "" && equal(base, run["baseIntent"]) && equal(ref, binding) && equal(effective, run["intent"]), open, nil
 }
 
 func (r *Reconciler) queuedRequests(ctx context.Context, stack *unstructured.Unstructured) ([]*unstructured.Unstructured, error) {
@@ -408,11 +429,24 @@ func (r *Reconciler) pendingIndividualRequest(ctx context.Context, stack *unstru
 			}
 			continue
 		}
-		if err := r.rejectRequest(ctx, request, phase, reason); err != nil {
+		if err := r.rejectRequest(ctx, request, phase, reason, ref); err != nil {
 			return nil, nil, nil, err
 		}
 	}
 	return selected, selectedIntent, selectedRef, nil
+}
+
+// An individual operation can preserve a previously verified base. It
+// never creates proof of base convergence by itself.
+func preservesBase(run M, applying bool) bool {
+	proof := obj(run["verifiedBase"])
+	if len(obj(run["runRequest"])) == 0 || run["closure"] != "Confirmed" || proof["hash"] != intentDigest(run["baseIntent"]) {
+		return false
+	}
+	if applying {
+		return run["requestResultReason"] == "Verified" && equal(obj(run["intent"])["inputs"], obj(run["baseIntent"])["inputs"])
+	}
+	return run["requestResultReason"] == "NoChanges" || run["reason"] == "ExecutionFailed"
 }
 
 func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstructured.Unstructured, status, old M, target desiredExecution, intent, ref M, slot M) (ctrl.Result, error) {
@@ -421,6 +455,7 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 		trigger = "OnDemand"
 	}
 	next := execution(intent, old, trigger, 0)
+	next["definitionDigest"] = execengine.DefinitionDigest(stack)
 	next["integration"], next["workflowRef"] = target.engine.Snapshot(), target.alias
 	if len(ref) > 0 {
 		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = ref, copyMap(target.intent), r.stamp()
@@ -432,8 +467,17 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 	if len(obj(old["runRequest"])) > 0 {
 		oldBase = old["baseIntent"]
 	}
-	if equal(target.intent, oldBase) {
-		if pin := str(obj(old["resolvedSource"])["reference"]); pin != "" {
+	if equal(target.intent, oldBase) || sameDefinition(stack, target.intent, old) {
+		if len(ref) > 0 && !onDemand(stack) && equal(old["integration"], next["integration"]) && old["workflowRef"] == target.alias {
+			if old["result"] == "Ready" && old["closure"] == "Confirmed" {
+				next["verifiedBase"] = M{"hash": intentDigest(target.intent), "reason": old["reason"], "sequence": old["sequence"]}
+			} else if preservesBase(old, claimed(status, old)) {
+				proof := copyMap(obj(old["verifiedBase"]))
+				proof["hash"] = intentDigest(target.intent)
+				next["verifiedBase"] = proof
+			}
+		}
+		if pin := fallback(str(obj(old["resolvedSource"])["reference"]), str(old["pinnedReference"])); pin != "" {
 			next["pinnedReference"] = pin
 		}
 	}
@@ -456,7 +500,7 @@ func (r *Reconciler) reconcileRequestedAttempt(ctx context.Context, stack *unstr
 		result, err := done(r.report(ctx, stack, "ReconcileBlocked", "AuthorizationRequired", "OnDemand requires the technical authorization and claim contract.", M{}))
 		return handled(result, err)
 	}
-	if len(obj(run["runRequest"])) > 0 && r.requestCanRetry(stack, run) && !c.changed {
+	if c.requestRetry && !c.changed {
 		return false, ctrl.Result{}, nil
 	}
 	if !onDemand(stack) && c.changed {
@@ -547,9 +591,9 @@ func (rr *RunRequestReconciler) Reconcile(ctx context.Context, key ctrl.Request)
 	if err != nil {
 		return done(r.rejectRequest(ctx, request, "Rejected", "InvalidConfiguration"))
 	}
-	_, _, reason := effectiveRequest(stack, request, base)
+	_, detail, reason := effectiveRequest(stack, request, base)
 	if reason != "" {
-		return done(r.rejectRequest(ctx, request, "Rejected", reason))
+		return done(r.rejectRequest(ctx, request, "Rejected", reason, detail))
 	}
 	workflowRef := str(obj(obj(stack.Object["spec"])["workflowRef"])["name"])
 	_, engine, engineErr := r.resolveStackEngine(workflowRef, stack.GetNamespace())

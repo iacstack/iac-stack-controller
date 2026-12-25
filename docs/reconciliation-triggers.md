@@ -10,6 +10,12 @@ Use one immutable `IaCStackRunRequest` per operation when inputs or independent 
 
 See the [request API/queue/retention contract](run-request-api.md), [local Day-2 example](../examples/day2-ondemand/README.md) and [status commands](#inspect-one-request). Submission is not acceptance or authorization. Creation initially belongs to maintainers; request-only RBAC is not target authorization.
 
+## Timer edits in the v0.7 candidate
+
+Updating only the interval, calendar or retry policy does not itself launch GitOps or replace an active managed approval. The execution hash belongs to its frozen attempt. A subsequent reservation uses the current generation. Disable a schedule to stop future checks. Review an existing request separately. A due schedule can fire immediately after editing. See [migration and safety boundaries](adr/0016-execution-intent-separation.md).
+
+A periodic `DriftCheck` uses the registered workflow and can reach apply after governance and claim. The separate `capabilities.check` flag concerns read-only check requests. The execution sequence increments on each reservation. Attempt starts at zero and increments for automatic retries, bounded by maxRetries. Legacy annotation retries and new business operations can reset attempt.
+
 ## Periodic checks (Continuous)
 
 A Continuous stack may use its interval (`driftCheckInterval`) or calendar-based drift checks (`driftCheckSchedule`):

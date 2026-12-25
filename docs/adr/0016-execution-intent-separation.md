@@ -1,11 +1,11 @@
 # ADR 0016 — Evaluate separation of declarative intent, operational configuration and execution identity
 
-- Status: Proposed; requires code investigation, design review and qualification.
+- Status: Proposed for v0.7.0. Development implementation under review. Qualification pending.
 - Context: v0.6.0 Continuous, DriftCheck and individual request behavior.
 
 ## Problem
 
-In a field observation, adding and removing a drift interval changed the intent hash and started GitOps runs, including cancellation of a waiting attempt. A failed individual request and a successful no-change request were each followed by an additional GitOps run without a declarative spec edit. Do not assume the hash alone is the root cause until code and state transitions are reviewed.
+In a field observation, adding and removing a drift interval changed the intent hash and started GitOps runs, including cancellation of a waiting attempt. A failed individual request and a successful no-change request were each followed by an additional GitOps run without a declarative spec edit. The v0.6 controller compared the entire intent including Kubernetes generation. It also forced a new base execution after every terminal Continuous individual request, independently of the effect or previous evidence.
 
 ## Options
 
@@ -27,6 +27,14 @@ Schedule or retry-policy edits should not by themselves imply new infrastructure
 | Timer edit while gate waits | Preserve the valid attempt when only scheduling changes. |
 
 Define timer disable, retry already in progress, restart recovery, migration of stored hashes and default/alias changes. Keep the identity binding to stack UID, actual native workflow UID, sequence, attempt and request UID. Sequence is not the retry count. Retain historical workflow references subject to RBAC and retention; no new history API is promised here.
+
+## Candidate implementation
+
+* Keep the wire intent, hash, identity, request generation and decision unchanged on a reserved attempt. A separate definition digest covers the complete spec except interval, Cron and retry policy. Normalize an omitted Continuous default. Compare UID, revision annotation, deletion, operation, source, inputs and workflow against the frozen intent as well. Never use a digest as a grant.
+* For an older attempt with the same generation and matching base, checkpoint the digest with a status resource-version precondition, without creating a workflow. If generation already differs and there is no checkpoint, equivalence is unknown. Retain conservative reconciliation. Upgrade the controller, runners and CLI together. A v0.6 consumer can still reject a grant after a timer edit.
+* New requests and delegated retries still require current generation. Re-evaluate configured delays before reserving a retry. An accepted retry retains its frozen request. Changing retry policy does not reopen a closed receipt. Keep the last base observation as the drift clock across individual runs. An already due interval can fire a DriftCheck immediately. Disabling scheduling prevents future ticks and leaves the active workflow subject to existing governance.
+* A successful base with confirmed closure on the same registration can be carried across a Continuous request as a small proof of the base hash, sequence and reason. Preserve this proof after NoChanges, a confirmed failure before claim, or Verified with the same inputs. A failure remains visible. A changed override applied successfully requires fresh base reconciliation. Missing proof never turns a partial operation into global verification. A missing or uncertain outcome blocks automatic replay. Receipts remain independent of the coalescing slot.
+* An active integration snapshot mismatch blocks pending restoration. A changed effective registration after success requires a new convergence pass. A stack UID change, a revision edit, suspension, target changes and lifecycle controls retain their original guards. A scheduler edit cannot grant a claim or change a reviewed plan.
 
 ## Validation and compatibility
 

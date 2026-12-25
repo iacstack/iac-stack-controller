@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/go-logr/logr"
 
@@ -147,7 +149,49 @@ func (a *Adapter) Get(ctx context.Context, req execution.Request) (*execution.Ru
 	if gateErr != nil || gate != nil && (a.Config.Contract.ReviewDigest && gate.Preview == nil || gate.Preview != nil && gate.Preview.WorkflowUID != run.UID) {
 		run.ContractError = true
 	}
+	if run.Phase == execution.Failed && !run.ContractError && (req.NativeUID == "" || req.NativeUID == run.UID) {
+		run.Failure = failedPod(w)
+	}
 	return run, nil
+}
+
+func failedPod(w *unstructured.Unstructured) *execution.StepFailure {
+	var failure *execution.StepFailure
+	for id, raw := range obj(obj(w.Object["status"])["nodes"]) {
+		node := obj(raw)
+		if node["type"] == "Retry" {
+			// A failed Pod may be a recovered earlier attempt.
+			return nil
+		}
+		if node["type"] != "Pod" || (node["phase"] != "Failed" && node["phase"] != "Error") {
+			continue
+		}
+		if failure != nil || node["id"] != id {
+			return nil // Parallel failures are ambiguous.
+		}
+		if id != w.GetName() {
+			suffix, ok := strings.CutPrefix(id, w.GetName()+"-")
+			if _, err := strconv.ParseUint(suffix, 10, 32); !ok || err != nil {
+				return nil
+			}
+		}
+		step := str(node["templateName"])
+		if ref := str(obj(node["templateRef"])["template"]); ref != "" {
+			if step != "" && step != ref {
+				return nil
+			}
+			step = ref
+		}
+		failure = &execution.StepFailure{FailedStep: step, FailedNodeID: id, FailureWorkflowUID: string(w.GetUID())}
+		if !failure.ValidFor(string(w.GetUID())) {
+			return nil
+		}
+		rawCode := str(obj(node["outputs"])["exitCode"])
+		if code, err := strconv.ParseInt(rawCode, 10, 64); err == nil && code > 0 && code <= 255 && strconv.FormatInt(code, 10) == rawCode {
+			failure.ExitCode = &code
+		}
+	}
+	return failure
 }
 
 func (a *Adapter) Cancel(ctx context.Context, req execution.Request) error {

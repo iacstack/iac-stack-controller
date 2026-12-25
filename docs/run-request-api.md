@@ -64,7 +64,7 @@ Use Kubernetes strict field validation for creation (`kubectl create --validate=
 
 ## Status and reservation
 
-Individual requests require a registered integration with `contract.authorization: true`, in either mode. A request never bypasses the technical claim boundary. Individual-run runners use the v0.5.0 CLI and set `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}` before `authorization claim`; the claim compares this concrete UID with the observed attempt. Existing legacy envelopes keep their prior claim interface. Existing Continuous integrations without that handshake retain their previous behavior for legacy reconciliation. This external integration capability is validated by the controller, not the CRD.
+Individual requests require a registered integration with `contract.authorization: true`, in either mode. A request never bypasses the technical claim boundary. Individual-run runners use a matching CLI that understands the optional `intent.runRequest` envelope and set `IACSTACK_WORKFLOW_UID` from Argo `{{workflow.uid}}` before `authorization claim`; the claim compares this concrete UID with the observed attempt. Existing legacy envelopes keep their prior claim interface. Existing Continuous integrations without that handshake retain their previous behavior for legacy reconciliation. This external integration capability is validated by the controller, not the CRD.
 
 The status subresource is controller-owned and contains no raw input values. It provides `observedGeneration`, `phase`, bounded `reason`/`message`, the pinned `stackRef`, `workflow` (name, namespace and observed UID), `sequence`/`attempt`, `baseIntentHash`, `overridesHash`, `intentHash` and known `acceptedAt`, `startedAt`, `finishedAt`. Unknown times/references remain absent. Request status is a controller-maintained projection of the Stack reservation, not an atomic multi-object read or a grant. Unknown or delayed fields remain unknown; a Workflow name without UID is not proof of its concrete identity. Basic readers need no access to Argo, artifacts or state.
 
@@ -123,3 +123,9 @@ Use [the separate immutable retry request](design/rfc-005-007-development.md#pub
 ## Development extensions
 
 Check requests have their [own immutable API](design/rfc-008-dependency-impact.md). An Apply request cannot stand in for a read-only check. The [retry request](design/rfc-005-change-windows.md) preserves the original snapshot. A successful retry leaves the initial terminal request unchanged. Read `status.closure` independently of the phase, including Unknown when the execution is missing or the effect uncertain. Read the retry's own UID, sequence and native execution identity. Never assume a retained request implies retained pods or logs.
+
+## Continuous convergence in the v0.7 candidate
+
+A request retains its immutable result. The controller can restore a previously proven Ready condition after a confirmed no-op or equivalent verified apply. The last check time still refers to the base. Changed inputs applied by the request require fresh reconciliation. A confirmed pre-claim failure stays visible without a redundant GitOps workflow when the base is known. Inspect a claimed failure with unknown outcome before any recovery. See [ADR 0016](adr/0016-execution-intent-separation.md).
+
+The terminal request message and CLI `invalidKey` can identify one syntactically valid rejected key, never its value. For example, `event_source` contains the protected substring `source`. An allowlist cannot authorize protected names. The latest stack attempt can link to a request name and UID. Use `kubectl iacstack request NAME -n NS` with request read access to confirm the receipt and phase. The coalescing slot remains independent.

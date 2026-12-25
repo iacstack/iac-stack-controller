@@ -294,21 +294,35 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 	eligible := dependency == ""
 	logger.V(1).Info("dependencies evaluated", "event", "dependency.evaluated", "eligible", eligible, "reason", dependency)
-	comparison := run["intent"]
-	if len(obj(run["runRequest"])) > 0 {
-		comparison = run["baseIntent"]
+	changed := !sameDefinition(o, d, run) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
+	if !active && !changed && (run["result"] == "Ready" || run["result"] == "RunSucceeded") && len(obj(run["integration"])) > 0 && desiredEngine != nil {
+		// A completed stack must converge on a changed registered target.
+		// In-flight attempts remain bound to their original snapshot above.
+		changed = !equal(run["integration"], desiredEngine.Snapshot())
 	}
-	changed := !equal(d, comparison) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
-	if len(obj(run["runRequest"])) > 0 {
-		current, err := r.frozenRequestCurrent(ctx, o, run)
+	if !changed && len(run) > 0 && run["definitionDigest"] == nil {
+		// Upgrade in place only when the stored generation and base still match.
+		run["definitionDigest"] = execengine.DefinitionDigest(o)
+		status["execution"] = run
+		return again(r.Status().Update(ctx, o))
+	}
+	individual := len(obj(run["runRequest"])) > 0
+	requestCurrent, requestRetry := true, false
+	if individual {
+		current, open, err := r.frozenRequestCurrent(ctx, o, run)
 		if err != nil {
 			return done(err)
 		}
-		changed = changed || !current
+		requestCurrent = current
+		requestRetry = current && open && r.requestCanRetry(o, run)
+		// Garbage collection of an old receipt cannot change desired infrastructure.
+		if active {
+			changed = changed || !current
+		}
 	}
 	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
 	if !active && desiredErr == nil && e == nil && operation != "retain" {
-		c := attemptConditions{changed: changed, suspended: s.Suspend, dependency: dependency}
+		c := attemptConditions{changed: changed || !requestCurrent, suspended: s.Suspend, dependency: dependency}
 		retry, err := r.delegatedRetry(ctx, o, run, target, c)
 		if run["reason"] == "ExecutionFailed" && retry == nil && !equal(run, status["execution"]) {
 			if updateErr := r.report(ctx, o, "Failed", "ExecutionFailed", str(run["workflow"]), M{"execution": run}); updateErr != nil {
@@ -330,17 +344,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if !active && applying && run["reason"] == "OutcomeUncertain" && !changed {
 		return done(r.report(ctx, o, "ReconcileBlocked", "OutcomeUncertain", "Inspect the external result before recovery.", M{}))
 	}
-	// A partial request never verifies Continuous convergence. Reconcile the
-	// registered base after it finishes, before reporting the stack Ready.
-	if !active && len(obj(run["runRequest"])) > 0 && !onDemand(o) && !r.requestCanRetry(o, run) {
-		changed = true
+	if !active && individual && !onDemand(o) && !requestRetry {
+		if run["closure"] != "Confirmed" && !changed {
+			return done(r.report(ctx, o, "ReconcileBlocked", str(run["reason"]), "Confirm the external outcome before recovery.", M{}))
+		}
+		changed = changed || !preservesBase(run, applying)
 	}
 	suspended := s.Suspend
-	manualRetry := str(run["workflow"]) != "" && o.GetAnnotations()[retryAnnotation] == run["workflow"]
+	manualRetry := (!individual || requestRetry) && str(run["workflow"]) != "" && o.GetAnnotations()[retryAnnotation] == run["workflow"]
 	if active && (changed || suspended || !eligible) && !canCancel {
 		logger.V(1).Info("active execution preserved", "event", "execution.preserved", "workflowRef", selectedName, "workflow", str(run["workflow"]), "authorizationRequired", requiresAuthorization)
 	}
-	dispatch := attemptConditions{changed: changed, suspended: suspended, dependency: dependency, manualRetry: manualRetry}
+	dispatch := attemptConditions{changed: changed, suspended: suspended, dependency: dependency, manualRetry: manualRetry, requestRetry: requestRetry}
 	if active {
 		observed := activeExecution{engine: engine, request: request, workflow: w, applying: applying, requiresAuthorization: requiresAuthorization}
 		return r.reconcileActiveExecution(ctx, o, run, observed, dispatch)
@@ -348,7 +363,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if handled, result, err := r.reconcileRequestedAttempt(ctx, o, status, run, target, dispatch); handled {
 		return result, err
 	}
-	if len(obj(run["runRequest"])) > 0 && r.requestCanRetry(o, run) && !changed {
+	if requestRetry && !changed {
 		target.intent = copyMap(obj(run["intent"]))
 	}
 	return r.scheduleNextAttempt(ctx, o, status, run, target, dispatch)

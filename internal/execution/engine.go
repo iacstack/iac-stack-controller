@@ -5,6 +5,7 @@ import (
 	"context"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 type Data = map[string]any
@@ -128,10 +129,32 @@ type ResolvedSource struct {
 	Resolution
 }
 
+// StepFailure carries only bounded native evidence. Display names, messages,
+// arguments and log content can contain inputs and must stay on the engine.
+type StepFailure struct {
+	FailedStep         string `json:"failedStep,omitempty"`
+	FailedNodeID       string `json:"failedNodeID,omitempty"`
+	FailureWorkflowUID string `json:"failureWorkflowUID,omitempty"`
+	ExitCode           *int64 `json:"exitCode,omitempty"`
+}
+
+func (f StepFailure) ValidFor(uid string) bool {
+	switch f.FailedStep {
+	case "checkout", "validate", "plan", "review", "announce", "policy", "observe",
+		"governance-review", "progress", "authorize", "apply", "verify":
+	default:
+		return false
+	}
+	return ValidOpaque(uid) && f.FailureWorkflowUID == uid &&
+		len(validation.IsDNS1123Subdomain(f.FailedNodeID)) == 0 &&
+		(f.ExitCode == nil || *f.ExitCode > 0 && *f.ExitCode <= 255)
+}
+
 // Run é a observação do adapter. A fase Applying só é registrada a partir do claim na API.
 type Run struct {
 	Children Data
 	Review   Data
+	Failure  *StepFailure
 	// UID identifies the concrete executor object after the adapter verifies its identity.
 	UID              string
 	Phase            Phase

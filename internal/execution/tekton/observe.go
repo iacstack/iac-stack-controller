@@ -59,7 +59,39 @@ func (a *Adapter) Get(ctx context.Context, req ex.Request) (*ex.Run, error) {
 		return nil, err
 	}
 	run, gate := a.observe(req, pr, children)
+	if run.Phase == ex.Failed && !run.ContractError {
+		run.Failure = failedTask(run.UID, children)
+	}
 	return publicObservation(run, gate), nil
+}
+
+// Children has already verified the controlling owner and pinned TaskRun UID.
+// The operator's default log container is step-main.
+func failedTask(uid string, children map[string]*Object) *ex.StepFailure {
+	var failure *ex.StepFailure
+	for role, task := range children {
+		if State(task) != "False" {
+			continue
+		}
+		if failure != nil || (role != "plan" && role != "apply") || task.GetKind() != "TaskRun" {
+			return nil
+		}
+		status := obj(task.Object["status"])
+		steps := arr(status["steps"])
+		if len(steps) != 1 || obj(steps[0])["name"] != "main" || obj(steps[0])["container"] != "step-main" || str(status["podName"]) == "" {
+			return nil
+		}
+		terminated := obj(obj(steps[0])["terminated"])
+		code, ok := terminated["exitCode"].(int64)
+		if !ok {
+			return nil
+		}
+		failure = &ex.StepFailure{FailedStep: role, FailedNodeID: string(task.GetUID()), FailureWorkflowUID: uid, ExitCode: &code}
+		if !failure.ValidFor(uid) {
+			return nil
+		}
+	}
+	return failure
 }
 
 func publicObservation(run *ex.Run, gate *Object) *ex.Run {

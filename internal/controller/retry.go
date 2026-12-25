@@ -94,7 +94,7 @@ func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructure
 		return c.dependency, nil
 	case !s.GetDeletionTimestamp().IsZero():
 		return "StackDeleting", nil
-	case c.changed || intentDigest(run["intent"]) != run["intentHash"]:
+	case num(obj(run["intent"])["generation"]) != s.GetGeneration() || c.changed || intentDigest(run["intent"]) != run["intentHash"]:
 		return "StaleAttempt", nil
 	case target.engine == nil || !equal(run["integration"], target.engine.Snapshot()) || !equal(run["workflowRef"], target.alias):
 		return "IntegrationChanged", nil

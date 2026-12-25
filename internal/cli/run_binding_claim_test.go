@@ -56,6 +56,16 @@ func TestIndividualRequestClaimBindsFrozenBaseAndRequestUID(t *testing.T) {
 	if ok, err := claimable(changed, req, intent, "plan-token", "workflow-uid-a"); ok || err != errClaimRejected {
 		t.Fatal("stale generation accepted")
 	}
+	_ = unstructured.SetNestedField(changed.Object, execution.DefinitionDigest(stack), "status", "execution", "definitionDigest")
+	_ = unstructured.SetNestedField(changed.Object, "2m", "spec", "reconciliation", "driftCheckInterval")
+	if ok, err := claimable(changed, req, intent, "plan-token", "workflow-uid-a"); !ok || err != nil {
+		t.Fatal("schedule edit invalidated frozen identity", err)
+	}
+	_ = unstructured.SetNestedField(changed.Object, "replacement", "spec", "inputs", "entity")
+	if ok, err := claimable(changed, req, intent, "plan-token", "workflow-uid-a"); ok || err != errClaimRejected {
+		t.Fatal("input substitution accepted")
+	}
+
 }
 
 func TestIndividualRequestEnvelopeIsOptionalAndStrict(t *testing.T) {

@@ -117,6 +117,21 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 	return runtime.DefaultUnstructuredConverter.ToUnstructured(intent)
 }
 
+// Current definition for an already reserved execution. Do not rewrite
+// its wire intent, original hash or evidence when only the timer changed.
+func sameDefinition(stack *unstructured.Unstructured, desired, run M) bool {
+	frozen := obj(run["intent"])
+	if len(obj(run["runRequest"])) > 0 {
+		frozen = obj(run["baseIntent"])
+	}
+	if !execengine.MatchesGeneration(stack, num(frozen["generation"]), run) {
+		return false
+	}
+	comparison := copyMap(frozen)
+	comparison["generation"] = desired["generation"]
+	return equal(comparison, desired)
+}
+
 func requestFor(run M) (execengine.Request, error) {
 	req := execengine.Request{
 		NativeUID: str(run["workflowUID"]), Children: obj(run["children"]),
@@ -208,7 +223,7 @@ func dependencyReason(all []unstructured.Unstructured, o *unstructured.Unstructu
 		status := obj(other.Object["status"])
 		wanted, err := Intent(other)
 		return err == nil && num(status["observedGeneration"]) == other.GetGeneration() &&
-			equal(obj(status["execution"])["intent"], wanted) && conditionTrue(other, condition)
+			sameDefinition(other, wanted, obj(status["execution"])) && conditionTrue(other, condition)
 	}
 	if op == string(execengine.Apply) {
 		for _, dep := range spec.DependsOn {

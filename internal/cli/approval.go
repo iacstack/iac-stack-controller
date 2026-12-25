@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	"github.com/iacstack/iac-stack-controller/internal/execution"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
@@ -36,13 +38,19 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 		return fail("invalid approval options")
 	}
 	var stack struct {
+		Spec     map[string]any
 		Metadata struct {
 			Name, Namespace, UID string
+			Annotations          map[string]string
 			Generation           int64
 		}
 		Status struct {
 			Execution struct {
-				Intent      struct{ Generation int64 }
+				DefinitionDigest string
+				Intent           struct {
+					Generation         int64
+					RevisionAnnotation string
+				}
 				Integration struct{ Namespace string }
 				Approval    execution.ApprovalGate
 			}
@@ -54,7 +62,9 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 	}
 	x, m := stack.Status.Execution, stack.Metadata
 	g := x.Approval
-	if m.Generation == 0 || m.Generation != x.Intent.Generation || !g.Pending ||
+	current := &unstructured.Unstructured{Object: map[string]any{"spec": stack.Spec}}
+	current.SetGeneration(m.Generation)
+	if m.Generation == 0 || m.Annotations[api.RevisionAnnotation] != x.Intent.RevisionAnnotation || !execution.MatchesGeneration(current, x.Intent.Generation, map[string]any{"definitionDigest": x.DefinitionDigest}) || !g.Pending ||
 		!time.Now().UTC().Before(g.ExpiresAt) || !g.Valid(g.Identity) ||
 		len(validation.IsDNS1123Subdomain(m.Name)) != 0 || len(validation.IsDNS1123Label(m.Namespace)) != 0 ||
 		len(validation.IsDNS1123Label(x.Integration.Namespace)) != 0 || len(validation.IsDNS1123Label(g.Workflow)) != 0 ||

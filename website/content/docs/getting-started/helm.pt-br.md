@@ -4,14 +4,17 @@ description: Instale o controller por um chart OCI e configure um workflow em um
 weight: 20
 ---
 
-**Trilha recomendada:** [Quickstart com aprovação manual]({{< relref "/docs/getting-started/manual-quickstart" >}}). Esta página mantém o procedimento existente; não substitua o gate ou as versões sem homologação.
+Para a primeira stack com aprovação manual, escolha um guia.
 
+[Quickstart Kind · sem AWS]({{< relref "/docs/getting-started/quickstart" >}}) · [Quickstart EKS · AWS]({{< relref "/docs/eks-labs" >}})
+
+Este exemplo de configuração usa o alias `direct` e aplica automaticamente em um cluster separado.
 
 **Exemplo publicado com Argo**. Os comandos usam o chart v0.6.0 e o runner correspondente. Para atualizar da v0.5.0, siga o [guia de instalação e migração]({{< relref "/docs/operations/helm-lifecycle" >}}). A escolha entre Terraform e OpenTofu define a ferramenta de IaC. O alias registrado define o motor de orquestração.
 
 Use esta instalação com Helm em um cluster Kubernetes compatível. Este exemplo usa o Argo Workflows. Instale-o na etapa 1 se necessário. Uma instalação só com o [adaptador experimental do Tekton](https://github.com/iacstack/iac-stack-controller/tree/v0.6.0/examples/tekton) dispensa o Argo. O chart do IaC Stack Controller instala o controller, sua configuração, os CRDs incluídos na release e o RBAC do controller. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
 
-Os comandos usam a versão `v0.6.0` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Se ainda não tem um cluster, use o [quickstart local]({{< relref "/docs/getting-started/quickstart" >}}).
+Os comandos usam a versão `v0.6.0` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Se ainda não tem um cluster, use o [guia separado de apply direto]({{< relref "/docs/getting-started/quickstart-direct" >}}).
 
 ## Requisitos do cluster Kubernetes
 
@@ -105,6 +108,6 @@ Quando a stack estiver pronta, confira o Workflow e o recurso.
 
 A saída deve ser `Hello from IaCStack`.
 
-O exemplo aplica automaticamente no namespace de laboratório. Se criou um cluster descartável pelo quickstart local, retorne às [instruções de limpeza]({{< relref "/docs/getting-started/quickstart" >}}) para limpeza. Num cluster existente, consulte o [guia de atualização e desinstalação]({{< relref "/docs/operations/helm-lifecycle" >}}) e remova somente recursos de sua propriedade.
+O exemplo aplica automaticamente no namespace de laboratório. Se criou um cluster descartável pelo quickstart local, retorne às [instruções de limpeza]({{< relref "/docs/getting-started/quickstart-direct" >}}) para limpeza. Num cluster existente, consulte o [guia de atualização e desinstalação]({{< relref "/docs/operations/helm-lifecycle" >}}) e remova somente recursos de sua propriedade.
 
 Continue com os [guias de workflow]({{< relref "/docs/tutorials" >}}) no mesmo contexto sandbox autorizado; não exclua um cluster Kubernetes existente para limpar o lab.

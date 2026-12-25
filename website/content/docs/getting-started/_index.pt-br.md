@@ -5,28 +5,16 @@ description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
-**Trilha recomendada:** [Quickstart com aprovação manual]({{< relref "/docs/getting-started/manual-quickstart" >}}). Esta página mantém o procedimento existente; não substitua o gate ou as versões sem homologação.
+Escolha um ambiente e siga o mesmo guia até a limpeza. As duas prévias usam aprovação manual gerenciada e aguardam homologação em ambiente limpo. Revise o plano em texto no terminal e decida se o workflow pode prosseguir.
 
+- **[Quickstart Kind · sem AWS]({{< relref "/docs/getting-started/quickstart" >}})** — crie um ConfigMap com OpenTofu em um cluster local descartável. Basta o kubectl para revisar e decidir.
+- **[Quickstart EKS · AWS]({{< relref "/docs/eks-labs" >}})** — crie um Security Group com Terraform em um EKS existente. Use uma conta AWS descartável, com permissões amplas para o runner, o plugin e acesso HTTPS ao Argo Server. Há custos de AWS.
 
-## Aprenda primeiro o ciclo de aprovação
+A aprovação vale para o plano revisado. Antes de alterar o recurso, o runner ainda precisa obter a autorização técnica do controller e confirmar o claim.
 
-O objetivo é entender como uma intenção vira uma mudança revisada: solicitar, planejar, revisar, aprovar ou rejeitar, aplicar e verificar. A aprovação humana não substitui o claim técnico.
+## Configuração e próximos passos
 
-### 1. Escolha o ambiente
-
-| Ambiente | Preparação | Exercício de aprovação |
-| --- | --- | --- |
-| Kind, sem AWS | [Cluster local]({{< relref "/docs/getting-started/quickstart" >}}) | [Aprovação manual]({{< relref "/docs/getting-started/quickstart" >}}#review) |
-| EKS de sandbox | [Preparação EKS]({{< relref "/docs/eks-labs" >}}) | [Aprovação manual EKS]({{< relref "/docs/eks-labs/manual-approval" >}}) |
-| Kubernetes existente | [Instalação Helm]({{< relref "/docs/getting-started/helm" >}}) | [Configuração de aprovação]({{< relref "/docs/operations/approval" >}}) |
-
-Os exemplos executáveis atuais ainda incluem bootstrap direto e gates legados. A trilha manual gerenciada como primeiro provisionamento depende de novos manifests homologados. Confira as versões e limitações de cada receita; não misture runners e controllers.
-
-### 2. Acompanhe a execução
-
-Use a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}) para consultar status, steps e logs. Para aprovação gerenciada, revise o artefato exato e use o ID do plano. Para o gate legado, siga o procedimento específico da receita.
-
-### 3. Explore outras capacidades
+[Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}})
 
 Depois de entender a aprovação, compare [Direct, OPA e drift]({{< relref "/docs/labs" >}}), [reconciliação periódica]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) e [execução sob demanda]({{< relref "/docs/reference/run-requests" >}}).
 

@@ -24,16 +24,16 @@ iac_pillar_workflow_desc: Your workflows, your rules. Choose your images, stages
 iac_pillar_lifecycle: Reconcile over time
 iac_pillar_lifecycle_desc: Use the Kubernetes API for reconciliation, dependencies, drift and execution status.
 iac_start_kind: Try it locally with Kind
-iac_start_manual: Start with manual approval
-iac_home_manual_status: "The recommended learning path links to current recipes; simplified managed-approval first provisioning is pending qualification."
+iac_kind_quickstart: "Kind quickstart · no AWS"
+iac_home_manual_status: "Review the plain-text plan before approval. Both guides are previews. EKS requires a disposable AWS account and can incur charges."
 iac_start_eks: Explore the EKS labs
 iac_flow_sync: Deliver from Git
 iac_flow_sync_desc: Argo CD or Flux syncs your manifest to Kubernetes.
 iac_flow_label: From declared intent to execution
-iac_choose_lab: Explore the labs
+iac_eks_quickstart: "EKS quickstart · AWS"
 iac_home_argo_requirement: "Argo Workflows is the default. Tekton is experimental and opt-in. The Kind quickstart uses Argo and needs neither AWS nor Argo CD."
 iac_home_reuse_link: "See what you can reuse from your existing CI."
-iac_home_kind_requirements: "First step with Docker or another Kind runtime, Kind, kubectl, Helm 3+, curl, and Bash. Use Linux/amd64 nodes; no AWS account is needed."
+iac_home_kind_requirements: "Use Docker, Kind, kubectl, Helm 3+, Bash, jq and sha256sum on Linux or WSL x86-64. Start with step 1 of the guide."
 iac_home_kind_next: "Then follow the quickstart to install Argo Workflows and IaC Stack, and verify the ConfigMap"
 iac_home_release_status: "Pre-1.0 release. We tested v0.6.0 with Terraform and OpenTofu on Kind and EKS."
 iac_home_gitops: "Next step: sync a stack from Git"

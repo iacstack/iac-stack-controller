@@ -8,7 +8,7 @@ A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI 
 
 ## Instalação e pré-requisitos
 
-Consulte o [procedimento de instalação atual]({{< relref "/docs/operations/troubleshooting#stack-status" >}}). O wrapper kubectl-iacstack e o binário iacstack precisam estar no PATH. A compilação local é o procedimento existente; Krew e distribuição pré-compilada não são pré-requisitos já disponibilizados por este guia.
+No Linux ou WSL x86-64, use Docker para [extrair a CLI do runner v0.6.0]({{< relref "/docs/eks-labs" >}}#cli). Execute apenas o bloco de instalação do plugin. Ele dispensa credenciais AWS. A [compilação local]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) é uma alternativa. Mantenha `kubectl-iacstack` e `iacstack` no `PATH`.
 
 ## Acompanhe uma stack
 

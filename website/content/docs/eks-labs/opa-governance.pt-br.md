@@ -12,7 +12,7 @@ Você pode executar este cenário logo após o setup. O OPA usa as regras de `po
 
 ## 1. Confira o EKS e o workflow
 
-Conclua [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}). No diretório eks-lab com os arquivos renderizados, confira o contexto e leia o manifesto antes de enviá-lo.
+Conclua [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}#como-ler-os-arquivos-do-lab). No diretório eks-lab com os arquivos renderizados, confira o contexto e leia o manifesto antes de enviá-lo.
 
 ```bash
 kubectl config current-context

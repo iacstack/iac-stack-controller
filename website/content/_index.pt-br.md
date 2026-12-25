@@ -11,6 +11,6 @@ A [v0.6.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0)
 
 Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.
 
-[Comece com aprovação manual]({{< relref "/docs/getting-started/manual-quickstart" >}}) · [Documentação]({{< relref "/docs/getting-started" >}})
+[Quickstart Kind · sem AWS]({{< relref "/docs/getting-started/quickstart" >}}) · [Quickstart EKS · AWS]({{< relref "/docs/eks-labs" >}})
 
 - [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.

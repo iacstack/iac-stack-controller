@@ -117,6 +117,7 @@ kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.ex
 Aguarde `Pending`. Confira as etapas e os logs de planejamento. O último comando deve ficar sem saída porque a conta solicitada ainda não existe.
 
 ```bash
+kubectl iacstack list -n platform-system
 kubectl iacstack status hello-stack -n platform-system
 kubectl iacstack steps hello-stack -n platform-system
 kubectl iacstack logs hello-stack -n platform-system --step plan

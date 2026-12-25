@@ -153,3 +153,17 @@ O seletor consulta as réplicas do controller. Use os campos JSON `namespace`, `
 Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes e Argo e o resultado esperado e observado. Remova credenciais, identificadores privados e dados sensíveis dos manifests, planos e logs compartilhados.
 
 [Observabilidade]({{< relref "/docs/operations/observability" >}}) · [API da IaCStack]({{< relref "/docs/reference/iacstack-api" >}}) · [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}})
+
+## Diagnóstico da CLI e execução
+
+| Sintoma | Verificação |
+| --- | --- |
+| `go: command not found` | A compilação exige a versão de Go do go.mod da release selecionada. |
+| `exec: iacstack: not found` | O wrapper existe, mas o binário não está no PATH. |
+| `InvalidOverrides` | Consulte a request e allowedOverrides da stack; não tente chaves arbitrárias. |
+| `DERIVED_REQUEST: NotFound` | O slot de reconciliação de mesmo nome pode estar ausente; consulte RunRequests separadamente. |
+| Waiting sem ID de aprovação | Confira se o workflow usa gate legado do Argo ou aprovação gerenciada. Não altere status do Workflow como mecanismo normal de aprovação. |
+| Logs mostram execução posterior bem-sucedida | Preserve a referência do workflow que falhou e consulte-o com ferramentas Argo/Kubernetes autorizadas antes de expirar a retenção. |
+| Envelope de intenção inválido | Confira a compatibilidade do protocolo runner/controller antes de alterar inputs. |
+
+Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI de execução]({{< relref "/docs/reference/execution-cli" >}}).

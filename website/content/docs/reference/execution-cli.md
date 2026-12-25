@@ -161,3 +161,7 @@ env:
 ```
 
 The claim checks the concrete Workflow UID and frozen request/base identity. Missing or wrong UID fails closed; never mutate on any nonzero claim result. Individual requests require `contract.authorization: true`, in Continuous and OnDemand; the handshake-free legacy option above does not apply. Retry uses the saved inputs; another request cannot replace the reviewed action. The [operator request commands]({{< relref "/docs/reference/run-requests#submit-and-follow-one-identity" >}}) use the current Kubernetes identity and do not grant approval or target access. v0.4.0 runners do not implement this individual-request path.
+
+## Operator CLI versus runner CLI
+
+The workstation plugin `kubectl iacstack` is distinct from the runner protocol commands above. A wrapper alone is not sufficient: its executable must be available on PATH. Check `kubectl iacstack --help` before following examples. In the v0.6.0 EKS session, `status STACK -n NAMESPACE`, `steps STACK -n NAMESPACE` and `logs STACK -n NAMESPACE --step Terraform-Plan` worked. Step names must match exactly; use `--node ID` to disambiguate. Logs select the current workflow, not historical executions. `plan` retrieves the exact pending approval artifact; `approve` and `reject` require `--plan-id ID` and a compatible managed approval gate. Artifact fetches may require `IACSTACK_ARGO_URL` (trusted HTTPS) and `IACSTACK_ARGO_TOKEN`. Never publish tokens. Precompiled distribution and Krew are not established by this guide.

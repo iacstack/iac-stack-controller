@@ -45,6 +45,11 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 	if x.Integration.Kind != pr.GetKind() || x.Integration.APIVersion != pr.GetAPIVersion() || string(pr.GetUID()) != x.WorkflowUID || pr.GetAnnotations()["iacstack.io/uid"] != stack.Metadata.UID {
 		return mismatch
 	}
+	if x.Integration.Registration != nil {
+		if err := verifyNativeBinding(stack, kube, pr); err != nil {
+			return err
+		}
+	}
 	spec, _, _ := unstructured.NestedMap(pr.Object, "spec", "pipelineSpec")
 	if tekton.Digest(spec) != x.Integration.SHA256 {
 		return mismatch
@@ -77,10 +82,18 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 		return byRole[role] != nil && (opt.step == "" || opt.step == role || opt.step == byRole[role].GetName()) && (opt.node == "" || opt.node == string(byRole[role].GetUID()))
 	}
 	if opt.action == "steps" {
-		fmt.Fprintln(out, "STEP\tNAME\tSUCCEEDED\tNODE_ID\tTYPE")
+		if opt.verbose {
+			fmt.Fprintln(out, "STEP\tNAME\tSUCCEEDED\tNODE_ID\tTYPE")
+		} else {
+			fmt.Fprintln(out, "STEP\tSUCCEEDED")
+		}
 		for _, role := range []string{"plan", "approval", "apply"} {
 			if selected(role) {
 				o := byRole[role]
+				if !opt.verbose {
+					fmt.Fprintf(out, "%s\t%s\n", role, terminalCell(tekton.State(o)))
+					continue
+				}
 				fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\n", role, o.GetName(), terminalCell(tekton.State(o)), o.GetUID(), o.GetKind())
 			}
 		}
@@ -107,7 +120,7 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 			if !strings.HasPrefix(container, "step-") {
 				return errors.New("select a Tekton step container")
 			}
-			return kube(ctx, nil, out, "-n", ns, "logs", "pod/"+name, "-c", container, "--limit-bytes=1048576")
+			return streamLogs(ctx, kube, out, opt.raw, "-n", ns, "logs", "pod/"+name, "-c", container)
 		}
 		return errors.New("select an observed TaskRun with a pod")
 	}

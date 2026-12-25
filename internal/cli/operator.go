@@ -15,11 +15,13 @@ import (
 	"os/exec"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/iacstack/iac-stack-controller/internal/execution"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
@@ -31,25 +33,29 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   requests [--stack STACK] [--phase PHASE] [-n NAMESPACE | -A] [-o json]
   request REQUEST [-n NAMESPACE] [-o json]
                                         inspect individual requests without reading inputs or Argo
-  status [-o json]                      show stack and derived request status
+  workflows list|describe              inspect visible native templates and pipelines
+  history [-o json]                     list retained executions of this stack UID
+  status [-o json] [--sequence N]                      show stack and derived request status
   plan                                  fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
   check --name REQUEST [-o json]        request one pinned read-only check
   impact                                list possible downstream impacts in this namespace
   retry [--execution-uid UID] [-o json] request a retry of the current failed attempt
-  steps                                 list nodes in the current execution
-  artifacts [--step STEP | --node ID] [--artifact NAME]
+  steps [--verbose] [--sequence N]      list observed steps, verbose includes names and IDs
+  artifacts [--sequence N] [--step STEP | --node ID] [--artifact NAME]
                                         list node outputs, or stream one exact artifact
-  logs (--step STEP | --node ID) [--container NAME]
+  logs [--sequence N] [--raw] (--step STEP | --node ID) [--container NAME]
                                         stream logs from one exact Pod (default container: main)
 
-STEP is an exact display name or full node name. Use the NODE_ID column to
+STEP is an exact display name or full node name. Use steps --verbose and NODE_ID to
 disambiguate retries/loops. Legacy positional NAMESPACE is also accepted.
 Argo inline reviews use Kubernetes access and the bound digest.
 External Argo artifacts require IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
 `
 
 type operatorOptions struct {
+	sequence                                                          int64
+	verbose, raw                                                      bool
 	checkName                                                         string
 	executionUID                                                      string
 	action, stack, namespace, step, node, artifact, container, output string
@@ -75,6 +81,14 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 	for len(args) > 0 {
 		key, value, inline := strings.Cut(args[0], "=")
 		args = args[1:]
+		if key == "--verbose" || key == "--raw" {
+			if inline || seen[key] || (key == "--verbose" && opt.action != "steps") || (key == "--raw" && opt.action != "logs") {
+				return opt, invalid
+			}
+			seen[key] = true
+			opt.verbose, opt.raw = key == "--verbose", key == "--raw"
+			continue
+		}
 		if !inline {
 			if len(args) == 0 || strings.HasPrefix(args[0], "-") {
 				return opt, invalid
@@ -85,7 +99,7 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		case "-n", "--namespace":
 			key, opt.namespace = "namespace", value
 		case "-o", "--output":
-			if (opt.action != "status" && opt.action != "retry" && opt.action != "impact" && opt.action != "check") || (value != "json" && value != "table") {
+			if (opt.action != "history" && opt.action != "status" && opt.action != "retry" && opt.action != "impact" && opt.action != "check") || (value != "json" && value != "table") {
 				return opt, invalid
 			}
 			key, opt.output = "output", value
@@ -99,6 +113,12 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 				return opt, invalid
 			}
 			opt.executionUID = value
+		case "--sequence":
+			n, e := strconv.ParseInt(value, 10, 64)
+			if e != nil || n <= 0 || strconv.FormatInt(n, 10) != value || (opt.action != "status" && opt.action != "steps" && opt.action != "logs" && opt.action != "artifacts") {
+				return opt, invalid
+			}
+			opt.sequence = n
 		case "--step":
 			opt.step = value
 		case "--node":
@@ -125,7 +145,7 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		return opt, invalid
 	}
 	switch opt.action {
-	case "check", "status", "impact", "retry", "plan", "steps":
+	case "history", "check", "status", "impact", "retry", "plan", "steps":
 		if opt.action == "check" && opt.checkName == "" {
 			return opt, invalid
 		}
@@ -165,19 +185,28 @@ type operatorMeta struct {
 	}
 }
 
+type operatorBinding struct {
+	Namespace, Engine, APIVersion, Kind, SHA256                   string
+	PipelineRef, TemplateRef, ServiceAccountName, Intent          string
+	State, Authorization, Result, ResolvedSource, ApprovalRequest string
+	AuthorizationRequired                                         *bool
+	Registration                                                  execution.Data
+	ControllerClaim, ReviewDigest                                 bool
+}
+
+type reviewRef struct{ UID, Digest, PlanID, TaskUID string }
+
 type operatorStack struct {
 	Kind, APIVersion string
 	Metadata         operatorMeta
 	Status           struct {
 		Execution struct {
-			Workflow, WorkflowUID string
-			Integration           struct {
-				Namespace, Engine, APIVersion, Kind, SHA256 string
-				ReviewDigest                                bool
-			}
-			Children map[string]string
-			Review   struct{ UID, Digest, PlanID, TaskUID string }
-			Approval execution.ApprovalGate
+			Workflow, WorkflowUID, IntentHash string
+			Sequence                          int64
+			Integration                       operatorBinding
+			Children                          map[string]string
+			Review                            reviewRef
+			Approval                          execution.ApprovalGate
 		}
 	}
 }
@@ -229,6 +258,13 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 			return err
 		}
 		return cmd.Run()
+	}
+	if args[0] == "workflows" {
+		if err := runWorkflows(ctx, args[1:], kube, out); err != nil {
+			fmt.Fprintln(stderr, "iacstack:", err)
+			return exitOperational
+		}
+		return 0
 	}
 	if individualRequestCommand {
 		if len(args) == 2 && (args[1] == "--help" || args[1] == "-h") {
@@ -303,7 +339,7 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 			return errors.New("invalid current context namespace")
 		}
 	}
-	if opt.action == "status" {
+	if opt.action == "status" && opt.sequence == 0 {
 		return runStackStatus(ctx, opt, kube, out, time.Now())
 	}
 	raw, err := captureKube(ctx, kube, "-n", opt.namespace, "get", "iacstacks.iacstack.io", opt.stack, "-o", "json")
@@ -314,6 +350,9 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 	if json.Unmarshal(raw, &stack) != nil || stack.Kind != "IaCStack" || stack.APIVersion != "iacstack.io/v1alpha1" ||
 		stack.Metadata.Namespace != opt.namespace || stack.Metadata.Name != opt.stack || !execution.ValidOpaque(stack.Metadata.UID) {
 		return errors.New("unexpected IaCStack identity")
+	}
+	if opt.action == "history" || opt.sequence != 0 {
+		return readHistory(ctx, opt, stack, kube, fetch, out)
 	}
 	if opt.action == "check" {
 		return submitCheck(ctx, opt, kube, raw, out)
@@ -397,6 +436,12 @@ func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fet
 		wf.Metadata.Namespace != ns || wf.Metadata.Name != workflow || wf.Metadata.UID != x.WorkflowUID {
 		return errors.New("Workflow identity does not match IaCStack status")
 	}
+	if x.Integration.Registration != nil {
+		var native unstructured.Unstructured
+		if native.UnmarshalJSON(wfRaw) != nil || verifyNativeBinding(stack, kube, &native) != nil {
+			return errHistoryIdentity
+		}
+	}
 	if opt.action == "plan" {
 		g := x.Approval
 		if g.Workflow != workflow || g.WorkflowUID != x.WorkflowUID {
@@ -421,10 +466,7 @@ func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fet
 	}
 	switch opt.action {
 	case "steps":
-		fmt.Fprintln(out, "STEP\tNAME\tSTATE\tNODE_ID\tTYPE")
-		for _, node := range nodes {
-			fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%s\n", terminalCell(node.DisplayName), terminalCell(node.Name), terminalCell(node.Phase), node.ID, terminalCell(node.Type))
-		}
+		return showSteps(out, nodes, opt.verbose)
 	case "artifacts":
 		var rows [][3]string
 		for _, node := range nodes {
@@ -456,9 +498,9 @@ func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fet
 		}
 	case "logs":
 		if len(nodes) != 1 || nodes[0].Type != "Pod" {
-			return errors.New("logs require exactly one Pod node; choose its --node from steps")
+			return errors.New("logs require exactly one Pod node; choose its --node from steps --verbose")
 		}
-		return operatorPodLogs(ctx, kube, wf.Metadata, nodes[0].ID, opt.container, out)
+		return operatorPodLogs(ctx, kube, wf.Metadata, nodes[0].ID, opt.container, opt.raw, out)
 	}
 	return nil
 }
@@ -497,7 +539,7 @@ func terminalCell(value string) string {
 	}, value)
 }
 
-func operatorPodLogs(ctx context.Context, kube kubeCall, w operatorMeta, nodeID, container string, out io.Writer) error {
+func operatorPodLogs(ctx context.Context, kube kubeCall, w operatorMeta, nodeID, container string, rawLogs bool, out io.Writer) error {
 	raw, err := captureKube(ctx, kube, "-n", w.Namespace, "get", "pods", "-l", "workflows.argoproj.io/workflow="+w.Name, "-o", "json")
 	if err != nil {
 		return errors.New("could not list Workflow Pods")
@@ -526,7 +568,7 @@ func operatorPodLogs(ctx context.Context, kube kubeCall, w operatorMeta, nodeID,
 	if len(names) != 1 {
 		return errors.New("exact Workflow Pod not found or ambiguous (it may have been garbage-collected)")
 	}
-	if err := kube(ctx, nil, out, "-n", w.Namespace, "logs", "pod/"+names[0], "-c", container); err != nil {
+	if err := streamLogs(ctx, kube, out, rawLogs, "-n", w.Namespace, "logs", "pod/"+names[0], "-c", container); err != nil {
 		return errors.New("could not read the selected Pod logs")
 	}
 	return nil
@@ -614,7 +656,7 @@ func writeReview(data []byte, g execution.ApprovalGate, out io.Writer) error {
 	return err
 }
 
-// The Kind workflow publishes a small sanitized raw artifact. Verify the
+// The introductory workflows publish a small sanitized raw artifact. Verify the
 // exact bytes from the observed node before displaying or approving it.
 func readReview(ctx context.Context, fetch artifactCall, path string, g execution.ApprovalGate, node operatorNode, out io.Writer) error {
 	matches := 0

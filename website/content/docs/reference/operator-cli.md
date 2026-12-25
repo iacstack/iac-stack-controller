@@ -8,7 +8,7 @@ The operator CLI uses your authorized Kubernetes context. It is distinct from th
 
 ## Installation and prerequisites {#install}
 
-**0.7 preview.** Wait for qualification and publication of the package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. Krew index publication is under evaluation.
+**0.7 preview.** Wait for qualification and publication of the package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
 
 On Linux or WSL x86-64, follow the [installation guide]({{< relref "/docs/getting-started/install-cli" >}}) to verify the SHA-256 and extract the plugin. For other systems, choose only a platform listed in the release. Check the ZIP digest against `kubectl-iacstack-SHA256SUMS` and the release notes. Extract into a new directory and add it to `PATH`. The Windows executable is `kubectl-iacstack.exe`.
 
@@ -38,6 +38,8 @@ kubectl iacstack artifacts hello-stack -n platform-system
 | Command | Purpose |
 | --- | --- |
 | list | List stacks; accepts -A, -l SELECTOR, --state STATE and -o json. |
+| workflows list / workflows describe NAME | Discover visible definitions in the execution namespace with -n NS and --engine argo or --engine tekton. |
+| history STACK | List retained executions for the current stack UID with optional -o json. |
 | status STACK | Inspect status; accepts -o json. |
 | steps STACK | List current execution nodes. |
 | logs STACK | Retrieve logs using --step STEP or --node ID; optional --container NAME. |
@@ -51,7 +53,29 @@ kubectl iacstack artifacts hello-stack -n platform-system
 | check STACK --name REQUEST | Request a read-only check for a compatible alias. |
 | retry STACK --execution-uid UID | Request a retry of an eligible execution. |
 
-Use the exact `STEP` or `NAME` from `steps`. To disambiguate attempts, pass the `NODE_ID` value to `--node`. Logs default to the `main` container. Commands show the current execution. Keep previous references according to your retention policy.
+Discovery shows Argo WorkflowTemplates or Tekton Pipelines visible under your RBAC permissions. The controller separately checks whether it can run a definition.
+
+## Investigate a previous execution {#history}
+
+Use `steps` for observed steps. `steps --verbose` also shows full names, types and `NODE_ID`. Ambiguous Argo names automatically expand the table. In loops or retries, select `--node ID` instead of a repeated name.
+
+Choose a number listed by `history`. This example uses sequence 2 and the `plan` step.
+
+```bash
+kubectl iacstack history hello-stack -n platform-system
+kubectl iacstack status hello-stack -n platform-system --sequence 2 -o json
+kubectl iacstack steps hello-stack -n platform-system --sequence 2 --verbose
+kubectl iacstack logs hello-stack -n platform-system --sequence 2 --step plan --raw
+kubectl iacstack artifacts hello-stack -n platform-system --sequence 2
+```
+
+`history` and `status --sequence` return engine evidence with the same JSON shape, filtering `items` to one sequence for the latter. `nativeState` reflects the Workflow or the PipelineRun Succeeded condition. The CLI does not reconstruct readiness, approvals or infrastructure state. Plain `status` keeps the current stack JSON. Decision and retry commands reject `--sequence`.
+
+You need read access to the stack and list access to Workflows or PipelineRuns in its recorded execution namespace. Tekton lists can contain other stacks before local filtering. Restrict namespace access because these resources can include parameters. Discovery checks the current stack UID, namespace, sequence, execution identity and binding. A collision or invalid identity stops the query. Limit engine writes to trusted components.
+
+History covers only the currently recorded engine and namespace. Incompatible binding changes, retention, Pod deletion and Argo node offloading can make evidence unavailable. There is no permanent archive. For Tekton also grant read access to the bound TaskRuns and CustomRuns and the selected Pod. Review download requires get access to the specific immutable Secret. An approval CustomRun has no Pod logs.
+
+`logs` uses `main` on Argo and `step-main` on Tekton. By default it skips empty lines and the exact successful Argo executor footer. `--raw` preserves all bytes returned by kubectl. Treat logs and artifacts as sensitive.
 
 ## Review and permissions
 

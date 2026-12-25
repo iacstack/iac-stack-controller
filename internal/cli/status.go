@@ -323,8 +323,11 @@ func printStackStatus(out io.Writer, v stackView) error {
 		line("FAILED_NODE_ID", v.Execution.FailedNodeID)
 		if v.Execution.ExitCode != nil {
 			line("EXIT_CODE", fmt.Sprint(*v.Execution.ExitCode))
+			line("FAILURE_SUMMARY", fmt.Sprintf("%s exited with code %d", v.Execution.FailedStep, *v.Execution.ExitCode))
 		}
 		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack logs %s -n %s --node %s", v.Name, v.Namespace, v.Execution.FailedNodeID))
+	} else if v.Workflow != nil && v.Execution.WorkflowUID != "" && v.State == "approval" && v.ConditionCurrent != nil && *v.ConditionCurrent && v.Execution.ApprovalState == "Pending" && v.Execution.Phase == "Waiting" && v.Capabilities != nil && v.Capabilities.ManagedApproval != nil && *v.Capabilities.ManagedApproval {
+		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack plan %s -n %s", v.Name, v.Namespace))
 	} else if v.Workflow != nil && v.Execution.WorkflowUID != "" && (v.State == "failed" || v.Execution.Phase == "Failed") {
 		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack steps %s -n %s", v.Name, v.Namespace))
 	}

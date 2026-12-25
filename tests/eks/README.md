@@ -5,15 +5,37 @@ identidade, state, armazenamento e a operação de um IaCStack sob condições q
 a simulação local não reproduz. Não é teste de carga e não publica release.
 
 
-## Candidata RFC-005/007/008
+## Candidata v0.7.0
 
-A homologação usa o código de produto congelado em `ec20cee51f28b1d1ff482939f8c433f3ed59cad6`
-e a árvore `c8254d300fea642e09af5503b1571b96f82afd63`. O workflow parte exclusivamente de
+A homologação usa o código de produto congelado em `17936e0a4640f6bfb7dc1c4e8081970966366a71`
+e a árvore `f18e12c11491311bce9c2fda090fef394e34b0c1`. O workflow parte exclusivamente de
 `test/alpha3-eks-homologation`, com a identidade e o ambiente aws-e2e existentes.
 A operação `preflight` valida fonte, sessão, trust OIDC e acesso ao ECR sem
 chamar o script de provisionamento. Não substitui up, test ou down. As operações
 de teste reutilizam a mesma sessão e precisam terminar a limpeza da rodada
 anterior antes do próximo motor. Nunca recrie a sessão para repetir uma falha.
+
+### Auto Mode e PVC · pendente de plataforma e execução
+
+O pin permite revisar a fonte. O template atual usa nós gerenciados e o runner
+da sessão usa S3. Essa sessão não comprova o [guia com PVC](https://github.com/iacstack/iac-stack-controller/blob/17936e0a4640f6bfb7dc1c4e8081970966366a71/website/content/docs/eks-labs/_index.md).
+Antes de provisionar, a plataforma precisa validar os [pré-requisitos do Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/automode-get-started-cli.html),
+o ciclo de vida dos volumes e uma associação Pod Identity dedicada ao runner
+do guia, sem acesso S3. Não reutilize a identidade da suíte S3 para esse caso.
+
+Teste offline com PyYAML e checkout limpo da candidata, a partir da raiz da esteira:
+
+```bash
+EKS_CANDIDATE_DIR=/caminho/da/candidata python3 -m unittest discover -s tests/eks -p test_auto_mode.py -v
+```
+
+Sem o checkout, apenas as observações sintéticas são testadas. Os manifestos
+são lidos como dados. O teste não consulta AWS nem comprova o principal efetivo.
+Na sessão futura, confirmar EBS criptografado, política de retenção e os
+principais reais de plan e apply. Testar aprovação, rejeição, drift e recuperação
+do PVC. Confirmar destroy do SG antes de remover state e verificar PV/EBS residuais.
+Validar separadamente a referência avançada S3, incluindo conflito e liberação
+do lockfile, preservação do state e consulta dos artefatos.
 
 ## Preparar uma vez
 

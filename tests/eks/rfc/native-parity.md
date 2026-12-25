@@ -1,6 +1,6 @@
 # Native EKS regression plan
 
-**Pending live qualification for both binaries.** This branch only stages the harness for product `ec20cee51f28b1d1ff482939f8c433f3ed59cad6`. The earlier six Day2 results for `tekton` do not qualify the new `tekton-native` infrastructure profile. No load benchmark is part of this profile.
+**Pending live qualification for both binaries.** This branch only stages the harness for product `17936e0a4640f6bfb7dc1c4e8081970966366a71`. The earlier six Day2 results for `tekton` do not qualify the new `tekton-native` infrastructure profile. No load benchmark is part of this profile.
 
 The protected workflow continues to guard repository, actor, session, sandbox account, cluster endpoint, candidate tree and AWS environment. The staging branch cannot run the EKS job. Start on a fresh session with the two Tekton rounds. Never start Tekton-only after an Argo installation. After both native jobs have cleaned up their workloads and identities, run the Argo jobs on that same session. The Argo controller must not enable Tekton aliases. Record the remaining engine CRDs and do not claim this second phase as an Argo-only cluster. The default `full` job still exercises Argo. Use the existing preflight, provision, test, cleanup and evidence processes. The native test skips Argo bootstrap, requires its CRD to be absent and installs the pinned Tekton release in a fresh sandbox. The two binary runs can share the same dedicated native session sequentially, using distinct run namespaces, service accounts, image digests and state keys.
 

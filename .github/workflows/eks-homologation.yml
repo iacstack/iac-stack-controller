@@ -69,8 +69,8 @@ jobs:
       # Frozen independently of the lab workflow. No release or moving product ref.
       EKS_QUALIFICATION_PROFILE: 'v050'
       EKS_EXPECTED_ACTOR_ID: ${{ vars.AWS_E2E_ACTOR_ID }}
-      EKS_CANDIDATE_SHA: 'ec20cee51f28b1d1ff482939f8c433f3ed59cad6'
-      EKS_EXPECTED_CANDIDATE_TREE: 'c8254d300fea642e09af5503b1571b96f82afd63'
+      EKS_CANDIDATE_SHA: '17936e0a4640f6bfb7dc1c4e8081970966366a71'
+      EKS_EXPECTED_CANDIDATE_TREE: 'f18e12c11491311bce9c2fda090fef394e34b0c1'
       EKS_SESSION_ID: ${{ inputs.session }}
       EKS_TEST_SUITE: ${{ inputs.suite }}
       EKS_TEST_ENGINE: ${{ inputs.engine }}

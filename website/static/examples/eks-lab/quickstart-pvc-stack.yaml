@@ -9,7 +9,7 @@ spec:
     path: website/static/examples/eks-lab/terraform/pvc-security-group
     version: 8066f4d95788f123340573ea6a6625a5b0f03921
   workflowRef:
-    name: manual-aws-sg
+    name: iacstack-manual-aws-sg
   inputs:
     vpc_id: "LAB_VPC_ID"
   lifecycle:

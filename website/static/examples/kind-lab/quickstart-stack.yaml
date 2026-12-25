@@ -9,7 +9,7 @@ spec:
     path: website/static/examples/kind-lab/pvc-module
     version: 8066f4d95788f123340573ea6a6625a5b0f03921
   workflowRef:
-    name: manual-lab
+    name: iacstack-kind-review
   inputs:
     message: Hello from Kind
   lifecycle:

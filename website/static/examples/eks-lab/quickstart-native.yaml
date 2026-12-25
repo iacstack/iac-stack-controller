@@ -1,0 +1,8 @@
+controller:
+  stackNamespace: platform-system
+  watchAllNamespaces: false
+workflows: []
+nativeWorkflows:
+  - stackNamespace: platform-system
+    namespace: argo-workflows
+    serviceAccountName: iacstack-aws-sg

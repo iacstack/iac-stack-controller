@@ -4,6 +4,9 @@ description: Try the published release in a disposable local Kubernetes cluster.
 weight: 10
 ---
 
+**Recommended path:** [Manual approval quickstart]({{< relref "/docs/getting-started/manual-quickstart" >}}). This page preserves the existing procedure; do not substitute the gate or versions without qualification.
+
+
 **Published Argo walkthrough**. These commands use the v0.6.0 chart and matching runner. See [installation and migration]({{< relref "/docs/operations/helm-lifecycle" >}}) before enabling new controls. Choosing Terraform or OpenTofu selects the IaC tool. Selecting a registered alias determines the orchestration engine.
 
 **Local · No AWS · Set aside 10–15 min with prerequisites installed.**

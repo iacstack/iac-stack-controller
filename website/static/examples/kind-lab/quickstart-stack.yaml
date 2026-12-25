@@ -1,0 +1,16 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: hello-stack
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/kind-lab/module
+    version: 8e587214a600e5daca6842bf0ee6cc6e463990f6
+  workflowRef:
+    name: manual-lab
+  inputs:
+    message: Hello from Kind
+  lifecycle:
+    deletionPolicy: Retain

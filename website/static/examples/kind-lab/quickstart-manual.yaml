@@ -39,7 +39,7 @@ metadata:
   namespace: iacstack-quickstart
 rules:
   - apiGroups: [""]
-    resources: [configmaps, secrets]
+    resources: [serviceaccounts, secrets]
     verbs: [create, get, list, patch, update, delete]
   - apiGroups: [coordination.k8s.io]
     resources: [leases]
@@ -148,13 +148,13 @@ spec:
         umask 077
         intent=$(iacstack intent read)
         repo=https://github.com/iacstack/iac-stack-controller.git
-        module=website/static/examples/quickstart/module
-        revision=ec20cee51f28b1d1ff482939f8c433f3ed59cad6
+        module=website/static/examples/kind-lab/module
+        revision=8e587214a600e5daca6842bf0ee6cc6e463990f6
         binding=kind:iacstack-quickstart/hello-stack
         jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" --arg binding "$binding" '
           .intent.namespace == "platform-system" and .intent.stack == "hello-stack" and
           .intent.operation == "apply" and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == "v0.6.0" and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
           ((.pinnedReference // "") | . == "" or . == $sha) and
           ((.binding // "") | . == "" or . == $binding)' <<< "$intent" >/dev/null
         intent_hash=$(jq -er '.intentHash' <<< "$intent")
@@ -165,8 +165,10 @@ spec:
           digest=$(sha256sum /workspace/change.plan)
           printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" tofu | sha256sum | cut -d ' ' -f1
         }
-        git clone -q --depth 1 --branch v0.6.0 --sparse "$repo" /workspace/source
+        git init -q /workspace/source
         git -C /workspace/source sparse-checkout set "$module"
+        git -C /workspace/source fetch -q --depth 1 "$repo" "$revision"
+        git -C /workspace/source checkout -q --detach FETCH_HEAD
         [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
         iacstack resolve --reference "$revision" --binding "$binding"
         cd "/workspace/source/$module"
@@ -395,13 +397,13 @@ spec:
         umask 077
         intent=$(iacstack intent read)
         repo=https://github.com/iacstack/iac-stack-controller.git
-        module=website/static/examples/quickstart/module
-        revision=ec20cee51f28b1d1ff482939f8c433f3ed59cad6
+        module=website/static/examples/kind-lab/module
+        revision=8e587214a600e5daca6842bf0ee6cc6e463990f6
         binding=kind:iacstack-quickstart/hello-stack
         jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" --arg binding "$binding" '
           .intent.namespace == "platform-system" and .intent.stack == "hello-stack" and
           .intent.operation == "apply" and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == "v0.6.0" and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
           ((.pinnedReference // "") | . == "" or . == $sha) and
           ((.binding // "") | . == "" or . == $binding)' <<< "$intent" >/dev/null
         intent_hash=$(jq -er '.intentHash' <<< "$intent")

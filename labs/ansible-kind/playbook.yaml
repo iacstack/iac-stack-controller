@@ -10,8 +10,27 @@
     api_headers:
       Authorization: "Bearer {{ lookup('ansible.builtin.file', token_dir + '/token') }}"
     desired_data:
-      index.html: "<!doctype html><title>IaC Stack Ansible</title><h1>managed-by-ansible</h1>"
+      index.html: >-
+        <!doctype html>{% if lab_show_title %}<title>IaC Stack Ansible</title>{% endif %}<h1>{{ lab_heading }}</h1>
   tasks:
+    - name: Validate the two typed lab values before any API access
+      ansible.builtin.assert:
+        that:
+          - lab_heading is string
+          - lab_show_title is boolean
+        quiet: true
+      tags: [projection]
+
+    - name: Check the local projection fixture without contacting Kubernetes
+      ansible.builtin.assert:
+        that:
+          - lab_heading == '007'
+          - lab_show_title is false
+          - desired_data['index.html'] == '<!doctype html><h1>007</h1>'
+          - lab_unrelated is not defined
+        quiet: true
+      tags: [never, projection]
+
     - name: Inspect the page ConfigMap
       ansible.builtin.uri:
         url: "{{ api_url }}/ansible-nginx-page"

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 import yaml
 
@@ -149,6 +150,21 @@ def restart_controller():
     kube("rollout", "status", deployment, "--timeout=180s", timeout=195)
 
 
+def approval_metric():
+    # Only the isolated test operator reads this endpoint. Runners do not get
+    # proxy access. Wait for the cache after rollout, then require a real gate.
+    path = f"/api/v1/namespaces/{PLATFORM}/services/http:iacstack-controller-metrics:metrics/proxy/metrics"
+    state = f'iacstack_stack_state{{namespace="{PLATFORM}",stack="{STACK}",state="approval"}} 1'
+    prefix = f'iacstack_approval_wait_start_timestamp_seconds{{namespace="{PLATFORM}",stack="{STACK}"}} '
+    for _ in range(15):
+        lines = command("kubectl", "get", "--raw", path).splitlines()
+        timestamps = [float(line[len(prefix):]) for line in lines if line.startswith(prefix)]
+        if state in lines and len(timestamps) == 1 and timestamps[0] > 0:
+            return timestamps[0]
+        time.sleep(1)
+    raise AssertionError("missing bound approval metric")
+
+
 def verify_gate(template_uid):
     can(TARGET, "create", "iacstackclaims.iacstack.io", True)
     for account in ("check-readonly", "check-results"):
@@ -161,12 +177,14 @@ def verify_gate(template_uid):
     require(binding["controllerClaim"] and binding["reviewDigest"] and stack()["capabilities"]["check"])
     require(cli("status") and cli("steps") and cli("logs", "--step", "plan"))
     review(first, REVIEWED)
+    since = approval_metric()
     updated = patch(reconciliation={"driftCheckInterval": "1h", "retryPolicy": {
         "strategy": "Fixed", "interval": "1m", "maxRetries": 1}})
     wait("observedGeneration", updated["metadata"]["generation"])
     restart_controller()
     wrong_plan("0" * 64)
     current = pending(1)
+    require(approval_metric() == since)
     for field in ("workflowUID", "intentHash", "approval", "attempt", "integration"):
         require(current[field] == first[field])
     require(not get("iacstackapprovals")["items"] and not get("iacstackclaims")["items"])

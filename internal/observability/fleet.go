@@ -42,7 +42,17 @@ func readFleet(o *unstructured.Unstructured, now time.Time) fleetSnapshot {
 		return snapshot
 	}
 	validContract := c.Reason != "InvalidIntent" && c.Reason != "IntegrationChanged" && c.Reason != "UnknownWorkflow" && c.Reason != "InvalidExecutionContract" && c.Reason != "InvalidExecution" && c.Reason != "ExecutionMissing"
-	bound := revisionCurrent && deletingCurrent && validContract && execution.ValidOpaque(stringValue(run["workflowUID"])) && stringValue(intent["uid"]) == string(o.GetUID()) && o.GetUID() != "" && integer(intent["generation"]) == o.GetGeneration() && integer(run["sequence"]) > 0 && len(validation.IsDNS1123Subdomain(stringValue(run["workflow"]))) == 0 && len(validation.IsDNS1123Label(stringValue(object(run["integration"])["namespace"]))) == 0
+	// A fresh observation can retain an earlier attempt across schedule edits.
+	bound := revisionCurrent &&
+		deletingCurrent &&
+		validContract &&
+		execution.ValidOpaque(stringValue(run["workflowUID"])) &&
+		stringValue(intent["uid"]) == string(o.GetUID()) &&
+		o.GetUID() != "" &&
+		execution.MatchesGeneration(o, integer(intent["generation"]), run) &&
+		integer(run["sequence"]) > 0 &&
+		len(validation.IsDNS1123Subdomain(stringValue(run["workflow"]))) == 0 &&
+		len(validation.IsDNS1123Label(stringValue(object(run["integration"])["namespace"]))) == 0
 	pending := bound && managedApprovalPending(run, now)
 	snapshot.state = fleet.State(*c, pending)
 	if bound && c.Reason != "InvalidExecution" && c.Reason != "ExecutionMissing" {

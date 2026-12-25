@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/prometheus/client_golang/prometheus"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -198,5 +199,56 @@ func TestAnnotationOnlyRevisionAndDeletionInvalidateAttemptDiagnostics(t *testin
 	object(object(stack.Object["status"])["conditions"].([]any)[0])["reason"] = "IntegrationChanged"
 	if got := readFleet(stack, now); got.decision != "Unknown" || got.approvalSince != 0 {
 		t.Fatal("invalid integration kept diagnostics", got)
+	}
+}
+
+func TestFleetPreservesOnlyCurrentApprovalAcrossScheduleEdits(t *testing.T) {
+	now := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC)
+	for name, schedule := range map[string]Data{
+		"interval": {"mode": "Continuous", "driftCheckInterval": "1h"},
+		"cron":     {"driftCheckSchedule": Data{"cron": "0 * * * *", "timeZone": "UTC"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			o := fleetFixture()
+			status := object(o.Object["status"])
+			run := object(status["execution"])
+			run["trigger"] = "DriftCheck"
+			object(run["intent"])["operation"] = "apply"
+			run["definitionDigest"] = execution.DefinitionDigest(o)
+			before := readFleet(o, now)
+			if before.state != "approval" || before.decision != "RequireApproval" || before.approvalSince == 0 {
+				t.Fatal("expected a bound approval before editing", before)
+			}
+			object(o.Object["spec"])["reconciliation"] = schedule
+			o.SetGeneration(3)
+			if got := readFleet(o, now); got.state != "unknown" || got.approvalSince != 0 || got.decision != "Unknown" {
+				t.Fatal("stale observation exposed a gate", got)
+			}
+			status["observedGeneration"] = o.GetGeneration()
+			object(status["conditions"].([]any)[0])["observedGeneration"] = o.GetGeneration()
+			if got := readFleet(o, now); got != before {
+				t.Errorf("observed schedule edit changed the same pending approval: before=%+v after=%+v", before, got)
+			}
+			for reason, invalidate := range map[string]func(*unstructured.Unstructured){
+				"input": func(s *unstructured.Unstructured) {
+					object(s.Object["spec"])["inputs"] = Data{"private-input": "changed"}
+				},
+				"missing-digest": func(s *unstructured.Unstructured) {
+					delete(object(object(s.Object["status"])["execution"]), "definitionDigest")
+				},
+				"unclaimed-readonly": func(s *unstructured.Unstructured) {
+					object(object(s.Object["spec"])["reconciliation"])["driftCheckMode"] = "ReadOnly"
+				},
+				"revision": func(s *unstructured.Unstructured) { s.SetAnnotations(map[string]string{"iacstack.io/revision": "new"}) },
+				"uid":      func(s *unstructured.Unstructured) { s.SetUID("different-stack") },
+				"deletion": func(s *unstructured.Unstructured) { at := metav1.NewTime(now); s.SetDeletionTimestamp(&at) },
+			} {
+				changed := o.DeepCopy()
+				invalidate(changed)
+				if got := readFleet(changed, now); got.state == "approval" || got.approvalSince != 0 || got.decision != "Unknown" {
+					t.Errorf("retained stale approval after %s: %+v", reason, got)
+				}
+			}
+		})
 	}
 }

@@ -57,8 +57,15 @@ class AutoMode(unittest.TestCase):
                          env["EKS_QUALIFICATION_PROFILE"])
         lab = candidate / "website/static/examples/eks-lab"
         runner = next(yaml.safe_load_all((lab / "quickstart-runner.yaml").read_text()))
-        values = yaml.safe_load((lab / "quickstart-values.yaml").read_text())["workflows"][0]
-        stack = yaml.safe_load((lab / "quickstart-pvc-stack.yaml").read_text())["spec"]
+        values = yaml.safe_load((lab / "quickstart-native.yaml").read_text())
+        self.assertEqual(values["workflows"], [])
+        native, = values["nativeWorkflows"]
+        self.assertEqual(native.get("engine", "argo"), "argo")
+        resource = yaml.safe_load((lab / "quickstart-pvc-stack.yaml").read_text())
+        stack = resource["spec"]
+        self.assertEqual(resource["metadata"]["namespace"], "platform-system")
+        self.assertEqual(values["controller"]["stackNamespace"], resource["metadata"]["namespace"])
+        self.assertEqual(native["stackNamespace"], resource["metadata"]["namespace"])
         raw = (lab / "quickstart-pvc.yaml").read_text()
         pvc, template = yaml.safe_load_all(raw)
         spec = template["spec"]
@@ -67,9 +74,9 @@ class AutoMode(unittest.TestCase):
         self.assertEqual(runner["metadata"]["namespace"], "argo-workflows")
         self.assertEqual(runner["metadata"]["namespace"], template["metadata"]["namespace"])
         self.assertEqual(runner["metadata"]["name"], spec["serviceAccountName"])
-        self.assertEqual(values["namespace"], template["metadata"]["namespace"])
-        self.assertEqual(values["serviceAccountName"], spec["serviceAccountName"])
-        self.assertEqual(values["templateRef"]["name"], template["metadata"]["name"])
+        self.assertEqual(template["kind"], "WorkflowTemplate")
+        self.assertEqual(native["namespace"], template["metadata"]["namespace"])
+        self.assertEqual(native["serviceAccountName"], spec["serviceAccountName"])
         self.assertEqual(stack["workflowRef"]["name"], template["metadata"]["name"])
         self.assertEqual(stack["lifecycle"]["deletionPolicy"], "Retain")
         self.assertEqual(pvc["kind"], "PersistentVolumeClaim")

@@ -23,14 +23,24 @@ Antes de provisionar, a plataforma precisa validar os [pré-requisitos do Auto M
 o ciclo de vida dos volumes e uma associação Pod Identity dedicada ao runner
 do guia, sem acesso S3. Não reutilize a identidade da suíte S3 para esse caso.
 
-Teste offline com PyYAML e checkout limpo da candidata, a partir da raiz da esteira:
+O job offline usa um checkout separado da candidata para os quatro testes
+dependentes da fonte. O teste de PVC verifica o registro nativo de
+`quickstart-native.yaml` do guia, com `workflows: []`. O nome do WorkflowTemplate
+vem da referência direta da stack. Para reproduzir só esses quatro testes
+com PyYAML em Linux, a partir da raiz da esteira:
 
 ```bash
-EKS_CANDIDATE_DIR=/caminho/da/candidata python3 -m unittest discover -s tests/eks -p test_auto_mode.py -v
+export EKS_CANDIDATE_DIR=/caminho/absoluto/da/candidata
+export PARITY_CANDIDATE="$EKS_CANDIDATE_DIR"
+cd tests/eks
+python3 -m unittest -v test_auto_mode.AutoMode.test_frozen_quickstart \
+  test_native_parity.Native.test_all_profiles_no_mutable_retries \
+  test_native_parity.Native.test_group_termination_is_forwarded_to_the_interrupted_engine_once \
+  test_native_parity.Native.test_candidate_hooks_and_shell
 ```
 
-Sem o checkout, apenas as observações sintéticas são testadas. Os manifestos
-são lidos como dados. O teste não consulta AWS nem comprova o principal efetivo.
+Sem o checkout, os casos ignorados não contam como aprovação. Os manifestos
+são lidos como dados. Os testes não consultam AWS nem comprovam o principal efetivo.
 Na sessão futura, confirmar EBS criptografado, política de retenção e os
 principais reais de plan e apply. Testar aprovação, rejeição, drift e recuperação
 do PVC. Confirmar destroy do SG antes de remover state e verificar PV/EBS residuais.

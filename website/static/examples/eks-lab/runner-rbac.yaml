@@ -19,9 +19,11 @@ rules:
   - iacstacks/status
   resourceNames:
   - direct-apply-security-group
-  - manual-approval-security-group
   verbs:
   - patch
+- apiGroups: ["iacstack.io"]
+  resources: ["iacstackclaims"]
+  verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

@@ -24,9 +24,6 @@ spec:
   volumes:
   - name: workspace
     emptyDir: {}
-  - name: sg-root
-    configMap:
-      name: iacstack-lab-sg-root
   arguments:
     parameters:
     - name: intent

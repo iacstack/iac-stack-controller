@@ -38,12 +38,15 @@ workflows:
   serviceAccountName: iacstack-aws-sg
   contract:
     authorization: true
+    controllerClaim: true
+    reviewDigest: true
   parameters:
     input:
       intent: intent
     output:
       executionBinding: execution-binding
       executionProgress: execution-progress
+      approvalRequest: approval-request
       authorizationRequest: authorization-request
       executionResult: execution-result
 - name: governed-opa-aws

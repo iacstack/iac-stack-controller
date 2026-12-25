@@ -36,8 +36,11 @@ git -C /workspace/source checkout -q --detach FETCH_HEAD
 revision="$(git -C /workspace/source rev-parse HEAD)"
 mkdir -p /workspace/source/.iacstack-root
 cd /workspace/source/.iacstack-root
-printf '%s  %s\n' 'f703633a4fbc43caffb31f3be49caecb55870dfc8e81ed8ba2654b42e4df8afb' /sg-root/main.tf | sha256sum -c -
-cp /sg-root/main.tf main.tf
+# Read the lab root directly from the immutable example revision.
+example_revision=ec20cee51f28b1d1ff482939f8c433f3ed59cad6
+git init -q /tmp/lab
+git -C /tmp/lab fetch -q --depth=1 https://github.com/iacstack/iac-stack-controller.git "$example_revision"
+git -C /tmp/lab show "$example_revision:website/static/examples/eks-lab/terraform/security-group/main.tf" > main.tf
 sed -i s/iacstack-lab-sg/iacstack-lab-manual-sg/g main.tf
 "$IAC_ENGINE" init -input=false -backend=false
 "$IAC_ENGINE" validate

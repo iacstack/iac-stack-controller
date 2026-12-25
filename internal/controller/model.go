@@ -175,6 +175,9 @@ func requestFor(run M) (execengine.Request, error) {
 	if err != nil {
 		return execengine.Request{}, invalid
 	}
+	if len(raw) > execengine.MaxRequestBytes {
+		return execengine.Request{}, errRequestTooLarge
+	}
 	req, err := execengine.DecodeRequest(raw, "")
 	if err != nil || req.Identity != execengine.AttemptIdentity(obj(run["intent"]), sequence) {
 		return execengine.Request{}, invalid

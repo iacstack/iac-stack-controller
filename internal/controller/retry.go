@@ -121,6 +121,10 @@ func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructure
 	if err != nil {
 		return "InvalidExecution", nil
 	}
+	next := scheduledEnvelope(obj(run["intent"]), obj(s.Object["status"]), run, "ManualRetry", num(run["attempt"])+1, false)
+	if _, err := reservationRequest(s, next); err != nil {
+		return envelopeReason(err), nil
+	}
 	w, err := target.engine.Get(ctx, req)
 	if err != nil {
 		return "EvidenceUnavailable", err

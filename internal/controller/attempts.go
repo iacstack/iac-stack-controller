@@ -353,7 +353,7 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			return done(nil)
 		}
 	}
-	next := execution(intent, run, trigger, attempt)
+	next := scheduledEnvelope(intent, status, run, trigger, attempt, changed)
 	next["definitionDigest"] = execengine.DefinitionDigest(o)
 	if trigger == "ManualRetry" || trigger == "Retry" || trigger == "DependencyReady" {
 		next["origin"] = origin(run)
@@ -380,20 +380,46 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	if (trigger == "Retry" || trigger == "ManualRetry") && yes(run["delegated"]) {
 		next["delegated"] = true
 	}
-	if (trigger == "Retry" || trigger == "ManualRetry") && len(obj(run["runRequest"])) > 0 {
-		next["verifiedBase"] = run["verifiedBase"]
-		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = copyMap(obj(run["runRequest"])), copyMap(obj(run["baseIntent"])), run["requestAcceptedAt"]
-	}
 	next["integration"] = desiredEngine.Snapshot()
 	if desiredName != "" {
 		next["workflowRef"] = desiredName
+	}
+	if _, err := reservationRequest(o, next); err != nil {
+		values := M{}
+		if trigger == "Retry" {
+			// Close automatic retries without replacing the prior receipt.
+			run["automaticRetriesClosed"] = true
+			delete(run, "nextRetryAt")
+			values["execution"] = run
+		}
+		return done(r.report(ctx, o, "ReconcileBlocked", envelopeReason(err), envelopeMessage(err), values))
+	}
+	values := M{"execution": next, "claim": nil, "result": M{}}
+	if reconcileRequest != nil {
+		// Acknowledge the request in the same CAS as the next attempt.
+		// Losing this write cannot lose the request; restarting after it
+		// keeps the attempt and never consumes that sequence twice.
+		reconcileRequest["workflow"] = next["workflow"]
+		reconcileRequest["acceptedAt"] = r.stamp()
+		values["lastReconcileRequest"] = reconcileRequest
+	}
+	return again(r.report(ctx, o, "Reconciling", "Scheduling", str(next["workflow"]), values))
+}
+
+// Include every wire field before measuring the next identity. Manual retry
+// eligibility and the reservation CAS use this same construction.
+func scheduledEnvelope(intent, status, run M, trigger string, attempt int64, changed bool) M {
+	next := execution(intent, run, trigger, attempt)
+	if (trigger == "Retry" || trigger == "ManualRetry") && len(obj(run["runRequest"])) > 0 {
+		next["verifiedBase"] = run["verifiedBase"]
+		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = copyMap(obj(run["runRequest"])), copyMap(obj(run["baseIntent"])), run["requestAcceptedAt"]
 	}
 	resolved := obj(status["resolvedSource"])
 	if binding := str(resolved["binding"]); binding != "" {
 		next["binding"] = binding
 	}
 	if !changed {
-		if b := str(obj(run["resolvedSource"])["binding"]); b != "" {
+		if b := fallback(str(obj(run["resolvedSource"])["binding"]), str(run["binding"])); b != "" {
 			next["binding"] = b
 		}
 		ref := str(obj(run["resolvedSource"])["reference"])
@@ -408,14 +434,5 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			next["pinnedReference"] = ref
 		}
 	}
-	values := M{"execution": next, "claim": nil, "result": M{}}
-	if reconcileRequest != nil {
-		// Acknowledge the request in the same CAS as the next attempt.
-		// Losing this write cannot lose the request; restarting after it
-		// keeps the attempt and never consumes that sequence twice.
-		reconcileRequest["workflow"] = next["workflow"]
-		reconcileRequest["acceptedAt"] = r.stamp()
-		values["lastReconcileRequest"] = reconcileRequest
-	}
-	return again(r.report(ctx, o, "Reconciling", "Scheduling", str(next["workflow"]), values))
+	return next
 }

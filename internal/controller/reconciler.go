@@ -115,7 +115,7 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			delete(run, "nextAllowedWindow")
 		}
 		switch {
-		case reason == "InvalidIntent" || reason == "UnknownWorkflow" || reason == "IntegrationChanged" || reason == "ExecutionMissing" || reason == "InvalidExecution":
+		case reason == tooLarge || reason == "InvalidIntent" || reason == "UnknownWorkflow" || reason == "IntegrationChanged" || reason == "ExecutionMissing" || reason == "InvalidExecution":
 			projectRetry(run, reason)
 		case attemptEnd(run) == "":
 			projectRetry(run, "ExecutionActive")
@@ -239,8 +239,23 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			return done(r.report(ctx, o, "ReconcileBlocked", "WindowHandshakeRequired", "Drain legacy attempts before enabling windows.", M{"execution": run}))
 		}
 		var err error
-		request, err = requestFor(run)
-		if err != nil || request.Intent.Stack != o.GetName() || request.Intent.Namespace != o.GetNamespace() || request.Intent.UID != string(o.GetUID()) {
+		request, err = reservationRequest(o, run)
+		if err == errRequestTooLarge && canCancel {
+			safe, readErr := r.unsubmittedOversize(ctx, o, run)
+			if readErr != nil {
+				return done(readErr)
+			}
+			if safe {
+				// Keep sequence and receipt correlation. Nothing was submitted:
+				// never manufacture a native finish or acknowledge a new slot.
+				run["phase"], run["result"], run["reason"] = string(execengine.Blocked), "ReconcileBlocked", tooLarge
+				run["observationEndedAt"] = r.stamp()
+				return again(r.report(ctx, o, "ReconcileBlocked", tooLarge, envelopeMessage(err), M{"execution": run}))
+			}
+			// Preserve the uncertainty even if evidence later disappears.
+			run["invalidExecution"] = true
+		}
+		if err != nil {
 			if canCancel {
 				delete(run, "authorization")
 				delete(run, "grant")
@@ -301,10 +316,22 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return done(r.report(ctx, o, "ReconcileBlocked", "InvalidIntent", e.Error(), M{}))
 	}
 	if e == nil && deleting && !equal(status["deletionIntent"], d) {
-		status = copyMap(status)
-		status["deletionIntent"] = d
-		o.Object["status"] = status
-		return again(r.Status().Update(ctx, o))
+		// Do not freeze an unusable destroy target. Continue observing any
+		// active attempt until it drains, including its final source binding.
+		var freezeErr error
+		if d["operation"] == string(execengine.Destroy) {
+			next := scheduledEnvelope(d, status, run, "GitOps", 0, true)
+			_, freezeErr = reservationRequest(o, next)
+		}
+		if freezeErr == nil {
+			status = copyMap(status)
+			status["deletionIntent"] = d
+			o.Object["status"] = status
+			return again(r.Status().Update(ctx, o))
+		}
+		if !active {
+			return done(r.report(ctx, o, "ReconcileBlocked", envelopeReason(freezeErr), envelopeMessage(freezeErr), M{}))
+		}
 	}
 	if e == nil && !deleting && !slices.Contains(o.GetFinalizers(), finalizer) {
 		o.SetFinalizers(append(o.GetFinalizers(), finalizer))

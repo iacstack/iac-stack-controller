@@ -223,6 +223,9 @@ func (r *Reconciler) requestStatus(ctx context.Context, request *unstructured.Un
 }
 func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string, detail ...M) error {
 	message := "The request did not reserve an execution."
+	if reason == tooLarge {
+		message = envelopeMessage(errRequestTooLarge)
+	}
 	if len(detail) == 1 {
 		if key := str(detail[0]["invalidKey"]); inputKey.MatchString(key) {
 			message = "Check runtimeOverrides." + key + " against allowedOverrides and protected names."
@@ -480,7 +483,7 @@ func preservesBase(run M, applying bool) bool {
 	return run["requestResultReason"] == "NoChanges"
 }
 
-func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstructured.Unstructured, status, old M, target desiredExecution, intent, ref M, slot M) (ctrl.Result, error) {
+func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstructured.Unstructured, status, old M, target desiredExecution, intent, ref M, slot M, request *unstructured.Unstructured) (ctrl.Result, error) {
 	trigger := "RunRequest"
 	if slot != nil {
 		trigger = "OnDemand"
@@ -511,6 +514,12 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 		if pin := fallback(str(obj(old["resolvedSource"])["reference"]), str(old["pinnedReference"])); pin != "" {
 			next["pinnedReference"] = pin
 		}
+	}
+	if _, err := reservationRequest(stack, next); err != nil {
+		if request != nil {
+			return again(r.rejectRequest(ctx, request, "Rejected", envelopeReason(err)))
+		}
+		return done(r.report(ctx, stack, "ReconcileBlocked", envelopeReason(err), envelopeMessage(err), M{}))
 	}
 	values := M{"execution": next, "claim": nil, "result": M{}}
 	if slot != nil {
@@ -559,7 +568,7 @@ func (r *Reconciler) reconcileRequestedAttempt(ctx context.Context, stack *unstr
 		if !authorizationRequired(target.engine.Snapshot()) {
 			return true, ctrl.Result{}, r.rejectRequest(ctx, request, "Rejected", "AuthorizationRequired")
 		}
-		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, effective, ref, nil)
+		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, effective, ref, nil, request)
 		return handled(result, err)
 	}
 	if !onDemand(stack) {
@@ -570,7 +579,7 @@ func (r *Reconciler) reconcileRequestedAttempt(ctx context.Context, stack *unstr
 		return true, ctrl.Result{}, err
 	}
 	if slot != nil {
-		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, target.intent, nil, slot)
+		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, target.intent, nil, slot, nil)
 		return handled(result, err)
 	}
 	if !c.changed && len(run) > 0 {

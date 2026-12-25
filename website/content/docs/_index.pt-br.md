@@ -30,5 +30,5 @@ O IaC Stack coordena mudanças de infraestrutura a partir de intenções na API 
 
 - [Aprovação manual no EKS]({{< relref "/docs/eks-labs/manual-approval" >}}): conheça o fluxo de revisão antes do apply. Consulte os pré-requisitos e as limitações do laboratório.
 - [Kind sem AWS]({{< relref "/docs/getting-started/quickstart" >}}): prepare um ambiente local e explore os cenários disponíveis.
-- [CLI de execução]({{< relref "/docs/reference/execution-cli" >}}): acompanhe status, etapas, logs e aprovações.
+- [CLI de execução]({{< relref "/docs/reference/operator-cli" >}}): acompanhe status, etapas, logs e aprovações.
 - [Execuções sob demanda]({{< relref "/docs/reference/run-requests" >}}) e [gatilhos de reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): entenda operações Day 2.

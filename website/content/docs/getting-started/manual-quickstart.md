@@ -4,19 +4,14 @@ weight: 8
 description: Learn the review and approval lifecycle on Kind or EKS.
 ---
 
-This is the recommended learning path. Simplified managed-approval manifests for first provisioning still require qualification. The links below lead to existing procedures; this is not a newly qualified executable recipe.
+Choose one guide and follow it through cleanup. Both previews use managed manual approval and await validation in a clean environment. Review the plain-text plan in your terminal and decide whether the workflow may proceed.
 
-## 1. Prepare the environment
+- **[Kind quickstart · no AWS]({{< relref "/docs/getting-started/quickstart" >}})** — create a ConfigMap with OpenTofu in a disposable local cluster. Use kubectl to review and decide.
+- **[EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}})** — create a security group with Terraform on an existing EKS cluster. Use a disposable AWS account, broad runner permissions, the plugin and HTTPS access to Argo Server. AWS charges apply.
 
-- **Kind** — [Create a local ConfigMap with managed approval]({{< relref "/docs/getting-started/quickstart" >}}). Follow that page through cleanup. No AWS account or CLI plugin is required.
-- **EKS:** [prepare the sandbox]({{< relref "/docs/eks-labs" >}}), including Pod Identity, S3 state and artifacts. Do not run the Direct exercise before Manual.
-- **Existing cluster:** [install with Helm]({{< relref "/docs/getting-started/helm" >}}) and configure the workflow and [approval permissions]({{< relref "/docs/operations/approval" >}}).
+The rest of this page explains how to identify the gate with the CLI. The plugin is optional on Kind.
 
-## 2. Register the workflow and request infrastructure
-
-Follow the [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs/manual-approval" >}}) recipe. Check the alias, runner identity, version and namespace before submitting the stack.
-
-## 3. Follow and review
+## Follow and review
 
 With the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}) installed, replace STACK and NAMESPACE with actual values:
 
@@ -47,11 +42,11 @@ kubectl iacstack reject STACK -n NAMESPACE --plan-id "$REVIEWED_ID"
 
 Include `--field KEY=VALUE` as required by the gate contract. If the execution or plan changes, restart review. These commands do not convert a native gate into managed approval. Do not patch internal Argo nodes to bypass authorization.
 
-## 4. Verify and clean up
+## Verify and clean up
 
 After approval, wait for the result and verify the target ConfigMap or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
 
-Use the [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs/cleanup" >}}) recipe cleanup. Retain does not automatically delete AWS resources.
+Use the [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs" >}}#cleanup) recipe cleanup. Retain does not automatically delete AWS resources.
 
 ## Next steps
 

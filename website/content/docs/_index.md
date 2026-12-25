@@ -8,9 +8,10 @@ IaC Stack coordinates infrastructure changes from intents in the Kubernetes API.
 
 ## Start here
 
-[Understand IaC Stack]({{< relref "/docs/what-is-iacstack" >}}) and decide whether it fits. When you’re ready to try it:
+Choose one guide and follow it through cleanup. Both previews use managed manual approval and await validation in a clean environment. Review the plain-text plan in your terminal and decide whether the workflow may proceed.
 
-**[Create your first stack on Kubernetes]({{< relref "/docs/getting-started" >}})**
+- **[Kind quickstart · no AWS]({{< relref "/docs/getting-started/quickstart" >}})** — create a ConfigMap with OpenTofu in a disposable local cluster. Use kubectl to review and decide.
+- **[EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}})** — create a security group with Terraform on an existing EKS cluster. Use a disposable AWS account, broad runner permissions, the plugin and HTTPS access to Argo Server. AWS charges apply.
 
 [Evaluate the adoption requirements]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 
@@ -28,7 +29,5 @@ IaC Stack coordinates infrastructure changes from intents in the Kubernetes API.
 
 ## Hands-on learning paths
 
-- [Manual approval on EKS]({{< relref "/docs/eks-labs/manual-approval" >}}): learn the review-before-apply flow. Check the lab prerequisites and limitations.
-- [Kind without AWS]({{< relref "/docs/getting-started/quickstart" >}}): prepare a local environment and explore the available scenarios.
-- [Execution CLI]({{< relref "/docs/reference/operator-cli" >}}): inspect status, steps, logs and approvals.
+- [Operator CLI]({{< relref "/docs/reference/operator-cli" >}}): inspect status, steps, logs and approvals.
 - [On-demand executions]({{< relref "/docs/reference/run-requests" >}}) and [reconciliation triggers]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): understand Day 2 operations.

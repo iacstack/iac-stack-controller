@@ -7,7 +7,9 @@ aliases: ["/labs/"]
 
 Run a recipe to see what happens in a real workflow. Choose **Kind** for a disposable local cluster or **AWS** when you already have a sandbox EKS cluster. These are separate tracks.
 
-**Start here** — [Review a local plan and decide whether to create the ConfigMap]({{< relref "/docs/getting-started/quickstart" >}}). This managed Kind example is a preview.
+**Manual approval with a plain-text plan**
+
+[Kind quickstart · no AWS]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}})
 
 ## Local labs with Kind
 
@@ -22,15 +24,19 @@ Run a recipe to see what happens in a real workflow. Choose **Kind** for a dispo
 | Observe drift and reconciliation | [Edit a ConfigMap outside the workflow]({{< relref "/docs/kind-labs" >}}#3-change-a-configmap-outside-the-workflow) and see it restored. |
 | Trigger another run | [Reconcile a ConfigMap on a schedule or through the Kubernetes API]({{< relref "/docs/kind-labs/reconciliation-triggers" >}}). A request does not bypass approval; this is not a native external event listener. |
 
-**Managed approval is a different mode.** [Review and approve from the terminal](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md#try-it) with an explicitly configured workflow, a private Argo artifact repository, and approval permissions. This is not the default Argo pause in the local lab.
+The Kind quickstart records decisions as `IaCStackApproval`. Only the separate native approval exercise uses the Argo form. [Managed approval contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md)
 
 **Nginx and Ansible (separate preview):** the [independent Kind lab](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.md) configures Nginx with a ConfigMap. It uses the earlier v0.3 baseline and is not v0.4-qualified. The ConfigMap drift recipe above uses Terraform or OpenTofu, not Ansible.
 
 ## AWS labs on EKS
 
-**Prerequisites:** an existing sandbox EKS cluster with Linux/amd64 nodes, EKS Pod Identity, a private S3 bucket, and the tools and permissions in the [EKS setup guide]({{< relref "/docs/eks-labs" >}}). These recipes use Terraform, create real AWS resources, and can incur costs. They were not requalified on EKS for this release.
+To create a security group with manual approval, follow the [EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}}) through step 10. The preview includes bucket creation and cleanup. Use a disposable account. AWS charges apply.
 
-- [Manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}): review the HTML plan before allowing the workflow to apply.
+### Advanced exercises in a separate environment
+
+Use the [earlier lab setup]({{< relref "/docs/eks-labs" >}}#how-to-read-the-lab-files) in a separate cluster. The exercises below use a different configuration.
+
+- [HTML report and native Argo approval]({{< relref "/docs/eks-labs/manual-approval" >}}).
 - [Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}): create a security group with no inbound rules and verify it with the AWS CLI.
 - [OPA governance and drift]({{< relref "/docs/eks-labs/opa-governance" >}}): compare auto-apply, denial, and manual review.
 - [Clean up the sandbox lab]({{< relref "/docs/eks-labs/cleanup" >}}) after the run.

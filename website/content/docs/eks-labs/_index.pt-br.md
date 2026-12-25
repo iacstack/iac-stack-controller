@@ -1,6 +1,6 @@
 ---
-title: Quickstart no EKS
-linkTitle: Labs no EKS
+title: Quickstart no EKS com aprovação manual
+linkTitle: Quickstart EKS
 description: Revise o plano no terminal e aprove a criação de um Security Group no EKS Auto Mode.
 weight: 12
 aliases: ["/docs/getting-started/eks/"]
@@ -12,13 +12,17 @@ hide_summary: true
 
 Crie um Security Group na VPC do seu EKS Auto Mode. Primeiro você vê o plano. O Terraform só aplica a mudança depois que você aprova aquele plano e o controller autoriza a execução.
 
-**Prévia para laboratório.** O teste anterior chegou a `Waiting` com aprovação nativa do Argo. Este novo exemplo usa `IaCStackApproval` desde o primeiro provisionamento. A política IAM e o ciclo completo ainda precisam de validação em um EKS limpo. Há custos de AWS.
+**Prévia para laboratório.** O teste anterior chegou a `Waiting` com aprovação nativa do Argo. Este novo exemplo usa `IaCStackApproval` desde o primeiro provisionamento. A política IAM e o ciclo completo ainda precisam de validação em um EKS limpo.
+
+> **Use apenas uma conta AWS descartável.** Para simplificar o teste, o runner recebe permissões amplas de EC2 e S3. Quem consegue executar pods com a conta de serviço do runner pode usar essas permissões. Use um cluster exclusivo com operadores de confiança, sem outros workloads, dados ou acesso compartilhado a outras contas. Há custos de AWS. Em produção, restrinja cada role às ações e aos recursos necessários. [Privilégio mínimo](#least-privilege)
 
 ## Antes de começar
 
 - Use um cluster descartável com EKS Pod Identity, nós Linux amd64 e acesso a GitHub, GHCR, Terraform Registry e APIs AWS. Reserve os namespaces `platform-system` e `argo-workflows` para o lab. Se já há um controller ou um catálogo de aliases, use outro cluster.
-- Use Bash em uma pasta vazia, AWS CLI v2 autenticada, kubectl, Helm, curl, jq, sed e sha256sum. Você precisa instalar CRDs, configurar RBAC, criar bucket e roles, passar a role ao EKS e consultar EC2.
+- Use Bash em uma pasta vazia, AWS CLI v2 autenticada, kubectl, Helm, curl, jq, sed e sha256sum. Você precisa instalar CRDs, configurar RBAC, criar bucket e roles, associar e remover políticas, passar a role ao EKS e consultar EC2.
 - Combine com a plataforma o acesso HTTPS confiável ao Argo Server e um token de curta duração para revisar o plano no passo 7. O Helm sozinho não configura esse acesso.
+
+### Instale o plugin v0.6.0 {#cli}
 
 Se `kubectl iacstack --help` já funciona com a CLI v0.6.0, vá ao passo 0. No Linux ou WSL x86-64 com Docker, você pode extrair o binário da imagem do runner sem instalar Go. Este caminho alternativo ainda precisa de teste em uma máquina limpa.
 
@@ -32,6 +36,7 @@ docker rm "$CID" &&
 printf '%s\n' '#!/usr/bin/env bash' 'exec iacstack kubectl "$@"' > "$BIN/kubectl-iacstack" &&
 chmod +x "$BIN/iacstack" "$BIN/kubectl-iacstack" &&
 export PATH="$BIN:$PATH" &&
+kubectl plugin list &&
 kubectl iacstack --help
 ```
 
@@ -39,7 +44,7 @@ O `PATH` vale para este terminal. Se aparecer `exec: iacstack: not found`, confi
 
 ## 0. Confira a conta, o cluster e a VPC
 
-Abra um Bash separado com `bash`. Cole um bloco por vez na mesma sessão. Se usar um profile, selecione-o agora, por exemplo `export AWS_PROFILE=platform-hub`. Se um comando falhar, pare e corrija a causa. A verificação exige o ARN do cluster comercial no kubeconfig.
+Abra um Bash separado com `bash`. Cole um bloco por vez na mesma sessão. Se usar um profile, selecione-o agora, com `export AWS_PROFILE` e o nome do perfil do sandbox. Se um comando falhar, pare e corrija a causa. A verificação exige o ARN do cluster comercial no kubeconfig.
 
 ```bash
 set -eo pipefail
@@ -50,6 +55,7 @@ NS=platform-system
 SA=iacstack-aws-sg
 ARGO_NS=argo-workflows
 kubectl config current-context
+kubectl cluster-info
 ARN=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
 [[ "$ARN" =~ ^arn:aws:eks:([a-z0-9-]+):([0-9]{12}):cluster/([a-zA-Z0-9_-]+)$ ]] || { echo "Expected EKS ARN" >&2; exit 1; }
 AWS_REGION=${BASH_REMATCH[1]}
@@ -60,7 +66,7 @@ AWS_ACCOUNT_ID=$(aws sts get-caller-identity --region "$AWS_REGION" --query Acco
 [[ "$AWS_ACCOUNT_ID" == "$K8S_ACCOUNT_ID" ]] || { echo "Check AWS_PROFILE" >&2; exit 1; }
 ENDPOINT=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
 LAB_VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER" --region "$AWS_REGION" --output json |
-  jq -er --arg url "$ENDPOINT" '.cluster | select(.status == "ACTIVE" and .endpoint == $url)
+  jq -er --arg url "$ENDPOINT" --arg arn "$ARN" '.cluster | select(.status == "ACTIVE" and .endpoint == $url and .arn == $arn)
     | .resourcesVpcConfig.vpcId | select(test("^vpc-[a-f0-9]+$"))')
 printf 'Account %s | Cluster %s | Region %s | VPC %s\n' "$AWS_ACCOUNT_ID" "$EKS_CLUSTER" "$AWS_REGION" "$LAB_VPC_ID"
 kubectl iacstack --help
@@ -80,6 +86,8 @@ aws s3api put-public-access-block --bucket "$IACSTACK_BUCKET" --region "$AWS_REG
   --public-access-block-configuration 'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'
 aws s3api put-bucket-versioning --bucket "$IACSTACK_BUCKET" --region "$AWS_REGION" \
   --versioning-configuration Status=Enabled
+aws s3api get-bucket-versioning --region "$AWS_REGION" --bucket "$IACSTACK_BUCKET" \
+  --expected-bucket-owner "$AWS_ACCOUNT_ID" --output json | jq -e '.Status == "Enabled"'
 ```
 
 ## 2. Instale o Argo Workflows
@@ -116,43 +124,66 @@ kubectl -n "$ARGO_NS" create configmap iacstack-lab-artifacts \
   "$IACSTACK_BUCKET" "$AWS_REGION" "$AWS_REGION")"
 ```
 
-### Política do laboratório
+### Role do runner para o laboratório descartável
 
-Baixe os modelos fixados no commit da v0.6.0. O filtro limita o estado à stack manual, inclui a listagem de workspaces do Terraform e restringe a exclusão de objetos ao `.tflock`. Revise os dois arquivos antes de criar a role. As condições por tags também alcançam outros grupos com as mesmas tags na região. Use uma conta isolada.
+Revise a política de confiança antes de criar a role. Mantenha as tags de sessão do EKS habilitadas para vincular o acesso ao cluster, namespace e conta de serviço selecionados. [Tags de sessão do EKS](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html)
 
 ```bash
 BASE=https://raw.githubusercontent.com/iacstack/iac-stack-controller
 LAB="$BASE/ec20cee51f28b1d1ff482939f8c433f3ed59cad6/website/static/examples/eks-lab"
 curl -fsSL "$LAB/pod-trust.json" |
-  sed "s/LAB_CLUSTER_NAME/$EKS_CLUSTER/g; s/LAB_SERVICE_ACCOUNT/$SA/g" |
-  jq -e . > trust.json
-curl -fsSL "$LAB/sg-permissions.json" |
-  sed "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g; s/LAB_REGION/$AWS_REGION/g; s/LAB_VPC_ID/$LAB_VPC_ID/g; s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" |
-  jq -e '.Statement |= map(
-    if .Action == "s3:ListBucket" then
-      .Condition.StringLike["s3:prefix"] = ["env:/*","states/manual-approval-security-group/*","artifacts/aws-sg/*"]
-    elif .Action == "s3:DeleteObject" then
-      .Resource |= map(select(endswith("/manual-approval-security-group/terraform.tfstate.tflock")))
-    elif (.Resource | type) == "array" then
-      .Resource |= map(select(contains("direct-apply") | not))
-    else . end)' > runner.json
-cat trust.json runner.json
+  jq -e --arg cluster "$EKS_CLUSTER" --arg arn "$ARN" --arg sa "$SA" '
+    .Statement[0].Condition.StringEquals = {
+      "aws:RequestTag/eks-cluster-arn": $arn,
+      "aws:RequestTag/eks-cluster-name": $cluster,
+      "aws:RequestTag/kubernetes-namespace": "argo-workflows",
+      "aws:RequestTag/kubernetes-service-account": $sa
+    }' > trust.json
+cat trust.json
 ```
 
-### EKS Pod Identity
-
-Associe a role à conta de serviço dos pods. Aguarde a propagação da associação antes de iniciar a stack.
+Crie uma role exclusiva para o runner. Anote o ARN e confira se pertence à conta do passo 0.
 
 ```bash
 ROLE_NAME="iacstack-lab-sg-$LAB_ID"
 ROLE_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$ROLE_NAME" \
   --assume-role-policy-document file://trust.json --query Role.Arn --output text)
-aws iam put-role-policy --region "$AWS_REGION" --role-name "$ROLE_NAME" \
-  --policy-name lab-sg --policy-document file://runner.json
+printf '%s\n' "$ROLE_ARN"
+[[ "$ROLE_ARN" == "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$ROLE_NAME" ]] || exit 1
+```
+
+**Somente para o quickstart.** As duas políticas da AWS abaixo permitem alterar ou apagar recursos além do grupo e do bucket do laboratório. A política de EC2 inclui também Elastic Load Balancing, CloudWatch e Auto Scaling. Associe ambas exclusivamente à role temporária do runner. Confira se aparecem exatamente essas duas políticas. [AmazonEC2FullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2FullAccess.html) · [AmazonS3FullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonS3FullAccess.html)
+
+```bash
+EC2_POLICY=arn:aws:iam::aws:policy/AmazonEC2FullAccess
+S3_POLICY=arn:aws:iam::aws:policy/AmazonS3FullAccess
+aws iam attach-role-policy --role-name "$ROLE_NAME" --policy-arn "$EC2_POLICY"
+aws iam attach-role-policy --role-name "$ROLE_NAME" --policy-arn "$S3_POLICY"
+aws iam list-attached-role-policies --role-name "$ROLE_NAME" --output json |
+  jq -e --arg ec2 "$EC2_POLICY" --arg s3 "$S3_POLICY" '
+    [.AttachedPolicies[].PolicyArn] | sort | select(. == ([$ec2, $s3] | sort))'
+```
+
+### EKS Pod Identity
+
+Associe a role do runner à conta de serviço criada acima. Anote o ID da associação.
+
+```bash
 ASSOC_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
   --cluster-name "$EKS_CLUSTER" --namespace "$ARGO_NS" --service-account "$SA" \
   --role-arn "$ROLE_ARN" --query association.associationId --output text)
 printf '%s %s %s\n' "$ROLE_ARN" "$ASSOC_ID" "$IACSTACK_BUCKET"
+```
+
+Confira cluster, namespace, conta de serviço e role antes de continuar. Aguarde a propagação. Se a associação já existir, inspecione-a antes de alterar algo.
+
+```bash
+aws eks describe-pod-identity-association --region "$AWS_REGION" \
+  --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID" --output json |
+  jq -e --arg cluster "$EKS_CLUSTER" --arg ns "$ARGO_NS" --arg sa "$SA" --arg role "$ROLE_ARN" '
+    .association | select(.clusterName == $cluster and .namespace == $ns
+      and .serviceAccount == $sa and .roleArn == $role and .disableSessionTags != true)
+    | {clusterName, namespace, serviceAccount, roleArn}'
 ```
 
 ### Leitura do plano pelo Argo Server
@@ -181,6 +212,11 @@ READER_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
   --cluster-name "$EKS_CLUSTER" --namespace "$ARGO_NS" --service-account "$SERVER_SA" \
   --role-arn "$READER_ARN" --query association.associationId --output text)
 printf '%s %s\n' "$READER_ARN" "$READER_ID"
+aws eks describe-pod-identity-association --region "$AWS_REGION" \
+  --cluster-name "$EKS_CLUSTER" --association-id "$READER_ID" --output json |
+  jq -e --arg ns "$ARGO_NS" --arg sa "$SERVER_SA" --arg role "$READER_ARN" '
+    .association | select(.namespace == $ns and .serviceAccount == $sa and .roleArn == $role)
+    | {namespace, serviceAccount, roleArn}'
 kubectl -n "$ARGO_NS" rollout restart deployment/argo-workflows-server
 kubectl -n "$ARGO_NS" rollout status deployment/argo-workflows-server --timeout=5m
 ```
@@ -291,6 +327,7 @@ spec:
     deletionPolicy: Retain
 YAML
 set +e
+kubectl iacstack list -n "$NS"
 kubectl iacstack status "$STACK" -n "$NS"
 ```
 
@@ -298,6 +335,7 @@ Repita `status` até aparecer o Workflow. Os steps e os logs só ficam disponív
 
 ```bash
 kubectl iacstack steps "$STACK" -n "$NS"
+kubectl iacstack artifacts "$STACK" -n "$NS"
 kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Validate
 kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Plan
 ```
@@ -353,6 +391,13 @@ test -n "${REVIEW:-}" && test "$REVIEW" = "$(pending_review)" &&
   kubectl iacstack reject "$STACK" -n "$NS" --plan-id "${PLAN_ID:?Review step 7}"
 ```
 
+Após a rejeição, espere `ApprovalRejected` e uma lista vazia se rejeitou a criação. Pule os logs de apply e siga ao passo 10 quando a execução terminar.
+
+```bash
+kubectl iacstack status "$STACK" -n "$NS"
+lab_security_group
+```
+
 ## 9. Confira o resultado na AWS
 
 Após aprovar, acompanhe até `Succeeded` com resultado `Verified`. Confirme um único grupo na VPC esperada e anote o ID.
@@ -364,7 +409,7 @@ kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Apply
 lab_security_group
 ```
 
-## 10. Remova o que o laboratório criou
+## 10. Remova o que o laboratório criou {#cleanup}
 
 **Se criou o grupo**, confirme o ID, a conta e a VPC. Solicite a destruição explícita. Apagar a stack com `Retain` deixaria o grupo na AWS. Se rejeitou a criação e o grupo está ausente, pule a solicitação de destruição.
 
@@ -386,6 +431,9 @@ Com a execução encerrada e o grupo ausente, limpe os recursos exclusivos deste
 ```bash
 (
   set -eo pipefail
+  test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+  test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+  test "$(aws iam get-role --role-name "$ROLE_NAME" --query Role.Arn --output text)" = "$ROLE_ARN"
   lab_security_group | jq -e 'select(length == 0)'
   kubectl delete iacstack "$STACK" -n "$NS" --ignore-not-found
   kubectl delete -f workflow.yaml
@@ -395,17 +443,24 @@ Com a execução encerrada e o grupo ausente, limpe os recursos exclusivos deste
   aws eks delete-pod-identity-association --region "$AWS_REGION" \
     --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID"
   kubectl -n "$ARGO_NS" delete serviceaccount "$SA"
-  aws iam delete-role-policy --region "$AWS_REGION" --role-name "$ROLE_NAME" --policy-name lab-sg
+  aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$EC2_POLICY"
+  aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$S3_POLICY"
+  aws iam list-attached-role-policies --role-name "$ROLE_NAME" --output json |
+    jq -e '.AttachedPolicies | length == 0'
   aws iam delete-role --region "$AWS_REGION" --role-name "$ROLE_NAME"
 )
 unset IACSTACK_ARGO_TOKEN
 ```
+
+A contagem de políticas deve chegar a zero antes de excluir a role. Se a instalação parou antes de criar a stack, remova apenas as associações e os recursos que registrou, incluindo as duas políticas associadas.
 
 Se criou a role de leitura no passo 3, remova-a. Para um Argo compartilhado, peça à plataforma que revogue o acesso ao bucket.
 
 ```bash
 (
   set -eo pipefail
+  test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+  test "$(aws iam get-role --role-name "${READER_ROLE:?}" --query Role.Arn --output text)" = "${READER_ARN:?}"
   aws eks delete-pod-identity-association --region "$AWS_REGION" \
     --cluster-name "$EKS_CLUSTER" --association-id "${READER_ID:?}"
   aws iam delete-role-policy --region "$AWS_REGION" --role-name "${READER_ROLE:?}" --policy-name lab-review
@@ -424,6 +479,26 @@ Se instalou o Argo no passo 2 e nenhum outro fluxo o utiliza, remova-o também.
 ```bash
 helm uninstall argo-workflows -n "$ARGO_NS"
 ```
+
+## Privilégio mínimo para produção {#least-privilege}
+
+Para uma avaliação separada, gere uma política mais restrita a partir do modelo da v0.6.0. Este exemplo usa as variáveis dos passos 0 a 3 e grava um arquivo local. Ainda requer validação em EKS. Manter FullAccess associado invalidaria o teste de privilégio mínimo.
+
+```bash
+curl -fsSL "$LAB/sg-permissions.json" |
+  sed "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g; s/LAB_REGION/$AWS_REGION/g; s/LAB_VPC_ID/$LAB_VPC_ID/g; s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" |
+  jq -e '.Statement |= map(
+    if .Action == "s3:ListBucket" then
+      .Condition.StringLike["s3:prefix"] = ["env:/*","states/manual-approval-security-group/*","artifacts/aws-sg/*"]
+    elif .Action == "s3:DeleteObject" then
+      .Resource |= map(select(endswith("/manual-approval-security-group/terraform.tfstate.tflock")))
+    elif (.Resource | type) == "array" then
+      .Resource |= map(select(contains("direct-apply") | not))
+    else . end)' > runner.json
+cat runner.json
+```
+
+Teste com uma role restrita e separada. Valide a chave de state, contenção e liberação do lock, gravação e leitura de artefatos, tags de EC2 e limpeza. Confirme negativas fora dos caminhos, da VPC e das tags previstas. Revise a reutilização de tags em outros grupos e restrinja eventual acesso ao KMS à chave necessária. [Boas práticas do IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html)
 
 ## Se algo falhar
 

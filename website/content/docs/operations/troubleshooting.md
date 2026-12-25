@@ -10,11 +10,13 @@ On an existing installation, the new columns require the updated CRD. See [Helm 
 
 ## Read one stack’s diagnostics {#stack-status}
 
-For a local CLI installation, build from the release tag with the Go version declared in `go.mod`. The kubectl plugin wraps that binary, so both must be on `PATH`.
+On Linux or WSL x86-64 with Docker, [extract the v0.6.0 CLI and install the plugin]({{< relref "/docs/eks-labs" >}}#cli). Run only that installation block. It needs no AWS account.
+
+Alternatively, build from the release tag with the Go version declared in `go.mod`. The kubectl plugin wraps that binary, so both must be on `PATH`.
 
 ```bash
-git clone --depth 1 --branch v0.5.0 https://github.com/iacstack/iac-stack-controller.git iacstack-v0.5.0
-cd iacstack-v0.5.0
+git clone --depth 1 --branch v0.6.0 https://github.com/iacstack/iac-stack-controller.git iacstack-v0.6.0
+cd iacstack-v0.6.0
 mkdir -p "$HOME/.local/bin"
 go build -o "$HOME/.local/bin/iacstack" ./cmd/iacstack
 install -m 0755 examples/composable-pipeline/kubectl-iacstack "$HOME/.local/bin/kubectl-iacstack"
@@ -22,7 +24,7 @@ export PATH="$HOME/.local/bin:$PATH"
 kubectl plugin list
 ```
 
-Use the v0.5.0 plugin to inspect a stack and its same-name reconcile request slot:
+Use the v0.6.0 plugin to inspect a stack and its same-name reconcile request slot:
 
 ```bash
 kubectl iacstack status hello-stack -n platform-system

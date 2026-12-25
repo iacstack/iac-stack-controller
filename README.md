@@ -13,7 +13,16 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
-**Recommended learning path:** [Manual approval quickstart](https://iacstack.io/docs/getting-started/manual-quickstart/) (review, decide, verify). The simplified managed-approval first-provisioning recipe is still pending qualification. The existing [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) is a direct-apply bootstrap that needs neither AWS nor Argo CD. For an existing cluster, follow [installation on Kubernetes](https://iacstack.io/docs/getting-started/helm/); the default integration requires Argo Workflows. Use the [EKS labs](https://iacstack.io/docs/eks-labs/) only in an authorized AWS sandbox.
+## Start here · Comece aqui
+
+Review a plain-text plan and approve or reject it before apply. Both managed approval guides are previews pending clean-environment validation.
+
+| Quickstart | What you will do | Português |
+| --- | --- | --- |
+| [Kind · local](https://iacstack.io/docs/getting-started/quickstart/) | Use OpenTofu to create a ConfigMap on your computer. No AWS account required. | [Kind · sem AWS](https://iacstack.io/pt-br/docs/getting-started/quickstart/) |
+| [EKS · AWS sandbox](https://iacstack.io/docs/eks-labs/) | Use Terraform to create a security group in an existing EKS sandbox. Requires a disposable account, broad runner permissions and trusted Argo Server access. AWS charges apply. | [EKS · conta AWS descartável](https://iacstack.io/pt-br/docs/eks-labs/) |
+
+Em ambos os guias, revise o plano em texto e aprove ou rejeite a mudança. As duas prévias ainda aguardam homologação em ambiente limpo. O laboratório EKS usa permissões amplas e pode gerar custos.
 
 ## v0.6.0
 
@@ -23,7 +32,7 @@ This release adds [periodic remediation windows, delegated retry and dependency 
 
 ## What a stack looks like
 
-This `IaCStack` from the [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) points to a Terraform module, passes an input, and selects the `direct` workflow alias. The workflow creates a ConfigMap locally, without an AWS account.
+The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) registers the `manual-lab` alias. This stack selects it and supplies the message that OpenTofu will write to the ConfigMap after approval.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -35,22 +44,22 @@ spec:
   sourceRef:
     repository: https://github.com/iacstack/iac-stack-controller.git
     path: website/static/examples/quickstart/module
-    version: main
+    version: v0.6.0
   workflowRef:
-    name: direct
+    name: manual-lab
   inputs:
-    message: Hello from IaCStack
+    message: Hello from Kind
   lifecycle:
     deletionPolicy: Retain
 ```
 
-After the quickstart installs the CLI and applies the example, check its status:
+The Kind guide uses built-in `kubectl` for review and approval. With the [optional plugin](https://iacstack.io/docs/operations/troubleshooting/#stack-status) installed, you can also inspect status.
 
 ```sh
 kubectl iacstack status hello-stack -n platform-system
 ```
 
-The first lines after the stack is verified:
+After approval and verification, expect these fields.
 
 ```text
 STACK                platform-system/hello-stack
@@ -117,9 +126,7 @@ Start with `kubectl iacstack status STACK -n NAMESPACE` to see the recorded atte
 
 ## Install and create a stack
 
-Use the [Kubernetes installation guide](https://iacstack.io/docs/getting-started/helm/) to install the `0.6.0` Helm chart, register the direct workflow and create your first IaCStack. Reuse an existing Argo installation or install it as shown in the guide. The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use `v0.6.0`.
-
-Without a cluster, use the optional [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/). Its workflow creates a ConfigMap with no cloud credentials or local image build.
+Use the [Kubernetes installation guide](https://iacstack.io/docs/getting-started/helm/) to install the `0.6.0` Helm chart and configure the separate direct-apply example on an existing cluster. Reuse an existing Argo installation or install it as shown in the guide. The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use `v0.6.0`.
 
 [OnDemand requests](https://iacstack.io/docs/tutorials/ondemand-day2/) run individual operations without editing the base stack. [Fleet observability](https://iacstack.io/docs/operations/observability/) adds an optional Prometheus/Grafana view; these tools are not dependencies of the default controller installation.
 
@@ -131,8 +138,9 @@ Workflow registrations use `executionBinding`, `executionProgress`, `authorizati
 
 | Scenario | What you'll see | Kind | EKS |
 | --- | --- | --- | --- |
-| Direct apply | Validate, plan, and apply without an approval or policy gate. | [Quickstart](https://iacstack.io/docs/getting-started/quickstart/) | [Direct apply](https://iacstack.io/docs/eks-labs/direct-apply/) |
-| Manual approval | Pause after plan so a reviewer can approve or reject. No OPA. | [Manual approval](https://iacstack.io/docs/kind-labs/#1-manual-approval) | [Manual approval](https://iacstack.io/docs/eks-labs/manual-approval/) |
+| Managed manual approval | Review the exact plan before apply. | [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) | [EKS quickstart](https://iacstack.io/docs/eks-labs/) |
+| Direct apply | Automatically apply a change in a separate lab. | [Kind labs](https://iacstack.io/docs/labs/) | [Direct apply](https://iacstack.io/docs/eks-labs/direct-apply/) |
+| Native Argo approval | Explore the separate approval flow and optional HTML report on EKS. | [Argo approval](https://iacstack.io/docs/kind-labs/#1-manual-approval) | [HTML plan review](https://iacstack.io/docs/eks-labs/manual-approval/) |
 | OPA governance | Evaluate the plan against a Rego policy and act on the decision. | [OPA governance](https://iacstack.io/docs/kind-labs/#2-opa-governance) | [OPA governance](https://iacstack.io/docs/eks-labs/opa-governance/) |
 
 [Try drift detection with Kind](https://iacstack.io/docs/kind-labs/#3-change-a-configmap-outside-the-workflow) · [Install on an existing Kubernetes cluster](https://iacstack.io/docs/getting-started/helm/)

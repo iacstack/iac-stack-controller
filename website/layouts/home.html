@@ -8,8 +8,8 @@
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
       <p class="iac-hero__summary">{{ T "iac_home_benefit" }}</p>
       <div class="iac-actions">
-        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/manual-quickstart").RelPermalink }}">{{ T "iac_start_manual" }} <span aria-hidden="true">→</span></a>
-        <a class="iac-button" href="{{ (site.GetPage "/docs/labs").RelPermalink }}">{{ T "iac_choose_lab" }}</a>
+        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_kind_quickstart" }} <span aria-hidden="true">→</span></a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/eks-labs").RelPermalink }}">{{ T "iac_eks_quickstart" }}</a>
       </div>
       <div class="iac-hero__note iac-hero__context">
         <p>{{ T "iac_home_argo_requirement" }} <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a></p>
@@ -46,8 +46,8 @@
   </div>
   <div class="iac-home-terminal">
     <div class="iac-home-terminal__bar"><span aria-hidden="true"></span> Bash</div>
-    <pre><code>kind create cluster --name iacstack-quickstart</code></pre>
-    <p>{{ T "iac_home_kind_next" }} <code>hello-stack</code> (<code>Hello from IaCStack</code>).</p>
+    <pre><code>kind create cluster --name iacstack-manual --wait 2m</code></pre>
+    <p>{{ T "iac_home_kind_next" }} <code>hello-stack</code> (<code>Hello from Kind</code>).</p>
   </div>
 </section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-usage-title">

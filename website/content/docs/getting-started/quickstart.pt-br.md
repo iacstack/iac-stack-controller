@@ -1,5 +1,5 @@
 ---
-title: Quickstart com Kind
+title: Quickstart no Kind com aprovação manual
 description: Revise o plano do OpenTofu e decida se ele pode criar um ConfigMap no seu computador.
 weight: 10
 ---
@@ -152,8 +152,10 @@ kubectl -n argo-workflows get pods,pvc
 Com o [plugin opcional]({{< relref "/docs/reference/operator-cli" >}}), veja os passos e os logs sem abrir a interface do Argo.
 
 ```bash
+kubectl iacstack list -n platform-system
 kubectl iacstack status hello-stack -n platform-system
 kubectl iacstack steps hello-stack -n platform-system
+kubectl iacstack artifacts hello-stack -n platform-system
 kubectl iacstack logs hello-stack -n platform-system --step OpenTofu-Plan
 ```
 

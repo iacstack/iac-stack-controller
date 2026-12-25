@@ -8,9 +8,10 @@ O IaC Stack coordena mudanças de infraestrutura a partir de intenções na API 
 
 ## Comece aqui
 
-[Entenda o IaC Stack]({{< relref "/docs/what-is-iacstack" >}}) e veja se atende ao que você precisa. Quando quiser testar:
+Escolha um ambiente e siga o mesmo guia até a limpeza. As duas prévias usam aprovação manual gerenciada e aguardam homologação em ambiente limpo. Revise o plano em texto no terminal e decida se o workflow pode prosseguir.
 
-**[Crie sua primeira stack no Kubernetes]({{< relref "/docs/getting-started" >}})**
+- **[Quickstart Kind · sem AWS]({{< relref "/docs/getting-started/quickstart" >}})** — crie um ConfigMap com OpenTofu em um cluster local descartável. Basta o kubectl para revisar e decidir.
+- **[Quickstart EKS · AWS]({{< relref "/docs/eks-labs" >}})** — crie um Security Group com Terraform em um EKS existente. Use uma conta AWS descartável, com permissões amplas para o runner, o plugin e acesso HTTPS ao Argo Server. Há custos de AWS.
 
 [Avalie os requisitos de adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 
@@ -28,7 +29,5 @@ O IaC Stack coordena mudanças de infraestrutura a partir de intenções na API 
 
 ## Trilhas práticas
 
-- [Aprovação manual no EKS]({{< relref "/docs/eks-labs/manual-approval" >}}): conheça o fluxo de revisão antes do apply. Consulte os pré-requisitos e as limitações do laboratório.
-- [Kind sem AWS]({{< relref "/docs/getting-started/quickstart" >}}): prepare um ambiente local e explore os cenários disponíveis.
-- [CLI de execução]({{< relref "/docs/reference/operator-cli" >}}): acompanhe status, etapas, logs e aprovações.
+- [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}): acompanhe status, etapas, logs e aprovações.
 - [Execuções sob demanda]({{< relref "/docs/reference/run-requests" >}}) e [gatilhos de reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): entenda operações Day 2.

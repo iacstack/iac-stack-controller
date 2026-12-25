@@ -27,7 +27,52 @@ def check_platform(case, cluster, classes, association, runner, role):
     case.assertIs(association["disableSessionTags"], False)
 
 
+def state_binding(case, sc, claim, pv, disk):
+    """Join redacted PVC, PV and EBS observations without reading state or contacting a cluster."""
+    meta = claim["metadata"]
+    case.assertEqual((meta["namespace"], meta["name"]), ("argo-workflows", "iacstack-manual-sg-state"))
+    case.assertEqual(claim["status"]["phase"], "Bound")
+    case.assertEqual(pv["status"]["phase"], "Bound")
+    for key in ("namespace", "name", "uid"):
+        case.assertTrue(meta[key])
+        case.assertEqual(pv["spec"]["claimRef"][key], meta[key])
+    for obj in (claim, pv):
+        case.assertEqual(obj["spec"]["storageClassName"], sc["metadata"]["name"])
+    case.assertEqual(claim["spec"]["volumeName"], pv["metadata"]["name"])
+    case.assertEqual(pv["spec"]["persistentVolumeReclaimPolicy"], sc["reclaimPolicy"])
+    csi = pv["spec"]["csi"]
+    case.assertEqual(csi["driver"], "ebs.csi.eks.amazonaws.com")
+    case.assertTrue(csi["volumeHandle"])
+    case.assertEqual(csi["volumeHandle"], disk["VolumeId"])
+    case.assertIs(disk["Encrypted"], True)
+    case.assertTrue(pv["metadata"]["uid"])
+    return meta["uid"], pv["metadata"]["uid"], disk["VolumeId"]
+
+
 class AutoMode(unittest.TestCase):
+    def test_state_binding_distinguishes_recreated_volumes(self):
+        sc = dict(metadata=dict(name="ebs"), reclaimPolicy="Retain")
+        meta = dict(namespace="argo-workflows", name="iacstack-manual-sg-state", uid="claim-1")
+        claim = dict(metadata=meta, status=dict(phase="Bound"),
+                     spec=dict(storageClassName="ebs", volumeName="state-pv"))
+        pv = dict(metadata=dict(name="state-pv", uid="pv-1"), status=dict(phase="Bound"),
+                  spec=dict(storageClassName="ebs", persistentVolumeReclaimPolicy="Retain",
+                            claimRef=meta.copy(), csi=dict(driver="ebs.csi.eks.amazonaws.com",
+                                                          volumeHandle="disk-1")))
+        disk = dict(VolumeId="disk-1", Encrypted=True)
+        first = state_binding(self, sc, claim, pv, disk)
+        self.assertEqual(first, ("claim-1", "pv-1", "disk-1"))
+        for other_claim, other_disk in (
+            (dict(claim, metadata=dict(meta, uid="new-claim")), disk),
+            (dict(claim, metadata=dict(meta, name="workspace")), disk),
+            (claim, dict(disk, VolumeId="other-disk")),
+            (claim, dict(disk, Encrypted=False)),
+        ):
+            with self.assertRaises(AssertionError):
+                state_binding(self, sc, other_claim, pv, other_disk)
+        replacement = dict(pv, metadata=dict(pv["metadata"], uid="pv-2"))
+        self.assertNotEqual(first, state_binding(self, sc, claim, replacement, disk))
+
     def test_platform_fixtures(self):
         cluster = {"name": "lab", "computeConfig": {"enabled": True},
                    "storageConfig": {"blockStorage": {"enabled": True}}}

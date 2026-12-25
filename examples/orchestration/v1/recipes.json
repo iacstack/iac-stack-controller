@@ -1,0 +1,44 @@
+{
+  "terraform": [
+    "plan",
+    "workspace-a",
+    "clean",
+    "lineage-a"
+  ],
+  "opentofu": [
+    "plan",
+    "workspace-b",
+    "clean",
+    "lineage-b"
+  ],
+  "ansible": [
+    "install-agent",
+    "localhost",
+    "healthy",
+    "inventory-a"
+  ],
+  "shell": [
+    "configure",
+    "sandbox",
+    "enabled",
+    "file-a"
+  ],
+  "aws-cli": [
+    "stop",
+    "vm-a",
+    "stopped",
+    "account-a:region-a:enrolled"
+  ],
+  "azure-cli": [
+    "stop",
+    "vm-b",
+    "stopped",
+    "tenant-b:subscription-b:group-b"
+  ],
+  "custom": [
+    "rotate",
+    "local-service",
+    "version-2",
+    "catalog-a"
+  ]
+}

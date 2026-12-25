@@ -204,3 +204,7 @@ Stop on missing permissions, incomplete input or any incompatible value. Preserv
 ## OnDemand operations
 
 `spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing inputs of the same JSON type and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/).
+
+## Development projections
+
+Existing v1alpha1 resources keep the same operations. Read optional status.execution.reviewBinding and status.driftObservation using the [consumer compatibility rules](design/rfc-011-consumer-compatibility.md). Never infer a permission, duration or successful closure from an omitted projection. See the [offline kit](../examples/orchestration/v1/README.md).

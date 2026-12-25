@@ -3,7 +3,9 @@ title: IaC Stack Controller
 description: Kubernetes controller for orchestrating provisioning and Day-2 operations with Terraform, OpenTofu, Ansible, and scripts.
 ---
 
-**A consistent way to request, approve, and track infrastructure changes.**
+**Orchestrate infrastructure changes on Kubernetes**
+
+Development preview · [Run on demand]({{< relref "/docs/operations/orchestration#run-on-demand" >}}) · [Monitor and repair drift]({{< relref "/docs/operations/orchestration#monitor-and-repair-drift" >}})
 
 IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
 

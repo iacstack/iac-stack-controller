@@ -1,0 +1,12 @@
+{
+  "typed-inputs/argo.yaml": "bfb9d6d7460de146a5f64f8acec19d67572d4caf139675d24c0170e9e88f291d",
+  "typed-inputs/tekton.yaml": "57e067fc22ee1291f74bfd03221dd0c2bcafbf2fd72789a2eaee1c92a582f970",
+  "typed-inputs/main.tf": "573cfda87fc2a763c003af674984959945eb4ebb9d7faa5dec3ab1e1fb9f06ca",
+  "typed-inputs/run.py": "78def16cc00de6d24bd79d6e3a44dc88b8940851d7feca5e143c3c4a9d708d50",
+  "typed-inputs/stack.yaml": "999fe037e23c2d2dfe1aac3644d6c540c1207c5204e95cd905fcf8f7026ad905",
+  "composable-pipeline/direct/workflow.yaml": "679eb21f8f64ff862aef2e7c03d94c98cfe152ebd70b622d2ef006919e35d8f8",
+  "composable-pipeline/manual/workflow.yaml": "183262b9f808a6624725054e5d4debab081be6d081527150acf444152d7347f3",
+  "composable-pipeline/combined/workflow.yaml": "fb004402a80fa439b35d4b964abdc07bd298200e38fec160484ee3a41986dc21",
+  "day2-ondemand/stack.yaml": "4d56b6e718c1029f43bbc037b648c98c4b483fe45833becba71075127bf30f88",
+  "day2-ondemand/workflow.yaml": "4cbe4a88802dd5aae4694b0e6754d0570bb10bd68054574d03763988c89ab4e2"
+}

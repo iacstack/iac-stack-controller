@@ -1,4 +1,7 @@
-iac_home_headline: Um jeito consistente de pedir, aprovar e acompanhar mudanças de infraestrutura.
+iac_home_headline: Orquestre mudanças de infraestrutura no Kubernetes
+iac_preview: Prévia em desenvolvimento
+iac_demand: Executar sob demanda
+iac_repair: Monitorar e corrigir drift
 iac_home_summary: IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
 iac_home_benefit: Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.
 iac_start: Primeiros passos

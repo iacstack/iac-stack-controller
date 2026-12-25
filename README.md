@@ -5,7 +5,15 @@
 
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/iacstack/iac-stack-controller)](https://github.com/iacstack/iac-stack-controller/releases/latest) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
-**A consistent way to request, approve, and track infrastructure changes.**
+**Infrastructure orchestration on Kubernetes** · Development preview
+
+[Run on demand](website/content/docs/operations/orchestration.md#run-on-demand) · [Monitor and repair drift](website/content/docs/operations/orchestration.md#monitor-and-repair-drift)
+
+**Orquestração de infraestrutura no Kubernetes** · Prévia em desenvolvimento
+
+[Executar sob demanda](website/content/docs/operations/orchestration.pt-br.md#executar-sob-demanda) · [Monitorar e corrigir drift](website/content/docs/operations/orchestration.pt-br.md#monitorar-e-corrigir-drift)
+
+[Local integration kit](examples/orchestration/v1/README.md) · [Consumer contract](docs/design/rfc-011-consumer-compatibility.md)
 
 > The v0.7.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
 

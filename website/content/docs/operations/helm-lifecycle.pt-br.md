@@ -4,7 +4,7 @@ description: Atualize ou reverta o controller e preserve as IaCStacks e o state.
 weight: 17
 ---
 
-**v0.7.0.** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
+**Candidata v0.7.0. Homologação pendente.** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
 
 ## Atualize da v0.6.0 para a v0.7.0
 
@@ -21,6 +21,8 @@ helm show chart "$CHART_PACKAGE"
 ```
 
 Aguarde o encerramento de tentativas, decisões e claims. Registre UIDs das stacks, vínculos das execuções, IDs dos recursos, chaves e linhagem do state. Mantenha template e runner atuais até encerrar a última tentativa. Nunca permita que dois controllers controlem a mesma stack.
+
+Conserve os inputs existentes entre aspas quando forem strings. Mantenha restrições de escrita para que somente strings sejam enviadas enquanto houver componentes antigos. Libere [valores JSON nativos]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) só após conferir CRDs, controller, clientes, integrações e runners. Alterar o tipo pode mudar a identidade da intenção.
 
 ### 2. Confira os sete CRDs
 
@@ -65,6 +67,19 @@ Confirme imagem, UIDs das stacks, linhagem do state e recursos antes de reabrir 
 ## Reverta apenas se houver compatibilidade
 
 Interrompa novos pedidos e confira todos os namespaces observados. **Não volte à v0.6.0 com referências nativas ou drift somente leitura em uso.** O controller antigo pode iniciar uma reconciliação normal em um horário reservado à detecção. Primeiro restaure os vínculos estáticos compatíveis e suspenda os agendamentos afetados por meio de migração revisada. Se houver dúvida sobre tentativa, concessão, aprovação, backend ou schema, corrija com uma versão compatível mais nova.
+
+### Confira os inputs persistidos antes do rollback {#legacy-inputs}
+
+Após encerrar as tentativas, **congele todas as gravações**, inclusive GitOps, clientes da API, produtores de pedidos e controllers. Faça um backup protegido e restaurável dos CRs com status, CRDs, valores da release e state. Mantenha o bloqueio durante a verificação e a transição. A lista de vários tipos de recurso não é um snapshot atômico.
+
+Execute da árvore de código revisada da v0.7 com Python 3 e permissão para listar os dois tipos em todos os namespaces. O verificador lê a lista JSON localmente. Mantenha os dados brutos fora do terminal e dos logs de CI. Se a evidência estiver incompleta ou indisponível, pare.
+
+```bash
+set -eo pipefail
+kubectl get iacstacks,iacstackrunrequests -A -o json | python3 tests/acceptance/check_legacy_inputs.py
+```
+
+Pare se houver erro ou qualquer valor que não seja string nos inputs, nas opções de enum, nos overrides de RunRequest ou nos snapshots retidos, inclusive em status e pedidos encerrados. Alterar a spec atual não torna snapshots antigos legíveis. Preserve status, pedidos imutáveis e evidências. Não converta dados em texto para passar no teste. Se a versão anterior não conseguir ler os recursos, corrija com uma versão compatível mais nova. O teste só cobre inputs. Mantenha os schemas atualizados e bloqueie novas gravações incompatíveis enquanto houver leitores antigos.
 
 Escolha a revisão compatível exata em `helm history`. Mantenha os sete CRDs com os schemas atualizados. O Helm restaura a configuração do controller. Esse rollback preserva os efeitos no provedor e o state.
 

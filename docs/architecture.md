@@ -18,7 +18,7 @@ A reservation protects one stack. Two stacks can still address the same state ke
 
 ## Current registration and lifecycle limits
 
-In v0.7 development, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs.
+In v0.7 development, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs. [Native JSON inputs](adr/0018-native-json-inputs.md) retain their types through both adapters. The controller validates representation and replacement constraints. The trusted workflow validates tool variables and target permissions.
 
 ```mermaid
 flowchart LR

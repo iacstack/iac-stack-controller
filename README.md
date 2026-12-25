@@ -29,6 +29,10 @@ Nos três guias, use o [plugin](website/content/docs/getting-started/install-cli
 
 ## Migration from v0.6.0
 
+The v0.7 candidate adds [native JSON inputs](docs/api-reference.md#native-json-inputs) and typed [RunRequest overrides](docs/run-request-api.md). Qualification is pending.
+
+A candidata v0.7 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md). A homologação está pendente.
+
 The [v0.7.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
 
 [Architecture and ownership](docs/architecture.md) · [Implementation and adapters](docs/implementation-architecture.md) · [Seven-resource API](docs/api-reference.md)

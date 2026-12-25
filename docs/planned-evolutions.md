@@ -30,7 +30,7 @@
 | Explicit destruction | `spec.lifecycle.destroy` | Retain field and semantics; default false |
 | Deletion behavior | `spec.lifecycle.destroyResourcesOnDeletion` boolean | `spec.lifecycle.deletionPolicy`: `Retain` or `Destroy`; default `Retain` |
 
-Keep `sourceRef`, `workflowRef`, `dependsOn`, `suspend`, `reconciliation.driftCheckInterval` and `reconciliation.retryPolicy` as defined in the current design. The user-defined keys of `inputs` remain workflow-specific; the initial format is a map of strings. Support for structured/typed inputs is not included in this agreed change and would require a separate design decision.
+Keep `sourceRef`, `workflowRef`, `dependsOn`, `suspend`, `reconciliation.driftCheckInterval` and `reconciliation.retryPolicy` as defined in the current design. The user-defined keys of `inputs` remain workflow-specific; the initial format is a map of strings. [ADR 0018](adr/0018-native-json-inputs.md) records the separate v0.7 development decision for structured values.
 
 The deletion policy changes the API representation, not the intent to preserve the existing safety guarantees. `destroy: true` requests explicit destruction while the CR exists. `deletionPolicy: Destroy` requests governed teardown on CR deletion. Neither bypasses workflow governance or the configured authorization protocol.
 

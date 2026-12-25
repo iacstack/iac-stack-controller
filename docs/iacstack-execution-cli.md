@@ -1,6 +1,6 @@
 # CLI de execução do IaCStack
 
-O binário `iacstack` implementa o lado do workflow no contrato de execução. A pipeline de referência usa a CLI nos runners de exemplo. Workflows próprios podem executar o mesmo binário e publicar os mesmos envelopes pelo Argo. A CLI recebe uma intenção de `iacstack.io/v1alpha1` com `intent.inputs`. [Contrato de execução](iacstack-execution-contract.md) · [Build dos runners de referência](../Dockerfile)
+O binário `iacstack` implementa o lado do workflow no contrato de execução. A pipeline de referência usa a CLI nos runners de exemplo. Workflows próprios podem executar o mesmo binário e publicar os mesmos envelopes pelo Argo. A CLI recebe uma intenção de `iacstack.io/v1alpha1` com `intent.inputs`. Na candidata v0.7, preserve os [valores JSON nativos](iacstack-execution-contract.md#inputs-json-da-tentativa) ao consumir `iacstack intent read`. [Contrato de execução](iacstack-execution-contract.md) · [Build dos runners de referência](../Dockerfile)
 
 ## Comandos
 
@@ -36,7 +36,7 @@ Integrações legadas de reconciliação com autorização desabilitada omitem `
 
 ## Pedido individual: UID do Workflow (v0.5.0)
 
-Para executar `IaCStackRunRequest`, use a CLI v0.5.0 compatível e passe também o UID concreto ao Pod que faz o claim:
+Para executar `IaCStackRunRequest`, use a CLI compatível com o envelope e passe o UID concreto ao Pod que faz o claim.
 
 ```yaml
 env:

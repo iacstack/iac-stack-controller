@@ -4,13 +4,13 @@ description: OnDemand, immutable preconditions, queue limits and safe inspection
 weight: 15
 ---
 
-**Available in v0.5.0.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
+**Individual requests since v0.5.0. JSON replacements in the v0.7 candidate await qualification.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
 
 ## Define once, request separately
 
 `Continuous` remains the default. `spec.reconciliation.mode: OnDemand` records a definition without running on create, edit or a timer. A valid eligible definition waits in `Idle`; this does not mean Verified or no drift. OnDemand rejects drift interval/cron, `lifecycle.destroy: true` and `deletionPolicy: Destroy`. Deletion retains infrastructure. Suspension and dependencies still hold new attempts.
 
-Temporary inputs are constrained by a **map**, with rules for existing string inputs:
+To allow temporary changes, define `allowedOverrides` for existing names. This example uses two strings.
 
 ```yaml
 inputs:
@@ -24,11 +24,39 @@ allowedOverrides:
     enum: [install, verify]
 ```
 
-Each rule requires enum, pattern, or both; both apply together. Patterns match the whole value. maxLength can narrow the limit but cannot be the only rule. No allowlist means no overrides. The Stack spec stays unchanged; the next request without overrides uses its base values.
+For strings use `enum` or a whole-value RE2 `pattern`. When both are present, both apply. `maxLength` can only narrow an existing string rule. For other types use `enum` alone.
+
+## Typed replacements {#typed-replacements}
+
+The v0.7 candidate accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
+
+Use this fragment only on a disposable `sizing-demo` stack with a trusted workflow that accepts both fields. Submitting the request can start an operation.
+
+```yaml
+spec:
+  inputs:
+    operation: verify
+    sizing: {cpu: 0.5, memory: 512}
+  allowedOverrides:
+    operation:
+      enum: [verify, test]
+    sizing:
+      enum:
+        - {cpu: 0.5, memory: 512}
+        - {cpu: 1, memory: 1024}
+```
+
+```bash
+kubectl iacstack run sizing-demo -n lab --name test-sizing-01 \
+  --input operation=test --input-json 'sizing={"cpu":1,"memory":1024}'
+kubectl iacstack request test-sizing-01 -n lab
+```
+
+Each key must already exist and be explicitly allowed. Preserve its JSON type. Non-string inputs require an exact `enum` match. Replacing `sizing` with just `{"cpu":1}` fails because neither choice matches. There is no nested merge or path syntax. Object key order is irrelevant, array order matters and `1.0` equals `1`. A missing rule, type change, forbidden key or invalid value invalidates the entire request. Inspect the request reason without logging values. Retry retains the frozen inputs. A new request with omitted overrides uses the declared base.
 
 ## Submit and follow one identity
 
-Use the v0.5.0 plugin with the same Kubernetes identity for the stack read and strict request creation:
+Use the matching plugin with the same Kubernetes identity for the stack read and strict request creation:
 
 ```bash
 kubectl iacstack run local-day2 --name install-a -n day2-operations \
@@ -58,7 +86,7 @@ spec:
     operation: install
 ```
 
-Use `kubectl create --validate=strict -f request.yaml`. Namespace, stack UID, generation and exact `iacstack.io/revision` bind the definition; a stale request never follows a replacement. An absent revision annotation expects empty, never any revision. The whole spec is immutable. Strict field validation rejects unknown structured fields; other Kubernetes routes can prune them. The controller validates preserved override keys and values before reservation.
+Use `kubectl create --validate=strict -f request.yaml`. Namespace, stack UID, generation and exact `iacstack.io/revision` bind the definition; a stale request never follows a replacement. An absent revision annotation expects empty, never any revision. The whole spec is immutable. Strict field validation rejects unknown structured fields; other Kubernetes routes can prune them. The CRD preserves opaque JSON. The controller checks names, existence in the base, types and allowed values before reservation. A successful create cannot prove these checks passed.
 
 ## Read the result, not just submission
 
@@ -86,9 +114,9 @@ Retain known terminal records under a platform-owned policy; no automatic deleti
 
 Request creation initially belongs to maintainers; the chart installs no generic requester Role. Kubernetes RBAC `create` with resourceNames cannot limit which Stack a new request references. Before delegation, establish an isolated namespace, trusted target-authorizing integration or tested admission boundary. Request-only access is neither target authorization nor business approval; client-supplied actor fields do not authenticate anyone.
 
-Individual requests in either mode require a registered `contract.authorization: true` integration and v0.5.0 runner CLI. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod. Validate the enrolled target, preserve its identity/action context, request authorization and obtain the matching claim before mutation. A matching input pattern alone gives no target permission. Keep credentials/backend/code/workflow/policy/destruction settings out of overrides.
+Individual requests in either mode require a registered `contract.authorization: true` integration and a compatible runner CLI. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod. Validate the enrolled target, preserve its identity/action context, request authorization and obtain the matching claim before mutation. A matching input pattern alone gives no target permission. Keep credentials/backend/code/workflow/policy/destruction settings out of overrides.
 
-Bounds: 32 rules/entries; ASCII keys 1–64; values at most 256 Unicode characters without controls; enum 1–16; whole-value RE2 pattern 1–128; total override keys/values 8192 UTF-8 bytes checked by controller. Invalid entries reject the entire request. The [full API contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/run-request-api.md) defines these details. See [workflow hardening]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) for domain, claim and recovery controls. Controller/CRDs/runner must be upgraded together; Helm does not upgrade installed CRDs automatically.
+Allow up to 32 names or rules. Use ASCII names 1–64 characters long (`[A-Za-z][A-Za-z0-9_]*`), 1–16 distinct `enum` values and 1–128 characters per `pattern`. Override strings allow up to 256 Unicode characters without controls. Count up to 8192 bytes across all overrides. Count every top-level name in UTF-8. For each value add its literal UTF-8 bytes without quotes for strings or its canonical JSON bytes for other types. The result must also meet the [input limits]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}). Validate [domain and authority]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) and [upgrade CRDs and components together]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 ## v0.6.0 EKS field observations
 

@@ -12,6 +12,10 @@ Development scope, pending qualification. Follow the [delivery cycle](../release
 | DX-10 | UID-bound failure details for supported steps and hints for logs. | Validate real native failures and denial of access to logs. Omit uncertain evidence. |
 | DX-11, DX-12 | Sandbox preparation, temporary EC2 role and ownership-aware teardown. | Verify the provider identity and VPC, security group, tags, rules and external drift in EKS. Test denial of cross-VPC, untagged and non-lab changes. No access to S3 is needed for the PVC profile. |
 
+## Native JSON acceptance
+
+[ADR 0018](../adr/0018-native-json-inputs.md) extends one existing field. Preserve the string-only baseline. Cover native types, exact enum replacement, canonical equality and bounds in the API, plugin and runner. Exercise the same envelope on Argo and Tekton. Verify that requests and persisted snapshots block an unsafe application rollback. Track source and exact-package evidence separately.
+
 ## Reuse existing tests by assertion
 
 * DRIFT-01, 08–11, 14–15. Use the [controller regressions](../../internal/controller/run_request_continuous_test.go), runner claim tests and the [identity ADR](../adr/0016-execution-intent-separation.md). Verify hash continuity, no cancellation, current generation for new requests, and upgrade from a v0.6 attempt. Exercise edits before and after claim.

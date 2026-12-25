@@ -50,11 +50,52 @@ O adapter publica um parâmetro global de entrada chamado `intent` na pipeline d
 }
 ```
 
-`workflow` e `intentHash` identificam a tentativa e sua intenção. O hash cobre a representação canônica da intenção, incluindo fonte, inputs, UID, generation, anotação de revisão e operação. Quando presente, `intent.workflowRef.name` integra o hash da intenção e identifica o alias solicitado. Quando ausente, o controller seleciona a integração padrão e fixa o alias resolvido no status da tentativa. `inputs` é um mapa de strings encaminhado integralmente. O controller retira o finalizer para `retain`. As demais operações encaminhadas são `apply` e `destroy`.
+`workflow` e `intentHash` identificam a tentativa e sua intenção. O hash cobre a representação canônica da intenção, incluindo fonte, inputs, UID, generation, anotação de revisão e operação. Quando presente, `intent.workflowRef.name` integra o hash da intenção e identifica o alias solicitado. Quando ausente, o controller seleciona a integração padrão e fixa o alias resolvido no status da tentativa. O controller retira o finalizer para `retain`. As demais operações encaminhadas são `apply` e `destroy`.
 
 `pinnedReference` e `binding` são opcionais. O executor devolve a referência imutável e o vínculo efetivo do destino. O controller fixa a referência usada na tentativa anterior nos próximos retries e checagens periódicas. Para destroy, fixa a referência conhecida. O vínculo acompanha as próximas solicitações da stack. A pipeline verifica seu significado e recusa deriva de backend ou destino.
 
 Ao agendar, o controller monta o nome do Workflow a partir do nome do CR, de um trecho do hash da intenção e da sequência. Substitui pontos por hífens e encurta o prefixo quando necessário para respeitar o limite de 63 caracteres da label dos Pods. As tentativas já registradas são acompanhadas pelo nome persistido em `status.execution.workflow`.
+
+### Inputs JSON da tentativa
+
+A candidata v0.7 envia um único objeto JSON em `intent.inputs` no Argo e no Tekton. Se a stack omitir inputs, o runner recebe `{}`. O texto existente continua como texto. Um RunRequest substitui os valores permitidos no primeiro nível antes da execução. Preserve o envelope original, a identidade da tentativa e o digest para o claim e o resultado.
+
+O contrato `iacstack.io/v1alpha1` aceita strings, números, booleanos, listas e objetos. Recuse `null` em qualquer nível. Use até 32 nomes no primeiro nível, 256 caracteres Unicode por string, oito níveis e 32 KiB no JSON canônico. A profundidade de cada valor inicial é 1. Inteiros devem estar entre −9007199254740991 e 9007199254740991. Frações usam binary64 finito no mesmo intervalo. Evite zero negativo. `1` e `1.0` são equivalentes. A ordem das chaves de um objeto é indiferente e a ordem dos elementos de uma lista importa. Os overrides exigem o tipo da base. O limite dos overrides é de 8192 bytes. Some os bytes UTF-8 de cada nome do primeiro nível e os da string literal sem aspas. Nos demais tipos, conte o nome e os bytes do valor em JSON canônico. Para valores que não são strings, use `enum` exato, sem mesclagem. For compatibility, a string-only map may exceed 32 KiB after JSON escaping if the entire request still fits the original 64 KiB limit.
+
+Estes trechos exemplificam o contrato de um único módulo. Execute com Bash e jq em um diretório privado novo, após verificar a origem e o alvo. O runner recebe `INTENT`. Neste exemplo, aceite apenas `enabled` booleano e `replicas` igual ao número 1 ou 2. Um campo ausente ou inesperado interrompe a etapa.
+
+```bash
+set -euo pipefail
+umask 077
+iacstack intent read | jq -e '
+  .intent.inputs
+  | select(type == "object")
+  | select(keys == ["enabled", "replicas"])
+  | select((.enabled | type) == "boolean")
+  | select(.replicas == 1 or .replicas == 2)
+' > inputs.tfvars.json
+```
+
+Em um módulo inicializado, escolha um comando de plano. Proteja a saída. Antes de qualquer mutação, siga o protocolo de plano salvo, aprovação e claim do workflow.
+
+```bash
+terraform plan -var-file=inputs.tfvars.json
+```
+
+```bash
+tofu plan -var-file=inputs.tfvars.json
+```
+
+Para Ansible, use inventário e playbook de confiança que leiam `deployment.enabled` e `deployment.replicas`. Agrupe os valores validados sob uma chave fixa. Recuse variáveis extras arbitrárias, opções de conexão e caminhos de inventário fornecidos pelo pedido. Revise o comportamento de cada tarefa em modo de checagem antes de executar.
+
+```bash
+jq -e '{deployment: .}' inputs.tfvars.json > vars.json
+ansible-playbook --check -i inventory.ini deploy.yml -e @vars.json
+```
+
+Mantenha os arquivos privados e remova-os após o uso. Nunca avalie inputs como código de shell. Obtenha segredos com a identidade autorizada do runner. O controller delega ao workflow a criação desses arquivos e a validação do domínio da ferramenta.
+
+[ADR 0018](adr/0018-native-json-inputs.md) · [RunRequest](run-request-api.md#typed-replacements)
 
 ### Solicitação individual (v0.5.0)
 
@@ -64,7 +105,7 @@ inclui esse vínculo e os inputs congelados; a configuração base fica separada
 no status. Isso não concede aprovação ou autorização. Envelopes legados omitem
 o campo e preservam seu formato.
 
-O runner de uma solicitação individual precisa da CLI v0.5.0 e define
+O runner de uma solicitação individual precisa de CLI compatível com o envelope e define
 `IACSTACK_WORKFLOW_UID` com o UID real do Argo (`{{workflow.uid}}`) antes de
 `authorization claim`. O claim confere esse UID, o vínculo do pedido e o
 snapshot base, além dos controles existentes. Uma execução com UID substituído

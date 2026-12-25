@@ -4,13 +4,13 @@ description: OnDemand, precondições imutáveis, limites da fila e consulta seg
 weight: 15
 ---
 
-**Disponível na v0.5.0.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
+**Pedidos individuais desde a v0.5.0. Overrides JSON na candidata v0.7, com homologação pendente.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
 
 ## Cadastre uma vez, peça separadamente
 
 `Continuous` continua sendo o padrão. `spec.reconciliation.mode: OnDemand` registra a definição sem executar na criação, edição ou por tempo. Uma definição válida e elegível aguarda em `Idle`; isso não significa Verified ou ausência de drift. OnDemand rejeita intervalo/cron de drift, `lifecycle.destroy: true` e `deletionPolicy: Destroy`. A exclusão retém a infraestrutura. Suspensão e dependências continuam impedindo novas tentativas.
 
-Inputs temporários são limitados por um **mapa** de regras para inputs string já declarados:
+Para permitir troca temporária de valores, declare regras de `allowedOverrides` para inputs existentes. Exemplo com duas strings.
 
 ```yaml
 inputs:
@@ -24,7 +24,35 @@ allowedOverrides:
     enum: [install, verify]
 ```
 
-Cada regra exige enum, pattern ou ambos; quando presentes, ambos valem. Pattern compara o valor inteiro. maxLength pode reduzir o limite, mas não basta sozinho. Sem allowlist, nenhum override é permitido. A spec permanece intacta; o próximo pedido sem overrides usa os valores base.
+Para strings, use `enum` ou `pattern` RE2 sobre o valor completo. Quando ambos existem, ambos se aplicam. `maxLength` apenas restringe uma regra de string existente. Para outros tipos, use apenas `enum`.
+
+## Substituições tipadas {#typed-replacements}
+
+Na candidata v0.7, `--input KEY=VALUE` envia texto e `--input-json KEY=JSON` envia um valor JSON. No Bash, proteja o argumento inteiro com aspas simples. Informe cada chave uma vez entre as duas flags. Por exemplo, `--input replicas=2` envia a string `"2"`. Use `--input-json replicas=2` para enviar um número.
+
+Use o trecho apenas numa stack descartável `sizing-demo` com workflow de confiança que aceite os dois campos. Enviar o pedido pode iniciar uma operação.
+
+```yaml
+spec:
+  inputs:
+    operation: verify
+    sizing: {cpu: 0.5, memory: 512}
+  allowedOverrides:
+    operation:
+      enum: [verify, test]
+    sizing:
+      enum:
+        - {cpu: 0.5, memory: 512}
+        - {cpu: 1, memory: 1024}
+```
+
+```bash
+kubectl iacstack run sizing-demo -n lab --name test-sizing-01 \
+  --input operation=test --input-json 'sizing={"cpu":1,"memory":1024}'
+kubectl iacstack request test-sizing-01 -n lab
+```
+
+Cada chave precisa existir na base e estar autorizada. Preserve seu tipo JSON. Se o valor não for string, ele precisa corresponder exatamente a uma opção de `enum`. Substituir `sizing` apenas por `{"cpu":1}` falha porque nenhuma opção corresponde. A substituição cobre todo o valor, sem mesclagem interna ou sintaxe de caminho. A ordem das chaves é indiferente, a ordem dos itens da lista importa e `1.0` equivale a `1`. Regra ausente, troca de tipo, chave protegida ou valor inválido invalidam o pedido inteiro. Consulte o motivo sem registrar os valores. O retry conserva os inputs da tentativa. Um novo pedido sem overrides usa a base declarada.
 
 ## Envie e acompanhe uma identidade
 
@@ -58,7 +86,7 @@ spec:
     operation: install
 ```
 
-Use `kubectl create --validate=strict -f request.yaml`. Namespace, UID da stack, geração e anotação exata `iacstack.io/revision` fixam a definição; um pedido antigo não acompanha uma stack substituta. Anotação ausente exige vazio, nunca qualquer revisão. Toda a spec é imutável. Validação estrita recusa campos estruturados desconhecidos; outras rotas Kubernetes podem removê-los. O controller valida as chaves/valores preservados antes da reserva.
+Use `kubectl create --validate=strict -f request.yaml`. Namespace, UID da stack, geração e anotação exata `iacstack.io/revision` fixam a definição; um pedido antigo não acompanha uma stack substituta. Anotação ausente exige vazio, nunca qualquer revisão. Toda a spec é imutável. Validação estrita recusa campos estruturados desconhecidos; outras rotas Kubernetes podem removê-los. A CRD preserva o JSON opaco. O controller confere nomes, existência na base, tipos e valores permitidos antes da reserva. Criar o pedido com sucesso não comprova essas verificações.
 
 ## Leia o resultado, além da submissão
 
@@ -86,9 +114,9 @@ Retenha registros terminais conhecidos sob política da plataforma; não há exc
 
 A criação pertence inicialmente aos mantenedores; o chart não instala Role genérico de solicitante. RBAC Kubernetes `create` com resourceNames não limita qual Stack um pedido novo referencia. Antes de delegar, estabeleça namespace isolado, integração confiável que autoriza alvos ou admission testado. Acesso apenas a pedidos não é autorização do alvo nem aprovação de negócio; campos de ator enviados pelo cliente não autenticam ninguém.
 
-Pedidos individuais nos dois modos exigem integração com `contract.authorization: true` e CLI v0.5.0 no runner. Defina `IACSTACK_WORKFLOW_UID` como Argo `{{workflow.uid}}` no Pod do claim. Valide o cadastro do alvo, preserve identidade/contexto da ação, peça autorização e obtenha o claim correspondente antes de alterar. Um pattern válido não concede permissão no alvo. Credenciais/backend/código/workflow/política/destruição ficam fora dos overrides.
+Pedidos individuais nos dois modos exigem integração com `contract.authorization: true` e CLI compatível no runner. Defina `IACSTACK_WORKFLOW_UID` como Argo `{{workflow.uid}}` no Pod do claim. Valide o cadastro do alvo, preserve identidade/contexto da ação, peça autorização e obtenha o claim correspondente antes de alterar. Um pattern válido não concede permissão no alvo. Credenciais/backend/código/workflow/política/destruição ficam fora dos overrides.
 
-Limites: 32 regras/entradas; chaves ASCII 1–64; valores com até 256 caracteres Unicode sem controles; enum 1–16; pattern RE2 de valor inteiro 1–128; total de chaves/valores 8192 bytes UTF-8 conferido pelo controller. Qualquer entrada inválida recusa o pedido inteiro. O [contrato completo da API](https://github.com/iacstack/iac-stack-controller/blob/main/docs/run-request-api.md) detalha as regras. Veja [segurança dos workflows]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) para domínio, claim e recuperação. Atualize Controller/CRDs/runner compatíveis; Helm não atualiza CRDs instalados automaticamente.
+São permitidos até 32 nomes ou regras. Use chaves ASCII de 1–64 caracteres (`[A-Za-z][A-Za-z0-9_]*`), `enum` de 1–16 valores distintos e `pattern` de 1–128 caracteres. Strings de override aceitam até 256 caracteres Unicode sem controles. O limite dos overrides é de 8192 bytes. Some os bytes UTF-8 de cada nome do primeiro nível e os da string literal sem aspas. Nos demais tipos, conte o nome e os bytes do valor em JSON canônico. O resultado também deve atender aos [limites de inputs]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}). Valide [domínio e autorização]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) e [atualize CRDs e componentes juntos]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 ## Observações de campo no EKS v0.6.0
 

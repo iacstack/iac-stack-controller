@@ -6,7 +6,7 @@ The controller owns trigger admission and starts the registered Argo workflow. T
 
 ## Individual operations (v0.5.0)
 
-Use one immutable `IaCStackRunRequest` per operation when inputs or independent event identities matter. It works in either mode with a registered authorization-enabled integration. `kubectl iacstack run STACK --name REQUEST -n NAMESPACE --input KEY=VALUE` captures the current stack UID/generation/revision before strict creation. Each request has its own status; three different requests do not share the slot below. Allowed overrides are a bounded map of declared input constraints, not arbitrary stack patches.
+Use one immutable `IaCStackRunRequest` per operation when inputs or independent event identities matter. It works in either mode with a registered authorization-enabled integration. `kubectl iacstack run STACK --name REQUEST -n NAMESPACE --input KEY=VALUE` captures the current stack UID/generation/revision before strict creation. The v0.7 candidate adds `--input-json KEY=JSON` for [typed temporary inputs](run-request-api.md#typed-replacements). Each request has its own status; three different requests do not share the slot below. Allowed overrides are a bounded map of declared input constraints, not arbitrary stack patches.
 
 See the [request API/queue/retention contract](run-request-api.md), [local Day-2 example](../examples/day2-ondemand/README.md) and [status commands](#inspect-one-request). Submission is not acceptance or authorization. Creation initially belongs to maintainers; request-only RBAC is not target authorization.
 

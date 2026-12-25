@@ -132,7 +132,7 @@ spec:
 | --- | --- |
 | `sourceRef` | Identifies the existing IaC source, path, and revision. The workflow resolves and pins the effective revision. |
 | `workflowRef` | Selects a static alias or a native name within the approved profile. Omission requires a static default. |
-| `inputs` | Supplies user-defined data to the execution workflow without imposing tool-specific semantics. The current format is a map of string values. |
+| `inputs` | A JSON object of workflow-defined data. Omission produces `{}` in the envelope. |
 | `dependsOn` | Declares prerequisite stacks in the same namespace. |
 | `suspend` | Controls whether new reconciliation attempts may be scheduled. |
 | `reconciliation` | Configures periodic drift checks and retry behavior. |
@@ -164,10 +164,40 @@ inputs:
   enable_monitoring: "true"
 ```
 
-The workflow is responsible for validation and any conversion to the types expected by the IaC tool. Credentials and sensitive values should be obtained through authorized secret mechanisms, not embedded in the stack inputs.
+## Native JSON inputs
+
+The v0.7 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+
+```yaml
+spec:
+  inputs:
+    replicas: 2
+    enabled: true
+    zones: [east, west]
+    sizing: {cpu: 0.5, memory: 512}
+    code: "001"
+```
+
+- Use up to 32 top-level names, eight levels of nesting and 256 Unicode characters per string value. Each top-level value starts at depth 1. The canonical JSON object must fit in 32 KiB. No `null` is valid at any depth. For compatibility, a string-only map may exceed 32 KiB after JSON escaping if the entire request still fits the original 64 KiB limit.
+- Use integers from −9007199254740991 to 9007199254740991 and finite binary64 fractions in that range. Use positive zero and avoid `-0.0`. `1` and `1.0` compare equal. `"1"` remains a string. Quote identifiers and exact decimal strings.
+- Arrays retain order. Object key order does not matter. The controller never parses JSON embedded in a string.
+- Validate names, types and domain constraints in the trusted workflow. Keep credentials out of inputs, overrides and snapshots. Readers of these resources may see their contents.
+
+[Execution contract](iacstack-execution-contract.md) · [ADR 0018](adr/0018-native-json-inputs.md) · [Upgrade and rollback](../website/content/docs/operations/helm-lifecycle.md)
 
 [Lifecycle and drift](concepts.md#lifecycle-and-drift) · [Workflow walkthroughs](workflow-examples.md)
 
+## Upgrade and rollback
+
+Upgrade all seven CRDs in place and align clients, controller and runners before admitting non-string values. Block incompatible writes while a string-only reader remains. Before rolling back, drain attempts, freeze writers and protect a backup. From a reviewed v0.7 checkout, check both kinds across all namespaces including retained requests and snapshots in status.
+
+```bash
+set -eo pipefail
+kubectl get iacstacks,iacstackrunrequests -A -o json | python3 tests/acceptance/check_legacy_inputs.py
+```
+
+Stop on missing permissions, incomplete input or any incompatible value. Preserve evidence and recover forward. This check cannot establish compatibility of native references, schedules, bindings or state. Follow the [full procedure](../website/content/docs/operations/helm-lifecycle.md#legacy-inputs).
+
 ## OnDemand operations
 
-`spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing string inputs and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/).
+`spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing inputs of the same JSON type and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/).

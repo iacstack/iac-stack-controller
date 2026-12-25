@@ -4,7 +4,7 @@ description: Upgrade the controller, roll back its configuration, and preserve I
 weight: 17
 ---
 
-**v0.7.0.** Match the controller, chart, plugin and runner versions. The [installation guide]({{< relref "/docs/getting-started/helm" >}}) covers new installations.
+**v0.7.0 candidate. Qualification pending.** Match the controller, chart, plugin and runner versions. The [installation guide]({{< relref "/docs/getting-started/helm" >}}) covers new installations.
 
 ## Upgrade from v0.6.0 to v0.7.0
 
@@ -21,6 +21,8 @@ helm show chart "$CHART_PACKAGE"
 ```
 
 Drain all attempts, decisions and claims. Record stack UIDs, execution bindings, resource IDs, state keys and lineage. Keep the existing template and runner until the last attempt finishes. Never allow two controllers to own the same stack.
+
+Keep existing string inputs quoted. Enforce string-only writes while any old component remains. Enable [native JSON values]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) only after verifying the CRDs, controller, clients, integrations and runners. A type change may change intent identity.
 
 ### 2. Inspect all seven CRDs
 
@@ -65,6 +67,19 @@ Confirm the image, original stack UIDs, state lineage and resources before resum
 ## Roll back only when compatible
 
 Stop new work. Check all watched namespaces. **Do not roll back to v0.6.0 with native references or read-only drift settings in use.** An older controller could run a normal reconciliation for a timer intended only for detection. Restore compatible static bindings and suspend affected schedules through a reviewed migration first. If any attempt, grant, approval, backend or schema is uncertain, recover forward.
+
+### Check retained inputs before rollback {#legacy-inputs}
+
+Freeze **all writers** including GitOps, API clients, request producers and controllers after draining active work. Take a protected, restorable backup of the CRs including status, CRDs, release values and state. Keep writes frozen throughout the check and transition. A list across kinds is not an atomic snapshot.
+
+Run the following from the reviewed v0.7 source tree with Python 3 and permission to list both kinds in every namespace. The checker reads the JSON list locally. Keep raw data out of terminals and CI logs. Treat unavailable or partial evidence as a blocker.
+
+```bash
+set -eo pipefail
+kubectl get iacstacks,iacstackrunrequests -A -o json | python3 tests/acceptance/check_legacy_inputs.py
+```
+
+Stop on any error or native non-string value in stack inputs, allowed values, RunRequest overrides or retained snapshots, including status and terminal records. Editing the live spec alone cannot make old snapshots readable. Never patch status, rewrite immutable requests, delete evidence or stringify data to pass the check. Recover forward if the old reader is incompatible. Even a successful check only covers inputs. Keep the upgraded schemas and prevent incompatible new writes for as long as old readers remain.
 
 Choose the exact compatible revision from `helm history`. Keep all seven CRDs at their upgraded schema. Helm restores controller configuration. Provider effects and state remain unchanged by that rollback.
 

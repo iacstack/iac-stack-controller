@@ -1,12 +1,12 @@
 # Individual run-request API contract
 
-This describes the additive RFC-003 implementation published in v0.5.0. It does not change the existing `IaCStackReconcileRequest` slot and is not available in v0.4.0. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
+The individual request API shipped in v0.5.0. Typed replacements belong to the v0.7 candidate and await qualification. It does not change the existing `IaCStackReconcileRequest` slot and is not available in v0.4.0. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
 
 ## Definition and inputs
 
 `spec.reconciliation.mode` accepts `Continuous` (default/absent, existing behavior) and `OnDemand`. OnDemand rejects interval/cron drift schedules, `lifecycle.destroy: true` and `deletionPolicy: Destroy`; deletion retains managed infrastructure. Creating or editing an OnDemand definition does not run it; an eligible explicit request is required. A valid authorization-enabled definition reports `Idle` / `OnDemandIdle` while waiting. Suspension still prevents admission. Idle does not mean Verified, no changes or no drift.
 
-`spec.allowedOverrides` is an optional map of **existing input names** to value constraints. Absence denies every override. Each rule requires a nonempty `enum`, a nonempty RE2 `pattern`, or both; both constraints apply when provided. `pattern` matches the entire value, not a substring. `maxLength` can further restrict the 256-character ceiling and is insufficient by itself. Invalid expressions fail validation in the controller, never fall back to an unconstrained value.
+`spec.allowedOverrides` maps **existing top-level input names** to constraints. Absence denies all overrides. A string rule requires `enum`, a nonempty RE2 `pattern` matching the entire value, or both. Both apply when present. Optional `maxLength` only narrows a string constraint. Other types require `enum` alone. Invalid expressions fail closed.
 
 ```yaml
 inputs:
@@ -26,12 +26,40 @@ These are data constraints, not permissions on a target. A trusted workflow stil
 | --- | --- |
 | Override names | 1–64 ASCII characters, `[A-Za-z][A-Za-z0-9_]*` |
 | Rules or override entries | At most 32 |
-| Override value | At most 256 Unicode characters; no control characters |
-| Enum | 1–16 unique strings, each at most 256 characters |
+| Override value | Same JSON type as the base. Strings up to 256 Unicode characters without controls. |
+| Enum | 1–16 distinct JSON values of the declared type |
 | Pattern | 1–128 characters, bounded RE2 expression |
-| Entire runtime override key/value payload | At most 8192 UTF-8 bytes, checked by the controller |
+| Entire runtime override key/value payload | Count up to 8192 bytes across all overrides. Count every top-level name in UTF-8. For each value add its literal UTF-8 bytes without quotes for strings or its canonical JSON bytes for other types. |
 
-Existing Continuous input validation remains compatible. New rules constrain overrides; they do not rewrite defaults or convert strings to shell arguments. The effective attempt inputs are a fresh copy of base inputs plus the permitted override values. A later request without overrides uses the base again.
+The [base input limits](api-reference.md#native-json-inputs) apply to the effective object after substitution. Never use `null` to delete a field. Do not mutate stored defaults.
+
+## Typed replacements
+
+The v0.7 candidate accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
+
+Use this fragment only on a disposable `sizing-demo` stack with a trusted workflow that accepts both fields. Submitting the request can start an operation.
+
+```yaml
+spec:
+  inputs:
+    operation: verify
+    sizing: {cpu: 0.5, memory: 512}
+  allowedOverrides:
+    operation:
+      enum: [verify, test]
+    sizing:
+      enum:
+        - {cpu: 0.5, memory: 512}
+        - {cpu: 1, memory: 1024}
+```
+
+```bash
+kubectl iacstack run sizing-demo -n lab --name test-sizing-01 \
+  --input operation=test --input-json 'sizing={"cpu":1,"memory":1024}'
+kubectl iacstack request test-sizing-01 -n lab
+```
+
+Each key must already exist and be explicitly allowed. Preserve its JSON type. Non-string inputs require an exact `enum` match. Replacing `sizing` with just `{"cpu":1}` fails because neither choice matches. There is no nested merge or path syntax. Object key order is irrelevant, array order matters and `1.0` equals `1`. A missing rule, type change, forbidden key or invalid value invalidates the entire request. Inspect the request reason without logging values. Retry retains the frozen inputs. A new request with omitted overrides uses the declared base.
 
 ## Immutable request and preconditions
 
@@ -58,7 +86,7 @@ spec:
 
 The named stack and integration must already exist. Prefer `kubectl iacstack run` below to capture preconditions using the same identity that submits the request. A hand-written manifest must use the actual UID, generation and exact revision annotation, then `kubectl create --validate=strict -f request.yaml`; do not apply a mutable event record.
 
-`runtimeOverrides` is an optional map of strings. The controller validates every preserved key against the declared allowlist and all value constraints before reserving. Any invalid entry rejects the entire request. `AlreadyExists` is not proof that a duplicate event had the same payload: the submitting integration must compare the immutable spec. Use stable event names without secrets. Deduplication lasts while the record exists; deleting and recreating a name produces a new UID and requires integration-level deduplication.
+`runtimeOverrides` is an optional object of typed replacements. The controller validates every preserved key against the declared allowlist and all value constraints before reserving. Any invalid entry rejects the entire request. `AlreadyExists` is not proof that a duplicate event had the same payload: the submitting integration must compare the immutable spec. Use stable event names without secrets. Deduplication lasts while the record exists; deleting and recreating a name produces a new UID and requires integration-level deduplication.
 
 Use Kubernetes strict field validation for creation (`kubectl create --validate=strict` or `fieldValidation=Strict`). Kubernetes otherwise prunes unknown structured object fields. This API does not claim universal rejection of unknown top-level fields without that route. Override-map entries are preserved for explicit controller validation; a new key cannot become an arbitrary stack-field patch.
 
@@ -89,11 +117,13 @@ Install or explicitly upgrade `config/crd/run-request.yaml` alongside the existi
 
 ## Validation boundary
 
+CEL protects the immutable request spec. Opaque JSON requires controller validation of override names, matching base keys, types and constraints before reservation. Successful API storage does not imply valid overrides.
+
 The contract tests check structure and installation parity. `TestEnvtestRunRequestSchemaAndRBAC` exercises the real API server's CEL constraints, immutable payload, status separation, strict unknown-field route and negative namespace/RBAC permissions. Runtime queue, reservation/recovery, governance and upgrade behavior require separate controller and Kind acceptance tests. Neither API admission nor request acceptance bypasses existing authorization/approval/claim checks.
 
 ## CLI submission and inspection
 
-With the optional kubectl plugin installed beside `iacstack`:
+Install the matching standalone kubectl plugin before submitting a request.
 
 ```sh
 kubectl iacstack run security-agent --name event-001 -n platform-ops \

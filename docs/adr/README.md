@@ -24,3 +24,4 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0015 — Opt-in workflow registry](0015-opt-in-workflow-registry.md) — Superseded by ADR 0017
 - [ADR 0016 — Execution intent separation](0016-execution-intent-separation.md) — Accepted for development
 - [ADR 0017 — Native workflow references](0017-native-workflow-references.md) — Accepted for development
+- [ADR 0018 — Native JSON inputs](0018-native-json-inputs.md) — Accepted for development

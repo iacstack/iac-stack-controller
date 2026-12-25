@@ -3,7 +3,7 @@ title: API da IaCStack
 weight: 10
 ---
 
-**v0.7.0.** A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
+**Candidata v0.7.0, homologação pendente.** A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
 
 ## Sete recursos por namespace
 
@@ -120,7 +120,7 @@ spec:
 | --- | --- |
 | `sourceRef.repository`, `path` e `version` | Selecionar repositório, caminho e revisão. O workflow resolve e fixa a revisão efetiva. |
 | `workflowRef.name` | Selecionar um alias estático ou nome nativo no perfil permitido. Omitir o campo exige padrão estático. |
-| `inputs` | Informar um mapa de strings ao workflow. Pode conter variáveis diretas ou identificadores de intenção como `entity` e `environment`. |
+| `inputs` | Objeto JSON com dados definidos pelo workflow. Omitido, resulta em `{}` no envelope. |
 | `dependsOn` | Declarar stacks pré-requisito no mesmo namespace. |
 | `suspend` | Pausar o agendamento de novas tentativas. |
 | `reconciliation` | Definir intervalo de drift e política de novas tentativas. |
@@ -168,7 +168,26 @@ spec:
 
 O workflow pode usar `entity`, `environment` e `region` para resolver configuração, alvo e backend. O controller encaminha os valores e o workflow define como validá-los e convertê-los.
 
-Em `v1alpha1`, o schema de `spec.inputs` aceita apenas valores string: o controller os encaminha sem presumir tipos de Terraform, OpenTofu ou Ansible. Passe números e booleanos entre aspas. Para listas e mapas, seu workflow pode aceitar uma string com JSON e decodificá-la, ou receber uma referência a um arquivo de configuração versionado. O controller não faz essa conversão. Nunca passe segredos em `inputs`, inclusive dentro de JSON. [Identidade e credenciais do runner]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}).
+## Inputs JSON nativos {#json-inputs}
+
+A candidata v0.7 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
+
+```yaml
+spec:
+  inputs:
+    replicas: 2
+    enabled: true
+    zones: [east, west]
+    sizing: {cpu: 0.5, memory: 512}
+    code: "001"
+```
+
+- Use até 32 nomes no primeiro nível, oito níveis de profundidade e 256 caracteres Unicode por valor textual. O valor de cada nome no primeiro nível conta como nível 1. O objeto JSON canônico deve caber em 32 KiB. Nenhum nível aceita `null`. Mapas compostos apenas por strings mantêm a compatibilidade com o limite antigo de 64 KiB para a solicitação completa, inclusive quando o escape JSON aumenta o tamanho.
+- Use inteiros de −9007199254740991 a 9007199254740991 e frações finitas em binary64 no mesmo intervalo. Use zero positivo e evite `-0.0`. `1` e `1.0` são equivalentes. `"1"` continua sendo texto. Use aspas em identificadores e valores decimais que exigem precisão exata.
+- A ordem dos elementos de uma lista importa. A ordem das chaves de um objeto é indiferente. O controller preserva texto que contenha JSON sem decodificá-lo.
+- Valide nomes, tipos e regras de negócio no workflow de confiança. Mantenha credenciais fora dos inputs, overrides e snapshots. Leitores desses recursos podem ver o conteúdo.
+
+[Variáveis no runner]({{< relref "/docs/reference/execution-contract#json-files" >}}) · [Credenciais]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}) · [Upgrade e rollback]({{< relref "/docs/operations/helm-lifecycle" >}})
 
 `deletionPolicy: Retain` preserva a infraestrutura quando a stack é removida. `Destroy` solicita teardown ao excluir o recurso. `lifecycle.destroy: true` solicita destruição explícita mantendo a declaração até a conclusão. Os controles de governança continuam no workflow.
 
@@ -180,4 +199,4 @@ Em `v1alpha1`, o schema de `spec.inputs` aceita apenas valores string: o control
 
 ## OnDemand e inputs temporários
 
-`reconciliation.mode: OnDemand` registra a operação sem execução automática na criação/edição/drift; ausente/Continuous mantém o comportamento acima. Use `lifecycle.deletionPolicy: Retain`, sem agendamento de drift ou destroy. `allowedOverrides` é mapa de nomes de inputs existentes para regras enum/pattern, com maxLength opcional. Valor válido não autoriza o alvo. Consulte a [referência de pedidos individuais]({{< relref "/docs/reference/run-requests" >}}) ou comece por [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
+`reconciliation.mode: OnDemand` registra a operação sem execução automática na criação/edição/drift; ausente/Continuous mantém o comportamento acima. Use `lifecycle.deletionPolicy: Retain`, sem agendamento de drift ou destroy. `allowedOverrides` permite substituir o valor completo de um nome já declarado, mantendo o tipo. Valores que não são strings exigem `enum` exato. Valor válido não autoriza o alvo. Consulte a [referência de pedidos individuais]({{< relref "/docs/reference/run-requests" >}}) ou comece por [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).

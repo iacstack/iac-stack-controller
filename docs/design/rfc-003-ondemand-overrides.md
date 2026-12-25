@@ -5,6 +5,8 @@
 - **Prioridade:** próxima evolução do controller após o encerramento da RFC-001, em PR independente da RFC-002; qualificar em Kind antes da próxima homologação integrada AWS.
 - **Relacionados:** [roadmap](../product-roadmap.md), [gatilhos atuais](../reconciliation-triggers.md), [contrato de execução](../iacstack-execution-contract.md), [RFC-001](rfc-001-iac-policy-gate-integration.md), [RFC-002](rfc-002-observability-grafana.md), [política de compatibilidade](../../RELEASE_PROCESS.md#contract-compatibility-policy).
 
+> O mapa de strings abaixo registra o contrato da v0.5.0. A candidata v0.7 mantém o envelope e amplia os tipos aceitos conforme a [ADR 0018](../adr/0018-native-json-inputs.md). A homologação anterior não cobre essa extensão.
+
 ## 1. Contexto e objetivo
 
 IaC Stack coordena intenção Kubernetes, execução e acompanhamento, incluindo provisionamento contínuo, configuração e operações Day 2. Nem toda automação representa um estado que deve ser reconciliado continuamente. Instalar um agente numa EC2 que acabou de ingressar no ambiente, iniciar/parar máquinas autorizadas, executar uma verificação de conformidade ou reagir a um incidente são operações que podem ser solicitadas explicitamente com parâmetros limitados a uma tentativa.

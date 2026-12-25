@@ -3,7 +3,7 @@ title: IaCStack API
 weight: 10
 ---
 
-**v0.7.0.** v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.7.0 candidate. Qualification pending.** v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -160,7 +160,7 @@ spec:
 | --- | --- |
 | `sourceRef` | Identifies the existing IaC source, path, and revision. The workflow resolves and pins the effective revision. |
 | `workflowRef` | Selects a static alias or a native name within the approved profile. Omission requires a static default. |
-| `inputs` | Supplies user-defined data to the execution workflow without imposing tool-specific semantics. The current format is a map of string values. |
+| `inputs` | A JSON object of workflow-defined data. Omission produces `{}` in the envelope. |
 | `dependsOn` | Declares prerequisite stacks in the same namespace. |
 | `suspend` | Controls whether new reconciliation attempts may be scheduled. |
 | `reconciliation` | Configures periodic drift checks and retry behavior. |
@@ -190,10 +190,29 @@ inputs:
 
 The workflow is responsible for validation and any conversion to the types expected by the IaC tool.
 
-In `v1alpha1`, the `spec.inputs` schema accepts only string values. The controller forwards them without assuming Terraform, OpenTofu, or Ansible types. Quote numbers and booleans. For lists and maps, design your workflow to decode a JSON string or accept a reference to a versioned configuration file. The controller does not perform that conversion. Never include secrets in `inputs`, even inside JSON. [Runner identity and credentials]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}).
+## Native JSON inputs {#json-inputs}
+
+The v0.7 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+
+```yaml
+spec:
+  inputs:
+    replicas: 2
+    enabled: true
+    zones: [east, west]
+    sizing: {cpu: 0.5, memory: 512}
+    code: "001"
+```
+
+- Use up to 32 top-level names, eight levels of nesting and 256 Unicode characters per string value. Each top-level value starts at depth 1. The canonical JSON object must fit in 32 KiB. No `null` is valid at any depth. For compatibility, a string-only map may exceed 32 KiB after JSON escaping if the entire request still fits the original 64 KiB limit.
+- Use integers from −9007199254740991 to 9007199254740991 and finite binary64 fractions in that range. Use positive zero and avoid `-0.0`. `1` and `1.0` compare equal. `"1"` remains a string. Quote identifiers and exact decimal strings.
+- Arrays retain order. Object key order does not matter. The controller never parses JSON embedded in a string.
+- Validate names, types and domain constraints in the trusted workflow. Keep credentials out of inputs, overrides and snapshots. Readers of these resources may see their contents.
+
+[Runner variables]({{< relref "/docs/reference/execution-contract#json-files" >}}) · [Credentials]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}) · [Upgrade and rollback]({{< relref "/docs/operations/helm-lifecycle" >}})
 
 [Operations]({{< relref "/docs/operations" >}}) · [Workflow tutorials]({{< relref "/docs/tutorials" >}})
 
 ## OnDemand and temporary inputs
 
-`reconciliation.mode: OnDemand` registers an operation without automatic create/edit/drift runs; absent/Continuous keeps the behavior above. Use `lifecycle.deletionPolicy: Retain` and no drift schedule or destroy setting. `allowedOverrides` is a map of existing input names to enum/pattern constraints, with optional maxLength. A matching value does not authorize the target. Read the [individual request reference]({{< relref "/docs/reference/run-requests" >}}) or start with [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
+`reconciliation.mode: OnDemand` registers an operation without automatic create/edit/drift runs; absent/Continuous keeps the behavior above. Use `lifecycle.deletionPolicy: Retain` and no drift schedule or destroy setting. `allowedOverrides` permits whole-value replacements of existing names with the same type. Non-string values require an exact `enum`. A matching value does not authorize the target. Read the [individual request reference]({{< relref "/docs/reference/run-requests" >}}) or start with [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).

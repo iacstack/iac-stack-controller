@@ -47,7 +47,7 @@ kubectl iacstack artifacts hello-stack -n platform-system
 | plan STACK | Retrieve the exact pending approval artifact. |
 | approve STACK | Approve with --plan-id ID and required --field KEY=VALUE fields. |
 | reject STACK | Reject with --plan-id ID and required fields. |
-| run STACK --name REQUEST | Submit an individual request. |
+| run STACK --name REQUEST | Submit a request. `--input KEY=VALUE` sends text. `--input-json KEY=JSON` preserves the type in the [v0.7 candidate]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
 | request REQUEST / requests | Inspect a request or list visible requests. |
 | impact STACK | List possible downstream impacts in the namespace. |
 | check STACK --name REQUEST | Request a read-only check for a compatible alias. |

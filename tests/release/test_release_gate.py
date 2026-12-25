@@ -88,6 +88,43 @@ class ReleaseGate(unittest.TestCase):
         with patch.object(Path,"read_text",return_value="TRIVY_VERSION: '0.76.2'"):
             with self.assertRaises(ValueError): g.scanner_pin(Path("."))
 
+    def test_chart_crds_match_git_objects_and_published_baseline(self):
+        import io
+        import tarfile
+        import tempfile
+        root = "charts/iacstack-controller/crds"
+        files = {path.name: path.read_bytes() for path in (ROOT / root).glob("*.yaml")}
+        original = next(iter(files))
+        baseline = "refs/tags/v1.0.0:" + root
+        current = S["candidateSHA"] + ":" + root
+
+        def show(args, cwd):
+            self.assertEqual(args[:2], ["git", "show"])
+            tree, name = args[2].rsplit("/", 1)
+            self.assertIn(tree, (baseline, current))
+            return files[name]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "test.tgz"
+            def check(entries, prior=files):
+                with tarfile.open(archive,"w:gz") as out:
+                    for name, raw in entries:
+                        item = tarfile.TarInfo("iacstack-controller/crds/" + name)
+                        item.size = len(raw)
+                        out.addfile(item, io.BytesIO(raw))
+                refs = {current: files, baseline: prior}
+                with patch.object(g, "git", side_effect=lambda *args: "\n".join(refs[args[-1]])), \
+                        patch.object(g.subprocess, "check_output", side_effect=show):
+                    return g.crd_inventory(ROOT, S["candidateSHA"], "v1.0.0", archive)
+            inventory = check(files.items())
+            self.assertEqual(inventory["crdNames"], inventory["previousCRDNames"])
+            self.assertEqual(len(inventory["crdNames"]), len(files))
+            self.assertEqual(len(check(files.items(), list(files)[:4])["previousCRDNames"]), 4)
+            for entries in (list(files.items())[1:], list(files.items()) + [(original, files[original])],
+                            {**files, original: files[original] + b"# changed"}.items()):
+                with self.assertRaisesRegex(ValueError, "packaged CRD|Packaged CRD"):
+                    check(entries)
+
     def test_exact_acceptance_cannot_substitute_rebuilt_bits(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
@@ -99,13 +136,16 @@ class ReleaseGate(unittest.TestCase):
             cli.write_bytes(b"binary")
             chart.write_bytes(b"archive")
             manifest=dict(version="v1.2.3",chart_archive_sha256=g.sha(chart),digests=D)
-            inp=dict(S,cli="/producer/cli",chart="/producer/chart",chartSHA256=g.sha(chart),cliSHA256=g.sha(cli),
+            observed={f"kind{n}.iacstack.io":f"uid-{n}" for n in range(7)}
+            inventory=dict(crdNames=sorted(observed),previousCRDNames=sorted(observed))
+            inp=dict(S,**inventory,cli="/producer/cli",chart="/producer/chart",chartSHA256=g.sha(chart),cliSHA256=g.sha(cli),
                      images={k:dict(digest=v,config="sha256:"+H) for k,v in D.items()},manifestSHA256=H)
             g.write(base/"acceptance-inputs.json",inp)
             old=dict(uid="stack",lineage="lineage",stateSHA256=H)
             case=dict(id="compat",mode="upgrade-rollback",engine="argo",tool="terraform",digests=D,previousVersion="v1.0.0")
             rec=dict(case,inputsSHA256=g.sha(base/"acceptance-inputs.json"),manifestSHA256=H,ready=True,
-                     crds=7,previousCRDs=4,cleanupComplete=True,rollbackReady=True,exitCode=0,
+                     crds=7,previousCRDs=7,cleanupComplete=True,rollbackReady=True,exitCode=0,
+                     crdUIDs=observed,previousCRDUIDs=observed,rolledBackCRDUIDs=observed,restoredCRDUIDs=observed,
                      before=old,upgraded=old,rolledBack=old,restored=old,cliSHA256=g.sha(cli),
                      chartSHA256=g.sha(chart),observedConfigs={k:"sha256:"+H for k in D})
             def check(**changes):
@@ -113,9 +153,14 @@ class ReleaseGate(unittest.TestCase):
                 sha=g.digest(g.encode(proof))
                 (base/"reports"/sha).write_bytes(g.encode(proof))
                 with patch.object(g,"linux_image_config",return_value="sha256:"+H):
-                    g.check_acceptance_receipts(base,dict(cases=[dict(case,reportSHA256=sha)]),manifest,H,S)
+                    g.check_acceptance_receipts(base,dict(cases=[dict(case,reportSHA256=sha)]),manifest,H,S,inventory)
             check()
+            replaced = {**observed, "kind0.iacstack.io":"uid-new"}
+            wrong = dict(observed)
+            wrong["other.iacstack.io"] = wrong.pop("kind0.iacstack.io")
             for changes in (dict(rolledBack=dict(old,uid="other")), dict(cliSHA256=H),dict(crds=4),
+                            dict(previousCRDs=4), dict(crdUIDs=wrong), dict(previousCRDUIDs=wrong),
+                            dict(previousCRDUIDs=replaced), dict(rolledBackCRDUIDs=replaced), dict(restoredCRDUIDs=replaced),
                             dict(cleanupComplete=False),dict(observedConfigs={"controller":"other"})):
                 with self.assertRaises(ValueError): check(**changes)
             cli.write_bytes(b"rebuilt")

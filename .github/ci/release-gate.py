@@ -675,6 +675,43 @@ def linux_image_config(bundle, digest_value):
     return config
 
 
+def crd_inventory(root, candidate, previous, chart):
+    """Bind the staged Helm files to G1 and derive both exact CRD name sets."""
+    import yaml
+    need(SHA.fullmatch(candidate) and VERSION.fullmatch(previous), "Invalid CRD source identity")
+    prefix = "iacstack-controller/crds/"
+
+    def inventory(ref):
+        tree = ref + ":charts/" + prefix.rstrip("/")
+        files = git(root, "ls-tree", "--name-only", tree).splitlines()
+        names, contents = set(), {}
+        for name in files:
+            need(re.fullmatch(r"[a-z0-9-]+\.yaml", name), "Unexpected CRD chart path")
+            raw = subprocess.check_output(["git", "show", tree + "/" + name], cwd=root)
+            doc = yaml.safe_load(raw)
+            key = doc["metadata"]["name"]
+            need(doc["apiVersion"] == "apiextensions.k8s.io/v1" and doc["kind"] == "CustomResourceDefinition"
+                 and doc["spec"]["group"] == "iacstack.io" and key == doc["spec"]["names"]["plural"] + ".iacstack.io"
+                 and key not in names, "Invalid or duplicate CRD identity")
+            names.add(key)
+            contents[prefix + name] = raw
+        need(names, "Missing chart CRDs")
+        return sorted(names), contents
+
+    current, expected = inventory(candidate)
+    baseline, _ = inventory("refs/tags/" + previous)
+    need(set(baseline) <= set(current), "Upgrade would remove a published CRD")
+    with tarfile.open(chart, "r:gz") as archive:
+        for member in archive:
+            if not member.name.startswith(prefix):
+                continue
+            raw = expected.pop(member.name, None)
+            need(raw and member.isfile() and member.size == len(raw) and archive.extractfile(member).read() == raw,
+                 "Packaged CRD differs from candidate")
+    need(not expected, "Missing packaged CRD")
+    return dict(crdNames=current, previousCRDNames=baseline)
+
+
 def prepare_acceptance(args, source, scope_hash, scope):
     folder = args.private
     bundle, manifest = staged_inputs(args, source, scope_hash)
@@ -719,6 +756,7 @@ def prepare_acceptance(args, source, scope_hash, scope):
     chart = bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")
     need(sha(chart) == manifest["chart_archive_sha256"], "Packaged chart bytes differ")
     receipt = dict(source, schema=1, version=args.version, manifestSHA256=sha(bundle / "manifest.json"),
+                   **crd_inventory(args.candidate, source["candidateSHA"], scope["previousVersion"], chart),
                    cliAssets=plugin["asset_hashes"](bundle, scope),
                    chart=str(chart), chartSHA256=sha(chart), images=images, cli=str(cli_folder / "iacstack"), cliSHA256=sha(cli_folder / "iacstack"))
     receipt_path = folder / "acceptance-inputs.json"
@@ -784,9 +822,10 @@ def scan_controller(args, source, scope_hash):
         print("PASS: exact staged controller scan; combine receipt with actual code-security evidence.")
 
 
-def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source):
+def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source, inventory):
     # Check the same artifacts extracted by prepare-acceptance, not a rebuild.
     inputs = read(folder / "acceptance-inputs.json")
+    need(all(inputs.get(k) == inventory[k] for k in ("crdNames", "previousCRDNames")), "Prepared CRDs changed")
     need(all(inputs.get(k) == v for k,v in source.items()) and inputs["manifestSHA256"] == manifest_sha
          and inputs["chartSHA256"] == manifest["chart_archive_sha256"] == sha(folder / "bundle" / ("iacstack-controller-" + manifest["version"][1:] + ".tgz"))
          and inputs["cliSHA256"] == sha(folder / "acceptance-cli/iacstack"), "Prepared package inputs changed")
@@ -802,12 +841,21 @@ def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source
             need(entry["digest"] == manifest["digests"][target]
                  and entry["config"] == linux_image_config(folder / "bundle" / target, entry["digest"])
                  and proof["observedConfigs"][target] == entry["config"], "Image config mismatch")
+        current = proof.get("crdUIDs", {})
         need(proof["cliSHA256"] == inputs["cliSHA256"] and proof["chartSHA256"] == inputs["chartSHA256"]
-             and proof["ready"] is True and proof["crds"] == 7 and proof["cleanupComplete"] is True
+             and proof["ready"] is True and proof["crds"] == len(inventory["crdNames"])
+             and isinstance(current, dict) and sorted(current) == inventory["crdNames"]
+             and all(isinstance(uid, str) and uid.strip() for uid in current.values())
+             and len(set(current.values())) == len(current) and proof["cleanupComplete"] is True
              and proof["exitCode"] == 0, "Installation incomplete")
         if case["mode"] == "upgrade-rollback":
             old = proof["before"]
-            need(proof["previousVersion"] == case["previousVersion"] and proof["previousCRDs"] == 4
+            previous = proof.get("previousCRDUIDs", {})
+            need(proof["previousVersion"] == case["previousVersion"]
+                 and proof["previousCRDs"] == len(inventory["previousCRDNames"])
+                 and isinstance(previous, dict) and sorted(previous) == inventory["previousCRDNames"]
+                 and all(current.get(k) == uid for k, uid in previous.items())
+                 and proof.get("rolledBackCRDUIDs") == current == proof.get("restoredCRDUIDs")
                  and old["uid"] and old["lineage"] and HASH.fullmatch(old["stateSHA256"])
                  and old == proof["upgraded"] == proof["rolledBack"] == proof["restored"]
                  and proof["rollbackReady"] is True, "Incomplete packaged rollback")
@@ -852,7 +900,9 @@ def packet(args, scope, source, scope_hash):
                    cwd=args.candidate, env=env, check=True, stdout=subprocess.DEVNULL)
     acceptance, security, docs = (read(folder / name) for name in ("acceptance.json", "security.json", "documentation.json"))
     packet_checks(acceptance, security, docs, scope, source, manifest, manifest_sha)
-    check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source)
+    chart = bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")
+    check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source,
+                              crd_inventory(args.candidate, source["candidateSHA"], scope["previousVersion"], chart))
     validate_security_reports(folder, security)
     evidence_file(folder, docs["reportSHA256"])
     # Whitelist sanitized metadata only. Private paths, case logs, cloud

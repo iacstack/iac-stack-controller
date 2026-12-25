@@ -5,18 +5,26 @@ description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
-## Trilha de aprendizado recomendada
+## Aprenda primeiro o ciclo de aprovação
 
-Priorize o cenário de aprovação manual para entender intenção, revisão do plano e autorização do apply. A instalação e o quickstart Kind existentes ainda usam aplicação direta no bootstrap; os quickstarts executáveis com aprovação manual como padrão exigem homologação separada. Não substitua versões de runners ou mecanismos de aprovação nos comandos publicados.
+O objetivo é entender como uma intenção vira uma mudança revisada: solicitar, planejar, revisar, aprovar ou rejeitar, aplicar e verificar. A aprovação humana não substitui o claim técnico.
 
-## Escolha por onde começar
+### 1. Escolha o ambiente
 
-| Trilha | Você precisa de | Primeiro resultado |
+| Ambiente | Preparação | Exercício de aprovação |
 | --- | --- | --- |
-| [Kubernetes: instale no seu cluster]({{< relref "/docs/getting-started/helm" >}}) | Contexto Kubernetes autorizado, Helm, acesso aos registries necessários e Argo Workflows (instalado ou instalável). | Execute o workflow direto e crie um ConfigMap. |
-| [Kind: experimente sem AWS]({{< relref "/docs/getting-started/quickstart" >}}) | Docker ou outro runtime compatível com Kind, além de Kind, kubectl e Helm. | O controller executa um workflow e cria um ConfigMap. Depois você pode testar aprovação, OPA e drift no mesmo cluster. |
-| [EKS: execute Terraform na AWS]({{< relref "/docs/eks-labs" >}}) | Um EKS de sandbox já criado, acesso ao cluster, Pod Identity e armazenamento S3. O guia explica o que preparar. | Um Security Group criado pelo Terraform. Em seguida, há exercícios de aprovação manual e governança com OPA. |
+| Kind, sem AWS | [Bootstrap local]({{< relref "/docs/getting-started/quickstart" >}}) | [Aprovação manual]({{< relref "/docs/kind-labs" >}}#1-aprovação-manual) |
+| EKS de sandbox | [Preparação EKS]({{< relref "/docs/eks-labs" >}}) | [Aprovação manual EKS]({{< relref "/docs/eks-labs/manual-approval" >}}) |
+| Kubernetes existente | [Instalação Helm]({{< relref "/docs/getting-started/helm" >}}) | [Configuração de aprovação]({{< relref "/docs/operations/approval" >}}) |
 
-Já tem um cluster Kubernetes? Comece pela [instalação com Helm]({{< relref "/docs/getting-started/helm" >}}). Se ainda não tem um cluster, o quickstart local oferece um ambiente descartável. Os laboratórios são trilhas de aprendizado opcionais e independentes.
+Os exemplos executáveis atuais ainda incluem bootstrap direto e gates legados. A trilha manual gerenciada como primeiro provisionamento depende de novos manifests homologados. Confira as versões e limitações de cada receita; não misture runners e controllers.
 
-[Compare todos os laboratórios por cenário]({{< relref "/docs/labs" >}}) ou [entenda o papel do controller]({{< relref "/docs/concepts" >}}) antes de instalar.
+### 2. Acompanhe a execução
+
+Use a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}) para consultar status, steps e logs. Para aprovação gerenciada, revise o artefato exato e use o ID do plano. Para o gate legado, siga o procedimento específico da receita.
+
+### 3. Explore outras capacidades
+
+Depois de entender a aprovação, compare [Direct, OPA e drift]({{< relref "/docs/labs" >}}), [reconciliação periódica]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) e [execução sob demanda]({{< relref "/docs/reference/run-requests" >}}).
+
+Para administrar a plataforma, consulte [identidade e RBAC]({{< relref "/docs/operations/rbac-identity" >}}), [arquitetura]({{< relref "/docs/architecture" >}}) e [registro de workflows]({{< relref "/docs/tutorials/create-workflow" >}}).

@@ -57,3 +57,21 @@ In the default profile, Argo Workflows is installed in its own Helm release. Ins
 ## Reference architectures
 
 [Explore eight reference designs]({{< relref "/docs/reference-architectures" >}}): platform topologies, governed provisioning, Day 2, self-service and event-driven workflows.
+
+## Execution boundaries
+
+GitOps, scheduled drift and individual run requests are distinct triggers. A trigger is not authorization. Human approval, policy evaluation and the technical claim are separate controls. The current Helm alias registry is installation configuration: replacing its list can remove existing aliases. A dynamic registry and separate operational/intent identities are proposed changes, not current capabilities.
+
+```text
+GitOps / DriftCheck / RunRequest
+              |
+       IaC Stack Controller
+              |
+       Registered workflow
+              |
+       Plan -> Governance -> Claim -> Apply -> Verify
+              |
+       Result -> Stack / Request status
+```
+
+This is a conceptual flow for a mutating, authorization-enabled workflow; no-change and rejected plans do not need an apply.

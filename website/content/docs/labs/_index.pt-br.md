@@ -28,8 +28,8 @@ Rode uma receita para ver o que acontece em um workflow. Escolha **Kind** para u
 
 **Pré-requisitos:** EKS de sandbox já criado, com nós Linux/amd64, EKS Pod Identity, bucket S3 privado e ferramentas e permissões do [guia de preparação do EKS]({{< relref "/docs/eks-labs" >}}). As receitas usam Terraform, criam recursos reais e podem gerar custos. Elas não foram revalidadas em EKS nesta release.
 
-- [Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}): crie um Security Group sem regras de entrada e confira pela AWS CLI.
 - [Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}): revise o plano HTML antes de liberar o apply.
+- [Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}): crie um Security Group sem regras de entrada e confira pela AWS CLI.
 - [Governança com OPA e drift]({{< relref "/docs/eks-labs/opa-governance" >}}): compare apply automático, bloqueio e revisão manual.
 - [Limpe os recursos do laboratório]({{< relref "/docs/eks-labs/cleanup" >}}) após a execução.
 

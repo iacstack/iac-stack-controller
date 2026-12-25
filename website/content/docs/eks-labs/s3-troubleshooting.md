@@ -29,7 +29,7 @@ For a private CA, set `CURL_CA_BUNDLE` to the trusted certificate file. Never di
 
 ## Permission boundaries and qualification {#least-privilege}
 
-The [runner policy](https://github.com/iacstack/iac-stack-controller/blob/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab/quickstart-s3.json) assumes a new, private SSE-S3 bucket, one stack and the default Terraform workspace. Sharing this role exposes every execution of this lab. Restrict who can submit Workflows and use the service account.
+The [runner policy](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/quickstart-s3.json) assumes a new, private SSE-S3 bucket, one stack and the default Terraform workspace. Sharing this role exposes every execution of this lab. Restrict who can submit Workflows and use the service account.
 
 - [Terraform](https://developer.hashicorp.com/terraform/language/backend/s3) reads and writes `states/manual-approval-security-group/terraform.tfstate`. Only its `.tflock` permits deletion. Never remove an active lock by hand.
 - [Argo](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/) uses a fixed region and no artifact garbage collection. The runner reads and writes `validated-source.tgz`, `workspace.tgz`, `plan.txt` and `review.txt` under `artifacts/aws-sg/<workflow UID>/`. The server role reads only reviews.

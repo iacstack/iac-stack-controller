@@ -4,7 +4,7 @@ description: Atualize ou reverta o controller e preserve as IaCStacks e o state.
 weight: 17
 ---
 
-**Prévia da v0.7.0.** Aguarde homologação e publicação das versões correspondentes de controller, chart, plugin e runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
+**v0.7.0.** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
 
 ## Atualize da v0.6.0 para a v0.7.0
 

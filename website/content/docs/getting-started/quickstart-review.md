@@ -4,7 +4,7 @@ description: Confirm that rejection prevents apply and inspect a stalled run.
 weight: 12
 ---
 
-Use the [Kind preview]({{< relref "/docs/getting-started/quickstart" >}}) in the same terminal. Wait for the v0.7.0 release before trying this lab.
+Use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) in the same terminal.
 
 ## Reject a pending change
 

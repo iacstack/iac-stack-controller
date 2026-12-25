@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
-**v0.7.0 preview.** Wait for the tested plugin, chart and runner to be published. Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
+**v0.7.0.** Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
 Direct applies any planned change **without human review**, including destruction. Use it only when the workflow and all authorized requests can be trusted to change the lab. For a human decision use the manual quickstart.
 
@@ -14,11 +14,11 @@ The template owns the checkout and checks the revision, state binding and saved 
 
 AWS charges apply. Complete steps 1–11 of the [EKS quickstart]({{< relref "/docs/eks-labs" >}}#setup) only. Keep the same terminal and credentials. The sandbox role, SG, VPC, state volume and Pod Identity are identical to the manual scenario. Check the account and endpoint again before installing anything.
 
-[direct-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/eks-lab/direct-pvc.yaml)
+[direct-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/direct-pvc.yaml)
 
 {{< lab-file "eks-lab/direct-pvc.yaml" >}}
 
-[direct-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/eks-lab/direct-pvc-stack.yaml)
+[direct-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/direct-pvc-stack.yaml)
 
 {{< lab-file "eks-lab/direct-pvc-stack.yaml" "open" >}}
 

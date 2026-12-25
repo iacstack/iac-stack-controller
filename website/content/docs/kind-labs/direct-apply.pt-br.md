@@ -3,7 +3,7 @@ title: Apply direto no Kind
 weight: 20
 ---
 
-**Prévia da v0.7.0.** Aguarde a homologação e a publicação do plugin, do chart e do runner. Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
+**v0.7.0.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
 
 Direct executa as mudanças planejadas **sem revisão humana**, inclusive a destruição. Use apenas se o workflow e todos os solicitantes autorizados puderem alterar o lab. Para exigir uma decisão humana, use o quickstart manual.
 
@@ -17,7 +17,7 @@ Execute apenas os passos 1 e 2 do [quickstart Kind]({{< relref "/docs/getting-st
 test "$(kubectl config current-context)" = kind-iacstack-manual
 NS=platform-system
 STACK=hello-stack
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/a81684c54854cc1a0e35a4d24d3505401b4d302d/website/static/examples/kind-lab
+test "$REF" = "$VERSION"
 kubectl apply -f "$LAB/direct-pvc.yaml"
 kubectl -n argo-workflows get workflowtemplate iacstack-kind-direct-pvc
 ```

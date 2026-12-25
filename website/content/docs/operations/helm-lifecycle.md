@@ -4,7 +4,7 @@ description: Upgrade the controller, roll back its configuration, and preserve I
 weight: 17
 ---
 
-**v0.7.0 preview.** Wait for qualification and publication of the exact controller, chart, plugin and runner. The [installation guide]({{< relref "/docs/getting-started/helm" >}}) covers new installations.
+**v0.7.0.** Match the controller, chart, plugin and runner versions. The [installation guide]({{< relref "/docs/getting-started/helm" >}}) covers new installations.
 
 ## Upgrade from v0.6.0 to v0.7.0
 

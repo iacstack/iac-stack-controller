@@ -3,7 +3,7 @@ title: OPA decisions on Kind
 weight: 30
 ---
 
-**v0.7.0 preview.** Wait for the tested plugin, chart and runner to be published. Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
+**v0.7.0.** Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
 The runner checks out the module and [Rego policy](https://github.com/iacstack/iac-stack-controller/blob/8066f4d95788f123340573ea6a6625a5b0f03921/website/static/examples/consumer/policies/policy.rego) at the same commit. It classifies the saved plan and passes only the operation, exit code, deletion count and risk mode to OPA. A user can add a veto (`policy: deny`). They cannot request automatic approval. An unknown decision or evaluation error stops the workflow.
 
@@ -17,7 +17,7 @@ Complete only steps 1 and 2 of the [Kind quickstart]({{< relref "/docs/getting-s
 test "$(kubectl config current-context)" = kind-iacstack-manual
 NS=platform-system
 STACK=hello-stack
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/a81684c54854cc1a0e35a4d24d3505401b4d302d/website/static/examples/kind-lab
+test "$REF" = "$VERSION"
 kubectl apply -f "$LAB/opa-pvc.yaml"
 kubectl -n argo-workflows get workflowtemplate iacstack-kind-opa-pvc
 ```

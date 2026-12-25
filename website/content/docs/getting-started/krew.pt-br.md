@@ -4,7 +4,7 @@ description: Confira o manifesto e o ZIP antes de instalar, atualizar ou restaur
 weight: 14
 ---
 
-**Prévia.** Este caminho opcional exige uma release com `iacstack.yaml`. A v0.6.0 ainda não inclui o plugin independente. O envio ao índice Krew aguarda decisão. A [instalação direta por ZIP]({{< relref "/docs/getting-started/install-cli" >}}) continua como caminho principal.
+**v0.7.0.** Este caminho opcional exige uma release com `iacstack.yaml`. A v0.6.0 ainda não inclui o plugin independente. O envio ao índice Krew aguarda decisão. A [instalação direta por ZIP]({{< relref "/docs/getting-started/install-cli" >}}) continua como caminho principal.
 
 ## 1. Confira o ambiente
 
@@ -20,7 +20,7 @@ Para outras plataformas, confira os [alvos do cliente Krew](https://github.com/k
 
 ## 2. Verifique os dois arquivos
 
-Baixe os arquivos abaixo da **mesma** [release do GitHub](https://github.com/iacstack/iac-stack-controller/releases). O exemplo usa a v0.7.0. Pare se a release ou algum arquivo estiver ausente.
+Baixe os arquivos abaixo da **mesma** [release do GitHub](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.7.0). O exemplo usa a v0.7.0. Pare se a release ou algum arquivo estiver ausente.
 
 - `iacstack.yaml`
 - `kubectl-iacstack-v0.7.0-linux-amd64.zip`

@@ -4,7 +4,7 @@ description: Confirme que a rejeição impede o apply e investigue uma execuçã
 weight: 12
 ---
 
-Use a [prévia do Kind]({{< relref "/docs/getting-started/quickstart" >}}) no mesmo terminal. Aguarde o lançamento da v0.7.0 para executar o laboratório.
+Use o [quickstart do Kind]({{< relref "/docs/getting-started/quickstart" >}}) no mesmo terminal.
 
 ## Rejeite uma mudança pendente
 

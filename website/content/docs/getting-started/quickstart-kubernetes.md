@@ -4,7 +4,7 @@ description: Use OpenTofu and manual approval in an isolated test cluster you al
 weight: 9
 ---
 
-**v0.7.0 preview.** Wait for publication of the plugin, chart and runner. The preview uses `dev/adoption-dx` for the manifests. The release guide must use `REF=v0.7.0` and the matching assets.
+**v0.7.0.** Use the plugin, chart, runner and manifests from this release. Stop if any matching file is missing.
 
 You will review an OpenTofu plan and decide whether to create the `hello-stack` ServiceAccount in `iacstack-quickstart`. You can do this with kubectl. Workflow readers can see the plan, so use sample data only.
 
@@ -29,7 +29,7 @@ Confirm the expected context, Ready nodes and a default StorageClass for two 1 G
 
 ### Install the plugin
 
-Save both files from [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases) in this directory. Stop if either is missing.
+Save both files from [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.7.0) in this directory. Stop if either is missing.
 
 - `kubectl-iacstack-v0.7.0-linux-amd64.zip`
 - `kubectl-iacstack-SHA256SUMS`
@@ -71,12 +71,12 @@ helm install argo-workflows argo-workflows \
   -n argo-workflows --create-namespace --wait --timeout 5m
 ```
 
-The [controller values](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/kind-lab/quickstart-values.yaml) watch stacks in `platform-system` and allow native templates in `argo-workflows` with the `iacstack-quickstart` runner account. Restrict template writes to trusted administrators.
+The [controller values](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-values.yaml) watch stacks in `platform-system` and allow native templates in `argo-workflows` with the `iacstack-quickstart` runner account. Restrict template writes to trusted administrators.
 
 {{< lab-file "kind-lab/quickstart-values.yaml" >}}
 
 ```bash
-REF=dev/adoption-dx
+REF=v0.7.0
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${VERSION#v}" -n platform-system --create-namespace \
@@ -87,7 +87,7 @@ Wait for `deployed` before continuing.
 
 ## 3. Request a ServiceAccount
 
-Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
+Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
 
 {{< lab-file "kind-lab/quickstart-manual.yaml" >}}
 
@@ -98,7 +98,7 @@ kubectl -n argo-workflows get workflowtemplate iacstack-kind-review
 kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 ```
 
-Expect the template name and `yes`. Read the complete [stack](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/kind-lab/quickstart-stack.yaml) below. `workflowRef.name` selects the template directly. `sourceRef` pins the [OpenTofu module](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/kind-lab/pvc-module/main.tf) to a commit the runner checks. `inputs.message` becomes the ServiceAccount annotation. `Retain` means deleting the stack alone leaves the resource in place.
+Expect the template name and `yes`. Read the complete [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-stack.yaml) below. `workflowRef.name` selects the template directly. `sourceRef` pins the [OpenTofu module](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/pvc-module/main.tf) to a commit the runner checks. `inputs.message` becomes the ServiceAccount annotation. `Retain` means deleting the stack alone leaves the resource in place.
 
 {{< lab-file "kind-lab/quickstart-stack.yaml" "open" >}}
 

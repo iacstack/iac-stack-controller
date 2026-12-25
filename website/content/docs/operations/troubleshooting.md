@@ -10,7 +10,7 @@ On an existing installation, the new columns require the updated CRD. See [Helm 
 
 ## Read one stack’s diagnostics {#stack-status}
 
-Check [plugin installation]({{< relref "/docs/reference/operator-cli" >}}#install). If you see `iacstack: not found`, use `kubectl plugin list` to locate a legacy wrapper on `PATH`. The 0.7 preview uses one executable and depends on package publication. Verify the context and namespace before inspecting the stack.
+Check [plugin installation]({{< relref "/docs/reference/operator-cli" >}}#install). If you see `iacstack: not found`, use `kubectl plugin list` to locate a legacy wrapper on `PATH`. The v0.7.0 plugin uses a single executable. Verify the context and namespace before inspecting the stack.
 
 ```bash
 kubectl config current-context

@@ -4,7 +4,7 @@ description: Set up the private backend, workflow identity and review permission
 weight: 31
 ---
 
-**v0.7.0 preview.** Start only after release and [plugin verification]({{< relref "/docs/getting-started/install-cli" >}}). Use a new directory on Linux or WSL with Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq and sha256sum.
+**v0.7.0.** Start after [plugin verification]({{< relref "/docs/getting-started/install-cli" >}}). Use a new directory on Linux or WSL with Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq and sha256sum.
 
 > Use a disposable account and a dedicated EKS Auto Mode cluster. AWS charges apply. Isolate the bucket and limit use of the runner service account. The EC2 and S3 permissions [await real validation]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
 
@@ -89,7 +89,7 @@ helm install argo-workflows argo-workflows \
 [Review the manifests](https://github.com/iacstack/iac-stack-controller/tree/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab). The runner account can create and patch step results.
 
 ```bash
-REF=f3c666224de7881d96cb69c02d008fc1de344571
+REF=v0.7.0
 LAB="https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/eks-lab"
 kubectl apply -f "$LAB/quickstart-runner.yaml"
 kubectl -n "$ARGO_NS" get serviceaccount "$SA"
@@ -116,7 +116,7 @@ printf '%s\n' "$ROLE_ARN"
 [[ "$ROLE_ARN" == "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$ROLE_NAME" ]] || exit 1
 ```
 
-Inspect the two inline policies before granting access. The [EC2 policy](https://github.com/iacstack/iac-stack-controller/blob/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab/quickstart-ec2.json) limits changes to the lab VPC and groups tagged `Project=iacstack-lab` and `Purpose=aws-sg-validation`. Keep both tags unchanged. Confirm the account, region and VPC.
+Inspect the two inline policies before granting access. The [EC2 policy](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/quickstart-ec2.json) limits changes to the lab VPC and groups tagged `Project=iacstack-lab` and `Purpose=aws-sg-validation`. Keep both tags unchanged. Confirm the account, region and VPC.
 
 ```bash
 curl -fsSL "$LAB/quickstart-ec2.json" -o ec2-template.json
@@ -125,7 +125,7 @@ sed -e "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g" -e "s/LAB_REGION/$AWS_REGION/g" \
 cat ec2.json
 ```
 
-The [S3 policy](https://github.com/iacstack/iac-stack-controller/blob/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab/quickstart-s3.json) grants access to the default workspace state, lock and four artifact paths in this dedicated bucket. Only the lock is deletable by the runner. Check the bucket and object names.
+The [S3 policy](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/quickstart-s3.json) grants access to the default workspace state, lock and four artifact paths in this dedicated bucket. Only the lock is deletable by the runner. Check the bucket and object names.
 
 ```bash
 curl -fsSL "$LAB/quickstart-s3.json" -o s3-template.json

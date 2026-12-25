@@ -4,7 +4,7 @@ description: Configure a seleção de templates confiáveis por nome em um names
 weight: 20
 ---
 
-**Prévia da v0.7.0.** Aguarde a homologação e a publicação antes de instalar este chart. Para atualizar a v0.6.0, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
+**v0.7.0.** Para atualizar a v0.6.0, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 Para a primeira aprovação manual, siga um guia completo. Esta página explica os valores do Helm usados nesses guias.
 
@@ -23,7 +23,7 @@ kubectl get storageclass
 
 ## 2. Defina um perfil para o namespace da stack
 
-Estes [valores para Kubernetes e Kind](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
+Estes [valores para Kubernetes e Kind](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
 
 ```yaml
 controller:
@@ -36,7 +36,7 @@ nativeWorkflows:
     serviceAccountName: iacstack-quickstart
 ```
 
-A [stack](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
+A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
 
 ## 3. Instale uma vez
 
@@ -44,7 +44,8 @@ Pule este bloco se já instalou o controller no quickstart. Em um cluster novo o
 
 ```bash
 VERSION=v0.7.0
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab
+REF=v0.7.0
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${VERSION#v}" -n platform-system --create-namespace \
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m

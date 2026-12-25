@@ -4,13 +4,13 @@ description: Verifique e instale o plugin de operação para Kubernetes.
 weight: 11
 ---
 
-**Prévia da v0.7.0.** Aguarde a publicação do pacote aprovado. A v0.6.0 ainda não inclui o ZIP do plugin.
+**v0.7.0.** A v0.6.0 ainda não inclui o ZIP do plugin.
 
 Abra o Bash em um diretório vazio no Linux ou WSL x86-64. Você precisa de kubectl, unzip e sha256sum. Pode prosseguir sem Go, clone do repositório ou CLI do Argo.
 
 ## 1. Verifique o download
 
-Salve estes dois arquivos de [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases) nesse diretório. Pare se algum estiver ausente.
+Salve estes dois arquivos de [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.7.0) nesse diretório. Pare se algum estiver ausente.
 
 - `kubectl-iacstack-v0.7.0-linux-amd64.zip`
 - `kubectl-iacstack-SHA256SUMS`

@@ -4,13 +4,13 @@ description: Verify and install the operator plugin for Kubernetes.
 weight: 11
 ---
 
-**v0.7.0 preview.** Wait for publication of the signed-off package. The standalone ZIP is absent from v0.6.0.
+**v0.7.0.** The standalone ZIP is absent from v0.6.0.
 
 Use Bash in an empty directory on Linux or WSL x86-64. You need kubectl, unzip and sha256sum. You can skip Go, cloning the repository and installing the Argo CLI.
 
 ## 1. Verify the download
 
-Save these two files from [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases) in that directory. Stop if either file is missing.
+Save these two files from [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.7.0) in that directory. Stop if either file is missing.
 
 - `kubectl-iacstack-v0.7.0-linux-amd64.zip`
 - `kubectl-iacstack-SHA256SUMS`

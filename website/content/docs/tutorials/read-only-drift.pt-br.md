@@ -4,7 +4,7 @@ description: Observe um alvo fixado periodicamente sem autorizar remediação.
 weight: 66
 ---
 
-**Prévia de desenvolvimento.** Use uma stack Continuous isolada e verificada, com perfil de checagem autorizado. O [laboratório de drift manual]({{< relref "/docs/tutorials/manual-drift" >}}) usa o workflow governado padrão e não instala o verificador.
+**v0.7.0.** Use uma stack Continuous isolada e verificada, com perfil de checagem autorizado. O [laboratório de drift manual]({{< relref "/docs/tutorials/manual-drift" >}}) usa o workflow governado padrão e não instala o verificador.
 
 ## Confira os pré-requisitos
 
@@ -24,7 +24,7 @@ kubectl -n "$NS" get iacstack "$STACK" -o json |
 
 Exija geração atual, execução Ready com encerramento confirmado e `check: true`. A plataforma deve fornecer um verificador independente fixado por digest, com ServiceAccount dedicada, UID fixado, montagem automática de token desativada e sem credenciais de escrita externa. Restrinja admissão, acesso à rede e injeção de identidade. No Argo, use executor separado. A capacidade informa a configuração do perfil. Ela não comprova isolamento em execução nem concede acesso.
 
-No Argo, o executor pode precisar de um Secret de token da própria ServiceAccount para publicar resultados. Mantenha esse token fora do verificador. O [exemplo isolado no Kind](https://github.com/iacstack/iac-stack-controller/tree/dev/adoption-dx/tests/e2e/adoption#scheduled-observation-after-the-local-opa-lab) mostra essa separação para um único recurso.
+No Argo, o executor pode precisar de um Secret de token da própria ServiceAccount para publicar resultados. Mantenha esse token fora do verificador. O [exemplo isolado no Kind](https://github.com/iacstack/iac-stack-controller/tree/v0.7.0/tests/e2e/adoption#scheduled-observation-after-the-local-opa-lab) mostra essa separação para um único recurso.
 
 ## Escolha o modo na declaração da stack
 

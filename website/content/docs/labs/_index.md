@@ -5,7 +5,7 @@ weight: 10
 aliases: ["/labs/"]
 ---
 
-Choose one v0.7.0 preview. Wait for qualification and package publication. All three guides use manual approval and a plain-text plan.
+Choose one v0.7.0 guide. All three guides use manual approval and a plain-text plan.
 
 1. [Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) — create a ServiceAccount in a test cluster.
 2. [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) — create a disposable local cluster without AWS.

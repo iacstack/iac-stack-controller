@@ -8,7 +8,7 @@ The operator CLI uses your authorized Kubernetes context. It is distinct from th
 
 ## Installation and prerequisites {#install}
 
-**0.7 preview.** Wait for qualification and publication of the package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
+**v0.7.0.** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
 
 On Linux or WSL x86-64, follow the [installation guide]({{< relref "/docs/getting-started/install-cli" >}}) to verify the SHA-256 and extract the plugin. For other systems, choose only a platform listed in the release. Check the ZIP digest against `kubectl-iacstack-SHA256SUMS` and the release notes. Extract into a new directory and add it to `PATH`. The Windows executable is `kubectl-iacstack.exe`.
 

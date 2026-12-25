@@ -3,7 +3,7 @@ title: API da IaCStack
 weight: 10
 ---
 
-**Prévia da v0.7.0.** Aguarde a homologação e a publicação dos pacotes. A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
+**v0.7.0.** A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
 
 ## Sete recursos por namespace
 
@@ -21,7 +21,7 @@ Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atua
 
 ### Selecione um workflow
 
-No [exemplo manual](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` seleciona um WorkflowTemplate. O [perfil](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-values.yaml) associa o namespace da stack a um namespace de execução, motor e ServiceAccount do runner. Argo é o padrão. Um perfil Tekton resolve uma Pipeline e continua experimental.
+No [exemplo manual](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` seleciona um WorkflowTemplate. O [perfil](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-values.yaml) associa o namespace da stack a um namespace de execução, motor e ServiceAccount do runner. Argo é o padrão. Um perfil Tekton resolve uma Pipeline e continua experimental.
 
 1. Um alias estático correspondente em `workflows` tem precedência. Omitir `workflowRef` exige um padrão estático.
 2. Caso contrário, um nome explícito usa o perfil `nativeWorkflows` do namespace da stack. A busca nativa é opcional. Não há CRD de registro nem busca entre namespaces.

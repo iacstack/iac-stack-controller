@@ -145,7 +145,10 @@ def run(version):
         f"https://api.github.com/repos/{REPO}/releases/tags/{version}"]))
     names = {a["name"] for a in release["assets"]}
     pinned = all(f"VERSION={version}" in "".join(pages[name]).splitlines() for name in PAGES[:2])
-    if not pinned and not any(n.startswith("kubectl-iacstack-") for n in names):
+    # Older releases predate the plugin. Never turn a missing asset or a
+    # stale guide for a plugin-capable release into a successful skip.
+    release_number = tuple(map(int, version[1:].split("-")[0].split(".")))
+    if release_number < (0, 7, 0) and not pinned and not any(n.startswith("kubectl-iacstack-") for n in names):
         print("N/A: historical release without the standalone plugin")
         return
     assets = [f"kubectl-iacstack-{version}-linux-amd64.zip", "kubectl-iacstack-SHA256SUMS"]

@@ -22,7 +22,7 @@ Run these exercises in the disposable cluster from [Direct apply with Kind]({{< 
 | [OPA governance](#2-opa-governance) | Rego allows one planned ConfigMap and denies another. |
 | [Drift](#3-change-a-configmap-outside-the-workflow) | An out-of-band edit is corrected on the next periodic check. |
 
-**First time here?** Start with the [managed Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}). The exercises below use a different cluster and the older native Argo gate. These examples need the matching v0.7.0 chart and runner once published. Do not install these values over the managed quickstart.
+**First time here?** Start with the [managed Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}). The exercises below use a different cluster and the older native Argo gate. Use the matching v0.7.0 chart and runner. Do not install these values over the managed quickstart.
 
 ## Prepare the workflow examples
 

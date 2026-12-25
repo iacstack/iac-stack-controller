@@ -4,6 +4,15 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.7.0 — Native workflow references, reviewed plans and execution history
+
+- Choose a namespaced Argo WorkflowTemplate or experimental Tekton Pipeline directly by name inside an administrator-configured native profile. Static aliases retain precedence. Restrict template authors and apply admission policies before sharing a profile.
+- Separate infrastructure intent from scheduling and retry edits. Preserve the evidence of a converged base across equivalent individual requests. Keep uncertain outcomes blocked and re-evaluate real changes under the normal authorization and claim rules.
+- Opt in to periodic read-only checks with a separate checker identity. The default remains governed reconciliation. A missing or incompatible checker blocks the check.
+- Review inline plans through Kubernetes, inspect retained attempts by sequence and use the standalone kubectl plugin. Engine retention and RBAC limit what history can show. External artifact downloads can require additional credentials.
+- Start with managed approval on an existing Kubernetes cluster, local Kind or an EKS sandbox. The examples use a persistent state volume. Review and verify destruction before releasing persistent state.
+- Update the seven CRDs in place before upgrading the controller. Keep their UIDs and the previous static bindings. Drain active work and disable incompatible features before any rollback. See the [upgrade guide](website/content/docs/operations/helm-lifecycle.md).
+
 ## v0.6.0 — Periodic remediation windows, delegated retry and dependency checks
 
 - Keep Argo as the default. Add experimental Tekton aliases, native PipelineRun and TaskRun observations, and one managed decision through a CustomRun. Existing aliases keep their original contract.

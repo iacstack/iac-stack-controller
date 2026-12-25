@@ -43,6 +43,19 @@ class ManualGuides(unittest.TestCase):
         for decision in ("approve", "reject"):
             self.assertNotIn("do-not-replay", KIND_GUIDE["session"](pages, decision))
 
+    def test_stale_guide_and_missing_plugin_cannot_skip_acceptance(self):
+        repo = KIND_GUIDE["REPO"]
+        env = {"GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "workflow_dispatch",
+               "GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": repo, "RUNNER_OS": "Linux",
+               "GITHUB_WORKFLOW_REF": f"{repo}/.github/workflows/documentation-acceptance.yml@refs/heads/main"}
+        with patch.dict("os.environ", env), \
+                patch("subprocess.check_output", return_value=b'{"assets":[]}') as fetch, \
+                patch("subprocess.run") as execute:
+            with self.assertRaisesRegex(SystemExit, "published plugin"):
+                KIND_GUIDE["run"]("v9.9.9")
+            fetch.assert_called_once()
+            execute.assert_not_called()
+
     def test_commands_match_in_both_languages(self):
         paths = ["getting-started/" + name for name in KIND_GUIDE["PAGES"]]
         paths += ["getting-started/quickstart-kubernetes", "eks-labs/_index", "eks-labs/s3"]
@@ -101,14 +114,18 @@ class ManualGuides(unittest.TestCase):
         pages = self.kind_pages()
         commands = "".join(pages["quickstart"])
         self.assertNotRegex(commands, r"\baws |IACSTACK_ARGO_|sed ")
-        ref, = re.findall(r"^REF=(dev/adoption-dx|v\d+\.\d+\.\d+)$", commands, re.M)
-        self.assertIn("LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab",commands)
-        if ref=="dev/adoption-dx":
-            with self.assertRaises(SystemExit):
-                KIND_GUIDE["require_release_guide"](pages,"v0.7.0")
-        self.assertNotEqual(len(set(ref)), 1, "Use a real pinned revision")
+        version = "v" + yaml.safe_load((ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
+        ref, = re.findall(r"^REF=(.+)$", commands, re.M)
+        self.assertEqual(ref, version)
+        KIND_GUIDE["require_release_guide"](pages, version)
+        for other in ("dev/adoption-dx", "main", "v0.6.0"):
+            wrong = [block.replace("REF=" + version, "REF=" + other) for block in pages["quickstart"]]
+            with self.subTest(ref=other), self.assertRaises(SystemExit):
+                KIND_GUIDE["require_release_guide"]({**pages, "quickstart": wrong}, version)
         existing = "".join(KIND_GUIDE["blocks"](self.page("getting-started/quickstart-kubernetes")))
-        self.assertIn("REF="+ref,existing)
+        self.assertIn("REF=" + ref, existing)
+        for guide in ("getting-started/quickstart", "getting-started/quickstart-kubernetes", "eks-labs/_index"):
+            self.assertEqual(KIND_GUIDE["blocks"](self.page(guide))[1:3], pages["install-cli"][:2])
         self.assertIn("/$REF/website/static/examples/kind-lab", existing)
         self.assertNotRegex(existing, r"\baws |kind (create|delete)|IACSTACK_ARGO_")
         self.assertLess(existing.index('"destroy":true'), existing.index("Destroyed:Verified"))
@@ -181,9 +198,9 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(role["rules"][1], {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]})
         self.assertEqual(results["rules"], [{"apiGroups": ["argoproj.io"], "resources": ["workflowtaskresults"], "verbs": ["create", "patch"]}])
         flow = (folder / ("quickstart-" + template)).read_text(encoding="utf-8")
-        pattern = r"^REF=([a-f0-9]{40})$" if prefix=="s3" else r"^REF=(dev/adoption-dx|v\d+\.\d+\.\d+)$"
-        ref, = set(re.findall(pattern, commands, re.M))
-        self.assertNotEqual(len(set(ref)), 1, "Use a real pinned revision")
+        ref, = re.findall(r"^REF=(.+)$", commands, re.M)
+        self.assertEqual(ref, "v" + yaml.safe_load(
+            (ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"])
         self.assertIn("$REF/website/static/examples/eks-lab", commands)
         assets = [profile, "runner.yaml", "trust.json", "claim.yaml", request, template]
         if prefix == "s3":

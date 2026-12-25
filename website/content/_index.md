@@ -7,11 +7,13 @@ description: Kubernetes controller for orchestrating provisioning and Day-2 oper
 
 IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
 
-The [v0.6.0 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0) adds periodic drift remediation windows, delegated retry and dependency checks. Argo remains the default. Tekton is experimental and opt-in.
+With v0.7.0, you can select native templates by name and inspect retained executions with the kubectl plugin. Argo remains the default. Tekton is experimental and opt-in.
+
+> The v0.7.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
 
 Reuse your modules and state backend. Keep approvals and diagnostics in the same workflow while respecting cluster RBAC.
 
-Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Wait for qualification and publication of the v0.7.0 packages.
+Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.7.0 plugin, chart and runner together.
 
 [Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS sandbox]({{< relref "/docs/eks-labs" >}})
 

@@ -3,9 +3,11 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![v0.6.0](https://img.shields.io/badge/release-v0.6.0-blue.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/iacstack/iac-stack-controller)](https://github.com/iacstack/iac-stack-controller/releases/latest) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
 **A consistent way to request, approve, and track infrastructure changes.**
+
+> The v0.7.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
 
 IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
 
@@ -15,7 +17,7 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 ## Start here · Comece aqui
 
-Review a plain-text plan with `kubectl iacstack` and approve or reject it before apply. **0.7 development preview.** The guides below target this branch. Wait for clean-environment qualification and publication of the matching [standalone plugin](website/content/docs/getting-started/install-cli.md), chart and runner. The published v0.6.0 release does not include the plugin ZIP.
+Review a plain-text plan with `kubectl iacstack` and approve or reject it before apply. Use the v0.7.0 [standalone plugin](website/content/docs/getting-started/install-cli.md), chart and runner. Stop if any matching asset is missing.
 
 | Quickstart | What you will do | Português |
 | --- | --- | --- |
@@ -23,11 +25,11 @@ Review a plain-text plan with `kubectl iacstack` and approve or reject it before
 | [Kind from scratch](website/content/docs/getting-started/quickstart.md) | Start a disposable local cluster and create the same ServiceAccount without AWS. | [Kind do zero](website/content/docs/getting-started/quickstart.pt-br.md) |
 | [EKS sandbox](website/content/docs/eks-labs/_index.md) | Create a security group with Terraform and Pod Identity. Use a disposable account. The scoped EC2 policy awaits EKS validation. AWS charges apply. | [EKS em sandbox](website/content/docs/eks-labs/_index.pt-br.md) |
 
-Nos três guias, use o [plugin](website/content/docs/getting-started/install-cli.pt-br.md) para revisar o plano e aprovar ou rejeitar a mudança. O estado fica em um volume persistente. No EKS, use uma conta descartável. A política EC2 restrita aguarda validação no EKS. Há custos. Aguarde a homologação e a publicação dos pacotes da v0.7.0.
+Nos três guias, use o [plugin](website/content/docs/getting-started/install-cli.pt-br.md) para revisar o plano e aprovar ou rejeitar a mudança. O estado fica em um volume persistente. No EKS, use uma conta descartável. A política EC2 restrita aguarda validação no EKS. Há custos. Use os pacotes da v0.7.0. Pare se faltar algum arquivo.
 
-## Published release v0.6.0
+## Migration from v0.6.0
 
-This release adds [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
+The [v0.7.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
 
 [Architecture and ownership](docs/architecture.md) · [Implementation and adapters](docs/implementation-architecture.md) · [Seven-resource API](docs/api-reference.md)
 
@@ -127,7 +129,7 @@ Start with `kubectl iacstack status STACK -n NAMESPACE` to see the recorded atte
 
 ## Install and create a stack
 
-For a first stack, follow one of the [manual approval previews](#start-here--comece-aqui) above. For direct apply, use the [Kubernetes installation guide](https://iacstack.io/docs/getting-started/helm/) to install the `0.6.0` Helm chart and configure the separate direct-apply example on an existing cluster. Reuse an existing Argo installation or install it as shown in the guide. The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use `v0.6.0`.
+For a first stack, follow one of the [manual approval guides](#start-here--comece-aqui) above. The [Helm guide](https://iacstack.io/docs/getting-started/helm/) explains how to install chart `0.7.0` from `oci://ghcr.io/iacstack/charts/iacstack-controller`. Use controller and runner images tagged `v0.7.0`. For automatic apply, use a separate [Kind lab](website/content/docs/kind-labs/direct-apply.md).
 
 [OnDemand requests](https://iacstack.io/docs/tutorials/ondemand-day2/) run individual operations without editing the base stack. [Fleet observability](https://iacstack.io/docs/operations/observability/) adds an optional Prometheus/Grafana view; these tools are not dependencies of the default controller installation.
 
@@ -148,7 +150,7 @@ Workflow registrations use `executionBinding`, `executionProgress`, `authorizati
 
 ## Bring your own pipeline
 
-Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, register it under an alias, and publish results with the `iacstack` CLI or the execution contract directly. For v0.6.0, an experimental Tekton registration can instead pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
+Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, register it under an alias, and publish results with the `iacstack` CLI or the execution contract directly. With the experimental Tekton adapter, you can pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
 
 [Create or adapt a workflow](https://iacstack.io/docs/tutorials/create-workflow/) · [Execution contract](docs/iacstack-execution-contract.md) · [API reference](docs/api-reference.md) · [Helm chart](charts/iacstack-controller/)
 

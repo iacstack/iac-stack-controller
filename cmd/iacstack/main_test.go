@@ -18,6 +18,8 @@ func TestEntrypoints(t *testing.T) {
 		{"kubectl-iacstack.exe", []string{"version"}, "kubectl-iacstack " + version},
 		{"iacstack", []string{"kubectl", "--version"}, "kubectl-iacstack " + version},
 		{"iacstack", []string{"--help"}, "intent read"},
+		{"kubectl-iacstack", []string{"generate", "workflow", "--help"}, "--policy-profile"},
+		{"iacstack", []string{"generate", "workflow", "--help"}, "--scripts-revision"},
 	} {
 		var out, stderr bytes.Buffer
 		if code := run(context.Background(), tc.binary, tc.args, &out, &stderr); code != 0 || !strings.Contains(out.String(), tc.want) {

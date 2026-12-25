@@ -33,6 +33,8 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   requests [--stack STACK] [--phase PHASE] [-n NAMESPACE | -A] [-o json]
   request REQUEST [-n NAMESPACE] [-o json]
                                         inspect individual requests without reading inputs or Argo
+  generate workflow [--help]             generate a local native workflow bundle
+  contract validate|test FILE           check a native workflow offline by default
   workflows list|describe              inspect visible native templates and pipelines
   history [-o json]                     list retained executions of this stack UID
   status [-o json] [--sequence N]                      show stack and derived request status

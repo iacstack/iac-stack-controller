@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iacstack/iac-stack-controller/internal/cli/generator"
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 )
 
@@ -25,6 +26,7 @@ const (
 
 const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] COMANDO
   kubectl status|impact|check|retry|plan|approve|reject|steps|artifacts|logs STACK [--namespace NAMESPACE]
+  generate workflow [--help]
   contract validate|test FILE [--profile FILE] [--case C09] [--output json]
   report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
@@ -75,6 +77,17 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	args = global.Args()
 	command := args[0]
 	args = args[1:]
+	if command == "kubectl" && len(args) > 0 && (args[0] == "generate" || args[0] == "contract") {
+		command, args = args[0], args[1:]
+	}
+	if command == "generate" {
+		if global.NFlag() != 0 {
+			return fail(exitInvalid, "generate workflow does not accept execution flags")
+		}
+		return generator.Run(args, stdout, stderr, func(file string) bool {
+			return runContract([]string{"validate", file}, io.Discard, stderr) == 0
+		})
+	}
 	if command == "contract" {
 		return contractCommand(ctx, args, stdout, stderr, openLab)
 	}

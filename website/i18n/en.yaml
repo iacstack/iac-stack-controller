@@ -24,6 +24,8 @@ iac_pillar_workflow_desc: Your workflows, your rules. Choose your images, stages
 iac_pillar_lifecycle: Reconcile over time
 iac_pillar_lifecycle_desc: Use the Kubernetes API for reconciliation, dependencies, drift and execution status.
 iac_start_kind: Try it locally with Kind
+iac_start_manual: Start with manual approval
+iac_home_manual_status: "The recommended learning path links to current recipes; simplified managed-approval first provisioning is pending qualification."
 iac_start_eks: Explore the EKS labs
 iac_flow_sync: Deliver from Git
 iac_flow_sync_desc: Argo CD or Flux syncs your manifest to Kubernetes.

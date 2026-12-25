@@ -20,4 +20,6 @@ These retrospective records explain the rationale for the Controller's durable a
 
 New design work starts by reading related records and identifying constraints that remain in force. Propose an ADR when a choice materially affects responsibilities, security, public contract, compatibility, integrations or long-term operability. Record context, options, decision, consequences, validation criteria and links; number records monotonically. A maintainer review accepts or rejects a proposal. To reverse or materially replace a decision, add a new ADR explaining the change and mark the earlier one Superseded with a link; preserve historical rationale. Do not use ADRs as release notes, implementation checklists or test reports.
 
-- [ADR 0014 — Controller delivery cycle](0014-controller-delivery-cycle.md)
+- [ADR 0014 — Controller delivery cycle](0014-controller-delivery-cycle.md) — Accepted
+- [ADR 0015 — Opt-in workflow registry](0015-opt-in-workflow-registry.md) — Proposed
+- [ADR 0016 — Execution intent separation](0016-execution-intent-separation.md) — Proposed

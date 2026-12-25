@@ -6,6 +6,10 @@ weight: 17
 
 Use the [installation guide]({{< relref "/docs/getting-started/helm" >}}) to install the controller. Keep the values for your release in version control. The chart creates an immutable ConfigMap from those values and rolls the controller Pods when the configuration changes.
 
+## Register or change a workflow alias
+
+The `workflows` values list is the catalog in the current release. Applying a WorkflowTemplate does not register an alias. Add a reviewed entry to the full version-controlled values file, preserve all other entries and the default, and follow the upgrade procedure for the installed version. Do not rely on `--reuse-values` to merge a list. Configuration changes roll the controller; drain active attempts first. Limit registry changes to trusted platform maintainers. A separate opt-in dynamic registry is a proposed evolution, not a released CRD or a hot-reload facility.
+
 ## Upgrade from v0.5.0 to v0.6.0
 
 Use an isolated environment. Start with the verified local chart archive, controller image digest, matching plugin and runner, and reviewed values. Set `CHART_PACKAGE` to the archive path and `REVIEWED_VALUES` to the complete values file. Set `NAMESPACE` and `RELEASE_NAME` to your existing release. Check the context, release history and CRD field managers. On a fresh cluster, install the matching engine first. Helm can install all seven CRDs on first install. The controller chart does not install the external engine.

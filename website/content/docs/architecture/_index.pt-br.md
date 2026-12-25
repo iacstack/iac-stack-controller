@@ -57,3 +57,21 @@ O Argo Workflows tem sua própria release Helm. O controller é instalado à par
 ## Arquiteturas de referência
 
 [Explore oito arquiteturas de referência]({{< relref "/docs/reference-architectures" >}}): topologias de plataforma, provisionamento governado, Day 2, autosserviço e workflows orientados a eventos.
+
+## Fronteiras de execução
+
+GitOps, drift agendado e requests individuais são gatilhos distintos. Um gatilho não é autorização. Aprovação humana, avaliação de políticas e claim técnico são controles separados. O catálogo atual de aliases no Helm é configuração da instalação: substituir sua lista pode remover aliases existentes. Um catálogo dinâmico e identidades operacionais e de intenção separadas são propostas, não capacidades atuais.
+
+```text
+GitOps / DriftCheck / RunRequest
+              |
+       IaC Stack Controller
+              |
+       Workflow registrado
+              |
+       Plan -> Governança -> Claim -> Apply -> Verificação
+              |
+       Resultado -> Status da Stack / Request
+```
+
+Fluxo conceitual de um workflow de mutação com autorização habilitada; planos sem mudanças ou rejeitados não precisam de apply.

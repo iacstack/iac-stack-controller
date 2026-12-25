@@ -8,6 +8,10 @@ Return to the original operator identity and terminal. Use only the IDs saved du
 
 ```bash
 set -eo pipefail
+export AWS_PAGER=""
+test "$ARN" = "arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
+test "$IACSTACK_BUCKET" = "iacstack-lab-$AWS_ACCOUNT_ID-$LAB_ID"
+aws s3api head-bucket --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID"
 test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
 test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
 kubectl iacstack status "$STACK" -n "$NS"
@@ -38,6 +42,13 @@ test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_
   "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)" = 0
 ```
 
+Before revoking access, check for an active lock. If one remains, preserve the resources and investigate the operation.
+
+```bash
+test "$(aws s3api list-objects-v2 --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
+  --prefix "states/$STACK/terraform.tfstate.tflock" --query KeyCount --output text)" = 0
+```
+
 ## 3. Remove the stack and runner permissions
 
 Confirm ownership before each deletion. If setup stopped early, remove only what you created.
@@ -49,7 +60,7 @@ kubectl delete -f workflow.yaml
 kubectl delete -f "$LAB/quickstart-claim.yaml"
 ```
 
-Delete the runner association. Detach **both** FullAccess policies and verify zero remain.
+Delete the runner association and only the two inline policies created here. Stop if any other permissions remain.
 
 ```bash
 test "$(aws iam get-role --role-name "$ROLE_NAME" --query Role.Arn --output text)" = "$ROLE_ARN"
@@ -57,8 +68,9 @@ test "$(aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" 
   --association-id "$ASSOC_ID" --query association.roleArn --output text)" = "$ROLE_ARN"
 aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID"
 kubectl delete -f "$LAB/quickstart-runner.yaml"
-aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$EC2_POLICY"
-aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$S3_POLICY"
+aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2
+aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name lab-s3
+test "$(aws iam list-role-policies --role-name "$ROLE_NAME" --query 'length(PolicyNames)' --output text)" = 0
 test "$(aws iam list-attached-role-policies --role-name "$ROLE_NAME" --query 'length(AttachedPolicies)' --output text)" = 0
 aws iam delete-role --role-name "$ROLE_NAME"
 ```
@@ -85,4 +97,4 @@ aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" --query 'as
 aws s3api list-object-versions --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" --query 'length(Versions || `[]`)'
 ```
 
-The original cluster, CRDs and versioned bucket remain. Charges continue. When retention allows it, remove versions and delete markers **only from this lab bucket** in the S3 console, delete the empty bucket and confirm it is absent. Follow your platform process for the cluster.
+The original cluster, CRDs and versioned bucket remain. Charges continue. When retention allows it, abort incomplete multipart uploads and remove versions and delete markers **only from this lab bucket** in the S3 console, delete the empty bucket and confirm it is absent. Follow your platform process for the cluster.

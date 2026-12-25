@@ -3,13 +3,15 @@ title: IaCStack API
 weight: 10
 ---
 
-## Seven namespaced resources in v0.6.0
+**v0.7.0 preview.** Wait for qualification and publication of the packages. v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+
+## Seven namespaced resources
 
 All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the controller. Permissions are separate for each kind. Grant only the verbs and namespaces required by the caller.
 
 | Kind | When to use it |
 | --- | --- |
-| `IaCStack` | Persistent intent, alias and lifecycle. Read status for observations and conditions. |
+| `IaCStack` | Persistent intent, workflow reference and lifecycle. Read status for observations and conditions. |
 | `IaCStackReconcileRequest` | Ask a continuous stack to reconcile. The named slot coalesces advances of `spec.sequence` and binds to `spec.stackUID`. |
 | `IaCStackRunRequest` | Submit an individual immutable OnDemand operation with a pinned stack reference and validated `runtimeOverrides`. Inspect its own status. |
 | `IaCStackApproval` | Record a decision for the specific stack UID, execution UID, node and plan. Include `reviewDigest` when required by the integration. |
@@ -17,7 +19,30 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 | `IaCStackRetryRequest` | Ask for a new attempt of an eligible failure. The immutable request preserves origin, snapshot, stack identity and failed execution. A terminal RunRequest stays closed. |
 | `IaCStackCheckRequest` | Pin a read-only check to a stack revision and integration. Read its receipt. Stale targets and unsupported integrations must not fall back to Apply. |
 
-`spec.workflowRef.name` selects a registered alias. Argo is the default. Tekton is experimental. `spec.dependsOn[].checkOnOutputChange: true` opts into checks after a verified change of comparable output evidence on that direct dependency. The first digest establishes a baseline. An impact query lists potential descendants visible in the namespace. It cannot establish a downstream change.
+### Select a workflow
+
+In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline and remains experimental.
+
+1. A matching static alias in `workflows` has precedence. Omitting `workflowRef` requires a static default.
+2. Otherwise, an explicit name uses the `nativeWorkflows` profile for the stack namespace. Native lookup is opt-in. There is no registry CRD or cross-namespace search.
+3. Native resolution checks the live template against the cache and records its UID, digest and runner account UID for the attempt. A missing or stale definition blocks a new launch. Limit template authors through RBAC. Enforce allowed names, images, input values and source repositories through external admission policies.
+
+### Periodic drift and retention
+
+Under `spec.reconciliation`, set either `driftCheckInterval` or `driftCheckSchedule` with a five-field cron and IANA time zone. Use `Continuous` for scheduling. `OnDemand` rejects schedules and `driftCheckMode`.
+
+| `driftCheckMode` | When a check is due |
+| --- | --- |
+| `Reconcile` (default) | Runs the governed drift workflow. A window limits the start of periodic remediation. Approval and technical claim rules still apply. |
+| `ReadOnly` | Requests an isolated `IaCStackCheckRequest`. Requires a verified base and `status.capabilities.check: true`. An unsupported integration blocks with `UnsupportedIntegration`. No Apply or fallback. |
+
+`ReadOnly` applies only to the timer. Creation, changes to desired infrastructure and explicit reconciliation keep their own behavior. `status.check` carries the check observation. `status.lastScheduledCheckTime` tracks the cadence, including refused occurrences. It does not prove success. `status.capabilities.check: false` can coexist with a normal `DriftCheck` workflow.
+
+`Retain` controls infrastructure ownership on stack deletion. Execution history depends on retained engine objects for that stack UID. Logs and artifacts have separate lifetimes and permissions. Preserve required evidence privately before cleanup.
+
+### Dependencies
+
+`spec.dependsOn[].checkOnOutputChange: true` opts into checks after a verified change of comparable output evidence on that direct dependency. The first digest establishes a baseline. An impact query lists potential descendants visible in the namespace. It cannot establish a downstream change.
 
 ### Reading a result
 
@@ -45,8 +70,7 @@ kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 
 ## From the first stack to its result
 
-In the [Kubernetes installation example]({{< relref "/docs/getting-started/helm" >}}), `hello-stack` selects `spec.workflowRef.name: direct`. The [example registration](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/controller-config.yaml) maps `direct` to `WorkflowTemplate/iacstack-quickstart-direct`. In your installation, `governed` also needs a registered entry; its template defines the policies and approvals.
-
+The [Kubernetes guide]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) submits `hello-stack` using the `iacstack-kind-review` template. Inspect the result after the plan is approved and the change verified.
 
 ```bash
 kubectl iacstack status hello-stack -n platform-system
@@ -59,7 +83,7 @@ In the CLI, expect `STATE ready` and `REASON Verified`. The second command shows
 status:
   observedGeneration: 1
   execution:
-    workflowRef: direct
+    workflowRef: iacstack-kind-review
     phase: Succeeded
   conditions:
     - type: Ready
@@ -71,7 +95,7 @@ Compare `observedGeneration` with `metadata.generation`. For failures, check the
 
 ## Direct module inputs
 
-The following stack supplies string values that a registered workflow maps to IaC module variables. Choose a repository, revision, and workflow alias configured in your installation.
+The following stack supplies string values that a registered workflow maps to IaC module variables. Use a trusted repository, pinned revision and authorized integration. The static aliases below are examples and must exist in your installation.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -135,7 +159,7 @@ spec:
 | Field | Purpose |
 | --- | --- |
 | `sourceRef` | Identifies the existing IaC source, path, and revision. The workflow resolves and pins the effective revision. |
-| `workflowRef` | Selects a registered execution integration by alias. If omitted, the configured default is used. |
+| `workflowRef` | Selects a static alias or a native name within the approved profile. Omission requires a static default. |
 | `inputs` | Supplies user-defined data to the execution workflow without imposing tool-specific semantics. The current format is a map of string values. |
 | `dependsOn` | Declares prerequisite stacks in the same namespace. |
 | `suspend` | Controls whether new reconciliation attempts may be scheduled. |
@@ -146,7 +170,7 @@ The `deletionPolicy` field uses `Retain` as the safe default and `Destroy` to re
 
 ### Namespace and reconciliation
 
-`dependsOn` resolves stacks in the same namespace. The controller can observe them cluster-wide, but the alias decides whether the Workflow runs in the stack namespace or a fixed namespace. Kubernetes namespace separation does not isolate backend state or cloud resources. For drift, choose an interval **or** a cron expression with a separate IANA time zone. External systems can request checks through the `IaCStackReconcileRequest` API; there is no native event integration. [See trigger examples and RBAC](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).
+`dependsOn` resolves stacks in the same namespace. The controller can observe them cluster-wide, and the integration selects the execution namespace. Kubernetes namespace separation does not isolate backend state or cloud resources. For drift, choose an interval **or** a cron expression with a separate IANA time zone. External systems can request governed reconciliation through the `IaCStackReconcileRequest` API; there is no native event integration. [See trigger examples and RBAC](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).
 
 ## Input mapping
 
@@ -170,6 +194,6 @@ In `v1alpha1`, the `spec.inputs` schema accepts only string values. The controll
 
 [Operations]({{< relref "/docs/operations" >}}) · [Workflow tutorials]({{< relref "/docs/tutorials" >}})
 
-## OnDemand and temporary inputs (v0.5.0)
+## OnDemand and temporary inputs
 
-`reconciliation.mode: OnDemand` registers an operation without automatic create/edit/drift runs; absent/Continuous keeps the behavior above. Use `lifecycle.deletionPolicy: Retain` and no drift schedule or destroy setting. `allowedOverrides` is a map of existing input names to enum/pattern constraints, with optional maxLength. A matching value does not authorize the target. Read the [individual request reference]({{< relref "/docs/reference/run-requests" >}}) or start with [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). These capabilities are available in v0.5.0; v0.4.0 does not implement them.
+`reconciliation.mode: OnDemand` registers an operation without automatic create/edit/drift runs; absent/Continuous keeps the behavior above. Use `lifecycle.deletionPolicy: Retain` and no drift schedule or destroy setting. `allowedOverrides` is a map of existing input names to enum/pattern constraints, with optional maxLength. A matching value does not authorize the target. Read the [individual request reference]({{< relref "/docs/reference/run-requests" >}}) or start with [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).

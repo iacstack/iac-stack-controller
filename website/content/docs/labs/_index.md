@@ -13,11 +13,12 @@ Choose one v0.7.0 preview. Wait for qualification and package publication. All t
 
 ## Local labs with Kind
 
-**Prerequisites** — Docker, Kind, kubectl, Helm 3+, Bash, unzip and sha256sum on Linux/amd64. The separate direct and OPA exercises also use Git, curl and jq.
+**Prerequisites** — Docker, Kind, kubectl, Helm 3+, Bash, unzip and sha256sum on Linux/amd64. The legacy ConfigMap exercises also use Git, curl and jq.
 
 | I want to… | Recipe |
 | --- | --- |
 | Run the first stack | [Approve or reject the OpenTofu plan]({{< relref "/docs/getting-started/quickstart" >}}). |
+| Compare PVC workflows in a fresh cluster | [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). |
 | Skip manual review in the lab | [Direct apply with Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}). |
 | Review a plan in Argo | [Pause and approve or reject]({{< relref "/docs/kind-labs" >}}#1-manual-approval). This is native Argo approval. |
 | Enforce a policy | [Compare OPA Allow and Deny outcomes]({{< relref "/docs/kind-labs" >}}#2-opa-governance). |
@@ -38,11 +39,11 @@ To create a security group with manual approval, follow the [EKS quickstart · A
 
 [Use a private S3 backend and review artifacts]({{< relref "/docs/eks-labs/s3" >}}) in a fresh sandbox.
 
+In a fresh sandbox, reuse the PVC setup for [direct apply without human review]({{< relref "/docs/eks-labs/direct-apply" >}}) or [OPA decisions with managed review and denial]({{< relref "/docs/eks-labs/opa-governance" >}}). Follow the cleanup instructions for your chosen scenario.
+
 Use the [earlier lab setup]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#how-to-read-the-lab-files) in a separate cluster. The exercises below use a different configuration.
 
 - [HTML report and native Argo approval]({{< relref "/docs/eks-labs/manual-approval" >}}).
-- [Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}): create a security group with no inbound rules and verify it with the AWS CLI.
-- [OPA governance and drift]({{< relref "/docs/eks-labs/opa-governance" >}}): compare auto-apply, denial, and manual review.
 - [Clean up the sandbox lab]({{< relref "/docs/eks-labs/cleanup" >}}) after the run.
 
 **Not published as runnable recipes:** the EC2 reconciliation video is a demonstration, not the security-group recipe; EC2 configuration over SSM and AWS CLI/Bash Day-2 automation are planned.

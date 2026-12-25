@@ -1,120 +1,117 @@
 ---
-title: 3. Govern with OPA
+title: OPA decisions on EKS
 weight: 30
 aliases: ["/docs/tutorials/opa-governance/"]
 ---
 
-**AWS sandbox · EKS setup, OPA role and Argo access required · Set aside 20–30 min.**
+**v0.7.0 preview.** Wait for the tested plugin, chart and runner to be published. Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
-## What you will try
+The runner checks out the module and [Rego policy](https://github.com/iacstack/iac-stack-controller/blob/8066f4d95788f123340573ea6a6625a5b0f03921/website/static/examples/consumer/policies/policy.rego) at the same commit. It classifies the saved plan and passes only the operation, exit code, deletion count and risk mode to OPA. A user can add a veto (`policy: deny`). They cannot request automatic approval. An unknown decision or evaluation error stops the workflow.
 
-You can run this scenario immediately after setup. OPA uses the rules in `policy.rego` to select one of three paths from the Terraform plan. A private bucket proceeds automatically, a public bucket is denied and a new VPC waits for human review.
+The template owns the checkout and checks the revision, state binding and saved plan digest before claiming authorization to apply. A normal empty plan returns `NoChanges`.
 
-## 1. Check EKS and the workflow
+## 1. Prepare the lab
 
-Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#how-to-read-the-lab-files). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
+AWS charges apply. Complete steps 1–11 of the [EKS quickstart]({{< relref "/docs/eks-labs" >}}#setup) only. Keep the same terminal and credentials. The sandbox role, SG, VPC, state volume and Pod Identity are identical to the manual scenario. Check the account and endpoint again before installing anything.
 
-```bash
-kubectl config current-context
-kubectl -n argo-workflows get workflowtemplate iacstack-governed-opa-aws
-cat rendered/opa-s3-private.yaml
-```
+[opa-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/eks-lab/opa-pvc.yaml)
 
-In `opa-s3-private.yaml`, `spec.workflowRef.name: governed-opa-aws` selects the alias registered in `controller-values.yaml`. Open `terraform/governed/s3.tf` and `terraform/governed/vpc.tf`. They call terraform-aws-modules/s3-bucket/aws 4.1.2 and terraform-aws-modules/vpc/aws 5.19.0 using the hashicorp/aws provider. The stack name selects the root and inputs. policy.rego evaluates the resulting plan.
+{{< lab-file "eks-lab/opa-pvc.yaml" >}}
 
-### Where is this scenario’s pipeline?
+[opa-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/eks-lab/opa-pvc-stack.yaml)
 
-**Request:** [opa-s3-private.yaml]({{< site-asset "examples/eks-lab/opa-s3-private.yaml" >}}), [opa-s3-public.yaml]({{< site-asset "examples/eks-lab/opa-s3-public.yaml" >}}) and [opa-vpc.yaml]({{< site-asset "examples/eks-lab/opa-vpc.yaml" >}}) · **Alias registration:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Full pipeline:** [opa.yaml]({{< site-asset "examples/eks-lab/workflows/opa.yaml" >}}).
-
-All three stacks select the same alias. Follow `plan → observe → policy` in the YAML. The first step produces the proposed Terraform changes. The second collects VPC Flow Log observations when applicable. The third evaluates these data with the rules in `policies/policy.rego`. `governance-review` publishes the decision. Find the conditional `manual-approval`, `apply` and `policy-denied` steps to see how one pipeline handles all three outcomes.
-
-**Trace the result back to the stack.** The [authorize]({{< site-asset "examples/eks-lab/scripts/governed/authorize.sh" >}}) step can finish a denial with `iacstack result --outcome Blocked` or request authorization for the plan. In [apply]({{< site-asset "examples/eks-lab/scripts/governed/apply.sh" >}}), the runner claims authorization, applies the saved plan and reports `Verified` after verification. The alias maps the `execution-result` output to the result the controller reads.
-
-![Three OPA policy paths: direct apply, review before apply, and deny]({{< site-asset "diagrams/workflow-opa.en.svg" >}})
-
-## 2. Submit the request
+{{< lab-file "eks-lab/opa-pvc-stack.yaml" "open" >}}
 
 ```bash
-kubectl apply --dry-run=server -f rendered/opa-s3-private.yaml
-kubectl apply -f rendered/opa-s3-private.yaml
-kubectl -n platform-system get iacstack opa-s3-private -w
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')" = "$ARN"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+STACK_TEMPLATE=iacstack-eks-opa-pvc
+curl -fsSL "$LAB/opa-pvc.yaml" -o template.yaml
+sed -e "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g" -e "s/LAB_REGION/$AWS_REGION/g" \
+  -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" template.yaml > workflow.yaml
+curl -fsSL "$LAB/opa-pvc-stack.yaml" | sed "s/LAB_VPC_ID/$LAB_VPC_ID/" > stack.yaml
+kubectl apply --dry-run=server -f workflow.yaml
+cat workflow.yaml stack.yaml
 ```
 
-When the attempt appears, stop watching with Ctrl+C. Copy the name returned below and open that workflow in the Argo list.
+Confirm the VPC and template. Register only the selected workflow.
 
 ```bash
-STACK=opa-s3-private
-WF=$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.status.execution.workflow}')
-kubectl -n argo-workflows get workflow "$WF"
+kubectl apply -f workflow.yaml
+kubectl -n argo-workflows get workflowtemplate "$STACK_TEMPLATE"
 ```
 
-## 3. Read the Plan Review and OPA Decision
+## 2. Submit the stack
 
-The two screenshots below come from the same EKS lab run for the public-bucket case. Their plan fingerprints match.
+Expect `workflowRef.name` to select `iacstack-eks-opa-pvc` by its exact name. Stop on a missing template or a permission error.
 
-Open the two HTML reports from the same attempt:
-
-1. **Terraform-Plan → Artifacts → plan-review**: Check the resource address, proposed action, and plan fingerprint. The HTML shows selected attributes. Open **Logs → main** on the same node for the complete diff.
-
-   [![Full S3 Plan Review example with metadata, change counts, and the plan's resources]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})
-
-2. **OPA-Governance-Review → Artifacts → policy-review**: Read the rule outcome and compare its fingerprint with Plan Review. The first HTML report shows what Terraform proposes; the second explains which route the OPA decision selects.
-
-   [![Full OPA Decision example with metadata, fingerprint, and the decision for the plan]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})
-
-## 4. Verify creation of the private bucket
-
-1. Expect `AutoApply` in Policy Review. After Apply, check the stack for `Verified`:
-
-   ```bash
-   kubectl -n platform-system get iacstack opa-s3-private -o json | jq '.status'
-   ```
-
-2. Query the exact bucket in AWS. All four fields under `PublicAccessBlockConfiguration` should be `true`:
-
-   ```bash
-   bash lab-aws.sh s3api get-public-access-block \
-     --bucket "iacstack-opa-s3-private-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
-   ```
-
-## 5. Verify that OPA denies the public plan
+Check [reviewer access]({{< relref "/docs/eks-labs" >}}#reviewer), then return to the operator. SG creation requires approval. The policy classifies only a known `Purpose` tag restoration as automatic. The IAM policy requires the original tag to allow writes. Keep the lab tags intact. A policy decision cannot grant AWS permissions. Unexpected resource types or multiple changes are denied.
 
 ```bash
-kubectl apply --dry-run=server -f rendered/opa-s3-public.yaml
-kubectl apply -f rendered/opa-s3-public.yaml
-kubectl -n platform-system get iacstack opa-s3-public -w
+kubectl create -f stack.yaml
+STACK_UID=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.metadata.uid}')
+test -n "$STACK_UID"
 ```
-
-1. Stop watching with Ctrl+C and repeat the workflow lookup from step 2 with `STACK=opa-s3-public`. Expect `Deny` in Policy Review. In the graph, `policy-denied` completes and `apply` is skipped. A technical `Succeeded` phase means the workflow enforced the denial; the stack should report `Blocked` and `PolicyDenied`.
-2. Query the expected bucket by name. With the correct AWS account and permissions, `404` indicates absence. A `403` does not establish whether the bucket exists; check your AWS identity and permissions before drawing a conclusion.
-
-   ```bash
-   kubectl -n platform-system get iacstack opa-s3-public -o json | jq '.status'
-   bash lab-aws.sh s3api head-bucket \
-     --bucket "iacstack-opa-s3-public-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
-   ```
-
-## 6. Review and verify creation of the VPC
 
 ```bash
-kubectl apply --dry-run=server -f rendered/opa-vpc.yaml
-kubectl apply -f rendered/opa-vpc.yaml
-kubectl -n platform-system get iacstack opa-vpc -w
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
+kubectl iacstack steps "$STACK" -n platform-system
+kubectl iacstack logs "$STACK" -n platform-system --step policy
 ```
 
-1. Repeat the workflow lookup with `STACK=opa-vpc`. Check the proposed VPC with CIDR `10.90.0.0/24` in Plan Review and `RequireApproval` in Policy Review. Argo does not apply before human review.
-2. In **Manual-Approval → Resume**, choose **Approve** and enter a sample change ticket and a review comment. After Apply finishes, check the stack status:
+Expect `RequireApproval`. As the reviewer, [review and approve this exact plan]({{< relref "/docs/eks-labs" >}}#review) only after checking the SG, VPC and rules. Then return here as the operator. On rejection, skip verification and follow the rejected-creation cleanup instructions.
 
-   ```bash
-   kubectl -n platform-system get iacstack opa-vpc -o json | jq '.status'
-   ```
+```bash
+kubectl -n platform-system wait iacstack/"$STACK" --for=condition=Ready --timeout=10m
+kubectl iacstack status "$STACK" -n platform-system
+kubectl iacstack steps "$STACK" -n platform-system
+kubectl iacstack logs "$STACK" -n platform-system --step plan
+aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].[GroupId,VpcId,Tags]'
+```
 
-3. Query the VPC in AWS. Expect one row with a `vpc-…` ID, the CIDR from the plan, and state `available`. The manifest schedules `DriftCheck` every two minutes after creation.
+Expect `Verified` and one SG. Record its ID, tags and VPC privately.
 
-   ```bash
-   bash lab-aws.sh ec2 describe-vpcs \
-     --filters Name=tag:Name,Values=iacstack-opa-vpc Name=tag:Project,Values=iacstack-lab \
-     --query 'Vpcs[].[VpcId,CidrBlock,State]' --output table
-   ```
+## 3. Check denial
 
-[Customize Argo Workflows]({{< relref "/docs/argo-customization" >}}) · [Lab teardown]({{< relref "/docs/eks-labs/cleanup" >}})
+As the operator, add an explicit veto. Even a no-op plan is blocked. Require `PolicyDenied` and verify the resource is unchanged.
+
+```bash
+kubectl patch iacstack "$STACK" -n platform-system --type merge -p '{"spec":{"inputs":{"policy":"deny"}}}'
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.result.reason}'=PolicyDenied --timeout=10m
+kubectl iacstack steps "$STACK" -n platform-system
+kubectl iacstack logs "$STACK" -n platform-system --step policy
+aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].[GroupId,VpcId,Tags]'
+```
+
+## Clean up
+
+Use the original operator session. Confirm the group ID, account, VPC and terminal status before requesting removal. Keep the PVC and permissions until AWS confirms deletion. `Retain` preserves the SG if you only delete the stack.
+
+```bash
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.closure}')" = Confirmed
+aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].[GroupId,VpcId,Tags]'
+```
+
+Remove the veto and request destroy in one change. Review the new destroy plan before any approval.
+
+```bash
+unset WORKFLOW_UID PLAN_ID
+kubectl patch iacstack "$STACK" -n platform-system --type merge -p '{"spec":{"inputs":{"policy":null},"lifecycle":{"destroy":true}}}'
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
+```
+
+As reviewer, [approve only the exact removal]({{< relref "/docs/eks-labs" >}}#review). Stop if rejected. Return as the operator.
+
+```bash
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m
+```
+
+Continue at [destruction verification]({{< relref "/docs/eks-labs" >}}#verify-destroy). Require `Destroyed:Verified:Confirmed` and zero matches before deleting the state, revoking temporary IAM access and removing lab releases. Check `STACK_TEMPLATE` against this exercise before deleting the template.
+
+[Advanced composition]({{< relref "/docs/eks-labs/opa-composable" >}}) uses a separate lab and storage setup.

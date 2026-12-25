@@ -9,17 +9,27 @@ Use a fresh lab. Stop after [reading the plan]({{< relref "/docs/eks-labs" >}}#r
 ```bash
 test -n "$WORKFLOW_UID"
 test -n "$PLAN_ID"
-test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack "$STACK" -n "$NS" -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
-kubectl iacstack reject "$STACK" -n "$NS" --plan-id "$PLAN_ID"
+test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+kubectl iacstack reject "$STACK" -n platform-system --plan-id "$PLAN_ID"
 ```
 
-Wait for `ApprovalRejected`. Confirm that the group count is zero.
+## Verify rejected creation {#verify-rejection}
+
+Return to the original operator. Require a confirmed rejection, the same stack UID and zero matching groups. If you rejected a destroy plan, stop here and keep the group and state.
 
 ```bash
-kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
-kubectl iacstack status "$STACK" -n "$NS"
-aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
-  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)'
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.result.reason}'=ApprovalRejected --timeout=5m
+kubectl iacstack status "$STACK" -n platform-system
+test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.closure}')" = Confirmed
+test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)" = 0
 ```
 
-[Remove sandbox permissions]({{< relref "/docs/eks-labs/manual-cleanup" >}}). If you rejected a destroy plan, the group remains in AWS. Stop and check state before retrying.
+Delete only the rejected stack. Keep its state PVC for separate review. Then [revoke lab access]({{< relref "/docs/eks-labs" >}}#revoke). EBS charges can continue.
+
+```bash
+kubectl delete -f stack.yaml
+```

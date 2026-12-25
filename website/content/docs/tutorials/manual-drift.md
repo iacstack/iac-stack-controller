@@ -19,16 +19,21 @@ kubectl --context "$CTX" -n iacstack-quickstart get serviceaccount hello-stack \
   -o jsonpath='{.metadata.annotations.message}{"\n"}'
 ```
 
-**EKS only** — charges apply. Keep the quickstart Pod Identity, region and original state PVC. Read the review through Kubernetes. Compare the context, account and VPC against your original records. Enter only the group ID from [AWS verification]({{< relref "/docs/eks-labs" >}}#verified).
+**EKS only** — charges apply. Keep the quickstart Pod Identity, region and original state PVC. Read the review through Kubernetes. Compare the context, account and VPC against your original records. Keep the group ID saved in [AWS verification]({{< relref "/docs/eks-labs" >}}#verified).
 
 ```bash
 export AWS_PAGER=""
+NS=platform-system
+test "$STACK" = manual-approval-security-group
 CTX=$(kubectl config current-context)
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+test "$(kubectl get iacstack "$STACK" -n "$NS" -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
 kubectl config current-context
 aws sts get-caller-identity --query Account --output text
 aws eks describe-cluster --name "$EKS_CLUSTER" --region "$AWS_REGION" \
   --query 'cluster.[arn,endpoint,resourcesVpcConfig.vpcId,status]'
-read -rp 'Security group ID: ' SG_ID
+test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].GroupId' --output text)" = "${SG_ID:?}"
 ```
 
 **Both labs** — confirm `Verified`, `Confirmed` and the target UID. Record the generation, execution sequence, attempt and hash. Start with a Continuous stack without suspension, pending requests, interval or Cron.
@@ -136,4 +141,4 @@ aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "${SG_ID:?}"
   --query "SecurityGroups[].{ID:GroupId,LabTag:Tags[?Key=='IaCStackDriftLab']}"
 ```
 
-**Both labs** — run `kubectl iacstack status "$STACK" -n "$NS"` again after two minutes. Expect `Confirmed`, `Verified` or `ApprovalRejected` as appropriate and no further execution. Investigate uncertain outcomes before retrying. Finish with [Kind cleanup]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS cleanup]({{< relref "/docs/eks-labs/manual-cleanup" >}}). `Retain` leaves the AWS group in place. Review its destroy plan separately.
+**Both labs** — run `kubectl iacstack status "$STACK" -n "$NS"` again after two minutes. Expect `Confirmed`, `Verified` or `ApprovalRejected` as appropriate and no further execution. Investigate uncertain outcomes before retrying. Finish with [Kind cleanup]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS cleanup]({{< relref "/docs/eks-labs" >}}#cleanup). `Retain` leaves the AWS group in place. Review its destroy plan separately.

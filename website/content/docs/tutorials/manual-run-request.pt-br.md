@@ -103,4 +103,4 @@ O valor declarado continua `Hello from Kind`. A reconciliação contínua pode p
 
 Registre em privado nomes e UIDs dos pedidos, UID do workflow, sequência, tentativa e resultado. Os logs atuais podem mudar para outra execução. `DERIVED_REQUEST` descreve outro mecanismo de reconciliação. Preserve recibos para deduplicação. Nunca exclua um pedido ativo ou incerto para cancelá-lo.
 
-Após encerrar todas as tentativas, siga a [limpeza do Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) ou a [limpeza do EKS]({{< relref "/docs/eks-labs/manual-cleanup" >}}). O grupo na AWS exige um plano de destroy aprovado separadamente.
+Após encerrar todas as tentativas, siga a [limpeza do Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) ou a [limpeza do EKS]({{< relref "/docs/eks-labs" >}}#cleanup). O grupo na AWS exige um plano de destroy aprovado separadamente.

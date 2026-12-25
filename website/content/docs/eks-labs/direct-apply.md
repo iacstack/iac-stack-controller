@@ -1,72 +1,90 @@
 ---
-title: 1. Apply a security group directly
-weight: 10
+title: Direct apply on EKS
+weight: 20
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
-**AWS sandbox · separate lab setup required · Set aside 10–15 min for the Security Group example.**
+**v0.7.0 preview.** Wait for the tested plugin, chart and runner to be published. Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
-Apply the manifest prepared in the [EKS setup guide]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#how-to-read-the-lab-files). This scenario creates a security group in your sandbox VPC without waiting for human approval.
+Direct applies any planned change **without human review**, including destruction. Use it only when the workflow and all authorized requests can be trusted to change the lab. For a human decision use the manual quickstart.
 
-## 1. Submit and verify the stack
+The template owns the checkout and checks the revision, state binding and saved plan digest before claiming authorization to apply. A normal empty plan returns `NoChanges`.
+
+## 1. Prepare the lab
+
+AWS charges apply. Complete steps 1–11 of the [EKS quickstart]({{< relref "/docs/eks-labs" >}}#setup) only. Keep the same terminal and credentials. The sandbox role, SG, VPC, state volume and Pod Identity are identical to the manual scenario. Check the account and endpoint again before installing anything.
+
+[direct-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/eks-lab/direct-pvc.yaml)
+
+{{< lab-file "eks-lab/direct-pvc.yaml" >}}
+
+[direct-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/dev/adoption-dx/website/static/examples/eks-lab/direct-pvc-stack.yaml)
+
+{{< lab-file "eks-lab/direct-pvc-stack.yaml" "open" >}}
 
 ```bash
-kubectl config current-context
-kubectl apply --dry-run=server -f rendered/direct-stack.yaml
-kubectl apply -f rendered/direct-stack.yaml
-kubectl -n platform-system wait --for=condition=Ready iacstack/direct-apply-security-group --timeout=5m
-kubectl -n platform-system get iacstack direct-apply-security-group
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')" = "$ARN"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+STACK_TEMPLATE=iacstack-eks-direct-pvc
+curl -fsSL "$LAB/direct-pvc.yaml" -o template.yaml
+sed -e "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g" -e "s/LAB_REGION/$AWS_REGION/g" \
+  -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" template.yaml > workflow.yaml
+curl -fsSL "$LAB/direct-pvc-stack.yaml" | sed "s/LAB_VPC_ID/$LAB_VPC_ID/" > stack.yaml
+kubectl apply --dry-run=server -f workflow.yaml
+cat workflow.yaml stack.yaml
 ```
 
-Verify the resource in AWS using the same sandbox session as setup:
+Confirm the VPC and template. Register only the selected workflow.
 
 ```bash
-bash lab-aws.sh ec2 describe-security-groups \
-  --filters "Name=vpc-id,Values=$(cat rendered/vpc-id)" "Name=group-name,Values=iacstack-lab-sg" \
-  --query 'SecurityGroups[].[GroupId,GroupName,VpcId]' --output table
+kubectl apply -f workflow.yaml
+kubectl -n argo-workflows get workflowtemplate "$STACK_TEMPLATE"
 ```
 
-Expect one row for `iacstack-lab-sg`, with an `sg-…` ID and the lab VPC.
+## 2. Submit the stack
 
-## 2. Clean up or explore
+Expect `workflowRef.name` to select `iacstack-eks-direct-pvc` by its exact name. Stop on a missing template or a permission error.
 
-To remove the resource, follow the [Terraform cleanup]({{< relref "/docs/eks-labs/cleanup" >}}). The stack uses `Retain`: deleting just the CR does not remove the security group. Keep the cluster, runner access and state until you verify deletion.
-
-Want to review the plan before apply? See the [approval scenario]({{< relref "/docs/eks-labs/manual-approval" >}}).
-
-## How intent reaches Terraform
-
-**Request:** [direct-stack.yaml]({{< site-asset "examples/eks-lab/direct-stack.yaml" >}}) · **Alias registration:** [controller-values.yaml]({{< site-asset "examples/eks-lab/controller-values.yaml" >}}) · **Full pipeline:** [direct.yaml]({{< site-asset "examples/eks-lab/workflows/direct.yaml" >}}).
-
-In the `WorkflowTemplate` named `iacstack-direct-aws-sg`, `entrypoint: pipeline` calls **Validate → Plan → Apply**. Validate checks the Terraform configuration; Plan writes the proposed changes to the log and saves the plan for Apply. If there are changes, Argo goes straight to Apply. There is no HTML report, OPA, or approval pause.
-
-Plan and Apply still use the controller’s execution authorization to bind the run to the saved plan. This happens automatically without a human decision. The runner publishes `execution-result`, which the controller reads to update the stack.
-
-### Follow the intent into Terraform
-
-In `rendered/direct-stack.yaml`, `sourceRef` declares the repository, path and revision; in this example `version: v4.13.0` selects a tag. `workflowRef.name` selects a registered workflow. `inputs` is a map the workflow interprets. Follow the `plan` step in `workflows/direct.yaml` to `scripts/security-group/plan.sh` and look for `iacstack intent read`: it reads the intent passed to the runner.
-
-The example uses the community module `terraform-aws-modules/security-group/aws` and HashiCorp's `hashicorp/aws` provider. In the CR, `spec.inputs.vpc_id` is the value that reaches the module. This is the rendered manifest with an illustrative VPC ID:
-
-```yaml
-apiVersion: iacstack.io/v1alpha1
-kind: IaCStack
-metadata:
-  name: direct-apply-security-group
-  namespace: platform-system
-spec:
-  sourceRef:
-    repository: https://github.com/terraform-aws-modules/terraform-aws-security-group.git
-    path: examples/complete
-    version: v4.13.0
-  workflowRef:
-    name: direct-aws-sg
-  inputs:
-    vpc_id: "vpc-0123456789abcdef0"
-  lifecycle:
-    deletionPolicy: Retain
+```bash
+kubectl create -f stack.yaml
+STACK_UID=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.metadata.uid}')
+test -n "$STACK_UID"
 ```
 
-In the `plan` step of the direct workflow, the runner reads `.intent.inputs.vpc_id`, checks it against the allowed sandbox VPC, and exports `TF_VAR_vpc_id`. The Terraform root in `terraform/security-group/main.tf` passes `var.vpc_id` to the module. The controller forwards the inputs; the workflow defines how they map to Terraform variables.
+```bash
+kubectl -n platform-system wait iacstack/"$STACK" --for=condition=Ready --timeout=10m
+kubectl iacstack status "$STACK" -n platform-system
+kubectl iacstack steps "$STACK" -n platform-system
+kubectl iacstack logs "$STACK" -n platform-system --step plan
+aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].[GroupId,VpcId,Tags]'
+```
 
-To use your own module, set `sourceRef` to your repository, path and revision, and select a WorkflowTemplate that accepts it. That workflow can map your `spec.inputs` to Terraform variables and use your runner, backend and permissions. The lab template deliberately checks the repository, path and stack names, so editing only `sourceRef` won't work with this specific template. See [Bring your own pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}) for an adaptable example.
+Expect `Verified` and one SG. Record its ID, tags and VPC privately.
+
+## Clean up
+
+Use the original operator session. Confirm the group ID, account, VPC and terminal status before requesting removal. Keep the PVC and permissions until AWS confirms deletion. `Retain` preserves the SG if you only delete the stack.
+
+```bash
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.closure}')" = Confirmed
+aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].[GroupId,VpcId,Tags]'
+```
+
+This command authorizes **immediate** destruction in this lab. There is no approval prompt.
+
+```bash
+kubectl patch iacstack "$STACK" -n platform-system --type merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+```
+
+```bash
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m
+```
+
+Continue at [destruction verification]({{< relref "/docs/eks-labs" >}}#verify-destroy). Require `Destroyed:Verified:Confirmed` and zero matches before deleting the state, revoking temporary IAM access and removing lab releases. Check `STACK_TEMPLATE` against this exercise before deleting the template.
+
+[Advanced composition]({{< relref "/docs/eks-labs/direct-composable" >}}) uses a separate lab and storage setup.

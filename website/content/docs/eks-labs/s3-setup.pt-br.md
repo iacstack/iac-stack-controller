@@ -6,7 +6,7 @@ weight: 31
 
 **Prévia da v0.7.0.** Comece somente após a publicação e a [verificação do plugin]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta nova no Linux ou WSL com Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq e sha256sum.
 
-> Use uma conta AWS descartável e um cluster EKS Auto Mode exclusivo. O runner temporário recebe **AmazonEC2FullAccess e AmazonS3FullAccess**. Quem puder executar pods com essa identidade poderá alterar ou excluir recursos de toda a conta. Isole o laboratório de outros workloads, dados e acessos entre contas. Há custos de AWS. Em produção, use [privilégio mínimo]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
+> Use uma conta descartável e um cluster EKS Auto Mode exclusivo. Há custos de AWS. Isole o bucket e limite o uso da ServiceAccount. As permissões de EC2 e S3 [aguardam validação real]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
 
 Exija EKS Pod Identity com tags de sessão, nós Linux amd64, acesso a GitHub, GHCR, Terraform Registry e AWS, e namespaces livres. Combine com a plataforma um acesso HTTPS privado confiável ao Argo Server e um token temporário de revisão. O Helm sozinho não fornece esse acesso. O operador precisa instalar recursos no cluster e gerenciar roles IAM, PassRole, S3 e associações do EKS.
 
@@ -59,12 +59,20 @@ O Terraform grava state e lock em `states/`. O Argo grava artefatos privados em 
 LAB_ID=$(date +%s)
 IACSTACK_BUCKET="iacstack-lab-$AWS_ACCOUNT_ID-$LAB_ID"
 aws s3 mb "s3://$IACSTACK_BUCKET" --region "$AWS_REGION"
-aws s3api put-public-access-block --bucket "$IACSTACK_BUCKET" --region "$AWS_REGION" \
+aws s3api put-public-access-block --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
   --public-access-block-configuration 'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'
-aws s3api put-bucket-versioning --bucket "$IACSTACK_BUCKET" --region "$AWS_REGION" \
+aws s3api put-bucket-versioning --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
   --versioning-configuration Status=Enabled
 aws s3api get-bucket-versioning --region "$AWS_REGION" --bucket "$IACSTACK_BUCKET" \
   --expected-bucket-owner "$AWS_ACCOUNT_ID" --query Status --output text
+```
+
+Confira proprietário, bloqueio de acesso público e criptografia padrão. Espere os quatro controles ativados e `AES256` (SSE-S3). Pare se o bucket exigir KMS.
+
+```bash
+aws s3api get-public-access-block --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID"
+aws s3api get-bucket-encryption --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
+  --query 'ServerSideEncryptionConfiguration.Rules[].ApplyServerSideEncryptionByDefault.SSEAlgorithm'
 ```
 
 ## 3. Instale Argo e a conta do runner
@@ -78,10 +86,10 @@ helm install argo-workflows argo-workflows \
   --set server.secure=true --set 'server.authModes[0]=client' --wait --timeout 5m
 ```
 
-[Confira os manifestos](https://github.com/iacstack/iac-stack-controller/tree/49baf4b2eea68ce813a2256cd48c59e602c1d0d4/website/static/examples/eks-lab). A conta do runner pode criar e atualizar resultados das etapas.
+[Confira os manifestos](https://github.com/iacstack/iac-stack-controller/tree/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab). A conta do runner pode criar e atualizar resultados das etapas.
 
 ```bash
-REF=49baf4b2eea68ce813a2256cd48c59e602c1d0d4
+REF=f3c666224de7881d96cb69c02d008fc1de344571
 LAB="https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/eks-lab"
 kubectl apply -f "$LAB/quickstart-runner.yaml"
 kubectl -n "$ARGO_NS" get serviceaccount "$SA"
@@ -108,13 +116,30 @@ printf '%s\n' "$ROLE_ARN"
 [[ "$ROLE_ARN" == "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$ROLE_NAME" ]] || exit 1
 ```
 
-Anexe acesso total a [EC2](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2FullAccess.html) e [S3](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonS3FullAccess.html) **somente neste lab descartável**. Espere apenas essas duas políticas.
+Confira as duas políticas inline antes de conceder acesso. A [política EC2](https://github.com/iacstack/iac-stack-controller/blob/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab/quickstart-ec2.json) limita mudanças à VPC do lab e aos grupos com tags `Project=iacstack-lab` e `Purpose=aws-sg-validation`. Preserve as duas tags. Confira a conta, a região e a VPC.
 
 ```bash
-EC2_POLICY=arn:aws:iam::aws:policy/AmazonEC2FullAccess
-S3_POLICY=arn:aws:iam::aws:policy/AmazonS3FullAccess
-aws iam attach-role-policy --role-name "$ROLE_NAME" --policy-arn "$EC2_POLICY"
-aws iam attach-role-policy --role-name "$ROLE_NAME" --policy-arn "$S3_POLICY"
+curl -fsSL "$LAB/quickstart-ec2.json" -o ec2-template.json
+sed -e "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g" -e "s/LAB_REGION/$AWS_REGION/g" \
+  -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" ec2-template.json > ec2.json
+cat ec2.json
+```
+
+A [política S3](https://github.com/iacstack/iac-stack-controller/blob/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab/quickstart-s3.json) permite acesso ao estado do workspace padrão, ao lock e a quatro caminhos de artefatos neste bucket exclusivo. Só o lock pode ser excluído pelo runner. Confira os nomes do bucket e dos objetos.
+
+```bash
+curl -fsSL "$LAB/quickstart-s3.json" -o s3-template.json
+sed "s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" s3-template.json > s3.json
+cat s3.json
+```
+
+Conceda apenas essas duas políticas à nova role. Compare os documentos retornados com os arquivos locais. A lista de políticas gerenciadas anexadas deve estar vazia.
+
+```bash
+aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --policy-document file://ec2.json
+aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-s3 --policy-document file://s3.json
+aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --query PolicyDocument
+aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name lab-s3 --query PolicyDocument
 aws iam list-attached-role-policies --role-name "$ROLE_NAME" --query 'AttachedPolicies[].PolicyArn'
 ```
 
@@ -153,6 +178,7 @@ Crie a role de leitura e conceda a política de revisão.
 ```bash
 READER_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$READER_ROLE" \
   --assume-role-policy-document file://reader-trust.json --query Role.Arn --output text)
+test "$READER_ARN" = "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$READER_ROLE"
 aws iam put-role-policy --region "$AWS_REGION" --role-name "$READER_ROLE" \
   --policy-name lab-review --policy-document file://reader.json
 ```

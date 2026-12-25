@@ -6,6 +6,8 @@ toc_hide: true
 hide_summary: true
 ---
 
+For the ServiceAccount on a PVC, choose [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) or [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). Each needs a fresh cluster. The ConfigMap exercises below use a separate setup.
+
 **Local · No AWS · Direct apply with Kind complete · Set aside 10–15 min per exercise.**
 
 [All hands-on labs]({{< relref "/docs/labs" >}})

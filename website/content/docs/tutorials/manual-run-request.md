@@ -103,4 +103,4 @@ The declared value remains `Hello from Kind`. Continuous reconciliation can prop
 
 Record request names and UIDs, workflow UID, sequence, attempt and result privately. Current logs can move to a later execution. `DERIVED_REQUEST` describes a separate reconcile slot. Keep receipts for deduplication. Never delete a running or uncertain request to cancel it.
 
-After all attempts close, follow [Kind cleanup]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS cleanup]({{< relref "/docs/eks-labs/manual-cleanup" >}}). The AWS group requires its own approved destroy plan.
+After all attempts close, follow [Kind cleanup]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS cleanup]({{< relref "/docs/eks-labs" >}}#cleanup). The AWS group requires its own approved destroy plan.

@@ -1,113 +1,63 @@
 ---
 title: Instalação no Kubernetes
-description: Instale o controller por um chart OCI e configure um workflow em um cluster com Argo.
+description: Configure a seleção de templates confiáveis por nome em um namespace fixo. Mantenha os aliases existentes.
 weight: 20
 ---
 
-Para a primeira stack, escolha um guia de aprovação manual. São prévias da série 0.7. Aguarde a homologação e a publicação dos pacotes.
+**Prévia da v0.7.0.** Aguarde a homologação e a publicação antes de instalar este chart. Para atualizar a v0.6.0, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
+
+Para a primeira aprovação manual, siga um guia completo. Esta página explica os valores do Helm usados nesses guias.
 
 [Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind do zero]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS em sandbox]({{< relref "/docs/eks-labs" >}})
 
-Este exemplo de configuração usa o alias `direct` e aplica automaticamente em um cluster separado.
+## 1. Confira o namespace de execução
 
-**Exemplo publicado com Argo**. Os comandos usam o chart v0.6.0 e o runner correspondente. Para atualizar da v0.5.0, siga o [guia de instalação e migração]({{< relref "/docs/operations/helm-lifecycle" >}}). A escolha entre Terraform e OpenTofu define a ferramenta de IaC. O alias registrado define o motor de orquestração.
-
-Use esta instalação com Helm em um cluster Kubernetes compatível. Este exemplo usa o Argo Workflows. Instale-o na etapa 1 se necessário. Uma instalação só com o [adaptador experimental do Tekton](https://github.com/iacstack/iac-stack-controller/tree/v0.6.0/examples/tekton) dispensa o Argo. O chart do IaC Stack Controller instala o controller, sua configuração, os CRDs incluídos na release e o RBAC do controller. Os WorkflowTemplates, as imagens dos runners e as ServiceAccounts de execução são definidos à parte.
-
-Os comandos usam a versão `v0.6.0` e seu chart OCI correspondente. As imagens da release são destinadas a Linux/amd64. Use Helm 3 ou superior, kubectl, curl e um shell compatível com Bash. Se ainda não tem um cluster, use o [guia separado de apply direto]({{< relref "/docs/getting-started/quickstart-direct" >}}).
-
-## Requisitos do cluster Kubernetes
-
-A instalação usa a API do Kubernetes em ambientes gerenciados ou autogerenciados. O controller não exige conta em nuvem; seus workflows podem precisar de credenciais de providers e acesso de rede. Use contexto sandbox autorizado, versões Kubernetes/Argo compatíveis, nodes Linux/amd64 disponíveis, acesso ao registry e permissões para CRDs, RBAC e workloads. O exemplo também precisa acessar a fonte Git e o registry de providers IaC.
-
-Use namespaces isolados e release separada se outro controller ou stack já controlar esses recursos. Para exemplos multi-step com PVC, providencie StorageClass apropriada. Para recursos cloud reais, configure identidade, backend e rede no workflow, não no controller. Veja [RBAC e workload identity]({{< relref "/docs/operations/rbac-identity" >}}).
-
-## 1. Confira a instalação do Argo
-
-Selecione o contexto Kubernetes correto. Confirme que o controller do Argo observa o namespace onde o workflow vai rodar. Nos valores do quickstart, esse namespace é `argo-workflows`.
+Use o mesmo terminal após a etapa 1 e a instalação do Argo na etapa 2 do [quickstart Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}). Exija o cluster isolado original, Pods do Argo prontos e uma StorageClass padrão.
 
 ```bash
-kubectl config current-context
-kubectl get namespace argo-workflows
+test "$(kubectl config current-context)" = "$CTX"
 kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io
+kubectl get pods -n argo-workflows
+kubectl get storageclass
 ```
 
-Se faltar Argo, instale-o no cluster sandbox selecionado (usando seu contexto Kubernetes autorizado):
+## 2. Defina um perfil para o namespace da stack
+
+Estes [valores para Kubernetes e Kind](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
+
+```yaml
+controller:
+  stackNamespace: platform-system
+  watchAllNamespaces: false
+workflows: []
+nativeWorkflows:
+  - stackNamespace: platform-system
+    namespace: argo-workflows
+    serviceAccountName: iacstack-quickstart
+```
+
+A [stack](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
+
+## 3. Instale uma vez
+
+Pule este bloco se já instalou o controller no quickstart. Em um cluster novo o chart instala o controller, seu RBAC e sete CRDs. Aguarde `deployed`.
 
 ```bash
-{{< quickstart-command "argo" >}}
+VERSION=v0.7.0
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version "${VERSION#v}" -n platform-system --create-namespace \
+  -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
-O comando instala o [Argo Workflows v4.1.7](https://github.com/argoproj/argo-workflows/releases/tag/v4.1.7) com o chart Helm `2.0.20`.
+Continue pela etapa 3 do [guia Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}). Ela instala o template, as permissões do runner e o armazenamento. Em seguida, solicite a stack, revise o plano e aprove a execução.
 
-## 2. Instale o chart com os valores do workflow direto
+## RBAC e namespaces {#rbac-and-namespaces}
 
-**Baixe os YAMLs e o script.** Estes comandos só salvam arquivos locais. Não executam o script do runner nem criam recursos no cluster.
+Reserve a escrita no namespace de execução a mantenedores confiáveis. O perfil fixa namespace e ServiceAccount. Para limitar nomes de templates, imagens, fontes e inputs, use políticas externas de admissão. O RBAC das stacks sozinho não impõe essas restrições. [Identidade e permissões do runner]({{< relref "/docs/operations/rbac-identity" >}}).
 
-```bash
-{{< quickstart-command "files" >}}
-```
+Argo é o padrão. Um perfil com `engine: tekton` seleciona uma Pipeline no namespace configurado. Tekton continua experimental. Instale o motor escolhido separadamente. Use um perfil por namespace de stacks. O controller observa os objetos nativos. Adicionar um template compatível ali dispensa alterar o Helm. Alterar o perfil exige atualizar os valores.
 
-```bash
-cd quickstart
-```
+## Preserve os aliases
 
-**Escolha a versão e instale o controller.** O arquivo `controller-config.yaml` cadastra o alias `direct`. Em uma instalação nova, o Helm instala o controller e os CRDs incluídos no chart selecionado, mas não instala a pipeline. O apply direto usa apenas o recurso `IaCStack`. Se já existe uma release instalada, siga o [guia de ciclo de vida do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) antes de atualizá-la; o Helm não atualiza os CRDs.
-
-```bash
-CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.6.0
-APP_VERSION=v0.6.0
-```
-
-```bash
-{{< quickstart-command "install" >}}
-```
-
-Cadastre seus aliases em `workflows` com template, ServiceAccount e os [outputs do contrato]({{< relref "/docs/reference/execution-contract" >}}). Ao usar vários aliases, configure `defaultWorkflow` para stacks que omitem `spec.workflowRef.name`.
-
-### RBAC e namespaces {#rbac-and-namespaces}
-
-A partir da v0.3.0, `controller.watchAllNamespaces: true` é o padrão; use `false` para observar apenas `controller.stackNamespace` (ou o namespace da release, se vazio). O alias padrão do chart usa `namespaceMode: stack`: o Workflow e seus Pods rodam no namespace do CR. Nesse namespace, instale o WorkflowTemplate e a ServiceAccount de execução, configure as permissões de task results do Argo e os acessos de claim (quando habilitado), backend e infraestrutura. O controller do Argo precisa observar esse namespace. Para manter execução centralizada, conserve os aliases com `namespace` explícito; esse destino fixo não muda no upgrade. Não confunda o escopo de observação do controller com o namespace de execução do alias. Consulte [RBAC, identidade e permissões]({{< relref "/docs/operations/rbac-identity" >}}) para configurar o runner e seu acesso cloud separadamente.
-
-## 3. Rode o workflow direto
-
-**Gere o YAML localmente.** O Kustomize copia o script do runner para um ConfigMap e ajusta a referência no WorkflowTemplate. Este comando não aplica nada.
-
-```bash
-{{< quickstart-command "render" >}}
-```
-
-**Escolha um motor.** Use o primeiro comando para OpenTofu **ou** o segundo para Terraform. Eles só alteram a imagem e, no caso do Terraform, o valor de `IAC_ENGINE`. Abra `workflow-release.yaml` depois para conferir o YAML que vai para o cluster.
-
-```bash
-{{< quickstart-command "runner" >}}
-```
-
-```bash
-{{< quickstart-command "terraform" >}}
-```
-
-**Instale o workflow.** Aqui entram o WorkflowTemplate, a ServiceAccount, as permissões do lab e o ConfigMap do script. Nenhuma stack foi criada ainda.
-
-```bash
-{{< quickstart-command "apply-workflow" >}}
-```
-
-**Envie a intenção.** Abra `stack.yaml`. Ali você escolhe o alias em `spec.workflowRef.name` e a mensagem em `spec.inputs.message`. Ao aplicar o arquivo, você cria um recurso `IaCStack`, não outra CRD. O controller então cria a execução no Argo.
-
-```bash
-{{< quickstart-command "apply-stack" >}}
-```
-
-Quando a stack estiver pronta, confira o Workflow e o recurso.
-
-```bash
-{{< quickstart-command "first" >}}
-```
-
-A saída deve ser `Hello from IaCStack`.
-
-O exemplo aplica automaticamente no namespace de laboratório. Se criou um cluster descartável pelo quickstart local, retorne às [instruções de limpeza]({{< relref "/docs/getting-started/quickstart-direct" >}}) para limpeza. Num cluster existente, consulte o [guia de atualização e desinstalação]({{< relref "/docs/operations/helm-lifecycle" >}}) e remova somente recursos de sua propriedade.
-
-Continue com os [guias de workflow]({{< relref "/docs/tutorials" >}}) no mesmo contexto sandbox autorizado; não exclua um cluster Kubernetes existente para limpar o lab.
+A busca nativa é opcional. O chart mantém por padrão o alias estático `iacstack`, `namespaceMode: stack` e `controller.watchAllNamespaces: true`. Um alias estático em `workflows` tem precedência em caso de nomes iguais. Omitir `workflowRef` usa o padrão estático. Com apenas perfis nativos, informe o nome. Use o arquivo completo de valores no upgrade. O Helm substitui listas mesmo com `--reuse-values`.

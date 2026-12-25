@@ -33,7 +33,7 @@ This release adds [periodic remediation windows, delegated retry and dependency 
 
 ## What a stack looks like
 
-The [existing Kubernetes](website/content/docs/getting-started/quickstart-kubernetes.md) and [Kind](website/content/docs/getting-started/quickstart.md) guides register the `manual-lab` alias. This stack selects it and sets the message that OpenTofu will write to the `hello-stack` ServiceAccount annotation after approval.
+The [existing Kubernetes](website/content/docs/getting-started/quickstart-kubernetes.md) and [Kind](website/content/docs/getting-started/quickstart.md) guides use the Argo WorkflowTemplate by its exact name. This stack selects `iacstack-kind-review` and sets the message that OpenTofu will write to the `hello-stack` ServiceAccount annotation after approval.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -47,7 +47,7 @@ spec:
     path: website/static/examples/kind-lab/pvc-module
     version: 8066f4d95788f123340573ea6a6625a5b0f03921
   workflowRef:
-    name: manual-lab
+    name: iacstack-kind-review
   inputs:
     message: Hello from Kind
   lifecycle:

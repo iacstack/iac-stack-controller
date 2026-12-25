@@ -12,6 +12,7 @@ Conclua a [revisão do plano]({{< relref "/docs/getting-started/quickstart" >}}#
 
 ```bash
 set -e
+test "$(kubectl config current-context)" = kind-iacstack-manual
 test -n "$WORKFLOW_UID"
 test -n "$PLAN_ID"
 test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
@@ -58,4 +59,4 @@ kubectl -n platform-system auth can-i create iacstackclaims.iacstack.io \
   --as=system:serviceaccount:argo-workflows:iacstack-quickstart
 ```
 
-Mantenha os logs brutos privados. Para outros cenários, use laboratórios separados de [apply direto]({{< relref "/docs/getting-started/quickstart-direct" >}}) ou [OPA]({{< relref "/docs/kind-labs" >}}).
+Mantenha os logs brutos privados. Para outros cenários, use laboratórios separados de [apply direto]({{< relref "/docs/kind-labs/direct-apply" >}}) ou [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}).

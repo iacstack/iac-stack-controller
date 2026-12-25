@@ -212,8 +212,8 @@ type operatorStack struct {
 }
 
 type operatorNode struct {
-	ID, Name, DisplayName, Phase, Type string
-	Outputs                            struct {
+	ID, Name, DisplayName, Phase, Type, TemplateName string
+	Outputs                                          struct {
 		Artifacts []struct {
 			Name    string
 			Raw     *struct{ Data string }
@@ -513,6 +513,11 @@ func selectOperatorNodes(wf operatorWorkflow, opt operatorOptions) ([]operatorNo
 	for key, node := range wf.Status.Nodes {
 		if node.ID != key || len(validation.IsDNS1123Subdomain(key)) != 0 {
 			return nil, errors.New("invalid Workflow node identity")
+		}
+		// Argo uses the Workflow name as the display name of a root Pod.
+		// Preserve that native selector and accept the step shown in status.
+		if node.Type == "Pod" && node.ID == wf.Metadata.Name && node.TemplateName != "" && (opt.step == "" || opt.step == node.TemplateName) && !opt.verbose {
+			node.DisplayName = node.TemplateName
 		}
 		if (opt.node == "" || opt.node == key) && (opt.step == "" || opt.step == node.DisplayName || opt.step == node.Name) {
 			nodes = append(nodes, node)

@@ -52,8 +52,36 @@ func (a *Adapter) Snapshot() M {
 	return snap
 }
 
-func inlineDigest(spec M) string {
-	b, _ := json.Marshal(spec)
+// TemplateDigest discards only empty struct defaults added by the native
+// Workflow controller. Never drop empty objects generically: suspend: {} and
+// emptyDir: {} carry execution semantics.
+func TemplateDigest(spec M) string {
+	clean := runtime.DeepCopyJSON(spec)
+	empty := func(m M, keys ...string) {
+		for _, k := range keys {
+			if v := obj(m[k]); v != nil && len(v) == 0 {
+				delete(m, k)
+			}
+		}
+	}
+	for _, raw := range arr(clean["templates"]) {
+		t := obj(raw)
+		empty(t, "metadata", "inputs", "outputs")
+		c := obj(t["container"])
+		if c["name"] == "" {
+			delete(c, "name")
+		}
+		empty(c, "resources")
+		for _, group := range arr(t["steps"]) {
+			for _, step := range arr(group) {
+				empty(obj(step), "arguments")
+			}
+		}
+	}
+	for _, claim := range arr(clean["volumeClaimTemplates"]) {
+		empty(obj(claim), "status")
+	}
+	b, _ := json.Marshal(clean)
 	return fmt.Sprintf("%x", sha256.Sum256(b))
 }
 
@@ -109,7 +137,7 @@ func (a *Adapter) body(req execution.Request) (*unstructured.Unstructured, error
 		"arguments":           M{"parameters": []any{M{"name": a.Config.Parameters.Input.Intent, "value": string(intent)}}},
 	}
 	if a.Registration != nil {
-		if a.Inline == nil || inlineDigest(a.Inline) != a.Registration["digest"] {
+		if a.Inline == nil || TemplateDigest(a.Inline) != a.Registration["digest"] {
 			return nil, fmt.Errorf("registered template unavailable")
 		}
 		annotations := w.GetAnnotations()
@@ -153,12 +181,15 @@ func (a *Adapter) valid(w *unstructured.Unstructured, req execution.Request) boo
 		return false
 	}
 	if a.Registration != nil {
+		if len(obj(spec["arguments"])) != 1 || len(arr(obj(spec["arguments"])["parameters"])) != 1 || len(obj(arr(obj(spec["arguments"])["parameters"])[0])) != 2 {
+			return false
+		}
 		original := runtime.DeepCopyJSON(spec)
 		if original["shutdown"] == "Terminate" {
 			delete(original, "shutdown")
 		}
 		original["arguments"] = M{"parameters": []any{M{"name": a.Config.Parameters.Input.Intent}}}
-		if inlineDigest(original) != a.Registration["digest"] {
+		if TemplateDigest(original) != a.Registration["digest"] {
 			return false
 		}
 	} else if obj(spec["workflowTemplateRef"])["name"] != a.Config.TemplateRef.Name ||

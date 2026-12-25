@@ -1,0 +1,11 @@
+controller:
+  watchAllNamespaces: true
+workflows: []
+nativeWorkflows:
+- stackNamespace: platform-system
+  namespace: argo-workflows
+  serviceAccountName: iacstack-quickstart
+- stackNamespace: tekton-lab
+  namespace: tekton-lab
+  serviceAccountName: failure-runner
+  engine: tekton

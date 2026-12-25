@@ -56,8 +56,9 @@ type policyView struct {
 }
 
 type stackView struct {
-	Capabilities *capabilityView `json:"capabilities,omitempty"`
-	Check        *checkReceipt   `json:"check,omitempty"`
+	nativeReference bool
+	Capabilities    *capabilityView `json:"capabilities,omitempty"`
+	Check           *checkReceipt   `json:"check,omitempty"`
 	fleetRow
 	ObservedAt        time.Time       `json:"observedAt"`
 	RequestReadStatus string          `json:"requestReadStatus"`
@@ -93,6 +94,7 @@ func summarizeStatus(s fleetStack, now time.Time) stackView {
 	x := s.Status.Execution
 	v.Capabilities, v.Check = s.Status.Capabilities, s.Status.Check
 	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
+	v.nativeReference = x.Integration.Registration != nil
 	v.Execution.Closure = x.Closure
 	v.Execution.Attempt = x.Attempt
 	v.Execution.ApprovalState = x.ApprovalState
@@ -257,7 +259,11 @@ func printStackStatus(out io.Writer, v stackView) error {
 	line("STACK", v.Namespace+"/"+v.Name)
 	line("STATE", v.State)
 	if caps := v.Capabilities; caps != nil {
-		line("ALIAS", caps.Alias)
+		if v.nativeReference {
+			line("WORKFLOW_REF", caps.Alias)
+		} else {
+			line("ALIAS", caps.Alias)
+		}
 		line("CLAIM_PROTOCOL", caps.ClaimProtocol)
 		if caps.Check != nil {
 			line("READ_ONLY_CHECK", fmt.Sprint(*caps.Check))

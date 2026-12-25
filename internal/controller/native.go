@@ -114,7 +114,11 @@ func (r *Reconciler) nativeEngine(ctx context.Context, name, ns string) (ex.Engi
 		return nil, err
 	}
 	spec := obj(live.Object["spec"])
-	binding := M{"templateUID": string(live.GetUID()), "digest": tekton.Digest(spec), "accountUID": account, "stackNamespace": ns}
+	digest := argo.TemplateDigest(spec)
+	if p.Engine == "tekton" {
+		digest = tekton.Digest(spec)
+	}
+	binding := M{"templateUID": string(live.GetUID()), "digest": digest, "accountUID": account, "stackNamespace": ns}
 	w := p.integration(name, str(binding["digest"]))
 	if err = w.Validate(); err != nil {
 		return nil, err

@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata: {name: deliberate-failure, namespace: argo-workflows}
+spec:
+  serviceAccountName: iacstack-quickstart
+  arguments:
+    parameters: [{name: intent}]
+  entrypoint: plan
+  templates:
+    - name: plan
+      container:
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.7.0
+        command: [/bin/sh, -c]
+        args: ["echo intentional-plan-error; exit 23"]
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata: {name: deliberate-failure, namespace: tekton-lab}
+spec:
+  params: [{name: intent, type: string}]
+  tasks:
+    - name: plan
+      taskSpec:
+        steps:
+          - name: main
+            image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.7.0
+            command: [/bin/sh, -c]
+            args: ["echo intentional-plan-error; exit 23"]
+    - name: apply
+      runAfter: [plan]
+      taskSpec:
+        steps:
+          - name: main
+            image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.7.0
+            command: [/bin/sh, -c]
+            args: ["exit 99"]
+---
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata: {name: fail-plan, namespace: platform-system}
+spec:
+  workflowRef: {name: deliberate-failure}
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/kind-lab/pvc-module
+    version: 8066f4d95788f123340573ea6a6625a5b0f03921
+  reconciliation:
+    retryPolicy: {strategy: None, maxRetries: 0}
+---
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata: {name: fail-plan, namespace: tekton-lab}
+spec:
+  workflowRef: {name: deliberate-failure}
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: website/static/examples/kind-lab/pvc-module
+    version: 8066f4d95788f123340573ea6a6625a5b0f03921
+  reconciliation:
+    retryPolicy: {strategy: None, maxRetries: 0}

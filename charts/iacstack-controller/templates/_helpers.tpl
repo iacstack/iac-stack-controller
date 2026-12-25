@@ -36,8 +36,8 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- end -}}
 {{- with .Values.nativeWorkflows }}
 nativeWorkflows:
-{{- toYaml . | nindent 2 }}
-{{- end }}
+{{- toYaml . | nindent 2 }}{{ "\n" }}
+{{- end -}}
 controller:
   stackNamespace: {{ include "iacstack.stackNamespace" . | quote }}
   watchAllNamespaces: {{ .Values.controller.watchAllNamespaces }}

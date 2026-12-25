@@ -85,8 +85,11 @@ type fleetStack struct {
 			Sequence                                                                                                                               int64
 			Attempt                                                                                                                                *int64
 			Intent                                                                                                                                 struct{ UID string }
-			Integration                                                                                                                            struct{ Namespace, Engine, APIVersion, Kind, TemplateRef string }
-			Approval                                                                                                                               struct{ Pending bool }
+			Integration                                                                                                                            struct {
+				Namespace, Engine, APIVersion, Kind, TemplateRef string
+				Registration                                     map[string]any
+			}
+			Approval struct{ Pending bool }
 		}
 	}
 }

@@ -1,6 +1,6 @@
 # ADR 0016 — Evaluate separation of declarative intent, operational configuration and execution identity
 
-- Status: Proposed for v0.7.0. Development implementation under review. Qualification pending.
+- Status: Accepted for v0.7.0 development. Qualification pending.
 - Context: v0.6.0 Continuous, DriftCheck and individual request behavior.
 
 ## Problem
@@ -30,7 +30,7 @@ Define timer disable, retry already in progress, restart recovery, migration of 
 
 ## Candidate implementation
 
-* Keep the wire intent, hash, identity, request generation and decision unchanged on a reserved attempt. A separate definition digest covers the complete spec except interval, Cron and retry policy. Normalize an omitted Continuous default. Compare UID, revision annotation, deletion, operation, source, inputs and workflow against the frozen intent as well. Never use a digest as a grant.
+* Keep the wire intent, hash, identity, request generation and decision unchanged on a reserved attempt. A separate definition digest covers the complete spec except interval, Cron, drift check mode and retry policy. Normalize an omitted Continuous default. Compare UID, revision annotation, deletion, operation, source, inputs and workflow against the frozen intent as well. Never use a digest as a grant.
 * For an older attempt with the same generation and matching base, checkpoint the digest with a status resource-version precondition, without creating a workflow. If generation already differs and there is no checkpoint, equivalence is unknown. Retain conservative reconciliation. Upgrade the controller, runners and CLI together. A v0.6 consumer can still reject a grant after a timer edit.
 * New requests and delegated retries still require current generation. Re-evaluate configured delays before reserving a retry. An accepted retry retains its frozen request. Changing retry policy does not reopen a closed receipt. Keep the last base observation as the drift clock across individual runs. An already due interval can fire a DriftCheck immediately. Disabling scheduling prevents future ticks and leaves the active workflow subject to existing governance.
 * A successful base with confirmed closure on the same registration can be carried across a Continuous request as a small proof of the base hash, sequence and reason. Preserve this proof after NoChanges, a confirmed failure before claim, or Verified with the same inputs. A failure remains visible. A changed override applied successfully requires fresh base reconciliation. Missing proof never turns a partial operation into global verification. A missing or uncertain outcome blocks automatic replay. Receipts remain independent of the coalescing slot.
@@ -38,4 +38,4 @@ Define timer disable, retry already in progress, restart recovery, migration of 
 
 ## Validation and compatibility
 
-Exercise schedule-only edits, detection without mutation, manual approval and rejection, Direct/OPA, compatible read-only check, request no-change, blocked or partial Apply, override restoration, real spec change, concurrent triggers and restart, old/new hash migration without mass re-execution. Preserve the accepted guarantees in [ADR 0003](0003-execution-identity-and-claim.md), [ADR 0005](0005-continuous-and-individual-requests.md), [ADR 0006](0006-drift-remediation-windows.md) and [ADR 0007](0007-manual-retry-and-closure.md). Any superseding decision requires maintainer review; this proposal is not released behavior.
+Exercise schedule-only edits, detection without mutation, manual approval and rejection, Direct/OPA, compatible read-only check, request no-change, blocked or partial Apply, override restoration, real spec change, concurrent triggers and restart, old/new hash migration without mass re-execution. Preserve the accepted guarantees in [ADR 0003](0003-execution-identity-and-claim.md), [ADR 0005](0005-continuous-and-individual-requests.md), [ADR 0006](0006-drift-remediation-windows.md) and [ADR 0007](0007-manual-retry-and-closure.md). Any superseding decision requires maintainer review; the candidate remains unpublished.

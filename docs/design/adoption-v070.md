@@ -7,8 +7,8 @@ Development scope, pending qualification. Follow the [delivery cycle](../release
 | Scope | Development change | Evidence required before promotion |
 | --- | --- | --- |
 | DX-01 through DX-06, DX-08 | Three manual quickstarts. Pinned runner checkout, local backend and digest-bound approval. Direct, OPA and optional reports remain separate. | Complete the guides on the actual supported platforms. Test stale plans, missing claim RBAC, rejected decisions, verification and cleanup. |
-| DX-07, DX-13 | Standalone plugin in the single package cycle. Existing documentation acceptance reads the same Linux install and Kind command blocks as users. | Private candidate acceptance, native plugin discovery, checksum, notices and upgrade. Public readback after promotion. Krew indexing is undecided. |
-| DX-09, DX-14 | [Registry options](../adr/0015-opt-in-workflow-registry.md). | Decision needed for dynamic registration, discovery, admission, cache loss and migration. Static alias lists remain authoritative. |
+| DX-07, DX-13 | Standalone plugin in the single package cycle. Existing documentation acceptance reads the same Linux install and Kind command blocks as users. | Private candidate acceptance, native plugin discovery, checksum, notices and upgrade. Public readback after promotion. Krew manifest preparation is included. Submission to the public index requires separate approval. |
+| DX-09, DX-14 | [Direct native resolution](../adr/0017-native-workflow-references.md) and CLI discovery. | Exercise cache loss, native revision changes, external admission and migration of static aliases. |
 | DX-10 | UID-bound failure details for supported steps and hints for logs. | Validate real native failures and denial of access to logs. Omit uncertain evidence. |
 | DX-11, DX-12 | Sandbox preparation, temporary EC2 role and ownership-aware teardown. | Verify the provider identity and VPC, security group, tags, rules and external drift in EKS. Test denial of cross-VPC, untagged and non-lab changes. No access to S3 is needed for the PVC profile. |
 
@@ -28,4 +28,4 @@ The [consumer acceptance](../../tests/acceptance/consumer.sh) checks the publish
 
 ## Design boundaries
 
-Keep the current table and raw logs compatible. Consider a compact view with explicit detail selection and unambiguous retry/node identifiers. A future sequence selector would resolve namespaced stack UID, sequence, execution UID and authorized retained engine objects. Missing history should report the retention limit, never reuse a same-name replacement. No new storage, CRD, history command, automatic remediation shortcut or portal integration is implied.
+Use `steps --verbose` and `logs --raw` to inspect native evidence. `history` and the read-only `--sequence` selector resolve retained attempts by current stack UID and engine scope. Never use a same-name object after replacement. No durable audit store or new catalog CRD is introduced. See [ADR 0017](../adr/0017-native-workflow-references.md). External admission owns organization-specific restrictions on names and inputs.

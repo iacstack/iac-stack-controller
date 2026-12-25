@@ -8,7 +8,7 @@ IaC Stack Controller reconciles an infrastructure declaration through the Kubern
 | --- | --- |
 | Desired state | The stack owner declares source, inputs, dependencies, reconciliation mode and lifecycle in `IaCStack`. Kubernetes stores the object and enforces API access. A GitOps system is one possible writer. |
 | Coordination | The controller evaluates readiness, suspension, schedules, deletion, retry and exclusivity per stack. It reserves attempts, validates evidence, handles technical authorization and projects status. |
-| Registration | The platform team registers allowed aliases, engine, execution namespace, ServiceAccount and contract capabilities. A stack selects an alias. Protect the registration, templates, pipeline definitions, runner images and write access to native resources. |
+| Registration | The platform team defines engine placement, ServiceAccount and contract capabilities. A stack selects a native name or a registered alias. Protect the registration, templates, pipeline definitions, runner images and write access to native resources. |
 | Orchestration | An adapter translates the execution contract. Argo Workflows is the default. The experimental Tekton adapter is opt-in. The chosen engine schedules work and records native progress. |
 | Execution | A trusted workflow resolves the actual revision, verifies identity, target and backend, plans, evaluates policy, obtains required decisions, applies the exact authorized change and checks the outcome. |
 | State | Terraform and OpenTofu are reference tools. The configured backend holds state and its locking mechanism. Its owner manages access, versions, backups and recovery. |
@@ -18,9 +18,24 @@ A reservation protects one stack. Two stacks can still address the same state ke
 
 ## Current registration and lifecycle limits
 
-The current Helm-configured catalog is a static platform registration. Applying a native template does not register a selectable alias, and changing the list must preserve existing entries. See the [chart guide](../charts/iacstack-controller/README.md).
+In v0.7 development, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs.
 
-The v0.6.0 field observations show a scheduled `DriftCheck` without the separate read-only check capability, schedule edits that cause a new GitOps execution, and an individual request followed by another base reconciliation. These observations motivate the proposed [opt-in workflow registry](adr/0015-opt-in-workflow-registry.md) and [execution identity separation](adr/0016-execution-intent-separation.md). Neither is an accepted or implemented contract. Preserve plan binding, claim and existing governance in any redesign.
+```mermaid
+flowchart LR
+  U[API or CLI] --> A[Cluster admission] --> S[IaCStack]
+  S --> C[Controller]
+  C --> D[Definition and execution identity]
+  T[WorkflowTemplate or Pipeline] --> D
+  D --> R[Inline Workflow or PipelineRun]
+  R --> P[Plan and review]
+  H[IaCStackApproval] --> P
+  P --> G[Authorization and claim]
+  G --> V[Apply and verify]
+  V --> B[External state]
+  C --> Q[Isolated read-only check]
+```
+
+[Execution identity](adr/0016-execution-intent-separation.md) separates base convergence, effective inputs, scheduling controls and the reserved attempt. A schedule edit alone preserves an existing plan. A periodic check in ReadOnly mode requires a separate check profile. A request without changes can preserve an already verified base. A possible partial write requires evidence before recovery.
 
 ## From intent to a verified outcome
 

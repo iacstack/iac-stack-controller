@@ -1,6 +1,6 @@
 # ADR 0015 — Evaluate an opt-in workflow registry independent of Helm upgrades
 
-- Status: Proposed; requires maintainer design review and qualification.
+- Status: Superseded by [ADR 0017](0017-native-workflow-references.md). The original proposal below is kept for context.
 - Context: v0.6.0 static Helm catalog; see [ADR 0002](0002-contract-and-registered-integrations.md) and [chart guide](../../charts/iacstack-controller/README.md).
 
 ## Problem

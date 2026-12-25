@@ -13,7 +13,7 @@
 | Authorize | [Approval](../internal/controller/approval.go), [grant](../internal/controller/grant.go) | Keep human decisions separate from a technical grant and its effective claim. A stale grant cannot authorize a different attempt. |
 | Observe outcome | [Contract](../internal/execution/contract.go), [closure](../internal/controller/closure.go) | Validate identity and reported evidence. Distinguish terminal observation from a loss of evidence. The controller does not read provider state to invent success. |
 
-The registration defines what the integration can do. The stack owner chooses `spec.workflowRef.name` among permitted aliases. Keep controller configuration, native status, approval decisions and claim permissions separate. Never give an operational client controller credentials. Validate repository, module, target and backend inside the trusted integration.
+The registration defines what the integration can do. The stack owner sets `spec.workflowRef.name` to a native definition in the configured scope or a static alias. See [native resolution](../internal/controller/native.go) and [the trust boundary](adr/0017-native-workflow-references.md). Keep controller configuration, native status, approval decisions and claim permissions separate. Never give an operational client controller credentials. Validate repository, module, target and backend inside the trusted integration.
 
 ## Adapter paths
 

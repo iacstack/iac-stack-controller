@@ -2,41 +2,41 @@
 
 <img src="../../website/static/brand/logo.svg" alt="IaC Stack Controller" width="300" />
 
-This chart installs the IaCStack, approval, reconcile-slot and individual run-request CRDs, controller Deployment, immutable configuration, controller ServiceAccount, controller RBAC, and ClusterIP metrics Service. Install Argo Workflows independently and ensure it watches the namespaces declared in `workflows`. Apply your WorkflowTemplates and executor identities separately.
+**v0.7.0 preview.** Wait for a qualified release before installing its OCI chart and matching Linux/amd64 images. The chart installs the controller, immutable configuration, controller ServiceAccount and RBAC, ClusterIP metrics Service and seven CRDs. Install the execution engine, trusted templates, runner identity, state and artifact storage separately.
 
-## Install
+## Install with manual approval
 
-Use the chart's version and the corresponding images from the same release. These commands use chart `0.6.0` and app `v0.6.0`, matching this chart's metadata. Release images target Linux/amd64.
+Follow the [Kubernetes guide](../../website/content/docs/getting-started/quickstart-kubernetes.md) for a fresh isolated cluster. After the preflight and Argo installation, these [manual values](../../website/static/examples/kind-lab/quickstart-values.yaml) restrict observation to `platform-system` and allow one native profile. Skip this step if the guide already installed the controller.
 
 ```bash
-helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.6.0 --namespace platform-system --create-namespace \
-  --values values.yaml --wait --timeout 4m
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.7.0 --namespace platform-system --create-namespace \
+  --values "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
-Supply your integrations in `values.yaml`. The shipped default references an `iacstack` WorkflowTemplate and an `iacstack-executor` ServiceAccount in `argo-workflows`. For the v0.7 development labs, review the [manual Kubernetes values](../../website/static/examples/kind-lab/quickstart-values.yaml) or [manual EKS values](../../website/static/examples/eks-lab/quickstart-values.yaml). Keep the full alias list on upgrade. Helm replaces lists, including when reusing values. The [direct example values](../../website/static/examples/quickstart/controller-config.yaml) register the direct example instead. The [Helm-first quickstart](https://iacstack.io/docs/getting-started/) includes a complete workflow using release images. For local builds, see the [development quickstart](../../docs/development-quickstart.md).
+Continue with the template and [stack](../../website/static/examples/kind-lab/quickstart-stack.yaml) in step 3 of the guide. `spec.workflowRef.name: iacstack-kind-review` selects the trusted WorkflowTemplate by name. The profile fixes `argo-workflows` and `iacstack-quickstart` as the execution namespace and ServiceAccount. The [EKS sandbox profile](../../website/static/examples/eks-lab/quickstart-native.yaml) uses a separate account.
 
 | Value | Behavior |
 | --- | --- |
 | `image.repository`, `image.tag`, `image.digest` | The tag defaults to `appVersion`. Set a digest to pull by digest. |
 | `image.pullPolicy`, `imagePullSecrets` | Configure how the controller Pod pulls its image and which registry Secrets it uses. |
 | `replicaCount`, `controller.workers`, `controller.leaderElection` | Set deployment size, concurrency, and leader election. Keep election enabled when using multiple replicas. |
-| `controller.watchAllNamespaces` | Defaults to `true` in v0.3.0. Set `false` to watch only the stack namespace. |
+| `controller.watchAllNamespaces` | Defaults to `true`. Set `false` to watch only the stack namespace. |
 | `controller.stackNamespace` | Watched namespace in restricted mode and location of the leader-election lease in either mode. Defaults to the release namespace. Create it first when it differs. |
+| `nativeWorkflows` | Optional list of fixed profiles. Use one per `stackNamespace` with `namespace`, `serviceAccountName` and optionally `engine`, Argo parameter mappings or an isolated `check` profile. Default `[]`. |
 | `workflows`, `defaultWorkflow` | Register aliases with namespaces, WorkflowTemplates, execution identities, and execution contracts. With one alias the default can be implicit. |
 | `serviceAccount.create`, `serviceAccount.name` | Use the release name by default or bind an existing controller ServiceAccount in the release namespace. |
 | `resources`, `logLevel` | Set container requests and limits and the controller log level. |
 
-With cluster-wide observation the chart grants the controller cluster-scoped stack access; restricted mode grants it access in `controller.stackNamespace`. The default alias uses `namespaceMode: stack`. Argo must watch those namespaces, and each must have the referenced WorkflowTemplate and runner ServiceAccount with task-result, backend, target and applicable authorization-claim access. Explicit `namespace` entries continue to run in their fixed namespaces. Observation scope does not change the configured execution namespace. Metrics are served at `<release>-metrics:8080/metrics` inside the cluster.
+## Resolve a workflow name
 
-## Change or add an alias
+A static alias in `workflows` always takes precedence. If the stack omits `workflowRef`, a static default is required. The shipped defaults use the `iacstack` alias with `namespaceMode: stack` and `iacstack-executor` in the stack namespace. Use an explicit `namespace` for fixed placement.
 
-The `workflows` array is a static catalog in Helm values. A WorkflowTemplate by itself does not register its alias. Maintain the complete catalog in version control and inspect the rendered values before the upgrade. Helm replaces lists rather than appending new entries; `--reuse-values` is not an alias-merge mechanism. Drain active attempts before changing integration settings, preserve the default alias and check references to existing stacks. A separate dynamically reloaded registry is not part of this chart contract.
+With `nativeWorkflows`, a name outside the static catalog resolves to a WorkflowTemplate (Argo) or Pipeline (Tekton, experimental) in the configured namespace. Set `workflows: []` for native-only operation and supply names explicitly. The controller watches native definitions and checks the live object and runner identity at reservation. Adding a compatible definition needs no Helm change. Reserve writes for trusted maintainers. Use external admission to constrain names, sources, inputs and images. Protect runner permissions and require the execution contract for approval, review integrity and technical claims.
 
-See the [Manual approval learning path](https://iacstack.io/docs/getting-started/manual-quickstart/) for the recommended journey; the chart's direct example remains an alternative and does not implement managed approval by itself.
+Changing profiles or static integrations requires a Helm update. Drain attempts, check for name collisions and supply complete reviewed values. Helm replaces arrays even with `--reuse-values`. The controller's watch scope and execution placement are independent. Metrics are served inside the cluster at `<release>-metrics:8080/metrics`.
 
-## Manage the CRD and upgrades
+## Upgrade from v0.6.0
 
-The canonical schemas are in `config/crd/`. Refresh every corresponding copy in `charts/iacstack-controller/crds/` when those sources change. CI compares the files byte for byte and verifies installation/RBAC parity.
-
-Helm installs the CRDs on a fresh install. Use `--skip-crds` when the CRD is managed separately. When schemas change, apply every target release CRD explicitly before upgrading the controller, including `run-request.yaml` for the additive individual-request API. [Request contract and authorization boundary](../../docs/run-request-api.md). Helm rollback and uninstall preserve the CRD and existing IaCStacks. Drain active workflows before changing integration settings. [Upgrade, rollback, and uninstall guide](https://iacstack.io/docs/operations/helm-lifecycle/)
+Both versions use seven CRDs. Keep [source schemas](../../config/crd/) and chart copies byte-identical. Have the current CRD owner apply the verified target schemas in place before upgrading Helm. Helm skips existing CRDs. Verify original UIDs, state lineage, existing aliases and execution identities. Keep the upgraded CRDs on rollback. Never roll back to a controller that cannot enforce active native bindings or `driftCheckMode: ReadOnly`. Retain logs and artifacts separately from backend state. [Upgrade, rollback and uninstall](../../website/content/docs/operations/helm-lifecycle.md)

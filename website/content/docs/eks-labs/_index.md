@@ -14,11 +14,58 @@ hide_summary: true
 
 The recommended learning goal is manual review before apply. The commands on this page are preserved legacy v0.4.0 examples, not a qualified v0.6.0 manual-first quickstart. A separate live v0.6.0 EKS exercise verified provisioning and CLI inspection but used a legacy approval gate and required fixes. Do not mix controller and runner versions or use broad IAM permissions to bypass failures. Before starting, disable the AWS CLI pager (`export AWS_PAGER=""`), verify the AWS account against the EKS context, and pass the intended region explicitly. See [manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) and [identity requirements]({{< relref "/docs/operations/rbac-identity" >}}).
 
+## Target Manual-first journey
+
+The flow below is the contract for the streamlined quickstart. **It is not yet an executable v0.6.0 recipe**: the single template and distributed CLI installation must be delivered and qualified. The compatibility procedure below remains available, with a native gate and legacy files.
+
+| Step | What you do | Expected result |
+| --- | --- | --- |
+| 0 | Check context, region, AWS account and VPC | No resources created; a mismatch blocks progress. |
+| 1 | Prepare a private bucket for state, lockfile and artifacts | Backend and artifact repository available. |
+| 2 | Install or reuse Argo Workflows | Argo controller ready. |
+| 3 | Configure ServiceAccount, RBAC and Pod Identity with minimum IAM | Verified identity and scoped access. |
+| 4 | Install the chart with the Manual alias and matching versions | Controller ready, alias registered. |
+| 5 | Apply one versioned WorkflowTemplate | No local checkout, preparation scripts or mandatory HTML report. |
+| 6 | Apply the IaCStack | Validate → Plan → wait for approval. |
+| 7 | Review the plan and decide via the official CLI | Managed decision bound to the plan; rejection blocks Apply. |
+| 8 | Verify results and then clean up the sandbox | Security group verified; governed teardown. |
+
+[Operator CLI]({{< relref "/docs/reference/operator-cli" >}}) · [Acceptance criteria](https://github.com/iacstack/iac-stack-controller/blob/main/docs/documentation-acceptance.md).
+
+## Existing procedure (v0.4.0 compatibility)
+
 ## What you will try
 
-On an existing sandbox EKS cluster, create a security group with no inbound rules. You don’t need the Argo UI for this first test.
+On an existing sandbox EKS cluster, create a security group with no inbound rules. For the legacy Manual exercise you need access to the Argo gate. Direct is an alternative that does not require this gate.
 
 This guide uses the v0.4.0 chart and runner. This release wasn’t requalified on EKS.
+
+## 0. Confirm the account and context
+
+Use Bash in the lab terminal and select the authorized AWS profile before running this block. It performs reads only and expects the canonical EKS ARN kubeconfig entry. On a mismatch it exits the shell; select the correct context/profile before proceeding. Record the returned values for the legacy setup.
+
+```bash
+export AWS_PAGER=""
+EKS_ARN=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
+if [[ "$EKS_ARN" =~ ^arn:[^:]+:eks:([^:]+):([0-9]{12}):cluster/(.+)$ ]]; then
+  export AWS_REGION="${BASH_REMATCH[1]}"
+  export K8S_ACCOUNT_ID="${BASH_REMATCH[2]}"
+  export EKS_CLUSTER="${BASH_REMATCH[3]}"
+else
+  printf 'Select the canonical EKS cluster context before proceeding.\n' >&2
+  exit 1
+fi
+export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --region "$AWS_REGION" --query Account --output text)"
+test "$AWS_ACCOUNT_ID" = "$K8S_ACCOUNT_ID" || {
+  printf 'AWS identity does not match the EKS account. Stop.\n' >&2
+  exit 1
+}
+CLUSTER_JSON="$(aws eks describe-cluster --name "$EKS_CLUSTER" --region "$AWS_REGION" --output json)" || exit 1
+test "$(jq -r '.cluster.arn' <<< "$CLUSTER_JSON")" = "$EKS_ARN" || exit 1
+test "$(jq -r '.cluster.endpoint' <<< "$CLUSTER_JSON")" = "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" || exit 1
+export LAB_VPC_ID="$(jq -er '.cluster.resourcesVpcConfig.vpcId | strings | select(length > 0)' <<< "$CLUSTER_JSON")" || exit 1
+printf 'Cluster: %s | Region: %s | VPC: %s | Account: %s\n' "$EKS_CLUSTER" "$AWS_REGION" "$LAB_VPC_ID" "$AWS_ACCOUNT_ID"
+```
 
 ## 1. Check the prerequisites
 
@@ -89,11 +136,9 @@ kubectl -n argo-workflows get workflowtemplate \
   iacstack-direct-aws-sg iacstack-manual-aws-sg iacstack-governed-opa-aws
 ```
 
-## 5. Create and verify your first resource
+## 5. Prepare approval access for the Manual exercise
 
-[Submit the stack, verify the security group in AWS and clean up]({{< relref "/docs/eks-labs/direct-apply" >}}).
-
-## Optional: Set up approval and OPA
+Direct is not a prerequisite. For the existing Manual exercise, configure the report reader and access to the native Argo gate. Skip this step for Direct; for OPA also configure its additional identity.
 
 Direct apply doesn’t need this step. Use these additional identities for approval and OPA:
 
@@ -115,7 +160,11 @@ kubectl -n argo-workflows port-forward svc/argo-workflows-server 2746:2746
 
 Open [https://localhost:2746](https://localhost:2746) with the short-lived token and select `argo-workflows`. For manual or OPA, if you just associated the report reader role with a running server, restart the Argo Server deployment before opening the reports.
 
-[1. Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. OPA governance]({{< relref "/docs/eks-labs/opa-governance" >}})
+## 6. Choose and run a scenario
+
+- **Recommended:** [Manual approval (legacy Argo gate)]({{< relref "/docs/eks-labs/manual-approval" >}}).
+- Alternative: [Direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}).
+- Advanced: [OPA governance]({{< relref "/docs/eks-labs/opa-governance" >}}).
 
 ## Where to edit {#how-to-read-the-lab-files}
 

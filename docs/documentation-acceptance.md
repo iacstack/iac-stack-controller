@@ -60,3 +60,5 @@ Record the accepted source, exact artifact versions/digests, workflow run URL, s
 ### Documentation-only versus engineering
 
 Documentation may describe current behavior, compatibility limits, the recommended journey and acceptance criteria. Engineering must deliver and qualify the managed first-run templates, portable CLI distribution, versioned assets, scoped IAM, scheduler/hash fix, registry and history changes before documentation presents them as available. Final publication follows the existing release gates; a draft documentation PR or a green Hugo build is not product homologation.
+
+The [EKS Manual-first consumer recipe under development](design/eks-manual-quickstart.md) captures the precise target step order and field-discovered blockers. Use it to implement and qualify the simplified published examples; it is not release evidence.

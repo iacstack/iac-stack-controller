@@ -14,11 +14,58 @@ hide_summary: true
 
 O objetivo recomendado de aprendizado é revisar manualmente antes do apply. Os comandos desta página são exemplos legados v0.4.0 preservados, não um quickstart manual v0.6.0 homologado. Um exercício separado no EKS v0.6.0 verificou provisionamento e consulta pela CLI, mas usou gate legado e exigiu correções. Não misture versões de controller e runner nem use IAM amplo para contornar falhas. Antes de começar, desative o pager da AWS CLI (`export AWS_PAGER=""`), confira a conta AWS contra o contexto EKS e informe explicitamente a região desejada. Veja [aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) e [requisitos de identidade]({{< relref "/docs/operations/rbac-identity" >}}).
 
+## Jornada Manual-first desejada
+
+O fluxo abaixo é o contrato do quickstart simplificado. **Ainda não é uma receita executável da v0.6.0**: o template único e a instalação distribuída da CLI precisam ser entregues e homologados. O procedimento de compatibilidade logo abaixo continua disponível, com gate nativo e arquivos legados.
+
+| Passo | O que você faz | Resultado esperado |
+| --- | --- | --- |
+| 0 | Confere contexto, região, conta AWS e VPC | Nenhum recurso criado; divergência impede prosseguir. |
+| 1 | Prepara bucket privado para state, lockfile e artifacts | Backend e repositório de artifacts disponíveis. |
+| 2 | Instala ou reutiliza Argo Workflows | Controller do Argo pronto. |
+| 3 | Configura ServiceAccount, RBAC e Pod Identity com IAM mínimo | Identidade comprovada e acesso restrito. |
+| 4 | Instala o chart com o alias Manual e versões alinhadas | Controller pronto, alias registrado. |
+| 5 | Aplica um WorkflowTemplate versionado | Sem checkout local, scripts preparatórios ou relatório HTML obrigatório. |
+| 6 | Aplica a IaCStack | Validate → Plan → espera de aprovação. |
+| 7 | Revisa o plan e decide pela CLI oficial | Aprovação gerenciada vinculada ao plan; rejeição impede apply. |
+| 8 | Confere resultado e depois limpa o sandbox | Security Group verificado; teardown governado. |
+
+[CLI do operador]({{< relref "/docs/reference/operator-cli" >}}) · [Critérios de aceite](https://github.com/iacstack/iac-stack-controller/blob/main/docs/documentation-acceptance.md).
+
+## Procedimento existente (compatibilidade v0.4.0)
+
 ## O que você vai testar
 
-Em um EKS de sandbox já disponível, crie um Security Group sem regras de entrada. Você não precisa abrir a interface do Argo para esse primeiro teste.
+Em um EKS de sandbox já disponível, crie um Security Group sem regras de entrada. Para o exercício Manual legado, você precisa acessar o gate do Argo. Direct é uma alternativa que não exige esse gate.
 
 Este guia usa chart e runner v0.4.0. Essa versão não foi requalificada no EKS.
+
+## 0. Confirme a conta e o contexto
+
+Use Bash no terminal do lab e selecione o profile AWS autorizado antes de rodar este bloco. Ele só realiza leituras; usa a entrada ARN canônica do kubeconfig EKS. Se houver divergência, o bloco interrompe o shell; selecione o contexto/profile correto antes de prosseguir. Anote os valores encontrados para o preparo legado.
+
+```bash
+export AWS_PAGER=""
+EKS_ARN=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
+if [[ "$EKS_ARN" =~ ^arn:[^:]+:eks:([^:]+):([0-9]{12}):cluster/(.+)$ ]]; then
+  export AWS_REGION="${BASH_REMATCH[1]}"
+  export K8S_ACCOUNT_ID="${BASH_REMATCH[2]}"
+  export EKS_CLUSTER="${BASH_REMATCH[3]}"
+else
+  printf 'Selecione o contexto EKS canônico antes de continuar.\n' >&2
+  exit 1
+fi
+export AWS_ACCOUNT_ID="$(aws sts get-caller-identity --region "$AWS_REGION" --query Account --output text)"
+test "$AWS_ACCOUNT_ID" = "$K8S_ACCOUNT_ID" || {
+  printf 'A conta da AWS CLI não corresponde à do EKS. Pare.\n' >&2
+  exit 1
+}
+CLUSTER_JSON="$(aws eks describe-cluster --name "$EKS_CLUSTER" --region "$AWS_REGION" --output json)" || exit 1
+test "$(jq -r '.cluster.arn' <<< "$CLUSTER_JSON")" = "$EKS_ARN" || exit 1
+test "$(jq -r '.cluster.endpoint' <<< "$CLUSTER_JSON")" = "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" || exit 1
+export LAB_VPC_ID="$(jq -er '.cluster.resourcesVpcConfig.vpcId | strings | select(length > 0)' <<< "$CLUSTER_JSON")" || exit 1
+printf 'Cluster: %s | Region: %s | VPC: %s | Account: %s\n' "$EKS_CLUSTER" "$AWS_REGION" "$LAB_VPC_ID" "$AWS_ACCOUNT_ID"
+```
 
 ## 1. Confira os pré-requisitos
 
@@ -89,11 +136,9 @@ kubectl -n argo-workflows get workflowtemplate \
   iacstack-direct-aws-sg iacstack-manual-aws-sg iacstack-governed-opa-aws
 ```
 
-## 5. Crie e confira o primeiro recurso
+## 5. Prepare o acesso à aprovação para o exercício Manual
 
-[Envie a stack, confira o Security Group na AWS e faça a limpeza]({{< relref "/docs/eks-labs/direct-apply" >}}).
-
-## Opcional: prepare aprovação e OPA
+Direct não é pré-requisito. Para o exercício Manual existente, configure o leitor de relatórios e o acesso ao gate nativo do Argo. Para Direct, pule este passo. Para OPA, configure também a identidade adicional.
 
 Para OPA, associe `opa-permissions.json` à role de `iacstack-opa-aws`. Para ler HTML, associe uma role com `reader-permissions.json` à ServiceAccount do Argo Server.
 
@@ -109,7 +154,11 @@ kubectl -n argo-workflows port-forward svc/argo-workflows-server 2746:2746
 
 Entre em [https://localhost:2746](https://localhost:2746) com o token temporário e escolha `argo-workflows`. Para manual ou OPA, se a role do leitor acabou de ser associada a um servidor em execução, reinicie o deployment do Argo Server antes de abrir os relatórios.
 
-[1. Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}) · [2. Aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) · [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}})
+## 6. Escolha e execute o cenário
+
+- **Recomendado:** [Aprovação manual (gate Argo legado)]({{< relref "/docs/eks-labs/manual-approval" >}}).
+- Alternativa: [Apply direto]({{< relref "/docs/eks-labs/direct-apply" >}}).
+- Avançado: [Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}).
 
 ## Onde editar {#como-ler-os-arquivos-do-lab}
 

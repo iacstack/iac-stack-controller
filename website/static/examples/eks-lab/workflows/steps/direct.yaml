@@ -137,6 +137,8 @@ spec:
         value: '{{workflow.parameters.intent}}'
       - name: WORKFLOW
         value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
       - name: IAC_ENGINE
         value: terraform
       - name: TOKEN

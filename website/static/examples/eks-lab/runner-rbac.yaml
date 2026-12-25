@@ -1,6 +1,16 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
+  name: iacstack-eks-results
+  namespace: argo-workflows
+rules:
+- apiGroups: ["argoproj.io"]
+  resources: ["workflowtaskresults"]
+  verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
   name: iacstack-aws-sg-claim
   namespace: platform-system
 rules:
@@ -13,14 +23,6 @@ rules:
   - manual-approval-security-group
   verbs:
   - get
-- apiGroups:
-  - iacstack.io
-  resources:
-  - iacstacks/status
-  resourceNames:
-  - direct-apply-security-group
-  verbs:
-  - patch
 - apiGroups: ["iacstack.io"]
   resources: ["iacstackclaims"]
   verbs: ["create"]
@@ -51,7 +53,7 @@ subjects:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: iacstack-quickstart-results
+  name: iacstack-eks-results
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -69,16 +71,9 @@ rules:
   - opa-vpc
   verbs:
   - get
-- apiGroups:
-  - iacstack.io
-  resources:
-  - iacstacks/status
-  resourceNames:
-  - opa-s3-public
-  - opa-s3-private
-  - opa-vpc
-  verbs:
-  - patch
+- apiGroups: ["iacstack.io"]
+  resources: ["iacstackclaims"]
+  verbs: ["create"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -106,4 +101,4 @@ subjects:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: iacstack-quickstart-results
+  name: iacstack-eks-results

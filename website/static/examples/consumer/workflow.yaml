@@ -9,9 +9,8 @@ rules:
     resourceNames: [consumer-auto, consumer-manual, consumer-deny]
     verbs: [get]
   - apiGroups: [iacstack.io]
-    resources: [iacstacks/status]
-    resourceNames: [consumer-auto, consumer-manual, consumer-deny]
-    verbs: [patch]
+    resources: [iacstackclaims]
+    verbs: [create]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -191,6 +190,7 @@ spec:
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
           - {name: WORKFLOW, value: '{{workflow.name}}'}
+          - {name: IACSTACK_WORKFLOW_UID, value: '{{workflow.uid}}'}
           - {name: IAC_ENGINE, value: tofu}
           - {name: TOKEN, value: '{{inputs.parameters.token}}'}
         volumeMounts:

@@ -10,6 +10,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2] / "website/static/examples"
 
+BASH = shutil.which("bash")
+
 def command(*args, **kwargs):
     return subprocess.run(args, check=True, text=True, capture_output=True, **kwargs).stdout
 
@@ -32,12 +34,17 @@ def check_workflows(docs):
             if container := recipe.get("container"):
                 assert all(isinstance(e["name"], str) and isinstance(e.get("value", ""), str)
                            for e in container.get("env", [])), (name, recipe["name"])
+                if recipe["name"] == "apply" and name != "iacstack-quickstart-direct":
+                    env = {e["name"]: e.get("value") for e in container["env"]}
+                    assert env.get("IACSTACK_WORKFLOW_UID") == "{{workflow.uid}}", name
+                if container["command"] == ["bash", "-c"]:
+                    command(BASH, "-n", input=container["args"][0])
                 script_args = [a for a in container.get("args", []) if a.startswith("/lab/scripts/")]
                 if script_args:
                     volume = next(v for v in recipe["volumes"] if v["name"] == "lab-scripts")
                     mount = next(m for m in container["volumeMounts"] if m["name"] == volume["name"])
                     assert mount == {"name": "lab-scripts", "mountPath": "/lab/scripts", "readOnly": True}
-                    shell = container["command"][0]
+                    shell = shutil.which(container["command"][0])
                     for script in script_args:
                         command(shell, "-n", input=cmaps[volume["configMap"]["name"]]["data"][Path(script).name])
     return workflows
@@ -65,6 +72,8 @@ def check_aliases(values, workflows, stacks):
         selected = stack["spec"]["workflowRef"]["name"]
         assert selected == expected_alias, path
         alias = aliases[selected]
+        if alias["contract"]["authorization"]:
+            assert alias["contract"]["controllerClaim"] is True, selected
         name = alias["templateRef"]["name"]
         workflow = workflows[name]
         assert alias["serviceAccountName"] == workflow["serviceAccountName"], name
@@ -75,6 +84,20 @@ def check_aliases(values, workflows, stacks):
         assert set(mapped["output"].values()) <= connected_outputs(name, set()), name
 
 
+def check_manual_decisions(workflow):
+    # Exercise the published shell branch offline. The stub records CLI calls only.
+    authorize = next(t for t in workflow["templates"] if t["name"] == "authorize")
+    script, = authorize["container"]["args"]
+    code = 'iacstack() { echo "$*"; }\n' + script.replace("/tmp/", "./")
+    with TemporaryDirectory() as work:
+        for decision in ("Approve", "Reject", "", "unexpected"):
+            env = dict(os.environ, APPROVAL=decision, TOKEN="example-plan")
+            result = command(BASH, "-c", code, cwd=work, env=env)
+            expected = ("authorization request --token example-plan" if decision == "Approve"
+                        else "result --outcome Blocked --reason ApprovalRejected")
+            assert result.splitlines() == [expected], decision
+
+
 def check_reports():
     script = ROOT / "eks-lab/reports/render-report.sh"
     metadata = dict(stack="<lab>&", environment="SANDBOX", engine="Terraform", version="1.0",
@@ -82,7 +105,7 @@ def check_reports():
                     generated="now", fingerprint="example-sha", policy_revision="policy-sha")
     args = [part for key, value in metadata.items() for part in ("--arg", key, value)]
     def render(mode, payload):
-        report = command("bash", script, "--arg", "mode", mode, *args, input=json.dumps(payload))
+        report = command(BASH, script, "--arg", "mode", mode, *args, input=json.dumps(payload))
         assert "&lt;lab&gt;&amp;" in report and "example-sha" in report
         return report
 
@@ -103,7 +126,7 @@ def check_reports():
     for decision in ("Deny", "AutoApply", "RequireApproval", "NoChanges"):
         assert f"({decision})" in render("policy", decision)
     for mode, payload in (("plan", {}), ("policy", "unexpected")):
-        rc = subprocess.run(["bash", script, "--arg", "mode", mode, *args],
+        rc = subprocess.run([BASH, script, "--arg", "mode", mode, *args],
                             input=json.dumps(payload), text=True, capture_output=True).returncode
         assert rc != 0, mode
 
@@ -116,7 +139,7 @@ def check_eks_prepare():
         bin_dir = work / "bin"
         bin_dir.mkdir()
         stub_kubectl = bin_dir / "kubectl"
-        stub_kubectl.write_text("""#!/bin/bash
+        stub_kubectl.write_bytes(b"""#!/bin/bash
 set -eu
 case "$*" in
   'config current-context')
@@ -129,7 +152,7 @@ case "$*" in
 esac
 """)
         stub_aws = bin_dir / "aws"
-        stub_aws.write_text("""#!/bin/bash
+        stub_aws.write_bytes(b"""#!/bin/bash
 set -eu
 [[ "$1" == --region && "$2" == "$EXPECTED_REGION" ]]
 shift 2
@@ -149,12 +172,12 @@ esac
         account, region, vpc = "123456789012", "eu-west-1", "vpc-0123456789abcdef0"
         arn, endpoint = f"arn:aws:eks:{region}:{account}:cluster/example", "https://example.eks.amazonaws.com"
         env = {
-            **os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            **os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
             "SELECTED_ARN": arn, "SELECTED_ENDPOINT": endpoint + "/",
             "AWS_SESSION_ACCOUNT": account, "CLUSTER_ARN": arn,
             "CLUSTER_VPC": vpc, "CLUSTER_ENDPOINT": endpoint, "EXPECTED_REGION": region,
         }
-        prepare = ["bash", lab / "prepare.sh", "example", "iacstack-docs-test"]
+        prepare = [BASH, lab / "prepare.sh", "example", "iacstack-docs-test"]
         for changes in (
             {"SELECTED_ARN": arn.replace("/example", "/other")},
             {"AWS_SESSION_ACCOUNT": "987654321098"},
@@ -167,11 +190,13 @@ esac
         for field, value in (("aws-account", account), ("vpc-id", vpc), ("aws-region", region)):
             assert (rendered / field).read_text().strip() == value
         assert "runner AWS CLI forwarded expected location" in command(
-            "bash", lab / "lab-aws.sh", "ec2", "describe-security-groups", env=env
+            BASH, lab / "lab-aws.sh", "ec2", "describe-security-groups", env=env
         )
 
 def main():
     direct = check_workflows(bundle("quickstart"))
+    local = check_workflows(list(yaml.safe_load_all((ROOT / "kind-lab/quickstart-manual.yaml").read_text())))
+    check_manual_decisions(local["iacstack-kind-review"])
     kind = check_workflows(bundle("consumer") + [yaml.safe_load((ROOT / "kind-lab/manual-workflow.yaml").read_text())])
     check_aliases(ROOT / "kind-lab/controller-values.yaml", direct | kind, (
         (ROOT / "quickstart/stack.yaml", "direct"),
@@ -186,11 +211,11 @@ def main():
         renderer = lab / "render.sh"
         account, vpc, bucket = "123456789012", "vpc-0123456789abcdef0", "iacstack-docs-test"
         for region in ("cn-north-1", "us-gov-west-1", "invalid/region"):
-            result = subprocess.run(["bash", renderer, region, account, vpc, bucket],
+            result = subprocess.run([BASH, renderer, region, account, vpc, bucket],
                                     text=True, capture_output=True)
             assert result.returncode == 2 and not rendered.exists(), (region, result.stderr)
         for region, suffix in (("us-east-1", "use1"), ("eu-west-1", "eu-west-1")):
-            command("bash", renderer, region, account, vpc, bucket)
+            command(BASH, renderer, region, account, vpc, bucket)
             assert (rendered / "s3-suffix").read_text().strip() == suffix
             docs = bundle(rendered)
             eks = check_workflows(docs)
@@ -206,7 +231,7 @@ def main():
             assert s3["region"] == region and s3["bucket"] == bucket
             for template_name, steps_to_check in (
                 ("iacstack-direct-aws-sg-steps", {"validate", "plan", "apply"}),
-                ("iacstack-manual-aws-sg-steps", {"validate", "plan", "apply"}),
+                ("iacstack-manual-aws-sg", {"validate", "plan", "apply"}),
                 ("iacstack-governed-opa-aws-steps", {"plan", "apply", "observe"}),
             ):
                 recipes = {t["name"]: t for t in eks[template_name]["templates"]}
@@ -244,14 +269,19 @@ def main():
     plan_script = (ROOT / "eks-lab/scripts/security-group/plan.sh").read_text()
     assert "render-report" not in plan_script and "plan-review" not in plan_script
     for workflow, expected in (
-        ("iacstack-manual-aws-sg-steps", {"plan-review"}),
+        ("iacstack-manual-aws-sg", {"plan-review-text"}),
         ("iacstack-governed-opa-aws-steps", {"plan-review", "policy-review"}),
     ):
         artifacts = {a["name"] for t in eks[workflow]["templates"]
                      for a in t.get("outputs", {}).get("artifacts", [])}
         assert expected <= artifacts, workflow
-    assert "manual-approval" in steps(eks["iacstack-manual-aws-sg"])
-    assert "policy" not in steps(eks["iacstack-manual-aws-sg"])
+    manual = eks["iacstack-manual-aws-sg"]
+    check_manual_decisions(manual)
+    assert steps(manual) == ["validate", "plan", "change"]
+    change = next(t for t in manual["templates"] if t["name"] == "change")
+    assert [s["name"] for group in change["steps"] for s in group] == [
+        "review", "manual-approval", "authorize", "apply"
+    ]
     assert "policy" in steps(eks["iacstack-governed-opa-aws"])
     check_reports()
     check_eks_prepare()

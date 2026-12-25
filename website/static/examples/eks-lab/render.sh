@@ -23,7 +23,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 mkdir -p rendered
 cp -R scripts reports policies terraform workflows rendered/
 for file in *.yaml *-permissions.json workflows/*.yaml workflows/steps/*.yaml; do
-  sed -e "s/LAB_ACCOUNT_ID/$account/g" -e "s/LAB_STATE_BUCKET/$bucket/g" \
+  sed -e "s/value: LAB_ACCOUNT_ID$/value: \"$account\"/" -e "s/LAB_ACCOUNT_ID/$account/g" -e "s/LAB_STATE_BUCKET/$bucket/g" \
       -e "s/LAB_VPC_ID/$vpc/g" -e "s/LAB_REGION/$region/g" \
       -e "s/LAB_BUCKET_SUFFIX/$suffix/g" "$file" > "rendered/$file"
 done

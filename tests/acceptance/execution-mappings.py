@@ -2,6 +2,7 @@
 """Current examples use role aliases and publish their mapped Argo names."""
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import yaml
@@ -9,6 +10,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 ROLES = {"executionBinding", "executionProgress", "authorizationRequest", "executionResult", "approvalRequest"}
 HISTORICAL = {"docs/design/multinamespace-controller-v0.3.0.md", "docs/design/rfc-001-validation.md"}
+BASH = shutil.which("bash")
 checked = []
 
 def walk(value, path):
@@ -58,7 +60,7 @@ fragment = script[start:script.index("\ndiagnostics\n", start)]
 route_cases = 0
 with tempfile.TemporaryDirectory(prefix="policy-route-") as directory:
     temp = Path(directory)
-    code = "set -euo pipefail\n" + fragment.replace("/workspace/", str(temp) + "/").replace("/tmp/route", str(temp / "route"))
+    code = "set -euo pipefail\n" + fragment.replace("/workspace/", "./").replace("/tmp/route", "./route")
     for metadata in ["0", "2", "99", "", None]:
         for action in ["Allow", "RequireApproval", "Deny", "Unknown", ""]:
             exit_file = temp / "plan-exit"
@@ -66,7 +68,7 @@ with tempfile.TemporaryDirectory(prefix="policy-route-") as directory:
             else: exit_file.write_text(metadata)
             (temp / "decision").write_text(action)
             (temp / "route").unlink(missing_ok=True)
-            result = subprocess.run(["bash", "-c", code], capture_output=True, text=True)
+            result = subprocess.run([BASH, "-c", code], cwd=temp, capture_output=True, text=True)
             if metadata in ["0", "2"] and action in ["Allow", "RequireApproval", "Deny"]:
                 expected = "NoChanges" if metadata == "0" and action != "Deny" else action
                 assert result.returncode == 0 and (temp / "route").read_text() == expected

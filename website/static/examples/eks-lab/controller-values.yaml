@@ -24,6 +24,7 @@ workflows:
   serviceAccountName: iacstack-aws-sg
   contract:
     authorization: true
+    controllerClaim: true
   parameters:
     input:
       intent: intent
@@ -56,6 +57,7 @@ workflows:
   serviceAccountName: iacstack-opa-aws
   contract:
     authorization: true
+    controllerClaim: true
   parameters:
     input:
       intent: intent

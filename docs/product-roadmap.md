@@ -2,6 +2,8 @@
 
 IaC Stack is a Kubernetes controller for orchestrating provisioning and Day-2 operations. It reconciles the declared intent, coordinates executions and records outcomes. The registered workflow owns the tool-specific steps, policy evaluation and infrastructure changes. Argo Workflows is the supported execution engine today.
 
+> Potential improvements without dates or delivery commitments are tracked separately in the [feature candidates backlog](feature-candidates.md). They are not release gates or committed roadmap items.
+
 ## Released and validated baseline
 
 - **[v0.2.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.2.0):** on-demand and calendar-based reconciliation with IANA time zones, fleet discovery by namespace, label and state, and operational metrics. Cron and API requests trigger reconciliation; neither authorizes an infrastructure change.

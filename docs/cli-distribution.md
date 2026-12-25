@@ -38,6 +38,7 @@ has been verified.
 ```bash
 bin="$HOME/.local/opt/kubectl-iacstack/$VERSION"
 test ! -e "$bin"
+mkdir -p "$bin"
 unzip -q "$asset" -d "$bin"
 chmod +x "$bin/kubectl-iacstack"
 export PATH="$bin:$PATH"

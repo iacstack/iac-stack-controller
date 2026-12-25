@@ -45,7 +45,8 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
 
 STEP is an exact display name or full node name. Use the NODE_ID column to
 disambiguate retries/loops. Legacy positional NAMESPACE is also accepted.
-Fetches use IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
+Argo inline reviews use Kubernetes access and the bound digest.
+External Argo artifacts require IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_ARGO_TOKEN.
 `
 
 type operatorOptions struct {
@@ -186,6 +187,7 @@ type operatorNode struct {
 	Outputs                            struct {
 		Artifacts []struct {
 			Name    string
+			Raw     *struct{ Data string }
 			Deleted bool
 		}
 	}
@@ -379,7 +381,7 @@ func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fet
 			verified = g.Preview.Digest
 		}
 		if runApprovalClient("approval decide", append(opt.decisionArgs, "--decision", verdict), bytes.NewReader(raw), &resolved, &diagnostic, verified) != 0 {
-			return errors.New(strings.TrimSpace(diagnostic.String()))
+			return errors.New(strings.TrimPrefix(strings.TrimSpace(diagnostic.String()), "iacstack: "))
 		}
 		if err := kube(ctx, &resolved, out, "create", "-f", "-"); err != nil {
 			return errors.New("could not create the approval decision")
@@ -402,19 +404,14 @@ func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fet
 		}
 		var resolved, diagnostic bytes.Buffer
 		if runApprovalClient("approval plan-path", nil, bytes.NewReader(raw), &resolved, &diagnostic) != 0 {
-			return errors.New(strings.TrimSpace(diagnostic.String()))
+			return errors.New(strings.TrimPrefix(strings.TrimSpace(diagnostic.String()), "iacstack: "))
 		}
 		if g.Preview != nil {
 			node, ok := wf.Status.Nodes[g.ArtifactNodeID]
-			matches := 0
-			for _, a := range node.Outputs.Artifacts {
-				if !a.Deleted && a.Name == g.Artifact {
-					matches++
-				}
+			if !ok || node.ID != g.ArtifactNodeID {
+				return errors.New("missing review node")
 			}
-			if !ok || node.ID != g.ArtifactNodeID || matches != 1 {
-				return errors.New("missing or ambiguous review artifact")
-			}
+			return readReview(ctx, fetch, strings.TrimSpace(resolved.String()), g, node, out)
 		}
 		return fetchReview(ctx, fetch, strings.TrimSpace(resolved.String()), g, out)
 	}
@@ -446,7 +443,7 @@ func operateAttempt(ctx context.Context, opt operatorOptions, kube kubeCall, fet
 				if g.WorkflowUID != x.WorkflowUID || g.ArtifactNodeID != rows[0][1] {
 					return errors.New("review artifact identity mismatch")
 				}
-				return fetchReview(ctx, fetch, path, g, out)
+				return readReview(ctx, fetch, path, g, wf.Status.Nodes[g.ArtifactNodeID], out)
 			}
 			return fetch(ctx, path, out)
 		}
@@ -606,9 +603,35 @@ func fetchReview(ctx context.Context, fetch artifactCall, path string, g executi
 	if err := fetch(ctx, path, &b); err != nil {
 		return err
 	}
-	if !g.Preview.Matches(b.data.Bytes(), g.WorkflowUID) {
+	return writeReview(b.data.Bytes(), g, out)
+}
+
+func writeReview(data []byte, g execution.ApprovalGate, out io.Writer) error {
+	if !g.Preview.Matches(data, g.WorkflowUID) {
 		return errors.New("review bytes do not match the recorded digest")
 	}
-	_, err := io.Copy(out, &b.data)
+	_, err := out.Write(data)
 	return err
+}
+
+// The Kind workflow publishes a small sanitized raw artifact. Verify the
+// exact bytes from the observed node before displaying or approving it.
+func readReview(ctx context.Context, fetch artifactCall, path string, g execution.ApprovalGate, node operatorNode, out io.Writer) error {
+	matches := 0
+	var inline *string
+	for _, a := range node.Outputs.Artifacts {
+		if !a.Deleted && a.Name == g.Artifact {
+			matches++
+			if a.Raw != nil {
+				inline = &a.Raw.Data
+			}
+		}
+	}
+	if matches != 1 {
+		return errors.New("missing or ambiguous review artifact")
+	}
+	if inline != nil {
+		return writeReview([]byte(*inline), g, out)
+	}
+	return fetchReview(ctx, fetch, path, g, out)
 }

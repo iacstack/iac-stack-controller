@@ -58,3 +58,26 @@ func TestApprovePinnedArgoBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestInlineArgoReviewUsesKubernetesAndVerifiesBytes(t *testing.T) {
+	for _, text := range []string{"reviewed", "modified"} {
+		f := makeOperatorFixture(t)
+		digest := fmt.Sprintf("%x", sha256.Sum256([]byte("reviewed")))
+		f.stack = strings.Replace(f.stack, `"pending":true`, fmt.Sprintf(`"pending":true,"preview":{"sha256":"%s","mediaType":"text/plain","size":8,"workflowUID":"wf-uid"}`, digest), 1)
+		f.workflow = strings.Replace(f.workflow, `"s3":{"key":"PRIVATE-KEY","bucket":"PRIVATE-BUCKET"}`, `"raw":{"data":"`+text+`"}`, 1)
+		for _, args := range [][]string{{"plan", "stack", "team"}, {"artifacts", "stack", "team", "--node", "n-1", "--artifact", "review"}, {"approve", "stack", "team", "--plan-id", strings.Repeat("f", 64)}} {
+			out, err := f.run(args...)
+			if f.fetched != "" || (err == nil) != (text == "reviewed") || err != nil && (out != "" || f.created != "") {
+				t.Fatal(args, err, out)
+			}
+		}
+	}
+}
+
+func TestApprovalRejectsRevisionAnnotationChange(t *testing.T) {
+	f := makeOperatorFixture(t)
+	f.stack = strings.Replace(f.stack, `"generation":1`, `"generation":1,"annotations":{"iacstack.io/revision":"changed"}`, 1)
+	if _, err := f.run("approve", "stack", "team", "--plan-id", strings.Repeat("f", 64)); err == nil || f.created != "" {
+		t.Fatal("stale revision approved")
+	}
+}

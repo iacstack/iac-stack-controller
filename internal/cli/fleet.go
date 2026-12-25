@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/labels"
@@ -76,9 +77,13 @@ type fleetStack struct {
 		Conditions   []metav1.Condition
 		DriftPending *bool
 		Execution    struct {
+			execution.StepFailure
+			Reason                                                                                                                                 string
+			Children                                                                                                                               map[string]string
 			Workflow, WorkflowUID, Closure, FinishedAt, ApprovalState, Phase, Trigger, Origin, WindowPolicy, NextAllowedWindow, RetryBlockedReason string
 			RetryEligible                                                                                                                          *bool
 			Sequence                                                                                                                               int64
+			Attempt                                                                                                                                *int64
 			Intent                                                                                                                                 struct{ UID string }
 			Integration                                                                                                                            struct{ Namespace, Engine, APIVersion, Kind, TemplateRef string }
 			Approval                                                                                                                               struct{ Pending bool }

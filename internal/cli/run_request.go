@@ -194,7 +194,7 @@ type runRequestDocument struct {
 	Spec   json.RawMessage
 	Status struct {
 		ObservedGeneration                        int64
-		Phase, Reason, Closure                    string
+		Phase, Reason, Closure, Message           string
 		StackRef                                  *api.RunRequestStackRef
 		Workflow                                  *api.RunRequestWorkflowRef
 		Sequence, Attempt                         int64
@@ -211,6 +211,7 @@ type individualRequestStack struct {
 }
 
 type individualRequestView struct {
+	InvalidKey         string                     `json:"invalidKey,omitempty"`
 	Closure            string                     `json:"closure,omitempty"`
 	Namespace          string                     `json:"namespace"`
 	Name               string                     `json:"name"`
@@ -263,6 +264,8 @@ func validRequestTime(value string) string {
 	return ""
 }
 
+var invalidOverrideMessage = regexp.MustCompile(`^Check runtimeOverrides\.([A-Za-z][A-Za-z0-9_]{0,63}) against allowedOverrides and protected names\.$`)
+
 func summarizeIndividualRequest(o runRequestDocument, spec api.RunRequestSpec) individualRequestView {
 	m, s := o.Metadata, o.Status
 	v := individualRequestView{Namespace: m.Namespace, Name: m.Name, UID: m.UID,
@@ -290,6 +293,13 @@ func summarizeIndividualRequest(o runRequestDocument, spec api.RunRequestSpec) i
 	}
 	if reasonCode.MatchString(s.Reason) {
 		v.Reason = s.Reason
+		if s.Phase == "Rejected" && (s.Reason == "InvalidOverrides" || s.Reason == "OverrideNotAllowed" || s.Reason == "InvalidOverrideValue") {
+			if match := invalidOverrideMessage.FindStringSubmatch(s.Message); match != nil {
+				if _, exists := spec.RuntimeOverrides[match[1]]; exists {
+					v.InvalidKey = match[1]
+				}
+			}
+		}
 	}
 	if s.Workflow != nil && len(validation.IsDNS1123Subdomain(s.Workflow.Name)) == 0 &&
 		len(validation.IsDNS1123Label(s.Workflow.Namespace)) == 0 && (s.Workflow.UID == "" || execution.ValidOpaque(s.Workflow.UID)) {
@@ -466,15 +476,18 @@ func printIndividualRequests(out io.Writer, rows []individualRequestView, format
 		}
 		return json.NewEncoder(out).Encode(rows[0])
 	}
-	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTACK\tPHASE\tCONTROLLER_OBSERVED\tWORKFLOW\tSUBMISSION"); err != nil {
+	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTACK\tPHASE\tCONTROLLER_OBSERVED\tWORKFLOW\tSUBMISSION\tREASON"); err != nil {
 		return err
 	}
 	for _, row := range rows {
+		if row.InvalidKey != "" {
+			row.Reason += " (runtimeOverrides." + row.InvalidKey + ")"
+		}
 		workflow := "-"
 		if row.Workflow != nil {
 			workflow = row.Workflow.Namespace + "/" + row.Workflow.Name
 		}
-		if _, err := fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%t\t%s\t%s\n", row.Namespace, row.Name, row.Stack.Name, row.Phase, row.ControllerObserved, workflow, row.Submission); err != nil {
+		if _, err := fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%t\t%s\t%s\t%s\n", row.Namespace, row.Name, row.Stack.Name, row.Phase, row.ControllerObserved, workflow, row.Submission, row.Reason); err != nil {
 			return err
 		}
 	}

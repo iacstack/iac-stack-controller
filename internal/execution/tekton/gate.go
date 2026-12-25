@@ -12,7 +12,44 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
-func deadline(gate *Object, expiry time.Time) time.Time {
+func validTimeout(spec M) bool {
+	if spec["timeout"] == nil {
+		return true
+	}
+	d, err := time.ParseDuration(str(spec["timeout"]))
+	return err == nil && d > 0
+}
+
+// The adapter creates a PipelineRun with a finite pipeline timeout. Use
+// creation as a conservative lower bound when Tekton has no startTime yet.
+func parentDeadline(pr *Object) time.Time {
+	start := pr.GetCreationTimestamp().Time
+	if t, err := time.Parse(time.RFC3339Nano, str(obj(pr.Object["status"])["startTime"])); err == nil {
+		start = t
+	}
+	limits := obj(obj(pr.Object["spec"])["timeouts"])
+	end := start.Add(26 * time.Hour)
+	for _, key := range []string{"pipeline", "tasks"} {
+		if limits[key] == nil {
+			continue
+		}
+		d, err := time.ParseDuration(str(limits[key]))
+		if err != nil || d <= 0 {
+			return start
+		}
+		if t := start.Add(d); t.Before(end) {
+			end = t
+		}
+	}
+	return end
+}
+
+func deadline(pr, gate *Object, expiry time.Time) time.Time {
+	if !pr.GetCreationTimestamp().Time.IsZero() {
+		if t := parentDeadline(pr); t.Before(expiry) {
+			expiry = t
+		}
+	}
 	if d, err := time.ParseDuration(str(obj(gate.Object["spec"])["timeout"])); err == nil && d > 0 {
 		t := gate.GetCreationTimestamp().Add(d)
 		if t.Before(expiry) {
@@ -114,7 +151,7 @@ func (g GateReconciler) Reconcile(ctx context.Context, key reconcile.Request) (r
 		return reconcile.Result{RequeueAfter: 15 * time.Second}, nil
 	}
 	now := time.Now().UTC()
-	end := deadline(current, w.Approval.ExpiresAt)
+	end := deadline(pr, current, w.Approval.ExpiresAt)
 	switch {
 	case !w.Approval.Pending || x["cancelling"] == true:
 		return reconcile.Result{}, a.update(ctx, current, "False", "CustomRunCancelled", w.Approval.PlanID, now)
@@ -143,11 +180,11 @@ func (a *Adapter) DeliverApproval(ctx context.Context, req ex.Request, expected 
 	if gate == nil || w.ContractError || w.Phase != ex.Waiting || w.Approval == nil || !w.Approval.Pending || wire(w.Approval) != wire(expected) || !d.ValidFor(expected, req) {
 		return mismatch
 	}
-	if State(gate) != "Unknown" {
+	if State(gate) != "Unknown" || req.Children["approval"] != string(gate.GetUID()) || req.Children["plan"] != expected.ArtifactNodeID {
 		return mismatch
 	}
 	now := time.Now().UTC()
-	if !now.Before(deadline(gate, expected.ExpiresAt)) {
+	if !now.Before(deadline(pr, gate, expected.ExpiresAt)) {
 		return mismatch
 	}
 	state := "False"

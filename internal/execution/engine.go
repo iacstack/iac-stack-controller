@@ -3,6 +3,7 @@ package execution
 
 import (
 	"context"
+	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -156,12 +157,14 @@ type Run struct {
 	Review   Data
 	Failure  *StepFailure
 	// UID identifies the concrete executor object after the adapter verifies its identity.
-	UID              string
-	Phase            Phase
-	Valid            bool
-	ContractError    bool
-	Resolution       *Resolution
-	Authorization    string
+	UID           string
+	Phase         Phase
+	Valid         bool
+	ContractError bool
+	Resolution    *Resolution
+	Authorization string
+	// GrantDeadline bounds new claims only. A claimed operation must still be observed to closure.
+	GrantDeadline    time.Time
 	Approval         *ApprovalGate
 	ApprovalExpected bool
 	Progress         *Progress

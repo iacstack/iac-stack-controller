@@ -18,6 +18,9 @@ func State(o *Object) string {
 				return "Invalid"
 			}
 			state = str(obj(v)["status"])
+			if state != "True" && state != "False" && state != "Unknown" {
+				return "Invalid"
+			}
 		}
 	}
 	return state
@@ -66,7 +69,7 @@ func (a *Adapter) Get(ctx context.Context, req ex.Request) (*ex.Run, error) {
 }
 
 // Children has already verified the controlling owner and pinned TaskRun UID.
-// The operator's default log container is step-main.
+// One terminated step can be identified without guessing a container.
 func failedTask(uid string, children map[string]*Object) *ex.StepFailure {
 	var failure *ex.StepFailure
 	for role, task := range children {
@@ -78,7 +81,7 @@ func failedTask(uid string, children map[string]*Object) *ex.StepFailure {
 		}
 		status := obj(task.Object["status"])
 		steps := arr(status["steps"])
-		if len(steps) != 1 || obj(steps[0])["name"] != "main" || obj(steps[0])["container"] != "step-main" || str(status["podName"]) == "" {
+		if len(steps) != 1 || str(obj(steps[0])["name"]) == "" || obj(steps[0])["container"] != "step-"+str(obj(steps[0])["name"]) || str(status["podName"]) == "" {
 			return nil
 		}
 		terminated := obj(obj(steps[0])["terminated"])
@@ -115,6 +118,7 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		}
 		return run, nil
 	}
+	layout, _ := pipelineRoles(pr) // Get and gate paths already checked the pinned parent.
 	if children == nil || native == "Invalid" {
 		return bad()
 	}
@@ -170,10 +174,24 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 	if !digest.MatchString(s.PlanID) || !digest.MatchString(s.ReviewDigest) || !ex.ValidOpaque(s.SecretUID) || data["plan-id"] != s.PlanID {
 		return bad()
 	}
+	if layout.explicit {
+		if layout.byRole["apply"] == "" {
+			return bad()
+		}
+		if apply != nil {
+			p, ok := taskParams(obj(apply.Object["spec"])["params"])
+			if !ok || p["plan-id"] != s.PlanID {
+				return bad()
+			}
+		}
+	}
 	run.Review = M{"uid": s.SecretUID, "digest": s.ReviewDigest, "planID": s.PlanID, "taskUID": string(plan.GetUID())}
 	switch s.Decision {
 	case "RequireApproval":
 		run.ApprovalExpected = true
+		if layout.explicit && layout.byRole["approval"] == "" {
+			return bad()
+		}
 		if s.Approval == nil || !s.Approval.Valid(req.Identity) || s.Approval.PlanID != s.PlanID || s.Approval.Artifact != "plan" {
 			return bad()
 		}
@@ -187,7 +205,12 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 			return run, nil
 		}
 		spec := obj(gate.Object["spec"])
-		if !custom(obj(spec["customRef"])) || spec["customSpec"] != nil || wire(spec["params"]) != wire([]any{M{"name": "plan-id", "value": s.PlanID}}) || spec["retries"] != nil && wire(spec["retries"]) != "0" {
+		p, ok := taskParams(spec["params"])
+		expected := M{"plan-id": s.PlanID}
+		if layout.explicit {
+			expected[roleParam] = "v1.approval"
+		}
+		if !ok || !custom(obj(spec["customRef"])) || spec["customSpec"] != nil || wire(p) != wire(expected) || retries(spec) {
 			return bad()
 		}
 		g := &ex.ApprovalGate{ApprovalRequest: *s.Approval, WorkflowUID: uid, NodeID: string(gate.GetUID()), ArtifactNodeID: string(plan.GetUID())}
@@ -196,10 +219,11 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		case "True":
 			delivery := results(gate)
 			g.DeliveredAt, _ = time.Parse(time.RFC3339Nano, delivery["delivered-at"])
-			if delivery["plan-id"] != s.PlanID || delivery["decision"] != "Approve" || g.DeliveredAt.IsZero() || !g.DeliveredAt.Before(g.ExpiresAt) || str(spec["status"]) != "" {
+			if delivery["plan-id"] != s.PlanID || delivery["decision"] != "Approve" || g.DeliveredAt.IsZero() || !g.DeliveredAt.Before(deadline(pr, gate, g.ExpiresAt)) || str(spec["status"]) != "" {
 				return bad()
 			}
 			g.Delivered = "Approve"
+			run.GrantDeadline = deadline(pr, gate, g.ExpiresAt)
 		case "False":
 			if apply != nil || native == "True" {
 				return bad()
@@ -231,8 +255,20 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		}
 		return run, gate
 	}
+	if layout.explicit && apply == nil {
+		if native == "True" {
+			return bad()
+		}
+		return run, gate // No grant while auxiliary tasks or a branch are still deciding.
+	}
 	run.Authorization = s.PlanID
 	if !terminal {
+		if layout.explicit && (native != "Unknown" || State(apply) != "Unknown" || str(obj(apply.Object["spec"])["status"]) != "") {
+			return run, gate
+		}
+		if run.GrantDeadline.IsZero() && !pr.GetCreationTimestamp().Time.IsZero() {
+			run.GrantDeadline = parentDeadline(pr)
+		}
 		run.Phase = ex.AuthorizationRequested
 		return run, gate
 	}

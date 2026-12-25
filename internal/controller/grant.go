@@ -115,6 +115,9 @@ func (r *Reconciler) authorize(ctx context.Context, o *unstructured.Unstructured
 	if w.Approval != nil && w.Approval.ExpiresAt.Before(end) {
 		end = w.Approval.ExpiresAt
 	}
+	if !w.GrantDeadline.IsZero() && w.GrantDeadline.Before(end) {
+		end = w.GrantDeadline
+	}
 	if !end.After(now.Add(2*time.Second)) || w.UID == "" {
 		delete(run, "authorization")
 		delete(run, "grant")

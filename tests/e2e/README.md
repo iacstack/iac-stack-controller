@@ -84,3 +84,17 @@ python3 tests/e2e/rfc_kind.py --controller "$LOCAL_MANAGER" --runner "$LOCAL_RUN
 ```
 
 A sequência exige cluster novo e uma janela de alguns minutos sem outra mudança de configuração. Para repetir só provas afetadas use `TRIAL`, `SUFFIX` ou `CHECK_NAME` inéditos no caso correspondente. `propagate` requer a topologia já instalada e cria a próxima versão do contrato. `graph` apenas lê a topologia. O teste de janela escreve um recibo descartável. Os casos terraform e tofu verificam recursos reais no Kubernetes local. Reserve a política de retenção e coleta de evidências do ambiente antes de destruir exclusivamente o cluster criado para este teste.
+
+
+## Supplementary qualification profiles
+
+Use **IaCStack E2E em Kind** on the reviewed harness branch. Keep the product commit immutable. The release gate checks the tested SHA against it and permits differences only under tests and workflow definitions. Record the run, attempt, exact job, scenario markers, cleanup and report digest. Select a single profile per dispatch. A supplementary success cannot replace the standard matrix.
+
+| Profile | Additional coverage | Limits |
+| --- | --- | --- |
+| `full` | Existing six groups per IaC tool, including lifecycle, failures, approvals, immutable requests and concurrency | Argo. Does not run the profiles below. |
+| `argo-contracts` | Existing managed approval, HTML opt-in and local S3 API tests with Terraform | Shared contract sample. Moto cannot verify AWS IAM. |
+| `adoption-pvc` | [Native lookup, plan review, restart, claim, read-only drift, individual request, retained history and rejection](adoption/README.md) | One OpenTofu fixture in a disposable Argo cluster. Package installation and EKS are separate. |
+| `tekton-terraform`, `tekton-tofu` | [Full native regression](parity/README.md) with the chosen binary, including CustomRun and retained attempts | No Argo installation. Controller-only probes do not exercise the provider. |
+
+Run profiles only when the affected behavior warrants them. No performance benchmark runs through these choices. A failed profile must be diagnosed before retesting. Evaluate changes to product, setup, identity and fixtures before reusing any previous result. Keep raw diagnostics on the isolated runner. An absent case marker, failed process or failed cleanup blocks that profile.

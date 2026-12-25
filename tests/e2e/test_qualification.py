@@ -1,0 +1,71 @@
+"""Prove each opt-in profile supplements the shared matrix and fails closed."""
+
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import unittest
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import qualification as q  # noqa: E402
+from run import SCENARIOS  # noqa: E402
+
+
+class ProfileTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.workflow = yaml.safe_load((q.ROOT / ".github/workflows/iacstack-kind-e2e.yml").read_text())
+
+    def test_no_overlapping_argo_profiles(self):
+        expression = self.workflow["jobs"]["kind-e2e"]["strategy"]["matrix"]
+        selected = max((json.loads(raw)["include"] for raw in re.findall(r"'(\{[^']+\})'", expression)), key=len)
+        for tool in ("terraform", "tofu"):
+            cases = [case for item in selected if item["engine"] == tool for case in item["scenarios"].split()]
+            self.assertEqual(len(cases), len(set(cases)))
+            self.assertEqual(set(SCENARIOS) - set(cases), set(q.ARGO))
+            self.assertFalse(set(cases) & set(q.ARGO))
+
+    def test_dispatch_requires_explicit_success(self):
+        jobs = self.workflow["jobs"]
+        events = self.workflow.get("on", self.workflow.get(True))
+        profiles = events["workflow_dispatch"]["inputs"]["profile"]["options"]
+        self.assertEqual(profiles[0], "full")
+        self.assertEqual(set(profiles) - {"full", "terraform-v040"}, set(q.PROFILES))
+        self.assertIn("github.event_name == 'workflow_dispatch'", jobs["additional"]["if"])
+        self.assertFalse(any("actions/upload" in s.get("uses", "") for s in jobs["additional"]["steps"]))
+        gate = jobs["gate"]["steps"][0]["run"]
+        for profile in q.PROFILES:
+            self.assertIn(profile, jobs["additional"]["if"])
+            self.assertNotIn(profile, jobs["kind-e2e"]["if"])
+            driver, tool, cmd = q.plan(profile, Path("/tmp/test"))
+            self.assertNotIn("benchmark", cmd)
+            if driver == "tekton":
+                self.assertIn(tool, cmd)
+                self.assertTrue(set(SCENARIOS) <= q.required(profile))
+            if sys.platform == "linux":
+                for status in ("skipped", "failure", "success"):
+                    env = dict(PROFILE=profile, MATRIX_RESULT="skipped", ADDITIONAL_RESULT=status, EVIDENCE="success")
+                    result = subprocess.run(["bash", "-e", "-c", gate], env=env)
+                    self.assertEqual(result.returncode == 0, status == "success")
+        with self.assertRaises(ValueError):
+            q.plan("unknown", Path("/tmp/test"))
+
+    def test_only_bounded_markers_for_the_selected_engine_and_tool(self):
+        line = "PASS case=governed engine=tekton binary=tofu child=CustomRun check=approval_identity"
+        args = ("tekton-tofu", "tekton", "tofu")
+        self.assertEqual(q.marker(line, *args), line)
+        for invalid in (line + " payload", line.replace("tofu", "terraform"), "::notice::private", "PASS"):
+            self.assertIsNone(q.marker(invalid, *args))
+        output = q.marker("FAIL managed-approval: private", "argo-contracts", "argo", "terraform")
+        self.assertIn("FAIL case=managed-approval", output)
+        self.assertNotIn("private", output)
+        self.assertIn("cleanup", q.required("adoption-pvc"))
+        self.assertIn("event", q.required("adoption-pvc"))
+
+
+if __name__ == "__main__":
+    unittest.main()

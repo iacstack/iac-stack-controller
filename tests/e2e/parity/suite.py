@@ -13,6 +13,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent))
+from parity.evidence import report  # noqa: E402
 from run import SCENARIOS  # noqa: E402  (the driver is executable from any directory)
 
 
@@ -33,7 +34,7 @@ EXTRA = (
 
 
 def inventory(engine, selected):
-    cases = list(selected or SCENARIOS)
+    cases = list(dict.fromkeys(selected or SCENARIOS))
     if engine == "tekton":
         if not selected:
             cases.extend(EXTRA)
@@ -42,6 +43,44 @@ def inventory(engine, selected):
         if "quickstart" in cases:
             cases.append("helm-uninstall")
     return cases
+
+
+def tekton_regression(target, env, binary, cases):
+    # Only bounded case markers may reach the public console. The lab inherits
+    # a separate FD, never passed through to kubectl, runners or Docker.
+    env = env | {"PARITY_BINARY": binary}
+    env.pop("PARITY_REPORT_FD", None)
+    with (target / "private.log").open("xb") as log:
+        log.write(("Candidate " + env["CANDIDATE"] + "\n").encode("ascii"))
+        log.flush()
+
+        def phase(case, check, action):
+            report("START", case, binary, check)
+            try:
+                subprocess.run(["bash", HERE / "kind.sh", action], check=True, env=env,
+                               stdout=log, stderr=subprocess.STDOUT)
+            except (OSError, subprocess.CalledProcessError):
+                report("FAIL", case, binary, check)
+                raise SystemExit(1) from None
+            report("PASS", case, binary, check)
+
+        try:
+            phase("setup", "isolated_kind", "tekton")
+            with os.fdopen(os.dup(sys.stdout.fileno()), "wb") as channel:
+                fd = channel.fileno()
+                p = subprocess.run(
+                    [sys.executable, "-Bu", HERE / "lab.py", "--engine", binary, *cases],
+                    env=env | {"PARITY_REPORT_FD": str(fd)}, pass_fds=(fd,),
+                    stdout=log, stderr=subprocess.STDOUT,
+                )
+                if p.returncode:
+                    raise SystemExit(1)
+        finally:
+            if (target / "created").exists():
+                phase("cleanup", "lab_removed", "down")
+            else:
+                report("FAIL", "cleanup", binary, "ownership_unconfirmed")
+                raise SystemExit(1)
 
 
 def main():
@@ -79,7 +118,7 @@ def main():
         parser.error("Qualification requires a clean candidate checkout")
     label = "iacstack-rfc005-007-" + engine + "-" + secrets.token_hex(4)
     target = args.output.resolve() / label
-    target.mkdir(parents=True)
+    target.mkdir(mode=0o700, parents=True)
     env = os.environ | dict(
         D=str(target),
         LAB=label,
@@ -88,6 +127,8 @@ def main():
         PATH=str(target) + os.pathsep + os.environ["PATH"],
         IACSTACK_KIND_FAST_REQUEUE="1",
     )
+    if args.operation == "regression" and engine == "tekton":
+        return tekton_regression(target, env, args.engine, cases)
     print("Kind lab", target, "candidate", candidate, flush=True)
 
     def execute(*cmd):
@@ -111,9 +152,7 @@ def main():
         return
     try:
         execute("bash", HERE / "kind.sh", engine)
-        if args.operation == "regression":
-            execute(sys.executable, "-Bu", HERE / "lab.py", "--engine", args.engine, *cases)
-        else:
+        if args.operation == "benchmark":
             execute(
                 sys.executable,
                 "-Bu",

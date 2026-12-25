@@ -1,5 +1,29 @@
 # Focused adoption checks in disposable Kind
 
+## Run the native Argo and OpenTofu slice
+
+From the checkout root on Ubuntu amd64 with Docker, Kind, kubectl, Helm and Python 3 with PyYAML, run
+
+```bash
+bash tests/e2e/adoption/qualify.sh
+```
+
+The script starts from an empty, private kubeconfig. It creates a new single-node Kind cluster, installs the suite's pinned Argo chart without Argo Server, and installs the candidate chart with native template lookup and no aliases. It builds the existing controller and OpenTofu runner Dockerfile targets for this lab and extracts the kubectl plugin from the runner. It also builds the small observer below. All three images stay local. The lab requires network access to download public dependencies, including the pinned module and policy revision and the OpenTofu provider. It requires no cloud credentials.
+
+The seven output rows identify assertions and cleanup. A failed case stops subsequent assertions. Treat missing rows as incomplete and require a zero exit status and successful cleanup. The script suppresses subprocess output, including reviews and logs. Its exit trap removes only its own cluster, kubeconfig and temporary image tags and checks both the Kind inventory and Docker node labels.
+
+| Case | What must hold |
+| --- | --- |
+| `bootstrap` | The selected native WorkflowTemplate and checker use the lab identities. |
+| `review` | OPA requires approval for the custom message. The CLI reads the exact inline review. Changing the interval and retries and restarting the controller preserve the same gate. A mismatched plan fails. Neither checker identity may claim or modify the target. |
+| `approve` | The CLI decision, review digest, execution and single technical claim match. The PVC binds and the target has the intended value. |
+| `readonly` | Two scheduled checks return distinct confirmed receipts before and after an external edit. No remediation occurs. The test restores the annotation explicitly for the next case. |
+| `event` | A named RunRequest survives a controller restart, reports NoChanges and remains the same request on resubmission. A further scheduler edit leaves exactly two executions. |
+| `reject` | A stale plan cannot approve an update. Rejection preserves the target. Retained selectors work for the original stack and refuse historical logs after recreation with a new UID. |
+| `cleanup` | The disposable lab is gone. Retain is intentional for the identity test, and the entire local target and PVC disappear with the cluster. |
+
+This focused slice does not establish release package acceptance, a fresh-user installation, provider drift coverage, or parity with Tekton. The observation probe compares only the two properties described below.
+
 These fixtures supplement the existing suite. Use a new private Kind context with the candidate CRDs, chart and runner images. Never target an existing user context. Commands below start at the repository root. The mixed failure case and the observation case are independent.
 
 ## Native lookup and failure diagnostics

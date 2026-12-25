@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import time
@@ -12,6 +13,7 @@ import traceback
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from parity.evidence import report
 import rfc_kind as r
 from rfc_kind import (
     NS,
@@ -108,6 +110,13 @@ def alias(name, engine, policy, s3=False, *, fault=False):
             serviceAccountUID=get("sa", "checker", EXEC)["metadata"]["uid"],
         )
     return cfg
+
+
+def validate_fixture(ref, runner):
+    if not re.fullmatch(r"[0-9a-f]{40}", ref) or not re.fullmatch(
+        r"docker\.io/library/parity-runner@sha256:[0-9a-f]{64}", runner
+    ):
+        raise ValueError("Unpinned Kind fixture")
 
 
 def setup():
@@ -226,6 +235,8 @@ def baseline():
     native = get("pipelinerun", x["workflow"], EXEC)
     assert native["metadata"]["uid"] == x["workflowUID"]
     assert {c["pipelineTaskName"] for c in native["status"]["childReferences"]} == {"plan", "apply"}
+    assert_steps(n, x, {"plan": "TaskRun", "apply": "TaskRun"})
+    report("ASSERT", "baseline", ENGINE, "claimed_apply", "TaskRun")
 
 
 def name(case):
@@ -249,6 +260,80 @@ def slot(n, seq=0):
     apply(obj("IaCStackReconcileRequest", n, spec=dict(stackUID=scheduled(n), sequence=seq)))
 
 
+def assert_steps(n, x, expected, *, historical=False):
+    # The CLI verifies controlling owners and live child UIDs for the selected
+    # PipelineRun. Compare the same UIDs against the original status receipt.
+    selector = ("--sequence", str(x["sequence"])) if historical else ()
+    rows = cli("steps", n, "--verbose", *selector).splitlines()
+    assert rows[0].split("\t") == ["STEP", "NAME", "SUCCEEDED", "NODE_ID", "TYPE"]
+    children = {}
+    for row in rows[1:]:
+        role, _, _, uid, kind = row.split("\t")
+        assert role not in children and uid and uid == x["children"][role]
+        children[role] = kind
+    assert children == expected
+
+
+def preserve_gate(n, gate):
+    before = get("iacstack", n)
+    patch(n, reconciliation=dict(driftCheckInterval="1h"))
+    current = get("iacstack", n)
+    generation = current["metadata"]["generation"]
+    assert generation > before["metadata"]["generation"]
+    observed = wait(lambda: (s := status(n)).get("observedGeneration") == generation and s, 60)
+    x = observed["execution"]
+    assert not observed.get("claim") and x["approvalState"] == "Pending"
+    assert x["approval"]["pending"] and x["approval"]["preview"]["sha256"]
+    for key in ("sequence", "workflowUID", "intentHash", "children", "approval"):
+        assert x[key] == gate[key]
+    assert_steps(n, x, {"plan": "TaskRun", "approval": "CustomRun"})
+    report("ASSERT", "governed", ENGINE, "pinned_plan", "TaskRun")
+    report("ASSERT", "governed", ENGINE, "schedule_preserves_gate", "CustomRun")
+
+
+def unchanged_request(n, previous):
+    before = snap(n)
+    req = n + "-unchanged"
+    cli("run", n, "--name", req, "-o", "json")
+    x = done(n, previous["sequence"], "RunSucceeded")
+    receipt = wait(
+        lambda: (q := get("iacstackrunrequest", req)).get("status", {}).get("phase") == "Succeeded" and q, 45
+    )
+    s = receipt["status"]
+    assert x["sequence"] == previous["sequence"] + 1 and x["trigger"] == "RunRequest"
+    assert x["runRequest"]["uid"] == receipt["metadata"]["uid"]
+    assert s["reason"] == x["requestResultReason"] == "NoChanges"
+    assert s["sequence"] == x["sequence"] and s["workflow"]["uid"] == x["workflowUID"]
+    assert s["intentHash"] == x["intentHash"]
+
+    def converged():
+        current = status(n)
+        assert current["execution"]["workflowUID"] == x["workflowUID"] and not current.get("claim")
+        return any(c["type"] == "Ready" and c["status"] == "True" for c in current["conditions"])
+
+    wait(converged, 45)
+    assert snap(n) == before
+    assert_steps(n, x, {"plan": "TaskRun"})
+    report("ASSERT", "governed", ENGINE, "unchanged_request", "TaskRun")
+    return x
+
+
+def retained(n, gate, request):
+    history = json.loads(cli("history", n, "-o", "json"))
+    assert history["stackUID"] == scheduled(n) and history["namespace"] == NS
+    assert history["engine"] == "tekton" and history["executionNamespace"] == EXEC
+    assert history["latestSequence"] == request["sequence"] + 1
+    rows = [row for row in history["items"] if row["sequence"] == request["sequence"]]
+    (row,) = rows
+    assert row["uid"] == request["workflowUID"] and row["nativeState"] == "Succeeded"
+    assert row["runRequest"]["uid"] == request["runRequest"]["uid"]
+    selected = json.loads(cli("status", n, "--sequence", str(request["sequence"]), "-o", "json"))
+    assert selected == history | {"items": rows}
+    assert_steps(n, gate, {"plan": "TaskRun", "approval": "CustomRun", "apply": "TaskRun"}, historical=True)
+    report("ASSERT", "governed", ENGINE, "retained_request", "PipelineRun")
+    report("ASSERT", "governed", ENGINE, "historical_steps", "CustomRun")
+
+
 def governed():
     n = name("policy")
     new(n, "policy-")
@@ -257,13 +342,19 @@ def governed():
     change(n, "review-me")
     g = pending(n, x["workflowUID"])
     assert "update" in cli("plan", n)
+    preserve_gate(n, g)
     approve(n, g)
-    x = done(n, x["sequence"])
-    assert data(n) == "review-me"
+    approved = done(n, x["sequence"])
+    assert data(n) == "review-me" and approved["workflowUID"] == g["workflowUID"]
+    request = unchanged_request(n, approved)
     slot(n, 1)
-    x = done(n, x["sequence"], "NoChanges")
+    x = done(n, request["sequence"], "NoChanges")
+    assert x["trigger"] == "OnDemand" and x["sequence"] == request["sequence"] + 1
+    report("ASSERT", "governed", ENGINE, "no_redundant_gitops", "PipelineRun")
+    retained(n, approved, request)
     patch(n, reconciliation=dict(driftCheckInterval="25s"))
     x = done(n, x["sequence"], "NoChanges")
+    assert x["trigger"] == "DriftCheck"
     drift(n)
     g = pending(n, x["workflowUID"])
     assert g["trigger"] == "DriftCheck" and data(n) == "external"
@@ -387,7 +478,7 @@ def impact():
     pod = get("pod", get("taskrun", tr["name"], EXEC)["status"]["podName"], EXEC)
     assert pod["spec"]["automountServiceAccountToken"] is False and snap(child) == before
     assert run(child)["workflowUID"] == original["workflowUID"]
-    print("checks", q["metadata"]["uid"], receipt["name"])
+    report("ASSERT", "impact", ENGINE, "read_only_check", "TaskRun")
 
 
 def s3():
@@ -805,27 +896,29 @@ def capture(infra=False):
     assert all(p["metadata"]["name"].startswith("affinity-assistant-") for p in active)
     assert len(active) <= int(infra)
 
-    def record(f, *args):
-        result = k(*args)
-        f.write("$ kubectl " + " ".join(args) + "\n" + result.stdout + result.stderr + "\n")
-
-    with (D / ("terminal-infra.txt" if infra else "terminal.txt")).open("w") as f:
-        record(f, "iacstack", "status", n, "-n", NS)
-        record(f, "iacstack", "steps", n, "-n", NS)
-        record(f, "-n", EXEC, "get", "customrun,taskrun,pods", "-l", label)
-        if infra:
-            record(f, "-n", EXEC, "get", "pods", "-l", "app.kubernetes.io/component=affinity-assistant")
-            record(f, "iacstack", "artifacts", n, "-n", NS, "--step", "plan", "--artifact", "plan")
-        record(f, "iacstack", "plan", n, "-n", NS)
-        record(f, "iacstack", "approve", n, "-n", NS, "--plan-id", token)
-        if infra:
-            y = done(n)
-            assert data(n) == "baseline" and y["workflowUID"] == status(n)["claim"]["workflowUID"]
-        else:
-            y = done(n, expect="RunSucceeded")
-            assert y["requestResultReason"] == "Verified"
-        record(f, "iacstack", "steps", n, "-n", NS)
-        record(f, "iacstack", "status", n, "-n", NS)
+    # Older dispatchers upload terminal*.txt. Only publish bounded evidence,
+    # never UIDs, plan IDs, previews, pod names or the reviewer command line.
+    case = "capture-infra" if infra else "capture"
+    cli("status", n)
+    assert_steps(n, x, {"plan": "TaskRun", "approval": "CustomRun"})
+    k("-n", EXEC, "get", "customrun,taskrun,pods", "-l", label)
+    if infra:
+        k("-n", EXEC, "get", "pods", "-l", "app.kubernetes.io/component=affinity-assistant")
+    waiting = report("ASSERT", case, ENGINE, "no_waiting_runner", "CustomRun")
+    cli("approve", n, "--plan-id", token)
+    if infra:
+        y = done(n)
+        assert data(n) == "baseline"
+    else:
+        y = done(n, expect="RunSucceeded")
+        assert y["requestResultReason"] == "Verified"
+    assert y["workflowUID"] == x["workflowUID"] == status(n)["claim"]["workflowUID"]
+    assert_steps(n, y, {"plan": "TaskRun", "approval": "CustomRun", "apply": "TaskRun"})
+    cli("status", n)
+    verified = report("ASSERT", case, ENGINE, "verified_apply", "TaskRun")
+    (D / ("terminal-infra.txt" if infra else "terminal.txt")).write_text(
+        f"{waiting}\n{verified}\n", encoding="ascii"
+    )
 
 
 CASES.update(
@@ -949,6 +1042,8 @@ def managed():
     new(n, "review-")
     x = pending(n)
     token = review(n, x)
+    assert_steps(n, x, {"plan": "TaskRun", "approval": "CustomRun"})
+    report("ASSERT", "managed-approval", ENGINE, "verified_review", "CustomRun")
     for actor in ["reader", "reviewer"]:
         apply(obj("ServiceAccount", actor, NS, "v1"))
         grant(
@@ -1019,6 +1114,7 @@ def managed():
         )
 
     assert "forbidden" in create("reader").stderr.lower() and not data(n)
+    report("ASSERT", "managed-approval", ENGINE, "reader_denied", "CustomRun")
     result = create("reviewer")
     assert result.returncode == 0, result.stderr[:150]
     done(n)
@@ -1222,18 +1318,20 @@ def main():
     p.add_argument("--engine", choices=("terraform", "tofu"), required=True)
     p.add_argument("cases", nargs="+", choices=sorted(CASES))
     args = p.parse_args()
+    validate_fixture(REF, RUNNER)
     ENGINE = args.engine
     SHORT = "tf" if ENGINE == "terraform" else "ot"
     failed = []
     for case in args.cases:
-        print("START", ENGINE, case, flush=True)
+        report("START", case, ENGINE, "scenario")
         t = time.monotonic()
         try:
             CASES[case]()
         except Exception:
             traceback.print_exc()
             failed.append(case)
-        print("FAIL" if case in failed else "PASS", ENGINE, case, round(time.monotonic() - t, 2), flush=True)
+        print("Duration", round(time.monotonic() - t, 2), flush=True)
+        report("FAIL" if case in failed else "PASS", case, ENGINE, "scenario")
         if case in failed and case == "setup":
             break
     return int(bool(failed))

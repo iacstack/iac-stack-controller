@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: Full regression or the one-time v0.4.0 Terraform qualification
+        description: Select a regression matrix or a single supplementary profile
         type: choice
-        options: [full, terraform-v040]
+        options: [full, adoption-pvc, argo-contracts, tekton-terraform, tekton-tofu, terraform-v040]
         default: full
   workflow_call:
     inputs:
@@ -69,6 +69,11 @@ jobs:
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/test/release-homologation && -z "$REUSE_RUN_ID" ]]
             exit 0
           fi
+          case "$PROFILE" in
+            adoption-pvc|argo-contracts|tekton-terraform|tekton-tofu)
+              [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -z "$REUSE_RUN_ID" ]]
+              exit 0 ;;
+          esac
           [[ "$PROFILE" == full || "$PROFILE" == smoke ]]
           if [[ -z "$REUSE_RUN_ID" ]]; then exit 0; fi
           [[ "$PROFILE" == full && "$REUSE_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_REF" == refs/heads/main ]]
@@ -85,7 +90,9 @@ jobs:
           echo "Reusing all 12 successful regression jobs for exact SHA $GITHUB_SHA from run $REUSE_RUN_ID" >> "$GITHUB_STEP_SUMMARY"
   kind-e2e:
     needs: evidence
-    if: needs.evidence.outputs.reuse_release_pr != 'true' && (inputs.reuse_run_id == '' || inputs.reuse_run_id == null)
+    if: >-
+      contains(fromJSON('["full","smoke","terraform-v040"]'), inputs.profile || 'full') &&
+      needs.evidence.outputs.reuse_release_pr != 'true' && (inputs.reuse_run_id == '' || inputs.reuse_run_id == null)
     name: Kind / ${{ matrix.engine }} / ${{ matrix.group }}
     runs-on: ubuntu-latest
     timeout-minutes: 65
@@ -160,20 +167,62 @@ jobs:
           path: ${{ runner.temp }}/iacstack-export/summary.json
           if-no-files-found: error
           retention-days: 7
+  additional:
+    needs: evidence
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      contains(fromJSON('["adoption-pvc","argo-contracts","tekton-terraform","tekton-tofu"]'), inputs.profile)
+    name: Kind / ${{ inputs.profile }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ startsWith(inputs.profile, 'tekton-') && 160 || 60 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare isolated Kind tools
+        run: |
+          set -euo pipefail
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          python3 -m venv "$RUNNER_TEMP/kind-venv"
+          "$RUNNER_TEMP/kind-venv/bin/pip" install PyYAML
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/kind-venv/bin" >> "$GITHUB_PATH"
+          helm version --short
+          kubectl version --client
+          jq --version
+          docker buildx version
+      - name: Verify selected profile with scoped teardown
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: python3 -Bu tests/e2e/qualification.py "$PROFILE"
   gate:
     name: Regression gate
     if: always()
-    needs: [evidence, kind-e2e]
+    needs: [evidence, kind-e2e, additional]
     runs-on: ubuntu-latest
     env:
       EVIDENCE: ${{ needs.evidence.result }}
       MATRIX_RESULT: ${{ needs.kind-e2e.result }}
+      ADDITIONAL_RESULT: ${{ needs.additional.result }}
+      PROFILE: ${{ inputs.profile || 'full' }}
       REUSE_RELEASE_PR: ${{ needs.evidence.outputs.reuse_release_pr }}
       REUSE_RUN_ID: ${{ inputs.reuse_run_id }}
     steps:
       - name: Require successful regression or verified equivalent evidence
         run: |
           test "$EVIDENCE" = success
+          case "$PROFILE" in
+            adoption-pvc|argo-contracts|tekton-terraform|tekton-tofu)
+              test "$MATRIX_RESULT" = skipped
+              test "$ADDITIONAL_RESULT" = success
+              exit 0 ;;
+          esac
+          test "$ADDITIONAL_RESULT" = skipped
           if [[ -n "$REUSE_RUN_ID" || "$REUSE_RELEASE_PR" == true ]]; then
             test "$MATRIX_RESULT" = skipped
           else

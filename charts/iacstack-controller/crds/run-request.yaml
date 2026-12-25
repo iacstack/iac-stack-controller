@@ -67,13 +67,12 @@ spec:
                       description: Exact expected iacstack.io/revision annotation; absent means empty, never any revision.
                 runtimeOverrides:
                   type: object
+                  nullable: true
                   maxProperties: 32
                   description: Non-sensitive data only. The controller rejects unlisted keys, invalid values or a total UTF-8 key/value budget above 8192 bytes.
-                  x-kubernetes-validations:
-                    - rule: "self.all(k, size(k) >= 1 && size(k) <= 64 && k.matches('^[A-Za-z][A-Za-z0-9_]*$'))"
-                      message: Override names must be ASCII identifiers of 1 to 64 characters.
                   additionalProperties:
-                    type: string
+                    x-kubernetes-preserve-unknown-fields: true
+                    nullable: true
                     maxLength: 256
                     pattern: '^[^\x00-\x1F\x7F]*$'
             status:

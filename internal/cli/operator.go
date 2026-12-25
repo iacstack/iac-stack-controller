@@ -28,7 +28,7 @@ import (
 const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   list [-n NAMESPACE | -A] [-l SELECTOR] [--state STATE] [-o json]
                                         summarize IaCStacks visible to the current Kubernetes identity
-  run STACK --name REQUEST [--input KEY=VALUE] [-n NAMESPACE] [-o json]
+  run STACK --name REQUEST [--input KEY=VALUE] [--input-json KEY=JSON] [-n NAMESPACE] [-o json]
                                         submit one immutable named request; does not approve or wait
   requests [--stack STACK] [--phase PHASE] [-n NAMESPACE | -A] [-o json]
   request REQUEST [-n NAMESPACE] [-o json]

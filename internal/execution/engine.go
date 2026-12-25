@@ -29,7 +29,7 @@ type Intent struct {
 	Deleting           bool               `json:"deleting"`
 	WorkflowRef        *api.WorkflowRef   `json:"workflowRef,omitempty"`
 	SourceRef          api.SourceRef      `json:"sourceRef"`
-	Inputs             map[string]string  `json:"inputs"`
+	Inputs             map[string]any     `json:"inputs"`
 	Operation          Operation          `json:"operation"`
 }
 

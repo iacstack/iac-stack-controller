@@ -13,7 +13,13 @@ import (
 )
 
 func TestManagedApprovalResumesOnlyExactGate(t *testing.T) {
+	t.Run("exact", func(t *testing.T) { testManagedGate(t, false) })
+	t.Run("typed-change", func(t *testing.T) { testManagedGate(t, true) })
+}
+
+func testManagedGate(t *testing.T, stale bool) {
 	r, _ := fixture(t)
+	change(t, r, "inputs", M{"enabled": false})
 	a := r.Engines[r.DefaultWorkflow].(*argo.Adapter)
 	a.Config.Parameters.Output.ApprovalRequest = "approval-request"
 	tick(t, r, 4)
@@ -83,6 +89,21 @@ func TestManagedApprovalResumesOnlyExactGate(t *testing.T) {
 	obj(app.Object["spec"])["planID"] = token
 	if err := r.Create(ctx, app); err != nil {
 		t.Fatal(err)
+	}
+	if stale {
+		change(t, r, "inputs", M{"enabled": "false"})
+		tick(t, r, 1)
+		now := getRun(t, r)
+		if now["approvalState"] == "Accepted" || now["acceptedApproval"] != nil || now["authorization"] != nil || obj(getStack(t, r).Object["status"])["claim"] != nil {
+			t.Fatal("stale decision accepted after type-only edit")
+		}
+		if err := r.Get(ctx, client.ObjectKeyFromObject(raw), raw); err != nil {
+			t.Fatal(err)
+		}
+		if obj(obj(obj(raw.Object["status"])["nodes"])["gate-42"])["phase"] == "Succeeded" {
+			t.Fatal("stale gate resumed")
+		}
+		return
 	}
 	tick(t, r, 1)
 	if getRun(t, r)["approvalState"] != "Accepted" || getRun(t, r)["authorization"] != nil {

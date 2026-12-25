@@ -95,6 +95,12 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 		op = execengine.Destroy
 	}
 	if op != execengine.Retain {
+		if v, present := obj(o.Object["spec"])["inputs"]; present && v == nil {
+			return nil, fmt.Errorf("inputs must be a JSON object")
+		}
+		if err := api.ValidateInputs(s.Inputs); err != nil {
+			return nil, err
+		}
 		if err := validateRunConfiguration(o); err != nil {
 			return nil, err
 		}
@@ -105,7 +111,7 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 	}
 	s.SourceRef.Version = fallback(s.SourceRef.Version, "latest")
 	if s.Inputs == nil {
-		s.Inputs = map[string]string{}
+		s.Inputs = map[string]any{}
 	}
 	intent := &execengine.Intent{
 		Stack: o.GetName(), Namespace: o.GetNamespace(), UID: string(o.GetUID()),

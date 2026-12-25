@@ -2,12 +2,12 @@ package tekton
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
 	ex "github.com/iacstack/iac-stack-controller/internal/execution"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
@@ -42,6 +42,12 @@ func (a *Adapter) update(ctx context.Context, gate *Object, state, reason, plan 
 	gate.Object["status"] = status
 	// The apiserver checks UID and resourceVersion on this status PUT.
 	return a.Status().Update(ctx, gate)
+}
+
+// Compare the frozen unstructured intent without rounding integers via float64.
+func matchesGateIntent(intent ex.Intent, frozen any) bool {
+	current, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&intent)
+	return err == nil && wire(current) == wire(frozen)
 }
 
 // GateReconciler handles lifecycle independently of human delivery. The
@@ -96,8 +102,7 @@ func (g GateReconciler) Reconcile(ctx context.Context, key reconcile.Request) (r
 		return reconcile.Result{}, nil
 	}
 	req, err := ex.DecodeRequest([]byte(str(obj(p[0])["value"])), pr.GetName())
-	var intent M
-	if err != nil || json.Unmarshal([]byte(wire(req.Intent)), &intent) != nil || wire(intent) != wire(x["intent"]) || req.IntentHash != x["intentHash"] || !a.valid(pr, req) {
+	if err != nil || !matchesGateIntent(req.Intent, x["intent"]) || req.IntentHash != x["intentHash"] || !a.valid(pr, req) {
 		return reconcile.Result{}, nil
 	}
 	children, err := Children(ctx, g.Reader, pr, obj(x["children"]))

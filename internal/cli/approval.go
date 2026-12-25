@@ -13,6 +13,7 @@ import (
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/validation"
+	strictjson "sigs.k8s.io/json"
 )
 
 type fieldsList []string
@@ -38,7 +39,7 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 		return fail("invalid approval options")
 	}
 	var stack struct {
-		Spec     map[string]any
+		Spec     json.RawMessage
 		Metadata struct {
 			Name, Namespace, UID string
 			Annotations          map[string]string
@@ -62,7 +63,15 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 	}
 	x, m := stack.Status.Execution, stack.Metadata
 	g := x.Approval
-	current := &unstructured.Unstructured{Object: map[string]any{"spec": stack.Spec}}
+	// Keep integer tokens intact when checking a gate after a scheduling edit.
+	var spec map[string]any
+	if len(stack.Spec) != 0 {
+		fields, err := strictjson.UnmarshalStrict(stack.Spec, &spec)
+		if err != nil || len(fields) != 0 || spec == nil {
+			return fail("invalid IaCStack spec")
+		}
+	}
+	current := &unstructured.Unstructured{Object: map[string]any{"spec": spec}}
 	current.SetGeneration(m.Generation)
 	if m.Generation == 0 || m.Annotations[api.RevisionAnnotation] != x.Intent.RevisionAnnotation || !execution.MatchesGeneration(current, x.Intent.Generation, map[string]any{"definitionDigest": x.DefinitionDigest}) || !g.Pending ||
 		!time.Now().UTC().Before(g.ExpiresAt) || !g.Valid(g.Identity) ||

@@ -35,7 +35,7 @@ class RunRequestContractTest(unittest.TestCase):
         for invalid in [
             {'stackRef':{'name':'agent','uid':'uid'}},
             {'stackRef':{'name':'agent','uid':'uid','generation':0}},
-            {'stackRef':{'name':'agent','uid':'uid','generation':1},'runtimeOverrides':{'operation':True}},
+            {'stackRef':{'name':'agent','uid':'uid','generation':1},'runtimeOverrides':[True]},
             {'stackRef':{'name':'agent','uid':'uid','generation':1},'runtimeOverrides':{'operation':'x'*257}},
         ]:
             with self.subTest(invalid=invalid),self.assertRaises(ValidationError):self.validator.validate({'spec':invalid})

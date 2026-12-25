@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -23,13 +22,15 @@ import (
 
 const runRequestResource = "iacstackrunrequests.iacstack.io"
 const runRequestUsage = `Usage:
-  kubectl iacstack run STACK --name REQUEST [-n NAMESPACE] [--input KEY=VALUE] [-o json]
+  kubectl iacstack run STACK --name REQUEST [-n NAMESPACE] [--input KEY=VALUE] [--input-json KEY=JSON] [-o json]
   kubectl iacstack requests [--stack STACK] [--phase PHASE] [-n NAMESPACE | -A] [-o json]
   kubectl iacstack request REQUEST [-n NAMESPACE] [-o json]
+--input always takes literal text. --input-json takes strict JSON without null.
+Repeat either flag for distinct keys. Use only non-sensitive values.
 Use one explicit idempotency name per operation. Retrying that name only succeeds
 when the entire payload and stack UID/generation/revision preconditions still match.
 Submission/Pending is not acceptance, approval or successful execution.
-Only non-sensitive inputs are permitted. Reads omit values, messages and actor claims.
+Reads omit values, free-form messages and actor claims.
 `
 
 var (
@@ -64,7 +65,7 @@ func categorizeRunRequestError(err error, diagnostic string) error {
 type runRequestOptions struct {
 	action, target, name, namespace, stack, phase, output string
 	allNamespaces                                         bool
-	inputs                                                map[string]string
+	inputs                                                map[string]any
 }
 
 func validRunRequestPhase(phase string) bool {
@@ -78,7 +79,7 @@ func validRunRequestPhase(phase string) bool {
 }
 
 func parseRunRequestOptions(args []string) (runRequestOptions, error) {
-	opt := runRequestOptions{output: "table", inputs: map[string]string{}}
+	opt := runRequestOptions{output: "table", inputs: map[string]any{}}
 	invalid := errors.New("invalid individual-request options; see request --help")
 	if len(args) == 0 {
 		return opt, invalid
@@ -131,7 +132,7 @@ func parseRunRequestOptions(args []string) (runRequestOptions, error) {
 				return opt, invalid
 			}
 			opt.phase = value
-		case "--input":
+		case "--input", "--input-json":
 			if opt.action != "run" {
 				return opt, invalid
 			}
@@ -139,11 +140,24 @@ func parseRunRequestOptions(args []string) (runRequestOptions, error) {
 			if _, duplicate := opt.inputs[name]; !ok || duplicate || !runInputName.MatchString(name) {
 				return opt, invalid
 			}
-			opt.inputs[name] = input
+			if key == "--input-json" {
+				if len(input) > execution.MaxRequestBytes || !utf8.ValidString(input) {
+					return opt, invalid
+				}
+				var decoded any
+				fields, err := strictjson.UnmarshalStrict([]byte(input), &decoded)
+				if err != nil || len(fields) != 0 {
+					return opt, errors.New("invalid --input-json value. Supply one JSON value per key")
+				}
+				opt.inputs[name] = decoded
+			} else {
+				opt.inputs[name] = input
+			}
+			continue
 		default:
 			return opt, invalid
 		}
-		if value == "" || (key != "--input" && seen[key]) {
+		if value == "" || seen[key] {
 			return opt, invalid
 		}
 		seen[key] = true
@@ -154,15 +168,8 @@ func parseRunRequestOptions(args []string) (runRequestOptions, error) {
 		(opt.output != "json" && opt.output != "table") || (opt.allNamespaces && opt.namespace != "") {
 		return opt, invalid
 	}
-	size := 0
-	for key, value := range opt.inputs {
-		if !utf8.ValidString(value) || utf8.RuneCountInString(value) > 256 || strings.ContainsFunc(value, unicode.IsControl) {
-			return opt, invalid
-		}
-		size += len(key) + len(value)
-	}
-	if len(opt.inputs) > 32 || size > 8192 {
-		return opt, invalid
+	if opt.action == "run" && api.ValidateOverrides(opt.inputs) != nil {
+		return opt, errors.New("invalid runtime overrides. Check names, value types and size limits")
 	}
 	return opt, nil
 }
@@ -244,10 +251,17 @@ func readRunRequest(raw []byte, strictSpec bool) (runRequestDocument, api.RunReq
 	}
 	if strictSpec {
 		fields, err := strictjson.UnmarshalStrict(o.Spec, &spec)
-		if err != nil || len(fields) != 0 {
+		if err != nil || len(fields) != 0 || api.ValidateOverrides(spec.RuntimeOverrides) != nil {
 			return o, spec, invalid
 		}
-	} else if json.Unmarshal(o.Spec, &spec) != nil {
+		if spec.RuntimeOverrides == nil {
+			// Explicit null must not compare equal to an omitted override map.
+			var rawSpec map[string]json.RawMessage
+			if json.Unmarshal(o.Spec, &rawSpec) != nil || rawSpec["runtimeOverrides"] != nil {
+				return o, spec, invalid
+			}
+		}
+	} else if strictjson.UnmarshalCaseSensitivePreserveInts(o.Spec, &spec) != nil {
 		return o, spec, invalid
 	}
 	ref := spec.StackRef
@@ -395,13 +409,11 @@ func safeRunError(err error) error {
 }
 
 func sameRunRequestSpec(a, b api.RunRequestSpec) bool {
-	if len(a.RuntimeOverrides) == 0 {
-		a.RuntimeOverrides = nil
-	}
-	if len(b.RuntimeOverrides) == 0 {
-		b.RuntimeOverrides = nil
-	}
-	return reflect.DeepEqual(a, b)
+	// Compare the same canonical JSON the apiserver receives. Empty maps are
+	// omitted. JSON 1.0 and 1 are equivalent, while "1" is distinct.
+	left, lerr := json.Marshal(a)
+	right, rerr := json.Marshal(b)
+	return lerr == nil && rerr == nil && bytes.Equal(left, right)
 }
 
 func submitIndividualRequest(ctx context.Context, opt runRequestOptions, kube kubeCall, out io.Writer) error {

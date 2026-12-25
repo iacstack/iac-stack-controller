@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -45,9 +44,6 @@ func requestTerminal(phase string) bool {
 	}
 	return false
 }
-func safeInput(value string) bool {
-	return utf8.ValidString(value) && utf8.RuneCountInString(value) <= 256 && !strings.ContainsFunc(value, unicode.IsControl)
-}
 func forbiddenOverride(key string) bool {
 	k := strings.ToLower(key)
 	for _, part := range []string{"credential", "password", "secret", "token", "approval", "authorization", "access_key", "private_key", "api_key", "backend", "state_key", "statekey", "workflow", "serviceaccount", "service_account", "namespace", "policy", "revision", "source", "destroy", "command", "script", "shell", "tf_args"} {
@@ -83,7 +79,8 @@ func validateRunConfiguration(o *unstructured.Unstructured) error {
 		if !inputKey.MatchString(key) || forbiddenOverride(key) {
 			return fmt.Errorf("invalid or protected override key")
 		}
-		if _, ok := obj(spec["inputs"])[key].(string); !ok {
+		base, exists := obj(spec["inputs"])[key]
+		if !exists {
 			return fmt.Errorf("override must name a registered input")
 		}
 		rule, ok := raw.(map[string]any)
@@ -105,11 +102,15 @@ func validateRunConfiguration(o *unstructured.Unstructured) error {
 		if limit, present := rule["maxLength"]; present && (num(limit) < 1 || num(limit) > 256) {
 			return fmt.Errorf("override length limit is invalid")
 		}
+		if _, text := base.(string); !text && (pattern != "" || rule["maxLength"] != nil) {
+			return fmt.Errorf("text constraints require string input")
+		}
+		seen := map[string]bool{}
 		for _, entry := range values {
-			value, ok := entry.(string)
-			if !ok || !safeInput(value) {
+			if !api.SameInputType(base, entry) || api.ValidateOverrides(M{key: entry}) != nil || seen[canonical(entry)] {
 				return fmt.Errorf("invalid override enum")
 			}
+			seen[canonical(entry)] = true
 		}
 		if pattern != "" {
 			if _, err := regexp.Compile("^(?:" + pattern + ")$"); err != nil {
@@ -157,7 +158,6 @@ func effectiveRequest(stack, request *unstructured.Unstructured, base M) (M, M, 
 		return nil, nil, "InvalidOverrides"
 	}
 	rules := obj(obj(stack.Object["spec"])["allowedOverrides"])
-	size := 0
 	effective := copyMap(base)
 	inputs := copyMap(obj(base["inputs"]))
 	keys := make([]string, 0, len(overrides))
@@ -167,9 +167,8 @@ func effectiveRequest(stack, request *unstructured.Unstructured, base M) (M, M, 
 	sort.Strings(keys)
 	for _, key := range keys {
 		raw := overrides[key]
-		value, ok := raw.(string)
-		size += len(key) + len(value)
-		if !ok || !inputKey.MatchString(key) || !safeInput(value) || size > 8192 || forbiddenOverride(key) {
+		value, _ := raw.(string)
+		if !inputKey.MatchString(key) || forbiddenOverride(key) || api.ValidateOverrides(M{key: raw}) != nil {
 			return nil, M{"invalidKey": key}, "InvalidOverrides"
 		}
 		rule, allowed := rules[key].(map[string]any)
@@ -179,13 +178,16 @@ func effectiveRequest(stack, request *unstructured.Unstructured, base M) (M, M, 
 		if _, exists := inputs[key]; !exists {
 			return nil, M{"invalidKey": key}, "OverrideNotAllowed"
 		}
+		if !api.SameInputType(inputs[key], raw) {
+			return nil, M{"invalidKey": key}, "InvalidOverrideValue"
+		}
 		if max := num(rule["maxLength"]); max > 0 && int64(utf8.RuneCountInString(value)) > max {
 			return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 		}
 		if values := arr(rule["enum"]); len(values) > 0 {
 			found := false
 			for _, entry := range values {
-				if entry == value {
+				if equal(entry, raw) {
 					found = true
 					break
 				}
@@ -200,8 +202,12 @@ func effectiveRequest(stack, request *unstructured.Unstructured, base M) (M, M, 
 				return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 			}
 		}
-		inputs[key] = value
+		inputs[key] = raw
 	}
+	if api.ValidateOverrides(overrides) != nil || api.ValidateInputs(inputs) != nil {
+		return nil, nil, "InvalidOverrides"
+	}
+	inputs = copyMap(inputs)
 	binding := M{"name": request.GetName(), "uid": string(request.GetUID()), "baseIntentHash": intentDigest(base), "overridesHash": intentDigest(overrides)}
 	effective["inputs"], effective["runRequest"] = inputs, binding
 	return effective, binding, ""

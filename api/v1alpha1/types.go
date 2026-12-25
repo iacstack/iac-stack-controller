@@ -23,11 +23,11 @@ const (
 )
 
 // OverrideRule restricts a named, existing input. The workflow must also verify
-// domain ownership; a matching string never grants permission to its target.
+// domain ownership; a matching value never grants permission to its target.
 type OverrideRule struct {
-	Enum      []string `json:"enum,omitempty"`
-	Pattern   string   `json:"pattern,omitempty"`
-	MaxLength int      `json:"maxLength,omitempty"`
+	Enum      []any  `json:"enum,omitempty"`
+	Pattern   string `json:"pattern,omitempty"`
+	MaxLength int    `json:"maxLength,omitempty"`
 }
 
 type RunRequestStackRef struct {
@@ -40,7 +40,7 @@ type RunRequestStackRef struct {
 
 type RunRequestSpec struct {
 	StackRef         RunRequestStackRef `json:"stackRef"`
-	RuntimeOverrides map[string]string  `json:"runtimeOverrides,omitempty"`
+	RuntimeOverrides map[string]any     `json:"runtimeOverrides,omitempty"`
 }
 
 type RunRequestPhase string
@@ -119,7 +119,7 @@ const (
 type StackSpec struct {
 	WorkflowRef      *WorkflowRef            `json:"workflowRef,omitempty"`
 	SourceRef        SourceRef               `json:"sourceRef"`
-	Inputs           map[string]string       `json:"inputs,omitempty"`
+	Inputs           map[string]any          `json:"inputs,omitempty"`
 	AllowedOverrides map[string]OverrideRule `json:"allowedOverrides,omitempty"`
 	DependsOn        []Dependency            `json:"dependsOn,omitempty"`
 	Suspend          bool                    `json:"suspend,omitempty"`

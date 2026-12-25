@@ -28,7 +28,7 @@ type retainedFixture struct {
 
 func historyFixture(t *testing.T, engine string) *retainedFixture {
 	t.Helper()
-	i := execution.Intent{Stack: "stack", UID: "stack-uid", Namespace: "team", Generation: 4, Inputs: map[string]string{"key": "PRIVATE"}, Operation: execution.Apply}
+	i := execution.Intent{Stack: "stack", UID: "stack-uid", Namespace: "team", Generation: 4, Inputs: map[string]any{"key": "PRIVATE", "config": hMap{"n": int64(9007199254740991), "flags": []any{false, 1.25}}}, Operation: execution.Apply}
 	i.WorkflowRef = &api.WorkflowRef{Name: "manual"}
 	i.SourceRef.Repository, i.SourceRef.Path, i.SourceRef.Version = "repo", "path", "v1"
 	d, e := runtime.DefaultUnstructuredConverter.ToUnstructured(&i)

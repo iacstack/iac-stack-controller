@@ -79,6 +79,7 @@ class IaCStackContractTest(unittest.TestCase):
     def test_optional_inputs_and_lifecycle_defaults(self):
         self.validator.validate(self.example())
         self.validator.validate(self.example(inputs={"anything": "any value"}))
+        self.validator.validate(self.example(inputs={"scope": ["one", {"n": 0, "enabled": False}]}))
         self.validator.validate(self.example(workflowRef={"name": "custom-workflow"}))
         self.validator.validate(self.example(sourceRef={
             "repository": "opaque-repository", "path": "stacks/network", "version": "v1.2.3",
@@ -94,7 +95,7 @@ class IaCStackContractTest(unittest.TestCase):
             self.example(sourceRef={"name": "foundation-stacks", "path": "a"}),
             self.example(sourceRef={"repository": "repo", "path": "a", "name": "old"}),
             self.example(sourceRef={"repository": "repo", "path": "/absolute"}),
-            self.example(inputs={"scope": ["one", "two"]}),
+            self.example(inputs=["one","two"]),
             self.example(context={"scope": "old"}),
             self.example(workflowRef={"name": "../custom"}),
             self.example(workflowRef={}),

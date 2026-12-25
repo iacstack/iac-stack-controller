@@ -56,8 +56,6 @@ spec:
               description: Contrato declarativo de uma stack reconciliada por um executor.
               required: [sourceRef]
               x-kubernetes-validations:
-                - rule: "!has(self.allowedOverrides) || (has(self.inputs) && self.allowedOverrides.all(k, k in self.inputs))"
-                  message: Every allowed override must name an existing input.
                 - rule: "!has(self.reconciliation) || !has(self.reconciliation.mode) || self.reconciliation.mode != 'OnDemand' || !has(self.lifecycle) || ((!has(self.lifecycle.destroy) || !self.lifecycle.destroy) && (!has(self.lifecycle.deletionPolicy) || self.lifecycle.deletionPolicy != 'Destroy'))"
                   message: OnDemand only supports Retain and does not permit destroy.
               properties:
@@ -98,10 +96,12 @@ spec:
                       description: Versão/tag/ref da stack. Ausente/latest só é permitido depois de resolver e fixar revisão imutável para o Workflow.
                 inputs:
                   type: object
-                  description: Pares repassados ao executor e incluídos na identidade da intenção.
+                  nullable: true
+                  description: Opaque JSON values bound to intent identity. No secrets or nulls.
                   maxProperties: 32
                   additionalProperties:
-                    type: string
+                    x-kubernetes-preserve-unknown-fields: true
+                    nullable: true
                     maxLength: 256
                 allowedOverrides:
                   type: object
@@ -112,17 +112,18 @@ spec:
                       message: Override names must be ASCII identifiers of 1 to 64 characters.
                   additionalProperties:
                     type: object
-                    x-kubernetes-validations:
-                      - rule: "has(self.enum) || has(self.pattern)"
-                        message: An override requires an enum or pattern constraint.
+                    anyOf:
+                      - required: [enum]
+                      - required: [pattern]
                     properties:
                       enum:
                         type: array
                         minItems: 1
                         maxItems: 16
-                        x-kubernetes-list-type: set
+                        x-kubernetes-list-type: atomic
                         items:
-                          type: string
+                          x-kubernetes-preserve-unknown-fields: true
+                          nullable: true
                           maxLength: 256
                           pattern: '^[^\x00-\x1F\x7F]*$'
                       pattern:

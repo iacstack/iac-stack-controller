@@ -34,9 +34,12 @@ func TestFailedPodEvidence(t *testing.T) {
 	if got := failedPod(w); got == nil || got.ExitCode != nil {
 		t.Fatal("derived an exit code from native message")
 	}
-	pod["templateName"] = "PRIVATE"
-	if failedPod(w) != nil {
-		t.Fatal("accepted an arbitrary name")
+	for _, private := range []string{"PRIVATE", "mutate"} {
+		pod["templateName"] = private
+		pod["outputs"] = M{"exitCode": "1"}
+		if failedPod(w) != nil {
+			t.Fatal("accepted an arbitrary name")
+		}
 	}
 	pod["templateName"] = "validate"
 	nodes["test-run-789"] = M{"type": "Retry", "phase": "Succeeded"}

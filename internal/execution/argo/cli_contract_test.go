@@ -25,7 +25,7 @@ func TestOptionalAuthorizationContract(t *testing.T) {
 	}
 	req.Intent.Generation = 1
 	req.Intent.SourceRef = api.SourceRef{Repository: "repo", Path: "stack", Version: "latest"}
-	req.Intent.Inputs = map[string]string{}
+	req.Intent.Inputs = map[string]any{}
 	names := argo.OutputParameters{State: "progress", Authorization: "authorization", Result: "result", ResolvedSource: "source"}
 	intent, err := json.Marshal(req)
 	if err != nil {

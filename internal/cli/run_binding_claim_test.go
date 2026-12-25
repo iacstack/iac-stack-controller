@@ -15,6 +15,7 @@ import (
 
 func TestIndividualRequestClaimBindsFrozenBaseAndRequestUID(t *testing.T) {
 	req := request()
+	req.Intent.Inputs["typed"] = map[string]any{"count": int64(9007199254740991), "flags": []any{true, 0.75}}
 	base, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&req.Intent)
 	if err != nil {
 		t.Fatal(err)
@@ -42,6 +43,11 @@ func TestIndividualRequestClaimBindsFrozenBaseAndRequestUID(t *testing.T) {
 		t.Fatal("replacement workflow UID accepted")
 	}
 	changed := stack.DeepCopy()
+	_ = unstructured.SetNestedField(changed.Object, "9007199254740991", "status", "execution", "intent", "inputs", "typed", "count")
+	if ok, err := claimable(changed, req, intent, "plan-token", "workflow-uid-a"); ok || err != errClaimRejected {
+		t.Fatal("claim accepted number changed to text")
+	}
+	changed = stack.DeepCopy()
 	_ = unstructured.SetNestedField(changed.Object, "another-request", "status", "execution", "runRequest", "uid")
 	if ok, err := claimable(changed, req, intent, "plan-token", "workflow-uid-a"); ok || err != errClaimRejected {
 		t.Fatal("request UID substitution accepted")

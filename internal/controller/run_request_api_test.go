@@ -75,15 +75,14 @@ func TestEnvtestRunRequestSchemaAndRBAC(t *testing.T) {
 		t.Fatal("missing default Continuous")
 	}
 	invalidStacks := map[string]func(M){
-		"drift-interval":   func(s M) { obj(s["reconciliation"])["driftCheckInterval"] = "1h" },
-		"drift-cron":       func(s M) { obj(s["reconciliation"])["driftCheckSchedule"] = M{"cron": "0 * * * *", "timeZone": "UTC"} },
-		"destroy":          func(s M) { s["lifecycle"] = M{"destroy": true} },
-		"delete-destroy":   func(s M) { s["lifecycle"] = M{"deletionPolicy": "Destroy"} },
-		"unknown-mode":     func(s M) { obj(s["reconciliation"])["mode"] = "Event" },
-		"undeclared-input": func(s M) { obj(s["allowedOverrides"])["other"] = M{"enum": []any{"x"}} },
-		"unconstrained":    func(s M) { obj(s["allowedOverrides"])["operation"] = M{"maxLength": int64(16)} },
-		"empty-enum":       func(s M) { obj(s["allowedOverrides"])["operation"] = M{"enum": []any{}} },
-		"long-pattern":     func(s M) { obj(s["allowedOverrides"])["operation"] = M{"pattern": strings.Repeat("a", 129)} },
+		"drift-interval": func(s M) { obj(s["reconciliation"])["driftCheckInterval"] = "1h" },
+		"drift-cron":     func(s M) { obj(s["reconciliation"])["driftCheckSchedule"] = M{"cron": "0 * * * *", "timeZone": "UTC"} },
+		"destroy":        func(s M) { s["lifecycle"] = M{"destroy": true} },
+		"delete-destroy": func(s M) { s["lifecycle"] = M{"deletionPolicy": "Destroy"} },
+		"unknown-mode":   func(s M) { obj(s["reconciliation"])["mode"] = "Event" },
+		"unconstrained":  func(s M) { obj(s["allowedOverrides"])["operation"] = M{"maxLength": int64(16)} },
+		"empty-enum":     func(s M) { obj(s["allowedOverrides"])["operation"] = M{"enum": []any{}} },
+		"long-pattern":   func(s M) { obj(s["allowedOverrides"])["operation"] = M{"pattern": strings.Repeat("a", 129)} },
 		"invalid-rule-key": func(s M) {
 			obj(s["inputs"])["bad-key"] = "x"
 			obj(s["allowedOverrides"])["bad-key"] = M{"enum": []any{"x"}}
@@ -105,6 +104,27 @@ func TestEnvtestRunRequestSchemaAndRBAC(t *testing.T) {
 		o.SetNamespace(namespace)
 		o.Object["spec"] = M{"stackRef": M{"name": target.GetName(), "uid": string(target.GetUID()), "generation": target.GetGeneration()}, "runtimeOverrides": M{"instance_id": "local-b", "operation": "verify"}}
 		return o
+	}
+	// Mixed JSON must survive storage and remain immutable down to individual leaves.
+	nested := M{"flags": []any{false, int64(0), "0", M{"fraction": 1.25}}, "id": int64(9007199254740991)}
+	typedStack := stack("typed")
+	body := obj(typedStack.Object["spec"])
+	obj(body["inputs"])["nested"] = nested
+	obj(body["allowedOverrides"])["nested"] = M{"enum": []any{nested}}
+	if err := admin.Create(ctx, typedStack); err != nil {
+		t.Fatal(err)
+	}
+	read := stack("typed")
+	if err := admin.Get(ctx, client.ObjectKeyFromObject(typedStack), read); err != nil || !equal(obj(obj(read.Object["spec"])["inputs"])["nested"], nested) {
+		t.Fatal("input changed during storage", err)
+	}
+	typedRequest := newRequest("typed")
+	obj(typedRequest.Object["spec"])["runtimeOverrides"] = M{"nested": nested}
+	if err := admin.Create(ctx, typedRequest); err != nil {
+		t.Fatal(err)
+	}
+	if err := admin.Patch(ctx, typedRequest, client.RawPatch(types.MergePatchType, []byte(`{"spec":{"runtimeOverrides":{"nested":{"flags":[true]}}}}`))); !apierrors.IsInvalid(err) {
+		t.Fatal("nested request was mutable", err)
 	}
 	request := newRequest("one")
 	request.Object["status"] = M{"phase": "Succeeded"}
@@ -138,9 +158,6 @@ func TestEnvtestRunRequestSchemaAndRBAC(t *testing.T) {
 		"empty-uid":          func(s M) { obj(s["stackRef"])["uid"] = "" },
 		"too-long-value":     func(s M) { obj(s["runtimeOverrides"])["operation"] = strings.Repeat("x", 257) },
 		"control-value":      func(s M) { obj(s["runtimeOverrides"])["operation"] = "verify\n" },
-		"bad-key":            func(s M) { obj(s["runtimeOverrides"])["bad-key"] = "x" },
-		"long-key":           func(s M) { obj(s["runtimeOverrides"])[strings.Repeat("a", 65)] = "x" },
-		"nonstring-value":    func(s M) { obj(s["runtimeOverrides"])["operation"] = true },
 		"too-many-values": func(s M) {
 			m := M{}
 			for i := 0; i < 33; i++ {

@@ -1,0 +1,62 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "VerifyCaller",
+      "Effect": "Allow",
+      "Action": "sts:GetCallerIdentity",
+      "Resource": "*"
+    },
+    {
+      "Sid": "InspectNetwork",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeVpcs", "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSecurityGroupRules", "ec2:DescribeTags",
+        "ec2:DescribeNetworkInterfaces"
+      ],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "LAB_REGION"}}
+    },
+    {
+      "Sid": "SelectLabVpc",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:vpc/LAB_VPC_ID"
+    },
+    {
+      "Sid": "RequireLabTagsAtCreation",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:security-group/*",
+      "Condition": {"StringEquals": {
+        "aws:RequestTag/Project": "iacstack-lab",
+        "aws:RequestTag/Purpose": "aws-sg-validation"
+      }}
+    },
+    {
+      "Sid": "TagOnlyAsPartOfCreation",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:security-group/*",
+      "Condition": {"StringEquals": {"ec2:CreateAction": "CreateSecurityGroup"}}
+    },
+    {
+      "Sid": "ManageLabGroups",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupIngress", "ec2:RevokeSecurityGroupIngress",
+        "ec2:AuthorizeSecurityGroupEgress", "ec2:RevokeSecurityGroupEgress",
+        "ec2:CreateTags", "ec2:DeleteTags", "ec2:DeleteSecurityGroup"
+      ],
+      "Resource": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:security-group/*",
+      "Condition": {
+        "ArnEquals": {"ec2:Vpc": "arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:vpc/LAB_VPC_ID"},
+        "StringEquals": {
+          "ec2:ResourceTag/Project": "iacstack-lab",
+          "ec2:ResourceTag/Purpose": "aws-sg-validation"
+        }
+      }
+    }
+  ]
+}

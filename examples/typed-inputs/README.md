@@ -8,7 +8,7 @@ This development example reads the same [IaCStack](stack.yaml) in two private Ki
 2. Each definition passes a single JSON envelope in `INTENT`. The runner calls `iacstack intent read` for identity and `iacstack intent get inputs` for the complete object. It passes a file handle to the latter command, with no shell or generated HCL. Extracting individual strings with `intent get inputs.label` would lose their JSON quoting.
 3. The allowlist accepts a string `label`, a nonnegative integer `replicas`, a boolean `enabled`, a string-valued map `tags` and an object `settings`. All fields are optional. Omitted inputs and an explicit empty object yield `{}`. The runner refuses an unknown variable or an incorrect field type before opening a plan. The controller and candidate CLI enforce the underlying JSON contract, including the null prohibition.
 4. A private temporary directory contains the pinned module, the mode-0600 `variables.tfvars.json` and the saved plan. The runner checks the module's SHA-256 against the requested source revision, then passes `-var-file=variables.tfvars.json` to the selected tool's real `plan` command. The module uses dynamic types to expose accidental conversions. The runner requires exit zero, a passing HCL check, zero resource changes and a typed comparison against `show -json`. It removes the directory on exit.
-5. Only a verified plan can report `NoChanges`. Tekton requires an inline apply task in its native topology. Its condition excludes `NoChanges` and the task deliberately fails if invoked. No apply, approval, claim or external write is expected.
+5. Only a verified plan can report `NoChanges`. The Tekton task `preview` declares `iacstack-contract-role: v1.plan` using its task parameter. This [plan-only profile](../../docs/design/rfc-010-tekton-task-roles.md) has no apply producer. No approval, claim or external write is expected.
 
 Use synthetic values only. Anyone able to read the stack, execution or Pod spec may see its inputs. The runner never prints inputs or tool output. An ephemeral file does not turn the API into a secret store.
 
@@ -61,3 +61,15 @@ kubectl iacstack status typed-wrong-type -n typed-tekton
 ```
 
 The smoke never deletes an existing object or cluster. The provisioning owner must tear down this dedicated lab in a final cleanup step even when an assertion fails. Verify only that cluster's absence in `kind get clusters`, remove its exclusive kubeconfig and temporary image tags, and leave unrelated Docker and Kubernetes resources untouched.
+
+### Optional queue measurement for maintainers
+
+Use only the isolated, disposable single-node Kind cluster from the Tekton typed smoke. The sampler needs administrator access to API server metrics and node summary data in that lab. Keep other workloads quiet. Supply the actual successful OnDemand stack name, including any suffix.
+
+```bash
+python3 tests/e2e/adoption/typed/baseline.py --cluster "$LAB" --source typed-event
+```
+
+This creates 12 additional OnDemand stacks and two batches of 12 plan-only requests using the same fixture. The second batch retains the first receipts. It samples idle and each batch every five seconds within equal 60-second windows. It drains existing attempts after each window before checking that all 24 distinct names and UIDs match the PipelineRuns. Use the isolated cluster teardown to remove all resources. Do not run on a shared cluster.
+
+LIST counts and response bytes cover all API clients. Queue delay is the difference between request creation and recorded start, with Kubernetes timestamp precision. Throughput uses the full batch span, including any tail outside the window. CPU and working set are samples of reporting pods only. These observations do not establish capacity, performance regressions or safe mutation under load.

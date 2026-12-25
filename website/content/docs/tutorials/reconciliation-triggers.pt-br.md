@@ -71,3 +71,7 @@ Use a próxima sequência do recurso real; produtores simultâneos precisam coor
 Uma integração externa recebe seu evento, autentica e autoriza a solicitação e chama a API do Kubernetes. O controller não é um barramento de eventos e não aceita payload do evento nem permissões extras no recurso de reconciliação. O pedido individual tem contrato separado; versão e pré-requisitos estão na [referência da API]({{< relref "/docs/reference/run-requests" >}}).
 
 [Consulte o status da stack]({{< relref "/docs/operations/troubleshooting" >}}) · [Configure a governança]({{< relref "/docs/operations/approval" >}})
+
+## Ressalvas operacionais observadas na v0.6.0
+
+O gatilho agendado `DriftCheck` não implica execução somente leitura. Com `capabilities.check: false`, o workflow manual no EKS executou o pipeline de plan e aprovação. Alterar ou remover `driftCheckInterval` mudou o hash da intenção e iniciou outra execução GitOps; a remoção também cancelou uma tentativa em espera no laboratório observado. Trate mudanças de agenda como potencialmente disparadoras de execução até homologar uma correção. `execution.sequence` identifica execuções sucessivas, não a contagem de retries; consulte `execution.attempt` e `retryPolicy.maxRetries` separadamente.

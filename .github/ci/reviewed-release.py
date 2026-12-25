@@ -121,7 +121,7 @@ def draft(ticket):
     return d
 
 
-def create_draft(version, packet, record, head):
+def create_draft(version, packet, record, head, assets=None):
     ref = record["candidateSHA"]
     gate["run_id"](int(os.environ["GITHUB_RUN_ID"]))
     # No version tags can exist before publishing the reviewed draft.
@@ -134,8 +134,35 @@ def create_draft(version, packet, record, head):
         body="Pending approved promotion " + packet))
     ticket = dict(runID=int(os.environ["GITHUB_RUN_ID"]), attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
                   draftID=d["id"], version=version, packet=packet, candidateSHA=ref, head=head)
-    need(not draft(ticket)["assets"], "Draft already has assets")
+    verify_assets(draft(ticket)["assets"], assets or {}, partial=True)
     return ticket
+
+
+def verify_assets(items, expected, *, partial=False):
+    names = set()
+    for item in items:
+        name = item["name"]
+        need(name in expected and name not in names and item["state"] == "uploaded"
+             and item["digest"] == "sha256:" + expected[name],
+             "Never publish transfer assets, private reports or unreviewed bytes")
+        names.add(name)
+    need(partial or names == set(expected), "Incomplete plugin upload")
+    return names
+
+
+def upload_plugins(ticket, folder, assets):
+    uploaded = verify_assets(draft(ticket)["assets"], assets, partial=True)
+    for name, checksum in assets.items():
+        if name in uploaded:
+            continue
+        path = folder / name
+        need(path.parent == folder and sha(path) == checksum, "Staged plugin changed")
+        url = f"https://uploads.github.com/repos/{REPO}/releases/{ticket['draftID']}/assets?name={name}"
+        item = json.loads(subprocess.check_output(["gh", "api", url, "--method", "POST",
+            "--header", "Content-Type: application/octet-stream", "--input", str(path)],
+            stderr=subprocess.DEVNULL, timeout=600))
+        verify_assets([item], {name: checksum})
+    verify_assets(draft(ticket)["assets"], assets)
 
 
 def open_draft(work, version, packet, record, head):
@@ -239,16 +266,23 @@ def notes(record, packet):
         name = ("oci://ghcr.io/iacstack/charts/iacstack-controller --version " + version[1:] if target == "chart"
                 else "ghcr.io/iacstack/iacstack-" + target + ":" + version)
         body += "- `" + name + "` — `" + value + "`\n"
+    if "cliAssets" in data:
+        body += "\n## kubectl plugin\n\n"
+        body += "Verify the platform archive against `kubectl-iacstack-SHA256SUMS`. "
+        body += "Install the extracted executable on PATH and run `kubectl iacstack version`.\n\n"
+        for name, checksum in sorted(data["cliAssets"].items()):
+            body += "- `" + name + "` — `" + checksum + "`\n"
     body += "\n## Corresponding source\n\n`oras pull ghcr.io/iacstack/iacstack-controller@"
     body += data["sourceOCIDigest"] + "`\n\nArchive SHA-256 `" + data["sourceArchiveSHA256"] + "`.\n"
     return body
 
 
-def publish(record, packet, head):
+def publish(record, packet, head, assets=None):
     version = record["version"]
     ticket = dict(version=version, candidateSHA=record["candidateSHA"], packet=packet,
                   draftID=int(os.environ["DRAFT_ID"]))
-    need(not draft(ticket)["assets"], "Never publish transfer assets or private reports")
+    assets = assets or {}
+    verify_assets(draft(ticket)["assets"], assets)
     need(not gate["git"](CONTROL, "ls-remote", "--tags", "https://github.com/" + REPO,
                          "refs/tags/" + version), "Tag appeared during publication")
     previous = api("releases/latest")
@@ -258,7 +292,8 @@ def publish(record, packet, head):
     result = api("releases/" + gate["run_id"](ticket["draftID"]), "PATCH",
                  dict(tag_name=version, target_commitish=record["candidateSHA"], draft=False,
                       name=version, prerelease=False, make_latest="true", body=notes(record, packet)))
-    need(not result["draft"] and not result["prerelease"] and not result["assets"] and
+    verify_assets(result["assets"], assets)
+    need(not result["draft"] and not result["prerelease"] and
          result["tag_name"] == version and result["id"] == ticket["draftID"], "Unexpected public release")
     need(api("git/ref/tags/" + version)["object"]["sha"] == record["candidateSHA"]
          and api("releases/latest")["id"] == result["id"], "Verify public tag and Latest")

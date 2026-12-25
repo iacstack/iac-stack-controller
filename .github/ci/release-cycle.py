@@ -85,9 +85,18 @@ def main():
     if args.phase == "latest":
         packet = os.environ["PACKET"]
         review, _ = delivery["review"](version, packet)
-        ticket = delivery["create_draft"](version, packet, review, head)
+        g["scope_check"](scope, version, {key: review[key] for key in ("candidateSHA", "candidateTree")})
+        base = g["private_dir"](Path(os.environ["RELEASE_STORE"]))
+        folder = g["private_dir"](base / version / review["candidateSHA"])
+        receipt = g["read"](folder / "promotion.json")
+        assets = g["plugin"]["asset_hashes"](folder / "bundle", scope)
+        g["need"](receipt["packet_sha256"] == packet and receipt["main_sha"] == head
+                  and receipt["cliAssets"] == assets == review["packet"]["cliAssets"],
+                  "Latest requires the exact promoted plugin assets")
+        ticket = delivery["create_draft"](version, packet, review, head, assets)
+        delivery["upload_plugins"](ticket, folder / "bundle/kubectl-plugin", assets)
         os.environ["DRAFT_ID"] = str(ticket["draftID"])
-        delivery["publish"](review, packet, head)
+        delivery["publish"](review, packet, head, assets)
         return
     candidate = ROOT.parent / "candidate"
     g["scope_check"](scope, version, g["source_id"](candidate))

@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ BRANCH = re.compile(r"[a-zA-Z0-9_./-]{1,160}")
 TARGETS = {"controller", "runner-opentofu", "runner-terraform", "chart"}
 sys.dont_write_bytecode = True
 CONTROL = Path(__file__).resolve().parents[2]
+plugin = runpy.run_path(str(CONTROL / ".github/ci/release-cli.py"))
 # Only these paths can differ when mapping functional test source to the
 # packaged candidate. All unknown paths (including Dockerfile, chart, code,
 # dependencies, runner assets and build scripts) require exact identity.
@@ -126,6 +128,8 @@ def scope_check(scope, version, source):
     need(scope.get("schema") == 1 and scope.get("status") == "approved" and scope.get("gate") == "G1"
          and scope.get("version") == version and all(scope.get(k) == v for k, v in source.items()),
          "G1 scope does not approve this exact candidate")
+    if "cliPlatforms" in scope:
+        plugin["platforms"](scope)
     previous = scope.get("previousVersion", "")
     need(VERSION.fullmatch(previous) and previous != version, "Exact previous release baseline required")
     need(scope.get("distributionModel") == "free-self-hosted-no-linked-paid-service-support",
@@ -588,6 +592,8 @@ def packet_checks(accept, security, docs, scope, source, manifest, manifest_sha)
 
 
 def review_check(review, packet_hash, packet):
+    if "cliAssets" in packet:
+        need(review.get("standaloneCLIReviewed") is True, "G2 must include the standalone plugin and its notices")
     need(review.get("schema") == 1 and review.get("gate") == "G2"
          and review.get("status") == "approved" and review.get("unresolved") == []
          and review.get("packetSHA256") == packet_hash
@@ -605,6 +611,7 @@ def review_check(review, packet_hash, packet):
 def stage(args, scope, source, scope_hash, report):
     need(os.environ.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/release.yml@refs/heads/main",
          "Stage through the protected GitHub Actions release workflow")
+    plugin["platforms"](scope)  # Validate G1 before writing any candidate bytes.
     bundle = args.private / "bundle"
     need(not bundle.exists(), "Existing candidate: reuse exact artifact, never rebuild over it")
     need(not (args.private / "producer.json").exists(), "Existing producer receipt")
@@ -626,6 +633,7 @@ def stage(args, scope, source, scope_hash, report):
     with (args.private / "private-package.log").open("xb") as log:
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "package"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+    plugin["package"](args.candidate, bundle, scope, env)
     manifest = read(bundle / "manifest.json")
     manifest_check(manifest, args.version, source)
     write(args.private / "bundle-index.json", {"schema": 1, "files": inventory(bundle)})
@@ -667,7 +675,7 @@ def linux_image_config(bundle, digest_value):
     return config
 
 
-def prepare_acceptance(args, source, scope_hash):
+def prepare_acceptance(args, source, scope_hash, scope):
     folder = args.private
     bundle, manifest = staged_inputs(args, source, scope_hash)
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
@@ -711,6 +719,7 @@ def prepare_acceptance(args, source, scope_hash):
     chart = bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")
     need(sha(chart) == manifest["chart_archive_sha256"], "Packaged chart bytes differ")
     receipt = dict(source, schema=1, version=args.version, manifestSHA256=sha(bundle / "manifest.json"),
+                   cliAssets=plugin["asset_hashes"](bundle, scope),
                    chart=str(chart), chartSHA256=sha(chart), images=images, cli=str(cli_folder / "iacstack"), cliSHA256=sha(cli_folder / "iacstack"))
     receipt_path = folder / "acceptance-inputs.json"
     if receipt_path.exists():
@@ -804,6 +813,22 @@ def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source
                  and proof["rollbackReady"] is True, "Incomplete packaged rollback")
 
 
+def plugin_receipts(folder, scope, acceptance):
+    assets = plugin["asset_hashes"](folder / "bundle", scope)
+    need(read(folder / "acceptance-inputs.json")["cliAssets"] == assets, "Prepared CLI assets changed")
+    reports = acceptance.get("cliReports", {})
+    need(set(reports) == set(plugin["platforms"](scope)), "Missing native CLI acceptance")
+    for target, checksum in reports.items():
+        report = read(evidence_file(folder, checksum))
+        name = plugin["filename"](scope["version"], target)
+        need(report["version"] == scope["version"] and report["platform"] == target
+             and report["assetSHA256"] == assets[name] and report["candidateSHA"] == scope["candidateSHA"]
+             and report["status"] == "PASS" and report["pluginDiscovered"] is True
+             and report["helpVerified"] is True and report["versionVerified"] is True
+             and report["cleanInstall"] is True, "Standalone CLI acceptance failed or stale")
+    return assets
+
+
 def packet(args, scope, source, scope_hash):
     folder, bundle = args.private, args.private / "bundle"
     manifest = read(bundle / "manifest.json")
@@ -834,6 +859,7 @@ def packet(args, scope, source, scope_hash):
                 producerSHA256=sha(folder / "producer.json"), qualificationSHA256=expected["qualificationSHA256"],
                 acceptanceSHA256=sha(folder / "acceptance.json"), securitySHA256=sha(folder / "security.json"),
                 documentationSHA256=sha(folder / "documentation.json"), legalInputsSHA256=digest(encode(expected["legalInputs"])),
+                cliAssets=plugin_receipts(folder, scope, acceptance),
                 digests=manifest["digests"], sourceArchiveSHA256=manifest["source_archive_sha256"],
                 sourceOCIDigest=manifest["source_oci_digest"], sourceIndexSHA256=manifest["upstream_sources"]["source_index_sha256"],
                 upstreamVerificationSHA256=manifest["upstream_sources"]["sha256"])
@@ -992,7 +1018,7 @@ def main():
     if args.phase == "stage":
         stage(args, scope, source, scope_hash, report)
     elif args.phase == "prepare-acceptance":
-        prepare_acceptance(args, source, scope_hash)
+        prepare_acceptance(args, source, scope_hash, scope)
     elif args.phase == "scan-controller":
         scan_controller(args, source, scope_hash)
     else:

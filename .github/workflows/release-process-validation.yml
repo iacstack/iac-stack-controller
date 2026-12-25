@@ -16,6 +16,8 @@ on:
       - '.github/ci/scope.py'
       - '.github/workflows/release.yml'
       - '.github/ci/release-cycle.py'
+      - '.github/ci/release-cli.py'
+      - 'docs/cli-distribution.md'
       - '.github/workflows/kind-parity.yml'
       - 'tests/e2e/test_native_kind.py'
       - 'tests/e2e/parity/**'

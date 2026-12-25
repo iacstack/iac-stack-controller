@@ -144,7 +144,11 @@ jobs:
   latest:
     needs: promote
     environment: controller-release
-    runs-on: ubuntu-24.04
+    runs-on:
+      group: controller-private-release
+    timeout-minutes: 30
+    env:
+      RELEASE_STORE: ${{ vars.CONTROLLER_RELEASE_STORE }}
     permissions:
       contents: write
       pull-requests: read

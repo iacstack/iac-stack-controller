@@ -76,6 +76,7 @@ def process_path(path):
     return (path in CONTROL or path in {
         ".github/workflows/container-images.yml", ".github/workflows/github-release.yml", ".github/workflows/release-candidate.yml",
         "docs/release-cycle.md", ".github/workflows/release.yml", ".github/ci/release-cycle.py",
+        ".github/ci/release-cli.py", "docs/cli-distribution.md",
         ".github/workflows/kind-parity.yml", "tests/e2e/test_native_kind.py", "tests/release/test_release_cycle.py",
         "docs/release-artifact-promotion.md", "docs/release-qualification.md"}
         or path.startswith(("docs/adr/", "tests/e2e/parity/"))

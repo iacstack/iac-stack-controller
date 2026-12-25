@@ -8,13 +8,13 @@ Este é o roteiro de aprendizado recomendado. Os manifests simplificados com apr
 
 ## 1. Prepare o ambiente
 
-- **Kind:** [bootstrap local]({{< relref "/docs/getting-started/quickstart" >}}), sem AWS. O bootstrap atual cria um ConfigMap por apply direto.
+- **Kind** — [Crie um ConfigMap local com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Siga a página até a limpeza. Você pode concluir sem conta AWS e sem plugin da CLI.
 - **EKS:** [prepare o sandbox]({{< relref "/docs/eks-labs" >}}), incluindo Pod Identity, state S3 e artifacts. Não execute o exercício Direct antes do Manual.
 - **Cluster existente:** [instale com Helm]({{< relref "/docs/getting-started/helm" >}}) e configure o workflow e as permissões de [aprovação]({{< relref "/docs/operations/approval" >}}).
 
 ## 2. Registre o workflow e solicite infraestrutura
 
-Siga a receita de [Kind]({{< relref "/docs/kind-labs" >}}#1-aprovação-manual) ou [EKS]({{< relref "/docs/eks-labs/manual-approval" >}}). Confira o alias, a identidade do runner, a versão e o namespace antes de aplicar a stack.
+Siga a receita de [Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs/manual-approval" >}}). Confira o alias, a identidade do runner, a versão e o namespace antes de aplicar a stack.
 
 ## 3. Acompanhe e revise
 
@@ -51,7 +51,7 @@ Inclua `--field KEY=VALUE` conforme o contrato do gate. Se a execução ou plano
 
 Após aprovação, aguarde o resultado e confira o ConfigMap ou Security Group no alvo. Após rejeição, confirme que a mutação não ocorreu. Não confunda aprovação com autorização técnica de apply.
 
-Use a limpeza da receita [Kind]({{< relref "/docs/kind-labs" >}}) ou [EKS]({{< relref "/docs/eks-labs/cleanup" >}}). Retain não remove recursos AWS automaticamente.
+Use a limpeza da receita [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) ou [EKS]({{< relref "/docs/eks-labs/cleanup" >}}). Retain não remove recursos AWS automaticamente.
 
 ## Próximos passos
 

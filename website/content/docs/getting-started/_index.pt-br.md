@@ -16,7 +16,7 @@ O objetivo é entender como uma intenção vira uma mudança revisada: solicitar
 
 | Ambiente | Preparação | Exercício de aprovação |
 | --- | --- | --- |
-| Kind, sem AWS | [Bootstrap local]({{< relref "/docs/getting-started/quickstart" >}}) | [Aprovação manual]({{< relref "/docs/kind-labs" >}}#1-aprovação-manual) |
+| Kind, sem AWS | [Cluster local]({{< relref "/docs/getting-started/quickstart" >}}) | [Aprovação manual]({{< relref "/docs/getting-started/quickstart" >}}#review) |
 | EKS de sandbox | [Preparação EKS]({{< relref "/docs/eks-labs" >}}) | [Aprovação manual EKS]({{< relref "/docs/eks-labs/manual-approval" >}}) |
 | Kubernetes existente | [Instalação Helm]({{< relref "/docs/getting-started/helm" >}}) | [Configuração de aprovação]({{< relref "/docs/operations/approval" >}}) |
 

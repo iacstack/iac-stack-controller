@@ -16,7 +16,7 @@ Understand how intent becomes a reviewed change: request, plan, review, approve 
 
 | Environment | Setup | Approval exercise |
 | --- | --- | --- |
-| Kind, no AWS | [Local bootstrap]({{< relref "/docs/getting-started/quickstart" >}}) | [Manual approval]({{< relref "/docs/kind-labs" >}}#1-manual-approval) |
+| Kind, no AWS | [Local cluster]({{< relref "/docs/getting-started/quickstart" >}}) | [Manual approval]({{< relref "/docs/getting-started/quickstart" >}}#review) |
 | Sandbox EKS | [EKS setup]({{< relref "/docs/eks-labs" >}}) | [EKS manual approval]({{< relref "/docs/eks-labs/manual-approval" >}}) |
 | Existing Kubernetes | [Helm installation]({{< relref "/docs/getting-started/helm" >}}) | [Approval configuration]({{< relref "/docs/operations/approval" >}}) |
 

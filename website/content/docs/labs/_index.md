@@ -7,15 +7,16 @@ aliases: ["/labs/"]
 
 Run a recipe to see what happens in a real workflow. Choose **Kind** for a disposable local cluster or **AWS** when you already have a sandbox EKS cluster. These are separate tracks.
 
-**Recommended journey: [manual approval]({{< relref "/docs/getting-started/manual-quickstart" >}}).** The current Kind bootstrap still uses direct apply; managed first provisioning requires qualification.
+**Start here** — [Review a local plan and decide whether to create the ConfigMap]({{< relref "/docs/getting-started/quickstart" >}}). This managed Kind example is a preview.
 
 ## Local labs with Kind
 
-**Prerequisites:** a container runtime, Kind, kubectl, Helm 3+, curl, and Bash. Use Linux/amd64 nodes. No AWS account or local image build is required for the quickstart.
+**Prerequisites** — Docker, Kind, kubectl, Helm 3+, Bash, jq and sha256sum on Linux/amd64. The separate direct and OPA exercises also use Git and curl.
 
 | I want to… | Recipe |
 | --- | --- |
-| Run the first stack | [Create a ConfigMap and verify the result]({{< relref "/docs/getting-started/quickstart" >}}) with OpenTofu or Terraform. |
+| Run the first stack | [Approve or reject the OpenTofu plan]({{< relref "/docs/getting-started/quickstart" >}}). |
+| Skip manual review in the lab | [Direct apply with Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}). |
 | Review a plan in Argo | [Pause and approve or reject]({{< relref "/docs/kind-labs" >}}#1-manual-approval). This is native Argo approval. |
 | Enforce a policy | [Compare OPA Allow and Deny outcomes]({{< relref "/docs/kind-labs" >}}#2-opa-governance). |
 | Observe drift and reconciliation | [Edit a ConfigMap outside the workflow]({{< relref "/docs/kind-labs" >}}#3-change-a-configmap-outside-the-workflow) and see it restored. |

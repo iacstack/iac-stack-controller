@@ -8,13 +8,13 @@ This is the recommended learning path. Simplified managed-approval manifests for
 
 ## 1. Prepare the environment
 
-- **Kind:** [local bootstrap]({{< relref "/docs/getting-started/quickstart" >}}), without AWS. The current bootstrap creates a ConfigMap through direct apply.
+- **Kind** — [Create a local ConfigMap with managed approval]({{< relref "/docs/getting-started/quickstart" >}}). Follow that page through cleanup. No AWS account or CLI plugin is required.
 - **EKS:** [prepare the sandbox]({{< relref "/docs/eks-labs" >}}), including Pod Identity, S3 state and artifacts. Do not run the Direct exercise before Manual.
 - **Existing cluster:** [install with Helm]({{< relref "/docs/getting-started/helm" >}}) and configure the workflow and [approval permissions]({{< relref "/docs/operations/approval" >}}).
 
 ## 2. Register the workflow and request infrastructure
 
-Follow the [Kind]({{< relref "/docs/kind-labs" >}}#1-manual-approval) or [EKS]({{< relref "/docs/eks-labs/manual-approval" >}}) recipe. Check the alias, runner identity, version and namespace before submitting the stack.
+Follow the [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs/manual-approval" >}}) recipe. Check the alias, runner identity, version and namespace before submitting the stack.
 
 ## 3. Follow and review
 
@@ -51,7 +51,7 @@ Include `--field KEY=VALUE` as required by the gate contract. If the execution o
 
 After approval, wait for the result and verify the target ConfigMap or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
 
-Use the [Kind]({{< relref "/docs/kind-labs" >}}) or [EKS]({{< relref "/docs/eks-labs/cleanup" >}}) recipe cleanup. Retain does not automatically delete AWS resources.
+Use the [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs/cleanup" >}}) recipe cleanup. Retain does not automatically delete AWS resources.
 
 ## Next steps
 

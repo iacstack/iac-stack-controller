@@ -28,7 +28,7 @@ const checkQueueLimit = 16
 func (r *Reconciler) checkQueue(ctx context.Context, s, q *unstructured.Unstructured) (int, error) {
 	list := &unstructured.UnstructuredList{}
 	list.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackCheckRequestList"))
-	if err := r.Reader.List(ctx, list, client.InNamespace(s.GetNamespace())); err != nil {
+	if err := r.listFor(ctx, "check_queue", list, client.InNamespace(s.GetNamespace())); err != nil {
 		return -1, err
 	}
 	items := list.Items[:0]
@@ -175,7 +175,7 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		return reject("InvalidDefinition")
 	}
 	all := stackList()
-	if err := r.Reader.List(ctx, all, client.InNamespace(k.Namespace)); err != nil {
+	if err := r.listFor(ctx, "check_dependencies", all, client.InNamespace(k.Namespace)); err != nil {
 		return done(err)
 	}
 	reason := dependencyReason(all.Items, s, config, "apply")

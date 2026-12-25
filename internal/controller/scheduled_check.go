@@ -19,6 +19,9 @@ func (r *Reconciler) scheduleReadOnly(ctx context.Context, s *unstructured.Unstr
 	record := M{"trigger": "DriftCheck", "triggerSchedule": kind, "scheduledFor": due.UTC().Format(time.RFC3339Nano), "baseWorkflowUID": run["workflowUID"]}
 	block := func(reason string) (ctrl.Result, error) {
 		record["phase"], record["reason"], record["closure"] = "Blocked", reason, "NotStarted"
+		if status["driftObservation"] != nil {
+			status["driftObservation"] = reduceDrift(s, "Check", "", "Unknown", "", "", r.clock())
+		}
 		status["check"], status["lastScheduledCheckTime"] = record, r.clock().Format(time.RFC3339Nano)
 		return again(r.Status().Update(ctx, s))
 	}

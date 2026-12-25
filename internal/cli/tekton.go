@@ -136,7 +136,7 @@ func tektonOperation(ctx context.Context, opt operatorOptions, stack operatorSta
 					return err
 				}
 				sa, _, _ := unstructured.NestedString(aux.Object, "spec", "serviceAccountName")
-				if !tekton.Owned(aux, pr) || aux.GetLabels()["tekton.dev/pipelineTask"] != label || sa != x.Integration.ServiceAccountName {
+				if opt.node != "" && opt.node != string(aux.GetUID()) || ref["uid"] != nil && ref["uid"] != string(aux.GetUID()) || !tekton.Owned(aux, pr) || aux.GetLabels()["tekton.dev/pipelineTask"] != label || sa != x.Integration.ServiceAccountName {
 					return mismatch
 				}
 				for _, child := range byRole {

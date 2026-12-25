@@ -119,7 +119,7 @@ func (r *Reconciler) dispatch(ctx context.Context, o *unstructured.Unstructured,
 		return nil
 	}
 	all := stackList()
-	if err := r.Reader.List(ctx, all, client.InNamespace(o.GetNamespace())); err != nil {
+	if err := r.listFor(ctx, "output_dependents", all, client.InNamespace(o.GetNamespace())); err != nil {
 		return err
 	}
 	sort.Slice(all.Items, func(i, j int) bool { return all.Items[i].GetName() < all.Items[j].GetName() })
@@ -172,6 +172,9 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 	next := copyMap(status)
 	dirty := false
 	if !equal(status["capabilities"], any(caps)) && !(len(caps) == 0 && status["capabilities"] == nil) {
+		if status["driftObservation"] != nil {
+			next["driftObservation"] = reduceDrift(o, "Check", "", "Unknown", "", "", r.clock())
+		}
 		if len(caps) > 0 {
 			next["capabilities"] = caps
 		} else {

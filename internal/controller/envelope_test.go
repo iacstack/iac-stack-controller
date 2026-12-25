@@ -129,7 +129,7 @@ func TestRetryEnvelopeIncludesResolution(t *testing.T) {
 }
 
 func TestPreviouslyOversizedReservation(t *testing.T) {
-	for _, proof := range []string{"absent", "created", "workflowUID", "launchAttempted", "grant", "claim", "native", "hash", "legacy", "binding", "result", "time"} {
+	for _, proof := range []string{"absent", "created", "workflowUID", "launchAttempted", "grant", "claim", "native", "hash", "legacy", "binding", "result", "time", "unknown", "reviewBinding"} {
 		t.Run(proof, func(t *testing.T) {
 			r, _ := fixture(t)
 			r.Engines[r.DefaultWorkflow].(*argo.Adapter).Config.Contract.ControllerClaim = proof != "legacy"
@@ -145,6 +145,8 @@ func TestPreviouslyOversizedReservation(t *testing.T) {
 			old["workflowRef"], old["integration"] = r.DefaultWorkflow, r.Engines[r.DefaultWorkflow].Snapshot()
 			old["closure"], old["scheduledAt"] = "Unknown", r.stamp()
 			switch proof {
+			case "unknown", "reviewBinding":
+				old[proof] = M{"version": "v1"}
 			case "created", "launchAttempted":
 				old[proof] = true
 			case "workflowUID":

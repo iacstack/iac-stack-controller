@@ -258,6 +258,9 @@ func printStackStatus(out io.Writer, v stackView) error {
 	}
 	line("STACK", v.Namespace+"/"+v.Name)
 	line("STATE", v.State)
+	if v.ReviewState != "" {
+		line("REVIEW BINDING", v.ReviewState)
+	}
 	if caps := v.Capabilities; caps != nil {
 		if v.nativeReference {
 			line("WORKFLOW_REF", caps.Alias)

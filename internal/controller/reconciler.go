@@ -352,7 +352,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// need a fresh namespace snapshot before making execution decisions.
 	if operation != string(execengine.Retain) {
 		all := stackList()
-		if e := r.Reader.List(ctx, all, client.InNamespace(o.GetNamespace())); e != nil {
+		if e := r.listFor(ctx, "reconcile_dependencies", all, client.InNamespace(o.GetNamespace())); e != nil {
 			return done(e)
 		}
 		dependency = dependencyReason(all.Items, o, s, operation)
@@ -518,4 +518,16 @@ func diagnostics(w *execengine.Run) M {
 		output["details"] = details
 	}
 	return output
+}
+
+// listFor records only the existing authoritative namespace reads. Caller
+// labels are fixed at the call sites and never include object identities.
+func (r *Reconciler) listFor(ctx context.Context, operation string, list *unstructured.UnstructuredList, opts ...client.ListOption) error {
+	start := time.Now()
+	resource := list.GetKind()
+	err := r.Reader.List(ctx, list, opts...)
+	if r.Observer != nil && r.Observer.Metrics != nil {
+		r.Observer.Metrics.ObserveList(operation, resource, len(list.Items), time.Since(start), err)
+	}
+	return err
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -96,5 +97,53 @@ func TestCheckRequestCacheAvailability(t *testing.T) {
 		if found != (i == 0) {
 			t.Fatal(i, families)
 		}
+	}
+}
+
+func TestDriftMetricCoverage(t *testing.T) {
+	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
+	d := Data{"version": "v1", "stackUID": "s", "observedGeneration": int64(1), "reason": "Confirmed", "evidenceUID": "w", "source": "Reconcile", "state": "Detected", "firstDetectedAt": now.Add(-25 * time.Hour).Format(time.RFC3339), "lastObservedAt": now.Format(time.RFC3339), "continuity": true}
+	s := &unstructured.Unstructured{Object: Data{"metadata": Data{"uid": "s", "generation": int64(1)}, "spec": Data{"reconciliation": Data{"driftCheckInterval": "1h"}}, "status": Data{"observedGeneration": int64(1), "execution": Data{"intent": Data{"uid": "s"}, "workflowUID": "w"}, "driftObservation": d}}}
+	for _, after := range []time.Duration{0, time.Hour} {
+		values := map[string]float64{}
+		state := ""
+		emitDrift(s, Health{Current: true}, func(n string, v float64, l ...string) {
+			values[n] = v
+			if len(l) == 3 {
+				state = l[2]
+			}
+		}, now.Add(after))
+		if after == 0 && (state != "Detected" || values["drift_observation_last_timestamp_seconds"]-values["drift_observation_since_timestamp_seconds"] != 90000) || after != 0 && (state != "Unknown" || len(values) != 1) {
+			t.Fatal(values, state)
+		}
+	}
+}
+
+func TestListObservation(t *testing.T) {
+	reg := prometheus.NewRegistry()
+	m := NewMetrics(reg)
+	m.ObserveList("check_queue", "IaCStackCheckRequestList", 3, time.Second, nil)
+	m.ObserveList("check_queue", "IaCStackCheckRequestList", 42, time.Second, errors.New("failure"))
+	families, err := reg.Gather()
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, f := range families {
+		switch f.GetName() {
+		case "iacstack_reader_list_items_total":
+			if len(f.Metric) != 1 || f.Metric[0].GetCounter().GetValue() != 3 {
+				t.Fatal(f)
+			}
+			found++
+		case "iacstack_reader_list_duration_seconds":
+			if len(f.Metric) != 2 {
+				t.Fatal(f)
+			}
+			found++
+		}
+	}
+	if found != 2 {
+		t.Fatal("missing reader metrics")
 	}
 }

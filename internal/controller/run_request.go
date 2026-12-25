@@ -389,7 +389,7 @@ func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructur
 
 func (r *Reconciler) queuedRequests(ctx context.Context, stack *unstructured.Unstructured) ([]*unstructured.Unstructured, error) {
 	list := runRequestList()
-	if err := r.Reader.List(ctx, list, client.InNamespace(stack.GetNamespace())); err != nil {
+	if err := r.listFor(ctx, "run_queue", list, client.InNamespace(stack.GetNamespace())); err != nil {
 		return nil, err
 	}
 	pending := []*unstructured.Unstructured{}
@@ -673,7 +673,7 @@ func (rr *RunRequestReconciler) Reconcile(ctx context.Context, key ctrl.Request)
 		return done(err)
 	}
 	all := stackList()
-	if err := r.Reader.List(ctx, all, client.InNamespace(stack.GetNamespace())); err != nil {
+	if err := r.listFor(ctx, "run_dependencies", all, client.InNamespace(stack.GetNamespace())); err != nil {
 		return done(err)
 	}
 	if dependency := dependencyReason(all.Items, stack, spec, string(execengine.Apply)); dependency != "" {

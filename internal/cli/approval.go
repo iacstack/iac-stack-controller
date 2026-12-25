@@ -46,7 +46,7 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 		}
 		Status struct {
 			Execution struct {
-				Intent           struct {
+				Intent struct {
 					Generation         int64
 					RevisionAnnotation string
 				}

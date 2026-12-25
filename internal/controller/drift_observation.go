@@ -34,7 +34,7 @@ func reduceDrift(s *unstructured.Unstructured, source, uid, state, at, slot stri
 		return out
 	}
 	out["firstDetectedAt"] = out["lastObservedAt"]
-	if !same || old["state"] != "Detected" || old["source"] != source || prev.IsZero() {
+	if source != "Check" || !same || old["state"] != "Detected" || old["source"] != source || prev.IsZero() {
 		return out
 	}
 	first, err := time.Parse(time.RFC3339Nano, str(old["firstDetectedAt"]))
@@ -54,6 +54,12 @@ func reduceDrift(s *unstructured.Unstructured, source, uid, state, at, slot stri
 	next := prev.Add(schedule.interval)
 	if schedule.calendar != nil {
 		next = schedule.calendar.Next(prev)
+	}
+	if schedule.interval > 0 && !end.Before(due.Add(schedule.interval)) {
+		return out
+	}
+	if schedule.calendar != nil && !end.Before(schedule.calendar.Next(due)) {
+		return out
 	}
 	if next.After(prev) && due.Equal(next) {
 		out["firstDetectedAt"], out["continuity"] = old["firstDetectedAt"], true
@@ -75,5 +81,6 @@ func (r *Reconciler) observeCheck(s, q *unstructured.Unstructured, next, run, ca
 			state = "InSync"
 		}
 	}
+
 	next["driftObservation"] = reduceDrift(s, "Check", str(record["uid"]), state, str(record["finishedAt"]), str(record["scheduledFor"]), r.clock())
 }

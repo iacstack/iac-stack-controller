@@ -113,7 +113,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		run["drift"] = true
 		if len(obj(run["runRequest"])) == 0 {
 			values["lastDriftTime"] = r.stamp()
-			if !changed && periodic(run) && w.UID == run["workflowUID"] && w.Resolution != nil {
+			if !changed && periodic(run) && w.Progress != nil && w.Progress.DriftDetected && w.UID == run["workflowUID"] && w.Resolution != nil {
 				values["driftObservation"] = reduceDrift(o, "Reconcile", w.UID, "Detected", str(values["lastDriftTime"]), str(run["scheduledFor"]), r.clock())
 			}
 		}
@@ -403,6 +403,9 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		return done(r.report(ctx, o, "ReconcileBlocked", envelopeReason(err), envelopeMessage(err), values))
 	}
 	values := M{"execution": next, "claim": nil, "result": M{}}
+	if status["driftObservation"] != nil && (changed || run["integration"] != nil && !equal(run["integration"], next["integration"])) {
+		values["driftObservation"] = reduceDrift(o, "Reconcile", "", "Unknown", "", "", r.clock())
+	}
 	if reconcileRequest != nil {
 		// Acknowledge the request in the same CAS as the next attempt.
 		// Losing this write cannot lose the request; restarting after it

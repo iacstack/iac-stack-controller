@@ -26,7 +26,7 @@ func ReviewBinding(s *unstructured.Unstructured, run Data, now time.Time) Data {
 	}
 	out["sequence"], out["workflowUID"], out["nodeID"], out["planID"], out["expiresAt"] = seq, g.WorkflowUID, g.NodeID, g.PlanID, g.ExpiresAt.UTC().Format(time.RFC3339Nano)
 	rev, _ := intent["revisionAnnotation"].(string)
-	if string(s.GetUID()) != intent["uid"] || s.GetName() != intent["stack"] || rev != s.GetAnnotations()[api.RevisionAnnotation] || !s.GetDeletionTimestamp().IsZero() || !MatchesGeneration(s, gen, run) || g.Identity != AttemptIdentity(intent, seq) || g.WorkflowUID != run["workflowUID"] || g.Workflow != run["workflow"] || g.IntentHash != run["intentHash"] || run["invalidContract"] == true || run["cancelling"] == true {
+	if string(s.GetUID()) != intent["uid"] || s.GetName() != intent["stack"] || s.GetNamespace() != intent["namespace"] || rev != s.GetAnnotations()[api.RevisionAnnotation] || !s.GetDeletionTimestamp().IsZero() || !MatchesGeneration(s, gen, run) || g.Identity != AttemptIdentity(intent, seq) || g.WorkflowUID != run["workflowUID"] || g.Workflow != run["workflow"] || g.IntentHash != run["intentHash"] || run["invalidContract"] == true || run["cancelling"] == true {
 		return result("Invalid", "IdentityChanged")
 	}
 	if !now.Before(g.ExpiresAt) {
@@ -60,6 +60,16 @@ func ReviewAvailable(s *unstructured.Unstructured, run Data, now time.Time) bool
 			return false
 		}
 		if run["sequence"] == nil || run["approvalState"] == nil {
+			if intent["uid"] != nil && intent["uid"] != string(s.GetUID()) {
+				return false
+			}
+			if gate, ok := run["approval"].(Data); ok {
+				for _, key := range []string{"workflow", "workflowUID", "intentHash"} {
+					if run[key] != nil && gate[key] != run[key] {
+						return false
+					}
+				}
+			}
 			return run["approvalState"] == nil || run["approvalState"] == "Pending"
 		}
 		return ReviewBinding(s, run, now)["state"] == "Current" && run["approvalState"] == "Pending"

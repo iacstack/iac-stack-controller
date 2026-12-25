@@ -67,6 +67,14 @@ func testManagedGate(t *testing.T, stale bool) {
 	if b := obj(observed["reviewBinding"]); b["state"] != "Current" || b["planID"] != token {
 		t.Fatalf("binding: %v", b)
 	}
+	live := getStack(t, r)
+	if !execengine.ReviewAvailable(live, observed, fixed) || execengine.ReviewAvailable(live, observed, fixed.Add(time.Hour)) {
+		t.Fatal("review deadline")
+	}
+	live.SetUID("replacement")
+	if execengine.ReviewAvailable(live, observed, fixed) {
+		t.Fatal("wrong target")
+	}
 	approval := obj(observed["approval"])
 	if approval["planID"] != token || approval["workflow"] != req.Workflow || approval["nodeID"] != "gate-42" || approval["artifactNodeID"] != "plan-42" || observed["approvalState"] != "Pending" {
 		t.Fatal(observed)

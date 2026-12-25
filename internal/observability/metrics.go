@@ -34,6 +34,9 @@ func NewHealthCollector(reader client.Reader, namespace string) *HealthCollector
 	add("suspended", "One if the stack is suspended.", "namespace", "stack")
 	add("observed_generation_current", "One if status observes the current generation.", "namespace", "stack")
 	add("drift_window_waiting", "Whether periodic drift remediation is waiting for a window.", "namespace", "stack")
+	add("drift_observation_state", "Latest bound drift evidence. Unknown includes interrupted coverage.", "namespace", "stack", "state")
+	add("drift_observation_since_timestamp_seconds", "First confirmed detection in an uninterrupted episode.", "namespace", "stack")
+	add("drift_observation_last_timestamp_seconds", "Last confirmed detection in an uninterrupted episode.", "namespace", "stack")
 	add("drift_monitoring_configured", "Configured periodic drift monitoring, independent of suspension. Absent for invalid intent.", "namespace", "stack")
 	add("retry_eligible", "Controller observation of delegated retry eligibility, absent if unknown or stale.", "namespace", "stack")
 	add("next_remediation_window_timestamp_seconds", "Next observed UTC opening for deferred periodic remediation.", "namespace", "stack")
@@ -148,6 +151,8 @@ func flag(v bool) float64 {
 }
 
 type Metrics struct {
+	listDuration                                                *prometheus.HistogramVec
+	listItems                                                   *prometheus.CounterVec
 	executions                                                  *prometheus.CounterVec
 	policy                                                      *prometheus.CounterVec
 	duration                                                    *prometheus.HistogramVec
@@ -179,7 +184,9 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 		Help:    "Time from an eligible cron slot to its persisted attempt reservation (excludes skipped slots).",
 		Buckets: []float64{.1, .25, .5, 1, 2, 5, 10, 20, 40, 60},
 	})
-	reg.MustRegister(m.duration, m.scheduleDelay)
+	m.listItems = counter("reader_list_items_total", "Objects returned by successful authoritative namespace lists before filtering.", "operation", "resource")
+	m.listDuration = prometheus.NewHistogramVec(prometheus.HistogramOpts{Namespace: "iacstack", Name: "reader_list_duration_seconds", Help: "Wall time of controller decision reads, including client throttling."}, []string{"operation", "resource", "result"})
+	reg.MustRegister(m.duration, m.scheduleDelay, m.listDuration)
 	return m
 }
 
@@ -222,4 +229,14 @@ func (m *Metrics) Observe(old, next Data) {
 			m.duration.WithLabelValues(phase).Observe(end - start)
 		}
 	}
+}
+
+func (m *Metrics) ObserveList(operation, resource string, items int, elapsed time.Duration, err error) {
+	outcome := "success"
+	if err != nil {
+		outcome = "error"
+	} else {
+		m.listItems.WithLabelValues(operation, resource).Add(float64(items))
+	}
+	m.listDuration.WithLabelValues(operation, resource, outcome).Observe(elapsed.Seconds())
 }

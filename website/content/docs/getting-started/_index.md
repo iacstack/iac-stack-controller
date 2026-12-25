@@ -5,6 +5,9 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
+**Recommended path:** [Manual approval quickstart]({{< relref "/docs/getting-started/manual-quickstart" >}}). This page preserves the existing procedure; do not substitute the gate or versions without qualification.
+
+
 ## Learn the approval lifecycle first
 
 Understand how intent becomes a reviewed change: request, plan, review, approve or reject, apply and verify. Human approval does not replace the technical claim.

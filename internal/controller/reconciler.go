@@ -156,6 +156,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if deleting && !slices.Contains(o.GetFinalizers(), finalizer) {
 		return done(nil)
 	}
+	// Reject inconsistent evidence before receipt repair, cancellation, grant or
+	// dispatch. A malformed attempt is not an empty slot or proof of no claim.
+	claim := readClaim(status, run)
+	end, valid := readClosure(run)
+	if !valid || claim == claimInconsistent || (status["execution"] != nil && len(run) == 0) ||
+		(run["closure"] == "Confirmed" && end.finished.IsZero()) {
+		return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecution", "Inspect the inconsistent execution evidence before recovery.", M{}))
+	}
 	if err := r.syncRetry(ctx, o, run); err != nil {
 		return done(err)
 	}
@@ -216,7 +224,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 		requiresAuthorization = authorizationRequired(engine.Snapshot())
 	}
-	applying := claimed(status, run)
+	applying := claim == claimAccepted
 	// Without the handshake there is no reliable apply-start boundary.
 	// Never terminate an existing execution solely because the intent changed.
 	canCancel := requiresAuthorization && !applying
@@ -232,8 +240,12 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 		var err error
 		request, err = requestFor(run)
-		if err != nil {
-			return done(err)
+		if err != nil || request.Intent.Stack != o.GetName() || request.Intent.Namespace != o.GetNamespace() || request.Intent.UID != string(o.GetUID()) {
+			if canCancel {
+				delete(run, "authorization")
+				delete(run, "grant")
+			}
+			return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecution", "Inspect the frozen execution identity.", M{"execution": run}))
 		}
 		w, err = engine.Get(ctx, request)
 		if err != nil {

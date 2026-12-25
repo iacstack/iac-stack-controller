@@ -136,22 +136,69 @@ func sameDefinition(stack *unstructured.Unstructured, desired, run M) bool {
 	return equal(comparison, desired)
 }
 
-func requestFor(run M) (execengine.Request, error) {
-	req := execengine.Request{
-		NativeUID: str(run["workflowUID"]), Children: obj(run["children"]),
-		Identity:        execengine.Identity{Workflow: str(run["workflow"]), IntentHash: str(run["intentHash"])},
-		PinnedReference: str(run["pinnedReference"]),
-		Binding:         str(run["binding"]),
+func knownTrigger(value string) bool {
+	switch value {
+	case "GitOps", "RunRequest", "OnDemand", "DriftCheck", "Retry", "ManualRetry", "DependencyReady":
+		return true
 	}
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj(run["intent"]), &req.Intent)
-	return req, err
+	return false
 }
 
-func claimed(status, run M) bool {
-	claim := obj(status["claim"])
-	token := str(run["authorization"])
-	return token != "" && claim["authorization"] == token &&
-		claim["workflow"] == run["workflow"] && claim["intentHash"] == run["intentHash"]
+// Read just the frozen wire envelope. Unknown status fields stay on the
+// unstructured object and are never rewritten through this projection.
+func requestFor(run M) (execengine.Request, error) {
+	invalid := fmt.Errorf("invalid execution identity")
+	sequence, seqOK := run["sequence"].(int64)
+	attempt, attemptOK := run["attempt"].(int64)
+	if !seqOK || sequence <= 0 || !attemptOK || attempt < 0 || attempt >= sequence {
+		return execengine.Request{}, invalid
+	}
+	// Missing origin on legacy retries stays conservatively periodic. Invalid
+	// origins must not turn a scheduled remediation into an explicit request.
+	trigger := str(run["trigger"])
+	if !knownTrigger(trigger) {
+		return execengine.Request{}, invalid
+	}
+	if origin, present := run["origin"]; present {
+		retry := trigger == "Retry" || trigger == "ManualRetry" || trigger == "DependencyReady"
+		if !knownTrigger(str(origin)) || (!retry && origin != trigger) {
+			return execengine.Request{}, invalid
+		}
+	}
+	wire := M{"workflow": run["workflow"], "intentHash": run["intentHash"], "intent": run["intent"]}
+	for _, key := range []string{"binding", "pinnedReference"} {
+		if v, ok := run[key]; ok {
+			wire[key] = v
+		}
+	}
+	raw, err := json.Marshal(wire)
+	if err != nil {
+		return execengine.Request{}, invalid
+	}
+	req, err := execengine.DecodeRequest(raw, "")
+	if err != nil || req.Identity != execengine.AttemptIdentity(obj(run["intent"]), sequence) {
+		return execengine.Request{}, invalid
+	}
+	if uid, ok := run["workflowUID"]; ok {
+		req.NativeUID = str(uid)
+		if !execengine.ValidOpaque(req.NativeUID) {
+			return execengine.Request{}, invalid
+		}
+	}
+	if children, ok := run["children"]; ok {
+		req.Children, ok = children.(M)
+		if !ok {
+			return execengine.Request{}, invalid
+		}
+	}
+	if binding := req.Intent.RunRequest; binding != nil {
+		if !equal(obj(run["intent"])["runRequest"], run["runRequest"]) || binding.BaseIntentHash != intentDigest(run["baseIntent"]) {
+			return execengine.Request{}, invalid
+		}
+	} else if run["runRequest"] != nil || run["baseIntent"] != nil {
+		return execengine.Request{}, invalid
+	}
+	return req, nil
 }
 
 func retryDelay(p api.RetryPolicy, attempt int64) (time.Duration, error) {

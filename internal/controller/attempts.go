@@ -45,7 +45,11 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			if !canCancel && !manualRetry {
 				return done(r.report(ctx, o, "Failed", "ExecutionMissing", "Confirme o encerramento do executor antes de solicitar retry.", M{}))
 			}
-			delete(run, "authorization")
+			// Keep an accepted legacy claim bound until the acknowledged retry
+			// atomically replaces the attempt and clears its receipt.
+			if !applying {
+				delete(run, "authorization")
+			}
 			run["observationEndedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), "Failed", "ExecutionMissing", string(execengine.Failed)
 			return again(r.report(ctx, o, "Failed", "ExecutionMissing", request.Workflow, M{"execution": run, "lastCheckTime": r.stamp()}))
 		}

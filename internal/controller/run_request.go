@@ -447,17 +447,37 @@ func (r *Reconciler) pendingIndividualRequest(ctx context.Context, stack *unstru
 	return selected, selectedIntent, selectedRef, nil
 }
 
+type baseProof struct {
+	hash, reason string
+	sequence     int64
+}
+
+// A proof is evidence from an earlier base attempt, never this request.
+func readBaseProof(run M) (baseProof, bool) {
+	raw := obj(run["verifiedBase"])
+	current, _ := run["sequence"].(int64)
+	seq, _ := raw["sequence"].(int64)
+	p := baseProof{str(raw["hash"]), str(raw["reason"]), seq}
+	return p, p.sequence > 0 && p.sequence < current && (p.reason == "Verified" || p.reason == "NoChanges") &&
+		len(obj(run["baseIntent"])) > 0 && p.hash == intentDigest(run["baseIntent"])
+}
+
 // An individual operation can preserve a previously verified base. It
 // never creates proof of base convergence by itself.
 func preservesBase(run M, applying bool) bool {
-	proof := obj(run["verifiedBase"])
-	if len(obj(run["runRequest"])) == 0 || run["closure"] != "Confirmed" || proof["hash"] != intentDigest(run["baseIntent"]) {
+	if _, ok := readBaseProof(run); !ok || len(obj(run["runRequest"])) == 0 || !confirmed(run) {
+		return false
+	}
+	if run["result"] == "Failed" && run["reason"] == "ExecutionFailed" {
+		return !applying
+	}
+	if run["result"] != "RunSucceeded" || run["reason"] != "RunSucceeded" {
 		return false
 	}
 	if applying {
 		return run["requestResultReason"] == "Verified" && equal(obj(run["intent"])["inputs"], obj(run["baseIntent"])["inputs"])
 	}
-	return run["requestResultReason"] == "NoChanges" || run["reason"] == "ExecutionFailed"
+	return run["requestResultReason"] == "NoChanges"
 }
 
 func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstructured.Unstructured, status, old M, target desiredExecution, intent, ref M, slot M) (ctrl.Result, error) {
@@ -480,7 +500,7 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 	}
 	if equal(target.intent, oldBase) || sameDefinition(stack, target.intent, old) {
 		if len(ref) > 0 && !onDemand(stack) && equal(old["integration"], next["integration"]) && old["workflowRef"] == target.alias {
-			if old["result"] == "Ready" && old["closure"] == "Confirmed" {
+			if old["result"] == "Ready" && confirmed(old) && (old["reason"] == "Verified" || old["reason"] == "NoChanges") && num(old["sequence"]) > 0 {
 				next["verifiedBase"] = M{"hash": intentDigest(target.intent), "reason": old["reason"], "sequence": old["sequence"]}
 			} else if preservesBase(old, claimed(status, old)) {
 				proof := copyMap(obj(old["verifiedBase"]))

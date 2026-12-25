@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"regexp"
 	"time"
 
 	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
@@ -10,6 +11,70 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
+
+var grantDigest = regexp.MustCompile("^[a-f0-9]{64}$")
+
+type attemptGrant struct {
+	id, token, policy string
+	expires           time.Time
+}
+
+func readGrant(run M) (attemptGrant, bool) {
+	raw := obj(run["grant"])
+	expiry, err := time.Parse(time.RFC3339Nano, str(raw["expiresAt"]))
+	policy, present := raw["policy"].(string) // Empty is valid without a window.
+	g := attemptGrant{str(raw["id"]), str(raw["token"]), policy, expiry}
+	return g, err == nil && !expiry.IsZero() && present && (policy == "" || grantDigest.MatchString(policy)) &&
+		grantDigest.MatchString(g.id) && execengine.ValidOpaque(g.token) && g.token == run["authorization"]
+}
+
+type claimState uint8
+
+const (
+	claimAbsent claimState = iota
+	claimAccepted
+	claimInconsistent
+)
+
+// A damaged receipt cannot be treated as an unclaimed, cancellable attempt.
+// After acceptance the deadline is checked against acceptance, not wall time.
+func readClaim(status, run M) claimState {
+	integration := obj(run["integration"])
+	managed, valid := integration["controllerClaim"].(bool)
+	if _, present := integration["controllerClaim"]; present && !valid {
+		return claimInconsistent
+	}
+	if status["claim"] == nil {
+		if managed && run["phase"] == string(execengine.Applying) {
+			return claimInconsistent
+		}
+		return claimAbsent
+	}
+	claim := obj(status["claim"])
+	token := str(run["authorization"])
+	if token == "" || claim["authorization"] != token || str(run["workflow"]) == "" || claim["workflow"] != run["workflow"] ||
+		str(run["intentHash"]) == "" || claim["intentHash"] != run["intentHash"] {
+		return claimInconsistent
+	}
+	if !managed {
+		// Legacy status CAS has only the workflow, hash and token.
+		if claim["grantID"] != nil || claim["uid"] != nil || claim["workflowUID"] != nil {
+			return claimInconsistent
+		}
+		return claimAccepted
+	}
+	g, valid := readGrant(run)
+	accepted, err := time.Parse(time.RFC3339Nano, str(claim["acceptedAt"]))
+	if !valid || err != nil || accepted.IsZero() || !accepted.Before(g.expires) || claim["grantID"] != g.id ||
+		!execengine.ValidOpaque(str(claim["uid"])) || !execengine.ValidOpaque(str(claim["workflowUID"])) || claim["workflowUID"] != run["workflowUID"] {
+		return claimInconsistent
+	}
+	return claimAccepted
+}
+
+func claimed(status, run M) bool {
+	return readClaim(status, run) == claimAccepted
+}
 
 // Called only after re-observing the native execution, desired intent,
 // dependencies, governance and frozen bindings. The same stack CAS which
@@ -58,12 +123,18 @@ func (r *Reconciler) authorize(ctx context.Context, o *unstructured.Unstructured
 	}
 	spec := execengine.RequestSpec(req, w.UID)
 	spec["authorization"] = w.Authorization
-	grant := obj(run["grant"])
-	until, _ := time.Parse(time.RFC3339Nano, str(grant["expiresAt"]))
-	if grant["policy"] != policy || grant["token"] != w.Authorization || !until.After(now) || until.After(end) {
+	grant, valid := readGrant(run)
+	if run["grant"] != nil && !valid {
+		delete(run, "authorization")
+		delete(run, "grant")
+		run["cancelling"] = true
+		return again(r.report(ctx, o, "ReconcileBlocked", "ClaimRejected", req.Workflow, values))
+	}
+	until := grant.expires
+	if !valid || grant.policy != policy || grant.token != w.Authorization || !until.After(now) || until.After(end) {
 		expiry := end.Format(time.RFC3339Nano)
-		grant = M{"token": w.Authorization, "policy": policy, "expiresAt": expiry, "id": intentDigest([]any{spec, policy, expiry, o.GetResourceVersion()})}
-		run["authorization"], run["phase"], run["grant"] = w.Authorization, "AuthorizationRequested", grant
+		next := M{"token": w.Authorization, "policy": policy, "expiresAt": expiry, "id": intentDigest([]any{spec, policy, expiry, o.GetResourceVersion()})}
+		run["authorization"], run["phase"], run["grant"] = w.Authorization, "AuthorizationRequested", next
 		return again(r.report(ctx, o, "Reconciling", "AuthorizationRequested", req.Workflow, values))
 	}
 	claim := execengine.Object("IaCStackClaim")
@@ -74,20 +145,20 @@ func (r *Reconciler) authorize(ctx context.Context, o *unstructured.Unstructured
 	if err != nil {
 		return done(err)
 	}
-	spec["grantID"] = grant["id"]
+	spec["grantID"] = grant.id
 	now = r.clock()
 	if periodic(run) && policy != "" {
 		if open, _ := r.Windows.scoped(o.GetNamespace()).evaluate(now); !open {
 			return r.deferWindow(ctx, o, run, values)
 		}
 	}
-	if claim.GetUID() == "" || !claim.GetDeletionTimestamp().IsZero() || !equal(spec, claim.Object["spec"]) || !now.Add(2*time.Second).Before(until) {
+	if !execengine.ValidOpaque(string(claim.GetUID())) || !claim.GetDeletionTimestamp().IsZero() || !equal(spec, claim.Object["spec"]) || !now.Add(2*time.Second).Before(until) {
 		delete(run, "authorization")
 		delete(run, "grant")
 		run["cancelling"] = true
 		return again(r.report(ctx, o, "ReconcileBlocked", "ClaimRejected", req.Workflow, values))
 	}
-	values["claim"] = M{"workflow": req.Workflow, "workflowUID": w.UID, "intentHash": req.IntentHash, "authorization": w.Authorization, "grantID": grant["id"], "uid": string(claim.GetUID()), "acceptedAt": now.Format(time.RFC3339Nano)}
+	values["claim"] = M{"workflow": req.Workflow, "workflowUID": w.UID, "intentHash": req.IntentHash, "authorization": w.Authorization, "grantID": grant.id, "uid": string(claim.GetUID()), "acceptedAt": now.Format(time.RFC3339Nano)}
 	run["phase"] = "Applying"
 	return done(r.report(ctx, o, "Reconciling", "Applying", req.Workflow, values))
 }

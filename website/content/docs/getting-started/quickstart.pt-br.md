@@ -4,6 +4,9 @@ description: Experimente a release publicada em um cluster Kubernetes local desc
 weight: 10
 ---
 
+**Trilha recomendada:** [Quickstart com aprovação manual]({{< relref "/docs/getting-started/manual-quickstart" >}}). Esta página mantém o procedimento existente; não substitua o gate ou as versões sem homologação.
+
+
 **Exemplo publicado com Argo**. Os comandos usam o chart v0.6.0 e o runner correspondente. Para atualizar da v0.5.0, siga o [guia de instalação e migração]({{< relref "/docs/operations/helm-lifecycle" >}}). A escolha entre Terraform e OpenTofu define a ferramenta de IaC. O alias registrado define o motor de orquestração.
 
 **Local · Sem AWS · Reserve 10–15 min com os pré-requisitos instalados.**

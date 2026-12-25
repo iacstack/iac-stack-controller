@@ -5,6 +5,9 @@ description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
+**Trilha recomendada:** [Quickstart com aprovação manual]({{< relref "/docs/getting-started/manual-quickstart" >}}). Esta página mantém o procedimento existente; não substitua o gate ou as versões sem homologação.
+
+
 ## Aprenda primeiro o ciclo de aprovação
 
 O objetivo é entender como uma intenção vira uma mudança revisada: solicitar, planejar, revisar, aprovar ou rejeitar, aplicar e verificar. A aprovação humana não substitui o claim técnico.

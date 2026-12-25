@@ -10,6 +10,10 @@ hide_summary: true
 
 [Todos os laboratórios]({{< relref "/docs/labs" >}})
 
+## Orientação de versão e aprovação
+
+O objetivo recomendado de aprendizado é revisar manualmente antes do apply. Os comandos desta página são exemplos legados v0.4.0 preservados, não um quickstart manual v0.6.0 homologado. Um exercício separado no EKS v0.6.0 verificou provisionamento e consulta pela CLI, mas usou gate legado e exigiu correções. Não misture versões de controller e runner nem use IAM amplo para contornar falhas. Antes de começar, desative o pager da AWS CLI (`export AWS_PAGER=""`), confira a conta AWS contra o contexto EKS e informe explicitamente a região desejada. Veja [aprovação manual]({{< relref "/docs/eks-labs/manual-approval" >}}) e [requisitos de identidade]({{< relref "/docs/operations/rbac-identity" >}}).
+
 ## O que você vai testar
 
 Em um EKS de sandbox já disponível, crie um Security Group sem regras de entrada. Você não precisa abrir a interface do Argo para esse primeiro teste.

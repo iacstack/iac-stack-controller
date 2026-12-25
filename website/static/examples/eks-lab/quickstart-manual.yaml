@@ -90,7 +90,7 @@ spec:
   - name: validate
     activeDeadlineSeconds: '900'
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.6.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
       command:
       - bash
       - -c
@@ -157,9 +157,12 @@ spec:
         [[ "$revision" == c0d92f59e818140e025e33d1765e57787eb77e22 ]]
         mkdir -p /workspace/source/.iacstack-root
         cd /workspace/source/.iacstack-root
-        git clone -q --branch v0.6.0 --depth 1 --sparse https://github.com/iacstack/iac-stack-controller.git /tmp/lab
+        lab_ref=cf03c988831ea640e7a9899b109e499ba6b5aa9a
+        git init -q /tmp/lab
+        git -C /tmp/lab fetch -q --depth=1 https://github.com/iacstack/iac-stack-controller.git "$lab_ref"
         git -C /tmp/lab sparse-checkout set website/static/examples/eks-lab/terraform/security-group
-        [[ "$(git -C /tmp/lab rev-parse HEAD)" == ec20cee51f28b1d1ff482939f8c433f3ed59cad6 ]]
+        git -C /tmp/lab checkout -q --detach FETCH_HEAD
+        [[ "$(git -C /tmp/lab rev-parse HEAD)" == "$lab_ref" ]]
         cp /tmp/lab/website/static/examples/eks-lab/terraform/security-group/main.tf main.tf
         sed -i s/iacstack-lab-sg/iacstack-lab-manual-sg/g main.tf
         "$IAC_ENGINE" init -input=false -backend=false
@@ -185,7 +188,7 @@ spec:
       - name: validated-source
         path: /tmp/validated-source
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.6.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
       command:
       - bash
       - -c
@@ -323,7 +326,7 @@ spec:
       - name: text
         path: /tmp/plan.txt
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.6.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
       command:
       - bash
       - -c
@@ -383,7 +386,7 @@ spec:
       - name: token
       - name: approval
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.6.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
       command:
       - bash
       - -c
@@ -431,7 +434,7 @@ spec:
       - name: workspace
         path: /tmp/s3-workspace
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.6.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
       command:
       - bash
       - -c

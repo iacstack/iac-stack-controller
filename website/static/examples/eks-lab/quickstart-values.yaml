@@ -1,0 +1,23 @@
+controller:
+  stackNamespace: platform-system
+  watchAllNamespaces: false
+defaultWorkflow: manual-aws-sg
+workflows:
+- name: manual-aws-sg
+  namespace: argo-workflows
+  templateRef:
+    name: iacstack-manual-aws-sg
+  serviceAccountName: iacstack-aws-sg
+  contract:
+    authorization: true
+    controllerClaim: true
+    reviewDigest: true
+  parameters:
+    input:
+      intent: intent
+    output:
+      executionBinding: execution-binding
+      executionProgress: execution-progress
+      approvalRequest: approval-request
+      authorizationRequest: authorization-request
+      executionResult: execution-result

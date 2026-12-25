@@ -39,7 +39,6 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 		return fail("invalid approval options")
 	}
 	var stack struct {
-		Spec     json.RawMessage
 		Metadata struct {
 			Name, Namespace, UID string
 			Annotations          map[string]string
@@ -47,7 +46,6 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 		}
 		Status struct {
 			Execution struct {
-				DefinitionDigest string
 				Intent           struct {
 					Generation         int64
 					RevisionAnnotation string
@@ -57,23 +55,20 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 			}
 		}
 	}
-	dec := json.NewDecoder(io.LimitReader(in, 1<<20))
-	if err := dec.Decode(&stack); err != nil {
+	raw, err := io.ReadAll(io.LimitReader(in, (1<<20)+1))
+	var body map[string]any
+	fieldsErr, parseErr := strictjson.UnmarshalStrict(raw, &body)
+	if err != nil || len(raw) > 1<<20 || parseErr != nil || len(fieldsErr) != 0 || json.Unmarshal(raw, &stack) != nil {
 		return fail("expected IaCStack JSON on stdin")
 	}
+	current := &unstructured.Unstructured{Object: body}
+	run, _, _ := unstructured.NestedMap(body, "status", "execution")
 	x, m := stack.Status.Execution, stack.Metadata
 	g := x.Approval
-	// Keep integer tokens intact when checking a gate after a scheduling edit.
-	var spec map[string]any
-	if len(stack.Spec) != 0 {
-		fields, err := strictjson.UnmarshalStrict(stack.Spec, &spec)
-		if err != nil || len(fields) != 0 || spec == nil {
-			return fail("invalid IaCStack spec")
-		}
+	if !execution.ReviewAvailable(current, run, time.Now().UTC()) {
+		return fail("no current, unexpired gate with a review artifact")
 	}
-	current := &unstructured.Unstructured{Object: map[string]any{"spec": spec}}
-	current.SetGeneration(m.Generation)
-	if m.Generation == 0 || m.Annotations[api.RevisionAnnotation] != x.Intent.RevisionAnnotation || !execution.MatchesGeneration(current, x.Intent.Generation, map[string]any{"definitionDigest": x.DefinitionDigest}) || !g.Pending ||
+	if m.Generation == 0 || m.Annotations[api.RevisionAnnotation] != x.Intent.RevisionAnnotation || !execution.MatchesGeneration(current, x.Intent.Generation, run) || !g.Pending ||
 		!time.Now().UTC().Before(g.ExpiresAt) || !g.Valid(g.Identity) ||
 		len(validation.IsDNS1123Subdomain(m.Name)) != 0 || len(validation.IsDNS1123Label(m.Namespace)) != 0 ||
 		len(validation.IsDNS1123Label(x.Integration.Namespace)) != 0 || len(validation.IsDNS1123Label(g.Workflow)) != 0 ||

@@ -64,6 +64,9 @@ func testManagedGate(t *testing.T, stale bool) {
 	}
 	tick(t, r, 1)
 	observed := getRun(t, r)
+	if b := obj(observed["reviewBinding"]); b["state"] != "Current" || b["planID"] != token {
+		t.Fatalf("binding: %v", b)
+	}
 	approval := obj(observed["approval"])
 	if approval["planID"] != token || approval["workflow"] != req.Workflow || approval["nodeID"] != "gate-42" || approval["artifactNodeID"] != "plan-42" || observed["approvalState"] != "Pending" {
 		t.Fatal(observed)

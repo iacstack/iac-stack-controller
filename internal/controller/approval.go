@@ -122,6 +122,14 @@ func (r *Reconciler) reconcileApproval(ctx context.Context, stack *unstructured.
 	// method. Delivery rechecks the Workflow and uses atomic patch tests. If a
 	// stack change races with delivery, the existing technical claim still
 	// rejects a stale generation before Apply.
+	live := stackObject()
+	if err = r.Reader.Get(ctx, client.ObjectKeyFromObject(stack), live); err != nil {
+		return true, ctrl.Result{}, err
+	}
+	now = r.clock()
+	if live.GetResourceVersion() != stack.GetResourceVersion() || live.GetUID() != stack.GetUID() || execengine.ReviewBinding(live, run, now)["state"] != "Current" {
+		return true, readAgain, nil
+	}
 	err = adapter.DeliverApproval(ctx, req, *gate, d, now)
 	return true, readAgain, err
 }

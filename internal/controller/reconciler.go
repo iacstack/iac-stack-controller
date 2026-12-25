@@ -126,6 +126,15 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			projectRetry(run, "EvidenceUnavailable")
 		}
 	}
+	if run["approval"] != nil || run["reviewBinding"] != nil {
+		view := o.DeepCopy()
+		view.Object["status"] = status
+		if b := execengine.ReviewBinding(view, run, r.clock()); b != nil {
+			run["reviewBinding"] = b
+		} else {
+			delete(run, "reviewBinding")
+		}
+	}
 	observability.EnrichStatus(old, status, r.clock())
 	if equal(status, old) {
 		return nil

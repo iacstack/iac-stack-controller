@@ -53,7 +53,7 @@ func readFleet(o *unstructured.Unstructured, now time.Time) fleetSnapshot {
 		integer(run["sequence"]) > 0 &&
 		len(validation.IsDNS1123Subdomain(stringValue(run["workflow"]))) == 0 &&
 		len(validation.IsDNS1123Label(stringValue(object(run["integration"])["namespace"]))) == 0
-	pending := bound && managedApprovalPending(run, now)
+	pending := bound && managedApprovalPending(run, now) && (run["reviewBinding"] == nil || execution.ReviewAvailable(o, run, now))
 	snapshot.state = fleet.State(*c, pending)
 	if bound && c.Reason != "InvalidExecution" && c.Reason != "ExecutionMissing" {
 		details := object(object(status["result"])["details"])

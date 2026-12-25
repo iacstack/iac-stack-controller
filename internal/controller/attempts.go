@@ -113,6 +113,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		run["drift"] = true
 		if len(obj(run["runRequest"])) == 0 {
 			values["lastDriftTime"] = r.stamp()
+			if !changed && periodic(run) && w.UID == run["workflowUID"] && w.Resolution != nil {
+				values["driftObservation"] = reduceDrift(o, "Reconcile", w.UID, "Detected", str(values["lastDriftTime"]), str(run["scheduledFor"]), r.clock())
+			}
 		}
 		if !w.Phase.Terminal() {
 			return again(r.report(ctx, o, "DriftDetected", "ExternalChange", request.Workflow, values))
@@ -186,6 +189,11 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	}
 	if len(obj(run["runRequest"])) == 0 {
 		values["lastCheckTime"] = r.stamp()
+		if !changed && !suspended && eligible && kind == "Ready" && (reason == "Verified" || reason == "NoChanges") && w != nil && w.UID == run["workflowUID"] && w.Resolution != nil {
+			values["driftObservation"] = reduceDrift(o, "Reconcile", w.UID, "InSync", str(values["lastCheckTime"]), "", r.clock())
+		} else if kind != "Ready" && values["driftObservation"] == nil {
+			values["driftObservation"] = reduceDrift(o, "Reconcile", str(run["workflowUID"]), "Unknown", "", "", r.clock())
+		}
 	}
 	if changed {
 		kind, reason = "ReconcilePending", "PreviousExecutionFinished"

@@ -136,3 +136,12 @@ func TestRunOmittedOverridesDoNotReplayExplicitNull(t *testing.T) {
 		t.Fatal("explicit null was treated as an absent override map")
 	}
 }
+
+func TestApprovalReadOnlyPeriodic(t *testing.T) {
+	f := makeOperatorFixture(t)
+	f.stack = strings.Replace(f.stack, `"status":`, `"spec":{"reconciliation":{"driftCheckMode":"ReadOnly"}},"status":`, 1)
+	f.stack = strings.Replace(f.stack, `"intent":{"generation":1}`, `"origin":"DriftCheck","intent":{"operation":"apply","generation":1}`, 1)
+	if _, err := f.run("approve", "stack", "team", "--plan-id", strings.Repeat("f", 64)); err == nil || f.created != "" {
+		t.Fatal("unclaimed periodic gate offered after ReadOnly")
+	}
+}

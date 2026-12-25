@@ -234,10 +234,18 @@ spec:
                   type: integer
                   format: int64
                   minimum: 0
+                driftObservation:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: Optional target-bound observation. Unknown breaks continuous coverage.
                 execution:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                   properties:
+                    reviewBinding:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      description: Optional review observation. Never an authorization.
                     baseIntent:
                       type: object
                       x-kubernetes-preserve-unknown-fields: true

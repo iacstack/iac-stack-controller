@@ -215,6 +215,7 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 			obj(next["check"])["closure"] = "Unknown"
 		}
 		r.completeScheduledCheck(o, next, run, caps, q)
+		r.observeCheck(o, q, next, run, caps)
 		o.Object["status"] = next
 		return true, ctrl.Result{Requeue: true}, r.Status().Update(ctx, o)
 	}

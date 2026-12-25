@@ -210,7 +210,7 @@ func TestExplicitGrantAndClosure(t *testing.T) {
 	sig := signal{Identity: req.Identity, UID: "job", Resolution: ex.Resolution{Reference: "commit", Binding: "target"}, Decision: "Allow", PlanID: id, ReviewDigest: id, SecretUID: "review"}
 	dec := M{"name": "decision", "value": "Allow"}
 	data := M{"name": "signal", "value": wire(sig)}
-	obj(p.Object["status"])["results"] = []any{data, dec, M{"name": "plan-id", "value": id}}
+	obj(p.Object["status"])["results"] = []any{data, dec, M{"name": "plan-id", "value": id}, M{"name": "metrics", "value": M{"n": "2"}}, M{"name": "notes", "value": ""}, M{"name": "links", "value": []any{}}}
 	param := M{"name": "plan-id", "value": id}
 	obj(w.Object["spec"])["params"] = []any{param}
 	children := map[string]*Object{"plan": p}

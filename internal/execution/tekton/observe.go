@@ -25,14 +25,19 @@ func State(o *Object) string {
 	}
 	return state
 }
-func results(o *Object) map[string]string {
+func results(o *Object, required ...string) map[string]string {
 	out := map[string]string{}
 	for _, v := range arr(obj(o.Object["status"])["results"]) {
 		k, value := str(obj(v)["name"]), str(obj(v)["value"])
-		if _, ok := out[k]; ok || k == "" || value == "" {
+		if _, ok := out[k]; ok || k == "" {
 			return nil
 		}
 		out[k] = value
+	}
+	for _, k := range required {
+		if out[k] == "" {
+			return nil
+		}
 	}
 	return out
 }
@@ -146,7 +151,7 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		}
 		return run, nil
 	}
-	data := results(plan)
+	data := results(plan, "signal", "decision", "plan-id")
 	var s signal
 	if len(data["signal"]) > 2700 || !ex.DecodeOutput(data["signal"], &s) || s.Identity != req.Identity || s.UID != uid || !req.AcceptsResolution(s.Resolution) || data["decision"] != s.Decision {
 		return bad()
@@ -217,7 +222,7 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		run.Approval = g
 		switch State(gate) {
 		case "True":
-			delivery := results(gate)
+			delivery := results(gate, "plan-id", "decision", "delivered-at")
 			g.DeliveredAt, _ = time.Parse(time.RFC3339Nano, delivery["delivered-at"])
 			if delivery["plan-id"] != s.PlanID || delivery["decision"] != "Approve" || g.DeliveredAt.IsZero() || !g.DeliveredAt.Before(deadline(pr, gate, g.ExpiresAt)) || str(spec["status"]) != "" {
 				return bad()
@@ -274,7 +279,7 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 	}
 	if native == "True" {
 		var result ex.Result
-		if State(apply) != "True" || !ex.DecodeOutput(results(apply)["result"], &result) || result.Identity != req.Identity || result.Outcome != ex.Verified || !ex.ValidDiagnostics(result.Diagnostics) {
+		if State(apply) != "True" || !ex.DecodeOutput(results(apply, "result")["result"], &result) || result.Identity != req.Identity || result.Outcome != ex.Verified || !ex.ValidDiagnostics(result.Diagnostics) {
 			return bad()
 		}
 		run.Phase = ex.Succeeded

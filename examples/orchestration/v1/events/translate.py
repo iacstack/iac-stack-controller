@@ -25,6 +25,10 @@ def request(stack, route, name):
     if (stack["apiVersion"] != "iacstack.io/v1alpha1" or stack["kind"] != "IaCStack"
             or (meta["namespace"], meta["name"], meta["uid"]) != (route["namespace"], route["name"], route["uid"])
             or meta.get("deletionTimestamp") or stack["spec"].get("suspend")
+            or stack["spec"].get("reconciliation", {}).get("mode") == "OnDemand"
+            or stack["spec"].get("lifecycle", {}).get("destroy")
+            or (route.get("environment") and route["environment"] !=
+                meta.get("labels", {}).get("iacstack.io/environment"))
             or caps["version"] != "v1" or caps["check"] is not True
             or caps["integrationHash"] != route["integrationHash"]
             or caps["generation"] != meta["generation"] or status["observedGeneration"] != meta["generation"]
@@ -68,6 +72,8 @@ class Translator:
             if existing:
                 if existing[0] != digest(e):
                     raise ValueError("Conflict")
+                if json.loads(existing[1])["spec"]["stackRef"]["uid"] != route["uid"]:
+                    raise ValueError("UnavailableTarget")
                 if existing[2]:
                     return existing[2]
                 body = json.loads(existing[1])
@@ -87,7 +93,10 @@ class Translator:
         except (TimeoutError, FileExistsError):
             result = None
         if not result:
-            result = self.api.get_check(route, name)
+            try:
+                result = self.api.get_check(route, name)
+            except FileNotFoundError:
+                result = None
         if not result:
             return "UnknownDelivery"
         m = result["metadata"]

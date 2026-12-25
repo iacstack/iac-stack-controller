@@ -20,3 +20,5 @@ Illustrative diff for a controlled migration. Record the previous owner, reposit
 4. To return, stop the new writer and drain it. Resolve every open receipt and exclude concurrent leases. Recheck state and target before reinstating the earlier authority. Never force unlock, restore stale state or replay an unknown effect.
 
 The concurrency test in test_kit.py models two namespaces competing for state and a VM. Losing an epoch invalidates the old writer. A real backend must enforce fencing at the point of mutation. Where that guarantee is absent, allow one owner only.
+
+The test_handover module transfers ownership of a provider-free local Terraform and OpenTofu state to a second session and back. It checks lineage, serial, resources, source and an empty plan. The previous epoch cannot reserve the target after transfer. An open receipt blocks return. This test keeps the same local backend and exercises a single-host lock. It cannot attest a remote lock, cloud resource or GitHub Actions deployment.

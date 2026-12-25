@@ -4,7 +4,7 @@ import json
 import sqlite3
 
 
-def record(source, resource, transition):
+def record(source, resource, transition, links=None):
     if transition not in {"Requested", "Reviewed", "Granted", "Claimed", "Started",
                           "Verified", "Blocked", "Unknown", "HistoryGap"}:
         raise ValueError("UnknownTransition")
@@ -19,7 +19,21 @@ def record(source, resource, transition):
     refs = {"resource": uid, "workflow": run.get("workflowUID"),
             "request": run.get("runRequest", {}).get("uid"),
             "decision": run.get("acceptedApproval", {}).get("recordUID"),
-            "claim": status.get("claim", {}).get("uid")}
+            "claim": status.get("claim", {}).get("uid"),
+            "gate": run.get("approval", {}).get("planID"),
+            "grant": run.get("grant", {}).get("id")}
+    if status.get("outputEvidence",{}).get("workflowUID") == refs["workflow"] and refs["workflow"]:
+        refs["proof"] = status["outputEvidence"].get("sha256")
+    if status.get("claim",{}).get("workflowUID") != refs["workflow"] or not refs["workflow"]:
+        refs.pop("claim", None)
+    # External correlations come from the installation's trusted audit adapter.
+    # Never accept a principal or review from arbitrary object annotations.
+    for k,v in (links or {}).items():
+        if k not in {"pullRequest","businessDecision","actorRef","postcondition"}:
+            raise ValueError("UnknownLink")
+        refs[k] = v
+    if any(v is not None and (not isinstance(v,str) or not 0<len(v)<=256) for v in refs.values()):
+        raise ValueError("InvalidLink")
     return dict(schema="evidence/v1", id=key, transition=transition, actor="Unknown",
                 refs={k: sha256(v.encode()).hexdigest() for k, v in refs.items() if v})
 
@@ -34,6 +48,13 @@ class LocalSink:
             db.execute("INSERT OR IGNORE INTO events VALUES (?,?,?)",
                        (item["id"], now, json.dumps(item, sort_keys=True)))
         return item["id"]
+
+    def history(self, uid):
+        resource = sha256(uid.encode()).hexdigest()
+        for at,body in self.db.execute("SELECT at,body FROM events ORDER BY rowid"):
+            event = json.loads(body)
+            if event["refs"].get("resource") == resource:
+                yield at,event
 
     def expire(self, cutoff):
         with self.db as db:

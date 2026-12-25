@@ -13,7 +13,7 @@ export PATH="$lab:$PATH"
 iacstack contract validate examples/typed-inputs/argo.yaml --output json
 iacstack contract test examples/typed-inputs/tekton.yaml --case C09 --output json
 cd examples/orchestration/v1
-python3 -B -m unittest -v test_kit test_integrations test_measure
+python3 -B -m unittest -v test_kit test_integrations test_measure test_governed test_handover test_qualification
 ```
 
 Check the exit code and proof level. Code 2 means invalid input, 5 operational failure and 6 insufficient evidence. Offline contract checks use no network, shell or engine. The [separate opt-in lab mode](cluster.md) is limited to enrolled plan-only fixtures. The separate tests invoke installed tools. Missing optional executables produce skips. The local module has no provider or backend. Terraform and OpenTofu use separate temporary directories. Ansible uses only localhost, a temporary marker and two passes. Shell writes one temporary setting. The tests remove the working directories on exit. Remove the local CLI when finished.
@@ -50,6 +50,19 @@ The two engine envelopes are compared for each recipe. [Argo](../../typed-inputs
 
 Keep the reviewer separate from the runner. Pin proposal, target, version, action, attempt and postcondition. Examples include certificate rotation and active version, agent installation and health, restart and new instance, package update and version, recovery and functional probe, VM stop and power state. Preserve the same attempt after a lost response. Confirm terminal closure and check the target before retrying. Report auxiliary failures separately. A notification failure never authorizes another apply.
 
-[events/translate.py](events/translate.py) takes a principal already authenticated by the caller. Preconfigure routes on the server. The sample creates Check requests only. The local rate cap is separate from the controller queue. A received UID proves request creation only. [evidence/export.py](evidence/export.py) advances a checkpoint after sink acknowledgment. Its local database is a fixture. It lacks a durable watch, identity attestation and production storage controls.
+[events/translate.py](events/translate.py) takes a principal already authenticated by the caller. Preconfigure routes on the server. The sample creates Check requests only. The local rate cap is separate from the controller queue. A received UID proves request creation only. [evidence/export.py](evidence/export.py) advances a checkpoint after sink acknowledgment. Its local database is a fixture. Use [the outbox](evidence/README.md) with an ordered source. The installation supplies identity attestation and production storage controls.
 
 See [migration](migration.md) and the [evaluation protocol](evaluation.md) for handover, coverage, operating costs and adoption measurements.
+
+## Governed lab path
+
+Use [test_governed.py](test_governed.py) as the executable composition example. The matrix exercises seven registrations on both envelope formats with three policies. It uses simulated authority. The fixture domain is ASCII and deliberately excludes secrets and arbitrary user commands. [sources.json](sources.json) pins the reusable code. These are file checksums. A deployed image digest must come from an independently reviewed build. Never enable a destination using a placeholder.
+
+1. Select one entry from recipes.json. Configure target, binding, action and expected result in a trusted Registration. Replace the local repository and version with the approved tuple when adapting it. Read request and native UID through the installed engine adapter. The minimum runner only inspects. For a governed run, [inspect](governed.py) compares scope and records the previous observation and artifact digest. Preserve the restricted proposal and artifact separately.
+2. Pass the proposal to [plan](envelopes.py). The storage adapter binds the reviewed bytes to the native UID and proposal. Map the returned fields onto the registered output names. On Argo, use the existing composable workflow steps for the gate and claim. On Tekton, use the plan, approval and apply roles in the [reference runner](../../tekton/execute.py). A denial or clean plan has no apply step. The sample does not create engine objects.
+3. On the writer, call Journal.execute with the original proposal. The installation must implement current, policy, reviewed, claim and closed against its authoritative records, including expiry, plan, grant, current scope and immutable attempt. Never deploy LabAuthority. Hold one durable journal per target ownership domain. Do not rely on SQLite to fence another host. Require a live backend fence. Return completion only after an independently observed postcondition. The example digest covers the approved public state and stays constant across attempts.
+4. A lost reply leaves a claim in doubt. Reopen the same journal and call recover with a confirmed external receipt and matching postcondition. Never clear a pending operation on a timeout. The sample does not attest the external authority.
+
+The local port creates one built-in terraform_data resource, checks a no-difference plan, requires a separate review for its retirement and verifies absence. It also runs the fixed local playbook, Shell and a versioned example. Temporary directories are disposed by the tests. [Provider ports](provider_ports.py) accept an installation-owned JSON call interface. The tests only supply doubles. A stop and a separately reviewed restoration must each satisfy their own readback. Intermediate power states remain unknown. No provider transport is enabled by default.
+
+For an independent distribution check, use tests/contract/conformance/distribute.py at the repository root. Repeat --consumer with each directory containing lock.json and v1. The optional --archive writes a new deterministic local tar only after verification. Reference-only cases still require independent evidence.

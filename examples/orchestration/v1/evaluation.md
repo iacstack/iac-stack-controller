@@ -27,3 +27,15 @@ For each tool, engine and placement, fix node sizes, worker count, payload size,
 Store request timings by profile and trial. Collect throughput, CPU, memory, storage, bytes, errors, throttling, conflicts, GET/LIST/WATCH and runner time per client. Record leader loss, election, attempt recovered, first safe decision and human investigation separately. Stop on duplicate risk or budget exhaustion. Compare receipt identity and effect before resuming.
 
 For each of two new users separately measure installation, first migration and second offering, with an unassisted baseline. Record elapsed seconds, edits, assistance, repeats and maintainer interventions. Ask the user to predict first sync, identify the workflow, adapt a step and recover a failure. Repeat changed steps in a clean environment. Do not replace missing participants with fixture data.
+
+## Review a receipt offline
+
+The qualification.py script accepts a review type (transition, curve, platform, adoption or web) and a JSON file. [test_qualification.py](test_qualification.py) has synthetic input examples for all five types. Use anonymous identifiers and numeric seconds. A successful review means only that the supplied fields are consistent. Keep the source evidence and authorization separate.
+
+- transition checks component inventory and digest per version, compatible readers and unchanged snapshots. Preserve a typed reader until typed records are gone.
+- curve groups by engine, tool and placement. The configuration fingerprint must cover all fixed settings. Collect idle, warm-up and trial metrics independently. Retain raw timings for nearest-rank quantiles.
+- platform compares reservation, workflow and claim around a leader change. Report cleanup and budget closure separately for each placement.
+- web checks Payments, denied Orders, three immutable sources, a separate Idle procedure and three incident sequences with HTTP 200 plus body confirmation on the same inventory reference. A matching sample is insufficient to prove target enrollment or HTTP traffic.
+- adoption checks six stage records for two distinct pseudonyms and requires the independent repeat.
+
+A gap, incomplete sample or identity change must remain visible in the evaluation report. A new sample cannot replace a failed one.

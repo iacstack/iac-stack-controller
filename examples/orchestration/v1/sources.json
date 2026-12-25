@@ -8,5 +8,15 @@
   "composable-pipeline/manual/workflow.yaml": "183262b9f808a6624725054e5d4debab081be6d081527150acf444152d7347f3",
   "composable-pipeline/combined/workflow.yaml": "fb004402a80fa439b35d4b964abdc07bd298200e38fec160484ee3a41986dc21",
   "day2-ondemand/stack.yaml": "4d56b6e718c1029f43bbc037b648c98c4b483fe45833becba71075127bf30f88",
-  "day2-ondemand/workflow.yaml": "4cbe4a88802dd5aae4694b0e6754d0570bb10bd68054574d03763988c89ab4e2"
+  "day2-ondemand/workflow.yaml": "4cbe4a88802dd5aae4694b0e6754d0570bb10bd68054574d03763988c89ab4e2",
+  "tekton/execute.py": "70e0810a8c4507828c13517605324431d71ac7d21247bcba48b09fc8efa45b5f",
+  "orchestration/v1/agent.yaml": "c94789248bd24392f9e8a62d9847f768d81cca639f2e6d7d4afee846b7417fc8",
+  "orchestration/v1/shell.sh": "50924d608be46f6c0ed2f06cb26bf28adef98020247fd9908d0aaa840bdf5eb6",
+  "orchestration/v1/runner.py": "069d22f70552d83abe944cd1d9aff653c135fa97d4752aae9ea2864e0a8ae932",
+  "orchestration/v1/recipes.json": "e4344432ad91d2242093b4a7c137fc879be026c3d5053d63cf38b15916d81f99",
+  "orchestration/v1/governed.py": "cf193422bf727fd50d4a16b75c0b569ad3a68d230202710ce49208853f40bb37",
+  "orchestration/v1/envelopes.py": "092e7b229cf153061b2544028e3e79c0968eb9165119df36acaba3981c7e38c7",
+  "orchestration/v1/provider_ports.py": "25f97a3d2689775554d73047a5b10ea4b81d5cf4ddc37cc301e317c7692109d1",
+  "orchestration/v1/local_ports.py": "2b56fdee34403f6eaac67b2423dda4c4aa540d09dd664a25048293e1a3c23f22",
+  "orchestration/v1/handover.py": "77f7251f0597da062d46609c3faabe96b415e0268b8c3b798d10ae83e68e83b7"
 }

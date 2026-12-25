@@ -109,3 +109,96 @@ class Integration(unittest.TestCase):
             sink.put = lambda *args: None
             self.assertFalse(export("lab", obj, "HistoryGap", sink, lambda *v: seen.append(v), 51))
             self.assertEqual(len(seen), 2)
+
+class WorkerTests(unittest.TestCase):
+    def test_eventbridge_and_gap(self):
+        from events.worker import Worker
+        from datetime import timedelta
+
+        class Delivery(Api):
+            def stack(self, route):
+                s = super().stack(route)
+                s["metadata"]["labels"] = {"iacstack.io/environment":"lab"}
+                return s
+
+            def get_check(self, route, name):
+                raise FileNotFoundError()
+
+        now = datetime(2026, 12, 25, 12, tzinfo=timezone.utc)
+        route = dict(namespace="payments", name="web", uid="one", integrationHash="a"*64,
+                     destination="payments-lab-web", environment="lab", busAccount="lab", region="local")
+        routes = {("bus", "ops", "web"): route}
+        raw = {"source":"ops","version":"0","id":"evt","account":"lab","region":"local",
+               "detail-type":"configuration.changed","time":now.isoformat(),
+               "detail":{"version":"v1","targetKey":"web","extra":"ignored"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            api = Delivery()
+            db = Path(tmp)/"events.db"
+            worker = Worker(db,routes,api,"lab")
+            with self.assertRaises(PermissionError):
+                worker.receive("bus",dict(raw,region="other"),now)
+            key = worker.receive("bus",raw,now)
+            self.assertEqual(worker.pump(now)[key],"UnknownDelivery")
+            worker.db.close()
+            worker = Worker(db,routes,api,"lab")
+            for offset in (1,3,7):
+                worker.pump(now+timedelta(seconds=offset))
+            self.assertEqual(api.count,1)
+            self.assertEqual(worker.db.execute("SELECT reason FROM dead").fetchone()[0],"UnknownDelivery")
+            self.assertEqual(worker.db.execute("SELECT count(*) FROM inbox").fetchone()[0],0)
+            self.assertNotIn("ignored",str(api.last))
+            worker.db.close()
+
+    def test_outbox_restart_and_expiry(self):
+        from evidence.journal import Outbox
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp)/"outbox.db"
+            sink = LocalSink(Path(tmp)/"sink.db")
+            real = sink.put
+            def lose(item, now):
+                real(item,now)
+                raise TimeoutError()
+            sink.put = lose
+            queue = Outbox(db)
+            event = dict(transition="Started",resource={"metadata":{"uid":"r","resourceVersion":"v1"}})
+            self.assertFalse(queue.follow("lab",lambda v:[event],sink,lambda:10))
+            self.assertIsNone(queue.resume("lab"))
+            queue.db.close()
+            queue = Outbox(db)
+            sink.put = real
+            def events(version):
+                self.assertEqual(version,"v1")
+                yield {"expired":True,"relistVersion":"v5"}
+            self.assertTrue(queue.follow("lab",events,sink,lambda:15))
+            self.assertEqual(queue.resume("lab"),"v5")
+            self.assertEqual(sink.db.execute("SELECT count(*) FROM events").fetchone()[0],2)
+            queue.db.close()
+            sink.db.close()
+
+
+class Correlation(unittest.TestCase):
+    def test_chain(self):
+        from evidence.journal import Outbox
+        with tempfile.TemporaryDirectory() as root:
+            db=Outbox(Path(root)/"outbox.db")
+            sink=LocalSink(Path(root)/"history.db")
+            run=dict(workflowUID="run-a", grant=dict(id="grant-a"), approval=dict(planID="plan-a"),
+                     acceptedApproval=dict(recordUID="approval-a"),runRequest=dict(uid="request-a"))
+            status=dict(execution=run, claim=dict(uid="claim-a",workflowUID="run-a"),
+                        outputEvidence=dict(workflowUID="run-a",sha256="a"*64))
+            item=dict(metadata=dict(uid="stack-a",resourceVersion="1"),status=status)
+            links=dict(pullRequest="private-pr",businessDecision="private-review",
+                       actorRef="private-actor",postcondition="private-check")
+            db.accept("lab",item,"Verified",1,links)
+            item["metadata"]["resourceVersion"]="2"
+            run["workflowUID"]="run-b"
+            db.accept("lab",item,"Started",2)
+            self.assertTrue(db.flush("lab",sink))
+            first,second=list(sink.history("stack-a"))
+            self.assertEqual(len(first[1]["refs"]),12)
+            self.assertNotIn("private-",str(first))
+            self.assertNotIn("proof",second[1]["refs"])
+            self.assertNotIn("claim",second[1]["refs"])
+            self.assertEqual(list(sink.history("other")),[])
+            db.db.close()
+            sink.db.close()

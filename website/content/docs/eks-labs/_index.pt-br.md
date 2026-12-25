@@ -1,7 +1,7 @@
 ---
 title: Quickstart no EKS
 linkTitle: Labs no EKS
-description: Crie e confira seu primeiro Security Group com Terraform no EKS.
+description: Revise o plano no terminal e aprove a criação de um Security Group no EKS Auto Mode.
 weight: 12
 aliases: ["/docs/getting-started/eks/"]
 toc_hide: true
@@ -155,10 +155,34 @@ ASSOC_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
 printf '%s %s %s\n' "$ROLE_ARN" "$ASSOC_ID" "$IACSTACK_BUCKET"
 ```
 
-**Leitura do plano.** A identidade AWS do Argo Server precisa de `s3:GetObject` para o caminho abaixo. Configure esse acesso na role dedicada do servidor com a plataforma. Mantenha o workspace binário e o estado fora dessa permissão.
+### Leitura do plano pelo Argo Server
+
+O servidor precisa ler `artifacts/aws-sg/*/review.txt` no bucket novo. Se ele já é gerenciado pela plataforma, peça esse acesso à equipe e pule o bloco abaixo. Em uma instalação nova e exclusiva do passo 2, associe uma segunda role ao servidor. Ela permite ler apenas a revisão em texto.
 
 ```bash
-printf 'arn:aws:s3:::%s/artifacts/aws-sg/*/review.txt\n' "$IACSTACK_BUCKET"
+SERVER_SA=$(kubectl -n "$ARGO_NS" get deployment argo-workflows-server \
+  -o jsonpath='{.spec.template.spec.serviceAccountName}')
+[[ -n "$SERVER_SA" && "$SERVER_SA" != default && "$SERVER_SA" != "$SA" ]] || exit 1
+READER_ROLE="iacstack-lab-review-$LAB_ID"
+jq --arg sa "$SERVER_SA" \
+  '.Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-service-account"] = $sa' \
+  trust.json > reader-trust.json
+jq -n --arg bucket "arn:aws:s3:::$IACSTACK_BUCKET" \
+  '{Version:"2012-10-17",Statement:[
+    {Effect:"Allow",Action:"s3:GetObject",Resource:($bucket+"/artifacts/aws-sg/*/review.txt")},
+    {Effect:"Allow",Action:"s3:ListBucket",Resource:$bucket,
+     Condition:{StringLike:{"s3:prefix":"artifacts/aws-sg/*/review.txt*"}}}
+  ]}' > reader.json
+READER_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$READER_ROLE" \
+  --assume-role-policy-document file://reader-trust.json --query Role.Arn --output text)
+aws iam put-role-policy --region "$AWS_REGION" --role-name "$READER_ROLE" \
+  --policy-name lab-review --policy-document file://reader.json
+READER_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
+  --cluster-name "$EKS_CLUSTER" --namespace "$ARGO_NS" --service-account "$SERVER_SA" \
+  --role-arn "$READER_ARN" --query association.associationId --output text)
+printf '%s %s\n' "$READER_ARN" "$READER_ID"
+kubectl -n "$ARGO_NS" rollout restart deployment/argo-workflows-server
+kubectl -n "$ARGO_NS" rollout status deployment/argo-workflows-server --timeout=5m
 ```
 
 ## 4. Instale o controller com o alias manual
@@ -377,7 +401,19 @@ Com a execução encerrada e o grupo ausente, limpe os recursos exclusivos deste
 unset IACSTACK_ARGO_TOKEN
 ```
 
-Remova o acesso de leitura do Argo Server. O bucket versionado continua gerando custos. Após o prazo de retenção, remova as versões, marcadores de exclusão e o bucket conforme a política da conta. Desinstale **apenas** as releases que você criou para esse lab.
+Se criou a role de leitura no passo 3, remova-a. Para um Argo compartilhado, peça à plataforma que revogue o acesso ao bucket.
+
+```bash
+(
+  set -eo pipefail
+  aws eks delete-pod-identity-association --region "$AWS_REGION" \
+    --cluster-name "$EKS_CLUSTER" --association-id "${READER_ID:?}"
+  aws iam delete-role-policy --region "$AWS_REGION" --role-name "${READER_ROLE:?}" --policy-name lab-review
+  aws iam delete-role --region "$AWS_REGION" --role-name "$READER_ROLE"
+)
+```
+
+O bucket versionado continua gerando custos. Após o prazo de retenção, remova as versões, marcadores de exclusão e o bucket conforme a política da conta. Desinstale **apenas** as releases que você criou para esse lab.
 
 ```bash
 helm uninstall iacstack-controller -n "$NS"

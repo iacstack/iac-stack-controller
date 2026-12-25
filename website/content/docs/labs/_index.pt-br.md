@@ -6,7 +6,7 @@ weight: 10
 
 Rode uma receita para ver o que acontece em um workflow. Escolha **Kind** para usar um cluster local descartável ou **AWS** se você já tem um EKS de sandbox. As trilhas são independentes.
 
-**Primeira execução: [Comece pelo quickstart em Kind]({{< relref "/docs/getting-started/quickstart" >}}).**
+**Roteiro recomendado: [aprovação manual]({{< relref "/docs/getting-started/manual-quickstart" >}}).** A receita atual de bootstrap Kind ainda usa apply direto; o novo primeiro provisionamento com gate gerenciado depende de homologação.
 
 ## Labs locais com Kind
 

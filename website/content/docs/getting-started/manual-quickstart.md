@@ -36,4 +36,4 @@ Use the [Kind]({{< relref "/docs/kind-labs" >}}) or [EKS]({{< relref "/docs/eks-
 
 ## Next steps
 
-[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) · [RunRequest]({{< relref "/docs/reference/run-requests" >}}).
+[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/drift-inspection" >}}) · [RunRequest]({{< relref "/docs/tutorials/event-run-inspection" >}}).

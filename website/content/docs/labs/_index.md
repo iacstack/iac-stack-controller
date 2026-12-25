@@ -7,7 +7,7 @@ aliases: ["/labs/"]
 
 Run a recipe to see what happens in a real workflow. Choose **Kind** for a disposable local cluster or **AWS** when you already have a sandbox EKS cluster. These are separate tracks.
 
-**First run: [Start the Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}).**
+**Recommended journey: [manual approval]({{< relref "/docs/getting-started/manual-quickstart" >}}).** The current Kind bootstrap still uses direct apply; managed first provisioning requires qualification.
 
 ## Local labs with Kind
 

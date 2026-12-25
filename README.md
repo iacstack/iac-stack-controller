@@ -13,7 +13,7 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 **Official website: [iacstack.io](https://iacstack.io/)** · [Documentation](https://iacstack.io/docs/) · [Releases](https://github.com/iacstack/iac-stack-controller/releases)
 
-**Default installation** requires Kubernetes and Argo Workflows. Reuse your existing modules, state, and scripts, but adapt execution steps to a registered Argo WorkflowTemplate. Start with [installation on Kubernetes](https://iacstack.io/docs/getting-started/helm/). The optional [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) needs neither AWS nor Argo CD.
+**Recommended learning path:** [Manual approval quickstart](https://iacstack.io/docs/getting-started/manual-quickstart/) (review, decide, verify). The simplified managed-approval first-provisioning recipe is still pending qualification. The existing [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) is a direct-apply bootstrap that needs neither AWS nor Argo CD. For an existing cluster, follow [installation on Kubernetes](https://iacstack.io/docs/getting-started/helm/); the default integration requires Argo Workflows. Use the [EKS labs](https://iacstack.io/docs/eks-labs/) only in an authorized AWS sandbox.
 
 ## v0.6.0
 

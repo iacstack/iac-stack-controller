@@ -32,6 +32,9 @@ Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts"
 - [Agende ou solicite uma reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure checagens periódicas ou solicite execução pela API do Kubernetes.
 - [Execute Day 2 sob demanda]({{< relref "/docs/tutorials/ondemand-day2" >}}): cadastre uma vez, peça install/verify e consulte o resultado local (v0.5.0).
 
+- [Inspecione drift agendado]({{< relref "/docs/tutorials/drift-inspection" >}}): exercício de diagnóstico e limites de v0.6.0.
+- [Inspecione uma RunRequest por evento]({{< relref "/docs/tutorials/event-run-inspection" >}}): pedido individual e acompanhamento do workflow.
+
 ## Conecte GitOps e governança
 
 - [Sincronize uma stack do Git com o Argo CD]({{< relref "/docs/tutorials/sync-from-git" >}}). O sync entrega a declaração; não substitui a aprovação em um workflow que a exige.

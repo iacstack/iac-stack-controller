@@ -36,4 +36,4 @@ Use a limpeza da receita [Kind]({{< relref "/docs/kind-labs" >}}) ou [EKS]({{< r
 
 ## Próximos passos
 
-[Direct e OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) · [RunRequest]({{< relref "/docs/reference/run-requests" >}}).
+[Direct e OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/drift-inspection" >}}) · [RunRequest]({{< relref "/docs/tutorials/event-run-inspection" >}}).

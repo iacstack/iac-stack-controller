@@ -74,6 +74,12 @@ def release_evidence():
 def process_path(path):
     """Covered by the offline process job, including contract fixtures and lint."""
     return (path in CONTROL or path in {
+        ".github/workflows/release-080.yml",
+        ".github/ci/hosted-080.py",
+        ".github/ci/hosted-080-tools.sh",
+        "tests/release/test_hosted_080.py",
+        "tests/release/quickstarts_080.py",
+
         ".github/workflows/container-images.yml", ".github/workflows/github-release.yml", ".github/workflows/release-candidate.yml",
         "docs/release-cycle.md", ".github/workflows/release.yml", ".github/ci/release-cycle.py",
         ".github/ci/release-cli.py", "docs/cli-distribution.md",

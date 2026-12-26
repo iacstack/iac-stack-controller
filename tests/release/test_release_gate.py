@@ -381,7 +381,9 @@ class ReleaseGate(unittest.TestCase):
         main = inspect.getsource(g.main)
         self.assertLess(main.index("review_check(review, h, data)"),main.index("promote(args, approval, approved_main)"))
         promote = inspect.getsource(g.promote)
-        self.assertLess(promote.index("helper.verify(manifest_path"),promote.index('"oras", "cp"'))
+        self.assertLess(promote.index("integrated_product("), promote.index("transfer_verified("))
+        transfer = inspect.getsource(g.transfer_verified)
+        self.assertLess(transfer.index("helper.verify(manifest_path"), transfer.index('"oras", "cp"'))
         self.assertNotIn("upload-artifact", inspect.getsource(g.stage))
 
 

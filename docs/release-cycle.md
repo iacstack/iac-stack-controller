@@ -12,6 +12,14 @@ Start from a clean checkout of the selected revision. Record the product SHA and
 | Publish | Use **Controller release** on protected main. Accept the exact chart, OCI layouts and packaged CLI. Record human G2, promote those bytes, verify anonymous consumption and Latest, then publish the official documentation. |
 | Improve | Compare selected jobs, elapsed time and saved reruns against the previous cycle. Propose a scoped change with evidence, acceptance tests and G3. |
 
+## Manual distribution for v0.8.0
+
+The maintainer can dispatch **Publish Controller 0.8.0** on main by typing the exact version. This one-version path accepts manual Quickstart qualification in place of the private evidence packet. It does not certify other suites or integrations. The input tree check binds runtime, build and licensing files to the tested product at b2720a2. The release tag identifies the integrated main revision, including the bilingual Tekton examples.
+
+The read-only job builds the source, images, Helm chart and six CLI archives on a hosted runner. It verifies inventories, notices, build provenance, the packaged controller scan and offline generation for both engines on three profiles. Only verified public distribution files are retained for one day. The publication job checks the complete file index, uploads CLI assets to a draft, verifies source availability before copying images and chart, and checks anonymous downloads before marking Latest. Retry a transport failure by rerunning only the failed job while its artifact is available. Never replace an existing tag with different bytes. After checking Latest, publish the bilingual site with the Documentation workflow.
+
+The private process below continues to apply to other versions.
+
 ## Qualification and invalidation
 
 | Change | Evidence required |

@@ -96,7 +96,7 @@ class Native(unittest.TestCase):
         self.assertEqual(set(ALL) - set(SHARED) - set(RECIPES), {"approval-guards", "policy-gate"})
         self.assertIn('python3 tests/eks/candidate.py >> "$GITHUB_ENV"', workflow)
         self.assertIn("ref: ${{ env.EKS_CANDIDATE_SHA }}", workflow)
-        self.assertNotIn("EKS_CANDIDATE_SHA:", workflow)
+        self.assertEqual(workflow.count("EKS_CANDIDATE_SHA:"), 1)
 
     def test_adaptation_requires_matching_reference(self):
         with self.assertRaises(ValueError):

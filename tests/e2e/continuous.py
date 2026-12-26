@@ -56,6 +56,20 @@ def wait_phase(lab, ticket, phase):
     return lab.wait(phase, read)
 
 
+def wait_claim(lab, ticket):
+    def read():
+        status = lab.stack(NAME)["status"]
+        run = status.get("execution", {})
+        if run.get("runRequest", {}).get("uid") != ticket["uid"]:
+            return None
+        assert not (run.get("finishedAt") or run.get("observationEndedAt")), "Execution ended before claim"
+        claim = status.get("claim")
+        if claim:
+            assert claim["workflow"] == run["workflow"] and claim["intentHash"] == run["intentHash"]
+            return run
+    return lab.wait("technical claim", read)
+
+
 def exercise(lab):
     with checkpoint("admission"):
         # The shared fixture calls its private script with "mutate". Keep that
@@ -103,8 +117,7 @@ def exercise(lab):
         blocker = lab.config_uid(other)
         lab.control(NAME, "hold")
         active = submit(lab, "partial", {"cidr": CHANGE, "second": "true"})
-        lab.wait("technical claim", lambda: lab.stack(NAME)["status"].get("claim"))
-        current = lab.execution(NAME)
+        current = wait_claim(lab, active)
         assert current["sequence"] == 3 and current["runRequest"]["uid"] == active["uid"]
         queued = submit(lab, "concurrent")
         assert wait_phase(lab, queued, "WaitingForExecution")["reason"] == "StackBusy"

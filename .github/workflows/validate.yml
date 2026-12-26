@@ -17,6 +17,16 @@ permissions:
   contents: read
   actions: read
 jobs:
+  report-validation:
+    name: Synthetic report formatting only
+    if: github.event_name == 'pull_request' && !inputs.release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Compare captured markers with the expected report
+        run: python3 -I -B tests/e2e/test_report_pipeline.py
   scope:
     runs-on: ubuntu-latest
     outputs:

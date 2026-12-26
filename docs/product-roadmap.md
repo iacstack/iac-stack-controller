@@ -1,5 +1,123 @@
-# IaC Stack product roadmap
+# IaC Stack ecosystem roadmap
 
+> **Adoption first.** This is the unified strategy for IaC Stack Controller, CLI, IaC Policy Gate, Backstage and MCP. The two roadmap tracks below describe priorities and future opportunities, not release commitments, dates, support claims or automatic acceptance criteria. The historical roadmap and its detailed acceptance records remain preserved below.
+
+IaC Stack is a contract-oriented Kubernetes controller for infrastructure provisioning and Day-2 operations. It lets engineers bring existing Terraform/OpenTofu modules, Ansible playbooks, scripts and native workflows into governed, observable execution without rewriting their automation. The controller reconciles intent and coordinates lifecycle; the registered workflow and runner own tool-specific execution, policies and verification. The state backend remains independent.
+
+## Guiding decision
+
+- Finish qualification of the 0.8 candidate without expanding its scope. Use its supported contract, once qualified, as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the candidate.
+- Explore the adoption potential of that contract before expanding the controller. Learn from real installation and integration obstacles. Prefer changes to examples, documentation, runners, CLI and clients wherever they solve the problem.
+- After this adoption work, decide from evidence whether an intermediate release is necessary or whether to proceed towards the first stable 1.0 release. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
+- Product opportunities are unscheduled and generally intended for consideration after stability is established. **Intelligent Planning & Drift** is the sole strategic initiative worth evaluating for earlier delivery if concrete adoption evidence justifies it; it is not a release gate. All other opportunities require their own prioritization and review.
+- Keep the ecosystem modular, preserve the execution contract and existing governance, and distinguish observed results from unknown or unverified behavior. No change of roadmap priority changes authorization, policy or qualification requirements.
+
+## Track 1 — Adoption roadmap
+
+**Goal:** help a new engineer understand, install and use the product with their existing automation, without requiring the maintainers to guide every step.
+
+### A. Terraform and OpenTofu
+
+- Three concise, linear Quickstarts: Kind with local PVC, an existing Kubernetes cluster with its StorageClass, and EKS with S3. Use manual approval for the initial journey. Explain all prerequisites, identity and resource changes; show the relevant intent YAML and how to clean up.
+- Use the CLI's workflow generation and deterministic contract validation when qualified. Retain native, editable Argo and Tekton reference manifests and engineer-owned scripts; no mandatory abstraction or second execution engine.
+- Separate guides for Direct Apply, Manual Approval and Policy Gate; demonstrate plan, review, apply, verification, drift, no-change and governed cleanup where supported.
+- Explain state ownership, backend choices, workflow requirements and differences between Terraform and OpenTofu. Clearly distinguish local examples, AWS sandbox evidence and release qualification.
+
+### B. Ansible reference workflows
+
+Develop two optional, generic recipes through Ansible Runner:
+
+1. **Direct Execution:** run an engineer-defined playbook and verify its intended result.
+2. **Check & Approval:** check/diff where supported, present bounded evidence for review, execute after the required approval, and verify the result.
+
+The reference runner accepts the playbook reference, inventory and native JSON extra variables, with optional tags or host limits as appropriate to the recipe. Use documented directory conventions and explicit, versioned dependencies; support operator-selected execution environments. The engineer owns playbooks, roles, collections, inventory, identity and runtime configuration. The controller does not infer or install Ansible dependencies or interpret the playbook.
+
+Normalize available execution events and statistics into sanitized evidence of tasks, changed/unchanged results, failed and unreachable hosts. Check Mode is a partial prediction, not a Terraform saved plan and not a guarantee of no external effects for arbitrary playbooks. Expose incomplete observations and unsupported capabilities honestly.
+
+Start with a disposable Nginx configuration example, demonstrate observed configuration drift and verification, and then validate additional Day-2 recipes as justified.
+
+### C. Shell integration and SDK
+
+Develop a small, optional Shell integration library around the supported CLI and execution contract. Make it easier for engineers to retain existing scripts and emit progress, outcomes, observed changes, authorized output references and verification evidence.
+
+Provide a simple example and, when appropriate, distinct inspection, review, execution and verification phases. Script behavior, error handling, idempotence and postconditions remain implementation-owned. A successful process exit alone is not proof that the desired condition was reached. The library is neither an executor nor a new permission surface. Do not impose one script layout or require a separate controller.
+
+### D. Day-2, events and operational adoption
+
+- Demonstrate approved operations on disposable lab resources, such as power-state management and configuration verification. Model no-change, failure, incomplete evidence and confirmed results accurately.
+- Show optional external event integrations as requests to the existing orchestration model. Start with observation and human-reviewed actions; any operational automation remains operator-owned, scoped, explicitly authorized and subject to the existing governance. Do not promise remediation for arbitrary events or targets.
+- Use supported schedules, on-demand requests, drift detection, suspension and observed outcomes in coherent problem-oriented examples.
+- Prefer one reusable recipe to many nearly identical variants. Test the intended workflow on its actual supported engine and environment; capture evidence for the specific version.
+
+### E. Experience, knowledge and community
+
+- Organize the learning path by problems engineers recognize: provision existing modules, govern a change, configure a server, operate a resource, investigate a failed or drifting stack, consume a Golden Path.
+- Maintain concise English and Portuguese documentation with visible manifests and clear commands. Offer deeper guides separately.
+- Backstage: demonstrate platform authors publishing reusable, versioned offerings and squads consuming them through reviewed GitOps. Keep organization-specific rules and permissions with the host platform, not an imposed plugin data model.
+- MCP: guided, version-aware product knowledge, workflow drafts, deterministic validation guidance and sanitized, user-reviewed product feedback. Retain independent non-AI CLI/documentation paths. See the [MCP roadmap](https://github.com/iacstack/iacstack-mcp/blob/main/ROADMAP.md).
+- Use short problem-led demonstrations and longer walkthroughs where additional explanation helps, with English narration and Portuguese subtitles; link each demonstrated recipe to the corresponding guide. Recruit external lab testers and ask them to complete at least one unassisted journey.
+- Measure installation success, time to first valid workflow, manual changes, diagnostic clarity, successful completion and independent feedback. Record the first blocker and distinguish documentation, integration, environment and product defects.
+
+## Track 2 — Product roadmap (unscheduled)
+
+These initiatives consolidate future research and existing candidates. They are optional capabilities, not promises for a particular version. Evaluate what already exists on the qualified baseline before proposing any new contract.
+
+### 1. Intelligent Planning & Drift
+
+The existing [roadmap initiative](https://github.com/iacstack/iac-stack-controller/issues/1#issuecomment-8090761410) remains the most promising strategic opportunity to evaluate if adoption establishes a need.
+
+- **Structured Change Summary:** bounded, sanitized change summaries for Terraform/OpenTofu and comparable evidence for other tools when supported. Distinguish create, update, delete, replacement, changed outputs, destructive operations and unknown values. Do not treat different preview mechanisms as equivalent.
+- **Drift Evidence & Classification:** distinguish previous observations, observed infrastructure and desired configuration; differentiate external changes, intent changes, mixed changes, convergence and incomplete observation. Correlate evidence with the actual revision, attempt and policy decision. Attribute cause only when supported by evidence. Consider bounded observation history and retention.
+- **Output Contracts V2:** build on existing dependency and output evidence, evaluate granular fingerprints and declared consumer dependencies, and selective checks for genuinely affected consumers. Coordinate with the [Backstage roadmap](https://github.com/iacstack/backstage-plugin-iacstack/blob/main/ROADMAP.md) on dynamic cross-stack output bindings. Values stay in authorized execution flows or approved external stores; no raw state exposure or implicit apply authorization.
+
+The workflow and runner extract evidence. The controller can use appropriate bounded contract data for lifecycle and impact; CLI, Backstage, MCP and observability clients present it within their existing boundaries.
+
+### 2. Intelligent Automation & Verification
+
+A separate opportunity, applicable to Ansible, Shell, Terraform/OpenTofu and other tools:
+
+| Pillar | Intent |
+| --- | --- |
+| Structured Execution Evidence | Explain what actually happened during a workflow using bounded, sanitized results rather than only logs. |
+| Target Coverage | Distinguish expected, observed, completed, missing and inconclusive targets when the workflow can establish those facts. |
+| Postcondition Verification | Verify the intended outcome instead of relying solely on process exit or an accepted asynchronous request. |
+| Idempotency & Convergence | Assess whether the automation reaches and maintains the desired condition, where its semantics support an appropriate check. |
+| Automation Capabilities | Evaluate explicit, optional and verifiable declarations of preview, drift, evidence, verification, coverage and output capabilities, including unsupported and partial states. |
+
+Begin with reference implementations and clients; do not assume a new controller schema is required. A capability declaration cannot grant authorization. Any future recovery/checkpoint model must distinguish confirmed results from unknown ones and preserve existing governance; it cannot authorize skipping steps or repeating uncertain changes.
+
+### 3. Operations, governance and observability
+
+Preserve the [feature candidates backlog](feature-candidates.md), with no duplication of delivered behavior:
+
+- Operational status, actionable diagnostics, bounded history and immutable evidence references.
+- Fleet observability, trustworthy metrics and optional dashboards, without high-cardinality or sensitive data in controller status or metrics.
+- Resolved module/provider version inventory, shared-module impact and progressive rollout patterns.
+- Drift-remediation quarantine, lifecycle expiry and inter-stack exclusion only where a demonstrated gap remains after existing capabilities are evaluated.
+- State-lock and interrupted-execution diagnosis, preserving backend ownership and existing recovery rules.
+- Independent Policy Gate and MCP improvements, with their own compatibility, review and qualification.
+
+### 4. Further opportunities
+
+Consider planning/observation performance and freshness, reference patterns for protecting state and plan artifacts, brownfield discovery and governed adoption, and other integrations only where adopter needs justify investment. Keep them in the unscheduled backlog; favor tool-native features and reference recipes before adding product contracts.
+
+## Decision and qualification criteria
+
+A future core change must solve a reproducible adopter problem, provide meaningful value across supported workflows, and not be adequately solved in documentation, a reference runner, CLI or client. Define acceptance evidence, compatibility, responsibilities and lifecycle implications during maintained issue/design review. Use the existing process and human approvals; preserve ADRs, evidence and previous behavior. No future capability is an automatic prerequisite for 1.0.
+
+The stable release must be understandable and usable by new adopters, with independently qualified artifacts, supported installation and migration, reliable lifecycle and documented contracts, proportionate functional coverage, diagnostics, and real user feedback. Preserve version-specific and environment-specific evidence. Do not move qualification gates or reinterpret incomplete results to achieve a release.
+
+## Related records and historical planning
+
+The [feature candidates](feature-candidates.md), [execution contract](iacstack-execution-contract.md), [release process](../RELEASE_PROCESS.md), [Backstage roadmap](https://github.com/iacstack/backstage-plugin-iacstack/blob/main/ROADMAP.md) and [MCP roadmap](https://github.com/iacstack/iacstack-mcp/blob/main/ROADMAP.md) retain component details and design history. This document is the ecosystem-level prioritization; component status must be verified against actual released versions and evidence.
+
+---
+
+# Historical roadmap archive
+
+> The material below preserves original milestones, dates, links, acceptance details and historical decisions for traceability. Its release dates, phase ordering, version assignments and statements of then-current support are **historical rather than current commitments**. The adoption-first strategy and unscheduled product opportunities above take precedence. Do not infer current capabilities from this archive.
+
+## Original product roadmap
 IaC Stack is a Kubernetes controller for orchestrating provisioning and Day-2 operations. It reconciles the declared intent, coordinates executions and records outcomes. The registered workflow owns the tool-specific steps, policy evaluation and infrastructure changes. Argo Workflows is the supported execution engine today.
 
 > Potential improvements without dates or delivery commitments are tracked separately in the [feature candidates backlog](feature-candidates.md). They are not release gates or committed roadmap items.

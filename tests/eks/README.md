@@ -9,7 +9,7 @@ a simulação local não reproduz. Não é teste de carga e não publica release
 
 A fonte do Controller vem de [candidates.json](candidates.json). Para trocar a versão, adicione um ID novo com commit e árvore completos, atualize `active`, execute `python3 tests/eks/candidate.py --sync` na raiz e inclua o YAML gerado no mesmo PR. O gate de release lê os dois campos literais e o CI offline rejeita divergências. Não reatribua IDs nem remova registros de sessões pendentes. O perfil v050 nomeia a suíte de regressão, não a versão do produto. A aprovação dessas fixtures não comprova Kind, EKS, Backstage ou MCP.
 
-Passe o mesmo `-f candidate=controller-080-rc2` em preflight, up, test e down. A ausência do campo seleciona a entrada ativa. Não troque a ativa durante uma sessão. IDs anteriores continuam disponíveis explicitamente para diagnose e down, com a confirmação exata de destruição e as verificações de propriedade originais.
+Passe o mesmo `-f candidate=controller-080-fc910ff` em preflight, up, test e down. A ausência do campo seleciona a entrada ativa. Não troque a ativa durante uma sessão. IDs anteriores continuam disponíveis explicitamente para diagnose e down, com a confirmação exata de destruição e as verificações de propriedade originais.
 
 O workflow parte exclusivamente de
 `test/alpha3-eks-homologation`, com a identidade e o ambiente aws-e2e existentes.
@@ -21,7 +21,7 @@ anterior antes do próximo motor. Nunca recrie a sessão para repetir uma falha.
 ### Auto Mode e PVC · pendente de plataforma e execução
 
 O pin permite revisar a fonte. O template atual usa nós gerenciados e o runner
-da sessão usa S3. Essa sessão não comprova o [guia com PVC](https://github.com/iacstack/iac-stack-controller/blob/85eb605a63d3e24bf37dfe5bd5a6861534983a5f/website/content/docs/eks-labs/_index.md).
+da sessão usa S3. Essa sessão não comprova o [guia com PVC](https://github.com/iacstack/iac-stack-controller/blob/fc910ff087a2c9f39060839e671d2b7bf98beffd/website/content/docs/eks-labs/_index.md).
 Antes de provisionar, a plataforma precisa validar os [pré-requisitos do Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/automode-get-started-cli.html),
 o ciclo de vida dos volumes e uma associação Pod Identity dedicada ao runner
 do guia, sem acesso S3. Não reutilize a identidade da suíte S3 para esse caso.

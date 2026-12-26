@@ -76,7 +76,7 @@ class ProfileGuards(unittest.TestCase):
         workflow = (HERE.parents[1] / ".github/workflows/eks-homologation.yml").read_text()
         self.assertIn('python3 tests/eks/candidate.py >> "$GITHUB_ENV"', workflow)
         self.assertIn("ref: ${{ env.EKS_CANDIDATE_SHA }}", workflow)
-        self.assertNotIn("EKS_CANDIDATE_SHA:", workflow)
+        self.assertEqual(workflow.count("EKS_CANDIDATE_SHA:"), 1)
         self.assertNotIn(preflight.OLD_SOURCE, workflow)
         self.assertIn("if: inputs.operation != 'diagnose' && inputs.operation != 'preflight'", workflow)
         self.assertIn("EKS_QUALIFICATION_PROFILE: 'v050'", workflow)

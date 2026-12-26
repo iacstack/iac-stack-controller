@@ -50,6 +50,25 @@ do PVC. Confirmar destroy do SG antes de remover state e verificar PV/EBS residu
 Validar separadamente a referência avançada S3, incluindo conflito e liberação
 do lockfile, preservação do state e consulta dos artefatos.
 
+#### Evidência de armazenamento e identidade
+
+- Antes do primeiro uso, confirmar Auto Mode, capacidade, uma única classe
+  padrão EBS criptografada e a associação Pod Identity exclusiva do guia.
+  A associação e o pod de sondagem da suíte S3 não provam o principal efetivo
+  dos pods de plan e apply. Conferir cada principal em evidência autorizada.
+- Com o state vinculado, correlacionar o UID do PVC, o UID do PV e o identificador
+  EBS do CSI. Repetir após a recuperação do pod e confirmar o mesmo vínculo
+  e o mesmo recurso no plano seguinte. O teste offline `state_binding`
+  compara metadados sintéticos e não lê state. Uma troca do volume exige
+  investigação e não comprova recuperação.
+- Manter o PVC enquanto o efeito for incerto. Após confirmar o destroy,
+  verificar a remoção dos volumes de state e workspace pelos IDs registrados.
+  O inventário de nós e tags pode omitir EBS já desacoplado e sem tags.
+  Não excluir por semelhança de nome nem declarar limpeza sem a prova.
+
+O [caso Tekton aws-state](rfc/native-parity.md) mantém o transporte S3
+da suíte de paridade. Ele não executa o guia de PVC.
+
 ## Preparar uma vez
 
 1. Execute o [bootstrap de IAM, S3 e ECR](README-iam.md) **na conta dedicada do lab**.

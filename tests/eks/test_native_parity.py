@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "suite"))
-from rfc.infra import Infra, pipeline, RECIPES, SHARED, stack_runs
+from rfc.infra import Infra, check_aws_attempt, pipeline, RECIPES, SHARED, stack_runs
 from rfc.native_build import adapt, build
 from run import ALL, CASES, native_segment
 
@@ -133,8 +133,22 @@ class Native(unittest.TestCase):
                 self.assertNotIn("finally", spec)
                 plan, gate, apply = spec["tasks"]
                 self.assertEqual(gate["taskRef"]["kind"], "IaCStackApprovalGate")
+                marker = "iacstack-contract-role"
+                for task in (plan, gate, apply):
+                    values = [p["value"] for p in task["params"] if p["name"] == marker]
+                    self.assertEqual(values, ["v1." + task["name"]] if recipe == "aws" else [])
+                if recipe == "aws":
+                    self.assertEqual(len(gate["params"]), 2)
+                    self.assertEqual(apply["runAfter"], ["approval"])
+                    self.assertNotIn("taskSpec", gate)
+                    for task in (gate, apply):
+                        self.assertIn(dict(name="plan-id", value="$(tasks.plan.results.plan-id)"),
+                                      task["params"])
+                    self.check_aws_receipts(spec)
                 for task in (plan, apply):
                     self.assertNotIn("retries", task)
+                    declared = [p["type"] for p in task["taskSpec"]["params"] if p["name"] == marker]
+                    self.assertEqual(declared, ["string"] if recipe == "aws" else [])
                     (step,) = task["taskSpec"]["steps"]
                     env = {x["name"]: x["value"] for x in step["env"]}
                     self.assertEqual(env["PROFILE"], engine)
@@ -143,6 +157,18 @@ class Native(unittest.TestCase):
                     self.assertNotIn("AWS_SECRET_ACCESS_KEY", env)
         with self.assertRaises(AssertionError):
             pipeline(template, lab, "unregistered", "image")
+
+    def check_aws_receipts(self, spec):
+        pr = dict(metadata=dict(uid="run"), spec=dict(pipelineSpec=spec))
+        gate = dict(workflowUID="run", preview=dict(workflowUID="run"), nodeID="g")
+        pending = dict(workflowUID="run", sequence=1, approval=gate, children=dict(plan="p", approval="g"))
+        done = dict(workflowUID="run", sequence=1, children=dict(plan="p", approval="g", apply="a"))
+        check_aws_attempt(pr, pending, done)
+        for delta in (dict(workflowUID="other"), dict(sequence=2),
+                      dict(children=dict(done["children"], plan="other")),
+                      dict(children=dict(done["children"], apply="g"))):
+            with self.assertRaises(AssertionError):
+                check_aws_attempt(pr, pending, dict(done, **delta))
 
     @unittest.skipUnless(
         (CANDIDATE / "examples/tekton/terraform.yaml").exists(), "set PARITY_CANDIDATE to pinned source"

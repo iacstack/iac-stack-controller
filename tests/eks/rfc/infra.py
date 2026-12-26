@@ -11,6 +11,9 @@ from rfc.matrix import Matrix, install, validate_image
 from rfc.tekton import Experimental
 from v050.profile import Qualification, assert_conflict, assert_immutable_rejection
 
+ROLE_PARAM = "iacstack-contract-role"
+AWS_ROLES = {"plan": "v1.plan", "approval": "v1.approval", "apply": "v1.apply"}
+
 RECIPES = (
     "direct",
     "manual",
@@ -57,6 +60,12 @@ def pipeline(template, lab, recipe, image):
     p["metadata"].update(namespace=lab.ns, name="compose-" + recipe)
     p["spec"].pop("workspaces")
     for task in p["spec"]["tasks"]:
+        # Exercise RFC 010 on the existing mutable SG case. Keep the other
+        # recipes literal and leave the gate, DAG and runner commands intact.
+        if recipe == "aws":
+            task["params"].append(dict(name=ROLE_PARAM, value=AWS_ROLES[task["name"]]))
+            if task["name"] != "approval":
+                task["taskSpec"]["params"].append(dict(name=ROLE_PARAM, type="string"))
         if task["name"] == "approval":
             continue
         task.pop("workspaces")
@@ -99,6 +108,24 @@ def pipeline(template, lab, recipe, image):
                 )
         step["env"].extend(dict(name=k, value=v) for k, v in env.items())
     return p
+
+
+def check_aws_attempt(pr, pending, completed):
+    """Compare the admitted inline recipe and the two observed execution receipts."""
+    tasks = pr["spec"]["pipelineSpec"]["tasks"]
+    markers = {t["name"]: [p["value"] for p in t["params"] if p["name"] == ROLE_PARAM]
+               for t in tasks}
+    require(len(tasks) == len(AWS_ROLES) and markers == {k: [v] for k, v in AWS_ROLES.items()},
+            "Expected explicit roles on the AWS fixture")
+    gate = pending["approval"]
+    require(pr["metadata"]["uid"] == pending["workflowUID"] == completed["workflowUID"]
+            == gate["workflowUID"] == gate["preview"]["workflowUID"]
+            and pending["sequence"] == completed["sequence"], "AWS attempt changed")
+    before, after = pending["children"], completed["children"]
+    require(before["approval"] == gate["nodeID"] == after["approval"]
+            and before["plan"] == after["plan"] and not before.get("apply")
+            and all(after.get(role) for role in AWS_ROLES)
+            and len({after[role] for role in AWS_ROLES}) == 3, "AWS role receipts disagree")
 
 
 class Infra(Experimental):

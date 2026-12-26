@@ -1087,6 +1087,10 @@ fi
         wait(deleted, "IaCStack destroy did not finish")
         require(not self.security_groups(name), "IaCStack destroy left an AWS security group")
         self.no_lock(name)
+        if native:
+            # Purely inspect the retained snapshots after the existing cleanup.
+            from rfc.infra import check_aws_attempt
+            check_aws_attempt(workflow, run, stable)
 
     def adoption(self):
         name = "compose-adoption"

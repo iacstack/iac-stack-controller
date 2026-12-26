@@ -4,6 +4,15 @@
 
 The protected workflow continues to guard repository, actor, session, sandbox account, cluster endpoint, candidate tree and AWS environment. The staging branch cannot run the EKS job. Start on a fresh session with the two Tekton rounds. Never start Tekton-only after an Argo installation. After both native jobs have cleaned up their workloads and identities, run the Argo jobs on that same session. The Argo controller must not enable Tekton aliases. Record the remaining engine CRDs and do not claim this second phase as an Argo-only cluster. The default `full` job still exercises Argo. Use the existing preflight, provision, test, cleanup and evidence processes. The native test skips Argo bootstrap, requires its CRD to be absent and installs the pinned Tekton release in a fresh sandbox. The two binary runs can share the same dedicated native session sequentially, using distinct run namespaces, service accounts, image digests and state keys.
 
+The existing `aws-state` case uses the explicit RFC 010 markers for plan,
+approval and apply with both binaries. All other infrastructure recipes remain
+literal. The admitted inline PipelineRun spec and the pending and completed
+Apply receipts are compared after the existing destroy and lock checks.
+The comparison uses snapshots already collected by this case, adds no API
+calls and does not independently attest a caller or a live AWS principal.
+These task names belong to this fixture only. Its S3 backend and private
+workspace are separate from the Auto Mode PVC quickstart.
+
 ## Inventory
 
 | Shared case | Native assertion | Boundary |

@@ -15,6 +15,8 @@ Escolha um guia e siga até a limpeza. Use [o plugin]({{< relref "/docs/getting-
 
 A aprovação vale para o plano revisado. Antes de alterar o recurso, o runner ainda precisa obter a autorização técnica do controller e confirmar o claim.
 
+**Quickstarts com Tekton experimental** · [Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
+
 ## Configuração e próximos passos
 
 [Instalação com Helm]({{< relref "/docs/getting-started/helm" >}}) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}})

@@ -5,6 +5,7 @@ import unittest
 
 import yaml
 
+from candidate import resolve
 from v050.preflight import source_preflight
 
 
@@ -53,7 +54,8 @@ class AutoMode(unittest.TestCase):
         candidate = Path(os.environ["EKS_CANDIDATE_DIR"])
         workflow = Path(__file__).resolve().parents[2] / ".github/workflows/eks-homologation.yml"
         env = yaml.safe_load(workflow.read_text())["jobs"]["session"]["env"]
-        source_preflight(candidate, env["EKS_CANDIDATE_SHA"], env["EKS_EXPECTED_CANDIDATE_TREE"],
+        pin = resolve()
+        source_preflight(candidate, pin["commit"], pin["tree"],
                          env["EKS_QUALIFICATION_PROFILE"])
         lab = candidate / "website/static/examples/eks-lab"
         runner = next(yaml.safe_load_all((lab / "quickstart-runner.yaml").read_text()))

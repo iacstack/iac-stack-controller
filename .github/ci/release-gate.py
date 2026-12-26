@@ -968,6 +968,19 @@ def promote(args, approval, approved_main):
     need(git(CONTROL, "rev-parse", "HEAD") == approved_main,
          "Promotion requires the exact current trusted main control checkout")
     integrated_product(CONTROL, approval, approved_main)
+    manifest, source_proof = transfer_verified(args, approval["candidateSHA"],
+                                               approval["manifestSHA256"], approval["bundleIndexSHA256"])
+    receipt = promotion_receipt(manifest, approval, approved_main, source_proof)
+    out = args.private / "promotion.json"
+    if out.exists():
+        need(read(out) == receipt, "Existing promotion receipt differs")
+    else:
+        write(out, receipt)
+    print("PASS: promoted exact accepted digests; anonymous source and manifest reads verified. No GitHub release/tag created.")
+
+
+def transfer_verified(args, candidate_sha, manifest_sha, index_sha):
+    """Publish only the caller-verified bundle. Never overwrite registry tags."""
     # Verify existing Git tag identity (if any) before copying anything.
     # A different tag is never overwritten.
     existing = subprocess.run(["git", "ls-remote", "--tags", "https://github.com/" + REPO,
@@ -976,13 +989,14 @@ def promote(args, approval, approved_main):
     refs = dict((ref, value) for value, ref in (line.split() for line in existing.stdout.splitlines()))
     if refs:
         tag = "refs/tags/" + args.version
-        need(refs.get(tag + "^{}", refs.get(tag)) == approval["candidateSHA"], "Existing Git tag differs")
+        need(refs.get(tag + "^{}", refs.get(tag)) == candidate_sha, "Existing Git tag differs")
     token, actor = os.environ.get("GH_TOKEN"), os.environ.get("GITHUB_ACTOR")
     need(token and actor, "Explicit authorized registry credentials required")
     bundle = args.private / "bundle"
     manifest_path = bundle / "manifest.json"
     manifest = read(manifest_path)
-    need(sha(manifest_path) == approval["manifestSHA256"], "Approved manifest changed")
+    need(sha(manifest_path) == manifest_sha and manifest["source_sha"] == candidate_sha
+         and manifest["version"] == args.version, "Approved manifest changed")
     spec = importlib.util.spec_from_file_location("release_source", args.candidate / ".github/ci/release-source.py")
     helper = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(helper)
@@ -1007,7 +1021,7 @@ def promote(args, approval, approved_main):
             else:
                 need(re.search(r"MANIFEST_UNKNOWN|NAME_UNKNOWN|404\s*Not\s*Found|manifest unknown|name unknown|: not found",
                                actual.stderr, re.I), "Cannot verify registry destination state")
-        # G2 authorizes the specific source and binaries, in that order.
+        # Both callers authorize source before binaries.
         # Publish source only, then prove actual anonymous access before
         # allowing any non-source copy. The legacy fixed-version gate is
         # neither invoked nor relaxed; this gate is independent.
@@ -1016,7 +1030,7 @@ def promote(args, approval, approved_main):
         need(source_proof["sha256"] == manifest["source_archive_sha256"], "Source anonymous access proof differs")
         # Detect private transport drift again before public binary writes.
         need(read(args.private / "bundle-index.json") == {"schema": 1, "files": inventory(bundle)}
-             and sha(args.private / "bundle-index.json") == approval["bundleIndexSHA256"], "Accepted bundle changed")
+             and sha(args.private / "bundle-index.json") == index_sha, "Accepted bundle changed")
         for target, ref in targets.items():
             want = manifest["digests"][target]
             if target not in skip:
@@ -1037,13 +1051,7 @@ def promote(args, approval, approved_main):
             actual = json.loads(subprocess.check_output(["oras", "manifest", "fetch", "--registry-config", str(config),
                                                          "--descriptor", ref], env=env, stderr=subprocess.DEVNULL))
             need(actual["digest"] == manifest["digests"][target], "Anonymous registry digest differs")
-    receipt = promotion_receipt(manifest, approval, approved_main, source_proof)
-    out = args.private / "promotion.json"
-    if out.exists():
-        need(read(out) == receipt, "Existing promotion receipt differs")
-    else:
-        write(out, receipt)
-    print("PASS: promoted exact accepted digests; anonymous source and manifest reads verified. No GitHub release/tag created.")
+    return manifest, source_proof
 
 
 def main():

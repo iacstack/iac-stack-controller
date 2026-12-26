@@ -1,0 +1,84 @@
+name: Publish Controller 0.8.0
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Type v0.8.0 to authorize the tested Controller, chart, runners, source and CLI
+        type: string
+        required: true
+permissions: {}
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+env:
+  VERSION: v0.8.0
+  # PR 162 ran the Kind smoke on the integrated tree.
+  EVIDENCE_RUN_ID: '52026618258'
+jobs:
+  package:
+    if: github.repository == 'iacstack/iac-stack-controller' && github.ref == 'refs/heads/main' && inputs.version == 'v0.8.0'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    outputs:
+      digest: ${{ steps.accept.outputs.digest }}
+      artifact: ${{ steps.export.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check release inputs
+        run: |
+          python3 -B .github/ci/hosted-080.py preflight
+          python3 -B scripts/check-license.py
+          bash .github/ci/hosted-080-tools.sh
+      - name: Package corresponding source, OCI images, Helm chart and kubectl plugins
+        run: |
+          export BUNDLE="$RUNNER_TEMP/bundle"
+          bash .github/ci/release-bundle.sh package
+          python3 -B .github/ci/hosted-080.py plugins
+      - name: Verify actual payloads and replay six Quickstart contracts
+        id: accept
+        run: |
+          export BUNDLE="$RUNNER_TEMP/bundle"
+          bash .github/ci/release-bundle.sh load-local
+          python3 -B .github/ci/hosted-080.py accept
+      - name: Retain verified public distribution for transport retries
+        id: export
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-080-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bundle/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install registry client
+        run: bash .github/ci/hosted-080-tools.sh
+      - uses: actions/download-artifact@v5
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/bundle
+      - name: Verify transport and publish immutable source and packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED: ${{ needs.package.outputs.digest }}
+        run: python3 -B .github/ci/hosted-080.py publish

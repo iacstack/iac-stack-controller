@@ -18,10 +18,12 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: Resolve the active reviewed candidate without AWS
+        run: python3 tests/eks/candidate.py >> "$GITHUB_ENV"
       - name: Check out frozen examples for the offline fixtures
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
-          ref: '17936e0a4640f6bfb7dc1c4e8081970966366a71'
+          ref: ${{ env.EKS_CANDIDATE_SHA }}
           path: candidate-source
           persist-credentials: false
       - name: Validate script syntax and test EKS fixtures without AWS

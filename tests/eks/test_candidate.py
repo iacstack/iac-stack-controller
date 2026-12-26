@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from candidate import resolve
+from candidate import resolve, rendered, WORKFLOW
 
 
 class CandidateTests(unittest.TestCase):
@@ -39,6 +39,14 @@ class CandidateTests(unittest.TestCase):
                 resolve(path=self.path)
             self.pin[key] = "d"*40
 
+    def test_sync(self):
+        source = WORKFLOW.read_text()
+        updated = rendered(source, self.pin)
+        self.assertEqual(updated, rendered(updated, self.pin))
+        self.assertIn("EKS_CANDIDATE_SHA: '" + self.pin["commit"] + "'", updated)
+        with self.assertRaises(ValueError):
+            rendered(source + source, self.pin)
+
     def test_duplicate(self):
         self.path.write_text('{"active":"a","active":"b"}')
         with self.assertRaisesRegex(ValueError, "Duplicate"):
@@ -49,5 +57,8 @@ class CandidateTests(unittest.TestCase):
         for suffix in ("", "-fixtures"):
             text = (workflows / ("eks-homologation" + suffix + ".yml")).read_text()
             self.assertLess(text.index('candidate.py >> "$GITHUB_ENV"'), text.index("ref: ${{ env.EKS_CANDIDATE_SHA }}"))
-            self.assertNotIn("EKS_EXPECTED_CANDIDATE_TREE:", text)
+            if not suffix:
+                self.assertEqual(text, rendered(text, resolve()))
+            else:
+                self.assertNotIn("EKS_EXPECTED_CANDIDATE_TREE:", text)
         self.assertEqual(len(resolve()["tree"]), 40)

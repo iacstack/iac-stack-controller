@@ -52,6 +52,11 @@ jobs:
           echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
           python3 -m venv "$RUNNER_TEMP/ansible-lab-venv"
           "$RUNNER_TEMP/ansible-lab-venv/bin/pip" install PyYAML==6.0.3
+      - name: Check private JSON extra-vars against the local playbook
+        if: matrix.profile == 'first'
+        run: |
+          "$RUNNER_TEMP/ansible-lab-venv/bin/pip" install ansible-core==2.19.5
+          PATH="$RUNNER_TEMP/ansible-lab-venv/bin:$PATH" python -B labs/ansible-kind/test_projection.py --ansible
       - name: Run Ansible lab
         run: |
           set -o pipefail

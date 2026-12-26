@@ -1,13 +1,11 @@
 package controller
 
 import (
-	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
 	"io/fs"
 	"regexp"
-	"strings"
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -97,6 +95,12 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 		op = execengine.Destroy
 	}
 	if op != execengine.Retain {
+		if v, present := obj(o.Object["spec"])["inputs"]; present && v == nil {
+			return nil, fmt.Errorf("inputs must be a JSON object")
+		}
+		if err := api.ValidateInputs(s.Inputs); err != nil {
+			return nil, err
+		}
 		if err := validateRunConfiguration(o); err != nil {
 			return nil, err
 		}
@@ -107,7 +111,7 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 	}
 	s.SourceRef.Version = fallback(s.SourceRef.Version, "latest")
 	if s.Inputs == nil {
-		s.Inputs = map[string]string{}
+		s.Inputs = map[string]any{}
 	}
 	intent := &execengine.Intent{
 		Stack: o.GetName(), Namespace: o.GetNamespace(), UID: string(o.GetUID()),
@@ -117,22 +121,87 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 	return runtime.DefaultUnstructuredConverter.ToUnstructured(intent)
 }
 
-func requestFor(run M) (execengine.Request, error) {
-	req := execengine.Request{
-		NativeUID: str(run["workflowUID"]), Children: obj(run["children"]),
-		Identity:        execengine.Identity{Workflow: str(run["workflow"]), IntentHash: str(run["intentHash"])},
-		PinnedReference: str(run["pinnedReference"]),
-		Binding:         str(run["binding"]),
+// Current definition for an already reserved execution. Do not rewrite
+// its wire intent, original hash or evidence when only the timer changed.
+func sameDefinition(stack *unstructured.Unstructured, desired, run M) bool {
+	frozen := obj(run["intent"])
+	if len(obj(run["runRequest"])) > 0 {
+		frozen = obj(run["baseIntent"])
 	}
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj(run["intent"]), &req.Intent)
-	return req, err
+	if !execengine.MatchesGeneration(stack, num(frozen["generation"]), run) {
+		return false
+	}
+	comparison := copyMap(frozen)
+	comparison["generation"] = desired["generation"]
+	return equal(comparison, desired)
 }
 
-func claimed(status, run M) bool {
-	claim := obj(status["claim"])
-	token := str(run["authorization"])
-	return token != "" && claim["authorization"] == token &&
-		claim["workflow"] == run["workflow"] && claim["intentHash"] == run["intentHash"]
+func knownTrigger(value string) bool {
+	switch value {
+	case "GitOps", "RunRequest", "OnDemand", "DriftCheck", "Retry", "ManualRetry", "DependencyReady":
+		return true
+	}
+	return false
+}
+
+// Read just the frozen wire envelope. Unknown status fields stay on the
+// unstructured object and are never rewritten through this projection.
+func requestFor(run M) (execengine.Request, error) {
+	invalid := fmt.Errorf("invalid execution identity")
+	sequence, seqOK := run["sequence"].(int64)
+	attempt, attemptOK := run["attempt"].(int64)
+	if !seqOK || sequence <= 0 || !attemptOK || attempt < 0 || attempt >= sequence {
+		return execengine.Request{}, invalid
+	}
+	// Missing origin on legacy retries stays conservatively periodic. Invalid
+	// origins must not turn a scheduled remediation into an explicit request.
+	trigger := str(run["trigger"])
+	if !knownTrigger(trigger) {
+		return execengine.Request{}, invalid
+	}
+	if origin, present := run["origin"]; present {
+		retry := trigger == "Retry" || trigger == "ManualRetry" || trigger == "DependencyReady"
+		if !knownTrigger(str(origin)) || (!retry && origin != trigger) {
+			return execengine.Request{}, invalid
+		}
+	}
+	wire := M{"workflow": run["workflow"], "intentHash": run["intentHash"], "intent": run["intent"]}
+	for _, key := range []string{"binding", "pinnedReference"} {
+		if v, ok := run[key]; ok {
+			wire[key] = v
+		}
+	}
+	raw, err := json.Marshal(wire)
+	if err != nil {
+		return execengine.Request{}, invalid
+	}
+	if len(raw) > execengine.MaxRequestBytes {
+		return execengine.Request{}, errRequestTooLarge
+	}
+	req, err := execengine.DecodeRequest(raw, "")
+	if err != nil || req.Identity != execengine.AttemptIdentity(obj(run["intent"]), sequence) {
+		return execengine.Request{}, invalid
+	}
+	if uid, ok := run["workflowUID"]; ok {
+		req.NativeUID = str(uid)
+		if !execengine.ValidOpaque(req.NativeUID) {
+			return execengine.Request{}, invalid
+		}
+	}
+	if children, ok := run["children"]; ok {
+		req.Children, ok = children.(M)
+		if !ok {
+			return execengine.Request{}, invalid
+		}
+	}
+	if binding := req.Intent.RunRequest; binding != nil {
+		if !equal(obj(run["intent"])["runRequest"], run["runRequest"]) || binding.BaseIntentHash != intentDigest(run["baseIntent"]) {
+			return execengine.Request{}, invalid
+		}
+	} else if run["runRequest"] != nil || run["baseIntent"] != nil {
+		return execengine.Request{}, invalid
+	}
+	return req, nil
 }
 
 func retryDelay(p api.RetryPolicy, attempt int64) (time.Duration, error) {
@@ -159,14 +228,8 @@ func retryDelay(p api.RetryPolicy, attempt int64) (time.Duration, error) {
 }
 func execution(d, old M, trigger string, attempt int64) M {
 	sequence := num(old["sequence"]) + 1
-	sum := sha256.Sum256([]byte(canonical(d)))
-	suffix := fmt.Sprintf("-%x-%d", sum[:8], sequence)
-	prefix := strings.ReplaceAll(str(d["stack"]), ".", "-")
-	// Argo usa o nome do Workflow como valor de label dos Pods.
-	if limit := 63 - len(suffix); len(prefix) > limit {
-		prefix = strings.TrimRight(prefix[:limit], "-")
-	}
-	return M{"intent": d, "intentHash": fmt.Sprintf("%x", sum), "workflow": prefix + suffix, "sequence": sequence, "attempt": attempt, "trigger": trigger, "phase": string(execengine.Pending)}
+	id := execengine.AttemptIdentity(d, sequence)
+	return M{"intent": d, "intentHash": id.IntentHash, "workflow": id.Workflow, "sequence": sequence, "attempt": attempt, "trigger": trigger, "phase": string(execengine.Pending)}
 }
 func conditionTrue(o *unstructured.Unstructured, kind string) bool {
 	status := obj(o.Object["status"])
@@ -208,7 +271,7 @@ func dependencyReason(all []unstructured.Unstructured, o *unstructured.Unstructu
 		status := obj(other.Object["status"])
 		wanted, err := Intent(other)
 		return err == nil && num(status["observedGeneration"]) == other.GetGeneration() &&
-			equal(obj(status["execution"])["intent"], wanted) && conditionTrue(other, condition)
+			sameDefinition(other, wanted, obj(status["execution"])) && conditionTrue(other, condition)
 	}
 	if op == string(execengine.Apply) {
 		for _, dep := range spec.DependsOn {

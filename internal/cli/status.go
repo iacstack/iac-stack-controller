@@ -56,14 +56,16 @@ type policyView struct {
 }
 
 type stackView struct {
-	Capabilities *capabilityView `json:"capabilities,omitempty"`
-	Check        *checkReceipt   `json:"check,omitempty"`
+	nativeReference bool
+	Capabilities    *capabilityView `json:"capabilities,omitempty"`
+	Check           *checkReceipt   `json:"check,omitempty"`
 	fleetRow
 	ObservedAt        time.Time       `json:"observedAt"`
 	RequestReadStatus string          `json:"requestReadStatus"`
 	Request           requestView     `json:"request"`
 	Last              *requestReceipt `json:"lastReconcileRequest,omitempty"`
 	Execution         struct {
+		execution.StepFailure
 		Closure            string                 `json:"closure,omitempty"`
 		RetryEligible      *bool                  `json:"retryEligible,omitempty"`
 		RetryBlockedReason string                 `json:"retryBlockedReason,omitempty"`
@@ -74,6 +76,7 @@ type stackView struct {
 		WindowPolicy       string                 `json:"windowPolicy,omitempty"`
 		NextAllowedWindow  string                 `json:"nextAllowedWindow,omitempty"`
 		Sequence           int64                  `json:"sequence,omitempty"`
+		Attempt            *int64                 `json:"attempt,omitempty"`
 		Phase              string                 `json:"phase,omitempty"`
 		Trigger            string                 `json:"trigger,omitempty"`
 		WorkflowUID        string                 `json:"workflowUID,omitempty"`
@@ -84,13 +87,16 @@ type stackView struct {
 }
 
 var reasonCode = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.-]{0,63}$`)
+var argoNodeSuffix = regexp.MustCompile(`^[0-9]{1,10}$`)
 
 func summarizeStatus(s fleetStack, now time.Time) stackView {
 	v := stackView{fleetRow: summarizeFleetStack(s, now), ObservedAt: now.UTC(), Last: s.Status.LastReconcileRequest}
 	x := s.Status.Execution
 	v.Capabilities, v.Check = s.Status.Capabilities, s.Status.Check
 	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
+	v.nativeReference = x.Integration.Registration != nil
 	v.Execution.Closure = x.Closure
+	v.Execution.Attempt = x.Attempt
 	v.Execution.ApprovalState = x.ApprovalState
 	v.Execution.RetryEligible, v.Execution.RetryBlockedReason = x.RetryEligible, x.RetryBlockedReason
 	v.Execution.Engine, v.Execution.APIVersion, v.Execution.Kind = x.Integration.Engine, x.Integration.APIVersion, x.Integration.Kind
@@ -105,6 +111,19 @@ func summarizeStatus(s fleetStack, now time.Time) stackView {
 		return v
 	}
 	v.Execution.WorkflowUID = x.WorkflowUID
+	if x.StepFailure.ValidFor(x.WorkflowUID) && (x.Phase == "Failed" || x.Phase == "Blocked" && x.Reason == "OutcomeUncertain") {
+		switch v.Execution.Engine {
+		case "argo":
+			suffix, found := strings.CutPrefix(x.FailedNodeID, x.Workflow+"-")
+			if x.FailedNodeID == x.Workflow || found && argoNodeSuffix.MatchString(suffix) {
+				v.Execution.StepFailure = x.StepFailure
+			}
+		case "tekton":
+			if (x.FailedStep == "plan" || x.FailedStep == "apply") && x.Children[x.FailedStep] == x.FailedNodeID {
+				v.Execution.StepFailure = x.StepFailure
+			}
+		}
+	}
 	// Diagnostics have no top-level identity in v1alpha1. Require an explicit
 	// binding before projecting policy details, including on upgraded stacks.
 	d := s.Status.Result.Details
@@ -239,15 +258,27 @@ func printStackStatus(out io.Writer, v stackView) error {
 	}
 	line("STACK", v.Namespace+"/"+v.Name)
 	line("STATE", v.State)
+	if v.ReviewState != "" {
+		line("REVIEW BINDING", v.ReviewState)
+	}
 	if caps := v.Capabilities; caps != nil {
-		line("ALIAS", caps.Alias)
+		if v.nativeReference {
+			line("WORKFLOW_REF", caps.Alias)
+		} else {
+			line("ALIAS", caps.Alias)
+		}
 		line("CLAIM_PROTOCOL", caps.ClaimProtocol)
+		if caps.Check != nil {
+			line("READ_ONLY_CHECK", fmt.Sprint(*caps.Check))
+		}
 	}
 	if check := v.Check; check != nil {
 		line("CHECK", check.Name+" "+check.Phase+" "+check.Reason)
 	}
 	line("REASON", v.Reason)
-	line("DERIVED_REQUEST", v.Request.State)
+	if v.Request.State != "NotFound" {
+		line("DERIVED_REQUEST", v.Request.State)
+	}
 	if v.Request.Sequence != nil {
 		line("REQUEST_UID", v.Request.UID)
 		line("REQUEST_SEQUENCE", fmt.Sprint(*v.Request.Sequence))
@@ -286,6 +317,9 @@ func printStackStatus(out io.Writer, v stackView) error {
 	if v.Execution.Sequence > 0 {
 		line("EXECUTION_SEQUENCE", fmt.Sprint(v.Execution.Sequence))
 	}
+	if v.Execution.Attempt != nil {
+		line("ATTEMPT", fmt.Sprint(*v.Execution.Attempt))
+	}
 	line("EXECUTION_PHASE", v.Execution.Phase)
 	line("TRIGGER", v.Execution.Trigger)
 	if r := v.Execution.RunRequest; r != nil {
@@ -293,6 +327,19 @@ func printStackStatus(out io.Writer, v stackView) error {
 		line("RUN_REQUEST_UID", r.UID)
 	}
 	line("APPROVAL", v.Execution.ApprovalState)
+	if v.Execution.FailedStep != "" {
+		line("FAILED_STEP", v.Execution.FailedStep)
+		line("FAILED_NODE_ID", v.Execution.FailedNodeID)
+		if v.Execution.ExitCode != nil {
+			line("EXIT_CODE", fmt.Sprint(*v.Execution.ExitCode))
+			line("FAILURE_SUMMARY", fmt.Sprintf("%s exited with code %d", v.Execution.FailedStep, *v.Execution.ExitCode))
+		}
+		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack logs %s -n %s --node %s", v.Name, v.Namespace, v.Execution.FailedNodeID))
+	} else if v.Workflow != nil && v.Execution.WorkflowUID != "" && v.State == "approval" && v.ConditionCurrent != nil && *v.ConditionCurrent && v.Execution.ApprovalState == "Pending" && v.Execution.Phase == "Waiting" && v.Capabilities != nil && v.Capabilities.ManagedApproval != nil && *v.Capabilities.ManagedApproval {
+		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack plan %s -n %s", v.Name, v.Namespace))
+	} else if v.Workflow != nil && v.Execution.WorkflowUID != "" && (v.State == "failed" || v.Execution.Phase == "Failed") {
+		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack steps %s -n %s", v.Name, v.Namespace))
+	}
 	if p := v.Execution.Policy; p != nil {
 		line("EXECUTION_POLICY", p.Decision)
 		line("POLICY_REASON", p.Reason)

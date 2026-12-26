@@ -1,0 +1,26 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: typed-values
+  namespace: typed-argo
+spec:
+  workflowRef:
+    name: typed-inputs
+  sourceRef:
+    repository: local
+    path: typed-inputs
+    # SHA-256 of the bundled main.tf with LF line endings.
+    version: "573cfda87fc2a763c003af674984959945eb4ebb9d7faa5dec3ab1e1fb9f06ca"
+  inputs:
+    label: "007"
+    replicas: 0
+    enabled: false
+    tags:
+      team: dev
+      tier: "1"
+    settings:
+      weights: [1, 0.25]
+      options: {audit: false, flags: [], nested: {}}
+  reconciliation:
+    retryPolicy: {strategy: None, maxRetries: 0}
+  lifecycle: {deletionPolicy: Retain}

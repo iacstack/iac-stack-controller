@@ -1,0 +1,10 @@
+{
+  "iacstack-reference": {
+    "repository": "https://github.com/iacstack/iac-stack-controller.git",
+    "modules": [
+      "examples/orchestration/v1/workflow/module",
+      "examples/typed-inputs"
+    ],
+    "environment": "reference"
+  }
+}

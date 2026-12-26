@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "scope": "Modules linked by the actual project main packages; root and nested legal-file evidence. This is not a legal-conclusion SPDX SBOM.",
-  "goModSHA256": "8fc6689664d802d8ec467699088057e096a323f8e75aa31cf9a7c2c6affd0643",
+  "goModSHA256": "676993a2e74bc26e722243ad3630d3b14ceeb5c57a1adc6ae6b4dd82c145883f",
   "goSumSHA256": "db5d5310257f983a8e7ba219448407df8dec8a4b29061c7e50816d5850bae826",
   "modules": [
     {

@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -26,6 +27,7 @@ BRANCH = re.compile(r"[a-zA-Z0-9_./-]{1,160}")
 TARGETS = {"controller", "runner-opentofu", "runner-terraform", "chart"}
 sys.dont_write_bytecode = True
 CONTROL = Path(__file__).resolve().parents[2]
+plugin = runpy.run_path(str(CONTROL / ".github/ci/release-cli.py"))
 # Only these paths can differ when mapping functional test source to the
 # packaged candidate. All unknown paths (including Dockerfile, chart, code,
 # dependencies, runner assets and build scripts) require exact identity.
@@ -126,6 +128,8 @@ def scope_check(scope, version, source):
     need(scope.get("schema") == 1 and scope.get("status") == "approved" and scope.get("gate") == "G1"
          and scope.get("version") == version and all(scope.get(k) == v for k, v in source.items()),
          "G1 scope does not approve this exact candidate")
+    if "cliPlatforms" in scope:
+        plugin["platforms"](scope)
     previous = scope.get("previousVersion", "")
     need(VERSION.fullmatch(previous) and previous != version, "Exact previous release baseline required")
     need(scope.get("distributionModel") == "free-self-hosted-no-linked-paid-service-support",
@@ -588,6 +592,8 @@ def packet_checks(accept, security, docs, scope, source, manifest, manifest_sha)
 
 
 def review_check(review, packet_hash, packet):
+    if "cliAssets" in packet:
+        need(review.get("standaloneCLIReviewed") is True, "G2 must include the standalone plugin and its notices")
     need(review.get("schema") == 1 and review.get("gate") == "G2"
          and review.get("status") == "approved" and review.get("unresolved") == []
          and review.get("packetSHA256") == packet_hash
@@ -605,6 +611,7 @@ def review_check(review, packet_hash, packet):
 def stage(args, scope, source, scope_hash, report):
     need(os.environ.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/release.yml@refs/heads/main",
          "Stage through the protected GitHub Actions release workflow")
+    plugin["platforms"](scope)  # Validate G1 before writing any candidate bytes.
     bundle = args.private / "bundle"
     need(not bundle.exists(), "Existing candidate: reuse exact artifact, never rebuild over it")
     need(not (args.private / "producer.json").exists(), "Existing producer receipt")
@@ -626,6 +633,7 @@ def stage(args, scope, source, scope_hash, report):
     with (args.private / "private-package.log").open("xb") as log:
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "package"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
+    plugin["package"](args.candidate, bundle, scope, env)
     manifest = read(bundle / "manifest.json")
     manifest_check(manifest, args.version, source)
     write(args.private / "bundle-index.json", {"schema": 1, "files": inventory(bundle)})
@@ -667,7 +675,44 @@ def linux_image_config(bundle, digest_value):
     return config
 
 
-def prepare_acceptance(args, source, scope_hash):
+def crd_inventory(root, candidate, previous, chart):
+    """Bind the staged Helm files to G1 and derive both exact CRD name sets."""
+    import yaml
+    need(SHA.fullmatch(candidate) and VERSION.fullmatch(previous), "Invalid CRD source identity")
+    prefix = "iacstack-controller/crds/"
+
+    def inventory(ref):
+        tree = ref + ":charts/" + prefix.rstrip("/")
+        files = git(root, "ls-tree", "--name-only", tree).splitlines()
+        names, contents = set(), {}
+        for name in files:
+            need(re.fullmatch(r"[a-z0-9-]+\.yaml", name), "Unexpected CRD chart path")
+            raw = subprocess.check_output(["git", "show", tree + "/" + name], cwd=root)
+            doc = yaml.safe_load(raw)
+            key = doc["metadata"]["name"]
+            need(doc["apiVersion"] == "apiextensions.k8s.io/v1" and doc["kind"] == "CustomResourceDefinition"
+                 and doc["spec"]["group"] == "iacstack.io" and key == doc["spec"]["names"]["plural"] + ".iacstack.io"
+                 and key not in names, "Invalid or duplicate CRD identity")
+            names.add(key)
+            contents[prefix + name] = raw
+        need(names, "Missing chart CRDs")
+        return sorted(names), contents
+
+    current, expected = inventory(candidate)
+    baseline, _ = inventory("refs/tags/" + previous)
+    need(set(baseline) <= set(current), "Upgrade would remove a published CRD")
+    with tarfile.open(chart, "r:gz") as archive:
+        for member in archive:
+            if not member.name.startswith(prefix):
+                continue
+            raw = expected.pop(member.name, None)
+            need(raw and member.isfile() and member.size == len(raw) and archive.extractfile(member).read() == raw,
+                 "Packaged CRD differs from candidate")
+    need(not expected, "Missing packaged CRD")
+    return dict(crdNames=current, previousCRDNames=baseline)
+
+
+def prepare_acceptance(args, source, scope_hash, scope):
     folder = args.private
     bundle, manifest = staged_inputs(args, source, scope_hash)
     env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
@@ -711,6 +756,8 @@ def prepare_acceptance(args, source, scope_hash):
     chart = bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")
     need(sha(chart) == manifest["chart_archive_sha256"], "Packaged chart bytes differ")
     receipt = dict(source, schema=1, version=args.version, manifestSHA256=sha(bundle / "manifest.json"),
+                   **crd_inventory(args.candidate, source["candidateSHA"], scope["previousVersion"], chart),
+                   cliAssets=plugin["asset_hashes"](bundle, scope),
                    chart=str(chart), chartSHA256=sha(chart), images=images, cli=str(cli_folder / "iacstack"), cliSHA256=sha(cli_folder / "iacstack"))
     receipt_path = folder / "acceptance-inputs.json"
     if receipt_path.exists():
@@ -775,9 +822,10 @@ def scan_controller(args, source, scope_hash):
         print("PASS: exact staged controller scan; combine receipt with actual code-security evidence.")
 
 
-def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source):
+def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source, inventory):
     # Check the same artifacts extracted by prepare-acceptance, not a rebuild.
     inputs = read(folder / "acceptance-inputs.json")
+    need(all(inputs.get(k) == inventory[k] for k in ("crdNames", "previousCRDNames")), "Prepared CRDs changed")
     need(all(inputs.get(k) == v for k,v in source.items()) and inputs["manifestSHA256"] == manifest_sha
          and inputs["chartSHA256"] == manifest["chart_archive_sha256"] == sha(folder / "bundle" / ("iacstack-controller-" + manifest["version"][1:] + ".tgz"))
          and inputs["cliSHA256"] == sha(folder / "acceptance-cli/iacstack"), "Prepared package inputs changed")
@@ -793,15 +841,43 @@ def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source
             need(entry["digest"] == manifest["digests"][target]
                  and entry["config"] == linux_image_config(folder / "bundle" / target, entry["digest"])
                  and proof["observedConfigs"][target] == entry["config"], "Image config mismatch")
+        current = proof.get("crdUIDs", {})
         need(proof["cliSHA256"] == inputs["cliSHA256"] and proof["chartSHA256"] == inputs["chartSHA256"]
-             and proof["ready"] is True and proof["crds"] == 7 and proof["cleanupComplete"] is True
+             and proof["ready"] is True and proof["crds"] == len(inventory["crdNames"])
+             and isinstance(current, dict) and sorted(current) == inventory["crdNames"]
+             and all(isinstance(uid, str) and uid.strip() for uid in current.values())
+             and len(set(current.values())) == len(current) and proof["cleanupComplete"] is True
              and proof["exitCode"] == 0, "Installation incomplete")
         if case["mode"] == "upgrade-rollback":
             old = proof["before"]
-            need(proof["previousVersion"] == case["previousVersion"] and proof["previousCRDs"] == 4
+            previous = proof.get("previousCRDUIDs", {})
+            need(proof["previousVersion"] == case["previousVersion"]
+                 and proof["previousCRDs"] == len(inventory["previousCRDNames"])
+                 and isinstance(previous, dict) and sorted(previous) == inventory["previousCRDNames"]
+                 and all(current.get(k) == uid for k, uid in previous.items())
+                 and proof.get("rolledBackCRDUIDs") == current == proof.get("restoredCRDUIDs")
                  and old["uid"] and old["lineage"] and HASH.fullmatch(old["stateSHA256"])
                  and old == proof["upgraded"] == proof["rolledBack"] == proof["restored"]
                  and proof["rollbackReady"] is True, "Incomplete packaged rollback")
+
+
+def plugin_receipts(folder, scope, acceptance):
+    assets = plugin["asset_hashes"](folder / "bundle", scope)
+    need(read(folder / "acceptance-inputs.json")["cliAssets"] == assets, "Prepared CLI assets changed")
+    reports = acceptance.get("cliReports", {})
+    need(set(reports) == set(plugin["platforms"](scope)), "Missing native CLI acceptance")
+    producer = read(folder / "producer.json")
+    for target, checksum in reports.items():
+        report = read(evidence_file(folder, checksum))
+        name = plugin["filename"](scope["version"], target)
+        plugin["verify_archive"](folder / "bundle/kubectl-plugin" / name, scope, target,
+                                 producer["producerRunID"], producer["producerAttempt"])
+        need(report["version"] == scope["version"] and report["platform"] == target
+             and report["assetSHA256"] == assets[name] and report["candidateSHA"] == scope["candidateSHA"]
+             and report["status"] == "PASS" and report["pluginDiscovered"] is True
+             and report["helpVerified"] is True and report["versionVerified"] is True
+             and report["cleanInstall"] is True, "Standalone CLI acceptance failed or stale")
+    return assets
 
 
 def packet(args, scope, source, scope_hash):
@@ -824,7 +900,9 @@ def packet(args, scope, source, scope_hash):
                    cwd=args.candidate, env=env, check=True, stdout=subprocess.DEVNULL)
     acceptance, security, docs = (read(folder / name) for name in ("acceptance.json", "security.json", "documentation.json"))
     packet_checks(acceptance, security, docs, scope, source, manifest, manifest_sha)
-    check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source)
+    chart = bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")
+    check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source,
+                              crd_inventory(args.candidate, source["candidateSHA"], scope["previousVersion"], chart))
     validate_security_reports(folder, security)
     evidence_file(folder, docs["reportSHA256"])
     # Whitelist sanitized metadata only. Private paths, case logs, cloud
@@ -834,6 +912,7 @@ def packet(args, scope, source, scope_hash):
                 producerSHA256=sha(folder / "producer.json"), qualificationSHA256=expected["qualificationSHA256"],
                 acceptanceSHA256=sha(folder / "acceptance.json"), securitySHA256=sha(folder / "security.json"),
                 documentationSHA256=sha(folder / "documentation.json"), legalInputsSHA256=digest(encode(expected["legalInputs"])),
+                cliAssets=plugin_receipts(folder, scope, acceptance),
                 digests=manifest["digests"], sourceArchiveSHA256=manifest["source_archive_sha256"],
                 sourceOCIDigest=manifest["source_oci_digest"], sourceIndexSHA256=manifest["upstream_sources"]["source_index_sha256"],
                 upstreamVerificationSHA256=manifest["upstream_sources"]["sha256"])
@@ -874,6 +953,13 @@ def integrated_product(root, approval, approved_main, api=gh):
             need(path in control or path == "README.md" or
                  (path.startswith(("docs/", "website/content/docs/")) and path.endswith(".md")),
                  "Integrated product differs from approved source: " + path)
+
+
+def promotion_receipt(manifest, approval, approved_main, source_proof):
+    return dict(manifest, publication_profile="generic-private-g2", main_sha=approved_main,
+                accepted_manifest_sha256=approval["manifestSHA256"], packet_sha256=approval["packetSHA256"],
+                review_sha256=approval["reviewSHA256"], corresponding_source=source_proof,
+                cliAssets=approval["cliAssets"])
 
 
 def promote(args, approval, approved_main):
@@ -951,9 +1037,7 @@ def promote(args, approval, approved_main):
             actual = json.loads(subprocess.check_output(["oras", "manifest", "fetch", "--registry-config", str(config),
                                                          "--descriptor", ref], env=env, stderr=subprocess.DEVNULL))
             need(actual["digest"] == manifest["digests"][target], "Anonymous registry digest differs")
-    receipt = dict(manifest, publication_profile="generic-private-g2", main_sha=approved_main,
-                   accepted_manifest_sha256=approval["manifestSHA256"], packet_sha256=approval["packetSHA256"],
-                   review_sha256=approval["reviewSHA256"], corresponding_source=source_proof)
+    receipt = promotion_receipt(manifest, approval, approved_main, source_proof)
     out = args.private / "promotion.json"
     if out.exists():
         need(read(out) == receipt, "Existing promotion receipt differs")
@@ -992,7 +1076,7 @@ def main():
     if args.phase == "stage":
         stage(args, scope, source, scope_hash, report)
     elif args.phase == "prepare-acceptance":
-        prepare_acceptance(args, source, scope_hash)
+        prepare_acceptance(args, source, scope_hash, scope)
     elif args.phase == "scan-controller":
         scan_controller(args, source, scope_hash)
     else:

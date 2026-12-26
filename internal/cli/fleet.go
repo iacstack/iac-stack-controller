@@ -12,10 +12,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/validation"
+	strictjson "sigs.k8s.io/json"
 )
 
 const fleetUsage = `Usage: kubectl iacstack list [-n NAMESPACE | -A] [-l SELECTOR] [--state STATE] [-o json]
@@ -60,6 +63,7 @@ func parseFleetOptions(args []string) (fleetOptions, error) {
 }
 
 type fleetStack struct {
+	projected        *unstructured.Unstructured
 	Kind, APIVersion string
 	Metadata         struct {
 		Name, Namespace, UID string
@@ -76,14 +80,38 @@ type fleetStack struct {
 		Conditions   []metav1.Condition
 		DriftPending *bool
 		Execution    struct {
+			execution.StepFailure
+			Reason                                                                                                                                 string
+			Children                                                                                                                               map[string]string
 			Workflow, WorkflowUID, Closure, FinishedAt, ApprovalState, Phase, Trigger, Origin, WindowPolicy, NextAllowedWindow, RetryBlockedReason string
 			RetryEligible                                                                                                                          *bool
 			Sequence                                                                                                                               int64
+			Attempt                                                                                                                                *int64
 			Intent                                                                                                                                 struct{ UID string }
-			Integration                                                                                                                            struct{ Namespace, Engine, APIVersion, Kind, TemplateRef string }
-			Approval                                                                                                                               struct{ Pending bool }
+			Integration                                                                                                                            struct {
+				Namespace, Engine, APIVersion, Kind, TemplateRef string
+				Registration                                     map[string]any
+			}
+			Approval struct{ Pending bool }
 		}
 	}
+}
+
+func (s *fleetStack) UnmarshalJSON(raw []byte) error {
+	type plain fleetStack
+	var v plain
+	if e := json.Unmarshal(raw, &v); e != nil {
+		return e
+	}
+	*s = fleetStack(v)
+	var body map[string]any
+	if err := strictjson.UnmarshalCaseSensitivePreserveInts(raw, &body); err != nil {
+		return err
+	}
+	if _, ok, _ := unstructured.NestedFieldNoCopy(body, "status", "execution", "reviewBinding"); ok {
+		s.projected = &unstructured.Unstructured{Object: body}
+	}
+	return nil
 }
 
 type fleetWorkflow struct {
@@ -92,6 +120,7 @@ type fleetWorkflow struct {
 }
 
 type fleetRow struct {
+	ReviewState         string         `json:"reviewState,omitempty"`
 	Namespace           string         `json:"namespace"`
 	Name                string         `json:"name"`
 	State               string         `json:"state"`
@@ -115,7 +144,18 @@ func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
 		row.Workflow = &fleetWorkflow{Namespace: x.Integration.Namespace, Name: x.Workflow}
 	}
 	if c := fleetCurrentCondition(s); c != nil {
-		row.State = fleetState(*c, x.FinishedAt == "" && x.Approval.Pending && x.ApprovalState == "Pending")
+		pending := x.FinishedAt == "" && x.Approval.Pending && x.ApprovalState == "Pending"
+		if s.projected != nil {
+			run, _, _ := unstructured.NestedMap(s.projected.Object, "status", "execution")
+			pending = pending && execution.ReviewAvailable(s.projected, run, now)
+			row.ReviewState = "Unknown"
+			if pending {
+				row.ReviewState = "Current"
+			} else if execution.ReviewBinding(s.projected, run, now)["state"] == "Invalid" {
+				row.ReviewState = "Invalid"
+			}
+		}
+		row.State = fleetState(*c, pending)
 		row.Condition, row.Reason = c.Type, c.Reason
 		if s.Metadata.Generation > 0 && c.ObservedGeneration > 0 {
 			current := s.Metadata.Generation == c.ObservedGeneration

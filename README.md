@@ -3,9 +3,21 @@
 
 <img src="website/static/brand/logo.svg" alt="IaC Stack Controller" width="560" />
 
-[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![v0.6.0](https://img.shields.io/badge/release-v0.6.0-blue.svg)](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
+[![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/iacstack/iac-stack-controller)](https://github.com/iacstack/iac-stack-controller/releases/latest) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
-**A consistent way to request, approve, and track infrastructure changes.**
+**Infrastructure orchestration on Kubernetes** · Development preview
+
+[Run on demand](website/content/docs/operations/orchestration.md#run-on-demand) · [Monitor and repair drift](website/content/docs/operations/orchestration.md#monitor-and-repair-drift)
+
+**Orquestração de infraestrutura no Kubernetes** · Prévia em desenvolvimento
+
+[Executar sob demanda](website/content/docs/operations/orchestration.pt-br.md#executar-sob-demanda) · [Monitorar e corrigir drift](website/content/docs/operations/orchestration.pt-br.md#monitorar-e-corrigir-drift)
+
+[Generate a native workflow](docs/generate-workflow.md) · [Gerar um workflow nativo](docs/generate-workflow.pt-BR.md)
+
+[Local integration kit](examples/orchestration/v1/README.md) · [Consumer contract](docs/design/rfc-011-consumer-compatibility.md)
+
+> The v0.8.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
 
 IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
 
@@ -15,24 +27,29 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 ## Start here · Comece aqui
 
-Review a plain-text plan and approve or reject it before apply. Both managed approval guides are previews pending clean-environment validation.
+Review a plain-text plan with `kubectl iacstack` and approve or reject it before apply. Use the v0.8.0 [standalone plugin](website/content/docs/getting-started/install-cli.md), chart and runner. Stop if any matching asset is missing.
 
 | Quickstart | What you will do | Português |
 | --- | --- | --- |
-| [Kind · local](https://iacstack.io/docs/getting-started/quickstart/) | Use OpenTofu to create a ConfigMap on your computer. No AWS account required. | [Kind · sem AWS](https://iacstack.io/pt-br/docs/getting-started/quickstart/) |
-| [EKS · AWS sandbox](https://iacstack.io/docs/eks-labs/) | Use Terraform to create a security group in an existing EKS sandbox. Requires a disposable account, broad runner permissions and trusted Argo Server access. AWS charges apply. | [EKS · conta AWS descartável](https://iacstack.io/pt-br/docs/eks-labs/) |
+| [Existing Kubernetes](website/content/docs/getting-started/quickstart-kubernetes.md) | Create a ServiceAccount with OpenTofu in an isolated test cluster. | [Kubernetes existente](website/content/docs/getting-started/quickstart-kubernetes.pt-br.md) |
+| [Kind from scratch](website/content/docs/getting-started/quickstart.md) | Start a disposable local cluster and create the same ServiceAccount without AWS. | [Kind do zero](website/content/docs/getting-started/quickstart.pt-br.md) |
+| [EKS sandbox](website/content/docs/eks-labs/_index.md) | Create a security group with Terraform and Pod Identity. Use a disposable account. The scoped EC2 policy awaits EKS validation. AWS charges apply. | [EKS em sandbox](website/content/docs/eks-labs/_index.pt-br.md) |
 
-Em ambos os guias, revise o plano em texto e aprove ou rejeite a mudança. As duas prévias ainda aguardam homologação em ambiente limpo. O laboratório EKS usa permissões amplas e pode gerar custos.
+Nos três guias, use o [plugin](website/content/docs/getting-started/install-cli.pt-br.md) para revisar o plano e aprovar ou rejeitar a mudança. O estado fica em um volume persistente. No EKS, use uma conta descartável. A política EC2 restrita aguarda validação no EKS. Há custos. Use os pacotes da v0.8.0. Pare se faltar algum arquivo.
 
-## v0.6.0
+## Migration from v0.6.0
 
-This release adds [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
+The v0.8 candidate adds [native JSON inputs](docs/api-reference.md#native-json-inputs) and typed [RunRequest overrides](docs/run-request-api.md). Qualification is pending.
+
+A candidata v0.8 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md). A homologação está pendente.
+
+The [v0.8.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. The v0.7 design lets platform authors mark evidence producers in their own Pipeline graph. See [task roles](website/content/docs/reference/tekton-roles.md) and [papéis das tarefas](website/content/docs/reference/tekton-roles.pt-br.md). A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
 
 [Architecture and ownership](docs/architecture.md) · [Implementation and adapters](docs/implementation-architecture.md) · [Seven-resource API](docs/api-reference.md)
 
 ## What a stack looks like
 
-The [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) registers the `manual-lab` alias. This stack selects it and supplies the message that OpenTofu will write to the ConfigMap after approval.
+The [existing Kubernetes](website/content/docs/getting-started/quickstart-kubernetes.md) and [Kind](website/content/docs/getting-started/quickstart.md) guides use the Argo WorkflowTemplate by its exact name. This stack selects `iacstack-kind-review` and sets the message that OpenTofu will write to the `hello-stack` ServiceAccount annotation after approval.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -43,17 +60,17 @@ metadata:
 spec:
   sourceRef:
     repository: https://github.com/iacstack/iac-stack-controller.git
-    path: website/static/examples/quickstart/module
-    version: v0.6.0
+    path: website/static/examples/kind-lab/pvc-module
+    version: 8066f4d95788f123340573ea6a6625a5b0f03921
   workflowRef:
-    name: manual-lab
+    name: iacstack-kind-review
   inputs:
     message: Hello from Kind
   lifecycle:
     deletionPolicy: Retain
 ```
 
-The Kind guide uses built-in `kubectl` for review and approval. With the [optional plugin](https://iacstack.io/docs/operations/troubleshooting/#stack-status) installed, you can also inspect status.
+Use the [operator plugin](website/content/docs/reference/operator-cli.md) to check status. Their shared template embeds the review text in the Workflow. Reviewers use Kubernetes access for this example.
 
 ```sh
 kubectl iacstack status hello-stack -n platform-system
@@ -110,7 +127,7 @@ This walkthrough uses the default Argo integration. A human decision and a techn
 
 ![An IaCStack goes from the Kubernetes API through the controller and Argo to Terraform or OpenTofu. Argo reports the execution result, the controller updates the stack status, and drift checks bring the stack back through the same loop.](docs/diagrams/continuous-reconciliation.svg)
 
-1. **Declare the desired state.** An `IaCStack` points to the module and revision, supplies inputs, and selects a registered workflow alias. The controller watches the stack and starts an eligible run in Argo.
+1. **Declare the desired state.** An `IaCStack` points to the module and revision, supplies inputs, and selects a definition in an authorized namespace or a static alias. The controller watches the stack and starts an eligible run in Argo.
 2. **Run the pipeline and report the result.** Argo starts the runner from your `WorkflowTemplate`. Your scripts run the tools selected by the workflow, and the `iacstack` CLI helps pass execution results back through Argo. The controller reflects the outcome in the stack status.
 3. **Keep reconciling after apply.** Changes to the declaration can trigger a new run. If drift checks are configured, the controller also starts runs to compare the actual infrastructure with the desired state. The workflow decides whether to correct drift directly, require approval before applying the correction, or report it without applying.
 
@@ -126,7 +143,7 @@ Start with `kubectl iacstack status STACK -n NAMESPACE` to see the recorded atte
 
 ## Install and create a stack
 
-Use the [Kubernetes installation guide](https://iacstack.io/docs/getting-started/helm/) to install the `0.6.0` Helm chart and configure the separate direct-apply example on an existing cluster. Reuse an existing Argo installation or install it as shown in the guide. The chart is `oci://ghcr.io/iacstack/charts/iacstack-controller`; the controller and both runner images use `v0.6.0`.
+For a first stack, follow one of the [manual approval guides](#start-here--comece-aqui) above. The [Helm guide](https://iacstack.io/docs/getting-started/helm/) explains how to install chart `0.8.0` from `oci://ghcr.io/iacstack/charts/iacstack-controller`. Use controller and runner images tagged `v0.8.0`. For automatic apply, use a separate [Kind lab](website/content/docs/kind-labs/direct-apply.md).
 
 [OnDemand requests](https://iacstack.io/docs/tutorials/ondemand-day2/) run individual operations without editing the base stack. [Fleet observability](https://iacstack.io/docs/operations/observability/) adds an optional Prometheus/Grafana view; these tools are not dependencies of the default controller installation.
 
@@ -138,16 +155,16 @@ Workflow registrations use `executionBinding`, `executionProgress`, `authorizati
 
 | Scenario | What you'll see | Kind | EKS |
 | --- | --- | --- | --- |
-| Managed manual approval | Review the exact plan before apply. | [Kind quickstart](https://iacstack.io/docs/getting-started/quickstart/) | [EKS quickstart](https://iacstack.io/docs/eks-labs/) |
+| Managed manual approval | Review the exact plan before apply. | [Kind quickstart](website/content/docs/getting-started/quickstart.md) | [EKS quickstart](website/content/docs/eks-labs/_index.md) |
 | Direct apply | Automatically apply a change in a separate lab. | [Kind labs](https://iacstack.io/docs/labs/) | [Direct apply](https://iacstack.io/docs/eks-labs/direct-apply/) |
 | Native Argo approval | Explore the separate approval flow and optional HTML report on EKS. | [Argo approval](https://iacstack.io/docs/kind-labs/#1-manual-approval) | [HTML plan review](https://iacstack.io/docs/eks-labs/manual-approval/) |
 | OPA governance | Evaluate the plan against a Rego policy and act on the decision. | [OPA governance](https://iacstack.io/docs/kind-labs/#2-opa-governance) | [OPA governance](https://iacstack.io/docs/eks-labs/opa-governance/) |
 
-[Try drift detection with Kind](https://iacstack.io/docs/kind-labs/#3-change-a-configmap-outside-the-workflow) · [Install on an existing Kubernetes cluster](https://iacstack.io/docs/getting-started/helm/)
+[Test drift after manual approval](website/content/docs/tutorials/manual-drift.md) · [Submit a RunRequest](website/content/docs/tutorials/manual-run-request.md) · [Install on an existing Kubernetes cluster](https://iacstack.io/docs/getting-started/helm/)
 
 ## Bring your own pipeline
 
-Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, register it under an alias, and publish results with the `iacstack` CLI or the execution contract directly. For v0.6.0, an experimental Tekton registration can instead pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
+Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, publish it within an authorized native profile or register a static alias, and publish results with the `iacstack` CLI or the execution contract directly. With the experimental Tekton adapter, you can pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
 
 [Create or adapt a workflow](https://iacstack.io/docs/tutorials/create-workflow/) · [Execution contract](docs/iacstack-execution-contract.md) · [API reference](docs/api-reference.md) · [Helm chart](charts/iacstack-controller/)
 

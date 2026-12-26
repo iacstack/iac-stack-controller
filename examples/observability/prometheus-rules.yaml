@@ -81,3 +81,39 @@ groups:
           severity: warning
         annotations:
           summary: Eligible cron reservation p95 exceeds 30 seconds
+      - record: iacstack:drift_first
+        expr: >-
+          iacstack_drift_observation_since_timestamp_seconds{job="iacstack-controller"}
+          and on(cluster,job,instance) (up{job="iacstack-controller"} == 1)
+          and on(cluster,job,instance) (iacstack_resource_health_available{job="iacstack-controller"} == 1)
+      - record: iacstack:drift_last
+        expr: >-
+          iacstack_drift_observation_last_timestamp_seconds{job="iacstack-controller"}
+          and on(cluster,job,instance) (up{job="iacstack-controller"} == 1)
+          and on(cluster,job,instance) (iacstack_resource_health_available{job="iacstack-controller"} == 1)
+      - record: iacstack:drift_observations
+        expr: >-
+          iacstack_drift_observation_state{job="iacstack-controller"}
+          and on(cluster,job,instance) (up{job="iacstack-controller"} == 1)
+          and on(cluster,job,instance) (iacstack_resource_health_available{job="iacstack-controller"} == 1)
+      - record: iacstack:confirmed_drift_seconds
+        expr: >-
+          (max by (cluster,job,namespace,stack) (iacstack:drift_last)
+           - max by (cluster,job,namespace,stack) (iacstack:drift_first) >= 0)
+          and (min by (cluster,job,namespace,stack) (iacstack:drift_first)
+               == max by (cluster,job,namespace,stack) (iacstack:drift_first))
+          and (min by (cluster,job,namespace,stack) (iacstack:drift_last)
+               == max by (cluster,job,namespace,stack) (iacstack:drift_last))
+          and (count by (cluster,job,namespace,stack) (iacstack:drift_first)
+               == count by (cluster,job,namespace,stack) (iacstack:drift_observations))
+          and (count by (cluster,job,namespace,stack) (iacstack:drift_last)
+               == count by (cluster,job,namespace,stack) (iacstack:drift_observations))
+          and (count by (cluster,job,namespace,stack) (iacstack:drift_observations{state="Detected"})
+               == count by (cluster,job,namespace,stack) (iacstack:drift_observations))
+      - alert: IaCStackContinuousDrift
+        expr: iacstack:confirmed_drift_seconds > 86400
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Confirmed continuous drift exceeds one day

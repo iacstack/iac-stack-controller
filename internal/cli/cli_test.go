@@ -19,7 +19,7 @@ func request() execution.Request {
 		Intent: execution.Intent{
 			Stack: "network", Namespace: "platform-system", UID: "test-uid", Generation: 2,
 			SourceRef: api.SourceRef{Repository: "test-repo", Path: "network", Version: "latest"},
-			Inputs:    map[string]string{"environment": "uat"},
+			Inputs:    map[string]any{"environment": "uat"},
 			Operation: execution.Apply,
 		},
 	}

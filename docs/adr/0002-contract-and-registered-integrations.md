@@ -1,5 +1,7 @@
 # ADR 0002 — Use a versioned execution contract and platform-registered integrations
 
+> v0.7 design. [ADR 0020](0020-authorized-execution-profiles.md) supersedes only the requirement for every integration to use a static alias. Platform authorization remains mandatory.
+
 - Status: Accepted (retrospective architecture/design record)
 - Date (UTC): 2026-12-24 (registration)
 - Product / context: IaC Stack Controller

@@ -10,28 +10,15 @@ Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja
 
 ## Leia o diagnóstico de uma stack {#stack-status}
 
-No Linux ou WSL x86-64 com Docker, [extraia a CLI v0.6.0 e instale o plugin]({{< relref "/docs/eks-labs" >}}#cli). Execute apenas o bloco de instalação. Ele dispensa conta AWS.
-
-Como alternativa, compile a CLI a partir da tag da release usando a versão de Go declarada no `go.mod`. O plugin do kubectl é um wrapper para esse binário, por isso os dois precisam estar no `PATH`.
+Confira a [instalação do plugin]({{< relref "/docs/reference/operator-cli" >}}#install). Se aparecer `iacstack: not found`, use `kubectl plugin list` para identificar um wrapper antigo no `PATH`. O plugin v0.8.0 usa um único executável. Verifique o contexto e o namespace antes de consultar a stack.
 
 ```bash
-git clone --depth 1 --branch v0.6.0 https://github.com/iacstack/iac-stack-controller.git iacstack-v0.6.0
-cd iacstack-v0.6.0
-mkdir -p "$HOME/.local/bin"
-go build -o "$HOME/.local/bin/iacstack" ./cmd/iacstack
-install -m 0755 examples/composable-pipeline/kubectl-iacstack "$HOME/.local/bin/kubectl-iacstack"
-export PATH="$HOME/.local/bin:$PATH"
-kubectl plugin list
-```
-
-Com o plugin da v0.6.0, consulte uma stack e o slot de reconciliação de mesmo nome:
-
-```bash
+kubectl config current-context
 kubectl iacstack status hello-stack -n platform-system
 kubectl iacstack status hello-stack -n platform-system -o json
 ```
 
-O texto mostra campos como `STACK`, `STATE`, `REASON`, `DERIVED_REQUEST` e, quando há evidência, `WORKFLOW`, `APPROVAL` ou `EXECUTION_POLICY`. Use JSON em scripts. Código `0` significa que a leitura da stack produziu uma resposta, não que a stack esteja pronta; `2` indica argumentos inválidos e `5`, falha na leitura/validação da stack ou na saída. Se o slot estiver inacessível, a resposta ainda pode sair com `0` e indicar `Forbidden`.
+O texto mostra campos como `STACK`, `STATE`, `REASON` e, quando há evidência, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` ou `EXECUTION_POLICY`. Use JSON em scripts. Código `0` significa que a leitura da stack produziu uma resposta, não que a stack esteja pronta; `2` indica argumentos inválidos e `5`, falha na leitura/validação da stack ou na saída. Se o slot estiver inacessível, a resposta ainda pode sair com `0` e indicar `Forbidden`.
 
 Conceda `get` apenas na `iacstack` e, para diagnosticar pedidos, também no `iacstackreconcilerequest` de mesmo nome, no namespace da stack (`resourceNames` na Role). O comando não consulta o Argo. Para ver passos, logs ou artefatos, use as permissões de leitura apropriadas; um Workflow registrado no status pode já não existir. `Accepted` confirma que um pedido foi aceito, não que a execução terminou nem que recebeu aprovação.
 
@@ -160,12 +147,21 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 
 | Sintoma | Verificação |
 | --- | --- |
-| `go: command not found` | A compilação exige a versão de Go do go.mod da release selecionada. |
-| `exec: iacstack: not found` | O wrapper existe, mas o binário não está no PATH. |
+| `go: command not found` | Use o ZIP verificado após a publicação da versão 0.8. O plugin independente dispensa Go. |
+| `exec: iacstack: not found` | Confira a ordem do PATH. Um wrapper antigo pode ocultar o plugin independente. |
 | `InvalidOverrides` | Consulte a request e allowedOverrides da stack; não tente chaves arbitrárias. |
 | `DERIVED_REQUEST: NotFound` | O slot de reconciliação de mesmo nome pode estar ausente; consulte RunRequests separadamente. |
 | Waiting sem ID de aprovação | Confira se o workflow usa gate legado do Argo ou aprovação gerenciada. Não altere status do Workflow como mecanismo normal de aprovação. |
 | Logs mostram execução posterior bem-sucedida | Preserve a referência do workflow que falhou e consulte-o com ferramentas Argo/Kubernetes autorizadas antes de expirar a retenção. |
 | Envelope de intenção inválido | Confira a compatibilidade do protocolo runner/controller antes de alterar inputs. |
 
-Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI de execução]({{< relref "/docs/reference/execution-cli" >}}).
+Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
+
+## Diagnóstico da candidata v0.8
+
+| Sintoma | Próxima verificação |
+| --- | --- |
+| `InvalidOverrides` ou tipo recusado | Confira nome autorizado e tipo. `--input replicas=2` envia texto. `--input-json replicas=2` envia número. Use somente valores autorizados e preserve pedidos imutáveis. Não registre o payload. |
+| Nome visível, execução bloqueada | Confira precedência do alias estático, namespace, UID do runner e revisão da definição. A remoção do template também impede um novo destroy. |
+| Gate ausente ou logs ambíguos no Tekton | Confira os [papéis e o sinal]({{< relref "/docs/reference/tekton-roles" >}}). Use `steps --verbose` para localizar a tarefa e `logs --node ID --container NAME` com os dados observados. A CustomRun não tem pod. Nunca edite o status para retomar. |
+| Falha após claim | Confira alvo, state, lock e filhos retidos. Se uma notificação final falhou, não repita o apply para recuperá-la. |

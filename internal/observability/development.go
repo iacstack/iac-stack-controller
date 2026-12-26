@@ -30,6 +30,9 @@ func observedEngine(binding Data) string {
 }
 
 func (c *HealthCollector) projections(o *unstructured.Unstructured, h Health, emit emitGauge) {
+	if object(o.Object["status"])["driftObservation"] != nil {
+		emitDrift(o, h, emit, time.Now())
+	}
 	if c.DriftConfigured != nil {
 		if value, known := c.DriftConfigured(o); known {
 			emit("drift_monitoring_configured", flag(value), h.Namespace, h.Stack)
@@ -107,4 +110,52 @@ func (c *CheckRequestCollector) Collect(ch chan<- prometheus.Metric) {
 			ch <- prometheus.MustNewConstMetric(c.count, prometheus.GaugeValue, count, ns, phase)
 		}
 	}
+}
+
+func emitDrift(o *unstructured.Unstructured, h Health, emit emitGauge, now time.Time) {
+	state := "Unknown"
+	defer func() { emit("drift_observation_state", 1, h.Namespace, h.Stack, state) }()
+	st := object(o.Object["status"])
+	d := object(st["driftObservation"])
+	run := object(st["execution"])
+	intent := object(run["intent"])
+	check := object(st["check"])
+	if !h.Current || o.GetUID() == "" || o.GetGeneration() < 1 || !o.GetDeletionTimestamp().IsZero() || d["version"] != "v1" || d["stackUID"] != string(o.GetUID()) || intent["uid"] != d["stackUID"] || stringValue(intent["revisionAnnotation"]) != o.GetAnnotations()[api.RevisionAnnotation] || d["observedGeneration"] != o.GetGeneration() || st["observedGeneration"] != o.GetGeneration() || d["reason"] != "Confirmed" || check["phase"] == "Reserved" || stringValue(d["evidenceUID"]) == "" {
+		return
+	}
+	switch d["source"] {
+	case "Check":
+		if check["phase"] != "Succeeded" || check["uid"] != d["evidenceUID"] || check["closure"] != "Confirmed" || check["baseWorkflowUID"] != run["workflowUID"] || stringValue(run["workflowUID"]) == "" || check["finishedAt"] != d["lastObservedAt"] || stringValue(check["resolutionHash"]) == "" || check["resolutionHash"] != object(st["capabilities"])["resolutionHash"] {
+			return
+		}
+	case "Reconcile":
+		if run["workflowUID"] != d["evidenceUID"] || run["runRequest"] != nil {
+			return
+		}
+	default:
+		return
+	}
+	last, e := time.Parse(time.RFC3339Nano, stringValue(d["lastObservedAt"]))
+	if e != nil || last.After(now) {
+		return
+	}
+	rec := object(object(o.Object["spec"])["reconciliation"])
+	interval, err := time.ParseDuration(stringValue(rec["driftCheckInterval"]))
+	if err == nil && interval > 0 && !now.Before(last.Add(interval)) {
+		return
+	}
+	if d["state"] == "InSync" {
+		state = "InSync"
+		return
+	}
+	first, e := time.Parse(time.RFC3339Nano, stringValue(d["firstDetectedAt"]))
+	if d["state"] != "Detected" || e != nil || first.After(last) {
+		return
+	}
+	state = "Detected"
+	if d["continuity"] != true || err != nil || interval <= 0 || rec["driftCheckSchedule"] != nil {
+		return
+	}
+	emit("drift_observation_since_timestamp_seconds", float64(first.UnixNano())/1e9, h.Namespace, h.Stack)
+	emit("drift_observation_last_timestamp_seconds", float64(last.UnixNano())/1e9, h.Namespace, h.Stack)
 }

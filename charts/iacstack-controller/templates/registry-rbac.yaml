@@ -1,0 +1,32 @@
+{{- range .Values.nativeWorkflows }}
+{{- $role := printf "%s-native-%s" $.Release.Name (sha256sum .stackNamespace | trunc 12) }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $role | quote }}
+  namespace: {{ .namespace | quote }}
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts]
+    resourceNames: [{{ .serviceAccountName | quote }}]
+    verbs: [get]
+  {{- if eq (default "argo" .engine) "argo" }}
+  - apiGroups: [argoproj.io]
+    resources: [workflowtemplates]
+    verbs: [get, list, watch]
+  {{- else }}
+  - apiGroups: [tekton.dev]
+    resources: [pipelines]
+    verbs: [get, list, watch]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $role | quote }}
+  namespace: {{ .namespace | quote }}
+subjects:
+  - {kind: ServiceAccount, name: {{ include "iacstack.serviceAccount" $ | quote }}, namespace: {{ $.Release.Namespace | quote }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $role | quote }}}
+{{- end }}

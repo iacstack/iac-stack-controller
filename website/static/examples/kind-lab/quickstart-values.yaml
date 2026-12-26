@@ -1,23 +1,8 @@
 controller:
   stackNamespace: platform-system
   watchAllNamespaces: false
-defaultWorkflow: manual-lab
-workflows:
-- name: manual-lab
-  namespace: argo-workflows
-  templateRef:
-    name: iacstack-kind-review
-  serviceAccountName: iacstack-quickstart
-  contract:
-    authorization: true
-    controllerClaim: true
-    reviewDigest: true
-  parameters:
-    input:
-      intent: intent
-    output:
-      executionBinding: execution-binding
-      executionProgress: execution-progress
-      authorizationRequest: authorization-request
-      executionResult: execution-result
-      approvalRequest: approval-request
+workflows: []
+nativeWorkflows:
+  - stackNamespace: platform-system
+    namespace: argo-workflows
+    serviceAccountName: iacstack-quickstart

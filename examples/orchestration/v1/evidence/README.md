@@ -1,0 +1,7 @@
+# Evidence v1
+
+Use a separate outbox per ordered, authorized watch. Supply opaque resource versions. The source adapter verifies origin and scope before calling Outbox.follow. Pass a stream factory that resumes from the supplied version, a sink and a clock returning UTC epoch seconds. Ordered events contain resource, transition and optional links. On an expired version report expired and relistVersion, then start from the fresh list. The gap remains part of the record.
+
+The sink receives schema, stable id, transition, actor and refs. Keys derive from source, resource UID, transition and version. References correlate resource, request, workflow, gate, decision, grant, claim and public output proof. Optional pullRequest, businessDecision, actorRef and postcondition links come only from the trusted audit adapter. A link does not attest an actor. Keep actor Unknown until independently verified. Digests are pseudonyms and still need access controls. The projection omits inputs, output values, plans, bearer material and logs.
+
+LocalSink.history reads one resource's ordered records. Acknowledge by immutable id, advance the cursor only after ACK and retry the pending head after a transport interruption. Keep the cursor after sink retention expires. LocalSink.expire accepts an exclusive cutoff. Limit access, choose retention independently and monitor the oldest pending record. A compacted watch or purged sink cannot demonstrate complete history. The SQLite sample does not provide production durability, authentication or tamper resistance.

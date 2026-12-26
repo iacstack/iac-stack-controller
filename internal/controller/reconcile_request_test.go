@@ -92,6 +92,8 @@ func TestEnvtestNamedRequestPermissionAndSchema(t *testing.T) {
 		t.Skip("configure KUBEBUILDER_ASSETS")
 	}
 	e := &envtest.Environment{CRDDirectoryPaths: []string{filepath.Join("..", "..", "config", "crd")}, ErrorIfCRDPathMissing: true}
+	// Keep the API server on loopback in isolated test containers.
+	e.ControlPlane.GetAPIServer().Configure().Set("advertise-address", "127.0.0.1")
 	adminConfig, err := e.Start()
 	if err != nil {
 		t.Fatal(err)

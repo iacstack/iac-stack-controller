@@ -22,6 +22,8 @@ type Reconciler struct {
 	Checks             map[string]CheckProfile
 	Reader             client.Reader // Leitura consistente antes de decisões de autorização.
 	Engines            map[string]execengine.Engine
+	Native             map[string]NativeProfile
+	NativeCache        client.Reader
 	DefaultWorkflow    string
 	StackNamespace     string
 	WatchAllNamespaces bool
@@ -32,7 +34,11 @@ type Reconciler struct {
 // resolveEngine uses only installation-authorized aliases. It never mutates the
 // reconciler: concurrent stacks may use different integrations.
 // resolveStackEngine pins an optional namespace-aware integration before taking its snapshot.
-func (r *Reconciler) resolveStackEngine(name, namespace string) (string, execengine.Engine, error) {
+func (r *Reconciler) resolveStackEngine(ctx context.Context, name, namespace string) (string, execengine.Engine, error) {
+	if _, static := r.Engines[name]; !static && name != "" && r.Native[namespace].Namespace != "" {
+		engine, err := r.nativeEngine(ctx, name, namespace)
+		return name, engine, err
+	}
 	alias, engine, err := r.resolveEngine(name)
 	if err != nil {
 		return alias, nil, err
@@ -109,7 +115,7 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			delete(run, "nextAllowedWindow")
 		}
 		switch {
-		case reason == "InvalidIntent" || reason == "UnknownWorkflow" || reason == "IntegrationChanged" || reason == "ExecutionMissing" || reason == "InvalidExecution":
+		case reason == tooLarge || reason == "InvalidIntent" || reason == "UnknownWorkflow" || reason == "IntegrationChanged" || reason == "ExecutionMissing" || reason == "InvalidExecution":
 			projectRetry(run, reason)
 		case attemptEnd(run) == "":
 			projectRetry(run, "ExecutionActive")
@@ -118,6 +124,15 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			projectRetry(run, block)
 		case run["retryEligible"] == nil:
 			projectRetry(run, "EvidenceUnavailable")
+		}
+	}
+	if run["approval"] != nil || run["reviewBinding"] != nil {
+		view := o.DeepCopy()
+		view.Object["status"] = status
+		if b := execengine.ReviewBinding(view, run, r.clock()); b != nil {
+			run["reviewBinding"] = b
+		} else {
+			delete(run, "reviewBinding")
 		}
 	}
 	observability.EnrichStatus(old, status, r.clock())
@@ -150,6 +165,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if deleting && !slices.Contains(o.GetFinalizers(), finalizer) {
 		return done(nil)
 	}
+	// Reject inconsistent evidence before receipt repair, cancellation, grant or
+	// dispatch. A malformed attempt is not an empty slot or proof of no claim.
+	claim := readClaim(status, run)
+	end, valid := readClosure(run)
+	if !valid || claim == claimInconsistent || (status["execution"] != nil && len(run) == 0) ||
+		(run["closure"] == "Confirmed" && end.finished.IsZero()) {
+		return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecution", "Inspect the inconsistent execution evidence before recovery.", M{}))
+	}
 	if err := r.syncRetry(ctx, o, run); err != nil {
 		return done(err)
 	}
@@ -179,8 +202,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if s.WorkflowRef != nil {
 		desiredRef = s.WorkflowRef.Name
 	}
-	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(desiredRef, o.GetNamespace())
-	if r.Checks != nil {
+	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(ctx, desiredRef, o.GetNamespace())
+	if r.Checks != nil || obj(status["check"])["phase"] == "Reserved" {
 		if handled, res, err := r.reconcileCheckState(ctx, o, status, run, d, desiredName, desiredEngine, desiredErr, e); handled {
 			return res, err
 		}
@@ -200,13 +223,17 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		// Legacy attempts without an alias can only use the current default
 		// and must still match their persisted integration snapshot.
 		var selectionErr error
-		selectedName, engine, selectionErr = r.resolveStackEngine(selectedName, o.GetNamespace())
+		if snapshot := obj(run["integration"]); snapshot["registration"] != nil {
+			engine, selectionErr = r.RestoreNative(ctx, selectedName, o.GetNamespace(), snapshot)
+		} else {
+			selectedName, engine, selectionErr = r.resolveStackEngine(ctx, selectedName, o.GetNamespace())
+		}
 		if selectionErr != nil {
 			return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Integração da tentativa indisponível; restaurar configuração anterior.", M{}))
 		}
 		requiresAuthorization = authorizationRequired(engine.Snapshot())
 	}
-	applying := claimed(status, run)
+	applying := claim == claimAccepted
 	// Without the handshake there is no reliable apply-start boundary.
 	// Never terminate an existing execution solely because the intent changed.
 	canCancel := requiresAuthorization && !applying
@@ -221,13 +248,39 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			return done(r.report(ctx, o, "ReconcileBlocked", "WindowHandshakeRequired", "Drain legacy attempts before enabling windows.", M{"execution": run}))
 		}
 		var err error
-		request, err = requestFor(run)
+		request, err = reservationRequest(o, run)
+		if err == errRequestTooLarge && canCancel {
+			safe, readErr := r.unsubmittedOversize(ctx, o, run)
+			if readErr != nil {
+				return done(readErr)
+			}
+			if safe {
+				// Keep sequence and receipt correlation. Nothing was submitted:
+				// never manufacture a native finish or acknowledge a new slot.
+				run["phase"], run["result"], run["reason"] = string(execengine.Blocked), "ReconcileBlocked", tooLarge
+				run["observationEndedAt"] = r.stamp()
+				return again(r.report(ctx, o, "ReconcileBlocked", tooLarge, envelopeMessage(err), M{"execution": run}))
+			}
+			// Preserve the uncertainty even if evidence later disappears.
+			run["invalidExecution"] = true
+		}
 		if err != nil {
-			return done(err)
+			if canCancel {
+				delete(run, "authorization")
+				delete(run, "grant")
+			}
+			return done(r.report(ctx, o, "ReconcileBlocked", "InvalidExecution", "Inspect the frozen execution identity.", M{"execution": run}))
 		}
 		w, err = engine.Get(ctx, request)
 		if err != nil {
 			return done(err)
+		}
+		if w == nil && obj(run["integration"])["registration"] != nil && !yes(run["created"]) && str(run["workflowUID"]) == "" {
+			// A new submission must still refer to exactly the reserved revision.
+			if desiredErr != nil || selectedName != desiredName || !equal(desiredEngine.Snapshot(), engine.Snapshot()) {
+				return done(r.report(ctx, o, "ReconcileBlocked", "IntegrationChanged", "Restore the reserved native template before submission.", M{}))
+			}
+			engine = desiredEngine
 		}
 		if w != nil && (!w.Valid || (str(run["workflowUID"]) != "" && w.UID != str(run["workflowUID"]))) {
 			run["invalidExecution"] = true
@@ -272,10 +325,22 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		return done(r.report(ctx, o, "ReconcileBlocked", "InvalidIntent", e.Error(), M{}))
 	}
 	if e == nil && deleting && !equal(status["deletionIntent"], d) {
-		status = copyMap(status)
-		status["deletionIntent"] = d
-		o.Object["status"] = status
-		return again(r.Status().Update(ctx, o))
+		// Do not freeze an unusable destroy target. Continue observing any
+		// active attempt until it drains, including its final source binding.
+		var freezeErr error
+		if d["operation"] == string(execengine.Destroy) {
+			next := scheduledEnvelope(d, status, run, "GitOps", 0, true)
+			_, freezeErr = reservationRequest(o, next)
+		}
+		if freezeErr == nil {
+			status = copyMap(status)
+			status["deletionIntent"] = d
+			o.Object["status"] = status
+			return again(r.Status().Update(ctx, o))
+		}
+		if !active {
+			return done(r.report(ctx, o, "ReconcileBlocked", envelopeReason(freezeErr), envelopeMessage(freezeErr), M{}))
+		}
 	}
 	if e == nil && !deleting && !slices.Contains(o.GetFinalizers(), finalizer) {
 		o.SetFinalizers(append(o.GetFinalizers(), finalizer))
@@ -287,28 +352,42 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	// need a fresh namespace snapshot before making execution decisions.
 	if operation != string(execengine.Retain) {
 		all := stackList()
-		if e := r.Reader.List(ctx, all, client.InNamespace(o.GetNamespace())); e != nil {
+		if e := r.listFor(ctx, "reconcile_dependencies", all, client.InNamespace(o.GetNamespace())); e != nil {
 			return done(e)
 		}
 		dependency = dependencyReason(all.Items, o, s, operation)
 	}
 	eligible := dependency == ""
 	logger.V(1).Info("dependencies evaluated", "event", "dependency.evaluated", "eligible", eligible, "reason", dependency)
-	comparison := run["intent"]
-	if len(obj(run["runRequest"])) > 0 {
-		comparison = run["baseIntent"]
+	changed := !sameDefinition(o, d, run) || (desiredErr != nil && !(active && obj(run["integration"])["registration"] != nil)) || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
+	if !active && !changed && (run["result"] == "Ready" || run["result"] == "RunSucceeded") && len(obj(run["integration"])) > 0 && desiredEngine != nil {
+		// A completed stack must converge on a changed registered target.
+		// In-flight attempts remain bound to their original snapshot above.
+		changed = !equal(run["integration"], desiredEngine.Snapshot())
 	}
-	changed := !equal(d, comparison) || desiredErr != nil || (str(run["workflowRef"]) != "" && desiredName != str(run["workflowRef"]))
-	if len(obj(run["runRequest"])) > 0 {
-		current, err := r.frozenRequestCurrent(ctx, o, run)
+	if !changed && len(run) > 0 && run["definitionDigest"] == nil {
+		// Upgrade in place only when the stored generation and base still match.
+		run["definitionDigest"] = execengine.DefinitionDigest(o)
+		status["execution"] = run
+		return again(r.Status().Update(ctx, o))
+	}
+	individual := len(obj(run["runRequest"])) > 0
+	requestCurrent, requestRetry := true, false
+	if individual {
+		current, open, err := r.frozenRequestCurrent(ctx, o, run)
 		if err != nil {
 			return done(err)
 		}
-		changed = changed || !current
+		requestCurrent = current
+		requestRetry = current && open && r.requestCanRetry(o, run)
+		// Garbage collection of an old receipt cannot change desired infrastructure.
+		if active {
+			changed = changed || !current
+		}
 	}
 	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
 	if !active && desiredErr == nil && e == nil && operation != "retain" {
-		c := attemptConditions{changed: changed, suspended: s.Suspend, dependency: dependency}
+		c := attemptConditions{changed: changed || !requestCurrent, suspended: s.Suspend, dependency: dependency}
 		retry, err := r.delegatedRetry(ctx, o, run, target, c)
 		if run["reason"] == "ExecutionFailed" && retry == nil && !equal(run, status["execution"]) {
 			if updateErr := r.report(ctx, o, "Failed", "ExecutionFailed", str(run["workflow"]), M{"execution": run}); updateErr != nil {
@@ -330,17 +409,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if !active && applying && run["reason"] == "OutcomeUncertain" && !changed {
 		return done(r.report(ctx, o, "ReconcileBlocked", "OutcomeUncertain", "Inspect the external result before recovery.", M{}))
 	}
-	// A partial request never verifies Continuous convergence. Reconcile the
-	// registered base after it finishes, before reporting the stack Ready.
-	if !active && len(obj(run["runRequest"])) > 0 && !onDemand(o) && !r.requestCanRetry(o, run) {
-		changed = true
+	if !active && individual && !onDemand(o) && !requestRetry {
+		if run["closure"] != "Confirmed" && !changed {
+			return done(r.report(ctx, o, "ReconcileBlocked", str(run["reason"]), "Confirm the external outcome before recovery.", M{}))
+		}
+		changed = changed || !preservesBase(run, applying)
 	}
 	suspended := s.Suspend
-	manualRetry := str(run["workflow"]) != "" && o.GetAnnotations()[retryAnnotation] == run["workflow"]
+	manualRetry := (!individual || requestRetry) && str(run["workflow"]) != "" && o.GetAnnotations()[retryAnnotation] == run["workflow"]
 	if active && (changed || suspended || !eligible) && !canCancel {
 		logger.V(1).Info("active execution preserved", "event", "execution.preserved", "workflowRef", selectedName, "workflow", str(run["workflow"]), "authorizationRequired", requiresAuthorization)
 	}
-	dispatch := attemptConditions{changed: changed, suspended: suspended, dependency: dependency, manualRetry: manualRetry}
+	dispatch := attemptConditions{changed: changed, suspended: suspended, dependency: dependency, manualRetry: manualRetry, requestRetry: requestRetry}
 	if active {
 		observed := activeExecution{engine: engine, request: request, workflow: w, applying: applying, requiresAuthorization: requiresAuthorization}
 		return r.reconcileActiveExecution(ctx, o, run, observed, dispatch)
@@ -348,7 +428,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if handled, result, err := r.reconcileRequestedAttempt(ctx, o, status, run, target, dispatch); handled {
 		return result, err
 	}
-	if len(obj(run["runRequest"])) > 0 && r.requestCanRetry(o, run) && !changed {
+	if requestRetry && !changed {
 		target.intent = copyMap(obj(run["intent"]))
 	}
 	return r.scheduleNextAttempt(ctx, o, status, run, target, dispatch)
@@ -438,4 +518,16 @@ func diagnostics(w *execengine.Run) M {
 		output["details"] = details
 	}
 	return output
+}
+
+// listFor records only the existing authoritative namespace reads. Caller
+// labels are fixed at the call sites and never include object identities.
+func (r *Reconciler) listFor(ctx context.Context, operation string, list *unstructured.UnstructuredList, opts ...client.ListOption) error {
+	start := time.Now()
+	resource := list.GetKind()
+	err := r.Reader.List(ctx, list, opts...)
+	if r.Observer != nil && r.Observer.Metrics != nil {
+		r.Observer.Metrics.ObserveList(operation, resource, len(list.Items), time.Since(start), err)
+	}
+	return err
 }

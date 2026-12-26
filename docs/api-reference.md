@@ -1,12 +1,14 @@
 # IaCStack API reference
 
-## Seven namespaced resources in v0.6.0
+**v0.8.0 preview.** Wait for qualification and publication of the packages. v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+
+## Seven namespaced resources
 
 All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the controller. Permissions are separate for each kind. Grant only the verbs and namespaces required by the caller.
 
 | Kind | When to use it |
 | --- | --- |
-| `IaCStack` | Persistent intent, alias and lifecycle. Read status for observations and conditions. |
+| `IaCStack` | Persistent intent, workflow reference and lifecycle. Read status for observations and conditions. |
 | `IaCStackReconcileRequest` | Ask a continuous stack to reconcile. The named slot coalesces advances of `spec.sequence` and binds to `spec.stackUID`. |
 | `IaCStackRunRequest` | Submit an individual immutable OnDemand operation with a pinned stack reference and validated `runtimeOverrides`. Inspect its own status. |
 | `IaCStackApproval` | Record a decision for the specific stack UID, execution UID, node and plan. Include `reviewDigest` when required by the integration. |
@@ -14,7 +16,32 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 | `IaCStackRetryRequest` | Ask for a new attempt of an eligible failure. The immutable request preserves origin, snapshot, stack identity and failed execution. A terminal RunRequest stays closed. |
 | `IaCStackCheckRequest` | Pin a read-only check to a stack revision and integration. Read its receipt. Stale targets and unsupported integrations must not fall back to Apply. |
 
-`spec.workflowRef.name` selects a registered alias. Argo is the default. Tekton is experimental. `spec.dependsOn[].checkOnOutputChange: true` opts into checks after a verified change of comparable output evidence on that direct dependency. The first digest establishes a baseline. An impact query lists potential descendants visible in the namespace. It cannot establish a downstream change.
+### Select a workflow
+
+In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline and remains experimental.
+
+1. A matching static alias in `workflows` has precedence. Omitting `workflowRef` requires a static default.
+2. Otherwise, an explicit name uses the `nativeWorkflows` profile for the stack namespace. Native lookup is opt-in. There is no registry CRD or cross-namespace search.
+3. Native resolution checks the live template against the cache and records its UID, digest and runner account UID for the attempt. A missing or stale definition blocks a new launch. Limit template authors through RBAC. Enforce allowed names, images, input values and source repositories through external admission policies.
+
+A failed static binding blocks native lookup. Selecting a profile never grants permission to publish or run arbitrary code. [Tekton task roles](design/rfc-010-tekton-task-roles.md) belong to the trusted Pipeline. Do not pass a role through inputs or overrides.
+
+### Periodic drift and retention
+
+Under `spec.reconciliation`, set either `driftCheckInterval` or `driftCheckSchedule` with a five-field cron and IANA time zone. Use `Continuous` for scheduling. `OnDemand` rejects schedules and `driftCheckMode`.
+
+| `driftCheckMode` | When a check is due |
+| --- | --- |
+| `Reconcile` (default) | Runs the governed drift workflow. A window limits the start of periodic remediation. Approval and technical claim rules still apply. |
+| `ReadOnly` | Requests an isolated `IaCStackCheckRequest`. Requires a verified base and `status.capabilities.check: true`. An unsupported integration blocks with `UnsupportedIntegration`. No Apply or fallback. |
+
+`ReadOnly` applies only to the timer. Creation, changes to desired infrastructure and explicit reconciliation keep their own behavior. `status.check` carries the check observation. `status.lastScheduledCheckTime` tracks the cadence, including refused occurrences. It does not prove success. `status.capabilities.check: false` can coexist with a normal `DriftCheck` workflow.
+
+`Retain` controls infrastructure ownership on stack deletion. Execution history depends on retained engine objects for that stack UID. Logs and artifacts have separate lifetimes and permissions. Preserve required evidence privately before cleanup.
+
+### Dependencies
+
+`spec.dependsOn[].checkOnOutputChange: true` opts into checks after a verified change of comparable output evidence on that direct dependency. The first digest establishes a baseline. An impact query lists potential descendants visible in the namespace. It cannot establish a downstream change.
 
 ### Reading a result
 
@@ -42,7 +69,7 @@ kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 
 ## Direct module inputs
 
-The following stack supplies string values that a registered workflow maps to IaC module variables. Choose a repository, revision, and workflow alias configured in your installation.
+The following stack supplies string values that a registered workflow maps to IaC module variables. Use a trusted repository, pinned revision and authorized integration. The static aliases below are examples and must exist in your installation.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -106,8 +133,8 @@ spec:
 | Field | Purpose |
 | --- | --- |
 | `sourceRef` | Identifies the existing IaC source, path, and revision. The workflow resolves and pins the effective revision. |
-| `workflowRef` | Selects a registered execution integration by alias. If omitted, the configured default is used. |
-| `inputs` | Supplies user-defined data to the execution workflow without imposing tool-specific semantics. The current format is a map of string values. |
+| `workflowRef` | Selects a static alias or a native name within the approved profile. Omission requires a static default. |
+| `inputs` | A JSON object of workflow-defined data. Omission produces `{}` in the envelope. |
 | `dependsOn` | Declares prerequisite stacks in the same namespace. |
 | `suspend` | Controls whether new reconciliation attempts may be scheduled. |
 | `reconciliation` | Configures periodic drift checks and retry behavior. |
@@ -121,7 +148,7 @@ An IaCStack is namespaced; stacks with the same name in different namespaces are
 
 ## Reconciliation triggers
 
-Use an interval or opt in to five-field cron with a separate IANA time zone. A named request slot can request a check of an existing stack independently of its schedule. See [reconciliation triggers](reconciliation-triggers.md) for RBAC, scheduling semantics and upgrade requirements.
+Use an interval or opt in to five-field cron with a separate IANA time zone. The named request slot initiates governed reconciliation independently of the timer. See [reconciliation triggers](reconciliation-triggers.md) for RBAC, scheduling semantics and upgrade requirements.
 
 ## Input mapping
 
@@ -139,10 +166,45 @@ inputs:
   enable_monitoring: "true"
 ```
 
-The workflow is responsible for validation and any conversion to the types expected by the IaC tool. Credentials and sensitive values should be obtained through authorized secret mechanisms, not embedded in the stack inputs.
+## Native JSON inputs
+
+The v0.8 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+
+```yaml
+spec:
+  inputs:
+    replicas: 2
+    enabled: true
+    zones: [east, west]
+    sizing: {cpu: 0.5, memory: 512}
+    code: "001"
+```
+
+- Use up to 32 top-level names, eight levels of nesting and 256 Unicode characters per string value. Each top-level value starts at depth 1. The canonical JSON object must fit in 32 KiB. No `null` is valid at any depth. For compatibility, a string-only map may exceed 32 KiB after JSON escaping if the entire request still fits the original 64 KiB limit.
+- Before reservation, the controller checks the 65,536-byte limit on the complete JSON request, including identity, individual request metadata, `binding` and `pinnedReference` when present. For `RequestTooLarge`, reduce the data and correct the spec. No new sequence is consumed. A rejected `IaCStackRunRequest` stays terminal (`NotStarted`). Submit a new name against the current generation.
+- Use integers from −9007199254740991 to 9007199254740991 and finite binary64 fractions in that range. Use positive zero and avoid `-0.0`. `1` and `1.0` compare equal. `"1"` remains a string. Quote identifiers and exact decimal strings.
+- Arrays retain order. Object key order does not matter. The controller never parses JSON embedded in a string.
+- Validate names, types and domain constraints in the trusted workflow. Keep credentials out of inputs, overrides and snapshots. Readers of these resources may see their contents.
+
+[Execution contract](iacstack-execution-contract.md) · [ADR 0018](adr/0018-native-json-inputs.md) · [Upgrade and rollback](../website/content/docs/operations/helm-lifecycle.md)
 
 [Lifecycle and drift](concepts.md#lifecycle-and-drift) · [Workflow walkthroughs](workflow-examples.md)
 
-## OnDemand operations in v0.5.0
+## Upgrade and rollback
 
-`spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing string inputs and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/). Install all four v0.5.0 CRDs before upgrading the controller.
+Upgrade all seven CRDs in place and align clients, controller and runners before admitting non-string values. Block incompatible writes while a string-only reader remains. Before rolling back, drain attempts, freeze writers and protect a backup. From a reviewed v0.8 checkout, check both kinds across all namespaces including retained requests and snapshots in status.
+
+```bash
+set -eo pipefail
+kubectl get iacstacks,iacstackrunrequests -A -o json | python3 tests/acceptance/check_legacy_inputs.py
+```
+
+Stop on missing permissions, incomplete input or any incompatible value. Preserve evidence and recover forward. This check cannot establish compatibility of native references, schedules, bindings or state. Follow the [full procedure](../website/content/docs/operations/helm-lifecycle.md#legacy-inputs).
+
+## OnDemand operations
+
+`spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing inputs of the same JSON type and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/).
+
+## Development projections
+
+Existing v1alpha1 resources keep the same operations. Read optional status.execution.reviewBinding and status.driftObservation using the [consumer compatibility rules](design/rfc-011-consumer-compatibility.md). Never infer a permission, duration or successful closure from an omitted projection. See the [offline kit](../examples/orchestration/v1/README.md).

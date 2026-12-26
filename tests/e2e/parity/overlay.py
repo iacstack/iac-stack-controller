@@ -92,11 +92,28 @@ edit(
 edit("execute.py", 'cwd=work / "source" / source["path"]', "cwd=module_dir")
 edit(
     "execute.py",
-    "        for script in",
+    """        for script in ("validate.sh", "plan.sh"):
+            subprocess.run(["bash", scripts / script], check=True, stdout=subprocess.DEVNULL)""",
     """
         if os.environ["POLICY"] == "OPA":
             os.environ.update(POLICY_ENABLED="true", POLICY_PROFILES='["kind"]')
-        for script in""",
+        stage = os.environ.get("PARITY_STAGE")
+        if stage == "publish":
+            # The two independent auxiliary results bind the saved plan and
+            # the scan input on the attempt's private workspace before OPA.
+            policy = (work / "policy-input.json").read_bytes()
+            require(os.environ["PARITY_SCAN"] == sha(plan.read_bytes() + policy))
+            require(os.environ["PARITY_COUNT"] == str(len(json.loads(policy)["changes"])))
+            for key in ("plan-token", "plan-exit"):
+                (Path("/tmp") / key).write_bytes((work / key).read_bytes())
+            require(plan_id() == Path("/tmp/plan-token").read_text().strip())
+        else:
+            for script in ("validate.sh", "plan.sh"):
+                subprocess.run(["bash", scripts / script], check=True, stdout=subprocess.DEVNULL)
+            if stage == "save":
+                for key in ("plan-token", "plan-exit"):
+                    (work / key).write_bytes((Path("/tmp") / key).read_bytes())
+                raise SystemExit(0)""",
 )
 edit(
     "execute.py",

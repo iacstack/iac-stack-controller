@@ -1,6 +1,6 @@
 # Native Kind regression
 
-The suite records the clean checkout HEAD for each new observation. Start from a clean Linux checkout with Docker, Kind (CI uses 0.30.0), kubectl, Helm, Bash, OpenSSL, Python 3.11+, PyYAML, curl, Git and Go. Use LF endings. Only run in a disposable environment with disk and memory available. The new workflow is manual. No cloud session, public image push or separate approval service is required.
+The suite records the clean checkout HEAD for each new observation. Start from a clean Linux checkout with Docker, Kind (CI uses 0.30.0), kubectl, Helm, Bash, OpenSSL, Python 3.11+, PyYAML, curl, Git and Go. Use LF endings. Only run in a disposable environment with disk and memory available. Use the official Kind workflow or select individual cases with the commands below. No cloud session, public image push or separate approval service is required.
 
 ```bash
 python3 -B -m unittest discover -s tests/e2e -p 'test_*.py'
@@ -12,7 +12,7 @@ python3 -Bu tests/e2e/parity/suite.py benchmark --execution-engine argo --count 
 python3 -Bu tests/e2e/parity/suite.py benchmark --execution-engine tekton --count 100 --in-flight 5 --waiting 30
 ```
 
-The default requested inventory is the 21 entries of `run.SCENARIOS`. Ordinary Kind CI groups 18 cases into six jobs for each binary. The extra three registered cases are `managed-approval`, `s3-state` and `html-report`. A Helm retention assertion follows quickstart. The shared inventory dispatches Argo to the existing harness. Tekton installs upstream Pipelines v1.18.0 with a pinned manifest digest and checks the absence of Argo CRDs. It uses admitted Pipeline specs, native TaskRuns and CustomRuns, a real local Git fixture, the published quickstart module, OPA, a Kubernetes backend, and a separate local Moto service for the S3 case. The product checks identities and grants. Scripts in this directory instrument the disposable test runner only. The provider filesystem mirror is built before the timed runs.
+The 21 shared entries of `run.SCENARIOS` plus 12 Tekton extensions and the final Helm retention assertion produce 34 named Tekton checks per profile. Ordinary Kind CI groups 18 cases into six jobs for each binary. The extra three registered cases are `managed-approval`, `s3-state` and `html-report`. A Helm retention assertion follows quickstart. The shared inventory dispatches Argo to the existing harness. Tekton installs upstream Pipelines v1.18.0 with a pinned manifest digest and checks the absence of Argo CRDs. It uses admitted Pipeline specs, native TaskRuns and CustomRuns, a real local Git fixture, the published quickstart module, OPA, a Kubernetes backend, and a separate local Moto service for the S3 case. The product checks identities and grants. Scripts in this directory instrument the disposable test runner only. The provider filesystem mirror is built before the timed runs.
 
 | Case | Tekton observation |
 | --- | --- |
@@ -22,7 +22,7 @@ The default requested inventory is the 21 entries of `run.SCENARIOS`. Ordinary K
 | managed-approval | reviewer/reader RBAC and delivery through a single CustomRun |
 | quickstart | real provider, target, Helm configuration upgrade and rollback, periodic repair |
 | reconciliation-triggers | calendar, suspended and coalescing request paths |
-| governed | OPA automatic, manual, drift, denial and NoChanges |
+| governed | OPA automatic, pending approval through a schedule edit, continuous NoChanges RunRequest back to Ready, contiguous explicit slot and timed drift, retained CLI history and denial |
 | independent | target identity and successive intents under a distinct direct alias |
 | approvals | supersession, stale decision, rejection |
 | dependencies | ordered readiness and blocked execution |
@@ -38,7 +38,13 @@ The default requested inventory is the 21 entries of `run.SCENARIOS`. Ordinary K
 | brownfield | adopt preexisting Kubernetes state with the same provider |
 | multinamespace | same stack name with distinct namespaces, workflow UIDs, state and RBAC |
 
-Additional named Tekton checks cover the Day2 retry, policy and approval negatives, cancellation, expiry, tamper, two CLI transcripts, a 12-stack sample, pinned manual and propagated read-only checks, real window edges and a scrape of both replicas. The calendar test needs a completed check and the driver includes `impact`. The pipeline can defer several observations before opening. No additional approval pod is expected. The optional PVC affinity assistant is a separate scheduling cost. The CLI reads the sanitized managed text. The named HTML transport and Argo Server TLS endpoint belong to Argo. Argo's unguarded legacy alias, v0.5.0 upgrade, packaged v0.4.0 migration and mixed-engine installation remain separate tests. This inventory does not certify release packaging or Day2 integrations beyond the observed native contracts.
+Additional named Tekton checks cover the Day2 retry, policy and approval negatives, cancellation, expiry, tamper, two CLI capture checks, a 12-stack sample, pinned manual and propagated read-only checks, real window edges and a scrape of both replicas. The calendar test needs a completed check and the driver includes `impact`. The pipeline can defer several observations before opening. No additional approval pod is expected. The optional PVC affinity assistant is a separate scheduling cost. The CLI reads the sanitized managed text. The named HTML transport and Argo Server TLS endpoint belong to Argo. Argo's unguarded legacy alias, v0.5.0 upgrade, packaged v0.4.0 migration and mixed-engine installation remain separate tests. This inventory does not certify release packaging or Day2 integrations beyond the observed native contracts.
+
+### Regression evidence
+
+The Tekton suite uses the candidate runner's own CLI under its standalone plugin name. The development binary reports `dev`. The local image tag belongs to one lab, while the admitted tasks use a verified image digest. The provider profile selects Terraform or OpenTofu for infrastructure cases. Day2 receipt checks exercise neither provider. To retest the lifecycle and historical reads, select `--scenario governed` on the affected binary. Repeating a selector does not rerun a case.
+
+The public console contains only `START`, `ASSERT`, `PASS` and `FAIL` markers with case, execution engine, binary profile, child kind and check. Native assertions compare the CLI's owner-verified child UIDs against the original execution. An assertion identifies one observation. Count a case only after its own pass and require successful suite exit and cleanup. Cleanup checks both the Kind inventory and lab image tags. The legacy `terminal*.txt` files contain bounded assertions only. Keep the private output directory on the disposable runner. Its `private.log` contains the candidate revision, setup and diagnostic output.
 
 ## Five-stage baseline
 
@@ -50,7 +56,7 @@ Additional named Tekton checks cover the Day2 retry, policy and approval negativ
 
 Run Argo and Tekton serially using the same fixture, binary split, controller resources, admission cap, warm-up, sampling and interval definitions. Count PipelineRun/TaskRun/CustomRun UIDs, PVCs and affinity assistants separately. A new cluster is required per round. Do not compare results across different resource ceilings or simultaneous workloads.
 
-`--output` selects a parent for unique diagnostics. Replay `python3 -B tests/e2e/parity/summarize.py PATH/benchmark` to validate collected evidence. Keep raw diagnostics, kubeconfigs, state and private previews off public artifacts. The driver deletes only the marked Kind cluster and its exact image tags. If interrupted outside the finally block, use the logged absolute directory as `D` and its basename as `LAB`, check the kubeconfig context and call `bash tests/e2e/parity/kind.sh down`.
+`--output` selects a parent for unique diagnostics. Replay `python3 -B tests/e2e/parity/summarize.py PATH/benchmark` to validate collected evidence. Keep raw diagnostics, kubeconfigs, state and private previews off public artifacts. The driver deletes only the marked Kind cluster and its exact image tags. If interrupted outside the finally block, locate the unique marked directory under the selected output parent, use its absolute path as `D` and its basename as `LAB`, check the kubeconfig context and call `bash tests/e2e/parity/kind.sh down`.
 
 ### Supplemental runner measurements
 

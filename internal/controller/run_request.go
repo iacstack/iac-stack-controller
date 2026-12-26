@@ -8,7 +8,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -45,9 +44,6 @@ func requestTerminal(phase string) bool {
 	}
 	return false
 }
-func safeInput(value string) bool {
-	return utf8.ValidString(value) && utf8.RuneCountInString(value) <= 256 && !strings.ContainsFunc(value, unicode.IsControl)
-}
 func forbiddenOverride(key string) bool {
 	k := strings.ToLower(key)
 	for _, part := range []string{"credential", "password", "secret", "token", "approval", "authorization", "access_key", "private_key", "api_key", "backend", "state_key", "statekey", "workflow", "serviceaccount", "service_account", "namespace", "policy", "revision", "source", "destroy", "command", "script", "shell", "tf_args"} {
@@ -64,6 +60,11 @@ func validateRunConfiguration(o *unstructured.Unstructured) error {
 	if mode != "" && mode != "Continuous" && mode != "OnDemand" {
 		return fmt.Errorf("invalid reconciliation mode")
 	}
+	if driftMode, present := reconciliation["driftCheckMode"]; present {
+		if mode == "OnDemand" || (driftMode != api.DriftReadOnly && driftMode != api.DriftReconcile) {
+			return fmt.Errorf("driftCheckMode requires Continuous and must be ReadOnly or Reconcile")
+		}
+	}
 	if mode == "OnDemand" {
 		life := obj(spec["lifecycle"])
 		if reconciliation["driftCheckInterval"] != nil || reconciliation["driftCheckSchedule"] != nil || yes(life["destroy"]) || life["deletionPolicy"] == "Destroy" {
@@ -78,7 +79,8 @@ func validateRunConfiguration(o *unstructured.Unstructured) error {
 		if !inputKey.MatchString(key) || forbiddenOverride(key) {
 			return fmt.Errorf("invalid or protected override key")
 		}
-		if _, ok := obj(spec["inputs"])[key].(string); !ok {
+		base, exists := obj(spec["inputs"])[key]
+		if !exists {
 			return fmt.Errorf("override must name a registered input")
 		}
 		rule, ok := raw.(map[string]any)
@@ -100,11 +102,15 @@ func validateRunConfiguration(o *unstructured.Unstructured) error {
 		if limit, present := rule["maxLength"]; present && (num(limit) < 1 || num(limit) > 256) {
 			return fmt.Errorf("override length limit is invalid")
 		}
+		if _, text := base.(string); !text && (pattern != "" || rule["maxLength"] != nil) {
+			return fmt.Errorf("text constraints require string input")
+		}
+		seen := map[string]bool{}
 		for _, entry := range values {
-			value, ok := entry.(string)
-			if !ok || !safeInput(value) {
+			if !api.SameInputType(base, entry) || api.ValidateOverrides(M{key: entry}) != nil || seen[canonical(entry)] {
 				return fmt.Errorf("invalid override enum")
 			}
+			seen[canonical(entry)] = true
 		}
 		if pattern != "" {
 			if _, err := regexp.Compile("^(?:" + pattern + ")$"); err != nil {
@@ -152,45 +158,56 @@ func effectiveRequest(stack, request *unstructured.Unstructured, base M) (M, M, 
 		return nil, nil, "InvalidOverrides"
 	}
 	rules := obj(obj(stack.Object["spec"])["allowedOverrides"])
-	size := 0
 	effective := copyMap(base)
 	inputs := copyMap(obj(base["inputs"]))
-	for key, raw := range overrides {
-		value, ok := raw.(string)
-		size += len(key) + len(value)
-		if !ok || !inputKey.MatchString(key) || !safeInput(value) || size > 8192 || forbiddenOverride(key) {
-			return nil, nil, "InvalidOverrides"
+	keys := make([]string, 0, len(overrides))
+	for key := range overrides {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		raw := overrides[key]
+		value, _ := raw.(string)
+		if !inputKey.MatchString(key) || forbiddenOverride(key) || api.ValidateOverrides(M{key: raw}) != nil {
+			return nil, M{"invalidKey": key}, "InvalidOverrides"
 		}
 		rule, allowed := rules[key].(map[string]any)
 		if !allowed {
-			return nil, nil, "OverrideNotAllowed"
+			return nil, M{"invalidKey": key}, "OverrideNotAllowed"
 		}
 		if _, exists := inputs[key]; !exists {
-			return nil, nil, "OverrideNotAllowed"
+			return nil, M{"invalidKey": key}, "OverrideNotAllowed"
+		}
+		if !api.SameInputType(inputs[key], raw) {
+			return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 		}
 		if max := num(rule["maxLength"]); max > 0 && int64(utf8.RuneCountInString(value)) > max {
-			return nil, nil, "InvalidOverrideValue"
+			return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 		}
 		if values := arr(rule["enum"]); len(values) > 0 {
 			found := false
 			for _, entry := range values {
-				if entry == value {
+				if equal(entry, raw) {
 					found = true
 					break
 				}
 			}
 			if !found {
-				return nil, nil, "InvalidOverrideValue"
+				return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 			}
 		}
 		if pattern := str(rule["pattern"]); pattern != "" {
 			compiled, err := regexp.Compile("^(?:" + pattern + ")$")
 			if err != nil || !compiled.MatchString(value) {
-				return nil, nil, "InvalidOverrideValue"
+				return nil, M{"invalidKey": key}, "InvalidOverrideValue"
 			}
 		}
-		inputs[key] = value
+		inputs[key] = raw
 	}
+	if api.ValidateOverrides(overrides) != nil || api.ValidateInputs(inputs) != nil {
+		return nil, nil, "InvalidOverrides"
+	}
+	inputs = copyMap(inputs)
 	binding := M{"name": request.GetName(), "uid": string(request.GetUID()), "baseIntentHash": intentDigest(base), "overridesHash": intentDigest(overrides)}
 	effective["inputs"], effective["runRequest"] = inputs, binding
 	return effective, binding, ""
@@ -204,8 +221,17 @@ func (r *Reconciler) requestStatus(ctx context.Context, request *unstructured.Un
 	request.Object["status"] = status
 	return r.Status().Update(ctx, request)
 }
-func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string) error {
-	return r.requestStatus(ctx, request, M{"closure": "NotStarted", "phase": phase, "reason": reason, "message": "The request did not reserve an execution.", "finishedAt": r.stamp(), "stackRef": copyMap(obj(obj(request.Object["spec"])["stackRef"]))})
+func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string, detail ...M) error {
+	message := "The request did not reserve an execution."
+	if reason == tooLarge {
+		message = envelopeMessage(errRequestTooLarge)
+	}
+	if len(detail) == 1 {
+		if key := str(detail[0]["invalidKey"]); inputKey.MatchString(key) {
+			message = "Check runtimeOverrides." + key + " against allowedOverrides and protected names."
+		}
+	}
+	return r.requestStatus(ctx, request, M{"closure": "NotStarted", "phase": phase, "reason": reason, "message": message, "finishedAt": r.stamp(), "stackRef": copyMap(obj(obj(request.Object["spec"])["stackRef"]))})
 }
 
 // Unknown closure is not a new admission rejection or a confirmed finish.
@@ -218,11 +244,11 @@ func (r *Reconciler) blockLostRequest(ctx context.Context, request *unstructured
 }
 
 func (r *Reconciler) requestCanRetry(stack *unstructured.Unstructured, run M) bool {
-	if attemptEnd(run) == "" || run["result"] != "Failed" || !stack.GetDeletionTimestamp().IsZero() {
+	if yes(run["automaticRetriesClosed"]) || run["reason"] == "ExecutionMissing" || attemptEnd(run) == "" || run["result"] != "Failed" || !stack.GetDeletionTimestamp().IsZero() {
 		return false
 	}
 	base, err := Intent(stack)
-	if err != nil || !equal(base, run["baseIntent"]) {
+	if err != nil || !sameDefinition(stack, base, run) {
 		return false
 	}
 	spec, err := specOf(stack)
@@ -324,37 +350,46 @@ func (r *Reconciler) syncRunRequest(ctx context.Context, stack *unstructured.Uns
 	return r.requestStatus(ctx, request, status)
 }
 
-func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructured.Unstructured, run M) (bool, error) {
+func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructured.Unstructured, run M) (current, open bool, err error) {
 	binding := obj(run["runRequest"])
 	if len(binding) == 0 {
-		return true, nil
+		return true, false, nil
 	}
 	request := RunRequestObject()
-	err := r.Reader.Get(ctx, client.ObjectKey{Namespace: stack.GetNamespace(), Name: str(binding["name"])}, request)
+	err = r.Reader.Get(ctx, client.ObjectKey{Namespace: stack.GetNamespace(), Name: str(binding["name"])}, request)
 	if apierrors.IsNotFound(err) {
-		return false, nil
+		return false, false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, false, err
 	}
 	if !request.GetDeletionTimestamp().IsZero() {
-		return false, nil
+		return false, false, nil
 	}
-	if requestTerminal(str(obj(request.Object["status"])["phase"])) && !yes(run["delegated"]) && attemptEnd(run) == "" {
-		return false, nil
+	open = !requestTerminal(str(obj(request.Object["status"])["phase"]))
+	if !open && !yes(run["delegated"]) && attemptEnd(run) == "" {
+		return false, false, nil
 	}
 
 	base, err := Intent(stack)
 	if err != nil {
-		return false, nil
+		return false, false, nil
 	}
-	effective, ref, reason := effectiveRequest(stack, request, base)
-	return reason == "" && equal(base, run["baseIntent"]) && equal(ref, binding) && equal(effective, run["intent"]), nil
+	if !sameDefinition(stack, base, run) {
+		return false, false, nil
+	}
+	// Admission used the original generation. Only an already reserved
+	// request may be revalidated against that immutable snapshot.
+	frozen := stack.DeepCopy()
+	frozen.SetGeneration(num(obj(run["baseIntent"])["generation"]))
+	base["generation"] = frozen.GetGeneration()
+	effective, ref, reason := effectiveRequest(frozen, request, base)
+	return reason == "" && equal(base, run["baseIntent"]) && equal(ref, binding) && equal(effective, run["intent"]), open, nil
 }
 
 func (r *Reconciler) queuedRequests(ctx context.Context, stack *unstructured.Unstructured) ([]*unstructured.Unstructured, error) {
 	list := runRequestList()
-	if err := r.Reader.List(ctx, list, client.InNamespace(stack.GetNamespace())); err != nil {
+	if err := r.listFor(ctx, "run_queue", list, client.InNamespace(stack.GetNamespace())); err != nil {
 		return nil, err
 	}
 	pending := []*unstructured.Unstructured{}
@@ -408,19 +443,53 @@ func (r *Reconciler) pendingIndividualRequest(ctx context.Context, stack *unstru
 			}
 			continue
 		}
-		if err := r.rejectRequest(ctx, request, phase, reason); err != nil {
+		if err := r.rejectRequest(ctx, request, phase, reason, ref); err != nil {
 			return nil, nil, nil, err
 		}
 	}
 	return selected, selectedIntent, selectedRef, nil
 }
 
-func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstructured.Unstructured, status, old M, target desiredExecution, intent, ref M, slot M) (ctrl.Result, error) {
+type baseProof struct {
+	hash, reason string
+	sequence     int64
+}
+
+// A proof is evidence from an earlier base attempt, never this request.
+func readBaseProof(run M) (baseProof, bool) {
+	raw := obj(run["verifiedBase"])
+	current, _ := run["sequence"].(int64)
+	seq, _ := raw["sequence"].(int64)
+	p := baseProof{str(raw["hash"]), str(raw["reason"]), seq}
+	return p, p.sequence > 0 && p.sequence < current && (p.reason == "Verified" || p.reason == "NoChanges") &&
+		len(obj(run["baseIntent"])) > 0 && p.hash == intentDigest(run["baseIntent"])
+}
+
+// An individual operation can preserve a previously verified base. It
+// never creates proof of base convergence by itself.
+func preservesBase(run M, applying bool) bool {
+	if _, ok := readBaseProof(run); !ok || len(obj(run["runRequest"])) == 0 || !confirmed(run) {
+		return false
+	}
+	if run["result"] == "Failed" && run["reason"] == "ExecutionFailed" {
+		return !applying
+	}
+	if run["result"] != "RunSucceeded" || run["reason"] != "RunSucceeded" {
+		return false
+	}
+	if applying {
+		return run["requestResultReason"] == "Verified" && equal(obj(run["intent"])["inputs"], obj(run["baseIntent"])["inputs"])
+	}
+	return run["requestResultReason"] == "NoChanges"
+}
+
+func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstructured.Unstructured, status, old M, target desiredExecution, intent, ref M, slot M, request *unstructured.Unstructured) (ctrl.Result, error) {
 	trigger := "RunRequest"
 	if slot != nil {
 		trigger = "OnDemand"
 	}
 	next := execution(intent, old, trigger, 0)
+	next["definitionDigest"] = execengine.DefinitionDigest(stack)
 	next["integration"], next["workflowRef"] = target.engine.Snapshot(), target.alias
 	if len(ref) > 0 {
 		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = ref, copyMap(target.intent), r.stamp()
@@ -432,10 +501,25 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 	if len(obj(old["runRequest"])) > 0 {
 		oldBase = old["baseIntent"]
 	}
-	if equal(target.intent, oldBase) {
-		if pin := str(obj(old["resolvedSource"])["reference"]); pin != "" {
+	if equal(target.intent, oldBase) || sameDefinition(stack, target.intent, old) {
+		if len(ref) > 0 && !onDemand(stack) && equal(old["integration"], next["integration"]) && old["workflowRef"] == target.alias {
+			if old["result"] == "Ready" && confirmed(old) && (old["reason"] == "Verified" || old["reason"] == "NoChanges") && num(old["sequence"]) > 0 {
+				next["verifiedBase"] = M{"hash": intentDigest(target.intent), "reason": old["reason"], "sequence": old["sequence"]}
+			} else if preservesBase(old, claimed(status, old)) {
+				proof := copyMap(obj(old["verifiedBase"]))
+				proof["hash"] = intentDigest(target.intent)
+				next["verifiedBase"] = proof
+			}
+		}
+		if pin := fallback(str(obj(old["resolvedSource"])["reference"]), str(old["pinnedReference"])); pin != "" {
 			next["pinnedReference"] = pin
 		}
+	}
+	if _, err := reservationRequest(stack, next); err != nil {
+		if request != nil {
+			return again(r.rejectRequest(ctx, request, "Rejected", envelopeReason(err)))
+		}
+		return done(r.report(ctx, stack, "ReconcileBlocked", envelopeReason(err), envelopeMessage(err), M{}))
 	}
 	values := M{"execution": next, "claim": nil, "result": M{}}
 	if slot != nil {
@@ -456,7 +540,7 @@ func (r *Reconciler) reconcileRequestedAttempt(ctx context.Context, stack *unstr
 		result, err := done(r.report(ctx, stack, "ReconcileBlocked", "AuthorizationRequired", "OnDemand requires the technical authorization and claim contract.", M{}))
 		return handled(result, err)
 	}
-	if len(obj(run["runRequest"])) > 0 && r.requestCanRetry(stack, run) && !c.changed {
+	if c.requestRetry && !c.changed {
 		return false, ctrl.Result{}, nil
 	}
 	if !onDemand(stack) && c.changed {
@@ -484,7 +568,7 @@ func (r *Reconciler) reconcileRequestedAttempt(ctx context.Context, stack *unstr
 		if !authorizationRequired(target.engine.Snapshot()) {
 			return true, ctrl.Result{}, r.rejectRequest(ctx, request, "Rejected", "AuthorizationRequired")
 		}
-		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, effective, ref, nil)
+		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, effective, ref, nil, request)
 		return handled(result, err)
 	}
 	if !onDemand(stack) {
@@ -495,7 +579,7 @@ func (r *Reconciler) reconcileRequestedAttempt(ctx context.Context, stack *unstr
 		return true, ctrl.Result{}, err
 	}
 	if slot != nil {
-		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, target.intent, nil, slot)
+		result, err := r.reserveIndividualAttempt(ctx, stack, status, run, target, target.intent, nil, slot, nil)
 		return handled(result, err)
 	}
 	if !c.changed && len(run) > 0 {
@@ -547,12 +631,12 @@ func (rr *RunRequestReconciler) Reconcile(ctx context.Context, key ctrl.Request)
 	if err != nil {
 		return done(r.rejectRequest(ctx, request, "Rejected", "InvalidConfiguration"))
 	}
-	_, _, reason := effectiveRequest(stack, request, base)
+	_, detail, reason := effectiveRequest(stack, request, base)
 	if reason != "" {
-		return done(r.rejectRequest(ctx, request, "Rejected", reason))
+		return done(r.rejectRequest(ctx, request, "Rejected", reason, detail))
 	}
 	workflowRef := str(obj(obj(stack.Object["spec"])["workflowRef"])["name"])
-	_, engine, engineErr := r.resolveStackEngine(workflowRef, stack.GetNamespace())
+	_, engine, engineErr := r.resolveStackEngine(ctx, workflowRef, stack.GetNamespace())
 	if engineErr != nil {
 		return done(r.rejectRequest(ctx, request, "Rejected", "UnknownWorkflow"))
 	}
@@ -589,7 +673,7 @@ func (rr *RunRequestReconciler) Reconcile(ctx context.Context, key ctrl.Request)
 		return done(err)
 	}
 	all := stackList()
-	if err := r.Reader.List(ctx, all, client.InNamespace(stack.GetNamespace())); err != nil {
+	if err := r.listFor(ctx, "run_dependencies", all, client.InNamespace(stack.GetNamespace())); err != nil {
 		return done(err)
 	}
 	if dependency := dependencyReason(all.Items, stack, spec, string(execengine.Apply)); dependency != "" {

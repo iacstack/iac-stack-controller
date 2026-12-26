@@ -21,5 +21,18 @@ These retrospective records explain the rationale for the Controller's durable a
 New design work starts by reading related records and identifying constraints that remain in force. Propose an ADR when a choice materially affects responsibilities, security, public contract, compatibility, integrations or long-term operability. Record context, options, decision, consequences, validation criteria and links; number records monotonically. A maintainer review accepts or rejects a proposal. To reverse or materially replace a decision, add a new ADR explaining the change and mark the earlier one Superseded with a link; preserve historical rationale. Do not use ADRs as release notes, implementation checklists or test reports.
 
 - [ADR 0014 — Controller delivery cycle](0014-controller-delivery-cycle.md) — Accepted
-- [ADR 0015 — Opt-in workflow registry](0015-opt-in-workflow-registry.md) — Proposed
-- [ADR 0016 — Execution intent separation](0016-execution-intent-separation.md) — Proposed
+- [ADR 0015 — Opt-in workflow registry](0015-opt-in-workflow-registry.md) — Superseded by ADR 0017
+- [ADR 0016 — Execution intent separation](0016-execution-intent-separation.md) — Accepted for development
+- [ADR 0017 — Native workflow references](0017-native-workflow-references.md) — Accepted for development
+- [ADR 0018 — Native JSON inputs](0018-native-json-inputs.md) — Accepted for development
+- [ADR 0019 — Lifecycle invariants](0019-lifecycle-invariants.md) — Accepted
+- [ADR 0020 — Authorized execution profiles](0020-authorized-execution-profiles.md) — Accepted. Partially supersedes 0002 and 0008 for alias selection.
+- [ADR 0021 — Tekton contract roles](0021-tekton-contract-roles.md) — Accepted. Tekton remains experimental.
+
+- [ADR 0022 · consumer-conformance-bundle](0022-consumer-conformance-bundle.md) · Accepted
+- [ADR 0023 · review-and-drift-observation](0023-review-and-drift-observation.md) · Accepted
+- [ADR 0024 · workflow-conformance-and-recipes](0024-workflow-conformance-and-recipes.md) · Accepted
+- [ADR 0025 · external-target-ownership](0025-external-target-ownership.md) · Accepted
+- [ADR 0026 · external-events-and-evidence](0026-external-events-and-evidence.md) · Accepted
+- [ADR 0027 · independent-consumer-rollout](0027-independent-consumer-rollout.md) · Accepted
+- [ADR 0028 · Generate native workflows from versioned, customizable recipes](0028-generate-native-workflows.md) · Accepted

@@ -200,7 +200,12 @@ class AnsibleLab(Lab):
 
     def scenario(self):
         require(self.page(missing=True) is None, "The ConfigMap must be absent before Ansible runs")
+        # Older published releases support text only. Never stringify a boolean.
+        inputs = {"lab_heading": DESIRED}
+        if tuple(map(int, self.args.release[1:].split("."))) >= (0, 7, 0):
+            inputs["lab_show_title"] = False
         self.apply(manifest("IaCStack", NAME, STACKS, api="iacstack.io/v1alpha1", spec={
+            "inputs": inputs,
             "sourceRef": {"repository": REPO, "path": "labs/ansible-kind", "version": self.revision},
             "workflowRef": {"name": NAME},
             "lifecycle": {"deletionPolicy": "Retain"},
@@ -208,7 +213,9 @@ class AnsibleLab(Lab):
         first = self.wait_execution("Verified")
         self.assert_execution(first, "create")
         created = self.page()
-        require(DESIRED in created["data"]["index.html"], "Ansible did not create the expected page")
+        title = "<title>IaC Stack Ansible</title>" if inputs.get("lab_show_title", True) else ""
+        require(created["data"]["index.html"] == f"<!doctype html>{title}<h1>{DESIRED}</h1>",
+                "Ansible did not create the expected page")
         self.nginx()
         self.http(DESIRED)
         if self.args.profile == "first":

@@ -1,0 +1,13 @@
+{{- $file := .Get 0 -}}
+{{- if not (findRE "^(kind|eks)-lab/[a-z0-9-]+[.](yaml|json)$" $file) -}}
+  {{- errorf "Unsupported lab file %s" $file -}}
+{{- else -}}
+  {{- $source := readFile (printf "static/examples/%s" $file) -}}
+  {{- if not $source }}{{ errorf "Missing lab file %s" $file }}{{ end -}}
+  {{- $pt := eq .Site.Language.Lang "pt-br" -}}
+  <details class="iac-policy-source"{{ if eq (.Get 1) "open" }} open{{ end }}>
+    <summary>{{ if $pt }}Ver arquivo completo{{ else }}View full file{{ end }} · <code>{{ path.Base $file }}</code></summary>
+    <p><a href="{{ printf "examples/%s" $file | relURL }}" download>{{ if $pt }}Baixar esta cópia{{ else }}Download this copy{{ end }}</a></p>
+    {{ highlight $source (strings.TrimPrefix "." (path.Ext $file)) "" }}
+  </details>
+{{- end -}}

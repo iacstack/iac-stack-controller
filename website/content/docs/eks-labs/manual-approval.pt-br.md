@@ -14,7 +14,7 @@ Crie um Security Group na VPC do laboratório. Você pode executar este cenário
 
 ## 1. Confira o EKS e o workflow
 
-Conclua [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs" >}}#como-ler-os-arquivos-do-lab). No diretório eks-lab com os arquivos renderizados, confira o contexto e leia o manifesto antes de enviá-lo.
+Conclua [Preparar o EKS para os laboratórios]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#como-ler-os-arquivos-do-lab). No diretório eks-lab com os arquivos renderizados, confira o contexto e leia o manifesto antes de enviá-lo.
 
 ```bash
 kubectl config current-context
@@ -117,4 +117,4 @@ bash lab-aws.sh ec2 describe-security-groups --group-ids "$SG_ID" \
 
 No mesmo YAML, siga o pedido e a resposta: `plan` passa o `intent` ao runner, onde `iacstack intent read` lê o pedido. `authorize` informa a rejeição ou solicita autorização. `apply` obtém a autorização, aplica o plano salvo e chama `iacstack result`. O Argo publica o output global `execution-result`; o alias em `controller-values.yaml` indica qual output o controller lê. Você mudou o formulário sem alterar esse contrato.
 
-Próximo lab: [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-governance" >}}). Para mudar filtros, relatórios ou o formulário, veja [Personalizar o Argo Workflows]({{< relref "/docs/argo-customization" >}}). Para mudar como o resultado é publicado ou usar outro runner, veja a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}). [Encerrar o laboratório]({{< relref "/docs/eks-labs/cleanup" >}}).
+Próximo lab: [3. Governança com OPA]({{< relref "/docs/eks-labs/opa-composable" >}}). Para mudar filtros, relatórios ou o formulário, veja [Personalizar o Argo Workflows]({{< relref "/docs/argo-customization" >}}). Para mudar como o resultado é publicado ou usar outro runner, veja a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}). [Encerrar o laboratório]({{< relref "/docs/eks-labs/cleanup" >}}).

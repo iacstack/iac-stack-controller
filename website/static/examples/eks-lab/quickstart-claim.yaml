@@ -1,0 +1,27 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: platform-system
+  name: iacstack-sg-claim
+rules:
+- apiGroups: ["iacstack.io"]
+  resources: ["iacstacks"]
+  resourceNames: ["manual-approval-security-group"]
+  verbs: ["get"]
+- apiGroups: ["iacstack.io"]
+  resources: ["iacstackclaims"]
+  verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-sg-claim
+  namespace: platform-system
+subjects:
+- kind: ServiceAccount
+  name: iacstack-aws-sg
+  namespace: argo-workflows
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-sg-claim

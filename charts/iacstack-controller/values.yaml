@@ -21,6 +21,9 @@ controller:
   workers: 4
   leaderElection: true
 
+# Opt in per stack namespace. Use workflows: [] to serve only native references.
+nativeWorkflows: []
+
 logLevel: info
 
 resources:

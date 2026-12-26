@@ -88,13 +88,15 @@ func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructure
 		return "ExecutionMissing", nil
 	case run["reason"] != "ExecutionFailed" || run["result"] != "Failed":
 		return "NotTechnicalFailure", nil
+	case periodic(run) && execengine.ReadOnlyDrift(s):
+		return "ReadOnlyDrift", nil
 	case c.suspended:
 		return "Suspended", nil
 	case c.dependency != "":
 		return c.dependency, nil
 	case !s.GetDeletionTimestamp().IsZero():
 		return "StackDeleting", nil
-	case c.changed || intentDigest(run["intent"]) != run["intentHash"]:
+	case num(obj(run["intent"])["generation"]) != s.GetGeneration() || c.changed || intentDigest(run["intent"]) != run["intentHash"]:
 		return "StaleAttempt", nil
 	case target.engine == nil || !equal(run["integration"], target.engine.Snapshot()) || !equal(run["workflowRef"], target.alias):
 		return "IntegrationChanged", nil
@@ -118,6 +120,10 @@ func (r *Reconciler) retryBlock(ctx context.Context, s *unstructured.Unstructure
 	req, err := requestFor(run)
 	if err != nil {
 		return "InvalidExecution", nil
+	}
+	next := scheduledEnvelope(obj(run["intent"]), obj(s.Object["status"]), run, "ManualRetry", num(run["attempt"])+1, false)
+	if _, err := reservationRequest(s, next); err != nil {
+		return envelopeReason(err), nil
 	}
 	w, err := target.engine.Get(ctx, req)
 	if err != nil {

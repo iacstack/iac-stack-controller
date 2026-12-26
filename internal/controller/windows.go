@@ -6,6 +6,7 @@ import (
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	ex "github.com/iacstack/iac-stack-controller/internal/execution"
 )
 
 type Window struct {
@@ -124,14 +125,7 @@ func origin(run M) string {
 	return str(run["trigger"])
 }
 func periodic(run M) bool {
-	if obj(run["intent"])["operation"] != "apply" || len(obj(run["runRequest"])) > 0 {
-		return false
-	}
-	switch origin(run) {
-	case "DriftCheck", "Retry", "ManualRetry", "DependencyReady":
-		return true // ambiguous pre-upgrade retry
-	}
-	return false
+	return ex.Periodic(run)
 }
 
 const windowWait = "WaitingForDriftRemediationWindow"

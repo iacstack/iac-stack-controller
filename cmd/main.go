@@ -52,7 +52,24 @@ func main() {
 	workflowNamespaces := map[string]cache.Config{}
 	watchedNamespaces := map[string]bool{}
 	localWorkflows := false
-	for _, integration := range integrations {
+	nativeScopes := map[string]controller.NativeProfile{}
+	nativeWatch := map[string]map[string]cache.Config{}
+	placements := make([]controller.NamedWorkflow, 0, len(integrations)+len(config.NativeWorkflows))
+	for _, w := range integrations {
+		placements = append(placements, w)
+	}
+	for _, p := range config.NativeWorkflows {
+		nativeScopes[p.StackNamespace] = p
+		kind := p.Object().GetKind()
+		if nativeWatch[kind] == nil {
+			nativeWatch[kind] = map[string]cache.Config{}
+		}
+		nativeWatch[kind][p.Namespace] = cache.Config{}
+		w := controller.NamedWorkflow{Engine: p.Engine}
+		w.Namespace = p.Namespace
+		placements = append(placements, w)
+	}
+	for _, integration := range placements {
 		if integration.Engine == "tekton" {
 			hasTekton = true
 			if integration.UsesStackNamespace() {
@@ -89,6 +106,16 @@ func main() {
 		execution.Object("IaCStackClaim"):        {Namespaces: stackNamespaces},
 		execution.Object("IaCStackRetryRequest"): {Namespaces: stackNamespaces},
 		controller.RunRequestObject():            {Namespaces: stackNamespaces},
+	}
+	for kind, namespaces := range nativeWatch {
+		var def client.Object
+		for _, p := range config.NativeWorkflows {
+			if p.Object().GetKind() == kind {
+				def = p.Object()
+				break
+			}
+		}
+		objects[def] = cache.ByObject{Namespaces: namespaces}
 	}
 	if hasArgo {
 		objects[argo.WorkflowObject()] = cache.ByObject{Namespaces: workflowNamespaces}
@@ -131,7 +158,7 @@ func main() {
 	metrics.Registry.MustRegister(observability.NewRunRequestCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
 	windows, _ := controller.CompileWindows(config.Windows)
-	r := &controller.Reconciler{Checks: checks, Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
+	r := &controller.Reconciler{Native: nativeScopes, NativeCache: manager.GetCache(), Checks: checks, Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
 	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))
 	if e != nil {
 		logger.Error(e, "tracing configuration")
@@ -148,7 +175,11 @@ func main() {
 	if hasTekton {
 		scope := func(ns string) bool { return ns != "" && (watchAll || ns == stackNS) }
 		reader := manager.GetAPIReader()
-		gate := tekton.GateReconciler{Reader: reader, Watches: scope, Resolve: func(alias, ns string) (*tekton.Adapter, error) {
+		gate := tekton.GateReconciler{Reader: reader, Watches: scope, Restore: func(ctx context.Context, name, ns string, snapshot controller.M) (*tekton.Adapter, error) {
+			engine, err := r.RestoreNative(ctx, name, ns, snapshot)
+			a, _ := engine.(*tekton.Adapter)
+			return a, err
+		}, Resolve: func(alias, ns string) (*tekton.Adapter, error) {
 			a, ok := engines[alias].(*tekton.Adapter)
 			if !ok {
 				return nil, nil

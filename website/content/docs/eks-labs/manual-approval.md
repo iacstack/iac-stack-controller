@@ -14,7 +14,7 @@ Create an approval-gated security group in the lab VPC. You can run this scenari
 
 ## 1. Check EKS and the workflow
 
-Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs" >}}#how-to-read-the-lab-files). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
+Complete [Prepare EKS for the labs]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#how-to-read-the-lab-files). In the eks-lab working directory with the rendered files, check the context and read the manifest before submitting it.
 
 ```bash
 kubectl config current-context
@@ -117,4 +117,4 @@ bash lab-aws.sh ec2 describe-security-groups --group-ids "$SG_ID" \
 
 In the same YAML, follow the request and response: `plan` passes `intent` to the runner, where `iacstack intent read` reads it. `authorize` reports a rejection or requests authorization. `apply` claims authorization, applies the saved plan and invokes `iacstack result`. Argo publishes the global `execution-result` output, which the alias in `controller-values.yaml` maps for the controller to read. Changing the approval form didn't need to change this contract.
 
-Next: [3. Govern with OPA]({{< relref "/docs/eks-labs/opa-governance" >}}). To change labels, reports or the form, see [Customize Argo Workflows]({{< relref "/docs/argo-customization" >}}). To change result reporting or use another runner, see the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}). [Clean up the lab]({{< relref "/docs/eks-labs/cleanup" >}}).
+Next: [3. Govern with OPA]({{< relref "/docs/eks-labs/opa-composable" >}}). To change labels, reports or the form, see [Customize Argo Workflows]({{< relref "/docs/argo-customization" >}}). To change result reporting or use another runner, see the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}). [Clean up the lab]({{< relref "/docs/eks-labs/cleanup" >}}).

@@ -8,7 +8,8 @@ weight: 25
 - [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) e [CLI do runner]({{< relref "/docs/reference/execution-cli" >}}).
 - [RBAC e namespaces]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}) · [Segurança da release]({{< relref "/docs/operations/release-security" >}}).
 
-- [Pedidos individuais de execução (v0.5.0)]({{< relref "/docs/reference/run-requests" >}}).
+- [Papéis de tarefas do Tekton]({{< relref "/docs/reference/tekton-roles" >}}).
+- [Pedidos individuais e overrides]({{< relref "/docs/reference/run-requests" >}}).
 
 - [Observabilidade: métricas, saúde e alertas]({{< relref "/docs/operations/observability" >}}).
 - [v0.6.0]({{< relref "/docs/reference/qualification-v060" >}}).

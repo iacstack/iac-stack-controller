@@ -1,0 +1,19 @@
+---
+- name: Check a local agent marker in an isolated lab
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Set the expected local marker
+      ansible.builtin.copy:
+        content: "healthy"
+        dest: "{{ playbook_dir }}/marker"
+        mode: "0600"
+    - name: Inspect the file independently
+      ansible.builtin.slurp:
+        src: "{{ playbook_dir }}/marker"
+      register: observed
+    - name: Require the expected value
+      ansible.builtin.assert:
+        that:
+          - observed.content | b64decode == 'healthy'

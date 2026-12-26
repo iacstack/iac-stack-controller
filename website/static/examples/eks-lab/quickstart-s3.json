@@ -1,0 +1,44 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListStackAndArtifactPrefixes",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "states/manual-approval-security-group/",
+            "states/manual-approval-security-group/terraform.tfstate",
+            "states/manual-approval-security-group/terraform.tfstate.tflock",
+            "artifacts/aws-sg/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ReadWriteStackState",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET/states/manual-approval-security-group/terraform.tfstate"
+    },
+    {
+      "Sid": "ManageStackLock",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET/states/manual-approval-security-group/terraform.tfstate.tflock"
+    },
+    {
+      "Sid": "ReadWriteWorkflowArtifacts",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject"],
+      "Resource": [
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*/validated-source.tgz",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*/workspace.tgz",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*/plan.txt",
+        "arn:aws:s3:::LAB_STATE_BUCKET/artifacts/aws-sg/*/review.txt"
+      ]
+    }
+  ]
+}

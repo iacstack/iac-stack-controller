@@ -9,13 +9,28 @@ import (
 
 	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func TestManagedApprovalResumesOnlyExactGate(t *testing.T) {
+	t.Run("exact", func(t *testing.T) { testManagedGate(t, false, false) })
+	t.Run("typed-change", func(t *testing.T) { testManagedGate(t, true, false) })
+	t.Run("deletion", func(t *testing.T) { testManagedGate(t, false, true) })
+}
+
+func testManagedGate(t *testing.T, stale, deleting bool) {
 	r, _ := fixture(t)
+	change(t, r, "inputs", M{"enabled": false})
 	a := r.Engines[r.DefaultWorkflow].(*argo.Adapter)
 	a.Config.Parameters.Output.ApprovalRequest = "approval-request"
+	if deleting {
+		change(t, r, "lifecycle", M{"deletionPolicy": "Destroy"})
+		tick(t, r, 1) // install finalizer before deletion
+		if err := r.Delete(context.Background(), getStack(t, r)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	tick(t, r, 4)
 	ctx := context.Background()
 	w := current(t, r)
@@ -58,6 +73,47 @@ func TestManagedApprovalResumesOnlyExactGate(t *testing.T) {
 	}
 	tick(t, r, 1)
 	observed := getRun(t, r)
+	if b := obj(observed["reviewBinding"]); b["state"] != "Current" || b["planID"] != token {
+		t.Fatalf("binding: %v", b)
+	}
+	live := getStack(t, r)
+	if !execengine.ReviewAvailable(live, observed, fixed) || execengine.ReviewAvailable(live, observed, fixed.Add(time.Hour)) {
+		t.Fatal("review deadline")
+	}
+	if deleting {
+		legacy := copyMap(observed)
+		delete(legacy, "reviewBinding")
+		if execengine.ReviewAvailable(live, legacy, fixed) {
+			t.Fatal("deletion review allowed without a projected binding")
+		}
+		other := live.DeepCopy()
+		other.SetDeletionTimestamp(nil)
+		if execengine.ReviewAvailable(other, observed, fixed) {
+			t.Fatal("teardown review on a stack without a deletion timestamp")
+		}
+		for label, edit := range map[string]func(M){
+			"missing snapshot": func(o M) { delete(obj(o["status"]), "deletionIntent") },
+			"changed snapshot": func(o M) { obj(obj(obj(o["status"])["deletionIntent"])["inputs"])["enabled"] = "false" },
+			"retain":           func(o M) { obj(obj(o["spec"])["lifecycle"])["deletionPolicy"] = "Retain" },
+			"suspended":        func(o M) { obj(o["spec"])["suspend"] = true },
+		} {
+			other := live.DeepCopy()
+			edit(other.Object)
+			if execengine.ReviewAvailable(other, observed, fixed) || execengine.ReviewBinding(other, observed, fixed)["state"] == "Current" {
+				t.Fatalf("deletion review allowed with %s", label)
+			}
+		}
+	} else {
+		other := live.DeepCopy()
+		other.SetDeletionTimestamp(&metav1.Time{Time: fixed})
+		if execengine.ReviewAvailable(other, observed, fixed) || execengine.ReviewBinding(other, observed, fixed)["state"] == "Current" {
+			t.Fatal("deletion preserved a pending apply review")
+		}
+	}
+	live.SetUID("replacement")
+	if execengine.ReviewAvailable(live, observed, fixed) {
+		t.Fatal("wrong target")
+	}
 	approval := obj(observed["approval"])
 	if approval["planID"] != token || approval["workflow"] != req.Workflow || approval["nodeID"] != "gate-42" || approval["artifactNodeID"] != "plan-42" || observed["approvalState"] != "Pending" {
 		t.Fatal(observed)
@@ -83,6 +139,21 @@ func TestManagedApprovalResumesOnlyExactGate(t *testing.T) {
 	obj(app.Object["spec"])["planID"] = token
 	if err := r.Create(ctx, app); err != nil {
 		t.Fatal(err)
+	}
+	if stale {
+		change(t, r, "inputs", M{"enabled": "false"})
+		tick(t, r, 1)
+		now := getRun(t, r)
+		if now["approvalState"] == "Accepted" || now["acceptedApproval"] != nil || now["authorization"] != nil || obj(getStack(t, r).Object["status"])["claim"] != nil {
+			t.Fatal("stale decision accepted after type-only edit")
+		}
+		if err := r.Get(ctx, client.ObjectKeyFromObject(raw), raw); err != nil {
+			t.Fatal(err)
+		}
+		if obj(obj(obj(raw.Object["status"])["nodes"])["gate-42"])["phase"] == "Succeeded" {
+			t.Fatal("stale gate resumed")
+		}
+		return
 	}
 	tick(t, r, 1)
 	if getRun(t, r)["approvalState"] != "Accepted" || getRun(t, r)["authorization"] != nil {

@@ -8,7 +8,7 @@ IaC Stack Controller reconciles an infrastructure declaration through the Kubern
 | --- | --- |
 | Desired state | The stack owner declares source, inputs, dependencies, reconciliation mode and lifecycle in `IaCStack`. Kubernetes stores the object and enforces API access. A GitOps system is one possible writer. |
 | Coordination | The controller evaluates readiness, suspension, schedules, deletion, retry and exclusivity per stack. It reserves attempts, validates evidence, handles technical authorization and projects status. |
-| Registration | The platform team registers allowed aliases, engine, execution namespace, ServiceAccount and contract capabilities. A stack selects an alias. Protect the registration, templates, pipeline definitions, runner images and write access to native resources. |
+| Registration | The platform team defines engine placement, ServiceAccount and contract capabilities. A stack selects a native name or a registered alias. Protect the registration, templates, pipeline definitions, runner images and write access to native resources. |
 | Orchestration | An adapter translates the execution contract. Argo Workflows is the default. The experimental Tekton adapter is opt-in. The chosen engine schedules work and records native progress. |
 | Execution | A trusted workflow resolves the actual revision, verifies identity, target and backend, plans, evaluates policy, obtains required decisions, applies the exact authorized change and checks the outcome. |
 | State | Terraform and OpenTofu are reference tools. The configured backend holds state and its locking mechanism. Its owner manages access, versions, backups and recovery. |
@@ -18,9 +18,29 @@ A reservation protects one stack. Two stacks can still address the same state ke
 
 ## Current registration and lifecycle limits
 
-The current Helm-configured catalog is a static platform registration. Applying a native template does not register a selectable alias, and changing the list must preserve existing entries. See the [chart guide](../charts/iacstack-controller/README.md).
+In v0.7 development, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs. [Native JSON inputs](adr/0018-native-json-inputs.md) retain their types through both adapters. The controller validates representation and replacement constraints. The trusted workflow validates tool variables and target permissions.
 
-The v0.6.0 field observations show a scheduled `DriftCheck` without the separate read-only check capability, schedule edits that cause a new GitOps execution, and an individual request followed by another base reconciliation. These observations motivate the proposed [opt-in workflow registry](adr/0015-opt-in-workflow-registry.md) and [execution identity separation](adr/0016-execution-intent-separation.md). Neither is an accepted or implemented contract. Preserve plan binding, claim and existing governance in any redesign.
+```mermaid
+flowchart LR
+  U[Stack owner or GitOps] --> A[Admission and RBAC] --> S[IaCStack]
+  T[Trusted publisher] --> D[WorkflowTemplate or Pipeline]
+  S --> C[Reconcile and reserve]
+  D --> I[Authorized integration and identity]
+  I --> C
+  C --> R[Workflow or PipelineRun]
+  R --> P[Plan and policy evidence]
+  P -->|RequireApproval| H[Bound IaCStackApproval]
+  H --> G[Technical grant and claim]
+  P -->|Allow| G
+  P -->|Deny or NoChanges| O[Observe outcome]
+  G --> V[Apply and verify] --> O
+  V --> B[Backend state and lock]
+  C --> Q[Isolated check] --> O
+```
+
+[Publication controls](adr/0020-authorized-execution-profiles.md) apply independently of stack permissions. On a collision, even an unavailable static alias blocks native lookup. A trusted publisher controls the graph. [Tekton roles](design/rfc-010-tekton-task-roles.md) identify evidence producers without imposing task order. The claim binds an attempt to a PipelineRun. It cannot identify which privileged helper invoked the API.
+
+[Execution identity](adr/0016-execution-intent-separation.md) separates base convergence, effective inputs, scheduling controls and the reserved attempt. A schedule edit alone preserves an existing plan. A periodic check in ReadOnly mode requires a separate check profile. A request without changes can preserve an already verified base. A possible partial write requires evidence before recovery.
 
 ## From intent to a verified outcome
 
@@ -52,3 +72,11 @@ Inventory the current owner, revision, identity, backend key or workspace, state
 The project provides declarative lifecycle management. It does not provide an IaC language, a workflow builder, a policy evaluator, a credential broker, a portal or a state store. Tool support depends on a validated integration. Status and metrics describe observations. Historical inspection depends on retention of native runs, decisions, logs and artifacts.
 
 [Concepts](concepts.md) · [Workflow walkthroughs](workflow-examples.md) · [Execution CLI](iacstack-execution-cli.md)
+
+## v0.7 adoption candidate
+
+The three manual labs share the Kubernetes approval API. A registered Argo workflow checks out a pinned root, runs OpenTofu or Terraform, and publishes bounded review text. Workflow readers can read that text. The CLI verifies its digest. An immutable decision covers a specific plan and workflow. Only a technical grant and a successful claim permit applying the private saved plan.
+
+The workflow owns its local backend. A dedicated PVC stores one stack's state under namespace, name and UID. An owner marker and volume identifier guard accidental reuse. The temporary workspace holds the checkout and saved plan and can be removed on workflow completion. A PVC is no backup and ReadWriteOnce does not serialize writers on one node. Keep native locking enabled and restrict who can schedule pods or mount these volumes. Use the S3 tutorial separately for remote state. Never point the PVC tutorial at an existing remote deployment.
+
+[Attempt identity](adr/0016-execution-intent-separation.md) describes the operational edit boundary. The [registry proposal](adr/0015-opt-in-workflow-registry.md) was superseded by [native references](adr/0017-native-workflow-references.md). A static Helm values update must include all aliases.

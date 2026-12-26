@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	"k8s.io/apimachinery/pkg/util/validation"
 	strictjson "sigs.k8s.io/json"
 )
@@ -59,7 +60,7 @@ func DecodeRequest(raw []byte, workflow string) (Request, error) {
 		len(validation.IsDNS1123Label(intent.Namespace)) != 0 || !ValidOpaque(intent.UID) ||
 		intent.Generation <= 0 || (intent.Operation != Apply && intent.Operation != Destroy) ||
 		intent.SourceRef.Repository == "" || intent.SourceRef.Path == "" || intent.SourceRef.Version == "" ||
-		intent.Inputs == nil || (req.PinnedReference != "" && !ValidOpaque(req.PinnedReference)) ||
+		intent.Inputs == nil || api.ValidateInputs(intent.Inputs) != nil || (req.PinnedReference != "" && !ValidOpaque(req.PinnedReference)) ||
 		(req.Binding != "" && !ValidOpaque(req.Binding)) {
 		return Request{}, errors.New("identidade ou campos obrigatórios da intenção inválidos")
 	}

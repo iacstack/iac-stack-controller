@@ -6,36 +6,52 @@ cd "$(dirname "$0")/../../.."
 [[ $LAB =~ ^iacstack-rfc005-007-[a-z0-9-]{4,30}$ && ${D##*/} == "$LAB" ]]
 export KUBECONFIG="$D/kubeconfig" PATH="$D:$PATH"
 p=tests/e2e/parity
+lab_images() {
+  docker images --format '{{.Repository}}:{{.Tag}}' | awk -v lab="$LAB" '
+    $0 ~ "^parity-(controller|e2e-runner-terraform|e2e-runner-opentofu|artifacts):" lab "$" ||
+    $0 ~ "^parity-runner:" lab "-[a-z0-9]+$" {print}'
+}
 if [[ ${1:-} == down ]]; then
   [[ -f "$D/created" && $(cat "$D/created") == "$LAB" ]]
-  if [[ -f "$KUBECONFIG" ]]; then
+  clusters=$(kind get clusters)
+  if grep -Fxq "$LAB" <<<"$clusters"; then
+    if [[ ! -s "$KUBECONFIG" ]]; then
+      kind get kubeconfig --name "$LAB" >"$KUBECONFIG"
+    fi
     [[ $(kubectl config current-context) == "kind-$LAB" ]]
     kind delete cluster --name "$LAB" --kubeconfig "$KUBECONFIG"
-    rm -f -- "$KUBECONFIG"
   fi
-  for image in controller e2e-runner-terraform e2e-runner-opentofu artifacts; do
-    docker image rm "parity-$image:$LAB" >/dev/null || true
-  done
-  for tag in $(docker images parity-runner --format '{{.Tag}}'); do
-    if [[ "$tag" == "$LAB-"* ]]; then docker image rm "parity-runner:$tag" >/dev/null; fi
-  done
-  exit
+  clusters=$(kind get clusters)
+  if grep -Fxq "$LAB" <<<"$clusters"; then exit 3; fi
+  rm -f -- "$KUBECONFIG"
+  owned=$(lab_images)
+  while read -r ref; do
+    if [[ -n "$ref" ]]; then docker image rm "$ref" >/dev/null; fi
+  done <<<"$owned"
+  remaining=$(lab_images)
+  [[ -z "$remaining" ]]
+  exit 0
 fi
 [[ ${1:-} == argo || ${1:-} == tekton ]]
 [[ ! -e "$KUBECONFIG" && ! -f "$D/created" ]]
 mkdir -p "$D"
 clusters=$(kind get clusters)
 if grep -Fxq "$LAB" <<<"$clusters"; then exit 2; fi
+existing=$(lab_images)
+[[ -z "$existing" ]]
+echo "$LAB" >"$D/created"
 for target in controller e2e-runner-terraform e2e-runner-opentofu; do
   docker build -t "parity-$target:$LAB" --target "$target" .
 done
 docker build -t "parity-artifacts:$LAB" -f tests/e2e/artifacts.Dockerfile tests/e2e
 id=$(docker create "parity-e2e-runner-terraform:$LAB")
+trap 'docker rm "$id" >/dev/null' EXIT
 docker cp "$id:/usr/local/bin/iacstack" "$D/iacstack"
 docker rm "$id"
-cp examples/composable-pipeline/kubectl-iacstack "$D/"
+trap - EXIT
+cp "$D/iacstack" "$D/kubectl-iacstack"
 chmod +x "$D"/{iacstack,kubectl-iacstack}
-echo "$LAB" >"$D/created"
+[[ $(kubectl iacstack version) == "kubectl-iacstack dev" ]]
 kind create cluster --name "$LAB" --image kindest/node:v1.35.0 --wait 180s --kubeconfig "$KUBECONFIG"
 test "$(kubectl config current-context)" = "kind-$LAB"
 for ns in production iacstack-execution iacstack-quickstart; do kubectl create namespace "$ns"; done
@@ -81,4 +97,4 @@ else
   kubectl apply -f config/crd
 fi
 kubectl apply -f examples/tekton/rbac.yaml
-if [[ $1 == tekton ]]; then python3 -B "$p/lab.py" --engine terraform setup; fi
+if [[ $1 == tekton ]]; then python3 -B "$p/lab.py" --engine "${PARITY_BINARY:-terraform}" setup; fi

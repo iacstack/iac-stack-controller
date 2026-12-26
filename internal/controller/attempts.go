@@ -14,11 +14,12 @@ import (
 
 // attemptConditions are the current stack conditions shared by the active and idle paths.
 type attemptConditions struct {
-	changed     bool
-	suspended   bool
-	dependency  string
-	manualRetry bool
-	retry       M
+	changed      bool
+	suspended    bool
+	dependency   string
+	manualRetry  bool
+	requestRetry bool
+	retry        M
 }
 
 type activeExecution struct {
@@ -44,7 +45,11 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			if !canCancel && !manualRetry {
 				return done(r.report(ctx, o, "Failed", "ExecutionMissing", "Confirme o encerramento do executor antes de solicitar retry.", M{}))
 			}
-			delete(run, "authorization")
+			// Keep an accepted legacy claim bound until the acknowledged retry
+			// atomically replaces the attempt and clears its receipt.
+			if !applying {
+				delete(run, "authorization")
+			}
 			run["observationEndedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), "Failed", "ExecutionMissing", string(execengine.Failed)
 			return again(r.report(ctx, o, "Failed", "ExecutionMissing", request.Workflow, M{"execution": run, "lastCheckTime": r.stamp()}))
 		}
@@ -108,6 +113,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		run["drift"] = true
 		if len(obj(run["runRequest"])) == 0 {
 			values["lastDriftTime"] = r.stamp()
+			if !changed && periodic(run) && w.Progress != nil && w.Progress.DriftDetected && w.UID == run["workflowUID"] && w.Resolution != nil {
+				values["driftObservation"] = reduceDrift(o, "Reconcile", w.UID, "Detected", str(values["lastDriftTime"]), str(run["scheduledFor"]), r.clock())
+			}
 		}
 		if !w.Phase.Terminal() {
 			return again(r.report(ctx, o, "DriftDetected", "ExternalChange", request.Workflow, values))
@@ -150,12 +158,18 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		delete(run, "dependencyInterrupted")
 	}
 	kind, reason, phase := terminalResult(run, w, applying, contractError)
+	if reason == "ExecutionFailed" && w != nil && w.Failure != nil && w.UID == run["workflowUID"] && w.Failure.ValidFor(w.UID) {
+		run["failedStep"] = w.Failure.FailedStep
+		run["failedNodeID"] = w.Failure.FailedNodeID
+		run["failureWorkflowUID"] = w.UID
+		if w.Failure.ExitCode != nil {
+			run["exitCode"] = *w.Failure.ExitCode
+		}
+	}
 	if yes(run["windowDeferred"]) && !applying && !contractError {
 		kind, reason, phase = "ExecutionWaiting", windowWait, execengine.Waiting
 	}
-	if applying && kind != "Ready" && kind != "Destroyed" {
-		kind, reason, phase = "ReconcileBlocked", "OutcomeUncertain", execengine.Blocked
-	}
+	kind, reason, phase = execengine.AfterClaim(applying, kind, reason, phase)
 	if kind == "Ready" && reason == "Verified" && !changed && !suspended && eligible && len(obj(run["runRequest"])) == 0 {
 		recordOutputEvidence(o, run, w, values)
 	}
@@ -173,6 +187,11 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	}
 	if len(obj(run["runRequest"])) == 0 {
 		values["lastCheckTime"] = r.stamp()
+		if !changed && !suspended && eligible && kind == "Ready" && (reason == "Verified" || reason == "NoChanges") && w != nil && w.UID == run["workflowUID"] && w.Resolution != nil {
+			values["driftObservation"] = reduceDrift(o, "Reconcile", w.UID, "InSync", str(values["lastCheckTime"]), "", r.clock())
+		} else if kind != "Ready" && values["driftObservation"] == nil {
+			values["driftObservation"] = reduceDrift(o, "Reconcile", str(run["workflowUID"]), "Unknown", "", "", r.clock())
+		}
 	}
 	if changed {
 		kind, reason = "ReconcilePending", "PreviousExecutionFinished"
@@ -225,6 +244,18 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		switch {
 		case run["reason"] == "OutcomeUncertain":
 			return done(nil)
+		case execengine.ReadOnlyDrift(o) && periodic(run) && run["result"] != "Ready":
+			// A failed, interrupted or window-deferred mutable attempt cannot
+			// become a retry under ReadOnly. Require fresh explicit governance.
+			reconcileRequest, err = r.pendingReconcileRequest(ctx, o, status)
+			if err != nil {
+				return done(err)
+			}
+			if reconcileRequest == nil {
+				delete(run, "nextRetryAt")
+				return done(r.report(ctx, o, "ReconcileBlocked", "ReadOnlyDrift", "Verify the previous periodic attempt before requesting explicit reconciliation.", M{"execution": run}))
+			}
+			trigger = "OnDemand"
 		case manualRetry && (run["result"] == "Failed" || run["result"] == "ReconcileBlocked"):
 			trigger = "ManualRetry"
 			if conditions.retry != nil {
@@ -232,7 +263,13 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			}
 		case run["reason"] == "Cancelled" && yes(run["dependencyInterrupted"]):
 			trigger, attempt = "DependencyReady", num(run["attempt"])
-		case run["result"] == "Ready" || run["reason"] == windowWait:
+		case run["result"] == "Ready" || run["reason"] == windowWait || (!conditions.requestRetry && preservesBase(run, claimed(status, run))):
+			// An individual operation is not a fresh drift observation.
+			if len(obj(run["runRequest"])) > 0 {
+				if last, err := time.Parse(time.RFC3339, str(status["lastCheckTime"])); err == nil {
+					finished = last
+				}
+			}
 			if !deleting && intent["operation"] == string(execengine.Apply) {
 				reconcileRequest, err = r.pendingReconcileRequest(ctx, o, status)
 				if err != nil {
@@ -244,8 +281,15 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 				}
 			}
 			now := r.clock()
+			// Switching modes must not replay the occurrence just observed.
+			if last, err := time.Parse(time.RFC3339Nano, str(status["lastScheduledCheckTime"])); err == nil && last.After(finished) {
+				finished = last
+			}
 			due, wait := drift.driftDue(finished, now)
 			if run["reason"] == windowWait && !due {
+				if drift.calendar == nil && drift.interval == 0 {
+					return done(r.report(ctx, o, "ReconcilePending", "MonitoringDisabled", "Periodic remediation is no longer scheduled.", M{}))
+				}
 				rules := r.Windows.scoped(o.GetNamespace())
 				open, edge := rules.evaluate(now)
 				if !open {
@@ -262,6 +306,17 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 				due = true
 			}
 			if !due {
+				if run["result"] == "Failed" && (run["nextRetryAt"] != nil || num(status["observedGeneration"]) != o.GetGeneration()) {
+					delete(run, "nextRetryAt")
+					return ctrl.Result{RequeueAfter: wait}, r.report(ctx, o, "Failed", str(run["reason"]), str(run["workflow"]), M{"execution": run})
+				}
+				if run["result"] == "RunSucceeded" || (run["result"] == "Ready" && num(status["observedGeneration"]) != o.GetGeneration()) {
+					reason := str(run["reason"])
+					if run["result"] == "RunSucceeded" {
+						reason = str(obj(run["verifiedBase"])["reason"])
+					}
+					return ctrl.Result{RequeueAfter: wait}, r.report(ctx, o, "Ready", reason, str(run["workflow"]), M{})
+				}
 				// A transient loss of parent readiness may have hidden an
 				// unchanged, verified child. Restore its existing observation
 				// after dependency validation, without starting a new Apply.
@@ -280,12 +335,16 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			} else {
 				scheduleKind, scheduledFor = "Interval", finished.Add(drift.interval)
 			}
+			if execengine.ReadOnlyDrift(o) {
+				return r.scheduleReadOnly(ctx, o, run, target, scheduleKind, scheduledFor)
+			}
 		case run["result"] == "Failed":
 			delay, err := retryDelay(retryPolicy, num(run["attempt"]))
 			if err != nil {
 				return done(err)
 			}
-			if delay == 0 {
+			if delay == 0 || yes(run["automaticRetriesClosed"]) {
+				run["automaticRetriesClosed"] = true
 				delete(run, "nextRetryAt")
 				return done(r.report(ctx, o, "Failed", "RetriesExhausted", "Novas tentativas exigem intervenção.", M{"execution": run}))
 			}
@@ -300,7 +359,8 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			return done(nil)
 		}
 	}
-	next := execution(intent, run, trigger, attempt)
+	next := scheduledEnvelope(intent, status, run, trigger, attempt, changed)
+	next["definitionDigest"] = execengine.DefinitionDigest(o)
 	if trigger == "ManualRetry" || trigger == "Retry" || trigger == "DependencyReady" {
 		next["origin"] = origin(run)
 		for _, k := range []string{"triggerSchedule", "scheduledFor"} {
@@ -326,19 +386,49 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	if (trigger == "Retry" || trigger == "ManualRetry") && yes(run["delegated"]) {
 		next["delegated"] = true
 	}
-	if (trigger == "Retry" || trigger == "ManualRetry") && len(obj(run["runRequest"])) > 0 {
-		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = copyMap(obj(run["runRequest"])), copyMap(obj(run["baseIntent"])), run["requestAcceptedAt"]
-	}
 	next["integration"] = desiredEngine.Snapshot()
 	if desiredName != "" {
 		next["workflowRef"] = desiredName
+	}
+	if _, err := reservationRequest(o, next); err != nil {
+		values := M{}
+		if trigger == "Retry" {
+			// Close automatic retries without replacing the prior receipt.
+			run["automaticRetriesClosed"] = true
+			delete(run, "nextRetryAt")
+			values["execution"] = run
+		}
+		return done(r.report(ctx, o, "ReconcileBlocked", envelopeReason(err), envelopeMessage(err), values))
+	}
+	values := M{"execution": next, "claim": nil, "result": M{}}
+	if status["driftObservation"] != nil && (changed || run["integration"] != nil && !equal(run["integration"], next["integration"])) {
+		values["driftObservation"] = reduceDrift(o, "Reconcile", "", "Unknown", "", "", r.clock())
+	}
+	if reconcileRequest != nil {
+		// Acknowledge the request in the same CAS as the next attempt.
+		// Losing this write cannot lose the request; restarting after it
+		// keeps the attempt and never consumes that sequence twice.
+		reconcileRequest["workflow"] = next["workflow"]
+		reconcileRequest["acceptedAt"] = r.stamp()
+		values["lastReconcileRequest"] = reconcileRequest
+	}
+	return again(r.report(ctx, o, "Reconciling", "Scheduling", str(next["workflow"]), values))
+}
+
+// Include every wire field before measuring the next identity. Manual retry
+// eligibility and the reservation CAS use this same construction.
+func scheduledEnvelope(intent, status, run M, trigger string, attempt int64, changed bool) M {
+	next := execution(intent, run, trigger, attempt)
+	if (trigger == "Retry" || trigger == "ManualRetry") && len(obj(run["runRequest"])) > 0 {
+		next["verifiedBase"] = run["verifiedBase"]
+		next["runRequest"], next["baseIntent"], next["requestAcceptedAt"] = copyMap(obj(run["runRequest"])), copyMap(obj(run["baseIntent"])), run["requestAcceptedAt"]
 	}
 	resolved := obj(status["resolvedSource"])
 	if binding := str(resolved["binding"]); binding != "" {
 		next["binding"] = binding
 	}
 	if !changed {
-		if b := str(obj(run["resolvedSource"])["binding"]); b != "" {
+		if b := fallback(str(obj(run["resolvedSource"])["binding"]), str(run["binding"])); b != "" {
 			next["binding"] = b
 		}
 		ref := str(obj(run["resolvedSource"])["reference"])
@@ -353,14 +443,5 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 			next["pinnedReference"] = ref
 		}
 	}
-	values := M{"execution": next, "claim": nil, "result": M{}}
-	if reconcileRequest != nil {
-		// Acknowledge the request in the same CAS as the next attempt.
-		// Losing this write cannot lose the request; restarting after it
-		// keeps the attempt and never consumes that sequence twice.
-		reconcileRequest["workflow"] = next["workflow"]
-		reconcileRequest["acceptedAt"] = r.stamp()
-		values["lastReconcileRequest"] = reconcileRequest
-	}
-	return again(r.report(ctx, o, "Reconciling", "Scheduling", str(next["workflow"]), values))
+	return next
 }

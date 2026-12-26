@@ -36,7 +36,7 @@ func TestMultipleWorkflowConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := string(b)
+	base := strings.ReplaceAll(string(b), "\r\n", "\n")
 	second := `
   - name: alternate
     namespace: another-namespace

@@ -8,10 +8,11 @@ IaC Stack coordinates infrastructure changes from intents in the Kubernetes API.
 
 ## Start here
 
-Choose one guide and follow it through cleanup. Both previews use managed manual approval and await validation in a clean environment. Review the plain-text plan in your terminal and decide whether the workflow may proceed.
+Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
 
-- **[Kind quickstart · no AWS]({{< relref "/docs/getting-started/quickstart" >}})** — create a ConfigMap with OpenTofu in a disposable local cluster. Use kubectl to review and decide.
-- **[EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}})** — create a security group with Terraform on an existing EKS cluster. Use a disposable AWS account, broad runner permissions, the plugin and HTTPS access to Argo Server. AWS charges apply.
+1. **[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Create a ServiceAccount with OpenTofu in a test cluster you already have.
+2. **[Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}})** — Create a disposable local cluster and the same ServiceAccount without an AWS account.
+3. **[EKS sandbox]({{< relref "/docs/eks-labs" >}})** — Create a security group using Terraform and Pod Identity. Use a disposable AWS account. The scoped EC2 policy awaits EKS validation. Charges apply.
 
 [Evaluate the adoption requirements]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 

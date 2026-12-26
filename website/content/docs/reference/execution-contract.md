@@ -5,7 +5,7 @@ weight: 20
 
 **Engine boundary in v0.6.0**. The transport examples below use Argo. Tekton is experimental and opt-in. It observes intermediate TaskRun results before authorizing Apply. A managed CustomRun waits for the controller's existing approval decision. Verify the sanitized preview against its own digest when required and validate the private saved plan independently. The runner must obtain the required technical claim before mutation. [Architecture]({{< relref "/docs/architecture" >}}) · [Operator API]({{< relref "/docs/reference/iacstack-api" >}})
 
-Configure the controller with a workflow alias, the namespace mode, the template name, the workflow ServiceAccount, and a transport mapping. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals.
+Configure a static alias or an authorized namespace profile. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals. In the v0.8 candidate, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify producers without fixing the graph.
 
 | Signal | Meaning |
 | --- | --- |
@@ -14,6 +14,45 @@ Configure the controller with a workflow alias, the namespace mode, the template
 | `execution-progress` | Optional progress, waiting and drift observations. |
 | `authorization-request` | Token associated with the reviewed change when the integration uses authorization. |
 | `execution-result` | Functional outcome such as `NoChanges`, `Verified`, `Blocked` or `Cancelled`. |
+
+## Attempt inputs
+
+The v0.8 candidate forwards one JSON object in `intent.inputs` for Argo and Tekton. Omitted stack inputs yield `{}`. Existing strings stay strings. A RunRequest replaces approved top-level values before execution. Keep the original envelope, attempt identity and digest for claim and result. [Types and limits]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Temporary values]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
+
+### Pass data to a tool {#json-files}
+
+These runner fragments illustrate one specific module contract. Run them with Bash and jq in a new private directory after verifying the source and target. The runner receives `INTENT`. This example accepts exactly `enabled` as a boolean and `replicas` as the number 1 or 2. Missing or unexpected fields stop the step.
+
+```bash
+set -euo pipefail
+umask 077
+iacstack intent read | jq -e '
+  .intent.inputs
+  | select(type == "object")
+  | select(keys == ["enabled", "replicas"])
+  | select((.enabled | type) == "boolean")
+  | select(.replicas == 1 or .replicas == 2)
+' > inputs.tfvars.json
+```
+
+For an initialized module, choose one plan command. Protect the output. Follow your workflow's saved-plan, approval and claim protocol before any mutation.
+
+```bash
+terraform plan -var-file=inputs.tfvars.json
+```
+
+```bash
+tofu plan -var-file=inputs.tfvars.json
+```
+
+For Ansible, use a trusted inventory and playbook that read `deployment.enabled` and `deployment.replicas`. Put validated values under one fixed key. Never accept arbitrary extra variables, connection settings or inventory paths from the request. Review check-mode behavior for every task before running.
+
+```bash
+jq -e '{deployment: .}' inputs.tfvars.json > vars.json
+ansible-playbook --check -i inventory.ini deploy.yml -e @vars.json
+```
+
+Keep these files private and remove them after use. Never evaluate input as shell code. Use the runner's authorized identity to retrieve secrets. The controller neither generates these files nor validates the tool's domain schema.
 
 ## Alias mapping keys
 
@@ -42,6 +81,6 @@ For the full command syntax, output mapping, result semantics and claim failure 
 
 ## Individual attempts (v0.5.0)
 
-An individual request adds `intent.runRequest` with name, UID, baseIntentHash and overridesHash. The effective intent hash binds this identity and frozen inputs. Both modes require authorization-enabled integration and the compatible v0.5.0 CLI. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod; the controller/CLI reject a mismatched identity. The handshake-free legacy path above is not available for individual requests.
+An individual request adds `intent.runRequest` with name, UID, baseIntentHash and overridesHash. The effective intent hash binds this identity and frozen inputs. Both modes require authorization-enabled integration and a runner CLI compatible with the envelope. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod; the controller/CLI reject a mismatched identity. The handshake-free legacy path above is not available for individual requests.
 
 Request status is a projection of its Stack reservation; it is not authorization. A successful operation yields RunSucceeded/Idle, not global base-Stack convergence. The per-attempt `status.execution.resolvedSource` remains a real JSON status field; registry aliases do not rename it. See [requests, limits and recovery]({{< relref "/docs/reference/run-requests" >}}).

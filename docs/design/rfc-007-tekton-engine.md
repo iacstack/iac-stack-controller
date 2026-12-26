@@ -1,6 +1,6 @@
 # RFC-007 — Tekton como segundo motor de execução
 
-- **Status:** Adapter experimental na branch de desenvolvimento. Sem suporte publicado.
+- **Status histórico:** a v0.6.0 disponibilizou o adapter experimental. A [RFC 010](rfc-010-tekton-task-roles.md) estende a identificação dos produtores na candidata v0.7. As restrições de grafo a seguir descrevem o perfil literal original.
 - **Decisão de desenho (23/12/2026):** priorizar `tekton.dev/v1beta1 CustomRun` para aprovação humana sem pod ocioso, com reconciliador específico do adapter e a aprovação IaC Stack como fonte única de verdade. A viabilidade e a compatibilidade dessa integração ainda precisam ser provadas.
 - **Baseline:** IaC Stack Controller v0.5.0 (Argo Workflows).
 - **Objetivo:** oferecer Tekton Pipelines como segundo executor opcional, preservando o contrato de execução, as responsabilidades do controller e a experiência operacional.

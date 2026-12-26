@@ -8,507 +8,466 @@ toc_hide: true
 hide_summary: true
 ---
 
-[All hands-on labs]({{< relref "/docs/labs" >}})
+Create one security group in an existing EKS Auto Mode sandbox, review the Terraform plan in your terminal, approve it, verify it in EC2 and remove it. Use one Bash session and a new private directory. Run one block at a time. Stop on any error.
 
-Create a security group in your EKS Auto Mode VPC. You see the plan first. Terraform applies the change only after you approve that plan and the controller authorizes the execution.
+> **v0.8.0 candidate. Wait for qualification and publication.** Use matching release assets. Confirm EKS qualification before running this lab. The EC2 policy still needs live testing. This lab incurs AWS charges. Use a dedicated cluster and disposable account, with no other workloads or data. Keep identifiers and logs private.
 
-**Lab preview.** The earlier test reached `Waiting` with native Argo approval. This new example uses `IaCStackApproval` from the first deployment. Its IAM policy and full lifecycle still need validation on a clean EKS cluster.
+## 1. Check your access {#setup}
 
-> **Disposable AWS account only.** This quickstart simplifies setup by giving the runner broad EC2 and S3 permissions. Anyone who can run a pod under its service account may use those permissions. Use a dedicated cluster with trusted operators, no other workloads or data and no shared access to other accounts. AWS charges apply. For production, scope each role to its required actions and resources. [Least privilege](#least-privilege)
-
-## Before you start
-
-- Use a disposable cluster with EKS Pod Identity, Linux amd64 nodes and access to GitHub, GHCR, Terraform Registry and AWS APIs. Reserve `platform-system` and `argo-workflows` for this lab. If you already have a controller or alias catalog, use another cluster.
-- Use Bash in an empty directory with an authenticated AWS CLI v2, kubectl, Helm, curl, jq, sed and sha256sum. You need permission to install CRDs, configure RBAC, create a bucket and roles, attach and detach policies, pass the role to EKS and query EC2.
-- Arrange trusted HTTPS access to Argo Server and a short-lived token with your platform team for step 7. Helm alone does not provide that access.
-
-### Install the v0.6.0 plugin {#cli}
-
-If `kubectl iacstack --help` already works with CLI v0.6.0, go to step 0. On x86-64 Linux or WSL with Docker, you can extract the binary from the runner image without installing Go. This alternative still needs a clean-machine test.
-
-```bash
-BIN="$HOME/.local/opt/iacstack-v0.6.0"
-IMG=ghcr.io/iacstack/iacstack-runner-terraform@sha256:0d536215e831dd7d7ba7b684add5006758009ac250bfd130a8b9785b41d47e6b
-mkdir -p "$BIN" &&
-CID=$(docker create --platform linux/amd64 "$IMG") &&
-docker cp "$CID:/usr/local/bin/iacstack" "$BIN/iacstack" &&
-docker rm "$CID" &&
-printf '%s\n' '#!/usr/bin/env bash' 'exec iacstack kubectl "$@"' > "$BIN/kubectl-iacstack" &&
-chmod +x "$BIN/iacstack" "$BIN/kubectl-iacstack" &&
-export PATH="$BIN:$PATH" &&
-kubectl plugin list &&
-kubectl iacstack --help
-```
-
-The `PATH` change lasts for this terminal. For `exec: iacstack: not found`, check `command -v iacstack` and `command -v kubectl-iacstack`. The plugin calls the binary.
-
-## 0. Check the account, cluster and VPC
-
-Start a separate shell with `bash`. Paste one block at a time in that session. If you use a named profile, select it now, using `export AWS_PROFILE` with your sandbox profile name. Stop on any error and fix it first. The check requires a commercial AWS cluster ARN in kubeconfig.
+Use Linux or WSL x86-64 with Bash, kubectl, AWS CLI v2, Helm 3+, curl, sed, unzip and sha256sum. Select your sandbox kubeconfig and AWS credentials first. You need Linux amd64 worker capacity, EKS Pod Identity, encrypted EBS storage and outbound access to GitHub, GHCR, the Terraform Registry and AWS. The operator installs cluster resources, creates and passes a temporary IAM role and manages Pod Identity associations.
 
 ```bash
 set -eo pipefail
 umask 077
-export AWS_PAGER=""
-STACK=manual-approval-security-group
-NS=platform-system
-SA=iacstack-aws-sg
-ARGO_NS=argo-workflows
 kubectl config current-context
-kubectl cluster-info
-ARN=$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')
-[[ "$ARN" =~ ^arn:aws:eks:([a-z0-9-]+):([0-9]{12}):cluster/([a-zA-Z0-9_-]+)$ ]] || { echo "Expected EKS ARN" >&2; exit 1; }
-AWS_REGION=${BASH_REMATCH[1]}
-K8S_ACCOUNT_ID=${BASH_REMATCH[2]}
-EKS_CLUSTER=${BASH_REMATCH[3]}
-export AWS_REGION
-AWS_ACCOUNT_ID=$(aws sts get-caller-identity --region "$AWS_REGION" --query Account --output text)
-[[ "$AWS_ACCOUNT_ID" == "$K8S_ACCOUNT_ID" ]] || { echo "Check AWS_PROFILE" >&2; exit 1; }
-ENDPOINT=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')
-LAB_VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER" --region "$AWS_REGION" --output json |
-  jq -er --arg url "$ENDPOINT" --arg arn "$ARN" '.cluster | select(.status == "ACTIVE" and .endpoint == $url and .arn == $arn)
-    | .resourcesVpcConfig.vpcId | select(test("^vpc-[a-f0-9]+$"))')
-printf 'Account %s | Cluster %s | Region %s | VPC %s\n' "$AWS_ACCOUNT_ID" "$EKS_CLUSTER" "$AWS_REGION" "$LAB_VPC_ID"
+kubectl get nodes
+helm version --short
+aws --version
+export AWS_PAGER=""
+aws sts get-caller-identity
+```
+
+Check the context, nodes, account and caller ARN against the sandbox. The empty pager setting keeps AWS CLI output in this terminal.
+
+## 2. Install the prebuilt plugin {#plugin}
+
+The plugin adds `kubectl iacstack` to your workstation and uses your current Kubernetes access. No Go build, clone or Argo CLI is required. From [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) save `kubectl-iacstack-v0.8.0-linux-amd64.zip` and `kubectl-iacstack-SHA256SUMS` in this directory. Stop if either is missing. The v0.6.0 release does not provide this ZIP.
+
+```bash
+set -eo pipefail
+umask 077
+VERSION=v0.8.0
+ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
+sha256sum "$ASSET"
+grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
+```
+
+Both checksums must match the release. Extract into a new directory and put it first on PATH for this terminal.
+
+```bash
+BIN="$HOME/.local/opt/kubectl-iacstack/$VERSION"
+test ! -e "$BIN"
+mkdir -p "$BIN"
+unzip -q "$ASSET" -d "$BIN"
+chmod +x "$BIN/kubectl-iacstack"
+export PATH="$BIN:$PATH"
+kubectl plugin list
+kubectl iacstack version
+test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
 kubectl iacstack --help
 ```
 
-Continue only if the account and VPC belong to the lab. Record the names and IDs printed throughout for cleanup.
+Expect one `kubectl-iacstack` and version `v0.8.0`. Resolve duplicate plugins before continuing.
 
-## 1. Create a private bucket
+## 3. Match the cluster, account and VPC {#identity}
 
-Terraform writes state and its lock to `states/`. Argo writes artifacts to `artifacts/`. Both prefixes can contain sensitive data.
+Enter the sandbox region and cluster name. These commands read the cluster metadata. Expect `ACTIVE` and your chosen region.
 
 ```bash
-LAB_ID=$(date +%s)
-IACSTACK_BUCKET="iacstack-lab-$AWS_ACCOUNT_ID-$LAB_ID"
-aws s3 mb "s3://$IACSTACK_BUCKET" --region "$AWS_REGION"
-aws s3api put-public-access-block --bucket "$IACSTACK_BUCKET" --region "$AWS_REGION" \
-  --public-access-block-configuration 'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'
-aws s3api put-bucket-versioning --bucket "$IACSTACK_BUCKET" --region "$AWS_REGION" \
-  --versioning-configuration Status=Enabled
-aws s3api get-bucket-versioning --region "$AWS_REGION" --bucket "$IACSTACK_BUCKET" \
-  --expected-bucket-owner "$AWS_ACCOUNT_ID" --output json | jq -e '.Status == "Enabled"'
+read -rp 'AWS region: ' AWS_REGION
+read -rp 'EKS cluster: ' EKS_CLUSTER
+export AWS_REGION EKS_CLUSTER
+[[ "$AWS_REGION" =~ ^[a-z0-9-]+$ && "$EKS_CLUSTER" =~ ^[[:alnum:]][[:alnum:]_-]{0,99}$ ]]
+aws eks describe-cluster --name "$EKS_CLUSTER" --query 'cluster.[arn,status,endpoint,resourcesVpcConfig.vpcId]'
 ```
 
-## 2. Install Argo Workflows
+Match the EKS ARN and API endpoint to the active kubeconfig. This lab assumes a VPC owned by the same account. Stop if any comparison fails.
 
-Skip installation if compatible Argo is already installed in the lab namespace. Confirm it watches that namespace and accepts `client` authentication.
+```bash
+AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+ARN="arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
+ENDPOINT=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.endpoint --output text)
+LAB_VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.resourcesVpcConfig.vpcId --output text)
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')" = "$ARN"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+test "$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.status --output text)" = ACTIVE
+[[ "$LAB_VPC_ID" =~ ^vpc-[0-9a-f]+$ ]]
+test "$(aws ec2 describe-vpcs --vpc-ids "$LAB_VPC_ID" --query 'Vpcs[0].OwnerId' --output text)" = "$AWS_ACCOUNT_ID"
+printf '%s %s %s\n' "$AWS_ACCOUNT_ID" "$AWS_REGION" "$LAB_VPC_ID"
+```
+
+The controller and stack use `platform-system`. Argo and runner pods use `argo-workflows`. Require both namespaces to be unused and zero matching groups. Never adopt an existing lab.
+
+```bash
+STACK=manual-approval-security-group
+STACK_TEMPLATE=iacstack-manual-aws-sg
+SA=iacstack-aws-sg
+IN_USE=$(kubectl get namespace platform-system argo-workflows --ignore-not-found -o name)
+test -z "$IN_USE"
+MATCHES=$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)
+test "$MATCHES" = 0
+```
+
+## 4. Check persistent storage {#storage}
+
+The state needs a dedicated 1 Gi PVC. Each workflow also uses a temporary 1 Gi workspace for its private plan. Verify one encrypted default EBS StorageClass with `ebs.csi.eks.amazonaws.com` and `WaitForFirstConsumer`. Check its reclaim policy. If missing, have the platform owner [configure EBS for Auto Mode](https://docs.aws.amazon.com/eks/latest/userguide/create-storage-class.html) before proceeding.
+
+```bash
+kubectl get storageclass
+kubectl get storageclass -o custom-columns=NAME:.metadata.name,ENCRYPTED:.parameters.encrypted,RECLAIM:.reclaimPolicy
+```
+
+## 5. Install Argo Workflows {#argo}
+
+Argo runs the Terraform steps. Review uses Kubernetes, so the Argo web server stays disabled. Expect Helm to report `deployed`.
 
 ```bash
 helm install argo-workflows argo-workflows \
   --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
-  --namespace "$ARGO_NS" --create-namespace \
-  --set server.secure=true --set 'server.authModes[0]=client' --wait --timeout 5m
+  --namespace argo-workflows --create-namespace \
+  --set server.enabled=false --wait --timeout 5m
 ```
 
-Check the APIs before setting up the runner.
+## 6. Create the runner identity {#runner}
+
+The ServiceAccount can report step results. Only trusted operators may launch pods with this account or mount the state volume. Inspect each downloaded file before applying it. Use `REF=v0.8.0` and stop if a file is missing or differs from the reviewed copy. The runner checks out the infrastructure at an immutable commit.
+
+[quickstart-runner.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-runner.yaml)
+
+{{< lab-file "eks-lab/quickstart-runner.yaml" >}}
 
 ```bash
-kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io workflowtaskresults.argoproj.io
+REF=v0.8.0
+LAB="https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/eks-lab"
+curl -fsSL "$LAB/quickstart-runner.yaml" -o runner.yaml
+cat runner.yaml
 ```
 
-## 3. Grant the runner Kubernetes and AWS access
-
-### Identity and artifacts
-
-The example's only ConfigMap tells Argo where to store artifacts. The template contains the scripts and the pod fetches code from Git.
+Apply the reviewed copy. Expect `iacstack-aws-sg` in the Argo namespace.
 
 ```bash
-kubectl -n "$ARGO_NS" create serviceaccount "$SA"
-kubectl -n "$ARGO_NS" create role iacstack-sg-results \
-  --verb=create,patch --resource=workflowtaskresults.argoproj.io
-kubectl -n "$ARGO_NS" create rolebinding iacstack-sg-results \
-  --role=iacstack-sg-results --serviceaccount="$ARGO_NS:$SA"
-kubectl -n "$ARGO_NS" create configmap iacstack-lab-artifacts \
-  --from-literal=s3="$(printf 's3:\n  bucket: %s\n  endpoint: s3.%s.amazonaws.com\n  region: %s\n  useSDKCreds: true\n' \
-  "$IACSTACK_BUCKET" "$AWS_REGION" "$AWS_REGION")"
+kubectl apply -f runner.yaml
+kubectl -n argo-workflows get serviceaccount "$SA"
 ```
 
-### Runner role for the disposable lab
+## 7. Review trust and create the IAM role {#trust}
 
-Review the trust policy before creating the role. Keep EKS session tags enabled so only the selected cluster, namespace and service account match the conditions. [EKS session tags](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html)
+The trust policy restricts role assumption to the expected cluster, namespace and service account through [EKS session tags](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html). Confirm those values in the rendered JSON.
+
+[quickstart-trust.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-trust.json)
+
+{{< lab-file "eks-lab/quickstart-trust.json" >}}
 
 ```bash
-BASE=https://raw.githubusercontent.com/iacstack/iac-stack-controller
-LAB="$BASE/ec20cee51f28b1d1ff482939f8c433f3ed59cad6/website/static/examples/eks-lab"
-curl -fsSL "$LAB/pod-trust.json" |
-  jq -e --arg cluster "$EKS_CLUSTER" --arg arn "$ARN" --arg sa "$SA" '
-    .Statement[0].Condition.StringEquals = {
-      "aws:RequestTag/eks-cluster-arn": $arn,
-      "aws:RequestTag/eks-cluster-name": $cluster,
-      "aws:RequestTag/kubernetes-namespace": "argo-workflows",
-      "aws:RequestTag/kubernetes-service-account": $sa
-    }' > trust.json
+curl -fsSL "$LAB/quickstart-trust.json" -o trust-template.json
+sed -e "s|LAB_CLUSTER_ARN|$ARN|" -e "s/LAB_CLUSTER_NAME/$EKS_CLUSTER/" \
+  -e "s/LAB_SERVICE_ACCOUNT/$SA/" trust-template.json > trust.json
 cat trust.json
 ```
 
-Create a new role for the runner. Record its ARN and check that it belongs to the account from step 0.
+Create a fresh role. Stop on a name collision. Never reuse or delete a pre-existing role. Save the returned ARN privately.
 
 ```bash
-ROLE_NAME="iacstack-lab-sg-$LAB_ID"
+ROLE_NAME=iacstack-quickstart-role
 ROLE_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$ROLE_NAME" \
   --assume-role-policy-document file://trust.json --query Role.Arn --output text)
 printf '%s\n' "$ROLE_ARN"
 [[ "$ROLE_ARN" == "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$ROLE_NAME" ]] || exit 1
 ```
 
-**Quickstart only.** The two AWS policies below can change or delete resources beyond this group and bucket. EC2 permissions also include Elastic Load Balancing, CloudWatch and Auto Scaling. Attach both only to the temporary runner role. Expect exactly these two policies. [AmazonEC2FullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonEC2FullAccess.html) · [AmazonS3FullAccess](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AmazonS3FullAccess.html)
+## 8. Grant EC2 access {#policy}
+
+Review the region, account, VPC, allowed actions and tag conditions. Keep `Project=iacstack-lab` and `Purpose=aws-sg-validation` intact through destruction. Stop on unexpected permissions or `AccessDenied`. Inspect the failing action and conditions before changing policy.
+
+[quickstart-ec2.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-ec2.json)
+
+{{< lab-file "eks-lab/quickstart-ec2.json" >}}
 
 ```bash
-EC2_POLICY=arn:aws:iam::aws:policy/AmazonEC2FullAccess
-S3_POLICY=arn:aws:iam::aws:policy/AmazonS3FullAccess
-aws iam attach-role-policy --role-name "$ROLE_NAME" --policy-arn "$EC2_POLICY"
-aws iam attach-role-policy --role-name "$ROLE_NAME" --policy-arn "$S3_POLICY"
-aws iam list-attached-role-policies --role-name "$ROLE_NAME" --output json |
-  jq -e --arg ec2 "$EC2_POLICY" --arg s3 "$S3_POLICY" '
-    [.AttachedPolicies[].PolicyArn] | sort | select(. == ([$ec2, $s3] | sort))'
+curl -fsSL "$LAB/quickstart-ec2.json" -o ec2-template.json
+sed -e "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g" -e "s/LAB_REGION/$AWS_REGION/g" \
+  -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" ec2-template.json > ec2.json
+cat ec2.json
 ```
 
-### EKS Pod Identity
+Attach only this inline policy to the role you just created. Compare the returned document with `ec2.json`.
 
-Associate the runner role with the service account created above. Record the association ID.
+```bash
+aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --policy-document file://ec2.json
+aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --query PolicyDocument
+```
+
+## 9. Associate EKS Pod Identity {#pod-identity}
+
+EKS will provide temporary credentials to the runner. Save the association ID for cleanup.
 
 ```bash
 ASSOC_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
-  --cluster-name "$EKS_CLUSTER" --namespace "$ARGO_NS" --service-account "$SA" \
+  --cluster-name "$EKS_CLUSTER" --namespace argo-workflows --service-account "$SA" \
   --role-arn "$ROLE_ARN" --query association.associationId --output text)
-printf '%s %s %s\n' "$ROLE_ARN" "$ASSOC_ID" "$IACSTACK_BUCKET"
+printf '%s %s\n' "$ROLE_ARN" "$ASSOC_ID"
 ```
 
-Confirm the exact cluster, namespace, service account and role before continuing. Allow time for propagation. If the association already exists, inspect it before making changes.
+Verify `argo-workflows`, `iacstack-aws-sg`, the new role ARN and `disableSessionTags=false`. Stop on a mismatch.
 
 ```bash
-aws eks describe-pod-identity-association --region "$AWS_REGION" \
-  --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID" --output json |
-  jq -e --arg cluster "$EKS_CLUSTER" --arg ns "$ARGO_NS" --arg sa "$SA" --arg role "$ROLE_ARN" '
-    .association | select(.clusterName == $cluster and .namespace == $ns
-      and .serviceAccount == $sa and .roleArn == $role and .disableSessionTags != true)
-    | {clusterName, namespace, serviceAccount, roleArn}'
+aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID" \
+  --query 'association.[namespace,serviceAccount,roleArn,disableSessionTags]'
 ```
 
-### Argo Server plan access
+## 10. Install IaC Stack Controller {#controller}
 
-The server needs access to `artifacts/aws-sg/*/review.txt` in the new bucket. For a platform-managed installation, arrange this grant with the team and skip the block below. For a fresh, dedicated install from step 2, associate a second role with the server. It can only read the text review.
+The chart installs the controller and CRDs. Its native profile resolves the exact Argo template name in the configured namespace with the authorized runner. Inspect these values first.
+
+[quickstart-native.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-native.yaml)
+
+{{< lab-file "eks-lab/quickstart-native.yaml" >}}
 
 ```bash
-SERVER_SA=$(kubectl -n "$ARGO_NS" get deployment argo-workflows-server \
-  -o jsonpath='{.spec.template.spec.serviceAccountName}')
-[[ -n "$SERVER_SA" && "$SERVER_SA" != default && "$SERVER_SA" != "$SA" ]] || exit 1
-READER_ROLE="iacstack-lab-review-$LAB_ID"
-jq --arg sa "$SERVER_SA" \
-  '.Statement[0].Condition.StringEquals["aws:RequestTag/kubernetes-service-account"] = $sa' \
-  trust.json > reader-trust.json
-jq -n --arg bucket "arn:aws:s3:::$IACSTACK_BUCKET" \
-  '{Version:"2012-10-17",Statement:[
-    {Effect:"Allow",Action:"s3:GetObject",Resource:($bucket+"/artifacts/aws-sg/*/review.txt")},
-    {Effect:"Allow",Action:"s3:ListBucket",Resource:$bucket,
-     Condition:{StringLike:{"s3:prefix":"artifacts/aws-sg/*/review.txt*"}}}
-  ]}' > reader.json
-READER_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$READER_ROLE" \
-  --assume-role-policy-document file://reader-trust.json --query Role.Arn --output text)
-aws iam put-role-policy --region "$AWS_REGION" --role-name "$READER_ROLE" \
-  --policy-name lab-review --policy-document file://reader.json
-READER_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
-  --cluster-name "$EKS_CLUSTER" --namespace "$ARGO_NS" --service-account "$SERVER_SA" \
-  --role-arn "$READER_ARN" --query association.associationId --output text)
-printf '%s %s\n' "$READER_ARN" "$READER_ID"
-aws eks describe-pod-identity-association --region "$AWS_REGION" \
-  --cluster-name "$EKS_CLUSTER" --association-id "$READER_ID" --output json |
-  jq -e --arg ns "$ARGO_NS" --arg sa "$SERVER_SA" --arg role "$READER_ARN" '
-    .association | select(.namespace == $ns and .serviceAccount == $sa and .roleArn == $role)
-    | {namespace, serviceAccount, roleArn}'
-kubectl -n "$ARGO_NS" rollout restart deployment/argo-workflows-server
-kubectl -n "$ARGO_NS" rollout status deployment/argo-workflows-server --timeout=5m
+curl -fsSL "$LAB/quickstart-native.yaml" -o native.yaml
+cat native.yaml
 ```
 
-## 4. Install the controller with the manual alias
-
-`manual-aws-sg` connects the stack to the template in step 5. This install creates a one-alias catalog. In shared environments keep the full `workflows` list in Git because Helm replaces that list on upgrade.
+Install the matching chart. Expect `deployed` and a ready controller pod.
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.6.0 --namespace "$NS" --create-namespace --wait --timeout 5m -f - <<'YAML'
-controller:
-  stackNamespace: platform-system
-  watchAllNamespaces: false
-defaultWorkflow: manual-aws-sg
-workflows:
-- name: manual-aws-sg
-  namespace: argo-workflows
-  templateRef:
-    name: iacstack-manual-aws-sg
-  serviceAccountName: iacstack-aws-sg
-  contract:
-    authorization: true
-    controllerClaim: true
-    reviewDigest: true
-  parameters:
-    input:
-      intent: intent
-    output:
-      executionBinding: execution-binding
-      executionProgress: execution-progress
-      approvalRequest: approval-request
-      authorizationRequest: authorization-request
-      executionResult: execution-result
-YAML
+  --version "${VERSION#v}" -n platform-system --create-namespace -f native.yaml --wait --timeout 5m
+kubectl -n platform-system get pods
 ```
 
-The runner reads the stack and requests authorization from the controller through `IaCStackClaim`. The operator holds decision permissions.
+## 11. Grant the technical claim {#claim}
+
+The runner needs to read the named stack and create claim requests. These permissions do not let it approve a plan or edit stack status. Inspect both the Role and RoleBinding.
+
+[quickstart-claim.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-claim.yaml)
+
+{{< lab-file "eks-lab/quickstart-claim.yaml" >}}
 
 ```bash
-kubectl -n "$NS" create -f - <<'YAML'
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: iacstack-sg-claim
-rules:
-- apiGroups: ["iacstack.io"]
-  resources: ["iacstacks"]
-  resourceNames: ["manual-approval-security-group"]
-  verbs: ["get"]
-- apiGroups: ["iacstack.io"]
-  resources: ["iacstackclaims"]
-  verbs: ["create"]
-YAML
-kubectl -n "$NS" create rolebinding iacstack-sg-claim \
-  --role=iacstack-sg-claim --serviceaccount="$ARGO_NS:$SA"
-kubectl auth can-i create iacstackapprovals.iacstack.io -n "$NS"
-kubectl auth can-i get workflows.argoproj.io -n "$ARGO_NS"
-kubectl auth can-i get pods --subresource=log -n "$ARGO_NS"
+curl -fsSL "$LAB/quickstart-claim.yaml" -o claim.yaml
+cat claim.yaml
 ```
 
-## 5. Create one WorkflowTemplate
-
-[Inspect the YAML](https://github.com/iacstack/iac-stack-controller/blob/f55eb6481bfab384a2512693290f2854ee2a652a/website/static/examples/eks-lab/quickstart-manual.yaml). This preview pins the download to a commit because the v0.6.0 tag does not include the file. The pod verifies the revisions of the module and [Terraform configuration](https://github.com/iacstack/iac-stack-controller/blob/ec20cee51f28b1d1ff482939f8c433f3ed59cad6/website/static/examples/eks-lab/terraform/security-group/main.tf). The plan is plain text.
+Apply the role. Expect the binding to target the runner ServiceAccount.
 
 ```bash
-REF=f55eb6481bfab384a2512693290f2854ee2a652a
-curl -fsSL "$BASE/$REF/website/static/examples/eks-lab/quickstart-manual.yaml" -o quickstart-manual.yaml
-echo 'a60a71d746143dc15cea09bef36bb8bf5a8fdb794f40dc3149bf9085dbd4cea2  quickstart-manual.yaml' | sha256sum -c -
-sed "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g; s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g; s/LAB_REGION/$AWS_REGION/g; s/LAB_VPC_ID/$LAB_VPC_ID/g" \
-  quickstart-manual.yaml > workflow.yaml
-kubectl create --dry-run=server -f workflow.yaml
-kubectl create -f workflow.yaml
+kubectl apply -f claim.yaml
+kubectl -n platform-system get rolebinding iacstack-sg-claim -o jsonpath='{.subjects}{"\n"}'
 ```
 
-## 6. Create the stack and follow the plan
+## 12. Register the WorkflowTemplate and state PVC {#workflow}
 
-Check that the name is available in the VPC. Expect `[]`. Stop if a group already exists.
+The template validates the source, saves the plan, publishes a text review and waits for managed approval. Before apply it checks the saved plan and obtains a technical claim. The state PVC survives each execution. Anyone with Workflow read access can see the review.
+
+[quickstart-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-pvc.yaml)
+
+{{< lab-file "eks-lab/quickstart-pvc.yaml" >}}
 
 ```bash
-lab_security_group() {
-  aws ec2 describe-security-groups --region "$AWS_REGION" \
-    --filters "Name=vpc-id,Values=$LAB_VPC_ID" "Name=group-name,Values=iacstack-lab-manual-sg" \
-    --query 'SecurityGroups[].{ID:GroupId,VPC:VpcId,Name:GroupName,Tags:Tags}' --output json
-}
-lab_security_group | jq -e 'select(length == 0)'
+curl -fsSL "$LAB/quickstart-pvc.yaml" -o quickstart-pvc.yaml
+sed -e "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g" -e "s/LAB_REGION/$AWS_REGION/g" \
+  -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" quickstart-pvc.yaml > workflow.yaml
+kubectl apply --dry-run=server -f workflow.yaml
+cat workflow.yaml
 ```
 
-This request starts the execution. `Retain` preserves the resource if someone deletes the stack.
+Check the runner version, commit, VPC, region and quoted account number. Apply only this reviewed copy. The PVC may stay `Pending` until the first pod starts.
 
 ```bash
-kubectl create -f - <<YAML
-apiVersion: iacstack.io/v1alpha1
-kind: IaCStack
-metadata:
-  name: manual-approval-security-group
-  namespace: platform-system
-spec:
-  sourceRef:
-    repository: https://github.com/terraform-aws-modules/terraform-aws-security-group.git
-    path: examples/complete
-    version: v4.13.0
-  workflowRef:
-    name: manual-aws-sg
-  inputs:
-    vpc_id: "$LAB_VPC_ID"
-  lifecycle:
-    deletionPolicy: Retain
-YAML
-set +e
-kubectl iacstack list -n "$NS"
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl apply -f workflow.yaml
+kubectl -n argo-workflows get workflowtemplate "$STACK_TEMPLATE"
+kubectl -n argo-workflows get pvc iacstack-manual-sg-state
 ```
 
-Repeat `status` until the Workflow appears. Steps and logs become available as Argo creates the corresponding nodes and pods.
+## 13. Verify reviewer permissions {#reviewer}
+
+Use the reviewer identity on this same cluster. Require `yes` for every command. Restore the operator identity before submitting the stack.
 
 ```bash
-kubectl iacstack steps "$STACK" -n "$NS"
-kubectl iacstack artifacts "$STACK" -n "$NS"
-kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Validate
-kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Plan
+kubectl auth can-i get iacstacks.iacstack.io -n platform-system
+kubectl auth can-i watch iacstacks.iacstack.io -n platform-system
+kubectl auth can-i list iacstacks.iacstack.io -n platform-system
+kubectl auth can-i create iacstackapprovals.iacstack.io -n platform-system
+kubectl auth can-i get workflows.argoproj.io -n argo-workflows
+kubectl auth can-i list pods -n argo-workflows
+kubectl auth can-i get pods -n argo-workflows
+kubectl auth can-i get pods --subresource=log -n argo-workflows
 ```
 
-On the first run, look for `1 to add, 0 to change, 0 to destroy` and wait for `Waiting`. The group should still be absent. On a later run with `NoChanges` the workflow ends without asking for approval.
+## 14. Declare the infrastructure {#stack}
 
-## 7. Read the plan you will approve
+Here is the complete IaCStack. `sourceRef` pins the Terraform root and commit. `workflowRef.name` selects the installed template. `inputs.vpc_id` receives your VPC. `Retain` keeps the group if someone deletes only the stack.
 
-Enter the trusted Argo Server HTTPS URL and your identity token without the `Bearer` prefix. For a private CA, export `CURL_CA_BUNDLE` with the CA certificate path. The CLI calls the Argo API and checks the artifact content.
+[quickstart-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-pvc-stack.yaml)
+
+{{< lab-file "eks-lab/quickstart-pvc-stack.yaml" "open" >}}
 
 ```bash
-read -rp 'Argo Server (https://...): ' IACSTACK_ARGO_URL
-read -rsp 'Argo token: ' IACSTACK_ARGO_TOKEN
-printf '\n'
-export IACSTACK_ARGO_URL IACSTACK_ARGO_TOKEN
+curl -fsSL "$LAB/quickstart-pvc-stack.yaml" -o stack-template.yaml
+sed "s/LAB_VPC_ID/$LAB_VPC_ID/" stack-template.yaml > stack.yaml
+kubectl create --dry-run=server -f stack.yaml
+cat stack.yaml
 ```
 
-This block saves the ID only if the execution and plan stay the same after retrieval. If `PLAN_ID` does not appear, stop and check `status`.
+Confirm the VPC, revision and template. Submit once. Wait for `Pending`. If the wait times out, inspect the status and logs before taking any other action.
 
 ```bash
-pending_review() {
-  kubectl get iacstack "$STACK" -n "$NS" -o json |
-    jq -er '.status | select(.capabilities.managedApproval == true)
-      | .execution.approval | select(.pending == true)
-      | [.workflowUID, .planID, .preview.sha256]
-      | select(all(.[]; type == "string" and length > 0)) | @tsv'
-}
-unset PLAN_ID
-REVIEW=$(pending_review) &&
-  kubectl iacstack plan "$STACK" -n "$NS" &&
-  test "$REVIEW" = "$(pending_review)" &&
-  PLAN_ID=$(cut -f2 <<< "$REVIEW") &&
-  printf 'PLAN_ID=%s\n' "$PLAN_ID"
+kubectl create -f stack.yaml
+STACK_UID=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.metadata.uid}')
+test -n "$STACK_UID"
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
 ```
 
-Check the account, VPC, name `iacstack-lab-manual-sg`, tags and every proposed action. Use logs for diagnostics. Base your decision on the verified plan.
-
-## 8. Approve or reject
-
-Choose **one** command within one hour. If the ID or execution changed, repeat step 7.
-
-**Approve** allows the workflow to attempt the reviewed change.
+Expect the stack to be waiting for approval. Inspect the steps and the plan log without exposing the output.
 
 ```bash
-test -n "${REVIEW:-}" && test "$REVIEW" = "$(pending_review)" &&
-  kubectl iacstack approve "$STACK" -n "$NS" --plan-id "${PLAN_ID:?Review step 7}"
+kubectl iacstack list -n platform-system
+kubectl iacstack status "$STACK" -n platform-system
+kubectl iacstack steps "$STACK" -n platform-system
+kubectl iacstack logs "$STACK" -n platform-system --step plan
 ```
 
-**Reject** ends the attempt without applying the change. Check status and confirm the group is still absent if you rejected creation.
+## 15. Review the exact plan {#review}
+
+The association shows intended configuration. Before approving, verify the plan pods' actual identity with the sandbox owner and rule out fallback to the node role. Also verify the principal of apply calls in authorized audit records. Multiple roles can share an AWS account. Stop if you cannot establish identity. This PVC runner needs no S3 access.
+
+As the reviewer, capture the workflow UID and plan ID. The plugin checks the review digest through Kubernetes. Stop on a missing, altered or unreadable preview.
 
 ```bash
-test -n "${REVIEW:-}" && test "$REVIEW" = "$(pending_review)" &&
-  kubectl iacstack reject "$STACK" -n "$NS" --plan-id "${PLAN_ID:?Review step 7}"
+WORKFLOW_UID=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}')
+PLAN_ID=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.approval.planID}')
+kubectl iacstack plan "$STACK" -n platform-system
 ```
 
-After rejection, expect `ApprovalRejected` and an empty list for a rejected create. Skip the apply logs and proceed to step 10 once the execution ends.
+For creation expect `1 to add, 0 to change, 0 to destroy`, only `iacstack-lab-manual-sg` and the intended rules and tags. Compare redacted network identifiers with the setup records. To decline, [reject instead]({{< relref "/docs/eks-labs/manual-reject" >}}).
+
+## 16. Approve by plan ID {#decision}
+
+Approve only if the plan is correct. Confirm both IDs again before creating the `IaCStackApproval` within one hour. A changed ID requires a new review. Never approve an already rejected plan.
 
 ```bash
-kubectl iacstack status "$STACK" -n "$NS"
-lab_security_group
+test -n "$WORKFLOW_UID"
+test -n "$PLAN_ID"
+test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+kubectl iacstack approve "$STACK" -n platform-system --plan-id "$PLAN_ID"
 ```
 
-## 9. Verify the result in AWS
+## 17. Verify in Kubernetes and EC2 {#verified}
 
-After approval, track the run until `Succeeded` with result `Verified`. Confirm exactly one group in the expected VPC and record its ID.
+Return to the operator. Require a successful execution with `Verified` and confirmed closure. If the apply failed or the outcome is uncertain, keep the PVC and inspect the current execution.
 
 ```bash
-kubectl iacstack status "$STACK" -n "$NS"
-kubectl iacstack steps "$STACK" -n "$NS"
-kubectl iacstack logs "$STACK" -n "$NS" --step Terraform-Apply
-lab_security_group
+kubectl -n platform-system wait iacstack/"$STACK" --for=condition=Ready --timeout=10m
+kubectl iacstack status "$STACK" -n platform-system
+test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.reason}:{.status.execution.closure}')" = Verified:Confirmed
 ```
 
-## 10. Remove what the lab created {#cleanup}
-
-**If you created the group**, confirm the ID, account and VPC. Request explicit destruction. Deleting the stack with `Retain` would leave the group in AWS. If you rejected creation and the group is absent, skip the destroy request.
+Find the group by VPC and name. Save the single group ID and verify the tags and rules. If anything differs, stop.
 
 ```bash
-unset PLAN_ID REVIEW
-kubectl patch iacstack "$STACK" -n "$NS" --type merge \
-  -p '{"spec":{"lifecycle":{"destroy":true}}}'
+SG_ID=$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].GroupId' --output text)
+[[ "$SG_ID" =~ ^sg-[0-9a-f]+$ ]]
+aws ec2 describe-security-groups --group-ids "$SG_ID" \
+  --query 'SecurityGroups[].[GroupId,GroupName,VpcId,Tags,IpPermissions,IpPermissionsEgress]'
 ```
 
-Wait for the **new** run to reach `Waiting`. Repeat steps 7 and 8 with the new ID. Approve only if the plan removes just the lab group. Wait for completion and confirm `[]`. On failure or uncertain results, keep the stack, bucket and permissions for investigation.
+## 18. Request a destroy plan {#cleanup}
+
+Keep the state and IAM association until AWS confirms deletion. Return to the original terminal and operator. Check the account, endpoint, stack UID and group ID against your records. Stop on any mismatch, active run or uncertain result.
 
 ```bash
-kubectl iacstack status "$STACK" -n "$NS"
-lab_security_group
+set -eo pipefail
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+kubectl iacstack status "$STACK" -n platform-system
+kubectl -n argo-workflows get pvc
+test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.closure}')" = Confirmed
+test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'SecurityGroups[].GroupId' --output text)" = "$SG_ID"
 ```
 
-Once the execution has ended and the group is absent, remove resources dedicated to this lab. If the controller already removed the stack, the first delete may find nothing.
+Request a new plan to remove only this group. Wait for another `Pending` decision.
 
 ```bash
-(
-  set -eo pipefail
-  test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
-  test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
-  test "$(aws iam get-role --role-name "$ROLE_NAME" --query Role.Arn --output text)" = "$ROLE_ARN"
-  lab_security_group | jq -e 'select(length == 0)'
-  kubectl delete iacstack "$STACK" -n "$NS" --ignore-not-found
-  kubectl delete -f workflow.yaml
-  kubectl -n "$NS" delete rolebinding,role iacstack-sg-claim
-  kubectl -n "$ARGO_NS" delete rolebinding,role iacstack-sg-results
-  kubectl -n "$ARGO_NS" delete configmap iacstack-lab-artifacts
-  aws eks delete-pod-identity-association --region "$AWS_REGION" \
-    --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID"
-  kubectl -n "$ARGO_NS" delete serviceaccount "$SA"
-  aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$EC2_POLICY"
-  aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn "$S3_POLICY"
-  aws iam list-attached-role-policies --role-name "$ROLE_NAME" --output json |
-    jq -e '.AttachedPolicies | length == 0'
-  aws iam delete-role --region "$AWS_REGION" --role-name "$ROLE_NAME"
-)
-unset IACSTACK_ARGO_TOKEN
+unset WORKFLOW_UID PLAN_ID
+kubectl patch iacstack "$STACK" -n platform-system --type merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
 ```
 
-The policy count must reach zero before role deletion. If setup stopped before the stack was created, remove only the associations and resources you recorded, including both attached policies.
-
-If you created the reader role in step 3, remove it. For shared Argo, have the platform team revoke bucket access.
+As reviewer, capture the new IDs. Expect `0 to add, 0 to change, 1 to destroy` and only the original lab group.
 
 ```bash
-(
-  set -eo pipefail
-  test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
-  test "$(aws iam get-role --role-name "${READER_ROLE:?}" --query Role.Arn --output text)" = "${READER_ARN:?}"
-  aws eks delete-pod-identity-association --region "$AWS_REGION" \
-    --cluster-name "$EKS_CLUSTER" --association-id "${READER_ID:?}"
-  aws iam delete-role-policy --region "$AWS_REGION" --role-name "${READER_ROLE:?}" --policy-name lab-review
-  aws iam delete-role --region "$AWS_REGION" --role-name "$READER_ROLE"
-)
+WORKFLOW_UID=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}')
+PLAN_ID=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.approval.planID}')
+kubectl iacstack plan "$STACK" -n platform-system
 ```
 
-The versioned bucket continues to incur costs. After the retention period, remove versions, delete markers and the bucket according to account policy. Uninstall **only** releases that you installed for this lab.
+Approve the removal only if all details match. If rejected, the group remains. Stop and retain state.
 
 ```bash
-helm uninstall iacstack-controller -n "$NS"
+test -n "$WORKFLOW_UID"
+test -n "$PLAN_ID"
+test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+kubectl iacstack approve "$STACK" -n platform-system --plan-id "$PLAN_ID"
 ```
 
-If you installed Argo in step 2 and no other workflows use it, remove it too.
+## 19. Verify destruction and remove state {#verify-destroy}
+
+Return to the original operator. Require `Destroyed:Verified:Confirmed` and zero groups. Record the PV and its reclaim policy. If any check fails, leave the storage intact.
 
 ```bash
-helm uninstall argo-workflows -n "$ARGO_NS"
+kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m
+RESULT=$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.result}:{.status.execution.reason}:{.status.execution.closure}')
+test "$RESULT" = Destroyed:Verified:Confirmed
+test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)" = 0
+PV=$(kubectl -n argo-workflows get pvc iacstack-manual-sg-state -o jsonpath='{.spec.volumeName}')
+test -n "$PV"
+kubectl get pv "$PV"
 ```
 
-## Least privilege for production {#least-privilege}
-
-For a separate evaluation, generate a narrower policy from the v0.6.0 template. This example uses the variables from steps 0–3 and writes a local file. It still requires validation on EKS. Keeping FullAccess attached would invalidate a least-privilege test.
+Save any evidence you need first. These commands remove the stack, its completed workflows and its state PVC permanently. A retained PV may leave a billable EBS volume.
 
 ```bash
-curl -fsSL "$LAB/sg-permissions.json" |
-  sed "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g; s/LAB_REGION/$AWS_REGION/g; s/LAB_VPC_ID/$LAB_VPC_ID/g; s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" |
-  jq -e '.Statement |= map(
-    if .Action == "s3:ListBucket" then
-      .Condition.StringLike["s3:prefix"] = ["env:/*","states/manual-approval-security-group/*","artifacts/aws-sg/*"]
-    elif .Action == "s3:DeleteObject" then
-      .Resource |= map(select(endswith("/manual-approval-security-group/terraform.tfstate.tflock")))
-    elif (.Resource | type) == "array" then
-      .Resource |= map(select(contains("direct-apply") | not))
-    else . end)' > runner.json
-cat runner.json
+test "$RESULT" = Destroyed:Verified:Confirmed
+test "$(kubectl -n platform-system get iacstack "$STACK" -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test -n "$STACK_UID"
+kubectl delete -f stack.yaml
+kubectl -n argo-workflows delete workflows.argoproj.io -l "iacstack.io/stack-uid=$STACK_UID" --cascade=foreground
+kubectl -n argo-workflows delete pvc iacstack-manual-sg-state --timeout=2m
+kubectl get pv "$PV" --ignore-not-found
 ```
 
-Test with a separate restricted role. Verify the state key, lock contention and release, artifact write and review reads, EC2 tags and cleanup. Check denial outside the intended paths, VPC and tags. Review tag reuse across groups and scope any KMS access to the required key. [IAM best practices](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html)
+## 20. Revoke the lab permissions {#revoke}
 
-## Troubleshooting
+Check the role and association against the recorded ARN. Remove only the selected template, reviewed claim manifest, association and runner.
 
-| Symptom | What to check |
-|---|---|
-| `ExecutionFailed` | Use `steps` and `logs --step` from step 6 on the failed execution. Check the first pod error. |
-| `AccessDenied` | Identify the action, role and key. Check `terraform.tfstate`, `terraform.tfstate.tflock` with `use_lockfile=true`, artifacts and group tags separately. |
-| `plan` returns 401, 403 or TLS errors | Check token expiry, RBAC, certificate and server access to `review.txt`. |
-| `managedApproval: false` or `approval gate does not match the recorded Workflow` | Confirm the alias in step 4 and template in step 5. Stop if the execution uses the legacy gate. Do not patch the Argo node manually. |
+```bash
+test "$(aws iam get-role --role-name "$ROLE_NAME" --query Role.Arn --output text)" = "$ROLE_ARN"
+test "$(aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
+  --association-id "$ASSOC_ID" --query association.roleArn --output text)" = "$ROLE_ARN"
+kubectl -n argo-workflows delete workflowtemplate "$STACK_TEMPLATE"
+kubectl delete -f claim.yaml
+aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID"
+kubectl delete -f runner.yaml
+```
 
-## Other scenarios {#how-to-read-the-lab-files}
+Remove the inline policy. Confirm the list is empty before deleting the temporary role. Check the association ID disappears.
 
-The [native approval]({{< relref "/docs/eks-labs/manual-approval" >}}), [direct apply]({{< relref "/docs/eks-labs/direct-apply" >}}) and [OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) guides have a different setup. To reproduce them in a separate environment, follow the [previous guide](https://github.com/iacstack/iac-stack-controller/blob/c8cbcb7218f5af1790aa32e9e58da4d4e1ad7f31/website/content/docs/eks-labs/_index.md). In step 2 of that guide, replace the `lab-assets` directive by extracting `website/static/examples/eks-lab` from the [matching archive](https://github.com/iacstack/iac-stack-controller/archive/c8cbcb7218f5af1790aa32e9e58da4d4e1ad7f31.zip).
+```bash
+aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2
+aws iam list-role-policies --role-name "$ROLE_NAME" --query PolicyNames
+```
+
+```bash
+aws iam delete-role --role-name "$ROLE_NAME"
+aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" --query 'associations[].associationId'
+```
+
+## 21. Remove the lab releases {#uninstall}
+
+```bash
+helm uninstall iacstack-controller -n platform-system
+helm uninstall argo-workflows -n argo-workflows
+kubectl -n argo-workflows get pvc
+```
+
+The original cluster, namespaces and CRDs remain. Check EBS for any retained volumes, including workspaces from failed runs. Do not delete namespaces to bypass storage checks. If setup stopped early, remove only recorded resources.
+
+## Other paths {#how-to-read-the-lab-files}
+
+[Troubleshooting]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}) · [Direct]({{< relref "/docs/eks-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) · [Private S3 backend and artifacts]({{< relref "/docs/eks-labs/s3" >}})

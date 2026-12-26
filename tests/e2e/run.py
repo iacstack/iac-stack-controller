@@ -124,6 +124,8 @@ def independent_template(name, claim, image, engine):
                 {"name": "REVISION", "value": "{{workflow.outputs.parameters.fixture-revision}}"},
                 {"name": "IACSTACK_E2E_ENGINE", "value": engine},
             ])
+            if claim:
+                env.append({"name": "IACSTACK_WORKFLOW_UID", "value": "{{workflow.uid}}"})
         return {
             "name": stage, "activeDeadlineSeconds": 180,
             "container": {

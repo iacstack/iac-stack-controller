@@ -115,6 +115,46 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []Eng
 		Watches(checkObject(), individualRequests, builder.WithPredicates(changed)).
 		Watches(RunRequestObject(), individualRequests, builder.WithPredicates(changed)).
 		WithOptions(crcontroller.Options{MaxConcurrentReconciles: workers})
+	if len(r.Native) > 0 {
+		const refIndex = "iacstack.workflowRef"
+		if err := m.GetFieldIndexer().IndexField(ctx, stackObject(), refIndex, func(o client.Object) []string {
+			name := str(obj(obj(o.(*unstructured.Unstructured).Object["spec"])["workflowRef"])["name"])
+			if name == "" {
+				return nil
+			}
+			return []string{name}
+		}); err != nil {
+			return err
+		}
+		seen := map[string]bool{}
+		for _, profile := range r.Native {
+			kind := profile.Object().GetKind()
+			if seen[kind] {
+				continue
+			}
+			seen[kind] = true
+			b.Watches(profile.Object(), handler.EnqueueRequestsFromMapFunc(func(ctx context.Context, template client.Object) []reconcile.Request {
+				if _, static := r.Engines[template.GetName()]; static {
+					return nil
+				}
+				var targets []reconcile.Request
+				for ns, p := range r.Native {
+					if p.Object().GetKind() != kind || p.Namespace != template.GetNamespace() {
+						continue
+					}
+					list := stackList()
+					if err := m.GetCache().List(ctx, list, client.InNamespace(ns), client.MatchingFields{refIndex: template.GetName()}); err != nil {
+						log.FromContext(ctx).Error(err, "native reference index")
+						continue
+					}
+					for i := range list.Items {
+						targets = append(targets, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&list.Items[i])})
+					}
+				}
+				return targets
+			}), builder.WithPredicates(changed))
+		}
+	}
 	for _, w := range watches {
 		b.Watches(w.Object, w.Handler, builder.WithPredicates(changed))
 	}

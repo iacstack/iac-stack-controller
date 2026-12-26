@@ -392,6 +392,8 @@ func TestEnvtestStatusCAS(t *testing.T) {
 		t.Skip("configure KUBEBUILDER_ASSETS")
 	}
 	env := &envtest.Environment{CRDDirectoryPaths: []string{filepath.Join("..", "..", "config", "crd")}, ErrorIfCRDPathMissing: true}
+	// Keep the API server on loopback in isolated test containers.
+	env.ControlPlane.GetAPIServer().Configure().Set("advertise-address", "127.0.0.1")
 	cfg, e := env.Start()
 	if e != nil {
 		t.Fatal(e)

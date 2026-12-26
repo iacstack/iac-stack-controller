@@ -3,13 +3,15 @@ title: API da IaCStack
 weight: 10
 ---
 
-## Sete recursos por namespace na v0.6.0
+**Candidata v0.8.0, homologação pendente.** A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
+
+## Sete recursos por namespace
 
 Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atualizar o controller. Conceda somente os verbos e namespaces necessários para cada tipo de recurso.
 
 | Recurso | Quando usar |
 | --- | --- |
-| `IaCStack` | Declara intenção persistente, alias e ciclo de vida. Consulte observações e condições em status. |
+| `IaCStack` | Declara intenção persistente, referência de workflow e ciclo de vida. Consulte observações e condições em status. |
 | `IaCStackReconcileRequest` | Pede reconciliação no modo contínuo. O mesmo objeto agrupa avanços de `spec.sequence` e se vincula a `spec.stackUID`. |
 | `IaCStackRunRequest` | Registra uma operação OnDemand individual imutável, com referência da stack e `runtimeOverrides` validados. Consulte o status do pedido. |
 | `IaCStackApproval` | Registra uma decisão para os UIDs da stack e da execução, o nó e o plano exatos. Inclua `reviewDigest` quando a integração exigir. |
@@ -17,7 +19,32 @@ Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atua
 | `IaCStackRetryRequest` | Pede nova tentativa de uma falha elegível. O pedido imutável preserva origem, snapshot, identidade da stack e execução anterior. O RunRequest terminal permanece encerrado. |
 | `IaCStackCheckRequest` | Fixa revisão e integração para uma checagem somente leitura. Consulte o recibo. Alvo desatualizado ou integração incompatível impedem a checagem, sem iniciar Apply. |
 
-`spec.workflowRef.name` seleciona um alias registrado. Argo é o padrão. Tekton é experimental. Com `spec.dependsOn[].checkOnOutputChange: true` a stack solicita checagem quando muda a evidência verificada e comparável de outputs daquela dependência direta. O primeiro digest estabelece a referência. A consulta de impacto lista descendentes potenciais visíveis no namespace. O grafo sozinho não comprova alteração.
+### Selecione um workflow
+
+No [exemplo manual](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` seleciona um WorkflowTemplate. O [perfil](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-values.yaml) associa o namespace da stack a um namespace de execução, motor e ServiceAccount do runner. Argo é o padrão. Um perfil Tekton resolve uma Pipeline e continua experimental.
+
+1. Um alias estático correspondente em `workflows` tem precedência. Omitir `workflowRef` exige um padrão estático.
+2. Caso contrário, um nome explícito usa o perfil `nativeWorkflows` do namespace da stack. A busca nativa é opcional. Não há CRD de registro nem busca entre namespaces.
+3. A resolução nativa compara o template atual com o cache e registra UID e digest do template e UID da conta do runner para a tentativa. Uma definição ausente ou desatualizada bloqueia novo início. Restrinja a autoria de templates via RBAC. Use políticas externas de admissão para limitar nomes, imagens, valores de entrada e repositórios permitidos.
+
+A falha de um alias estático bloqueia a resolução. O nome da stack não autoriza publicar código nem escolher a identidade de execução. Os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) são declarados na Pipeline de confiança. Um input ou override não pode selecionar esses papéis.
+
+### Drift periódico e retenção
+
+Em `spec.reconciliation`, escolha `driftCheckInterval` ou `driftCheckSchedule` com cron de cinco campos e fuso IANA. Use `Continuous` para agendar. `OnDemand` rejeita agendas e `driftCheckMode`.
+
+| `driftCheckMode` | Ao vencer a agenda |
+| --- | --- |
+| `Reconcile` (padrão) | Executa o fluxo de drift com governança. A janela limita o início da remediação periódica. Continuam valendo as regras de aprovação e claim técnico. |
+| `ReadOnly` | Solicita uma checagem isolada por `IaCStackCheckRequest`. Exige base verificada e `status.capabilities.check: true`. Integração incompatível bloqueia com `UnsupportedIntegration`. Não há Apply nem fallback. |
+
+`ReadOnly` afeta apenas o agendamento. Criação, mudanças na infraestrutura declarada e reconciliação explícita mantêm seus comportamentos. `status.check` traz a observação da checagem. `status.lastScheduledCheckTime` controla a cadência, inclusive em ocorrências recusadas. Esse horário não comprova sucesso. `status.capabilities.check: false` pode coexistir com um workflow `DriftCheck` normal.
+
+`Retain` preserva a infraestrutura ao excluir a stack. O histórico depende dos objetos mantidos pelo motor para aquele UID da stack. Logs e artefatos têm permissões e prazos próprios. Preserve as evidências necessárias em local privado antes da limpeza.
+
+### Dependências
+
+Com `spec.dependsOn[].checkOnOutputChange: true` a stack solicita checagem quando muda a evidência verificada e comparável de outputs daquela dependência direta. O primeiro digest estabelece a referência. A consulta de impacto lista descendentes potenciais visíveis no namespace. O grafo sozinho não comprova alteração.
 
 ### Como interpretar o resultado
 
@@ -45,8 +72,7 @@ kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 
 ## Da primeira stack ao resultado
 
-No [exemplo de instalação no Kubernetes]({{< relref "/docs/getting-started/helm" >}}), a stack `hello-stack` escolhe `spec.workflowRef.name: direct`. O [registro do exemplo](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/quickstart/controller-config.yaml) liga `direct` ao `WorkflowTemplate/iacstack-quickstart-direct`. Na sua instalação, `governed` também só funciona se estiver registrado; o template escolhido é que define as políticas e aprovações.
-
+No [guia Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}), a stack `hello-stack` seleciona o template `iacstack-kind-review`. Consulte o resultado após a aprovação do plano e a verificação da mudança.
 
 ```bash
 kubectl iacstack status hello-stack -n platform-system
@@ -59,7 +85,7 @@ Na CLI, espere `STATE ready` e `REASON Verified`. O segundo comando mostra o rec
 status:
   observedGeneration: 1
   execution:
-    workflowRef: direct
+    workflowRef: iacstack-kind-review
     phase: Succeeded
   conditions:
     - type: Ready
@@ -71,7 +97,7 @@ Confira se `observedGeneration` acompanha `metadata.generation`. Em caso de falh
 
 ## Declarar a stack
 
-Use `apiVersion: iacstack.io/v1alpha1` e `kind: IaCStack`. No exemplo, o workflow mapeia os inputs diretamente para variáveis do módulo.
+Use `apiVersion: iacstack.io/v1alpha1` e `kind: IaCStack`. O workflow mapeia os inputs para variáveis do módulo. Os aliases estáticos dos exemplos abaixo precisam existir na sua instalação.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1
@@ -95,8 +121,8 @@ spec:
 | Campo | Função |
 | --- | --- |
 | `sourceRef.repository`, `path` e `version` | Selecionar repositório, caminho e revisão. O workflow resolve e fixa a revisão efetiva. |
-| `workflowRef.name` | Selecionar um alias registrado. A configuração define o alias padrão quando o campo é omitido. |
-| `inputs` | Informar um mapa de strings ao workflow. Pode conter variáveis diretas ou identificadores de intenção como `entity` e `environment`. |
+| `workflowRef.name` | Selecionar um alias estático ou nome nativo no perfil permitido. Omitir o campo exige padrão estático. |
+| `inputs` | Objeto JSON com dados definidos pelo workflow. Omitido, resulta em `{}` no envelope. |
 | `dependsOn` | Declarar stacks pré-requisito no mesmo namespace. |
 | `suspend` | Pausar o agendamento de novas tentativas. |
 | `reconciliation` | Definir intervalo de drift e política de novas tentativas. |
@@ -144,7 +170,27 @@ spec:
 
 O workflow pode usar `entity`, `environment` e `region` para resolver configuração, alvo e backend. O controller encaminha os valores e o workflow define como validá-los e convertê-los.
 
-Em `v1alpha1`, o schema de `spec.inputs` aceita apenas valores string: o controller os encaminha sem presumir tipos de Terraform, OpenTofu ou Ansible. Passe números e booleanos entre aspas. Para listas e mapas, seu workflow pode aceitar uma string com JSON e decodificá-la, ou receber uma referência a um arquivo de configuração versionado. O controller não faz essa conversão. Nunca passe segredos em `inputs`, inclusive dentro de JSON. [Identidade e credenciais do runner]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}).
+## Inputs JSON nativos {#json-inputs}
+
+A candidata v0.8 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
+
+```yaml
+spec:
+  inputs:
+    replicas: 2
+    enabled: true
+    zones: [east, west]
+    sizing: {cpu: 0.5, memory: 512}
+    code: "001"
+```
+
+- Use até 32 nomes no primeiro nível, oito níveis de profundidade e 256 caracteres Unicode por valor textual. O valor de cada nome no primeiro nível conta como nível 1. O objeto JSON canônico deve caber em 32 KiB. Nenhum nível aceita `null`. Mapas compostos apenas por strings mantêm a compatibilidade com o limite antigo de 64 KiB para a solicitação completa, inclusive quando o escape JSON aumenta o tamanho.
+- Antes da reserva, o controller verifica se a solicitação JSON completa cabe em 65.536 bytes, incluindo identidade, vínculo da solicitação individual, `binding` e `pinnedReference` quando presentes. Com `RequestTooLarge`, reduza os dados e corrija a spec. Nenhuma sequência nova é consumida. Um `IaCStackRunRequest` rejeitado permanece terminal (`NotStarted`). Envie outro pedido com nome novo e geração atual.
+- Use inteiros de −9007199254740991 a 9007199254740991 e frações finitas em binary64 no mesmo intervalo. Use zero positivo e evite `-0.0`. `1` e `1.0` são equivalentes. `"1"` continua sendo texto. Use aspas em identificadores e valores decimais que exigem precisão exata.
+- A ordem dos elementos de uma lista importa. A ordem das chaves de um objeto é indiferente. O controller preserva texto que contenha JSON sem decodificá-lo.
+- Valide nomes, tipos e regras de negócio no workflow de confiança. Mantenha credenciais fora dos inputs, overrides e snapshots. Leitores desses recursos podem ver o conteúdo.
+
+[Variáveis no runner]({{< relref "/docs/reference/execution-contract#json-files" >}}) · [Credenciais]({{< relref "/docs/tutorials/evaluating-adoption#runner-credentials" >}}) · [Upgrade e rollback]({{< relref "/docs/operations/helm-lifecycle" >}})
 
 `deletionPolicy: Retain` preserva a infraestrutura quando a stack é removida. `Destroy` solicita teardown ao excluir o recurso. `lifecycle.destroy: true` solicita destruição explícita mantendo a declaração até a conclusão. Os controles de governança continuam no workflow.
 
@@ -152,8 +198,8 @@ Em `v1alpha1`, o schema de `spec.inputs` aceita apenas valores string: o control
 
 ### Namespace e reconciliação
 
-`dependsOn` aponta para stacks no mesmo namespace. O controller pode observá-las no cluster, mas o alias é que define se o Workflow executa no namespace da stack ou num namespace fixo. Namespaces não isolam o backend nem os recursos da nuvem. Para drift, use um intervalo **ou** uma expressão cron com fuso IANA separado. Sistemas externos podem pedir uma checagem pela API `IaCStackReconcileRequest`; não há integração nativa com eventos. [Veja RBAC e exemplos de gatilho](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).
+`dependsOn` aponta para stacks no mesmo namespace. O controller pode observá-las no cluster, e a integração escolhe o namespace de execução. Namespaces não isolam o backend nem os recursos da nuvem. Para drift, use um intervalo **ou** uma expressão cron com fuso IANA separado. Sistemas externos podem pedir uma reconciliação com governança pela API `IaCStackReconcileRequest`; não há integração nativa com eventos. [Veja RBAC e exemplos de gatilho](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).
 
-## OnDemand e inputs temporários (v0.5.0)
+## OnDemand e inputs temporários
 
-`reconciliation.mode: OnDemand` registra a operação sem execução automática na criação/edição/drift; ausente/Continuous mantém o comportamento acima. Use `lifecycle.deletionPolicy: Retain`, sem agendamento de drift ou destroy. `allowedOverrides` é mapa de nomes de inputs existentes para regras enum/pattern, com maxLength opcional. Valor válido não autoriza o alvo. Consulte a [referência de pedidos individuais]({{< relref "/docs/reference/run-requests" >}}) ou comece por [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). São capacidades disponíveis na v0.5.0, ausentes na v0.4.0.
+`reconciliation.mode: OnDemand` registra a operação sem execução automática na criação/edição/drift; ausente/Continuous mantém o comportamento acima. Use `lifecycle.deletionPolicy: Retain`, sem agendamento de drift ou destroy. `allowedOverrides` permite substituir o valor completo de um nome já declarado, mantendo o tipo. Valores que não são strings exigem `enum` exato. Valor válido não autoriza o alvo. Consulte a [referência de pedidos individuais]({{< relref "/docs/reference/run-requests" >}}) ou comece por [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).

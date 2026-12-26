@@ -1,0 +1,37 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ListStackPrefix",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "states/tekton-qs/*"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ReadWriteStackState",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET/states/tekton-qs/*/terraform.tfstate"
+    },
+    {
+      "Sid": "ManageStackLock",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::LAB_STATE_BUCKET/states/tekton-qs/*/terraform.tfstate.tflock"
+    }
+  ]
+}

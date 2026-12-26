@@ -2,12 +2,16 @@
 
 The optional [dashboard and collection/alert examples](../examples/observability/README.md) consume the controller cache and committed transitions. The base chart retains its two replicas and cluster-wide watch default, with no Prometheus/Grafana/Alertmanager dependency or CRDs installed for monitoring.
 
+## Schedule changes and approval freshness
+
+The v0.7 candidate requires both the selected Condition and the observed stack status to match the current generation. An earlier execution generation can remain compatible after a scheduling-only edit if its frozen definition matches. Once status catches up, the same valid pending approval can report its original wait start. Before that, report unknown fleet state and policy decision without manufacturing a wait timestamp. A revision-only change or deletion also requires new identity checks. The observation never grants permission to write. See [RFC 009](design/rfc-009-execution-identity-and-native-inputs.md#decisions).
+
 ## Additive snapshot signals
 
 | Metric | Type and labels | Meaning |
 | --- | --- | --- |
 | `iacstack_stack_state` | Gauge 1; namespace, stack, state | One reported current classification: ready, running, waiting, approval, pending, suspended, drift, failed, blocked, destroyed, idle, unknown. Unknown unless condition and status observe the object's current positive generation. |
-| `iacstack_policy_decision` | Gauge 1; namespace, stack, decision | AutoApply, RequireApproval, Deny or Unknown. Only allowlisted diagnostics explicitly bound to the current stack UID, generation, exact revision annotation/deletion state, attempt sequence and Workflow UID. AutoApply corresponds to Allow on the policy side. |
+| `iacstack_policy_decision` | Gauge 1; namespace, stack, decision | AutoApply, RequireApproval, Deny or Unknown. Only allowlisted diagnostics explicitly bound to the current stack UID, compatible execution generation, exact revision annotation/deletion state, attempt sequence and Workflow UID. AutoApply corresponds to Allow on the policy side. |
 | `iacstack_approval_wait_start_timestamp_seconds` | Gauge; namespace, stack | First committed observation of the exact active managed approval gate. Absent for unknown start, native generic waits, expired/replaced/closed gates or stale attempts. |
 | `iacstack_run_request_health_available` | Gauge 0/1; no labels | Whether the existing request cache could be listed. A failure emits only availability=0, not false empty counts. |
 | `iacstack_run_requests` | Gauge; namespace, phase | Retained records by fixed phase enum. Unset/invalid status maps to Unknown. No request-name/UID/input labels. |
@@ -54,3 +58,26 @@ The Alertmanager skeleton has no actual destination. Notification routing, silen
 These checks do not replace real Grafana datasource/import/filter/table checks, local Alertmanager delivery, a run with 100 stacks, resource/cardinality measurements, namespace/restart/exclusivity checks, or the packaged upgrade from the last supported release. Record those acceptance results against exact artifacts; do not claim qualification before they pass. EKS qualification is a separate authorized run and is not implied by Kind results.
 
 Primary format references: [Grafana variables](https://grafana.com/docs/grafana/latest/visualizations/dashboards/variables/add-template-variables/), [Prometheus rule tests](https://prometheus.io/docs/prometheus/latest/configuration/unit_testing_rules/), [Alertmanager configuration](https://prometheus.io/docs/alerting/latest/configuration/).
+
+## Development · drift evidence v1
+
+The optional gauge `iacstack_drift_observation_state{namespace,stack,state}` emits a single Detected, InSync or Unknown sample per observed stack and collector. Missing projections are absent. A pending check or stale interval interrupts current coverage. The since and last timestamp gauges require a comparable Detected interval series. Cron duration is withheld where freshness cannot be established. Never substitute scrape time or condition age.
+
+```promql
+(max by (namespace,stack) (iacstack_drift_observation_last_timestamp_seconds)
+ - max by (namespace,stack) (iacstack_drift_observation_since_timestamp_seconds) > 86400)
+and on (namespace,stack)
+(count by (namespace,stack) (max by (namespace,stack,state) (iacstack_drift_observation_state)) == 1)
+```
+
+Scope the query to one cluster. Alert separately on missing scrapes and conflicting replicas. Compare timestamps across replicas before using durations for operational decisions.
+
+## Namespace reads
+
+The controller records six decision paths in the reader list duration histogram and the returned item counter. Count logical calls per operation, resource kind and result. Item counts precede local filtering and exclude failed lists. Neither measure represents wire bytes, cache watches, other clients or individual HTTP retries.
+
+```promql
+sum by (operation,resource,result) (rate(iacstack_reader_list_duration_seconds_count[5m]))
+histogram_quantile(0.95, sum by (le,operation,resource) (rate(iacstack_reader_list_duration_seconds_bucket{result="success"}[5m])))
+sum by (operation,resource) (rate(iacstack_reader_list_items_total[5m]))
+```

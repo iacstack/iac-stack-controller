@@ -1,15 +1,16 @@
 ---
 title: Manual approval quickstart
 weight: 8
-description: Learn the review and approval lifecycle on Kind or EKS.
+description: Review a plan and approve or reject it on Kubernetes.
 ---
 
-Choose one guide and follow it through cleanup. Both previews use managed manual approval and await validation in a clean environment. Review the plain-text plan in your terminal and decide whether the workflow may proceed.
+Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
 
-- **[Kind quickstart · no AWS]({{< relref "/docs/getting-started/quickstart" >}})** — create a ConfigMap with OpenTofu in a disposable local cluster. Use kubectl to review and decide.
-- **[EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}})** — create a security group with Terraform on an existing EKS cluster. Use a disposable AWS account, broad runner permissions, the plugin and HTTPS access to Argo Server. AWS charges apply.
+1. **[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Create a ServiceAccount with OpenTofu in a test cluster you already have.
+2. **[Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}})** — Create a disposable local cluster and the same ServiceAccount without an AWS account.
+3. **[EKS sandbox]({{< relref "/docs/eks-labs" >}})** — Create a security group using Terraform and Pod Identity. Use a disposable AWS account. The scoped EC2 policy awaits EKS validation. Charges apply.
 
-The rest of this page explains how to identify the gate with the CLI. The plugin is optional on Kind.
+These labs use persistent volumes for state. The plugin reads the review text through Kubernetes. Keep sensitive inputs out of the lab.
 
 ## Follow and review
 
@@ -44,10 +45,10 @@ Include `--field KEY=VALUE` as required by the gate contract. If the execution o
 
 ## Verify and clean up
 
-After approval, wait for the result and verify the target ConfigMap or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
+After approval, wait for the result and verify the target ServiceAccount or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
 
-Use the [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs" >}}#cleanup) recipe cleanup. Retain does not automatically delete AWS resources.
+Use the [existing cluster]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#cleanup), [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs" >}}#cleanup) recipe cleanup. Retain does not automatically delete AWS resources.
 
 ## Next steps
 
-[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/drift-inspection" >}}) · [RunRequest]({{< relref "/docs/tutorials/event-run-inspection" >}}).
+[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/manual-drift" >}}) · [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}).

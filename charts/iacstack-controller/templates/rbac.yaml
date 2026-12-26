@@ -97,7 +97,7 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name | quot
 {{- end }}
 {{- $namespaces := dict }}
 {{- $clusterWorkflows := false }}
-{{- range .Values.workflows }}
+{{- range concat .Values.workflows .Values.nativeWorkflows }}
 {{- if eq (default "argo" .engine) "argo" }}
 {{- if eq (default "" .namespaceMode) "stack" }}
   {{- if $all }}
@@ -153,7 +153,7 @@ roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ printf "%s-w
 {{- end }}
 {{- $namespaces := dict }}
 {{- $clusterWorkflows := false }}
-{{- range .Values.workflows }}
+{{- range concat .Values.workflows .Values.nativeWorkflows }}
 {{- if eq (default "argo" .engine) "tekton" }}
 {{- if eq (default "" .namespaceMode) "stack" }}
   {{- if $all }}
@@ -225,9 +225,9 @@ subjects:
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ printf "%s-tekton" $name | quote }}}
 {{- end }}
 {{- end }}
-{{- range .Values.workflows }}
+{{- range concat .Values.workflows .Values.nativeWorkflows }}
 {{- if .check }}
-{{- $role := printf "%s-check-%s" $name (sha256sum .name | trunc 12) }}
+{{- $role := printf "%s-check-%s" $name (sha256sum (default (printf "native/%s" .stackNamespace) .name) | trunc 12) }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role

@@ -1,0 +1,13 @@
+# Isolated mixed-engine Kind lab. Only these namespaces enable native discovery.
+replicaCount: 1
+controller:
+  watchAllNamespaces: true
+workflows: []
+nativeWorkflows:
+  - stackNamespace: typed-argo
+    namespace: argo-workflows
+    serviceAccountName: typed-inputs
+  - stackNamespace: typed-tekton
+    namespace: typed-tekton
+    serviceAccountName: typed-inputs
+    engine: tekton

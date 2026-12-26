@@ -1,5 +1,7 @@
 # IaCStack E2E em Kind
 
+[Diagnóstico funcional offline](functional-report.md) para apresentar observações já registradas sem iniciar a bateria.
+
 A bateria sobe um cluster Kind exclusivo e instala o CRD, o controller e o Argo Workflows. Execute sob demanda, a partir da raiz deste repositório, com Docker em execução, Docker Buildx, Kind, kubectl, Helm, curl, Go 1.26.12 (a versão de go.mod), Python 3 e PyYAML. Go e curl precisam estar no PATH: a bateria compila a CLI local para verificar o mesmo caminho usado pelo leitor, e usa curl para testar acesso autorizado aos artefatos. O preflight recusa a ausência dessas ferramentas antes de criar imagens ou cluster. O primeiro uso baixa as imagens, o chart do Argo e o provider Kubernetes do binário escolhido.
 
 ```bash
@@ -84,3 +86,29 @@ python3 tests/e2e/rfc_kind.py --controller "$LOCAL_MANAGER" --runner "$LOCAL_RUN
 ```
 
 A sequência exige cluster novo e uma janela de alguns minutos sem outra mudança de configuração. Para repetir só provas afetadas use `TRIAL`, `SUFFIX` ou `CHECK_NAME` inéditos no caso correspondente. `propagate` requer a topologia já instalada e cria a próxima versão do contrato. `graph` apenas lê a topologia. O teste de janela escreve um recibo descartável. Os casos terraform e tofu verificam recursos reais no Kubernetes local. Reserve a política de retenção e coleta de evidências do ambiente antes de destruir exclusivamente o cluster criado para este teste.
+
+
+## Supplementary qualification profiles
+
+Use **IaCStack E2E em Kind** on the reviewed harness branch. Keep the product commit immutable. The release gate checks the tested SHA against it and permits differences only under tests and workflow definitions. Record the run, attempt, exact job, scenario markers, cleanup and report digest. Select a single profile per dispatch. A supplementary success cannot replace the standard matrix.
+
+| Profile | Additional coverage | Limits |
+| --- | --- | --- |
+| `full` | Existing six groups per IaC tool, including lifecycle, failures, approvals, immutable requests and concurrency | Argo. Does not run the profiles below. |
+| `argo-contracts` | Existing managed approval, HTML opt-in and local S3 API tests with Terraform | Shared contract sample. Moto cannot verify AWS IAM. |
+| `continuous` | Terraform with a technical claim. Check denied submission, protected key redaction, pre-claim failure, a concurrent stale request, a real partial apply, blocked replay after restart, recovery with new intent and periodic direct remediation | A conflicting second Kubernetes resource forces failure after the first write. The second resource belongs to the test. |
+| `adoption-pvc` | [Native lookup, plan review, restart, claim, read-only drift, individual request, retained history and rejection](adoption/README.md) | One OpenTofu fixture in a disposable Argo cluster. Package installation and EKS are separate. |
+| `typed-inputs` | [Native JSON variables](../../examples/typed-inputs/README.md) in a private tfvars file with Argo/Terraform and Tekton/OpenTofu | One mixed Kind cluster. Provider-free plans only. No apply, external state, package validation or AWS. |
+| `tekton-terraform`, `tekton-tofu` | [Full native regression](parity/README.md) with the chosen binary, including CustomRun and retained attempts | No Argo installation. Controller-only probes do not exercise the provider. |
+
+Run profiles only when the affected behavior warrants them. No performance benchmark runs through these choices. A failed profile must be diagnosed before retesting. Evaluate changes to product, setup, identity and fixtures before reusing any previous result. Keep raw diagnostics on the isolated runner. An absent case marker, failed process or failed cleanup blocks that profile.
+
+For a diagnosed Tekton failure, set the optional `tekton_cases` input to space-separated case names on the same engine and binary profile, for example `governed window`. The suite adds required prerequisites, setup and cleanup. A targeted job has a separate name and can only attest its selected cases. It cannot replace a full regression receipt. Leave the input empty for the complete inventory.
+
+For JSON input changes select `typed-inputs` in **Run workflow** and leave `tekton_cases` empty. The [lab](adoption/typed/qualify.sh) builds the local controller and both E2E runners, extracts the kubectl plugin, and installs the pinned Argo chart and Tekton Pipelines manifest. Each engine must independently preserve the typed values, accept empty and omitted inputs, reject a string supplied for the integer variable, and preserve typed request overrides through CLI replay and plan. The gate requires ten engine-specific assertions plus setup and teardown. Only bounded markers reach the log. No images or artifacts are uploaded.
+
+To run the same profile from the repository root, use an isolated Ubuntu runner with no existing Kind clusters, a writable private `RUNNER_TEMP`, Docker, Kind, kubectl, Helm, curl and Python 3 with PyYAML. Chart, manifest and image downloads require network access.
+
+```sh
+python3 -Bu tests/e2e/qualification.py typed-inputs
+```

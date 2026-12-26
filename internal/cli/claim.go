@@ -156,7 +156,7 @@ func claimable(stack *unstructured.Unstructured, req execution.Request, intent m
 		return false, errClaimUnknown
 	}
 	if stack.GetName() != desired.Stack || stack.GetNamespace() != desired.Namespace ||
-		string(stack.GetUID()) != desired.UID || stack.GetGeneration() != desired.Generation ||
+		string(stack.GetUID()) != desired.UID || !execution.MatchesGeneration(stack, desired.Generation, run) ||
 		stack.GetAnnotations()[api.RevisionAnnotation] != desired.RevisionAnnotation ||
 		(!stack.GetDeletionTimestamp().IsZero()) != desired.Deleting ||
 		suspended || existing != nil || run["cancelling"] == true ||
@@ -229,7 +229,7 @@ func (s restStacks) requestClaim(ctx context.Context, stack *unstructured.Unstru
 			return errClaimUnknown
 		}
 		received, _, _ := unstructured.NestedMap(fresh.Object, "status", "claim")
-		if fresh.GetUID() != stack.GetUID() || fresh.GetGeneration() != stack.GetGeneration() || fresh.GetAnnotations()[api.RevisionAnnotation] != req.Intent.RevisionAnnotation || fresh.GetDeletionTimestamp().IsZero() != stack.GetDeletionTimestamp().IsZero() || !time.Now().Add(time.Second).Before(end) {
+		if fresh.GetUID() != stack.GetUID() || !execution.MatchesGeneration(fresh, req.Intent.Generation, run) || fresh.GetAnnotations()[api.RevisionAnnotation] != req.Intent.RevisionAnnotation || fresh.GetDeletionTimestamp().IsZero() != stack.GetDeletionTimestamp().IsZero() || !time.Now().Add(time.Second).Before(end) {
 			return errClaimRejected
 		}
 		if received != nil {

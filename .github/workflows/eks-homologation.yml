@@ -3,10 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Create, reuse or delete the same EKS session
+        description: Create, reuse, diagnose or delete the same EKS session
         type: choice
-        options: [up, test, down]
+        options: [preflight, up, test, down, diagnose]
         required: true
+      candidate:
+        description: Reviewed manifest ID (omit for active candidate, use the same ID throughout a session)
+        type: string
+        required: false
       session:
         description: Unique lowercase session ID (for example alpha3-01)
         type: string
@@ -14,17 +18,24 @@ on:
       suite:
         description: Suite selection for test only
         type: choice
-        options: [full, smoke, pipelines, regression, interruption, adoption]
+        options: [full, smoke, pipelines, regression, interruption, adoption, terminal, supersession, apply-interruption, policy-gate, reconciliation-triggers, rfc, tekton, tekton-native, tekton-tail, tekton-apply, tekton-requests, operations, impact, window, day2, observability]
         default: full
       engine:
         description: IaC engine for test only
         type: choice
-        options: [both, terraform, tofu]
-        default: both
+        options: [terraform, tofu]
+        default: terraform
+      evidence_run:
+        description: Run ID-attempt for diagnose or explicit failed pre-install probe cleanup on tekton-native
+        type: string
+      evidence_kind:
+        description: For diagnose only, select the private evidence type
+        type: choice
+        options: [cloudformation, session-log, tofu-suite, tofu-status, tofu-pods, terraform-suite, terraform-status, terraform-pods]
+        default: cloudformation
       confirm_destroy:
         description: For down only, enter exact name iacstack-e2e-<session>
         type: string
-
 # GitHub registers workflow_dispatch from the default branch. The same path on
 # the protected lab branch contains the implementation and OIDC job. Main
 # intentionally grants no GitHub token permissions and cannot contact AWS.

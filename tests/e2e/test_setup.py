@@ -17,6 +17,12 @@ SPEC.loader.exec_module(entry)
 
 
 class SetupPrerequisites(unittest.TestCase):
+    def test_individual_claim_uses_native_workflow_uid(self):
+        workflow = entry.independent_template("iacstack-claim", True, "runner", "terraform")
+        mutate = next(t for t in workflow["spec"]["templates"] if t["name"] == "mutate")
+        uids = [v["value"] for v in mutate["container"]["env"] if v["name"] == "IACSTACK_WORKFLOW_UID"]
+        self.assertEqual(uids, ["{{workflow.uid}}"])
+
     def make_lab(self, directory):
         args = argparse.Namespace(engine="tofu", scenario=["governed"],
                                   diagnostics=directory, timeout=1, keep_cluster=False)

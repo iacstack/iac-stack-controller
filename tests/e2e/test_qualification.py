@@ -9,13 +9,14 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import yaml
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import qualification as q  # noqa: E402
+import continuous  # noqa: E402
 from adoption.typed.smoke import CASES as TYPED_CASES  # noqa: E402
 from run import SCENARIOS  # noqa: E402
 
@@ -42,6 +43,27 @@ class ProfileTests(unittest.TestCase):
         self.assertIn("partial", cases)
         self.assertIn("direct-drift", cases)
         self.assertEqual(q.plan("continuous", Path("tmp"))[:2], ("argo", "terraform"))
+
+    def test_continuous_waits_only_for_the_requested_claim(self):
+        lab = Mock()
+        lab.wait.side_effect = lambda message, read: read()
+        ticket = {"uid": "request"}
+        run = {"runRequest": ticket, "workflow": "current", "intentHash": "expected"}
+        claim = {"workflow": "current", "intentHash": "expected"}
+        status = {"execution": {"finishedAt": "previous"}, "claim": claim}
+        lab.stack.return_value = {"status": status}
+        self.assertIsNone(continuous.wait_claim(lab, ticket))
+        status["execution"] = run
+        self.assertEqual(continuous.wait_claim(lab, ticket), run)
+        status["claim"] = dict(claim, workflow="other")
+        with self.assertRaises(AssertionError):
+            continuous.wait_claim(lab, ticket)
+        del status["claim"]
+        self.assertIsNone(continuous.wait_claim(lab, ticket))
+        for end in ("finishedAt", "observationEndedAt"):
+            status["execution"] = {**run, end: "now"}
+            with self.assertRaisesRegex(AssertionError, "ended before claim"):
+                continuous.wait_claim(lab, ticket)
 
     def test_dispatch_requires_explicit_success(self):
         jobs = self.workflow["jobs"]

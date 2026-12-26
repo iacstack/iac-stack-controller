@@ -126,6 +126,23 @@ class TestFixture(unittest.TestCase):
         self.assertEqual(workflow["spec"]["artifactRepositoryRef"],
                          {"configMap": "lab-artifacts", "key": "s3"})
 
+    def test_terminal_requests_verbose_steps_and_requires_one_succeeded_pod_id(self):
+        lab = self.prepare_lab()
+        name = "compose-terminal"
+        header = "STEP\tNAME\tSTATE\tNODE_ID\tTYPE\n"
+        row = "team-check\twf.team-check\tSucceeded\twf-42\tPod\n"
+        terminal = {}
+        with patch("run.command", return_value=Mock(stdout=header + row)) as cmd:
+            self.assertEqual(lab.terminal_check_node(name, terminal), "wf-42")
+            cmd.assert_called_once_with("kubectl", "iacstack", "steps", name, "--verbose", env=terminal)
+        for bad in ("STEP\tSTATE\nteam-check\tSucceeded\n", header + row + row,
+                    header + row.replace("Succeeded", "Failed"), header + row.replace("Pod", "Suspend"),
+                    header + row.replace("wf-42", "")):
+            with self.subTest(steps=bad), patch("run.command", return_value=Mock(stdout=bad)) as cmd:
+                with self.assertRaisesRegex(AssertionError, "steps"):
+                    lab.terminal_check_node(name, terminal)
+                cmd.assert_called_once()
+
     def test_terminal_review_uses_public_plugin_and_exact_current_plan(self):
         lab = self.prepare_lab()
         name, plan_id, uid = "compose-terminal", "0" * 64, "fixture-uid"

@@ -7,7 +7,7 @@ a simulação local não reproduz. Não é teste de carga e não publica release
 
 ## Seleção de candidata
 
-A fonte do Controller vem de [candidates.json](candidates.json). Para trocar a versão, adicione um ID novo com commit e árvore completos, atualize `active` em PR e confira o CI offline. Não reatribua IDs nem remova registros de sessões pendentes. O perfil v050 nomeia a suíte de regressão, não a versão do produto. A aprovação dessas fixtures não comprova Kind, EKS, Backstage ou MCP.
+A fonte do Controller vem de [candidates.json](candidates.json). Para trocar a versão, adicione um ID novo com commit e árvore completos, atualize `active`, execute `python3 tests/eks/candidate.py --sync` na raiz e inclua o YAML gerado no mesmo PR. O gate de release lê os dois campos literais e o CI offline rejeita divergências. Não reatribua IDs nem remova registros de sessões pendentes. O perfil v050 nomeia a suíte de regressão, não a versão do produto. A aprovação dessas fixtures não comprova Kind, EKS, Backstage ou MCP.
 
 Passe o mesmo `-f candidate=controller-080` em preflight, up, test e down. A ausência do campo seleciona a entrada ativa. Não troque a ativa durante uma sessão. IDs anteriores continuam disponíveis explicitamente para diagnose e down, com a confirmação exata de destruição e as verificações de propriedade originais.
 

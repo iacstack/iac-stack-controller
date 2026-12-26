@@ -94,7 +94,9 @@ class Native(unittest.TestCase):
         self.assertIn("environment: aws-e2e", workflow)
         self.assertEqual(len(ALL), 15)
         self.assertEqual(set(ALL) - set(SHARED) - set(RECIPES), {"approval-guards", "policy-gate"})
-        self.assertIn("17936e0a4640f6bfb7dc1c4e8081970966366a71", workflow)
+        self.assertIn('python3 tests/eks/candidate.py >> "$GITHUB_ENV"', workflow)
+        self.assertIn("ref: ${{ env.EKS_CANDIDATE_SHA }}", workflow)
+        self.assertNotIn("EKS_CANDIDATE_SHA:", workflow)
 
     def test_adaptation_requires_matching_reference(self):
         with self.assertRaises(ValueError):

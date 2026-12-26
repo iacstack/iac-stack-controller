@@ -2,10 +2,26 @@ package execution
 
 import (
 	"encoding/json"
+	"reflect"
+	"time"
+
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"time"
 )
+
+// Deletion invalidates any earlier plan. Only the governed teardown
+// reserved for this exact deletion snapshot can have a current gate.
+func reviewLifecycleMatches(s *unstructured.Unstructured, intent Data) bool {
+	if s.GetDeletionTimestamp().IsZero() {
+		return intent["deleting"] == nil || intent["deleting"] == false
+	}
+	policy, _, _ := unstructured.NestedString(s.Object, "spec", "lifecycle", "deletionPolicy")
+	suspended, _, err := unstructured.NestedBool(s.Object, "spec", "suspend")
+	snapshot, found, snapshotErr := unstructured.NestedFieldNoCopy(s.Object, "status", "deletionIntent")
+	return policy == string(api.DeletionPolicyDestroy) && err == nil && !suspended &&
+		intent["deleting"] == true && intent["operation"] == string(Destroy) && intent["runRequest"] == nil &&
+		snapshotErr == nil && found && reflect.DeepEqual(snapshot, intent)
+}
 
 // ReviewBinding is informational. Only a live native gate can accept a decision.
 // Do not attach projections to unsubmitted or pre-upgrade pending reservations.
@@ -26,7 +42,10 @@ func ReviewBinding(s *unstructured.Unstructured, run Data, now time.Time) Data {
 	}
 	out["sequence"], out["workflowUID"], out["nodeID"], out["planID"], out["expiresAt"] = seq, g.WorkflowUID, g.NodeID, g.PlanID, g.ExpiresAt.UTC().Format(time.RFC3339Nano)
 	rev, _ := intent["revisionAnnotation"].(string)
-	if string(s.GetUID()) != intent["uid"] || s.GetName() != intent["stack"] || s.GetNamespace() != intent["namespace"] || rev != s.GetAnnotations()[api.RevisionAnnotation] || !s.GetDeletionTimestamp().IsZero() || !MatchesGeneration(s, gen, run) || g.Identity != AttemptIdentity(intent, seq) || g.WorkflowUID != run["workflowUID"] || g.Workflow != run["workflow"] || g.IntentHash != run["intentHash"] || run["invalidContract"] == true || run["cancelling"] == true {
+	if string(s.GetUID()) != intent["uid"] || s.GetName() != intent["stack"] || s.GetNamespace() != intent["namespace"] ||
+		rev != s.GetAnnotations()[api.RevisionAnnotation] || !reviewLifecycleMatches(s, intent) || !MatchesGeneration(s, gen, run) ||
+		g.Identity != AttemptIdentity(intent, seq) || g.WorkflowUID != run["workflowUID"] || g.Workflow != run["workflow"] ||
+		g.IntentHash != run["intentHash"] || run["invalidContract"] == true || run["cancelling"] == true {
 		return result("Invalid", "IdentityChanged")
 	}
 	if !now.Before(g.ExpiresAt) {
@@ -49,14 +68,14 @@ func ReviewBinding(s *unstructured.Unstructured, run Data, now time.Time) Data {
 }
 
 func ReviewAvailable(s *unstructured.Unstructured, run Data, now time.Time) bool {
-	if !s.GetDeletionTimestamp().IsZero() || run["acceptedApproval"] != nil || run["finishedAt"] != nil || run["observationEndedAt"] != nil {
+	if run["acceptedApproval"] != nil || run["finishedAt"] != nil || run["observationEndedAt"] != nil {
 		return false
 	}
 	if run["reviewBinding"] == nil {
 		// Preserve the existing unprojected reader. Check the full frozen attempt.
 		intent, _ := run["intent"].(Data)
 		gen, _ := intent["generation"].(int64)
-		if !MatchesGeneration(s, gen, run) {
+		if !s.GetDeletionTimestamp().IsZero() || !MatchesGeneration(s, gen, run) {
 			return false
 		}
 		if run["sequence"] == nil || run["approvalState"] == nil {

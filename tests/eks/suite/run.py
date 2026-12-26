@@ -1128,18 +1128,24 @@ fi
             }
             yield terminal
 
+    def terminal_check_node(self, name, terminal):
+        # The default summary can omit NODE_ID. Use the reviewer's current namespace.
+        steps = command("kubectl", "iacstack", "steps", name, "--verbose", env=terminal).stdout
+        rows = [line.split("\t") for line in steps.splitlines()]
+        require(rows and rows[0] == ["STEP", "NAME", "STATE", "NODE_ID", "TYPE"],
+                "Expected the verbose Argo steps header")
+        custom = [row for row in rows[1:] if row[0] == "team-check"]
+        require(len(custom) == 1 and len(custom[0]) == 5 and custom[0][2] == "Succeeded" and custom[0][4] == "Pod",
+                "Terminal steps did not identify the succeeded custom step")
+        node_id = custom[0][3]
+        require(bool(node_id), "Terminal steps did not expose the workflow node ID")
+        return node_id
+
     def custom_terminal_step(self, name, run, terminal):
         def plugin(*args, check=True):
             return command("kubectl", "iacstack", args[0], name, *args[1:], check=check, env=terminal)
 
-        # The no-namespace spelling uses the reviewer's current kube context.
-        steps = plugin("steps").stdout
-        rows = [line.split("\t") for line in steps.splitlines()]
-        custom = [row for row in rows if len(row) >= 4 and row[0] == "team-check"]
-        require(len(custom) == 1 and custom[0][2] == "Succeeded",
-                "Terminal steps did not identify the succeeded custom step")
-        node_id = custom[0][3]
-        require(bool(node_id), "Terminal steps did not expose the workflow node ID")
+        node_id = self.terminal_check_node(name, terminal)
         global_list = plugin("artifacts", "--namespace", self.ns).stdout
         require("plan-review-text" in global_list, "Terminal did not list the plan artifact")
         scoped_list = plugin("artifacts", "-n", self.ns, "--step", "team-check").stdout

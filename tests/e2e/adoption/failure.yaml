@@ -9,7 +9,7 @@ spec:
   templates:
     - name: plan
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.7.0
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.0
         command: [/bin/sh, -c]
         args: ["echo intentional-plan-error; exit 23"]
 ---
@@ -23,7 +23,7 @@ spec:
       taskSpec:
         steps:
           - name: main
-            image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.7.0
+            image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.0
             command: [/bin/sh, -c]
             args: ["echo intentional-plan-error; exit 23"]
     - name: apply
@@ -31,7 +31,7 @@ spec:
       taskSpec:
         steps:
           - name: main
-            image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.7.0
+            image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.0
             command: [/bin/sh, -c]
             args: ["exit 99"]
 ---

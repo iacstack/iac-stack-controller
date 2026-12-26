@@ -5,9 +5,9 @@ description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
-**Candidata v0.7.0.** Aguarde a homologação e os arquivos da release.
+**Candidata v0.8.0.** Aguarde a homologação e os arquivos da release.
 
-Escolha um guia e siga até a limpeza. Use [o plugin]({{< relref "/docs/getting-started/install-cli" >}}) para revisar o plano e aprovar ou rejeitar a mudança. Use o plugin, o chart e o runner da v0.7.0 juntos.
+Escolha um guia e siga até a limpeza. Use [o plugin]({{< relref "/docs/getting-started/install-cli" >}}) para revisar o plano e aprovar ou rejeitar a mudança. Use o plugin, o chart e o runner da v0.8.0 juntos.
 
 1. **[Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Crie uma ServiceAccount com OpenTofu em um cluster de testes que você já tem.
 2. **[Kind do zero]({{< relref "/docs/getting-started/quickstart" >}})** — Crie um cluster local descartável e a mesma ServiceAccount, sem conta AWS.

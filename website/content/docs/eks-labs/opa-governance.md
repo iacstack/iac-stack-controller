@@ -4,7 +4,7 @@ weight: 30
 aliases: ["/docs/tutorials/opa-governance/"]
 ---
 
-**v0.7.0.** Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
+**v0.8.0.** Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
 The runner checks out the module and [Rego policy](https://github.com/iacstack/iac-stack-controller/blob/8066f4d95788f123340573ea6a6625a5b0f03921/website/static/examples/consumer/policies/policy.rego) at the same commit. It classifies the saved plan and passes only the operation, exit code, deletion count and risk mode to OPA. A user can add a veto (`policy: deny`). They cannot request automatic approval. An unknown decision or evaluation error stops the workflow.
 
@@ -14,11 +14,11 @@ The template owns the checkout and checks the revision, state binding and saved 
 
 AWS charges apply. Complete steps 1–11 of the [EKS quickstart]({{< relref "/docs/eks-labs" >}}#setup) only. Keep the same terminal and credentials. The sandbox role, SG, VPC, state volume and Pod Identity are identical to the manual scenario. Check the account and endpoint again before installing anything.
 
-[opa-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/opa-pvc.yaml)
+[opa-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/opa-pvc.yaml)
 
 {{< lab-file "eks-lab/opa-pvc.yaml" >}}
 
-[opa-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/opa-pvc-stack.yaml)
+[opa-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/opa-pvc-stack.yaml)
 
 {{< lab-file "eks-lab/opa-pvc-stack.yaml" "open" >}}
 

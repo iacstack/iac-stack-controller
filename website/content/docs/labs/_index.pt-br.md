@@ -4,7 +4,7 @@ description: Escolha um lab local sem conta de nuvem ou rode Terraform na AWS em
 weight: 10
 ---
 
-Escolha um guia da v0.7.0. Os três guias usam aprovação manual com plano em texto.
+Escolha um guia da v0.8.0. Os três guias usam aprovação manual com plano em texto.
 
 1. [Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) — crie uma ServiceAccount em um cluster de teste.
 2. [Kind do zero]({{< relref "/docs/getting-started/quickstart" >}}) — crie um cluster local descartável sem AWS.

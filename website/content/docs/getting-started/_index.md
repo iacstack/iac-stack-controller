@@ -5,9 +5,9 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-**v0.7.0 candidate.** Wait for qualification and release assets.
+**v0.8.0 candidate.** Wait for qualification and release assets.
 
-Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.7.0 plugin, chart and runner together.
+Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
 
 1. **[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Create a ServiceAccount with OpenTofu in a test cluster you already have.
 2. **[Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}})** — Create a disposable local cluster and the same ServiceAccount without an AWS account.

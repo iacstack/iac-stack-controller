@@ -8,7 +8,7 @@ aliases: ["/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-securit
 
 Use estes guias depois de rodar uma stack, quando quiser adaptar o workflow às ferramentas e aos controles do time. Se ainda não rodou uma, use primeiro o [quickstart com aprovação manual]({{< relref "/docs/getting-started" >}}). Os guias usam um cluster Kubernetes compatível, com os workflows, identidades e acessos necessários; um ambiente de exemplo descartável é opcional.
 
-**Depois de verificar a primeira stack Manual da série 0.7**
+**Depois de verificar a primeira stack Manual da série 0.8**
 
 - [Detecte drift e decida se deve corrigi-lo]({{< relref "/docs/tutorials/manual-drift" >}}).
 - [Envie uma RunRequest individual e confira o resultado]({{< relref "/docs/tutorials/manual-run-request" >}}).

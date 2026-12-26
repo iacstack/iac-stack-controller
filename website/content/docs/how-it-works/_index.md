@@ -18,7 +18,7 @@ A **WorkflowTemplate** is the reusable recipe. A **Workflow** is one run of that
 
 ## Before the first run
 
-This section explains the legacy Direct flow with a static alias and ConfigMap. For a first install, follow the [Manual quickstart]({{< relref "/docs/getting-started/quickstart" >}}). It manages a ServiceAccount. The v0.7 candidate also supports selecting a definition by name under an [authorized namespace profile]({{< relref "/docs/getting-started/helm" >}}). A static alias of the same name takes precedence.
+This section explains the legacy Direct flow with a static alias and ConfigMap. For a first install, follow the [Manual quickstart]({{< relref "/docs/getting-started/quickstart" >}}). It manages a ServiceAccount. The v0.8 candidate also supports selecting a definition by name under an [authorized namespace profile]({{< relref "/docs/getting-started/helm" >}}). A static alias of the same name takes precedence.
 
 1. **Have Kubernetes and Argo Workflows running.** Argo must watch the namespace that will receive the Workflows. In the lab it is `argo-workflows`. GitOps delivery is optional; there is no Argo CD or cloud prerequisite for this lab.
 2. **Install IaC Stack Controller and register the alias.** Its [Helm chart]({{< relref "/docs/getting-started/helm" >}}) installs the controller, the `IaCStack` CRD and its permissions. In the values, a workflow registration ties an alias to an Argo namespace, template, runner identity, and parameter mapping. Here is the registration from the direct lab:

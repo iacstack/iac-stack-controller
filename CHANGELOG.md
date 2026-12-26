@@ -6,7 +6,14 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 The following candidate awaits qualification and publication.
 
-## v0.7.0 — Native workflow references, reviewed plans and execution history
+## v0.8.0 — Workflow generation and independent consumers (unreleased)
+
+- Generate native workflow YAML locally with `kubectl iacstack generate workflow`. Review the output and the versioned scripts before deployment.
+- Align the chart and default image with the v0.8.0 target. Verify each consumer against its exact contract and deployment before enabling writes.
+
+### Changes carried forward from the closed v0.7.0 preview
+
+The preview had no release. Use v0.6.0 as the published upgrade and rollback baseline.
 
 - Preserve strings, booleans, numbers, lists and objects in one `intent.inputs` object. Use `--input-json KEY=JSON` for typed RunRequest values and `--input KEY=VALUE` for text. Replace only an allowed, existing value of the same type. [Reader compatibility and migration](website/content/docs/operations/helm-lifecycle.md#legacy-inputs) cover retained status and terminal requests that can block rollback to a string-only reader.
 - Mark [experimental Tekton producers](website/content/docs/reference/tekton-roles.md) in platform-authored Pipelines. Keep the unmarked literal profile. Verify the bound decision, gate when required, running apply TaskRun, claim and final evidence separately.

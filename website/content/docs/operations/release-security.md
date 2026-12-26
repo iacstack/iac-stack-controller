@@ -4,7 +4,7 @@ description: Understand the build and scope of the controller security checks.
 weight: 18
 ---
 
-The v0.7 candidate uses `release.yml` on GitHub Actions. Source qualification and artifact acceptance are separate stages. After source verification the official build creates one package on an approved private runner and volume. Installation, upgrade and compatible rollback tests must exercise those exact bytes.
+The v0.8 candidate uses `release.yml` on GitHub Actions. Source qualification and artifact acceptance are separate stages. After source verification the official build creates one package on an approved private runner and volume. Installation, upgrade and compatible rollback tests must exercise those exact bytes.
 
 Review the image and chart digests, provenance, SBOM, licenses, notices, security findings and CLI checksums. Human distribution approval binds the exact digests. Promotion reuses that package. On failure retain evidence and resume the affected stage. Candidate distribution and public consumer checks are pending.
 

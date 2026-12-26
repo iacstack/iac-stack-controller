@@ -4,7 +4,7 @@ description: Entenda intenção, orquestração, execução e propriedade do sta
 weight: 23
 ---
 
-A `IaCStack` declara a intenção na API Kubernetes. A candidata v0.7 aceita um alias estático ou uma definição selecionada pelo nome em um perfil autorizado pela plataforma. Argo Workflows é o padrão. Tekton continua opcional e experimental. A homologação da candidata está pendente.
+A `IaCStack` declara a intenção na API Kubernetes. A candidata v0.8 aceita um alias estático ou uma definição selecionada pelo nome em um perfil autorizado pela plataforma. Argo Workflows é o padrão. Tekton continua opcional e experimental. A homologação da candidata está pendente.
 
 ![Arquitetura da intenção no Kubernetes até a execução com Argo Workflows e Terraform ou OpenTofu]({{< site-asset "diagrams/architecture.pt-br.svg" >}}?rev=2)
 
@@ -30,11 +30,11 @@ Uma pessoa, um controller GitOps, um portal ou uma integração usa a API com pe
 
 A plataforma fixa o motor, o namespace de execução e a ServiceAccount no [perfil autorizado]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). Um alias estático tem precedência mesmo se estiver inválido. Autores confiáveis publicam as definições. A admissão restringe quem pode selecionar cada definição e quais imagens, fontes e inputs são permitidos. Um nome visível não concede permissão.
 
-`trigger` identifica a origem, `sequence` a reserva e `attempt` a tentativa técnica. Na candidata v0.7, alterar só o intervalo ou retry pode preservar o plano da execução anterior. Alterar um input ou a origem exige nova avaliação. Um pedido sem efeito pode preservar a convergência anterior se houver prova suficiente. Uma escrita incerta impede replay automático. Consulte [drift]({{< relref "/docs/tutorials/manual-drift" >}}) e [pedidos individuais]({{< relref "/docs/tutorials/manual-run-request" >}}).
+`trigger` identifica a origem, `sequence` a reserva e `attempt` a tentativa técnica. Na candidata v0.8, alterar só o intervalo ou retry pode preservar o plano da execução anterior. Alterar um input ou a origem exige nova avaliação. Um pedido sem efeito pode preservar a convergência anterior se houver prova suficiente. Uma escrita incerta impede replay automático. Consulte [drift]({{< relref "/docs/tutorials/manual-drift" >}}) e [pedidos individuais]({{< relref "/docs/tutorials/manual-run-request" >}}).
 
 ## Seleção do motor
 
-Na candidata v0.7, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidências no grafo criado pela plataforma. No Argo, o adapter cria um Workflow a partir de um WorkflowTemplate. No Tekton, verifica a especificação aprovada da Pipeline e observa a PipelineRun e suas TaskRuns. Para revisão humana, uma CustomRun aguarda a mesma `IaCStackApproval` tratada pelo controller. A espera dispensa pod de runner. Um auxiliar de armazenamento pode permanecer ativo. Instalações só com Tekton dispensam Argo. O perfil misto precisa dos CRDs e das permissões dos dois motores.
+Na candidata v0.8, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidências no grafo criado pela plataforma. No Argo, o adapter cria um Workflow a partir de um WorkflowTemplate. No Tekton, verifica a especificação aprovada da Pipeline e observa a PipelineRun e suas TaskRuns. Para revisão humana, uma CustomRun aguarda a mesma `IaCStackApproval` tratada pelo controller. A espera dispensa pod de runner. Um auxiliar de armazenamento pode permanecer ativo. Instalações só com Tekton dispensam Argo. O perfil misto precisa dos CRDs e das permissões dos dois motores.
 
 No modo contínuo, a stack pode monitorar drift por intervalo ou Cron. A janela vale apenas para o início da remediação periódica e seus retries. Integrações compatíveis continuam a detecção. Alterações declarativas, pedidos explícitos, OnDemand e Destroy mantêm a própria governança. Uma checagem de dependência pode diagnosticar diferenças sem iniciar Apply.
 

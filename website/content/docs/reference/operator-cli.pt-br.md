@@ -8,7 +8,7 @@ A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI 
 
 ## Instalação e pré-requisitos {#install}
 
-**Candidata v0.7.0. Aguarde os pacotes homologados.** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). A v0.6.0 não inclui o ZIP independente. Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
+**Candidata v0.8.0. Aguarde os pacotes homologados.** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). A v0.6.0 não inclui o ZIP independente. Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
 
 No Linux ou WSL x86-64, siga o [guia de instalação]({{< relref "/docs/getting-started/install-cli" >}}) para verificar o SHA-256 e extrair o plugin. Para outros sistemas, escolha somente uma plataforma listada na release. Confira o SHA-256 do ZIP em `kubectl-iacstack-SHA256SUMS` e nas notas da release. Extraia os arquivos numa pasta nova e inclua essa pasta no `PATH`. No Windows, o executável se chama `kubectl-iacstack.exe`.
 
@@ -47,7 +47,7 @@ kubectl iacstack artifacts hello-stack -n platform-system
 | plan STACK | Recuperar o artefato exato da aprovação pendente. |
 | approve STACK | Aprovar com --plan-id ID e campos --field KEY=VALUE quando exigidos. |
 | reject STACK | Rejeitar com --plan-id ID e campos exigidos. |
-| run STACK --name REQUEST | Enviar um pedido. `--input KEY=VALUE` usa texto. `--input-json KEY=JSON` conserva o tipo na [candidata v0.7]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
+| run STACK --name REQUEST | Enviar um pedido. `--input KEY=VALUE` usa texto. `--input-json KEY=JSON` conserva o tipo na [candidata v0.8]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
 | request REQUEST / requests | Consultar uma solicitação ou listar as visíveis. |
 | impact STACK | Listar possíveis impactos no namespace. |
 | check STACK --name REQUEST | Solicitar uma checagem sem apply para um alias compatível. |
@@ -86,7 +86,7 @@ O histórico cobre somente o motor e namespace registrados atualmente. Mudanças
 
 Veja [aprovação]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) e [diagnóstico]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).
 
-## Entenda a tentativa na v0.7
+## Entenda a tentativa na v0.8
 
 `EXECUTION_SEQUENCE` conta as execuções reservadas para a stack. `ATTEMPT` começa em zero e aumenta a cada retry automático. `READ_ONLY_CHECK` indica a operação separada de leitura. Uma execução agendada com `DriftCheck` ainda pode chegar ao apply pelos controles normais do workflow.
 

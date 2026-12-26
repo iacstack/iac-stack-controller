@@ -59,7 +59,7 @@ spec:
   - name: plan
     activeDeadlineSeconds: '900'
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.0
       command:
       - bash
       - -c
@@ -238,7 +238,7 @@ spec:
       parameters:
       - name: token
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.0
       command:
       - bash
       - -c
@@ -288,7 +288,7 @@ spec:
       - name: token
       - name: approval
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.0
       command:
       - bash
       - -c
@@ -333,7 +333,7 @@ spec:
       parameters:
       - name: token
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.7.0
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.0
       command:
       - bash
       - -c

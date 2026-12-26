@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
-**v0.7.0.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
+**v0.8.0.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
 
 Direct executa as mudanças planejadas **sem revisão humana**, inclusive a destruição. Use apenas se o workflow e todos os solicitantes autorizados puderem alterar o lab. Para exigir uma decisão humana, use o quickstart manual.
 
@@ -14,11 +14,11 @@ O template faz o checkout e confere a revisão, o vínculo do state e o digest d
 
 Há custos na AWS. Execute somente os passos 1 a 11 do [quickstart EKS]({{< relref "/docs/eks-labs" >}}#setup). Mantenha o mesmo terminal e as credenciais. A role de sandbox, o SG, a VPC, o volume de state e a Pod Identity são os mesmos do cenário manual. Confira a conta e o endpoint novamente antes da instalação.
 
-[direct-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/direct-pvc.yaml)
+[direct-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/direct-pvc.yaml)
 
 {{< lab-file "eks-lab/direct-pvc.yaml" >}}
 
-[direct-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/direct-pvc-stack.yaml)
+[direct-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/direct-pvc-stack.yaml)
 
 {{< lab-file "eks-lab/direct-pvc-stack.yaml" "open" >}}
 

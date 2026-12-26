@@ -4,7 +4,7 @@ description: Connect an Argo WorkflowTemplate to an IaCStack.
 weight: 65
 ---
 
-This advanced example uses a static alias to select an Argo WorkflowTemplate. See [How it works]({{< relref "/docs/how-it-works" >}}) and the alternative [namespace profile]({{< relref "/docs/getting-started/helm" >}}) in the v0.7 candidate.
+This advanced example uses a static alias to select an Argo WorkflowTemplate. See [How it works]({{< relref "/docs/how-it-works" >}}) and the alternative [namespace profile]({{< relref "/docs/getting-started/helm" >}}) in the v0.8 candidate.
 
 ## 1. Clone a working WorkflowTemplate
 

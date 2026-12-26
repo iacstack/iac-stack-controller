@@ -8,7 +8,7 @@ aliases: ["/guides/", "/docs/tutorials/consumer-examples/", "/docs/tutorials/che
 
 Start here when you have run a stack and want to adapt it to your tools or team. If you haven't run one yet, use the [manual approval quickstart]({{< relref "/docs/getting-started" >}}) first. The guides use a compatible Kubernetes cluster with the required workflows, identities and access; a disposable example environment is optional.
 
-**After verifying your first 0.7 manual stack**
+**After verifying your first 0.8 manual stack**
 
 - [Detect drift and decide whether to correct it]({{< relref "/docs/tutorials/manual-drift" >}}).
 - [Submit an individual RunRequest and inspect the result]({{< relref "/docs/tutorials/manual-run-request" >}}).

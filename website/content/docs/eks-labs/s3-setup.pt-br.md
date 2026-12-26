@@ -4,7 +4,7 @@ description: Configure backend privado, identidade do workflow e acesso à revis
 weight: 31
 ---
 
-**v0.7.0.** Comece após a [verificação do plugin]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta nova no Linux ou WSL com Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq e sha256sum.
+**v0.8.0.** Comece após a [verificação do plugin]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta nova no Linux ou WSL com Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq e sha256sum.
 
 > Use uma conta descartável e um cluster EKS Auto Mode exclusivo. Há custos de AWS. Isole o bucket e limite o uso da ServiceAccount. As permissões de EC2 e S3 [aguardam validação real]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
 
@@ -35,13 +35,13 @@ ENDPOINT=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.endpoi
 LAB_VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.resourcesVpcConfig.vpcId --output text)
 test "$(kubectl config view --minify -o jsonpath='{.clusters[0].name}')" = "$ARN"
 test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
-test "$(kubectl iacstack version)" = "kubectl-iacstack v0.7.0"
+test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.0"
 ```
 
 Confira se já existem recursos. Espere nenhum namespace do lab e zero grupos com o mesmo nome.
 
 ```bash
-VERSION=v0.7.0
+VERSION=v0.8.0
 NS=platform-system
 STACK=manual-approval-security-group
 ARGO_NS=argo-workflows
@@ -89,7 +89,7 @@ helm install argo-workflows argo-workflows \
 [Confira os manifestos](https://github.com/iacstack/iac-stack-controller/tree/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab). A conta do runner pode criar e atualizar resultados das etapas.
 
 ```bash
-REF=v0.7.0
+REF=v0.8.0
 LAB="https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/eks-lab"
 kubectl apply -f "$LAB/quickstart-runner.yaml"
 kubectl -n "$ARGO_NS" get serviceaccount "$SA"
@@ -116,7 +116,7 @@ printf '%s\n' "$ROLE_ARN"
 [[ "$ROLE_ARN" == "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$ROLE_NAME" ]] || exit 1
 ```
 
-Confira as duas políticas inline antes de conceder acesso. A [política EC2](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/quickstart-ec2.json) limita mudanças à VPC do lab e aos grupos com tags `Project=iacstack-lab` e `Purpose=aws-sg-validation`. Preserve as duas tags. Confira a conta, a região e a VPC.
+Confira as duas políticas inline antes de conceder acesso. A [política EC2](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-ec2.json) limita mudanças à VPC do lab e aos grupos com tags `Project=iacstack-lab` e `Purpose=aws-sg-validation`. Preserve as duas tags. Confira a conta, a região e a VPC.
 
 ```bash
 curl -fsSL "$LAB/quickstart-ec2.json" -o ec2-template.json
@@ -125,7 +125,7 @@ sed -e "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g" -e "s/LAB_REGION/$AWS_REGION/g" \
 cat ec2.json
 ```
 
-A [política S3](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/eks-lab/quickstart-s3.json) permite acesso ao estado do workspace padrão, ao lock e a quatro caminhos de artefatos neste bucket exclusivo. Só o lock pode ser excluído pelo runner. Confira os nomes do bucket e dos objetos.
+A [política S3](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/quickstart-s3.json) permite acesso ao estado do workspace padrão, ao lock e a quatro caminhos de artefatos neste bucket exclusivo. Só o lock pode ser excluído pelo runner. Confira os nomes do bucket e dos objetos.
 
 ```bash
 curl -fsSL "$LAB/quickstart-s3.json" -o s3-template.json
@@ -210,7 +210,7 @@ Confira o checksum do template antes de preencher os dados do lab. O runner baix
 
 ```bash
 curl -fsSL "$LAB/quickstart-manual.yaml" -o quickstart-manual.yaml
-echo 'a9b79bd7e6a4068eae3be47798c94f60b77c928e5c4c5b2587b5b724047cc169  quickstart-manual.yaml' | sha256sum -c -
+echo 'ab701cf2210956eb6367ae3cf9e075e4df82001a0d2f7b3cdd1eb6faab730767  quickstart-manual.yaml' | sha256sum -c -
 sed -e "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g" -e "s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" \
   -e "s/LAB_REGION/$AWS_REGION/g" -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" quickstart-manual.yaml > workflow.yaml
 curl -fsSL "$LAB/quickstart-stack.yaml" | sed "s/LAB_VPC_ID/$LAB_VPC_ID/" > stack.yaml

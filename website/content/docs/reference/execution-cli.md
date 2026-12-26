@@ -20,7 +20,7 @@ env:
     value: "{{workflow.name}}"
 ```
 
-The v0.7 candidate preserves types in `intent.inputs`. See the [JSON file examples for Terraform, OpenTofu and Ansible]({{< relref "/docs/reference/execution-contract#json-files" >}}).
+The v0.8 candidate preserves types in `intent.inputs`. See the [JSON file examples for Terraform, OpenTofu and Ansible]({{< relref "/docs/reference/execution-contract#json-files" >}}).
 
 The CLI validates the envelope, including the workflow/intent identity. `WORKFLOW` confirms the transport identity when set. Use `iacstack --intent-file /path/intent.json --output-dir /path/outputs COMMAND` to override the input and output directory; global flags precede the command. By default it reads `INTENT` and writes private atomic files under `/tmp`. The workflow is responsible for target validation and resolving the effective source, including honoring a supplied pinned reference and existing binding.
 

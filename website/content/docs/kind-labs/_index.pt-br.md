@@ -23,7 +23,7 @@ Faça estes exercícios no cluster descartável do [Apply direto com Kind]({{< r
 | [Governança com OPA](#2-governança-com-opa) | Rego permite um ConfigMap planejado e bloqueia outro. |
 | [Drift](#3-altere-um-configmap-fora-do-workflow) | A próxima verificação periódica corrige uma alteração feita fora do fluxo. |
 
-**Primeira vez aqui?** Comece pelo [Quickstart do Kind com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Os exercícios abaixo usam outro cluster e a aprovação nativa do Argo. Use o chart e o runner da v0.7.0. Não instale esses values sobre o quickstart gerenciado.
+**Primeira vez aqui?** Comece pelo [Quickstart do Kind com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Os exercícios abaixo usam outro cluster e a aprovação nativa do Argo. Use o chart e o runner da v0.8.0. Não instale esses values sobre o quickstart gerenciado.
 
 ## Prepare os exemplos de workflow
 
@@ -38,7 +38,7 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
 }
 kubectl get storageclass
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.7.0
+CHART_VERSION=0.8.0
 {{< lab-assets "consumer" >}}
 {{< lab-assets "kind-lab" >}}
 kubectl apply -k consumer

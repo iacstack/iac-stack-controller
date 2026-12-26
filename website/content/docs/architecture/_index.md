@@ -4,7 +4,7 @@ description: Understand intent, orchestration, execution, and state ownership.
 weight: 23
 ---
 
-An `IaCStack` declares intent in the Kubernetes API. The v0.7 candidate supports a static alias or a named definition in a platform-authorized profile. Argo Workflows is the default. Tekton remains experimental and opt-in. Candidate qualification is pending.
+An `IaCStack` declares intent in the Kubernetes API. The v0.8 candidate supports a static alias or a named definition in a platform-authorized profile. Argo Workflows is the default. Tekton remains experimental and opt-in. Candidate qualification is pending.
 
 ![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}}?rev=2)
 
@@ -30,11 +30,11 @@ A person, GitOps controller, portal or integration uses the API with its own per
 
 The platform sets engine, execution namespace and ServiceAccount in the [authorized profile]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). A static alias takes precedence even when invalid. Trusted authors publish definitions. Admission controls which definitions a caller may select and permitted images, sources and inputs. A visible name grants no permission.
 
-`trigger` identifies the cause, `sequence` the reservation and `attempt` the technical attempt. In the v0.7 candidate an interval or retry edit alone can preserve the reviewed execution. A new input or source requires fresh evaluation. An individual no-op can preserve previously proven convergence. An uncertain write blocks automatic replay. See [drift]({{< relref "/docs/tutorials/manual-drift" >}}) and [individual operations]({{< relref "/docs/tutorials/manual-run-request" >}}).
+`trigger` identifies the cause, `sequence` the reservation and `attempt` the technical attempt. In the v0.8 candidate an interval or retry edit alone can preserve the reviewed execution. A new input or source requires fresh evaluation. An individual no-op can preserve previously proven convergence. An uncertain write blocks automatic replay. See [drift]({{< relref "/docs/tutorials/manual-drift" >}}) and [individual operations]({{< relref "/docs/tutorials/manual-run-request" >}}).
 
 ## Engine selection
 
-In the v0.7 candidate, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify evidence within a graph authored by the platform. In Argo the adapter submits a Workflow from a WorkflowTemplate. With Tekton it verifies a pinned Pipeline and observes the PipelineRun and its TaskRuns. For managed review a CustomRun waits for the same `IaCStackApproval` used by the controller. No runner Pod needs to wait. A storage helper may remain. A Tekton-only deployment can omit Argo. A mixed deployment needs the CRDs and permissions of both engines.
+In the v0.8 candidate, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify evidence within a graph authored by the platform. In Argo the adapter submits a Workflow from a WorkflowTemplate. With Tekton it verifies a pinned Pipeline and observes the PipelineRun and its TaskRuns. For managed review a CustomRun waits for the same `IaCStackApproval` used by the controller. No runner Pod needs to wait. A storage helper may remain. A Tekton-only deployment can omit Argo. A mixed deployment needs the CRDs and permissions of both engines.
 
 A continuous stack can monitor drift by interval or Cron. A calendar applies only to periodic repair and retries of that origin. Compatible integrations continue detection. Declarative changes, explicit requests, OnDemand and Destroy retain their own governance. A read-only dependency check may report a difference without starting an Apply.
 

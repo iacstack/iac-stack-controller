@@ -17,7 +17,7 @@
 
 [Local integration kit](examples/orchestration/v1/README.md) · [Consumer contract](docs/design/rfc-011-consumer-compatibility.md)
 
-> The v0.7.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
+> The v0.8.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
 
 IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
 
@@ -27,7 +27,7 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 ## Start here · Comece aqui
 
-Review a plain-text plan with `kubectl iacstack` and approve or reject it before apply. Use the v0.7.0 [standalone plugin](website/content/docs/getting-started/install-cli.md), chart and runner. Stop if any matching asset is missing.
+Review a plain-text plan with `kubectl iacstack` and approve or reject it before apply. Use the v0.8.0 [standalone plugin](website/content/docs/getting-started/install-cli.md), chart and runner. Stop if any matching asset is missing.
 
 | Quickstart | What you will do | Português |
 | --- | --- | --- |
@@ -35,15 +35,15 @@ Review a plain-text plan with `kubectl iacstack` and approve or reject it before
 | [Kind from scratch](website/content/docs/getting-started/quickstart.md) | Start a disposable local cluster and create the same ServiceAccount without AWS. | [Kind do zero](website/content/docs/getting-started/quickstart.pt-br.md) |
 | [EKS sandbox](website/content/docs/eks-labs/_index.md) | Create a security group with Terraform and Pod Identity. Use a disposable account. The scoped EC2 policy awaits EKS validation. AWS charges apply. | [EKS em sandbox](website/content/docs/eks-labs/_index.pt-br.md) |
 
-Nos três guias, use o [plugin](website/content/docs/getting-started/install-cli.pt-br.md) para revisar o plano e aprovar ou rejeitar a mudança. O estado fica em um volume persistente. No EKS, use uma conta descartável. A política EC2 restrita aguarda validação no EKS. Há custos. Use os pacotes da v0.7.0. Pare se faltar algum arquivo.
+Nos três guias, use o [plugin](website/content/docs/getting-started/install-cli.pt-br.md) para revisar o plano e aprovar ou rejeitar a mudança. O estado fica em um volume persistente. No EKS, use uma conta descartável. A política EC2 restrita aguarda validação no EKS. Há custos. Use os pacotes da v0.8.0. Pare se faltar algum arquivo.
 
 ## Migration from v0.6.0
 
-The v0.7 candidate adds [native JSON inputs](docs/api-reference.md#native-json-inputs) and typed [RunRequest overrides](docs/run-request-api.md). Qualification is pending.
+The v0.8 candidate adds [native JSON inputs](docs/api-reference.md#native-json-inputs) and typed [RunRequest overrides](docs/run-request-api.md). Qualification is pending.
 
-A candidata v0.7 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md). A homologação está pendente.
+A candidata v0.8 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md). A homologação está pendente.
 
-The [v0.7.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. The v0.7 design lets platform authors mark evidence producers in their own Pipeline graph. See [task roles](website/content/docs/reference/tekton-roles.md) and [papéis das tarefas](website/content/docs/reference/tekton-roles.pt-br.md). A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
+The [v0.8.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. The v0.7 design lets platform authors mark evidence producers in their own Pipeline graph. See [task roles](website/content/docs/reference/tekton-roles.md) and [papéis das tarefas](website/content/docs/reference/tekton-roles.pt-br.md). A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
 
 [Architecture and ownership](docs/architecture.md) · [Implementation and adapters](docs/implementation-architecture.md) · [Seven-resource API](docs/api-reference.md)
 
@@ -143,7 +143,7 @@ Start with `kubectl iacstack status STACK -n NAMESPACE` to see the recorded atte
 
 ## Install and create a stack
 
-For a first stack, follow one of the [manual approval guides](#start-here--comece-aqui) above. The [Helm guide](https://iacstack.io/docs/getting-started/helm/) explains how to install chart `0.7.0` from `oci://ghcr.io/iacstack/charts/iacstack-controller`. Use controller and runner images tagged `v0.7.0`. For automatic apply, use a separate [Kind lab](website/content/docs/kind-labs/direct-apply.md).
+For a first stack, follow one of the [manual approval guides](#start-here--comece-aqui) above. The [Helm guide](https://iacstack.io/docs/getting-started/helm/) explains how to install chart `0.8.0` from `oci://ghcr.io/iacstack/charts/iacstack-controller`. Use controller and runner images tagged `v0.8.0`. For automatic apply, use a separate [Kind lab](website/content/docs/kind-labs/direct-apply.md).
 
 [OnDemand requests](https://iacstack.io/docs/tutorials/ondemand-day2/) run individual operations without editing the base stack. [Fleet observability](https://iacstack.io/docs/operations/observability/) adds an optional Prometheus/Grafana view; these tools are not dependencies of the default controller installation.
 

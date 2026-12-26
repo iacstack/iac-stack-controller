@@ -4,9 +4,9 @@ description: Atualize ou reverta o controller e preserve as IaCStacks e o state.
 weight: 17
 ---
 
-**Candidata v0.7.0. Homologação pendente.** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
+**Candidata v0.8.0. Homologação pendente.** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
 
-## Atualize da v0.6.0 para a v0.7.0
+## Atualize da v0.6.0 para a v0.8.0
 
 As duas versões usam **sete** recursos com escopo de namespace. Atualize os schemas no lugar antes do Helm. O catálogo dispensa outro CRD. Comece com as integrações estáticas atuais e o mesmo escopo de observação. Habilite perfis nativos e checagens periódicas somente leitura separadamente após a migração.
 
@@ -74,7 +74,7 @@ Antes de publicar Pipelines com [papéis do Tekton]({{< relref "/docs/reference/
 
 Após encerrar as tentativas, **congele todas as gravações**, inclusive GitOps, clientes da API, produtores de pedidos e controllers. Faça um backup protegido e restaurável dos CRs com status, CRDs, valores da release e state. Mantenha o bloqueio durante a verificação e a transição. A lista de vários tipos de recurso não é um snapshot atômico.
 
-Execute da árvore de código revisada da v0.7 com Python 3 e permissão para listar os dois tipos em todos os namespaces. O verificador lê a lista JSON localmente. Mantenha os dados brutos fora do terminal e dos logs de CI. Se a evidência estiver incompleta ou indisponível, pare.
+Execute da árvore de código revisada da v0.8 com Python 3 e permissão para listar os dois tipos em todos os namespaces. O verificador lê a lista JSON localmente. Mantenha os dados brutos fora do terminal e dos logs de CI. Se a evidência estiver incompleta ou indisponível, pare.
 
 ```bash
 set -eo pipefail

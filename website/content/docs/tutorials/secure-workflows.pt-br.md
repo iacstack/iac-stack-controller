@@ -86,7 +86,7 @@ Use uma integração com autorização e runner compatível. Passe `IACSTACK_WOR
 
 Restrinja criação de pedidos aos mantenedores até instalar e testar autorização efetiva de alvos. Create Kubernetes com resourceNames não restringe stackRef de registro novo. Não distribua Role genérico como autorização por Stack. Separe solicitante, aprovador, leitor e runner; atores declarados pelo cliente não são atribuição autenticada.
 
-Na candidata v0.7, valide cada chave e valor aninhado nos [inputs JSON]({{< relref "/docs/reference/execution-contract#json-files" >}}). Recuse campos inesperados antes de mapear os dados para as variáveis da ferramenta. Nunca transforme os dados em código de shell ou opções arbitrárias de comandos. Use um canal separado e confiável para segredos.
+Na candidata v0.8, valide cada chave e valor aninhado nos [inputs JSON]({{< relref "/docs/reference/execution-contract#json-files" >}}). Recuse campos inesperados antes de mapear os dados para as variáveis da ferramenta. Nunca transforme os dados em código de shell ou opções arbitrárias de comandos. Use um canal separado e confiável para segredos.
 
 Não exponha credencial, backend, revisão, workflow, política ou destruição como override. Regras da allowlist limitam valores; o workflow confiável valida seu significado. Vincule status/métricas às identidades sem expor valores brutos. Sucesso individual descreve aquela operação, sem convergência global.
 

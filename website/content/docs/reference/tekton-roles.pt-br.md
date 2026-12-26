@@ -4,7 +4,7 @@ description: Vincule plano, decisão humana e resultado verificado à mesma Pipe
 weight: 21
 ---
 
-**Candidata v0.7 experimental. Homologação pendente.** Argo continua sendo o padrão. Instale Tekton Pipelines separadamente e habilite o [perfil autorizado]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). A plataforma controla a Pipeline, as credenciais e as permissões. Quem cria a stack seleciona uma definição permitida.
+**Candidata v0.8 experimental. Homologação pendente.** Argo continua sendo o padrão. Instale Tekton Pipelines separadamente e habilite o [perfil autorizado]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). A plataforma controla a Pipeline, as credenciais e as permissões. Quem cria a stack seleciona uma definição permitida.
 
 ## Escolha quem publica cada resultado
 

@@ -30,7 +30,7 @@ iac_start_kind: Teste localmente com Kind
 iac_start_kubernetes: "Comece pelo seu cluster de testes"
 iac_kubernetes_quickstart: "Kubernetes existente"
 iac_kind_quickstart: "Kind do zero"
-iac_home_manual_status: "Revise o plano e aprove ou rejeite pelo terminal. Os guias da v0.7.0 aguardam homologação e publicação. A sandbox do EKS gera custos na AWS."
+iac_home_manual_status: "Revise o plano e aprove ou rejeite pelo terminal. Os guias da v0.8.0 aguardam homologação e publicação. A sandbox do EKS gera custos na AWS."
 iac_start_eks: Explore os labs no EKS
 iac_flow_sync: Entregue a partir do Git
 iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.

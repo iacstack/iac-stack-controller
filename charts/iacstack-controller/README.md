@@ -2,20 +2,20 @@
 
 <img src="../../website/static/brand/logo.svg" alt="IaC Stack Controller" width="300" />
 
-**v0.7.0 preview.** Wait for a qualified release before installing its OCI chart and matching Linux/amd64 images. The chart installs the controller, immutable configuration, controller ServiceAccount and RBAC, ClusterIP metrics Service and seven CRDs. Install the execution engine, trusted templates, runner identity, state and artifact storage separately.
+**v0.8.0 preview.** Wait for a qualified release before installing its OCI chart and matching Linux/amd64 images. The chart installs the controller, immutable configuration, controller ServiceAccount and RBAC, ClusterIP metrics Service and seven CRDs. Install the execution engine, trusted templates, runner identity, state and artifact storage separately.
 
-## Install with manual approval
+## Preview the manual approval configuration
 
 Follow the [Kubernetes guide](../../website/content/docs/getting-started/quickstart-kubernetes.md) for a fresh isolated cluster. After the preflight and Argo installation, these [manual values](../../website/static/examples/kind-lab/quickstart-values.yaml) restrict observation to `platform-system` and allow one native profile. Skip this step if the guide already installed the controller.
 
 ```bash
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab
-helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.7.0 --namespace platform-system --create-namespace \
-  --values "$LAB/quickstart-values.yaml" --wait --timeout 5m
+# Preview from the repository root while the package awaits qualification.
+helm template iacstack-controller charts/iacstack-controller \
+  --namespace platform-system \
+  --values website/static/examples/kind-lab/quickstart-values.yaml
 ```
 
-Continue with the template and [stack](../../website/static/examples/kind-lab/quickstart-stack.yaml) in step 3 of the guide. `spec.workflowRef.name: iacstack-kind-review` selects the trusted WorkflowTemplate by name. The profile fixes `argo-workflows` and `iacstack-quickstart` as the execution namespace and ServiceAccount. The [EKS sandbox profile](../../website/static/examples/eks-lab/quickstart-native.yaml) uses a separate account.
+Rendering leaves the cluster unchanged. After installing the qualified chart, continue with the template and [stack](../../website/static/examples/kind-lab/quickstart-stack.yaml) in the guide. `spec.workflowRef.name: iacstack-kind-review` selects the trusted WorkflowTemplate by name. The profile fixes `argo-workflows` and `iacstack-quickstart` as the execution namespace and ServiceAccount. The [EKS sandbox profile](../../website/static/examples/eks-lab/quickstart-native.yaml) uses a separate account.
 
 | Value | Behavior |
 | --- | --- |

@@ -86,7 +86,7 @@ Use an authorization-enabled integration and compatible runner. Pass `IACSTACK_W
 
 Keep request creation with maintainers until effective target authorization is installed and tested. Kubernetes create with resourceNames cannot restrict the stackRef of a new record. Do not distribute a generic requester Role as per-Stack authorization. Separate requester, approver, status-reader and runner permissions; client-declared actors are not authenticated attribution.
 
-In the v0.7 candidate, validate every nested key and value in [JSON inputs]({{< relref "/docs/reference/execution-contract#json-files" >}}). Reject unexpected fields before mapping data to tool variables. Never expand data into shell code or arbitrary command flags. Use a separate, trusted channel for secrets.
+In the v0.8 candidate, validate every nested key and value in [JSON inputs]({{< relref "/docs/reference/execution-contract#json-files" >}}). Reject unexpected fields before mapping data to tool variables. Never expand data into shell code or arbitrary command flags. Use a separate, trusted channel for secrets.
 
 No credential, backend, revision, workflow, policy or destructive-operation inputs may be exposed as overrides. Allowlist rules constrain only declared values; the trusted workflow validates their meaning. Bound status/metrics to identities without exposing raw values. Individual success describes that operation, not global convergence.
 

@@ -5,7 +5,7 @@ weight: 20
 
 **Engine boundary in v0.6.0**. The transport examples below use Argo. Tekton is experimental and opt-in. It observes intermediate TaskRun results before authorizing Apply. A managed CustomRun waits for the controller's existing approval decision. Verify the sanitized preview against its own digest when required and validate the private saved plan independently. The runner must obtain the required technical claim before mutation. [Architecture]({{< relref "/docs/architecture" >}}) · [Operator API]({{< relref "/docs/reference/iacstack-api" >}})
 
-Configure a static alias or an authorized namespace profile. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals. In the v0.7 candidate, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify producers without fixing the graph.
+Configure a static alias or an authorized namespace profile. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals. In the v0.8 candidate, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify producers without fixing the graph.
 
 | Signal | Meaning |
 | --- | --- |
@@ -17,7 +17,7 @@ Configure a static alias or an authorized namespace profile. The controller send
 
 ## Attempt inputs
 
-The v0.7 candidate forwards one JSON object in `intent.inputs` for Argo and Tekton. Omitted stack inputs yield `{}`. Existing strings stay strings. A RunRequest replaces approved top-level values before execution. Keep the original envelope, attempt identity and digest for claim and result. [Types and limits]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Temporary values]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
+The v0.8 candidate forwards one JSON object in `intent.inputs` for Argo and Tekton. Omitted stack inputs yield `{}`. Existing strings stay strings. A RunRequest replaces approved top-level values before execution. Keep the original envelope, attempt identity and digest for claim and result. [Types and limits]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Temporary values]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
 
 ### Pass data to a tool {#json-files}
 

@@ -4,7 +4,7 @@ description: Conecte um WorkflowTemplate do Argo a uma IaCStack.
 weight: 65
 ---
 
-Este guia avançado usa um alias estático para ligar a stack a um WorkflowTemplate do Argo. Veja [Como funciona]({{< relref "/docs/how-it-works" >}}) e a alternativa de [perfil por namespace]({{< relref "/docs/getting-started/helm" >}}) da candidata v0.7.
+Este guia avançado usa um alias estático para ligar a stack a um WorkflowTemplate do Argo. Veja [Como funciona]({{< relref "/docs/how-it-works" >}}) e a alternativa de [perfil por namespace]({{< relref "/docs/getting-started/helm" >}}) da candidata v0.8.
 
 ## 1. Clone um WorkflowTemplate que já funciona
 

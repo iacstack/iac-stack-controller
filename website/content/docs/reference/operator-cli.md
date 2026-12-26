@@ -8,7 +8,7 @@ The operator CLI uses your authorized Kubernetes context. It is distinct from th
 
 ## Installation and prerequisites {#install}
 
-**v0.7.0 candidate. Wait for qualified packages.** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
+**v0.8.0 candidate. Wait for qualified packages.** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). The v0.6.0 release does not include the standalone ZIP. See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
 
 On Linux or WSL x86-64, follow the [installation guide]({{< relref "/docs/getting-started/install-cli" >}}) to verify the SHA-256 and extract the plugin. For other systems, choose only a platform listed in the release. Check the ZIP digest against `kubectl-iacstack-SHA256SUMS` and the release notes. Extract into a new directory and add it to `PATH`. The Windows executable is `kubectl-iacstack.exe`.
 
@@ -47,7 +47,7 @@ kubectl iacstack artifacts hello-stack -n platform-system
 | plan STACK | Retrieve the exact pending approval artifact. |
 | approve STACK | Approve with --plan-id ID and required --field KEY=VALUE fields. |
 | reject STACK | Reject with --plan-id ID and required fields. |
-| run STACK --name REQUEST | Submit a request. `--input KEY=VALUE` sends text. `--input-json KEY=JSON` preserves the type in the [v0.7 candidate]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
+| run STACK --name REQUEST | Submit a request. `--input KEY=VALUE` sends text. `--input-json KEY=JSON` preserves the type in the [v0.8 candidate]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
 | request REQUEST / requests | Inspect a request or list visible requests. |
 | impact STACK | List possible downstream impacts in the namespace. |
 | check STACK --name REQUEST | Request a read-only check for a compatible alias. |
@@ -86,7 +86,7 @@ History covers only the currently recorded engine and namespace. Incompatible bi
 
 See [approval]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) and [troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).
 
-## Inspect a v0.7 attempt
+## Inspect a v0.8 attempt
 
 `EXECUTION_SEQUENCE` counts reservations for this stack. `ATTEMPT` starts at zero and increments for automatic retries. `READ_ONLY_CHECK` describes the separate check operation. A scheduled `DriftCheck` can still reach apply through the workflow's normal controls.
 

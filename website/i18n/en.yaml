@@ -30,7 +30,7 @@ iac_start_kind: Try it locally with Kind
 iac_start_kubernetes: "Start with your test cluster"
 iac_kubernetes_quickstart: "Existing Kubernetes"
 iac_kind_quickstart: "Kind from scratch"
-iac_home_manual_status: "Review the plan and approve or reject it in your terminal. The v0.7.0 guides await qualification and publication. AWS charges apply in the EKS sandbox."
+iac_home_manual_status: "Review the plan and approve or reject it in your terminal. The v0.8.0 guides await qualification and publication. AWS charges apply in the EKS sandbox."
 iac_start_eks: Explore the EKS labs
 iac_flow_sync: Deliver from Git
 iac_flow_sync_desc: Argo CD or Flux syncs your manifest to Kubernetes.

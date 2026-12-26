@@ -6,7 +6,7 @@ weight: 11
 
 Use um cluster separado para os exercícios de OPA, aprovação nativa e drift. Para começar com aprovação gerenciada, siga o [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
-**Exemplo com Argo**. Os comandos usam o chart v0.7.0 e o runner correspondente. Para atualizar da v0.6.0, siga o [guia de instalação e migração]({{< relref "/docs/operations/helm-lifecycle" >}}). A escolha entre Terraform e OpenTofu define a ferramenta de IaC. O alias registrado define o motor de orquestração.
+**Exemplo com Argo**. Os comandos usam o chart v0.8.0 e o runner correspondente. Para atualizar da v0.6.0, siga o [guia de instalação e migração]({{< relref "/docs/operations/helm-lifecycle" >}}). A escolha entre Terraform e OpenTofu define a ferramenta de IaC. O alias registrado define o motor de orquestração.
 
 **Local · Sem AWS · Reserve 10–15 min com os pré-requisitos instalados.**
 
@@ -34,8 +34,8 @@ Instale o controller com o alias de exemplo:
 ```bash
 cd quickstart
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.7.0
-APP_VERSION=v0.7.0
+CHART_VERSION=0.8.0
+APP_VERSION=v0.8.0
 {{< quickstart-command "install" >}}
 ```
 

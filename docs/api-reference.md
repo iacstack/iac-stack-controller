@@ -1,6 +1,6 @@
 # IaCStack API reference
 
-**v0.7.0 preview.** Wait for qualification and publication of the packages. v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.0 preview.** Wait for qualification and publication of the packages. v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -168,7 +168,7 @@ inputs:
 
 ## Native JSON inputs
 
-The v0.7 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+The v0.8 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
 
 ```yaml
 spec:
@@ -192,7 +192,7 @@ spec:
 
 ## Upgrade and rollback
 
-Upgrade all seven CRDs in place and align clients, controller and runners before admitting non-string values. Block incompatible writes while a string-only reader remains. Before rolling back, drain attempts, freeze writers and protect a backup. From a reviewed v0.7 checkout, check both kinds across all namespaces including retained requests and snapshots in status.
+Upgrade all seven CRDs in place and align clients, controller and runners before admitting non-string values. Block incompatible writes while a string-only reader remains. Before rolling back, drain attempts, freeze writers and protect a backup. From a reviewed v0.8 checkout, check both kinds across all namespaces including retained requests and snapshots in status.
 
 ```bash
 set -eo pipefail

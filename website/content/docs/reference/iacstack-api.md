@@ -3,7 +3,7 @@ title: IaCStack API
 weight: 10
 ---
 
-**v0.7.0 candidate. Qualification pending.** v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.0 candidate. Qualification pending.** v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -21,7 +21,7 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 
 ### Select a workflow
 
-In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/v0.7.0/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline and remains experimental.
+In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline and remains experimental.
 
 1. A matching static alias in `workflows` has precedence. Omitting `workflowRef` requires a static default.
 2. Otherwise, an explicit name uses the `nativeWorkflows` profile for the stack namespace. Native lookup is opt-in. There is no registry CRD or cross-namespace search.
@@ -194,7 +194,7 @@ The workflow is responsible for validation and any conversion to the types expec
 
 ## Native JSON inputs {#json-inputs}
 
-The v0.7 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+The v0.8 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
 
 ```yaml
 spec:

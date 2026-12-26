@@ -13,7 +13,7 @@ Use a API do Kubernetes para saber o estado atual de uma stack, os logs para inv
 | Logs e artefatos da pipeline | UI do Argo ou Pods do Workflow | O que o Terraform ou OpenTofu, o backend ou o passo de política reportou? |
 | Métricas | `GET /metrics` no controller, porta `8080` | Quantas tentativas estão ativas? Quais stacks têm drift pendente? Quanto tempo as tentativas levam? |
 
-Na candidata v0.7, uma alteração de agenda pode preservar o plano e a geração original da execução. Enquanto o status ou a Condition não observar a nova geração, o estado da frota e a decisão aparecem como desconhecidos. Após a atualização, a mesma aprovação válida pode voltar a mostrar o instante original da espera. Confira UID, revisão e prazo no recurso. Métricas não autorizam apply.
+Na candidata v0.8, uma alteração de agenda pode preservar o plano e a geração original da execução. Enquanto o status ou a Condition não observar a nova geração, o estado da frota e a decisão aparecem como desconhecidos. Após a atualização, a mesma aprovação válida pode voltar a mostrar o instante original da espera. Confira UID, revisão e prazo no recurso. Métricas não autorizam apply.
 
 Para seguir uma stack específica entre esses sinais, use o [guia de troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}).
 

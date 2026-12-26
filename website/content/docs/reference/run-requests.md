@@ -4,7 +4,7 @@ description: OnDemand, immutable preconditions, queue limits and safe inspection
 weight: 15
 ---
 
-**Individual requests since v0.5.0. JSON replacements in the v0.7 candidate await qualification.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
+**Individual requests since v0.5.0. JSON replacements in the v0.8 candidate await qualification.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
 
 ## Define once, request separately
 
@@ -28,7 +28,7 @@ For strings use `enum` or a whole-value RE2 `pattern`. When both are present, bo
 
 ## Typed replacements {#typed-replacements}
 
-The v0.7 candidate accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
+The v0.8 candidate accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
 
 Use this fragment only on a disposable `sizing-demo` stack with a trusted workflow that accepts both fields. Submitting the request can start an operation.
 
@@ -122,6 +122,6 @@ Allow up to 32 names or rules. Use ASCII names 1–64 characters long (`[A-Za-z]
 
 Use a runner compatible with the controller: the tested v0.4.0 runner rejected the newer intent envelope, whereas v0.6.0 completed a request without overrides as `Succeeded / NoChanges`. An undeclared override key was rejected as `InvalidOverrides`; only explicitly allowed existing inputs may be overridden. A subsequent GitOps execution was observed after both a failed request and a successful no-change request. Do not assume one workflow per request in this release. Inspect the request resource directly and retain its workflow reference for diagnostics; `DERIVED_REQUEST` in stack status refers to a separate request slot. External EventBridge delivery was not tested in this session.
 
-## v0.7.0
+## v0.8.0
 
 A confirmed no-op preserves a previously verified base. A confirmed failure before claim remains visible. Applying changed overrides requires new base reconciliation. Inspect an uncertain outcome before recovery. A rejected key such as `event_source` contains the protected substring `source`. The receipt can name the key without exposing its value. [Try the individual request lab]({{< relref "/docs/tutorials/manual-run-request" >}}).

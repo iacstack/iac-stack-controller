@@ -5,7 +5,7 @@ weight: 20
 
 **Motores na v0.6.0**. Os exemplos de transporte abaixo usam Argo. A integração com Tekton é opcional e experimental. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
 
-A plataforma configura um alias estático ou um perfil autorizado por namespace. O controller envia a intenção como JSON. O workflow resolve fonte e alvo efetivos antes de publicar os resultados. Na candidata v0.7, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam os produtores de evidência sem fixar o grafo.
+A plataforma configura um alias estático ou um perfil autorizado por namespace. O controller envia a intenção como JSON. O workflow resolve fonte e alvo efetivos antes de publicar os resultados. Na candidata v0.8, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam os produtores de evidência sem fixar o grafo.
 
 | Sinal | Significado |
 | --- | --- |
@@ -17,7 +17,7 @@ A plataforma configura um alias estático ou um perfil autorizado por namespace.
 
 ## Inputs da tentativa
 
-A candidata v0.7 envia um único objeto JSON em `intent.inputs` no Argo e no Tekton. Se a stack omitir inputs, o runner recebe `{}`. O texto existente continua como texto. Um RunRequest substitui os valores permitidos no primeiro nível antes da execução. Preserve o envelope original, a identidade da tentativa e o digest para o claim e o resultado. [Tipos e limites]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Valores temporários]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
+A candidata v0.8 envia um único objeto JSON em `intent.inputs` no Argo e no Tekton. Se a stack omitir inputs, o runner recebe `{}`. O texto existente continua como texto. Um RunRequest substitui os valores permitidos no primeiro nível antes da execução. Preserve o envelope original, a identidade da tentativa e o digest para o claim e o resultado. [Tipos e limites]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Valores temporários]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
 
 ### Enviar dados à ferramenta {#json-files}
 

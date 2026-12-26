@@ -4,7 +4,7 @@ description: Entenda os builds e o escopo dos checks de segurança do controller
 weight: 18
 ---
 
-O caminho oficial da candidata v0.7 usa `release.yml` no GitHub Actions. A qualificação da fonte e o aceite dos artefatos são etapas diferentes. Após verificar a fonte, o job de build gera uma vez o pacote em um runner e volume privados autorizados. Os testes de instalação, upgrade e rollback compatível devem usar exatamente esses bytes.
+O caminho oficial da candidata v0.8 usa `release.yml` no GitHub Actions. A qualificação da fonte e o aceite dos artefatos são etapas diferentes. Após verificar a fonte, o job de build gera uma vez o pacote em um runner e volume privados autorizados. Os testes de instalação, upgrade e rollback compatível devem usar exatamente esses bytes.
 
 Verifique os digests das imagens e do chart, a proveniência, a SBOM, as licenças, os avisos, os resultados de segurança e os checksums da CLI. A aprovação humana de distribuição identifica os digests exatos. A promoção reutiliza o mesmo pacote. Em caso de falha, preserve a evidência e retome a etapa afetada. A publicação e a verificação de consumo dos artefatos da candidata estão pendentes.
 

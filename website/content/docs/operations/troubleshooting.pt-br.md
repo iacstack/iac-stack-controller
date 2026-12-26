@@ -10,7 +10,7 @@ Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja
 
 ## Leia o diagnóstico de uma stack {#stack-status}
 
-Confira a [instalação do plugin]({{< relref "/docs/reference/operator-cli" >}}#install). Se aparecer `iacstack: not found`, use `kubectl plugin list` para identificar um wrapper antigo no `PATH`. O plugin v0.7.0 usa um único executável. Verifique o contexto e o namespace antes de consultar a stack.
+Confira a [instalação do plugin]({{< relref "/docs/reference/operator-cli" >}}#install). Se aparecer `iacstack: not found`, use `kubectl plugin list` para identificar um wrapper antigo no `PATH`. O plugin v0.8.0 usa um único executável. Verifique o contexto e o namespace antes de consultar a stack.
 
 ```bash
 kubectl config current-context
@@ -147,7 +147,7 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 
 | Sintoma | Verificação |
 | --- | --- |
-| `go: command not found` | Use o ZIP verificado após a publicação da versão 0.7. O plugin independente dispensa Go. |
+| `go: command not found` | Use o ZIP verificado após a publicação da versão 0.8. O plugin independente dispensa Go. |
 | `exec: iacstack: not found` | Confira a ordem do PATH. Um wrapper antigo pode ocultar o plugin independente. |
 | `InvalidOverrides` | Consulte a request e allowedOverrides da stack; não tente chaves arbitrárias. |
 | `DERIVED_REQUEST: NotFound` | O slot de reconciliação de mesmo nome pode estar ausente; consulte RunRequests separadamente. |
@@ -157,7 +157,7 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 
 Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Diagnóstico da candidata v0.7
+## Diagnóstico da candidata v0.8
 
 | Sintoma | Próxima verificação |
 | --- | --- |

@@ -4,7 +4,7 @@ description: OnDemand, precondições imutáveis, limites da fila e consulta seg
 weight: 15
 ---
 
-**Pedidos individuais desde a v0.5.0. Overrides JSON na candidata v0.7, com homologação pendente.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
+**Pedidos individuais desde a v0.5.0. Overrides JSON na candidata v0.8, com homologação pendente.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
 
 ## Cadastre uma vez, peça separadamente
 
@@ -28,7 +28,7 @@ Para strings, use `enum` ou `pattern` RE2 sobre o valor completo. Quando ambos e
 
 ## Substituições tipadas {#typed-replacements}
 
-Na candidata v0.7, `--input KEY=VALUE` envia texto e `--input-json KEY=JSON` envia um valor JSON. No Bash, proteja o argumento inteiro com aspas simples. Informe cada chave uma vez entre as duas flags. Por exemplo, `--input replicas=2` envia a string `"2"`. Use `--input-json replicas=2` para enviar um número.
+Na candidata v0.8, `--input KEY=VALUE` envia texto e `--input-json KEY=JSON` envia um valor JSON. No Bash, proteja o argumento inteiro com aspas simples. Informe cada chave uma vez entre as duas flags. Por exemplo, `--input replicas=2` envia a string `"2"`. Use `--input-json replicas=2` para enviar um número.
 
 Use o trecho apenas numa stack descartável `sizing-demo` com workflow de confiança que aceite os dois campos. Enviar o pedido pode iniciar uma operação.
 
@@ -122,6 +122,6 @@ São permitidos até 32 nomes ou regras. Use chaves ASCII de 1–64 caracteres (
 
 Use um runner compatível com o controller: o runner v0.4.0 testado rejeitou o envelope de intenção mais novo, enquanto o v0.6.0 concluiu uma request sem overrides como `Succeeded / NoChanges`. Uma chave de override não declarada foi rejeitada como `InvalidOverrides`; somente inputs existentes explicitamente permitidos podem ser sobrescritos. Uma execução GitOps subsequente foi observada após uma request com falha e após uma request bem-sucedida sem mudanças. Não presuma um workflow por request nesta versão. Consulte diretamente o recurso da request e preserve a referência do workflow para diagnóstico; `DERIVED_REQUEST` no status da stack refere-se a outro slot de request. A entrega externa via EventBridge não foi testada nesta sessão.
 
-## v0.7.0
+## v0.8.0
 
 Um plano confirmado sem mudanças preserva a base já verificada. Uma falha confirmada antes do claim continua visível. Se o apply usou valores diferentes da base, o controller volta a reconciliar a declaração. Investigue resultados incertos antes de tentar recuperar. A chave `event_source` contém o termo protegido `source`. O recibo pode indicar a chave rejeitada sem mostrar seu valor. [Teste o pedido individual]({{< relref "/docs/tutorials/manual-run-request" >}}).

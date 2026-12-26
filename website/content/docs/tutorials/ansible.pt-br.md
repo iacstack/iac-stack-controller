@@ -15,7 +15,7 @@ Você pode separar provisionamento e configuração em stacks diferentes, ordena
 
 ## Inputs tipados no laboratório local
 
-Na candidata v0.7, a projeção em `labs/ansible-kind` confere a origem e a revisão `LAB_REVISION` e grava um JSON privado para `ansible-playbook --extra-vars @arquivo`. Só admite `lab_heading` (até 40 caracteres ASCII, começando por letra ou número, com espaços e hífens permitidos) e `lab_show_title` (booleano, padrão `true`). Assim, `"007"` continua texto e `false` continua booleano. O workflow define inventário, conexão e credenciais. A validação local desses valores não comprova a execução no cluster nem estende o contrato da v0.3.0.
+Na candidata v0.8, a projeção em `labs/ansible-kind` confere a origem e a revisão `LAB_REVISION` e grava um JSON privado para `ansible-playbook --extra-vars @arquivo`. Só admite `lab_heading` (até 40 caracteres ASCII, começando por letra ou número, com espaços e hífens permitidos) e `lab_show_title` (booleano, padrão `true`). Assim, `"007"` continua texto e `false` continua booleano. O workflow define inventário, conexão e credenciais. A validação local desses valores não comprova a execução no cluster nem estende o contrato da v0.3.0.
 
 ## Arquiteturas de referência {#reference-architectures}
 

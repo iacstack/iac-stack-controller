@@ -6,7 +6,7 @@ toc_hide: true
 hide_summary: true
 ---
 
-Uma `IaCStack` é um recurso da API do Kubernetes que descreve a intenção de infraestrutura. O controller observa essa declaração, decide quando uma execução pode começar e acompanha seu resultado. O diagrama usa o Argo Workflows, motor padrão. A v0.6.0 também oferece Tekton como opção experimental por alias. Confira as [fronteiras de cada integração]({{< relref "/docs/architecture" >}}).
+Uma `IaCStack` é um recurso da API do Kubernetes que descreve a intenção de infraestrutura. O controller observa essa declaração, decide quando uma execução pode começar e acompanha seu resultado. O diagrama usa o Argo Workflows, motor padrão. A v0.8.0 também suporta Tekton Pipelines por meio de perfis autorizados. Confira as [fronteiras de cada integração]({{< relref "/docs/architecture" >}}).
 
 {{< execution-flow >}}
 

@@ -29,15 +29,25 @@ Reuse your modules and state backend. Each registered workflow owns its tools, p
 
 Review a plain-text plan with `kubectl iacstack` and approve or reject it before apply. Use the v0.8.0 [standalone plugin](website/content/docs/getting-started/install-cli.md), chart and runner. Stop if any matching asset is missing.
 
-| Quickstart | What you will do | Português |
+### Argo Workflows
+
+| Quickstart | What you will create | Português |
 | --- | --- | --- |
-| [Existing Kubernetes](website/content/docs/getting-started/quickstart-kubernetes.md) | Create a ServiceAccount with OpenTofu in an isolated test cluster. | [Kubernetes existente](website/content/docs/getting-started/quickstart-kubernetes.pt-br.md) |
-| [Kind from scratch](website/content/docs/getting-started/quickstart.md) | Start a disposable local cluster and create the same ServiceAccount without AWS. | [Kind do zero](website/content/docs/getting-started/quickstart.pt-br.md) |
-| [EKS sandbox](website/content/docs/eks-labs/s3.md) | Create a security group with Terraform and Pod Identity. Use a disposable account. S3 holds Terraform state and private plan artifacts. AWS charges apply. | [EKS em sandbox](website/content/docs/eks-labs/s3.pt-br.md) |
+| [Kind · PVC](website/content/docs/getting-started/quickstart.md) | ServiceAccount with OpenTofu | [Kind · PVC](website/content/docs/getting-started/quickstart.pt-br.md) |
+| [Kubernetes · PVC](website/content/docs/getting-started/quickstart-kubernetes.md) | ServiceAccount with OpenTofu | [Kubernetes · PVC](website/content/docs/getting-started/quickstart-kubernetes.pt-br.md) |
+| [EKS · S3](website/content/docs/eks-labs/s3.md) | AWS security group with Terraform | [EKS · S3](website/content/docs/eks-labs/s3.pt-br.md) |
 
-Argo Workflows is the default. With experimental Tekton, use [Kind](website/content/docs/getting-started/tekton-kind.md), [Kubernetes](website/content/docs/getting-started/tekton-kubernetes.md) or [EKS](website/content/docs/getting-started/tekton-eks.md).
+### Tekton Pipelines
 
-[Compare os seis Quickstarts](https://iacstack.io/pt-br/docs/getting-started/). O Kind e o Kubernetes usam PVC. No EKS, o Terraform grava o estado no S3 e cria um único Security Group sem regras. Há custos de AWS.
+| Quickstart | What you will create | Português |
+| --- | --- | --- |
+| [Kind · PVC](website/content/docs/getting-started/tekton-kind.md) | ServiceAccount with OpenTofu | [Kind · PVC](website/content/docs/getting-started/tekton-kind.pt-br.md) |
+| [Kubernetes · PVC](website/content/docs/getting-started/tekton-kubernetes.md) | ServiceAccount with OpenTofu | [Kubernetes · PVC](website/content/docs/getting-started/tekton-kubernetes.pt-br.md) |
+| [EKS · S3](website/content/docs/getting-started/tekton-eks.md) | AWS security group with Terraform | [EKS · S3](website/content/docs/getting-started/tekton-eks.pt-br.md) |
+
+Argo is the default. Tekton is supported and needs explicit configuration and [platform setup](website/content/docs/getting-started/tekton-setup.md). EKS uses S3 state and real AWS resources; charges apply.
+
+[Compare os seis Quickstarts](https://iacstack.io/pt-br/docs/getting-started/).
 
 ## Migration from v0.6.0
 
@@ -45,7 +55,7 @@ Version 0.8.0 adds [native JSON inputs](docs/api-reference.md#native-json-inputs
 
 A v0.8 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md).
 
-The [v0.8.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. The v0.7 design lets platform authors mark evidence producers in their own Pipeline graph. See [task roles](website/content/docs/reference/tekton-roles.md) and [papéis das tarefas](website/content/docs/reference/tekton-roles.pt-br.md). A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
+The [v0.8.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is supported and opt-in in v0.8.0. The v0.7 design lets platform authors mark evidence producers in their own Pipeline graph. See [task roles](website/content/docs/reference/tekton-roles.md) and [papéis das tarefas](website/content/docs/reference/tekton-roles.pt-br.md). A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
 
 [Architecture and ownership](docs/architecture.md) · [Implementation and adapters](docs/implementation-architecture.md) · [Seven-resource API](docs/api-reference.md)
 
@@ -166,7 +176,7 @@ Workflow registrations use `executionBinding`, `executionProgress`, `authorizati
 
 ## Bring your own pipeline
 
-Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, publish it within an authorized native profile or register a static alias, and publish results with the `iacstack` CLI or the execution contract directly. With the experimental Tekton adapter, you can pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
+Keep your modules, state backend, and execution scripts. Adapt the steps to an Argo `WorkflowTemplate`, publish it within an authorized native profile or register a static alias, and publish results with the `iacstack` CLI or the execution contract directly. With the Tekton adapter, you can pin a Pipeline spec. Both paths implement the same contract. A GitHub Actions workflow requires adaptation. For existing infrastructure, verify state ownership, locking, and execution identity before transferring control.
 
 [Create or adapt a workflow](https://iacstack.io/docs/tutorials/create-workflow/) · [Execution contract](docs/iacstack-execution-contract.md) · [API reference](docs/api-reference.md) · [Helm chart](charts/iacstack-controller/)
 

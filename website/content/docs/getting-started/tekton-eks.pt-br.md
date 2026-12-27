@@ -1,10 +1,10 @@
 ---
-title: Tekton · EKS / S3
+title: Quickstart Tekton · EKS com S3
 description: Crie um Security Group sem regras com Terraform e use o S3 como backend do state.
 weight: 17
 ---
 
-**v0.8.0 · Tekton experimental** Crie um Security Group sem regras com Terraform e use o S3 como backend do state.
+**v0.8.0 · Tekton Pipelines** Crie um Security Group sem regras com Terraform e use o S3 como backend do state.
 
 ## 1–2. Confira o ambiente e prepare a plataforma
 
@@ -61,7 +61,7 @@ aws ec2 describe-security-groups --region "$AWS_REGION" \
   --query 'SecurityGroups[].[GroupId,length(IpPermissions),length(IpPermissionsEgress),Tags]'
 ```
 
-Exija um único grupo com zero regras de entrada e saída. Confira o [state e o teste opcional de drift]({{< relref "/docs/getting-started/tekton-drift" >}}). 
+Exija um único grupo com zero regras de entrada e saída. Confira o [state e o teste opcional de drift]({{< relref "/docs/getting-started/tekton-drift" >}}).
 
 ## 7. Drift opcional, destroy e limpeza
 

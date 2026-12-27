@@ -1,6 +1,6 @@
 # Reconciliation triggers
 
-The controller admits triggers through an authorized execution profile. Argo is the default and Tekton is experimental. Triggers never grant workflow authorization or human approval.
+The controller admits triggers through an authorized execution profile. Argo is the default and Tekton requires explicit configuration. Triggers never grant workflow authorization or human approval.
 
 `Continuous` is the default when `spec.reconciliation.mode` is absent. It retains create/spec-change reconciliation and optional periodic checks. `OnDemand` (v0.5.0) waits for an explicit request: create, definition edits and elapsed time do not start a workflow. It reports Idle while eligible and waiting, rejects drift interval/cron and destroy settings, and retains infrastructure on definition deletion. Suspension, dependencies, exclusivity and retry checks remain in force.
 

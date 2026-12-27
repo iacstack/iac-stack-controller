@@ -4,15 +4,7 @@ weight: 8
 description: Review a plan and approve or reject it on Kubernetes.
 ---
 
-Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
-
-| Environment | Argo Workflows | Experimental Tekton |
-| --- | --- | --- |
-| Kind · PVC | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kind" >}}) |
-| Kubernetes · StorageClass | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) |
-| EKS · S3 | [Create security group]({{< relref "/docs/eks-labs/s3" >}}) | [Create security group]({{< relref "/docs/getting-started/tekton-eks" >}}) |
-
-Start with Kind to try the controller without AWS. On existing Kubernetes, choose an available StorageClass. Both guides use OpenTofu. On EKS, Terraform creates one security group without rules. S3 stores Terraform state and, for Argo, private artifacts. Use a sandbox account. AWS charges apply.
+Choose one of the six manual approval guides, grouped by engine and environment in [Getting Started]({{< relref "/docs/getting-started" >}}). Follow your chosen guide through cleanup; the commands below are an operational reference.
 
 For Argo on EKS, confirm private HTTPS access to plan artifacts before creating the stack. For other profiles the plugin reads the review through the Kubernetes API.
 

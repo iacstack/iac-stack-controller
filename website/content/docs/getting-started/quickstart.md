@@ -1,5 +1,5 @@
 ---
-title: Quickstart with Kind
+title: Argo Quickstart · Kind with PVC
 description: Review an OpenTofu plan and approve a local ServiceAccount without AWS.
 weight: 10
 ---

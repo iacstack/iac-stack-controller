@@ -4,7 +4,7 @@ description: Comandos, transporte de outputs no Argo, semântica de resultados e
 weight: 25
 ---
 
-**Motores na v0.6.0**. Os exemplos de transporte abaixo usam Argo. A integração com Tekton é opcional e experimental. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
+**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.0, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
 
 A CLI `iacstack` roda dentro dos Pods de workflow. É o cliente de referência do contrato de execução, não substitui kubectl, Terraform, OpenTofu nem sua pipeline. Use o binário incluído no runner da release ou copie para [sua própria imagem]({{< relref "/docs/tutorials/custom-runner" >}}).
 

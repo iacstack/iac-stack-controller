@@ -4,19 +4,11 @@ type: docs
 weight: 1
 ---
 
-IaC Stack coordinates infrastructure changes from intents in the Kubernetes API. Argo runs the workflow, which owns the tools, identities, and rules.
+IaC Stack coordinates infrastructure provisioning and operations from intents in the Kubernetes API. The workflow engine (Argo Workflows or Tekton Pipelines) runs the automation, retaining its own tools, identities and rules.
 
 ## Start here
 
-Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
-
-| Environment | Argo Workflows | Experimental Tekton |
-| --- | --- | --- |
-| Kind · PVC | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kind" >}}) |
-| Kubernetes · StorageClass | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) |
-| EKS · S3 | [Create security group]({{< relref "/docs/eks-labs/s3" >}}) | [Create security group]({{< relref "/docs/getting-started/tekton-eks" >}}) |
-
-Start with Kind to try the controller without AWS. On existing Kubernetes, choose an available StorageClass. Both guides use OpenTofu. On EKS, Terraform creates one security group without rules. S3 stores Terraform state and, for Argo, private artifacts. Use a sandbox account. AWS charges apply.
+**New to IaC Stack?** Start with the [six Quickstarts]({{< relref "/docs/getting-started" >}}). Choose Argo or Tekton and your environment: local Kind, existing Kubernetes or AWS EKS. You will install, register automation, declare a stack, approve a plan and verify the result.
 
 [Evaluate the adoption requirements]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 

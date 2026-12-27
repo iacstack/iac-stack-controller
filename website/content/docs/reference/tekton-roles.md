@@ -4,7 +4,7 @@ description: Bind a plan, a human decision and a verified result to one Pipeline
 weight: 21
 ---
 
-**Experimental in v0.8.0.** Argo remains the default. Install Tekton Pipelines separately and enable the [authorized profile]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). The platform team owns the Pipeline, credentials and permissions. Stack authors select an authorized definition.
+**Tekton Pipelines in v0.8.0.** Argo remains the default. Install Tekton Pipelines separately and enable the [authorized profile]({{< relref "/docs/getting-started/helm#rbac-and-namespaces" >}}). The platform team owns the Pipeline, credentials and permissions. Stack authors select an authorized definition.
 
 ## Choose who publishes each result
 

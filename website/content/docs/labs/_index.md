@@ -1,15 +1,11 @@
 ---
 title: Hands-on Labs
-description: Choose a local lab without a cloud account or run Terraform against AWS in an existing EKS sandbox.
+description: Choose a local lab without a cloud account or run Terraform against AWS in EKS.
 weight: 10
 aliases: ["/labs/"]
 ---
 
-Choose one v0.8.0 guide. All three guides use manual approval and a plain-text plan.
-
-1. [Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) — create a ServiceAccount in a test cluster.
-2. [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) — create a disposable local cluster without AWS.
-3. [EKS sandbox]({{< relref "/docs/eks-labs" >}}) — provision a real security group with Terraform.
+For your first run, choose one of the [six Quickstarts]({{< relref "/docs/getting-started" >}}): Argo or Tekton with Kind/PVC, Kubernetes/PVC or EKS/S3.
 
 ## Local labs with Kind
 
@@ -33,11 +29,9 @@ The Kind quickstart records decisions as `IaCStackApproval`. Only the separate n
 
 ## AWS labs on EKS
 
-To create a security group with manual approval, follow the [EKS quickstart · AWS]({{< relref "/docs/eks-labs" >}}) through cleanup. This preview uses EBS for state and the Kubernetes API for review. Use a disposable account. AWS charges apply.
+To create a security group with manual approval, choose [EKS · S3 with Argo]({{< relref "/docs/eks-labs/s3" >}}) or [EKS · S3 with Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) and follow through cleanup. Use a disposable account. AWS charges apply.
 
-### Advanced exercises in a separate environment
-
-[Use a private S3 backend and review artifacts]({{< relref "/docs/eks-labs/s3" >}}) in a fresh sandbox.
+### Legacy exercises (not Quickstarts)
 
 In a fresh sandbox, reuse the PVC setup for [direct apply without human review]({{< relref "/docs/eks-labs/direct-apply" >}}) or [OPA decisions with managed review and denial]({{< relref "/docs/eks-labs/opa-governance" >}}). Follow the cleanup instructions for your chosen scenario.
 

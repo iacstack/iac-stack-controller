@@ -4,7 +4,7 @@ description: Commands, Argo output transport, result semantics and authorization
 weight: 25
 ---
 
-**Engine boundary in v0.6.0**. The transport examples below use Argo. Tekton is experimental and opt-in. It observes intermediate TaskRun results before authorizing Apply. A managed CustomRun waits for the controller's existing approval decision. Verify the sanitized preview against its own digest when required and validate the private saved plan independently. The runner must obtain the required technical claim before mutation. [Architecture]({{< relref "/docs/architecture" >}}) · [Operator API]({{< relref "/docs/reference/iacstack-api" >}})
+**Engine boundary.** The transport examples below use Argo. Tekton Pipelines is supported in v0.8.0 and requires explicit configuration. It observes intermediate TaskRun results before authorizing Apply. A managed CustomRun waits for the controller's existing approval decision. Verify the sanitized preview against its own digest when required and validate the private saved plan independently. The runner must obtain the required technical claim before mutation. [Architecture]({{< relref "/docs/architecture" >}}) · [Operator API]({{< relref "/docs/reference/iacstack-api" >}})
 
 The `iacstack` CLI runs inside workflow Pods. It is the reference client of the execution contract, not a replacement for kubectl, Terraform, OpenTofu or your pipeline. Use the binary included in the release runner or copy it into [your own image]({{< relref "/docs/tutorials/custom-runner" >}}).
 

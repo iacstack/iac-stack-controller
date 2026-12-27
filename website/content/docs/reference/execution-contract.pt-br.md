@@ -3,7 +3,7 @@ title: Contrato de execução e CLI
 weight: 20
 ---
 
-**Motores na v0.6.0**. Os exemplos de transporte abaixo usam Argo. A integração com Tekton é opcional e experimental. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
+**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.0, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
 
 A plataforma configura um alias estático ou um perfil autorizado por namespace. O controller envia a intenção como JSON. O workflow resolve fonte e alvo efetivos antes de publicar os resultados. Na v0.8, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam os produtores de evidência sem fixar o grafo.
 

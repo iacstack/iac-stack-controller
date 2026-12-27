@@ -1,10 +1,10 @@
 ---
-title: Tekton · Kind / PVC
+title: Tekton Quickstart · Kind with PVC
 description: Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
 weight: 15
 ---
 
-**v0.8.0 · Experimental Tekton** Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
+**v0.8.0 · Tekton Pipelines** Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
 
 ## 1–2. Check the environment and prepare the platform
 
@@ -59,7 +59,7 @@ kubectl -n iacstack-quickstart get sa hello-stack -o json |
   jq '{uid:.metadata.uid,message:.metadata.annotations.message,automount:.automountServiceAccountToken}'
 ```
 
-Expect two `Bound` PVCs, `Hello from Tekton` and `automount=false`. 
+Expect two `Bound` PVCs, `Hello from Tekton` and `automount=false`.
 
 ## 7. Optional drift, destroy and cleanup
 

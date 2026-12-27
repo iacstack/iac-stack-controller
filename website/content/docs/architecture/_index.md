@@ -4,7 +4,7 @@ description: Understand intent, orchestration, execution, and state ownership.
 weight: 23
 ---
 
-An `IaCStack` declares intent in the Kubernetes API. Version 0.8.0 supports a static alias or a named definition in a platform-authorized profile. Argo Workflows is the default. Tekton remains experimental and opt-in.
+An `IaCStack` declares intent in the Kubernetes API. Version 0.8.0 supports a static alias or a named definition in a platform-authorized profile. Argo Workflows is the default. Tekton Pipelines is a supported alternative selected explicitly.
 
 ![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}}?rev=2)
 

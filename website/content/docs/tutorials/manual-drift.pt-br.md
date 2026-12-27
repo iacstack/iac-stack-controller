@@ -4,7 +4,7 @@ description: Confira um plano sem mudanças, altere um campo fora do OpenTofu ou
 weight: 65
 ---
 
-**Exercício opcional para a v0.8.0.** Faça o [quickstart Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) até a verificação ou [EKS]({{< relref "/docs/eks-labs" >}}#verified) até a verificação. Aprove a criação e mantenha o terminal aberto. Use um laboratório isolado sem outros escritores. Pare diante de erros ou mudanças inesperadas. Na v0.6.0, editar a agenda pode iniciar GitOps ou cancelar uma execução em espera.
+**Exercício opcional para a v0.8.0.** Faça o [quickstart Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) até a verificação ou [lab anterior EKS/PVC]({{< relref "/docs/eks-labs" >}}#verified) até a verificação. Aprove a criação e mantenha o terminal aberto. Use um laboratório isolado sem outros escritores. Pare diante de erros ou mudanças inesperadas. Na v0.6.0, editar a agenda pode iniciar GitOps ou cancelar uma execução em espera.
 
 ## 1. Confirme seu laboratório {#baseline}
 

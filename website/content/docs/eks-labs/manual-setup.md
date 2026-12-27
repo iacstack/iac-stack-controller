@@ -1,10 +1,10 @@
 ---
-title: Prepare the EKS sandbox
+title: Prepare the legacy EKS PVC lab
 description: Set up the EBS storage, workflow identity and review permissions for the manual quickstart.
 weight: 11
 ---
 
-The [EKS quickstart]({{< relref "/docs/eks-labs" >}}#setup) includes the whole setup and cleanup. Start in a new account and cluster reserved for the lab. Keep the original operator terminal open.
+The [legacy EKS PVC lab]({{< relref "/docs/eks-labs" >}}#setup) includes the whole setup and cleanup. Start in a new account and cluster reserved for the lab. Keep the original operator terminal open.
 
 - [Check your cluster and account]({{< relref "/docs/eks-labs" >}}#identity).
 - [Check EBS and install Argo]({{< relref "/docs/eks-labs" >}}#storage).

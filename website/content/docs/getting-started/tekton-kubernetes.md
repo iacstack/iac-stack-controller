@@ -1,10 +1,10 @@
 ---
-title: Tekton · Kubernetes / StorageClass
+title: Tekton Quickstart · Kubernetes with PVC
 description: Create a ServiceAccount with OpenTofu on an existing cluster using its StorageClass.
 weight: 16
 ---
 
-**v0.8.0 · Experimental Tekton** Create a ServiceAccount with OpenTofu on an existing cluster using its StorageClass.
+**v0.8.0 · Tekton Pipelines** Create a ServiceAccount with OpenTofu on an existing cluster using its StorageClass.
 
 ## 1–2. Check the environment and prepare the platform
 
@@ -59,7 +59,7 @@ kubectl -n iacstack-quickstart get sa hello-stack -o json |
   jq '{uid:.metadata.uid,message:.metadata.annotations.message,automount:.automountServiceAccountToken}'
 ```
 
-Expect two `Bound` PVCs, `Hello from Tekton` and `automount=false`. 
+Expect two `Bound` PVCs, `Hello from Tekton` and `automount=false`.
 
 ## 7. Optional drift, destroy and cleanup
 

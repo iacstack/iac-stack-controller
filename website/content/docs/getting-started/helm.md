@@ -8,7 +8,7 @@ weight: 20
 
 For a first manual approval, follow one complete guide. This page explains its Helm settings.
 
-[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS sandbox]({{< relref "/docs/eks-labs" >}})
+[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS · S3]({{< relref "/docs/eks-labs/s3" >}})
 
 ## 1. Check the execution namespace
 
@@ -57,7 +57,7 @@ Continue at step 3 of the [Kubernetes guide]({{< relref "/docs/getting-started/q
 
 Reserve writes in the execution namespace for trusted maintainers. A profile fixes the namespace and ServiceAccount. Restrict names, images, sources and inputs through external admission policies. RBAC on stacks alone cannot enforce those restrictions. [Runner identity and permissions]({{< relref "/docs/operations/rbac-identity" >}}).
 
-Argo is the default. A profile with `engine: tekton` selects a namespaced Pipeline instead. Tekton remains experimental. Install the chosen engine separately. Use one profile per stack namespace. The controller watches the native objects. Adding a compatible template there needs no change to Helm values. Changing the profile does.
+Argo is the default. A profile with `engine: tekton` selects a namespaced Pipeline instead. Tekton requires explicit configuration. Install the chosen engine separately. Use one profile per stack namespace. The controller watches the native objects. Adding a compatible template there needs no change to Helm values. Changing the profile does.
 
 ## Keep existing aliases
 

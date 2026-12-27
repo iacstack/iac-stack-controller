@@ -3,7 +3,7 @@ title: IaCStack API
 weight: 10
 ---
 
-**v0.8.0** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.5** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -21,7 +21,7 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 
 ### Select a workflow
 
-In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline.
+In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline.
 
 1. A matching static alias in `workflows` has precedence. Omitting `workflowRef` requires a static default.
 2. Otherwise, an explicit name uses the `nativeWorkflows` profile for the stack namespace. Native lookup is opt-in. There is no registry CRD or cross-namespace search.
@@ -194,7 +194,7 @@ The workflow is responsible for validation and any conversion to the types expec
 
 ## Native JSON inputs {#json-inputs}
 
-Version 0.8.0 keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+Version 0.8.5 keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
 
 ```yaml
 spec:
@@ -219,3 +219,30 @@ spec:
 ## OnDemand and temporary inputs
 
 `reconciliation.mode: OnDemand` registers an operation without automatic create/edit/drift runs; absent/Continuous keeps the behavior above. Use `lifecycle.deletionPolicy: Retain` and no drift schedule or destroy setting. `allowedOverrides` permits whole-value replacements of existing names with the same type. Non-string values require an exact `enum`. A matching value does not authorize the target. Read the [individual request reference]({{< relref "/docs/reference/run-requests" >}}) or start with [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
+
+### Execution and drift are separate
+
+Starting in 0.8.5, the human-readable `kubectl iacstack status` and
+`kubectl iacstack list` views show execution and drift separately. During
+managed approval of remediation, a stack can report:
+
+```text
+EXECUTION            Awaiting approval
+DRIFT                Outstanding
+```
+
+After successful, confirmed reconciliation and current drift observation:
+
+```text
+EXECUTION            Ready
+DRIFT                InSync
+```
+
+The controller still keeps a single current true condition. A historical
+`DriftDetected=False` merely means it is no longer the current condition,
+not that the divergence was repaired. `Outstanding` reflects unresolved
+drift evidence, including `driftPending: true`. `InSync` requires
+current, identity-bound confirmed evidence and no active reconciliation;
+a false or absent pending flag alone is insufficient. Missing, stale,
+unbound or uncertain evidence is `Unknown`. The existing JSON output and
+fleet state filters are unchanged.

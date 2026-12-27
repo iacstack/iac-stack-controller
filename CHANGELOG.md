@@ -4,6 +4,14 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.8.5 — Public outputs and execution metadata
+
+- Select public outputs explicitly and consume their native JSON values through same-namespace dependencies with managed claims.
+- Keep a confirmed destroy of a stack with input references visible to its dependencies across reconciliations.
+- Collect optional public execution metadata in `executionData`. These values do not affect execution inputs or authorization.
+- Show execution and outstanding drift separately in the CLI. Keep existing command aliases for pinned workflows.
+- Upgrade CRDs before starting the controller. Review the [contract and limits](docs/adr/0029-native-public-output-composition.md) before opting in.
+
 ## v0.8.0 — Workflow generation and independent consumers
 
 - Generate native workflow YAML locally with `kubectl iacstack generate workflow`. Review the output and the versioned scripts before deployment.

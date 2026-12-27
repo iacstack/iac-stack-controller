@@ -4,7 +4,7 @@ description: OnDemand, immutable preconditions, queue limits and safe inspection
 weight: 15
 ---
 
-**v0.8.0** A named `IaCStackRunRequest` records one operation. [Try it on Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) or [register an OnDemand workflow]({{< relref "/docs/tutorials/ondemand-day2" >}}).
+**v0.8.5** A named `IaCStackRunRequest` records one operation. [Try it on Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) or [register an OnDemand workflow]({{< relref "/docs/tutorials/ondemand-day2" >}}).
 
 ## Define once, request separately
 
@@ -28,7 +28,7 @@ For strings use `enum` or a whole-value RE2 `pattern`. When both are present, bo
 
 ## Typed replacements {#typed-replacements}
 
-Version 0.8.0 accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
+Version 0.8.5 accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
 
 Use this fragment only on a disposable `sizing-demo` stack with a trusted workflow that accepts both fields. Submitting the request can start an operation.
 

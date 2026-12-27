@@ -46,12 +46,14 @@ type signal struct {
 	ex.Identity
 	UID string `json:"uid"`
 	ex.Resolution
-	Decision     string              `json:"decision"`
-	Drift        bool                `json:"drift,omitempty"`
-	PlanID       string              `json:"planID,omitempty"`
-	ReviewDigest string              `json:"reviewDigest,omitempty"`
-	SecretUID    string              `json:"secretUID,omitempty"`
-	Approval     *ex.ApprovalRequest `json:"approval,omitempty"`
+	Decision      string                   `json:"decision"`
+	Drift         bool                     `json:"drift,omitempty"`
+	PlanID        string                   `json:"planID,omitempty"`
+	ReviewDigest  string                   `json:"reviewDigest,omitempty"`
+	SecretUID     string                   `json:"secretUID,omitempty"`
+	Approval      *ex.ApprovalRequest      `json:"approval,omitempty"`
+	OutputValues  *ex.OutputValues         `json:"outputValues,omitempty"`
+	ExecutionData *ex.ExecutionDataReceipt `json:"executionData,omitempty"`
 }
 
 func (a *Adapter) Get(ctx context.Context, req ex.Request) (*ex.Run, error) {
@@ -168,10 +170,10 @@ func (a *Adapter) observe(req ex.Request, pr *Object, children map[string]*Objec
 		if terminal && !cancelled {
 			if s.Decision == "Deny" {
 				run.Phase = ex.Blocked
-				run.Result = &ex.Result{Identity: req.Identity, Outcome: ex.OutcomeBlocked}
+				run.Result = &ex.Result{Identity: req.Identity, Outcome: ex.OutcomeBlocked, ExecutionData: s.ExecutionData}
 			} else if native == "True" {
 				run.Phase = ex.Succeeded
-				run.Result = &ex.Result{Identity: req.Identity, Outcome: ex.NoChanges}
+				run.Result = &ex.Result{Identity: req.Identity, Outcome: ex.NoChanges, OutputValues: s.OutputValues, ExecutionData: s.ExecutionData}
 			}
 		}
 		return run, nil

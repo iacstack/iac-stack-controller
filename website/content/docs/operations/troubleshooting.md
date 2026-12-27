@@ -10,7 +10,7 @@ On an existing installation, the new columns require the updated CRD. See [Helm 
 
 ## Read one stack’s diagnostics {#stack-status}
 
-Check [plugin installation]({{< relref "/docs/reference/operator-cli" >}}#install). If you see `iacstack: not found`, use `kubectl plugin list` to locate a legacy wrapper on `PATH`. The v0.8.0 plugin uses a single executable. Verify the context and namespace before inspecting the stack.
+Check [plugin installation]({{< relref "/docs/reference/operator-cli" >}}#install). If you see `iacstack: not found`, use `kubectl plugin list` to locate a legacy wrapper on `PATH`. The v0.8.5 plugin uses a single executable. Verify the context and namespace before inspecting the stack.
 
 ```bash
 kubectl config current-context
@@ -169,7 +169,7 @@ When reporting an issue, include the code revision, Kubernetes and Argo versions
 
 For the current execution, use `kubectl iacstack steps STACK -n NAMESPACE` and `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, replacing placeholders and using the exact step name. See the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Diagnose v0.8.0
+## Diagnose v0.8.5
 
 | Symptom | Next check |
 | --- | --- |

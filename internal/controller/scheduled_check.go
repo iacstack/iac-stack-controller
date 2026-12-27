@@ -37,7 +37,7 @@ func (r *Reconciler) scheduleReadOnly(ctx context.Context, s *unstructured.Unstr
 	if !conditionTrue(s, "Ready") || run["closure"] != "Confirmed" || !ex.ValidOpaque(str(run["workflowUID"])) {
 		return block("WaitingForReady")
 	}
-	caps := r.capabilities(target.alias, target.engine, target.intent, s)
+	caps := r.capabilities(target.alias, target.engine, declaredInputIntent(target.intent), s)
 	if !yes(caps["check"]) {
 		return block("UnsupportedIntegration")
 	}

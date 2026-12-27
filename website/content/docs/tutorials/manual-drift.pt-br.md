@@ -4,7 +4,7 @@ description: Altere uma anotação no Kind e revise a correção do OpenTofu.
 weight: 65
 ---
 
-**v0.8.0** Continue no terminal do [lab Argo com Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) após verificar a criação. Para EKS, siga o teste de tag do [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) ou do [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
+**v0.8.5** Continue no terminal do [lab Argo com Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) após verificar a criação. Para EKS, siga o teste de tag do [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) ou do [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
 
 ## 1. Confirme seu laboratório {#baseline}
 

@@ -591,6 +591,19 @@ def concurrency():
             new(n)
         ids = {n: ready_claim(n) for n in names}
         assert len(set(ids.values())) == 3
+        # status.claim can become visible before the runner reads the receipt.
+        # Editing the generation during that interval correctly rejects the claim.
+        # Exercise supersession only after all three runners reach the apply hold.
+        def held(n):
+            current = run(n)
+            assert current.get("workflowUID") == ids[n]
+            pod = current["workflow"] + "-apply-pod"
+            logs = k("-n", EXEC, "logs", pod, "-c", "step-main", fail=False)
+            return logs.returncode == 0 and "FIXTURE_claimed" in logs.stdout
+
+        for n in names:
+            wait(lambda: held(n), 90)
+        report("ASSERT", "concurrency", ENGINE, "three_runners_held", "TaskRun")
         for value in ("a", "b", "latest"):
             change(names[0], value)
             assert run(names[0])["workflowUID"] == ids[names[0]]
@@ -625,7 +638,21 @@ def changed():
     drift(n)
     approve(n, g)
     y = done(n, x["sequence"], "ExecutionFailed")
-    assert not status(n).get("claim") and y["retryEligible"] and data(n) == "external"
+    # Terminal closure and the retry projection are persisted separately.
+    # Only the former active marker is transient. Any replacement attempt,
+    # unexpected claim or definitive denial must fail the test.
+    def retry_projection():
+        view = status(n)
+        current = view["execution"]
+        assert (current["workflowUID"], current["sequence"]) == (y["workflowUID"], y["sequence"])
+        assert current["reason"] == "ExecutionFailed" and current["closure"] == "Confirmed"
+        assert not view.get("claim")
+        if current.get("retryBlockedReason") != "ExecutionActive":
+            return current
+
+    observed = wait(retry_projection, 45)
+    assert observed["retryEligible"] and data(n) == "external"
+    report("ASSERT", "changed-target", ENGINE, "same_unclaimed_retry", "TaskRun")
     assert "TARGET_CHANGED" in cli("logs", n, "--step", "apply")
 
 

@@ -10,7 +10,7 @@ Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja
 
 ## Leia o diagnóstico de uma stack {#stack-status}
 
-Confira a [instalação do plugin]({{< relref "/docs/reference/operator-cli" >}}#install). Se aparecer `iacstack: not found`, use `kubectl plugin list` para identificar um wrapper antigo no `PATH`. O plugin v0.8.0 usa um único executável. Verifique o contexto e o namespace antes de consultar a stack.
+Confira a [instalação do plugin]({{< relref "/docs/reference/operator-cli" >}}#install). Se aparecer `iacstack: not found`, use `kubectl plugin list` para identificar um wrapper antigo no `PATH`. O plugin v0.8.5 usa um único executável. Verifique o contexto e o namespace antes de consultar a stack.
 
 ```bash
 kubectl config current-context

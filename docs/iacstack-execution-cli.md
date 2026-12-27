@@ -8,11 +8,11 @@ O binário `iacstack` implementa o lado do workflow no contrato de execução. A
 | --- | --- |
 | `iacstack intent read` | Valida e imprime o envelope recebido. Capture a saída em uma variável ou arquivo privado. |
 | `iacstack intent get sourceRef.repository` | Lê um caminho relativo a `intent`. Strings saem como texto e os demais valores saem em JSON. |
-| `iacstack resolve --reference REV --binding BINDING` | Grava `/tmp/resolved-source` com a revisão e o vínculo resolvidos pelo workflow. |
-| `iacstack progress --phase Waiting` | Grava `/tmp/execution-state`. Aceita `Running`, `Waiting` e a opção `--drift-detected`. |
+| `iacstack execution binding --reference REV --binding BINDING` | Grava `/tmp/resolved-source` com a revisão e o vínculo resolvidos pelo workflow. |
+| `iacstack execution progress --phase Waiting` | Grava `/tmp/execution-state`. Aceita `Running`, `Waiting` e a opção `--drift-detected`. |
 | `iacstack authorization request --token TOKEN` | Grava `authorization-request` para a mutação proposta. |
 | `iacstack authorization claim --token TOKEN` | Aguarda a autorização correspondente e registra o claim no status do CR. |
-| `iacstack result --outcome Verified` | Grava `execution-result`. Aceita também `NoChanges`, `Blocked` e `Cancelled`. |
+| `iacstack execution result --outcome Verified` | Grava `execution-result`. Aceita também `NoChanges`, `Blocked` e `Cancelled`. |
 
 A entrada vem de `INTENT`. Quando definidos, `--intent-file` substitui essa entrada e `WORKFLOW` confirma a identidade de transporte. Passe `--intent-file` e `--output-dir` antes do comando. Os arquivos de saída são gravados em `/tmp` por padrão, com troca atômica e permissão privada. Configure o Argo para publicar os arquivos pelos parâmetros globais correspondentes.
 
@@ -47,3 +47,7 @@ env:
 O claim compara UID, pedido e snapshot base congelados, além de workflow/intenção/token e resourceVersion. UID ausente ou divergente recusa a mutação; um nome reutilizado não substitui o UID. Publique o output global mapeado por `executionBinding` antes de pedir autorização, conclua o step produtor para o Argo expor o output e obtenha o claim em outro step imediatamente antes da ação. Não copie contexto sensível para status/logs.
 
 `kubectl iacstack run`, `request` e `requests` são comandos do operador e usam a identidade Kubernetes atual. Suas permissões/saídas são distintas da CLI no runner. Veja o [contrato dos pedidos](run-request-api.md#cli-submission-and-inspection); Submitted/Pending não significa aceite, grant ou sucesso.
+
+## Nomes dos comandos do executor (v0.8.5)
+
+Os nomes agrupados usam os mesmos handlers, argumentos e arquivos dos comandos anteriores. Use o binário 0.8.5 com a revisão correspondente do kit atualizado; kits fixados em revisões anteriores podem manter `resolve`, `progress` e `result`. Os aliases `execution-binding`, `execution-progress` e `execution-result` também funcionam. O contrato de transporte, approval e authorization não mudam.

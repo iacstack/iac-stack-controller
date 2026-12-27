@@ -31,14 +31,17 @@ const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] C
   report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO
-  resolve --reference REV --binding VÍNCULO
-  progress --phase Running|Waiting [--drift-detected] [diagnóstico]
+  execution binding --reference REV --binding VÍNCULO
+  execution progress --phase Running|Waiting [--drift-detected] [diagnóstico]
   approval request --plan-id ID --artifact NAME [--ttl 24h] [--require FIELD]
   approval plan-path  (reads stack JSON from stdin)
   approval decide --plan-id ID --decision Approve|Reject [--field KEY=VALUE]  (reads stack JSON from stdin)
   authorization request --token TOKEN
   authorization claim --token TOKEN [--timeout 30s]
-  result --outcome Verified|NoChanges|Blocked|Cancelled [diagnóstico]
+  execution result --outcome Verified|NoChanges|Blocked|Cancelled [diagnóstico]
+         [--collect-outputs | --output-values-file ARQUIVO]
+         [--collect-execution-data [--execution-data-json]]
+  aliases: resolve|execution-binding, progress|execution-progress, result|execution-result
   diagnóstico: --reason CÓDIGO --message TEXTO --detail CHAVE=VALOR (repetível)
 `
 
@@ -59,7 +62,17 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	return run(ctx, args, getenv, os.Stdin, stdout, stderr)
 }
 
+// RunWithLookupEnv preserves the distinction between unset and explicitly
+// empty variables for an engine that chooses to collect execution data.
+func RunWithLookupEnv(ctx context.Context, args []string, lookup func(string) (string, bool), stdout, stderr io.Writer) int {
+	getenv := func(key string) string { v, _ := lookup(key); return v }
+	return runWithLookupEnv(ctx, args, getenv, lookup, os.Stdin, stdout, stderr)
+}
+
 func run(ctx context.Context, args []string, getenv func(string) string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return runWithLookupEnv(ctx, args, getenv, nil, stdin, stdout, stderr)
+}
+func runWithLookupEnv(ctx context.Context, args []string, getenv func(string) string, lookup func(string) (string, bool), stdin io.Reader, stdout, stderr io.Writer) int {
 	fail := func(code int, message string) int {
 		fmt.Fprintln(stderr, "iacstack:", message)
 		return code
@@ -97,6 +110,36 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	if command == "report" {
 		return runReport(args, stdin, stdout, stderr)
 	}
+	// The grouped spelling follows the registered execution evidence roles.
+	// Normalize only these three commands, preserving their existing parsers
+	// and all validators, output filenames and envelope bytes.
+	switch command {
+	case "execution":
+		if len(args) == 0 {
+			return fail(exitInvalid, "subcomando obrigatório. Use --help")
+		}
+		switch args[0] {
+		case "binding":
+			command = "resolve"
+		case "progress", "result":
+			command = args[0]
+		case "--help", "-h":
+			if len(args) == 1 {
+				fmt.Fprint(stdout, usage)
+				return 0
+			}
+			return fail(exitInvalid, "argumentos inválidos. Use --help")
+		default:
+			return fail(exitInvalid, "comando inválido. Use --help")
+		}
+		args = args[1:]
+	case "execution-binding":
+		command = "resolve"
+	case "execution-progress":
+		command = "progress"
+	case "execution-result":
+		command = "result"
+	}
 	if command == "intent" || command == "authorization" || command == "approval" {
 		if len(args) == 0 {
 			return fail(exitInvalid, "subcomando obrigatório. Use --help")
@@ -110,7 +153,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	}
 	flags := flag.NewFlagSet(command, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	var outputDigest string
+	var outputDigest, outputValuesFile string
+	var collectExecutionData, executionDataJSON, collectOutputs bool
 	var reference, binding, phase, outcome, token, reason, message string
 	var drift bool
 	var timeout time.Duration
@@ -138,6 +182,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		}
 	case "result":
 		flags.StringVar(&outputDigest, "outputs-sha256", "", "")
+		flags.StringVar(&outputValuesFile, "output-values-file", "", "selected public output values JSON")
+		flags.BoolVar(&collectOutputs, "collect-outputs", false, "select declared non-sensitive Terraform/OpenTofu outputs from stdin")
+		flags.BoolVar(&collectExecutionData, "collect-execution-data", false, "collect explicitly declared public environment data")
+		flags.BoolVar(&executionDataJSON, "execution-data-json", false, "explicit JSON for all declared environment data")
 		flags.StringVar(&outcome, "outcome", "", "")
 	default:
 		return fail(exitInvalid, "comando inválido. Use --help")
@@ -263,9 +311,58 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 		default:
 			return fail(exitInvalid, "resultado inválido")
 		}
+		if collectOutputs && outputValuesFile != "" {
+			return fail(exitInvalid, "choose one output collection method")
+		}
+		publishOutputs := len(req.Intent.Outputs) > 0 && req.Intent.Operation == execution.Apply && req.Intent.RunRequest == nil && (result.Outcome == execution.Verified || result.Outcome == execution.NoChanges)
+		if collectOutputs && publishOutputs {
+			result.OutputValues = &execution.OutputValues{Version: "v1", State: execution.OutputValuesUnavailable}
+			if raw, err := io.ReadAll(io.LimitReader(stdin, execution.MaxOutputCollectionInputBytes+1)); err == nil {
+				if receipt, err := execution.DecodeTerraformOutputSelection(req.Intent.Outputs, raw); err == nil {
+					result.OutputValues = receipt
+				}
+			}
+		}
+		if outputValuesFile != "" && publishOutputs {
+			// A collection failure does not falsify the execution outcome.
+			result.OutputValues = &execution.OutputValues{Version: "v1", State: execution.OutputValuesUnavailable}
+			if file, err := os.Open(outputValuesFile); err == nil {
+				raw, readErr := io.ReadAll(io.LimitReader(file, 2049))
+				closeErr := file.Close()
+				if readErr == nil && closeErr == nil {
+					if receipt, err := execution.DecodeSelectedOutputValues(req.Intent.Outputs, raw); err == nil {
+						result.OutputValues = receipt
+					}
+				}
+			}
+		}
+		if executionDataJSON && !collectExecutionData {
+			return fail(exitInvalid, "JSON mode requires execution data collection")
+		}
+		if collectExecutionData && len(req.Intent.ExecutionData) > 0 {
+			result.ExecutionData = &execution.ExecutionDataReceipt{Version: "v1", State: execution.OutputValuesUnavailable}
+			typed := map[string]bool{}
+			if executionDataJSON {
+				for _, key := range req.Intent.ExecutionData {
+					typed[key] = true
+				}
+			}
+			if data, err := execution.CollectTypedExecutionData(req.Intent.ExecutionData, typed, lookup); err == nil {
+				result.ExecutionData = &execution.ExecutionDataReceipt{Version: "v1", State: execution.OutputValuesCollected, Values: data}
+			}
+		}
 		output, envelope = "execution-result", result
 	}
 	encoded, err := json.Marshal(envelope)
+	if result, ok := envelope.(execution.Result); ok && result.ExecutionData != nil && (err != nil || len(encoded) > execution.MaxOutputBytes) {
+		result.ExecutionData = &execution.ExecutionDataReceipt{Version: "v1", State: execution.OutputValuesUnavailable}
+		encoded, err = json.Marshal(result)
+		envelope = result
+	}
+	if result, ok := envelope.(execution.Result); ok && result.OutputValues != nil && (err != nil || len(encoded) > execution.MaxOutputBytes) {
+		result.OutputValues = &execution.OutputValues{Version: "v1", State: execution.OutputValuesUnavailable}
+		encoded, err = json.Marshal(result)
+	}
 	if err != nil || len(encoded) > execution.MaxOutputBytes {
 		return fail(exitInvalid, "envelope inválido ou acima do limite de 4 KiB")
 	}

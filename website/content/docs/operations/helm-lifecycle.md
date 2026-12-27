@@ -4,9 +4,13 @@ description: Upgrade the controller, roll back its configuration, and preserve I
 weight: 17
 ---
 
-**v0.8.0** Match the controller, chart, plugin and runner versions. The [installation guide]({{< relref "/docs/getting-started/helm" >}}) covers new installations.
+**v0.8.5** Match the controller, chart, plugin and runner versions. The [installation guide]({{< relref "/docs/getting-started/helm" >}}) covers new installations.
 
-## Upgrade from v0.6.0 to v0.8.0
+## Upgrade from v0.8.0 to v0.8.5
+
+Keep existing workflows until the upgrade has been verified. Apply the 0.8.5 CRDs and upgrade the controller before enabling `outputs`, `inputRefs` or `executionData`. Use a compatible runner and pin the script revision that collects results. Collecting execution metadata requires an explicit opt-in in the workflow.
+
+Test rollback before enabling composition. Version 0.8.0 cannot resolve references between stacks. If existing references or executions depend on the new fields, pause new attempts and keep the compatible reader until migration is complete. Helm rollback preserves the installed CRDs and infrastructure state.
 
 Both versions use **seven** namespaced resources. Update the schemas in place before Helm. A new registry CRD is unnecessary. Start with the current static integrations and the same watch scope. Enable native profiles and scheduled read-only checks separately after migration.
 

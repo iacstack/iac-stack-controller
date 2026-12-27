@@ -7,7 +7,7 @@ weight: 5
 
 **[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows. For `hello-stack` tutorials, use the [OpenTofu lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
 
-## Choose one v0.8.0 quickstart
+## Choose one v0.8.5 quickstart
 
 | Environment | Argo Workflows | Tekton Pipelines | What you need |
 | --- | --- | --- | --- |

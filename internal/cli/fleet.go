@@ -62,6 +62,11 @@ func parseFleetOptions(args []string) (fleetOptions, error) {
 	}
 }
 
+type driftObservationView struct {
+	Version, StackUID, Source, EvidenceUID, State, Reason, LastObservedAt string
+	ObservedGeneration                                                    int64
+}
+
 type fleetStack struct {
 	projected        *unstructured.Unstructured
 	Kind, APIVersion string
@@ -77,9 +82,10 @@ type fleetStack struct {
 			Reason  string
 			Details struct{ PolicyDecision, PolicyReportRef, PolicyWorkflowUID string }
 		}
-		Conditions   []metav1.Condition
-		DriftPending *bool
-		Execution    struct {
+		Conditions       []metav1.Condition
+		DriftPending     *bool
+		DriftObservation json.RawMessage
+		Execution        struct {
 			execution.StepFailure
 			Reason                                                                                                                                 string
 			Children                                                                                                                               map[string]string
@@ -92,7 +98,10 @@ type fleetStack struct {
 				Namespace, Engine, APIVersion, Kind, TemplateRef string
 				Registration                                     map[string]any
 			}
-			Approval struct{ Pending bool }
+			Approval           struct{ Pending bool }
+			Drift              json.RawMessage
+			RunRequest         json.RawMessage
+			ObservationEndedAt json.RawMessage
 		}
 	}
 }
@@ -120,17 +129,18 @@ type fleetWorkflow struct {
 }
 
 type fleetRow struct {
-	ReviewState         string         `json:"reviewState,omitempty"`
-	Namespace           string         `json:"namespace"`
-	Name                string         `json:"name"`
-	State               string         `json:"state"`
-	Condition           string         `json:"condition,omitempty"`
-	Reason              string         `json:"reason,omitempty"`
-	ConditionSince      *time.Time     `json:"conditionSince,omitempty"`
-	ConditionCurrent    *bool          `json:"conditionCurrent,omitempty"`
-	ConditionAgeSeconds *int64         `json:"conditionAgeSeconds,omitempty"`
-	DriftPending        *bool          `json:"driftPending,omitempty"`
-	Workflow            *fleetWorkflow `json:"workflow,omitempty"`
+	executionDisplay, driftDisplay string         // Human presentation only; JSON contract is unchanged.
+	ReviewState                    string         `json:"reviewState,omitempty"`
+	Namespace                      string         `json:"namespace"`
+	Name                           string         `json:"name"`
+	State                          string         `json:"state"`
+	Condition                      string         `json:"condition,omitempty"`
+	Reason                         string         `json:"reason,omitempty"`
+	ConditionSince                 *time.Time     `json:"conditionSince,omitempty"`
+	ConditionCurrent               *bool          `json:"conditionCurrent,omitempty"`
+	ConditionAgeSeconds            *int64         `json:"conditionAgeSeconds,omitempty"`
+	DriftPending                   *bool          `json:"driftPending,omitempty"`
+	Workflow                       *fleetWorkflow `json:"workflow,omitempty"`
 }
 
 func fleetState(c metav1.Condition, approvalPending bool) string {
@@ -167,6 +177,7 @@ func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
 			row.ConditionSince, row.ConditionAgeSeconds = &since, &age
 		}
 	}
+	row.executionDisplay, row.driftDisplay = executionPresentation(row, s), driftPresentation(row, s, now)
 	return row
 }
 
@@ -223,7 +234,7 @@ func runFleetList(ctx context.Context, opt fleetOptions, kube kubeCall, out io.W
 	if opt.output == "json" {
 		return json.NewEncoder(out).Encode(rows)
 	}
-	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTATE\tCONDITION\tREASON\tAGE_SECONDS\tCONDITION_CURRENT\tDRIFT_PENDING\tWORKFLOW"); err != nil {
+	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTATE\tCONDITION\tREASON\tAGE_SECONDS\tCONDITION_CURRENT\tDRIFT_PENDING\tWORKFLOW\tEXECUTION\tDRIFT"); err != nil {
 		return err
 	}
 	for _, row := range rows {
@@ -241,7 +252,7 @@ func runFleetList(ctx context.Context, opt fleetOptions, kube kubeCall, out io.W
 			drift = strconv.FormatBool(*row.DriftPending)
 		}
 		if _, err := fmt.Fprintln(out, strings.Join([]string{row.Namespace, row.Name, row.State,
-			terminalCell(row.Condition), terminalCell(row.Reason), age, current, drift, workflow}, "\t")); err != nil {
+			terminalCell(row.Condition), terminalCell(row.Reason), age, current, drift, workflow, row.executionDisplay, row.driftDisplay}, "\t")); err != nil {
 			return err
 		}
 	}

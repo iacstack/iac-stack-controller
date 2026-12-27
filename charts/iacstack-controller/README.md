@@ -2,7 +2,7 @@
 
 <img src="../../website/static/brand/logo.svg" alt="IaC Stack Controller" width="300" />
 
-**v0.8.0 preview.** Wait for a qualified release before installing its OCI chart and matching Linux/amd64 images. The chart installs the controller, immutable configuration, controller ServiceAccount and RBAC, ClusterIP metrics Service and seven CRDs. Install the execution engine, trusted templates, runner identity, state and artifact storage separately.
+**v0.8.5 preview.** Wait for a qualified release before installing its OCI chart and matching Linux/amd64 images. The chart installs the controller, immutable configuration, controller ServiceAccount and RBAC, ClusterIP metrics Service and seven CRDs. Install the execution engine, trusted templates, runner identity, state and artifact storage separately.
 
 ## Preview the manual approval configuration
 

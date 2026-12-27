@@ -5,7 +5,7 @@ description: Register once, request an operation and verify a real local effect.
 weight: 63
 ---
 
-**v0.8.0** Use the matching controller, runner CLI and kubectl plugin.
+**v0.8.5** Use the matching controller, runner CLI and kubectl plugin.
 
 Already using IaC Stack and Argo? Register a workflow once, then request **install** or **verify** without editing the stack. Here, `instance_id` selects one of two enrolled local ConfigMaps. Install marks its agent installed; verify only checks it. This learning recipe uses no AWS or Policy Gate.
 

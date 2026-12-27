@@ -25,7 +25,7 @@ func run(ctx context.Context, executable string, args []string, stdout, stderr i
 		fmt.Fprintln(stdout, "kubectl-iacstack", version)
 		return 0
 	}
-	return cli.Run(ctx, args, os.Getenv, stdout, stderr)
+	return cli.RunWithLookupEnv(ctx, args, os.LookupEnv, stdout, stderr)
 }
 
 func main() {

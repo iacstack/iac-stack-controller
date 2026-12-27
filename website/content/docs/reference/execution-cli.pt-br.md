@@ -4,7 +4,7 @@ description: Comandos, transporte de outputs no Argo, semântica de resultados e
 weight: 25
 ---
 
-**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.0, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
+**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.5, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
 
 A CLI `iacstack` roda dentro dos Pods de workflow. É o cliente de referência do contrato de execução, não substitui kubectl, Terraform, OpenTofu nem sua pipeline. Use o binário incluído no runner da release ou copie para [sua própria imagem]({{< relref "/docs/tutorials/custom-runner" >}}).
 
@@ -30,11 +30,11 @@ A CLI valida o envelope, incluindo a identidade do workflow/intenção. `WORKFLO
 | --- | --- |
 | `intent read` | Envelope JSON validado em stdout |
 | `intent get PATH` | Valor relativo a `intent`; strings em texto, demais valores em JSON |
-| `resolve --reference REV --binding BINDING` | `/tmp/resolved-source` |
-| `progress --phase Running\|Waiting [--drift-detected]` | `/tmp/execution-state` |
+| `execution binding --reference REV --binding BINDING` | `/tmp/resolved-source` |
+| `execution progress --phase Running\|Waiting [--drift-detected]` | `/tmp/execution-state` |
 | `authorization request --token TOKEN` | `authorization-request` |
 | `authorization claim --token TOKEN [--timeout 30s]` | Claim atômico no status da IaCStack pela API Kubernetes |
-| `result --outcome Verified\|NoChanges\|Blocked\|Cancelled` | `execution-result` |
+| `execution result --outcome Verified\|NoChanges\|Blocked\|Cancelled` | `execution-result` |
 
 Os comandos ilustram o protocolo; posicione-os nos steps adequados da pipeline em vez de reportar sucesso incondicionalmente:
 
@@ -43,14 +43,14 @@ iacstack intent read > /tmp/intent.json
 iacstack intent get sourceRef.repository
 iacstack intent get operation
 # REV and BINDING are resolved and validated by your workflow.
-iacstack resolve --reference "$REV" --binding "$BINDING"
-iacstack progress --phase Running
+iacstack execution binding --reference "$REV" --binding "$BINDING"
+iacstack execution progress --phase Running
 # When observed:
-iacstack progress --phase Waiting --drift-detected
+iacstack execution progress --phase Waiting --drift-detected
 # After a no-change apply plan:
-iacstack result --outcome NoChanges
+iacstack execution result --outcome NoChanges
 # OR after applying and verifying a change:
-# iacstack result --outcome Verified
+# iacstack execution result --outcome Verified
 ```
 
 Progress e result aceitam `--reason CODE`, `--message TEXT` e `--detail KEY=VALUE` repetível. Mantenha diagnósticos curtos e não sensíveis. Não registre a intenção completa em logs nem copie planos, credenciais ou state para outputs. Envelopes têm limite de 4 KiB.
@@ -76,7 +76,7 @@ outputs:
 
 Configure os mesmos nomes no alias dos values Helm. Para progresso e autorização, mapeie `/tmp/execution-state` e `/tmp/authorization-request` da mesma forma nos steps produtores. Sinais opcionais não devem virar inputs obrigatórios em integrações que os omitem. Os outputs são observados quando o Argo os publica; gravar um arquivo não notifica imediatamente o controller.
 
-Use `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult` no registro. Os nomes Argo são configuráveis; os arquivos escritos pela CLI v0.8.0 têm seus nomes próprios. O mapeamento abaixo conecta essas duas partes sem alterar os envelopes ou o status.
+Use `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult` no registro. Os nomes Argo são configuráveis; os arquivos escritos pela CLI v0.8.5 têm seus nomes próprios. O mapeamento abaixo conecta essas duas partes sem alterar os envelopes ou o status.
 
 ## 4. Workflow com autorização habilitada
 
@@ -167,3 +167,7 @@ O claim confere o UID concreto do Workflow e a identidade congelada do pedido/ba
 ## CLI do operador versus CLI do runner
 
 Instale o [plugin de operação]({{< relref "/docs/getting-started/install-cli" >}}) na sua máquina. Consulte `status` para a tentativa atual, `steps` para localizar a tarefa e `logs --step` para ver os logs. Para uma execução retida, use `--sequence`. Revise com `plan` e vincule `approve` ou `reject` ao `--plan-id`. Consulte [permissões e armazenamento da revisão]({{< relref "/docs/reference/operator-cli" >}}).
+
+## Nomes dos comandos do executor (v0.8.5)
+
+Os nomes agrupados usam os mesmos handlers, argumentos e arquivos dos comandos anteriores. Use o binário 0.8.5 com a revisão correspondente do kit atualizado; kits fixados em revisões anteriores podem manter `resolve`, `progress` e `result`. Os aliases `execution-binding`, `execution-progress` e `execution-result` também funcionam. O contrato de transporte, approval e authorization não mudam.

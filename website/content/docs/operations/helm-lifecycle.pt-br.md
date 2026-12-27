@@ -4,9 +4,13 @@ description: Atualize ou reverta o controller e preserve as IaCStacks e o state.
 weight: 17
 ---
 
-**v0.8.0** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
+**v0.8.5** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
 
-## Atualize da v0.6.0 para a v0.8.0
+## Atualize da v0.8.0 para a v0.8.5
+
+Mantenha os workflows existentes até verificar a atualização. Para compor stacks, aplique os CRDs da 0.8.5 e atualize o controller antes de habilitar `outputs`, `inputRefs` ou `executionData`. Use um runner compatível e fixe a revisão dos scripts que coletam os resultados. A coleta de dados de execução exige ativação explícita no workflow.
+
+Teste a reversão antes de ativar a composição. A versão 0.8.0 não resolve referências entre stacks. Se já houver referências ou execuções que dependam dos novos campos, interrompa novas tentativas e mantenha o leitor compatível até concluir a migração. O rollback do Helm não reverte os CRDs nem o state.
 
 As duas versões usam **sete** recursos com escopo de namespace. Atualize os schemas no lugar antes do Helm. O catálogo dispensa outro CRD. Comece com as integrações estáticas atuais e o mesmo escopo de observação. Habilite perfis nativos e checagens periódicas somente leitura separadamente após a migração.
 

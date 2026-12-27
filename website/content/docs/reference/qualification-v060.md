@@ -5,7 +5,7 @@ aliases: ["/docs/reference/qualification-v060/"]
 weight: 28
 ---
 
-**v0.8.0** Inspect the current attempt before choosing an action. See [cron and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) for scheduling and [Helm lifecycle]({{< relref "/docs/operations/helm-lifecycle" >}}) for migration.
+**v0.8.5** Inspect the current attempt before choosing an action. See [cron and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) for scheduling and [Helm lifecycle]({{< relref "/docs/operations/helm-lifecycle" >}}) for migration.
 
 ## Operator commands
 

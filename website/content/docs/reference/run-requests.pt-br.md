@@ -4,7 +4,7 @@ description: OnDemand, precondições imutáveis, limites da fila e consulta seg
 weight: 15
 ---
 
-**v0.8.0** Cada `IaCStackRunRequest` registra uma operação com nome próprio. [Teste no Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) ou [cadastre um workflow OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
+**v0.8.5** Cada `IaCStackRunRequest` registra uma operação com nome próprio. [Teste no Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) ou [cadastre um workflow OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
 
 ## Cadastre uma vez, peça separadamente
 

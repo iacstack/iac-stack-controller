@@ -12,7 +12,7 @@ class ChartMetadata(unittest.TestCase):
     def test_controller_chart_target(self):
         chart = ROOT / "charts/iacstack-controller"
         meta = yaml.safe_load((chart / "Chart.yaml").read_text())
-        self.assertEqual(meta["version"], "0.8.0")
+        self.assertEqual(meta["version"], "0.8.5")
         self.assertEqual(meta["appVersion"], "v" + meta["version"])
         image = yaml.safe_load((chart / "values.yaml").read_text())["image"]
         self.assertEqual((image["tag"], image["digest"]), ("", ""))

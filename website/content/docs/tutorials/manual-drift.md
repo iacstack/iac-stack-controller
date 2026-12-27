@@ -4,7 +4,7 @@ description: Change one annotation in Kind and review the OpenTofu repair.
 weight: 65
 ---
 
-**v0.8.0** Continue in the original [Argo Kind session]({{< relref "/docs/getting-started/quickstart" >}}#verified) after verifying creation. For EKS, follow the tag exercise in [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) or [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
+**v0.8.5** Continue in the original [Argo Kind session]({{< relref "/docs/getting-started/quickstart" >}}#verified) after verifying creation. For EKS, follow the tag exercise in [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) or [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
 
 ## 1. Confirm your lab {#baseline}
 

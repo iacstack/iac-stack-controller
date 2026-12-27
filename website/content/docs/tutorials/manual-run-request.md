@@ -4,7 +4,7 @@ description: Check a request without changes, an invalid input and a manually ap
 weight: 66
 ---
 
-**v0.8.0** Continue after [verifying the Argo Kind stack]({{< relref "/docs/getting-started/quickstart" >}}#verified). Keep the same terminal open.
+**v0.8.5** Continue after [verifying the Argo Kind stack]({{< relref "/docs/getting-started/quickstart" >}}#verified). Keep the same terminal open.
 
 ## 1. Check the target and permissions
 

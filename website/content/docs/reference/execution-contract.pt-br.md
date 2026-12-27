@@ -3,7 +3,7 @@ title: Contrato de execução e CLI
 weight: 20
 ---
 
-**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.0, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
+**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.5, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
 
 A plataforma configura um alias estático ou um perfil autorizado por namespace. O controller envia a intenção como JSON. O workflow resolve fonte e alvo efetivos antes de publicar os resultados. Na v0.8, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam os produtores de evidência sem fixar o grafo.
 
@@ -84,3 +84,59 @@ Para a sintaxe completa dos comandos, mapeamento de outputs, semântica dos resu
 Um pedido individual acrescenta `intent.runRequest` com name, UID, baseIntentHash e overridesHash. O hash efetivo vincula identidade e inputs congelados. Os dois modos exigem integração com autorização e CLI do runner compatível com o envelope. Defina `IACSTACK_WORKFLOW_UID` como Argo `{{workflow.uid}}` no Pod do claim; controller/CLI recusam identidade divergente. O caminho legado sem handshake acima não atende pedidos individuais.
 
 Status do pedido é projeção da reserva na Stack; não é autorização. Operação bem-sucedida resulta em RunSucceeded/Idle, sem declarar convergência da stack base. O `status.execution.resolvedSource` por tentativa continua um campo JSON real; aliases de registro não o renomeiam. Veja [pedidos, limites e recuperação]({{< relref "/docs/reference/run-requests" >}}).
+
+## Outputs nativos e dados de execução opcionais (0.8.5)
+
+Stack produtora:
+
+```yaml
+spec:
+  outputs: [vpc_id, private_subnet_ids]
+  executionData: [ENVIRONMENT, FINDINGS_COUNT]
+```
+
+Stack consumidora (mesmo namespace, integração ControllerClaimV1 registrada):
+
+```yaml
+spec:
+  dependsOn:
+    - name: network
+  inputRefs:
+    vpc_id:
+      stack: network
+      output: vpc_id
+```
+
+O workflow não precisa conhecer o módulo. Com Terraform/OpenTofu:
+
+```sh
+terraform output -json | iacstack execution result --outcome Verified --collect-outputs
+```
+
+Use NoChanges quando não houve alteração verificada. A CLI seleciona apenas
+nomes declarados, marcados como não sensíveis, e preserva os tipos JSON.
+Outros executores podem usar `--output-values-file selected.json` com o mapa
+público já selecionado. Sem declaração não há recibo de valores, e o
+fingerprint existente continua separado.
+
+Para metadados explicitamente declarados de qualquer workflow,
+`iacstack execution result --outcome Verified --collect-execution-data`. O parâmetro
+opcional `--execution-data-json` interpreta valores presentes como JSON
+somente quando todos foram intencionalmente formatados como JSON. Sem ele,
+preserva strings exatas. Variáveis ausentes são omitidas; strings vazias
+são preservadas. Os dados são apenas informativos: não são inputs nem
+decisões de governança. Alterar somente a lista não dispara Apply; a próxima
+tentativa normal usa a nova lista.
+
+Uma falha na coleta opcional gera evidência indisponível sem alterar o
+resultado funcional. Declare somente dados públicos, não sensíveis; o status
+e os parâmetros nativos são visíveis aos leitores existentes. Não registre
+JSON bruto em logs. Os mapas selecionados têm limite de 2 KiB cada, o
+envelope total permanece em 4 KiB, e stdin de outputs é limitado a 64 KiB.
+
+
+Quando as duas coletas públicas são explicitamente declaradas na intenção e o workflow já verificou a aplicação real, o mesmo resultado pode coletar ambas:
+
+```sh
+terraform output -json | iacstack execution result --outcome Verified --collect-outputs --collect-execution-data
+```

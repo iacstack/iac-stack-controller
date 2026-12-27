@@ -6,17 +6,17 @@ The controller admits triggers through an authorized execution profile. Argo is 
 
 ## Individual operations (v0.5.0)
 
-Use one immutable `IaCStackRunRequest` per operation when inputs or independent event identities matter. It works in either mode with a registered authorization-enabled integration. `kubectl iacstack run STACK --name REQUEST -n NAMESPACE --input KEY=VALUE` captures the current stack UID/generation/revision before strict creation. The v0.7 candidate adds `--input-json KEY=JSON` for [typed temporary inputs](run-request-api.md#typed-replacements). Each request has its own status; three different requests do not share the slot below. Allowed overrides are a bounded map of declared input constraints, not arbitrary stack patches.
+Use one immutable `IaCStackRunRequest` per operation when inputs or independent event identities matter. It works in either mode with a registered authorization-enabled integration. `kubectl iacstack run STACK --name REQUEST -n NAMESPACE --input KEY=VALUE` captures the current stack UID/generation/revision before strict creation. Version 0.8.0 adds `--input-json KEY=JSON` for [typed temporary inputs](run-request-api.md#typed-replacements). Each request has its own status; three different requests do not share the slot below. Allowed overrides are a bounded map of declared input constraints, not arbitrary stack patches.
 
 See the [request API/queue/retention contract](run-request-api.md), [local Day-2 example](../examples/day2-ondemand/README.md) and [status commands](#inspect-one-request). Submission is not acceptance or authorization. Creation initially belongs to maintainers; request-only RBAC is not target authorization.
 
-## Timer edits in the v0.7 candidate
+## Timer edits in v0.8.0
 
 Updating only the interval, calendar or retry policy does not itself launch GitOps or replace an active managed approval. The execution hash belongs to its frozen attempt. A subsequent reservation uses the current generation. Disable a schedule to stop future checks. Review an existing request separately. A due schedule can fire immediately after editing. See [migration and safety boundaries](adr/0016-execution-intent-separation.md).
 
 A periodic `DriftCheck` uses the registered workflow and can reach apply after governance and claim. The separate `capabilities.check` flag concerns read-only check requests. The execution sequence increments on each reservation. Attempt starts at zero and increments for automatic retries, bounded by maxRetries. Legacy annotation retries and new business operations can reset attempt.
 
-## Trigger and permission boundaries in the v0.7 candidate
+## Trigger and permission boundaries in v0.8.0
 
 ```mermaid
 flowchart TD

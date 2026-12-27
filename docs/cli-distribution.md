@@ -1,17 +1,12 @@
 # Standalone kubectl plugin
 
-Development contract for the [Controller release workflow](release-cycle.md).
-The v0.6.0 release predates these assets. Check the selected GitHub Release
-for the target archive, checksum file and G2 reference before following these
-instructions. The [local Krew route](../website/content/docs/getting-started/krew.md)
-uses the manifest from the same approved release. Submission to a public
-index remains a separate decision.
+Download the archive for your platform and `kubectl-iacstack-SHA256SUMS` from the [same v0.8.0 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). The [local Krew route](../website/content/docs/getting-started/krew.md) uses its `iacstack.yaml` manifest. Public index submission is separate.
 
 ## Install from an approved release
 
 Use a clean directory and an existing kubectl installation. Choose the exact
 stable tag and platform listed in the release notes. Check the archive SHA-256
-against the release notes and the linked G2 packet. Keep the bundled notices
+against the corresponding entry in the checksum file. Keep the bundled notices
 with the installation.
 
 ### Linux and macOS
@@ -33,7 +28,7 @@ cat selected.sha256
 if command -v sha256sum >/dev/null; then sha256sum -c selected.sha256; else shasum -a 256 -c selected.sha256; fi
 ```
 
-Confirm the reported digest with the one in G2. Extract into a new
+Confirm that the selected archive passed checksum verification. Extract into a new
 version-specific directory. Keep the previous directory until the upgrade
 has been verified.
 
@@ -70,7 +65,7 @@ if ("$Digest  $Asset" -cnotin (Get-Content kubectl-iacstack-SHA256SUMS)) { throw
 $Digest
 ```
 
-Compare the printed digest with G2 before extraction.
+Compare the printed digest with the matching release checksum before extraction.
 
 ```powershell
 $Bin = Join-Path $env:LOCALAPPDATA "kubectl-iacstack/$Version"
@@ -91,6 +86,10 @@ also require a trusted HTTPS endpoint and token as described in the
 [operator guide](../website/content/docs/reference/operator-cli.md).
 
 ## Release and acceptance
+
+For 0.8.0, see the [maintainer-dispatched hosted workflow](release-cycle.md#manual-distribution-for-v080). It checks all six ZIP archives and replays the offline contracts with Linux amd64. Cross-compilation alone does not validate native execution on the other platforms.
+
+### Private release workflow for other versions
 
 1. Select `cliPlatforms` in the approved G1 scope. The supported build targets
    are `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`,

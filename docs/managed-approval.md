@@ -4,7 +4,7 @@ Managed approval is opt-in in v0.5.0. Native Argo approval remains available and
 
 ## Choose the evidence transport
 
-The v0.7 candidate's Manual PVC guides use a bounded review embedded in the Argo Workflow. Everyone able to read that Workflow can see the review. Protect the saved plan separately. External Argo artifacts can require a trusted HTTPS endpoint and token. The [Tekton profile](design/rfc-010-tekton-task-roles.md) binds a separate immutable Secret to the plan producer. Give the reader access only to the specific review object. A reader without that permission must stop.
+The v0.8.0 manual PVC guides use a bounded review embedded in the Argo Workflow. Everyone able to read that Workflow can see the review. Protect the saved plan separately. External Argo artifacts can require a trusted HTTPS endpoint and token. The [Tekton profile](design/rfc-010-tekton-task-roles.md) binds a separate immutable Secret to the plan producer. Give the reader access only to the specific review object. A reader without that permission must stop.
 
 For a marked Pipeline, only RequireApproval can execute the contractual CustomRun. A skipped gate or a positive native condition without the delivered decision cannot release apply. Allow still needs a technical grant and effective claim. A task author can bypass runner controls if allowed to run arbitrary privileged code. Restrict publication and credentials before onboarding consumers.
 

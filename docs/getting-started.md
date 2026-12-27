@@ -1,17 +1,17 @@
-# Get started
+# Get started with IaC Stack 0.8.0
 
-Start with the [Manual approval learning path](https://iacstack.io/docs/getting-started/manual-quickstart/). The goal is to inspect a plan, approve or reject it and verify the result. The simplified first-provisioning recipe with managed approval remains pending qualification; do not confuse the legacy native Argo gate with an `IaCStackApproval`.
+Install the [kubectl plugin](https://iacstack.io/docs/getting-started/install-cli/) from the [v0.8.0 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). Verify the ZIP against the checksum file. Use the matching chart and runner. The [offline workflow exercise](https://iacstack.io/docs/getting-started/generate/) works without a cluster.
 
-Choose your environment:
+Choose a test environment. Argo Workflows is the default. Tekton Pipelines is experimental.
 
-| Environment | Current procedure | Limit |
-| --- | --- | --- |
-| Kind | [Local quickstart](https://iacstack.io/docs/getting-started/quickstart/) and [manual exercise](https://iacstack.io/docs/kind-labs/#1-manual-approval) | Direct bootstrap uses v0.6.0; the older manual exercise has its own compatibility versions. |
-| Existing Kubernetes | [Helm installation](https://iacstack.io/docs/getting-started/helm/) | v0.6.0 direct sample; register a compatible managed workflow separately. |
-| EKS | [Preparation](https://iacstack.io/docs/eks-labs/) and [manual lab](https://iacstack.io/docs/eks-labs/manual-approval/) | Real AWS resources; legacy gate and older runner pins; the streamlined v0.6 manual path and minimum IAM policy have not been qualified. Direct is not a prerequisite. |
+| Environment | Argo | Tekton | What changes |
+| --- | --- | --- | --- |
+| Kind | [Local cluster](https://iacstack.io/docs/getting-started/quickstart/) | [Local Pipeline](https://iacstack.io/docs/getting-started/tekton-kind/) | OpenTofu creates one ServiceAccount. State uses a PVC. |
+| Existing Kubernetes | [Default StorageClass](https://iacstack.io/docs/getting-started/quickstart-kubernetes/) | [Selected StorageClass](https://iacstack.io/docs/getting-started/tekton-kubernetes/) | The same example uses dynamically provisioned storage. |
+| EKS | [Argo and S3](https://iacstack.io/docs/eks-labs/s3/) | [Tekton and S3](https://iacstack.io/docs/getting-started/tekton-eks/) | Terraform creates one security group without rules. S3 stores state. AWS charges apply. |
 
-Check the current cluster, chart and runner versions, alias, execution namespace, workload identity and state/artifact backend. The controller chart does not install an execution template or provide cloud credentials. Helm values contain the complete alias catalog; preserve existing entries on upgrades.
+Confirm the Kubernetes context, namespace, runner identity and backend before creating an intent. Argo uses a reviewed template. Tekton requires the [platform kit and extended runner](https://iacstack.io/docs/getting-started/tekton-setup/). Review the generated Pipeline, run the offline contract test and commit it before registration.
 
-The [operator CLI](https://iacstack.io/docs/reference/operator-cli/) follows stack status, steps and logs and can submit a compatible managed decision. The existing source-build installation requires Go; no standalone distribution is promised here. Built-in kubectl can inspect the Kubernetes resources without the plugin. The [managed approval contract](managed-approval.md) is a separate configuration reference.
+Read the plan for the current workflow UID. Approve or reject its exact plan ID. Verify the resource through its API and follow the guide through cleanup. With `Retain`, deleting the stack alone leaves the managed resource in place.
 
-[Development test suite](development-quickstart.md) · [Workflow examples](workflow-examples.md) · [API reference](api-reference.md) · [Documentation acceptance](documentation-acceptance.md)
+[Guias em português](https://iacstack.io/pt-br/docs/getting-started/) · [Managed approval](managed-approval.md) · [Workflow examples](workflow-examples.md) · [API reference](api-reference.md) · [Development tests](development-quickstart.md)

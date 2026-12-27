@@ -1,6 +1,6 @@
 # Implementation architecture
 
-[Architecture](architecture.md) defines ownership. This page follows a reconciliation in the v0.7 candidate from an API event to an observed outcome. Argo remains the default. Tekton requires explicit configuration and is experimental.
+[Architecture](architecture.md) defines ownership. This page follows a reconciliation in v0.8.0 from an API event to an observed outcome. Argo remains the default. Tekton requires explicit configuration and is experimental.
 
 ## Control loop
 

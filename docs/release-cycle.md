@@ -12,6 +12,16 @@ Start from a clean checkout of the selected revision. Record the product SHA and
 | Publish | Use **Controller release** on protected main. Accept the exact chart, OCI layouts and packaged CLI. Record human G2, promote those bytes, verify anonymous consumption and Latest, then publish the official documentation. |
 | Improve | Compare selected jobs, elapsed time and saved reruns against the previous cycle. Propose a scoped change with evidence, acceptance tests and G3. |
 
+## Manual distribution for v0.8.5
+
+Use [Publish Controller 0.8.5](../.github/workflows/release-085.yml) on protected main for this version. Keep the original run open during review.
+
+1. Dispatch with `version=v0.8.5` and an empty `packet_sha256` to confirm the Kind-only scope (G1). Inspect the PR checks and the selected product inputs. The build runs once on ephemeral hosted disk with read permissions. It checks source, notices, upstream inventory, image provenance, scanner results and six CLI archives.
+2. Review the six offline generator profiles and the additional NGINX template. The packaged acceptance job uses the loaded Linux images, packaged chart and plugin in disposable Kind clusters. Argo covers approval, NGINX replica drift and an OpenTofu ServiceAccount. Tekton runs provider-free typed plans with both base runners. The extended Tekton Quickstarts require additional tools. Neither the offline profiles nor the Kind tests establish cloud acceptance.
+3. Check the previous v0.8.0 chart and images by digest, the seven CRD UIDs, stack and resource identities, and PVC state across upgrade, rollback and restoration. The rollback test uses legacy stacks before enabling the new fields.
+4. Download only the sanitized `review-085-ATTEMPT` metadata and verify the SHA-256 of `review-085.json`. Inspect the exact digests, source, notices, security, acceptance, cleanup and documentation. If approved, the same maintainer dispatches the same workflow on the same main revision with `version=v0.8.5` and that exact `packet_sha256` (G2). This approval run only records the decision. The original job waits up to 90 minutes and rechecks the bundle before export.
+5. The publication job verifies the transport, publishes corresponding source first, checks anonymous downloads and publishes Latest. Retry a transport failure using only the failed publication job while its approved artifact remains available. After verifying Latest, dispatch Documentation on main with `publish=true` and check both languages.
+
 ## Manual distribution for v0.8.0
 
 The maintainer can dispatch **Publish Controller 0.8.0** on main by typing the exact version. This one-version path accepts manual Quickstart qualification in place of the private evidence packet. It does not certify other suites or integrations. The input tree check binds runtime, build and licensing files to the tested product at b2720a2. The release tag identifies the integrated main revision, including the bilingual Tekton examples.

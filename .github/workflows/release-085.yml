@@ -1,0 +1,133 @@
+name: Publish Controller 0.8.5
+run-name: ${{ inputs.packet_sha256 && format('Approve v0.8.5 {0}', inputs.packet_sha256) || 'Package v0.8.5 for review' }}
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Type v0.8.5 to confirm Kind-only scope, the tested product and six CLI targets
+        type: string
+        required: true
+      packet_sha256:
+        description: Leave empty to build. Enter the reviewed SHA-256 only to approve source then binaries (G2).
+        type: string
+        default: ''
+permissions: {}
+concurrency:
+  group: ${{ inputs.packet_sha256 && format('review-085-{0}', github.run_id) || 'publish-release' }}
+  cancel-in-progress: false
+env:
+  VERSION: v0.8.5
+  # PR 174 ran the Kind smoke on the integrated tree.
+  EVIDENCE_RUN_ID: '52133837808'
+jobs:
+  approve:
+    if: github.repository == 'iacstack/iac-stack-controller' && github.ref == 'refs/heads/main' && inputs.version == 'v0.8.5' && inputs.packet_sha256 != ''
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Record explicit approval of the reviewed packet
+        env:
+          PACKET: ${{ inputs.packet_sha256 }}
+        run: |
+          [[ "$PACKET" =~ ^[0-9a-f]{64}$ ]]
+          echo "Approved source then binaries for $PACKET" >> "$GITHUB_STEP_SUMMARY"
+  package:
+    if: github.repository == 'iacstack/iac-stack-controller' && github.ref == 'refs/heads/main' && inputs.version == 'v0.8.5' && inputs.packet_sha256 == ''
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 210
+    outputs:
+      digest: ${{ steps.accept.outputs.digest }}
+      artifact: ${{ steps.export.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check release inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B .github/ci/hosted-085.py preflight
+          python3 -B scripts/check-license.py
+          bash .github/ci/hosted-080-tools.sh
+      - name: Prepare isolated Kind tools
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          GOBIN="$RUNNER_TEMP/release-tools" go install sigs.k8s.io/kind@v0.30.0
+          curl -fsSL --retry 3 https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz -o "$RUNNER_TEMP/argo.tgz"
+          curl -fsSL --retry 3 https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o "$RUNNER_TEMP/tekton.yaml"
+          bash .github/ci/baseline-085.sh
+          df -h /
+      - name: Package corresponding source, OCI images, Helm chart and kubectl plugins
+        run: |
+          export BUNDLE="$RUNNER_TEMP/bundle"
+          bash .github/ci/release-bundle.sh package
+          python3 -B .github/ci/hosted-085.py plugins
+      - name: Verify actual payloads and replay six Quickstart contracts
+        id: accept
+        run: |
+          export BUNDLE="$RUNNER_TEMP/bundle"
+          bash .github/ci/release-bundle.sh load-local
+          python3 -B .github/ci/hosted-085.py accept
+      - name: Exercise the staged distribution on Kind and restore after rollback
+        run: |
+          ln -s "$RUNNER_TEMP/bundle/iacstack-controller-0.8.5.tgz" "$RUNNER_TEMP/iacstack-controller-0.8.5.tgz"
+          python3 -Bu tests/release/kind_085.py "$RUNNER_TEMP"
+      - name: Bind accepted files and checks to this run and attempt
+        env:
+          ACCEPTED: ${{ steps.accept.outputs.digest }}
+        run: python3 -B .github/ci/hosted-085.py packet
+      - name: Share only sanitized review metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-085-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review-085.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Wait for explicit approval by the same maintainer on this main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -Bu .github/ci/hosted-085.py review
+      - name: Retain only the approved distribution for transport retries
+        id: export
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-085-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bundle/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install registry client
+        run: bash .github/ci/hosted-080-tools.sh
+      - uses: actions/download-artifact@v5
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/bundle
+      - name: Verify transport and publish immutable source and packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED: ${{ needs.package.outputs.digest }}
+        run: python3 -B .github/ci/hosted-085.py publish

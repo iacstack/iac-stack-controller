@@ -19,6 +19,18 @@ Start with Kind to try the controller without AWS. On existing Kubernetes, choos
 
 Approval applies to the reviewed plan. Before changing the resource, the runner still needs controller authorization and a successful claim.
 
+## The same journey in every environment
+
+1. Check the environment and install the CLI.
+2. Prepare the engine, controller, execution identity and state backend.
+3. Inspect and register the WorkflowTemplate or Pipeline.
+4. Submit the stack intent.
+5. Review and approve the current plan.
+6. Verify both the execution and the actual resource.
+7. Optionally observe drift, then destroy the target and clean only the lab-owned resources.
+
+Choose **Argo + Kind** for a first run without AWS or a custom runner build. Tekton is experimental and needs a platform-prepared runner image and reviewed kit before the short operator guide; this preparation is part of the first installation, not a hidden automatic action.
+
 ## What you register
 
 - **Argo** uses a release WorkflowTemplate. Review the YAML and register the template before creating the stack. On EKS, read the private plan through Argo Server.

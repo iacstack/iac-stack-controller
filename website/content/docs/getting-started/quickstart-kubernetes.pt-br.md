@@ -85,7 +85,9 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
 
 Aguarde `deployed` antes de avançar.
 
-## 3. Solicite uma ServiceAccount
+## 3. Inspecione e registre o workflow
+
+**Gere seu próprio workflow:** o [guia de geração pela CLI]({{< relref "/docs/getting-started/generate" >}}) demonstra geração e validação offline do contrato para Argo e Tekton. Neste lab Argo real da 0.8.0, use o template da release e seu perfil correspondente, conforme abaixo. Um workflow gerado exige runner, kit, backend e perfil compatíveis; não o substitua no lab testado.
 
 Confira o [workflow e as permissões](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-manual.yaml). O manifesto cria a conta do runner, permissões específicas para resultados, ServiceAccounts e claims de execução, o volume persistente `iacstack-kind-state` e o WorkflowTemplate `iacstack-kind-review`. O plano salvo usa outro volume temporário.
 
@@ -98,7 +100,11 @@ kubectl -n argo-workflows get workflowtemplate iacstack-kind-review
 kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 ```
 
-Espere o nome do template e `yes`. Leia a [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml) completa abaixo. `workflowRef.name` seleciona diretamente o template. `sourceRef` fixa o [módulo OpenTofu](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/pvc-module/main.tf) em um commit que o runner confere. `inputs.message` define a anotação da ServiceAccount. Com `Retain`, apagar apenas a stack preserva o recurso.
+Espere o nome do template e `yes`.
+
+## 4. Envie a intenção da stack
+
+Leia a [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml) completa abaixo. `workflowRef.name` seleciona diretamente o template. `sourceRef` fixa o [módulo OpenTofu](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/pvc-module/main.tf) em um commit que o runner confere. `inputs.message` define a anotação da ServiceAccount. Com `Retain`, apagar apenas a stack preserva o recurso.
 
 {{< lab-file "kind-lab/quickstart-stack.yaml" "open" >}}
 
@@ -116,7 +122,7 @@ kubectl iacstack logs hello-stack -n platform-system --step plan
 kubectl -n iacstack-quickstart get serviceaccount hello-stack --ignore-not-found
 ```
 
-## 4. Revise o plano {#review}
+## 5. Revise e aprove o plano {#review}
 
 Guarde o UID do workflow e o ID do plano atual. O plugin verifica o digest da revisão pelo Kubernetes. Você dispensa credenciais do Argo Server.
 
@@ -144,7 +150,7 @@ kubectl iacstack approve hello-stack -n platform-system --plan-id "$PLAN_ID"
 
 Espere a criação de uma `IaCStackApproval`. O controller ainda precisa autorizar a operação e o runner precisa confirmar o claim antes de aplicar o plano salvo.
 
-## 5. Verifique o recurso {#verified}
+## 6. Verifique o recurso {#verified}
 
 Espere `Verified` e `Hello from Kind false`. Se os valores divergirem, confira o plano e as etapas. Mantenha os logs privados.
 
@@ -155,7 +161,9 @@ kubectl -n iacstack-quickstart get serviceaccount hello-stack -o jsonpath='{.met
 kubectl -n argo-workflows get pvc iacstack-kind-state
 ```
 
-## 6. Solicite o destroy e limpe {#cleanup}
+## 7. Drift opcional, destroy e limpeza {#cleanup}
+
+O teste opcional de drift tem um roteiro separado no [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) e no [EKS/S3]({{< relref "/docs/eks-labs/s3" >}}). Não copie o contexto de outro ambiente para este cluster. Aqui, siga diretamente para a destruição governada.
 
 Com `Retain`, excluir apenas a stack preserva o recurso. Solicite a destruição no mesmo cluster e com o mesmo estado.
 

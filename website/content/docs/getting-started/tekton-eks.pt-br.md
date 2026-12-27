@@ -6,9 +6,11 @@ weight: 17
 
 **v0.8.0 · Tekton experimental** Crie um Security Group sem regras com Terraform e use o S3 como backend do state.
 
+## 1–2. Confira o ambiente e prepare a plataforma
+
 Conclua o [preparo comum]({{< relref "/docs/getting-started/tekton-setup" >}}) para o perfil `s3` antes de começar. Use um repositório Git privado e uma pasta nova. Confira conta, região, VPC e bucket privado. Há custos. O PVC guarda o plano entre as tarefas.
 
-## 1. Gere e versione a Pipeline
+## 3. Gere, valide e registre a Pipeline
 
 ```bash
 set -euo pipefail
@@ -33,7 +35,7 @@ kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
 
-## 2. Envie a intenção
+## 4. Envie a intenção da stack
 
 O exemplo usa `Continuous`. A criação da stack já dispara o plano.
 
@@ -47,9 +49,11 @@ kubectl iacstack status "$STACK" -n platform-system
 kubectl iacstack steps "$STACK" -n platform-system --verbose
 ```
 
-## 3. Revise, aprove e confira
+## 5. Revise e aprove o plano
 
 Siga a [aprovação do plano atual]({{< relref "/docs/getting-started/tekton-review" >}}). Espere uma criação e nenhuma outra ação. Após `Ready / Verified / Confirmed`, confira o alvo.
+
+## 6. Confira a execução e o recurso
 
 ```bash
 aws ec2 describe-security-groups --region "$AWS_REGION" \
@@ -57,4 +61,8 @@ aws ec2 describe-security-groups --region "$AWS_REGION" \
   --query 'SecurityGroups[].[GroupId,length(IpPermissions),length(IpPermissionsEgress),Tags]'
 ```
 
-Exija um único grupo com zero regras de entrada e saída. Confira o [state e o teste opcional de drift]({{< relref "/docs/getting-started/tekton-drift" >}}). Finalize com a [limpeza do exemplo]({{< relref "/docs/getting-started/tekton-review" >}}#cleanup).
+Exija um único grupo com zero regras de entrada e saída. Confira o [state e o teste opcional de drift]({{< relref "/docs/getting-started/tekton-drift" >}}). 
+
+## 7. Drift opcional, destroy e limpeza
+
+Solicite um novo plano de destruição, revise e aprove somente após conferir o alvo. Finalize com a [limpeza do exemplo]({{< relref "/docs/getting-started/tekton-review" >}}#cleanup).

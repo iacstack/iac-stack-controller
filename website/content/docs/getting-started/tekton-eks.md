@@ -6,9 +6,11 @@ weight: 17
 
 **v0.8.0 · Experimental Tekton** Create one security group without rules using Terraform and store its state in S3.
 
+## 1–2. Check the environment and prepare the platform
+
 Complete the [shared setup]({{< relref "/docs/getting-started/tekton-setup" >}}) for the `s3` profile. Start in a private Git repository with a fresh output directory. Check the account, region, VPC and private bucket. Charges apply. The PVC carries the plan across tasks.
 
-## 1. Generate and commit the Pipeline
+## 3. Generate, validate and register the Pipeline
 
 ```bash
 set -euo pipefail
@@ -33,7 +35,7 @@ kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
 
-## 2. Submit the intent
+## 4. Submit the stack intent
 
 The example uses `Continuous`. Creating the stack starts the plan.
 
@@ -47,9 +49,11 @@ kubectl iacstack status "$STACK" -n platform-system
 kubectl iacstack steps "$STACK" -n platform-system --verbose
 ```
 
-## 3. Review, approve and verify
+## 5. Review and approve the plan
 
 Follow the [current plan review]({{< relref "/docs/getting-started/tekton-review" >}}). Expect one create and no other action. After `Ready / Verified / Confirmed`, verify the target.
+
+## 6. Verify the execution and resource
 
 ```bash
 aws ec2 describe-security-groups --region "$AWS_REGION" \
@@ -57,4 +61,8 @@ aws ec2 describe-security-groups --region "$AWS_REGION" \
   --query 'SecurityGroups[].[GroupId,length(IpPermissions),length(IpPermissionsEgress),Tags]'
 ```
 
-Require one group with zero inbound and outbound rules. Check the [state and optional drift test]({{< relref "/docs/getting-started/tekton-drift" >}}). Finish with [example cleanup]({{< relref "/docs/getting-started/tekton-review" >}}#cleanup).
+Require one group with zero inbound and outbound rules. Check the [state and optional drift test]({{< relref "/docs/getting-started/tekton-drift" >}}). 
+
+## 7. Optional drift, destroy and cleanup
+
+Request a new destruction plan, review it and approve only after verifying the target. Finish with [example cleanup]({{< relref "/docs/getting-started/tekton-review" >}}#cleanup).

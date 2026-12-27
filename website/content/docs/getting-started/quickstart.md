@@ -92,7 +92,9 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
 
 Wait for `deployed` before continuing.
 
-## 3. Request a ServiceAccount
+## 3. Inspect and register the workflow
+
+**Generate your own workflow:** the [CLI generation walkthrough]({{< relref "/docs/getting-started/generate" >}}) demonstrates generation and offline contract validation for Argo and Tekton. In this 0.8.0 live Argo lab, use the release template and its matching profile as shown below. A generated workflow requires its own compatible runner, kit, backend and profile; do not substitute it into the tested lab.
 
 Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
 
@@ -105,7 +107,11 @@ kubectl -n argo-workflows get workflowtemplate iacstack-kind-review
 kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 ```
 
-Expect the template name and `yes`. Read the complete [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml) below. `workflowRef.name` selects the template directly. `sourceRef` pins the [OpenTofu module](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/pvc-module/main.tf) to a commit the runner checks. `inputs.message` becomes the ServiceAccount annotation. `Retain` means deleting the stack alone leaves the resource in place.
+Expect the template name and `yes`.
+
+## 4. Submit the stack intent
+
+Read the complete [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml) below. `workflowRef.name` selects the template directly. `sourceRef` pins the [OpenTofu module](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/pvc-module/main.tf) to a commit the runner checks. `inputs.message` becomes the ServiceAccount annotation. `Retain` means deleting the stack alone leaves the resource in place.
 
 {{< lab-file "kind-lab/quickstart-stack.yaml" "open" >}}
 
@@ -124,7 +130,7 @@ kubectl iacstack logs hello-stack -n platform-system --step plan
 kubectl -n iacstack-quickstart get serviceaccount hello-stack --ignore-not-found
 ```
 
-## 4. Review the plan {#review}
+## 5. Review and approve the plan {#review}
 
 Capture the current workflow UID and plan ID. The plugin verifies the review digest using Kubernetes. No Argo Server credentials are needed.
 
@@ -152,7 +158,7 @@ kubectl iacstack approve hello-stack -n platform-system --plan-id "$PLAN_ID"
 
 Expect an `IaCStackApproval`. The controller must still authorize the operation and the runner must claim it before using the saved plan.
 
-## 5. Verify the resource {#verified}
+## 6. Verify the resource {#verified}
 
 Expect `Verified` and `Hello from Kind false`. Inspect the plan and steps if these values differ. Keep logs private.
 
@@ -164,7 +170,9 @@ kubectl -n iacstack-quickstart get serviceaccount hello-stack -o jsonpath='{.met
 
 Need help? [Inspect the run and permissions]({{< relref "/docs/getting-started/quickstart-review" >}}#diagnostics).
 
-## 6. Delete the lab {#cleanup}
+## 7. Optional drift and cleanup {#cleanup}
+
+To try governed destruction before disposing of Kind, use only the **first two command blocks** in the [existing Kubernetes destruction procedure]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#cleanup), after setting `CTX=kind-iacstack-manual` and checking the context. Between those blocks, return to [this lab’s review](#review) and approve the new destroy plan. Then confirm `Destroyed`, `Verified`, and target absence. Do not run the other guide’s namespace or Helm removal. Disposing of Kind alone is not equivalent to governed destroy.
 
 Before deleting, you can try [drift]({{< relref "/docs/tutorials/manual-drift" >}}) or [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}). Delete only this disposable cluster. Its state volume will be lost. Confirm it disappears from the list.
 

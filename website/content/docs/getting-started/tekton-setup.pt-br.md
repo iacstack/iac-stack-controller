@@ -8,6 +8,10 @@ weight: 18
 
 [Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
 
+## Antes de começar
+
+Este é o preparo da plataforma, não o roteiro curto do operador. Na primeira instalação, reserve tempo para preparar a imagem do runner e o kit. Se a plataforma já fornece imagem compatível, revisão Git do kit, perfil do controller e sessão privada, pule esse preparo local e vá diretamente ao Quickstart correspondente. Não substitua o runner do lab por uma imagem não validada.
+
 ## Pré-requisitos
 
 - Use Bash com `set -euo pipefail`, Git, jq, kubectl, Helm e o [plugin 0.8.0]({{< relref "/docs/getting-started/install-cli" >}}). Defina `SRC` como o caminho absoluto do checkout aprovado que contém estes exemplos.

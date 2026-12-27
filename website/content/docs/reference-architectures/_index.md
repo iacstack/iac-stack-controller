@@ -8,6 +8,8 @@ IaC Stack Controller fits into existing infrastructure and delivery systems. The
 
 There are two complementary perspectives: **where the platform runs** and **what IaC Stack is used for**. Choose a topology for ownership and isolation, then combine it with the usage patterns that fit your team.
 
+The reference diagrams use Argo Workflows for execution. With [Tekton]({{< relref "/docs/getting-started/tekton-kind" >}}), substitute a Pipeline and PipelineRun at that layer. Argo CD, where shown, delivers manifests.
+
 ## Platform engineering
 
 | Architecture | When to consider it |

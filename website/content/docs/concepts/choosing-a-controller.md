@@ -11,12 +11,12 @@ IaC Stack Controller bridges existing Terraform/OpenTofu automation and Kubernet
 | Dimension | IaC Stack Controller | Tofu Controller | Burrito |
 | --- | --- | --- | --- |
 | Primary focus | API-first lifecycle with user-defined execution | GitOps reconciliation of OpenTofu/Terraform for Flux | Kubernetes Terraform automation, drift and PR/MR workflows |
-| Execution unit | Registered Argo WorkflowTemplate, selected per stack | Terraform resource and runner pods, managed by the controller | TerraformRepository, TerraformLayer and runner pods |
+| Execution unit | Argo WorkflowTemplate or Tekton Pipeline selected by the stack | Terraform resource and runner pods, managed by the controller | TerraformRepository, TerraformLayer and runner pods |
 | Customization | Team defines workflow stages, images, policy, approval and backend; reports through the execution contract | Configurable runners, plan/apply options, approvals and Flux sources | Configurable runner pod spec, remediation and PR/MR workflow |
-| Existing automation | Adapt existing pipeline logic to Argo and the contract; preserve state ownership and validate handoff | Adopt existing IaC through its GitOps reconciliation model | Configure repositories/layers and runner automation |
-| Trade-off | Requires maintaining Argo Workflows and a trustworthy contract-compatible pipeline | Strong fit when adopting Flux's model and runner lifecycle | Strong fit for repository and pull-request-driven Terraform operations |
+| Existing automation | Adapt existing steps to the execution contract and preserve state ownership | Adopt existing IaC through its GitOps reconciliation model | Configure repositories/layers and runner automation |
+| Trade-off | Requires a workflow engine and a trusted pipeline compatible with the contract | Strong fit when adopting Flux's model and runner lifecycle | Strong fit for repository and pull-request-driven Terraform operations |
 
-Each project offers customization and drift-related features. This is not a benchmark, exhaustive feature matrix or claim that alternatives cannot implement equivalent integrations. For IaC Stack Controller, the current validated engines are Terraform/OpenTofu with Argo; other integrations are not yet supported.
+The comparison covers common starting points. In IaC Stack, Argo Workflows and Tekton Pipelines orchestrate steps. Terraform and OpenTofu are tools the runner can execute.
 
 ## Why choose workflow ownership?
 

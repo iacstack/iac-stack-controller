@@ -38,7 +38,14 @@
       {{- end -}}
     {{- end -}}
     {{- $content = replace $content (printf "%s#" $parent.RelPermalink) "#" -}}
-    {{- $content | safeHTML -}}
+    {{- with $.Get 3 -}}
+      <details class="iac-policy-source">
+        <summary>{{ . }}</summary>
+        {{ $content | safeHTML }}
+      </details>
+    {{- else -}}
+      {{ $content | safeHTML }}
+    {{- end -}}
   {{- end -}}
 {{- else -}}
   {{- errorf "Missing Quickstart companion %s" $path -}}

@@ -24,7 +24,7 @@ Depois de verificar a ServiceAccount no Kind, teste [drift]({{< relref "/docs/tu
 
 O quickstart Kind registra a decisão em `IaCStackApproval`. Apenas o exercício separado de aprovação nativa usa o formulário do Argo. [Contrato de aprovação gerenciada](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md)
 
-**Nginx e Ansible (prévia separada):** o [laboratório independente em Kind](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.pt-BR.md) configura Nginx com um ConfigMap. Usa a versão anterior v0.3 e não foi homologado na v0.4. A receita de drift acima usa Terraform ou OpenTofu, não Ansible.
+**Nginx e Ansible (prévia separada):** o [laboratório independente em Kind](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.pt-BR.md) configura Nginx com um ConfigMap. É um exemplo de desenvolvimento independente. A receita de drift acima usa Terraform ou OpenTofu, não Ansible.
 
 ## Labs na AWS com EKS
 

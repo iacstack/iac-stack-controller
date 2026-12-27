@@ -12,7 +12,7 @@ Exija EKS Pod Identity com tags de sessão, nós Linux amd64, acesso a GitHub, G
 
 ## 1. Confirme a identidade antes de criar recursos {#eks-identity}
 
-Selecione as credenciais e o kubeconfig do sandbox. Execute um bloco por vez. Pare se houver erro. Anote os nomes e IDs em local privado para a [limpeza]({{< relref "/docs/eks-labs/s3-cleanup" >}}).
+Selecione as credenciais do sandbox. Use um [kubeconfig do EKS](https://docs.aws.amazon.com/cli/latest/reference/eks/update-kubeconfig.html) separado para esta sessão. Execute um bloco por vez. Pare se houver erro. Anote os nomes e IDs em local privado para a [limpeza]({{< relref "/docs/eks-labs/s3-cleanup" >}}).
 
 ```bash
 set -eo pipefail
@@ -21,7 +21,6 @@ export AWS_PAGER=""
 read -rp 'AWS region: ' AWS_REGION
 export AWS_REGION
 read -rp 'EKS cluster: ' EKS_CLUSTER
-kubectl config current-context
 aws sts get-caller-identity
 aws eks describe-cluster --name "$EKS_CLUSTER" --query 'cluster.[arn,status,endpoint,resourcesVpcConfig.vpcId]'
 ```
@@ -29,6 +28,11 @@ aws eks describe-cluster --name "$EKS_CLUSTER" --query 'cluster.[arn,status,endp
 Exija `ACTIVE`. Confira conta, região, VPC e endpoint com os registros do lab. As verificações exigem o ARN do cluster no kubeconfig.
 
 ```bash
+export KUBECONFIG="$PWD/argo-eks.yaml"
+test ! -e "$KUBECONFIG"
+aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER" --kubeconfig "$KUBECONFIG"
+kubectl config current-context
+kubectl get nodes
 AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 ARN="arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
 ENDPOINT=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.endpoint --output text)

@@ -4,7 +4,7 @@ description: Envie e acompanhe uma RunRequest sem alterar a declaração da Stac
 weight: 64
 ---
 
-Use uma stack descartável já reconciliada, controller/CRDs/runner v0.6.0 compatíveis, Bash, jq e uma identidade Kubernetes autorizada para o alvo. Este exercício documenta o caminho pela API observado no teste de campo EKS; o lab limpo com aprovação gerenciada e a ausência de GitOps redundante ainda não foram homologados. Não use o runner legado EKS v0.4.0 para esse pedido. Não é uma integração EventBridge.
+Use uma stack de teste verificada, componentes v0.8.0, Bash, jq e permissão para criar o pedido. O exercício usa a API Kubernetes.
 
 ## 1. Solicite a execução da definição sem mudanças
 
@@ -45,12 +45,12 @@ kubectl -n "$NS" get iacstackrunrequest "$REQUEST" -o json |
 kubectl iacstack status "$STACK" -n "$NS"
 ```
 
-O caso bem-sucedido no EKS v0.6.0 terminou como `Succeeded / NoChanges`. O runner v0.4.0 anterior falhou em Terraform-Validate. Ambos foram seguidos por uma execução GitOps separada sem edição de spec naquela sessão. Uma execução posterior pode substituir o status e a seleção de logs atuais da stack. Preserve nome, namespace e UID do workflow do pedido individual; se retido e autorizado, inspecione os steps daquele workflow no Argo em vez de atribuir ao pedido os logs da execução seguinte. `DERIVED_REQUEST` descreve outro slot de reconciliação.
+Espere `Succeeded / NoChanges` para um plano sem mudanças confirmado. Guarde o nome, namespace e UID do workflow no pedido. Outras tentativas podem substituir o status atual da stack. `DERIVED_REQUEST` descreve outro recurso de reconciliação.
 
 Se houver um plan com mudanças, siga o [contrato de aprovação]({{< relref "/docs/operations/approval" >}}) configurado. O pedido externo nunca concede aprovação.
 
 ## 3. Entenda overrides inválidos e retenção
 
-Só podem ser sobrescritos nomes de inputs existentes e autorizados explicitamente por `spec.allowedOverrides`; sem regras, overrides são negados. Uma chave não declarada foi recusada como `InvalidOverrides`, sem reservar execução no lab. Consulte a [referência da API]({{< relref "/docs/reference/run-requests" >}}) para conferir nomes, valores string e limites. Evite alterar a allowlist apenas para executar um evento rejeitado. Preserve registros para deduplicação e diagnóstico conforme a política de retenção da plataforma; não exclua um registro ativo ou de fechamento desconhecido para cancelar a execução.
+Só podem ser sobrescritos nomes de inputs existentes e autorizados explicitamente por `spec.allowedOverrides`; sem regras, overrides são negados. Uma chave não declarada foi recusada como `InvalidOverrides`, sem reservar execução no lab. Consulte a [referência da API]({{< relref "/docs/reference/run-requests" >}}) para conferir nomes, tipos JSON e limites. Evite alterar a allowlist apenas para executar um evento rejeitado. Preserve registros para deduplicação e diagnóstico conforme a política de retenção da plataforma; não exclua um registro ativo ou de fechamento desconhecido para cancelar a execução.
 
-A homologação futura deverá demonstrar uma execução efetiva para uma base convergida e sem alterações, acesso histórico a steps/logs e diagnóstico útil de overrides. Não interprete esses objetivos como comportamento já entregue.
+Para tentativas retidas, consulte [histórico e logs por sequência]({{< relref "/docs/reference/operator-cli" >}}#history).

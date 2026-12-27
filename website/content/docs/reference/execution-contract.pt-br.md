@@ -79,7 +79,7 @@ A CLI de execução implementa o protocolo do lado do workflow. Um runner própr
 
 Para a sintaxe completa dos comandos, mapeamento de outputs, semântica dos resultados e códigos de falha do claim, use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}). Consulte a [especificação completa do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) para regras de identidade, envelopes e lifecycle.
 
-## Tentativas individuais (v0.5.0)
+## Tentativas individuais
 
 Um pedido individual acrescenta `intent.runRequest` com name, UID, baseIntentHash e overridesHash. O hash efetivo vincula identidade e inputs congelados. Os dois modos exigem integração com autorização e CLI do runner compatível com o envelope. Defina `IACSTACK_WORKFLOW_UID` como Argo `{{workflow.uid}}` no Pod do claim; controller/CLI recusam identidade divergente. O caminho legado sem handshake acima não atende pedidos individuais.
 

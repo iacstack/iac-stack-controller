@@ -4,27 +4,30 @@ type: docs
 weight: 1
 ---
 
-O IaC Stack coordena provisionamento e operações de infraestrutura por meio de intenções na API do Kubernetes. O motor de workflow (Argo Workflows ou Tekton Pipelines) executa a automação, mantendo suas ferramentas, identidades e regras.
+O IaC Stack é um plano de controle para infraestrutura como código no Kubernetes. Integre um workflow que você já usa ao contrato de execução e acompanhe cada mudança desde o pedido até a verificação do resultado.
 
-## Comece aqui
+## Rode a primeira stack
 
-**Novo no IaC Stack?** Comece pelos [seis Quickstarts]({{< relref "/docs/getting-started" >}}). Escolha Argo ou Tekton e um ambiente: Kind local, Kubernetes existente ou AWS EKS. Você vai instalar, registrar uma automação, declarar uma stack, aprovar o plano e validar o resultado.
+[Comece localmente com Kind e Argo Workflows]({{< relref "/docs/getting-started/quickstart" >}}). Revise uma mudança do OpenTofu, aprove o plano e leia `Hello from Kind` na ServiceAccount criada. Esse teste dispensa conta AWS.
 
-[Avalie os requisitos de adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
+[Prefere Tekton, um cluster existente ou EKS? Compare os seis quickstarts.]({{< relref "/docs/getting-started" >}})
 
-## Arquiteturas de referência
+## Reaproveite suas automações
 
-[Explore oito arquiteturas de referência]({{< relref "/docs/reference-architectures" >}}): topologias de plataforma, provisionamento governado, Day 2, autosserviço e workflows orientados a eventos.
+- [Gere e valide um workflow localmente]({{< relref "/docs/getting-started/generate" >}}) para Argo Workflows ou Tekton Pipelines.
+- Integre [um módulo Terraform ou OpenTofu]({{< relref "/docs/tutorials/bring-your-own" >}}), [um playbook Ansible]({{< relref "/docs/tutorials/ansible" >}}) ou [um script de shell]({{< relref "/docs/tutorials/day2-scripts" >}}).
+- [Avalie a adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}) e [compare oito arquiteturas de referência]({{< relref "/docs/reference-architectures" >}}).
 
-## Operação e CLI
+## Adicione controles conforme a necessidade
 
-[Diagnostique uma stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) ou consulte o [ciclo de vida do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).
+| Dúvida | Guia |
+| --- | --- |
+| Qual etapa falhou ou precisa de aprovação? | [Status, etapas e logs]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) · [CLI de operação]({{< relref "/docs/reference/operator-cli" >}}) |
+| O que mudou fora do workflow? | [Teste de drift no Kind]({{< relref "/docs/tutorials/manual-drift" >}}) · [Painel no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
+| Quando uma correção periódica pode começar? | [Cron, intervalos e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) |
+| Como solicito uma única operação? | [RunRequest]({{< relref "/docs/reference/run-requests" >}}) · [Exemplo prático]({{< relref "/docs/tutorials/manual-run-request" >}}) |
+| Como um time pode pedir seu próprio ambiente? | [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) |
 
-## Referência técnica
+[Arquitetura]({{< relref "/docs/architecture" >}}) · [API e contrato]({{< relref "/docs/reference" >}}) · [Atualizações via Helm]({{< relref "/docs/operations/helm-lifecycle" >}})
 
-[Veja a API e o contrato]({{< relref "/docs/reference" >}}) antes de integrar um workflow ou configurar acesso.
-
-## Trilhas práticas
-
-- [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}): acompanhe status, etapas, logs e aprovações.
-- [Execuções sob demanda]({{< relref "/docs/reference/run-requests" >}}) e [gatilhos de reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): entenda operações Day 2.
+O [plugin do Backstage](https://github.com/iacstack/backstage-plugin-iacstack) e o [servidor MCP](https://github.com/iacstack/iacstack-mcp) são projetos independentes. Confira as versões compatíveis e as permissões de cada projeto antes de conectá-lo a um cluster.

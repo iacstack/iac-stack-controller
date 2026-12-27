@@ -10,7 +10,7 @@ Already use IaC Stack, Prometheus and Grafana? Import the reference dashboard to
 
 ## Before you start
 
-Use Controller **v0.5.0 or later**, an existing Prometheus and Grafana, and at least one watched IaCStack. Prometheus needs network access to the Controller Pods and Kubernetes discovery permission in their namespace. Grafana's backend must reach Prometheus. These steps connect the tools you already operate; the Controller chart installs neither tool.
+Use Controller **v0.8.0**, an existing Prometheus and Grafana, and at least one watched IaCStack. Prometheus needs network access to the Controller Pods and Kubernetes discovery permission in their namespace. Grafana's backend must reach Prometheus. These steps connect the tools you already operate; the Controller chart installs neither tool.
 
 ## 1. Connect Prometheus
 

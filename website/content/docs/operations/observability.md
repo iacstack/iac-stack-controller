@@ -21,7 +21,7 @@ To trace one stack across these signals, use the [troubleshooting guide]({{< rel
 For one affected stack, start with [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 The complete [metrics contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/observability-contract.md) defines labels, freshness, replica semantics and known limits. For a guided setup, use [Your fleet in Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).
 
-## Five snapshot metrics in v0.6.0
+## Five snapshot metrics
 
 | Metric | Interpretation |
 | --- | --- |

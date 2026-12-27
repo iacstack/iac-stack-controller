@@ -1,24 +1,12 @@
 ---
 title: IaC Stack Controller
-description: Controller Kubernetes para orquestrar provisionamento e operações de Day 2 com Terraform, OpenTofu, Ansible e scripts.
+description: O IaC Stack é um plano de controle open source para infraestrutura como código no Kubernetes. Reaproveite seus workflows e acompanhe planos, aprovações e drift.
 ---
 
-**Orquestre mudanças de infraestrutura no Kubernetes**
+**Seu plano de controle para infraestrutura como código**
 
-v0.8.0 · [Executar sob demanda]({{< relref "/docs/operations/orchestration#executar-sob-demanda" >}}) · [Monitorar e corrigir drift]({{< relref "/docs/operations/orchestration#monitorar-e-corrigir-drift" >}})
+Declare o que você precisa no Kubernetes. O IaC Stack coordena seus workflows no Argo Workflows ou no Tekton Pipelines e acompanha cada mudança do pedido à verificação.
 
-IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
+Reaproveite [módulos Terraform e OpenTofu]({{< relref "/docs/tutorials/bring-your-own" >}}), [playbooks Ansible]({{< relref "/docs/tutorials/ansible" >}}) e [scripts Bash com a AWS CLI]({{< relref "/docs/tutorials/day2-scripts" >}}) em operações de Day 2. Revise planos, aprove mudanças, detecte drift e reconcilie a infraestrutura.
 
-A v0.8.0 permite usar templates nativos por nome e consultar execuções retidas com o plugin kubectl. Argo é o padrão. Tekton Pipelines é suportado e exige configuração explícita.
-
-> [Baixe o plugin v0.8.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) e confira o SHA-256 antes de instalar.
-
-Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.
-
-Escolha um guia e siga até a limpeza. Use [o plugin]({{< relref "/docs/getting-started/install-cli" >}}) para revisar o plano e aprovar ou rejeitar a mudança. Use o plugin, o chart e o runner da v0.8.0 juntos.
-
-[Kubernetes · PVC]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind · PVC]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS · S3]({{< relref "/docs/eks-labs/s3" >}})
-
-[Ver os seis Quickstarts de Argo e Tekton]({{< relref "/docs/getting-started" >}})
-
-- [Integre IaC Policy Gate]({{< relref "/docs/tutorials/policy-gate" >}}): aprenda Plan → Gate → apply, revisão ou bloqueio; [reforce seu workflow]({{< relref "/docs/tutorials/secure-workflows" >}}) em um guia separado.
+[Testar Kind + Argo]({{< relref "/docs/getting-started/quickstart" >}}) · [Kind + Tekton]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Ver os seis quickstarts]({{< relref "/docs/getting-started" >}}) · [Integrar meu workflow]({{< relref "/docs/tutorials/bring-your-own" >}})

@@ -4,7 +4,7 @@ description: Configure the workflow that plans, reviews, and applies stack chang
 weight: 10
 ---
 
-Argo Workflows is the execution engine. The controller hands it a stack intent. Your team defines the pipeline that will run, including its images, stages, credentials and decision points.
+Argo Workflows is the default execution engine. The controller hands it a stack intent. Your team defines the pipeline that will run, including its images, stages, credentials and decision points.
 
 ## Workflow, WorkflowTemplate, and alias
 

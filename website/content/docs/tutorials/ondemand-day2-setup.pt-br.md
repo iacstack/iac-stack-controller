@@ -5,11 +5,11 @@ description: Runner personalizado, namespaces dedicados e permissões por alvo n
 weight: 65
 ---
 
-O [guia de Day 2]({{< relref "/docs/tutorials/ondemand-day2" >}}) começa pelo workflow. Este setup assume Argo e Controller/CLI v0.5.0 já instalados. Não instala infraestrutura cloud nem publica imagem.
+O [guia de Day 2]({{< relref "/docs/tutorials/ondemand-day2" >}}) começa pelo workflow. Este setup assume Argo e Controller/CLI v0.8.0 já instalados. Não instala infraestrutura cloud nem publica imagem.
 
 ## Runner e namespaces
 
-Use uma imagem confiável com **Bash, jq, sha256sum, kubectl e a CLI iacstack v0.5.0 correspondente**, além de `/tmp` gravável pelo UID 10001. Os runners comuns de Terraform/OpenTofu não incluem kubectl; a v0.4.0 não suporta esta funcionalidade. O [guia de runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) explica como estender ferramentas; preserve avisos de terceiros e obrigações de fontes. Estenda um runner v0.5.0 publicado com kubectl ou use uma imagem confiável equivalente fornecida pelo time. Pine a imagem personalizada resultante de forma imutável; ela é separada dos runners comuns publicados.
+Use uma imagem confiável com **Bash, jq, sha256sum, kubectl e a CLI iacstack v0.8.0 correspondente**, além de `/tmp` gravável pelo UID 10001. Os runners comuns de Terraform/OpenTofu não incluem kubectl. O [guia de runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) explica como estender ferramentas; preserve avisos de terceiros e obrigações de fontes. Estenda um runner v0.8.0 publicado com kubectl ou use uma imagem confiável equivalente fornecida pelo time. Fixe a imagem personalizada resultante de forma imutável; ela é separada dos runners comuns publicados.
 
 ```bash
 set -euo pipefail

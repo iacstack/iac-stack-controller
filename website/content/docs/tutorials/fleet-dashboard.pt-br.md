@@ -10,7 +10,7 @@ Já tem IaC Stack, Prometheus e Grafana? Importe o dashboard de referência e ac
 
 ## Antes de começar
 
-Use o Controller **v0.5.0 ou posterior**, Prometheus e Grafana já instalados e pelo menos uma IaCStack observada. O Prometheus precisa alcançar os Pods do Controller e ter permissão de descoberta no namespace deles. O backend do Grafana precisa alcançar o Prometheus. Estes passos conectam as ferramentas que você já opera; o chart do Controller não instala nenhuma delas.
+Use o Controller **v0.8.0**, Prometheus e Grafana já instalados e pelo menos uma IaCStack observada. O Prometheus precisa alcançar os Pods do Controller e ter permissão de descoberta no namespace deles. O backend do Grafana precisa alcançar o Prometheus. Estes passos conectam as ferramentas que você já opera; o chart do Controller não instala nenhuma delas.
 
 ## 1. Conecte o Prometheus
 

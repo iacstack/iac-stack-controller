@@ -12,4 +12,4 @@ weight: 25
 - [Individual requests and overrides]({{< relref "/docs/reference/run-requests" >}}).
 
 - [Observability: metrics, health and alerting]({{< relref "/docs/operations/observability" >}}).
-- [v0.6.0]({{< relref "/docs/reference/qualification-v060" >}}).
+- [Checks, retries and approval]({{< relref "/docs/reference/qualification-v060" >}}).

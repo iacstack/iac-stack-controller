@@ -1,10 +1,10 @@
 ---
 title: Troubleshooting
-description: Trace an IaCStack from its resource status to the failing step in Argo.
+description: Follow an attempt from IaCStack status to Argo or Tekton tasks.
 weight: 5
 ---
 
-Start with the affected stack. Its status shows what the controller observed. The Workflow and its Pods show where the pipeline stopped. These commands use the [quickstart]({{< relref "/docs/getting-started" >}}) namespaces. Substitute the values from your environment.
+Start with the stack. For Tekton, [check the PipelineRun](#tekton). The detailed Workflow walkthrough below uses Argo. Substitute the names and namespaces from your environment.
 
 On an existing installation, the new columns require the updated CRD. See [Helm upgrades]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
@@ -25,6 +25,18 @@ Grant named `get` access to the stack and, to diagnose requests, its same-name r
 [JSON fields, request states, and examples](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md#inspect-one-request)
 
 If you see `ExecutionMissing`, confirm the previous Workflow and executor have stopped before requesting another run. If technical authorization is disabled in the workflow, the controller cannot use that control to fence an apply that may still be running. Check the target for partial changes and verify the state lock.
+
+## Inspect Tekton tasks {#tekton}
+
+For the PVC quickstart, use the stack namespace for the plugin and the execution namespace for native resources. In the S3 guide use `manual-approval-security-group` and `tekton-s3`.
+
+```bash
+kubectl iacstack steps hello-stack -n platform-system --verbose
+kubectl -n tekton-pvc get pipelineruns,taskruns,customruns
+kubectl iacstack logs hello-stack -n platform-system --step plan
+```
+
+Match the recorded UID to the PipelineRun. A waiting CustomRun has no Pod logs. Check the pending `plan` and permission to read the specific review Secret. For a stuck TaskRun, check the PVCs, image digest and kit commit. [Task roles]({{< relref "/docs/reference/tekton-roles" >}}) explain which results count.
 
 ## 1. Check the resource and its events
 

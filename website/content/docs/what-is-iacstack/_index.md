@@ -5,25 +5,20 @@ description: Learn the components and the flows for creation, drift detection, a
 weight: 1
 ---
 
-IaC Stack Controller is a Kubernetes controller written in Go that orchestrates infrastructure provisioning and Day-2 operations. It extends the Kubernetes API with the `IaCStack` resource, watches the declared intent, and coordinates its reconciliation through workflows executed by Argo Workflows.
 
-A Terraform or OpenTofu pipeline can provision infrastructure. The platform engineering challenge is offering a common way for teams to request changes and track them without making every team build and operate its own pipeline. An apply also doesn't, on its own, keep track of whether the infrastructure still matches what was requested.
+A team needs an environment. Your module already creates it, but who can request it? Where can they see a pending approval? A week later, how do you know the environment still matches the request?
 
-IaC Stack connects the two through a common execution contract. An `IaCStack` records the intent in Kubernetes and shows the outcome there. The controller coordinates eligible runs; Argo Workflows executes the registered workflow. That workflow can provision infrastructure with Terraform or OpenTofu, maintain configuration with Ansible, or run scripts for Day-2 operations. A schedule or a reconciliation request through the Kubernetes API can trigger a run, but does not bypass the workflow's configured policies or approvals.
+IaC Stack is an open-source control center for infrastructure on Kubernetes. The team declares an `IaCStack` with the workflow and inputs. The controller checks dependencies, coordinates each attempt and records the outcome on that same resource. The workflow runs your module, playbook or script and verifies the result.
 
-## In two minutes
+## Start with one automation
 
-- **What it does:** lets teams declare, reconcile, and track infrastructure changes through Kubernetes.
-- **What you install:** IaC Stack Controller and Argo Workflows in Kubernetes. Argo Workflows is the supported execution engine; Argo CD is optional. A Kubernetes installation can use your existing cluster; a disposable local quickstart needs no cloud account.
-- **What you keep:** existing modules, state backend, and scripts. GitHub Actions or GitLab CI can request reconciliation if authorized, but cannot run as an IaC Stack execution engine. Port the execution steps to an Argo WorkflowTemplate, not the state.
+1. **Connect it.** The platform team registers an Argo `WorkflowTemplate` or a Tekton `Pipeline`. A shared [execution contract]({{< relref "/docs/reference/execution-contract" >}}) defines the inputs and results. Your team chooses the tools, runner identity and checks.
+2. **Make it available.** Submit a stack with `kubectl` or let Argo CD or Flux sync it from Git. An authorized user can request an operation and follow it with [the CLI]({{< relref "/docs/reference/operator-cli" >}}).
+3. **Decide what happens later.** Run maintenance [on demand]({{< relref "/docs/reference/run-requests" >}}) or [schedule reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) to find drift. You can start with read-only checks and add a review or a window for periodic repairs.
 
-[Run a first stack on Kubernetes]({{< relref "/docs/getting-started/helm" >}}) · [Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}})
+[Try a local stack]({{< relref "/docs/getting-started/quickstart" >}}) · [Connect an existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}})
 
-## Why use it?
-
-The platform team keeps its existing modules, state backend, and rules for executing changes. A team requesting infrastructure specifies inputs and selects a registered workflow instead of rebuilding that automation. The workflow can apply directly, wait for a review, or use a policy to decide. If a drift check finds an out-of-band change, the workflow determines whether to report it, request approval, or correct it.
-
-## What it does not replace
+## Who owns what?
 
 - **Your tools and state.** IaC Stack coordinates reconciliation and records the result. Terraform or OpenTofu still manages your infrastructure through its own backend. The team keeps its modules, state, and locking configuration.
 - **Your workflow engine or general-purpose CI.** The engine runs the registered pipeline. Argo Workflows is the default. Tekton Pipelines is supported through explicitly configured authorized profiles. To reuse GitHub Actions scripts, adapt them to the IaCStack execution contract. Keep pull request checks in your CI system.
@@ -36,17 +31,18 @@ A CustomResourceDefinition, or CRD, adds the `IaCStack` type to Kubernetes. Each
 | --- | --- |
 | **`IaCStack` CRD** | Adds an API resource for declaring a stack's source, inputs, workflow and lifecycle rules. The resource status shows the outcome. |
 | **Controller written in Go** | Watches stacks, evaluates dependencies and suspension, schedules executions and drift checks, and records results. |
-| **Argo Workflows** | Runs the chosen pipeline. It orchestrates its steps, Pods, and configured approvals. |
+| **Argo Workflows** | Creates a Workflow from a WorkflowTemplate. A managed review uses a suspend step. |
+| **Tekton Pipelines** | Runs a Pipeline as a PipelineRun. TaskRuns publish results. A CustomRun waits for a managed decision. |
 | **Runner** | The container that runs the scripts and tools selected by the workflow. |
 | **Your pipeline** | Defines the stages, policy and approval gates, tools, and outputs. A Terraform or OpenTofu pipeline can resolve the source and backend, plan, and apply. |
 
-The operator registers pipelines as integrations. A stack selects one through `spec.workflowRef.name`. Start with an example or register your own pipeline with your team's images, stages and governance. [Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Component responsibilities]({{< relref "/docs/architecture" >}})
+The operator registers pipelines as integrations. A stack selects one through `spec.workflowRef.name`. Start with an example or register your own pipeline with your team's images, stages and governance. [Configure workflows in Argo]({{< relref "/docs/how-it-works/argo-workflows" >}}) · [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) · [Component responsibilities]({{< relref "/docs/architecture" >}})
 
 ## How it works {#how-it-works}
 
 {{< execution-flow >}}
 
-The controller receives the intent and starts a run in Argo from the registered `WorkflowTemplate`. The template defines the step order, runner image, and scripts. The pipeline reads the intent and publishes its result; the controller watches the Workflow and updates stack status. If the workflow requires manual approval, Argo pauses for a person to decide. Technical authorization, when enabled, is a separate check by the controller before apply.
+The controller resolves `workflowRef.name` against a static alias or an authorized profile. The selected engine runs the steps. In the manual guides the reviewer approves the exact plan, then the controller checks authorization and the runner claims the attempt before writing.
 
 The Go binary `iacstack` helps the pipeline read intent and produce a result in the format the controller expects. You can change the image, tools, and steps. The execution contract is what keeps the integration working.
 

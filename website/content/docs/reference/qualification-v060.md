@@ -1,15 +1,11 @@
 ---
-title: v0.6.0
+title: Checks, retries and approval
+slug: execution-controls
+aliases: ["/docs/reference/qualification-v060/"]
 weight: 28
 ---
 
-Test the upgrade in isolation. Verify the [published digests](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.6.0) before installation. Argo is the default. Tekton is experimental. Select it per registered alias with a pinned Pipeline spec and the corresponding RBAC. A Tekton-only installation does not require Argo. In a mixed installation, use separate service accounts, namespaces or permissions as appropriate. Changing the alias of a live execution may invalidate its binding.
-
-## Upgrade from v0.5.0
-
-Inventory active attempts, approvals, pending requests, workflow identities, saved plans and state versions. Quiesce new work and settle in-flight changes. Preserve namespace, stack UID, alias, source revision and backend key. Check your release-specific chart and image digests. Apply the seven CRDs from that same distribution in place before upgrading Helm. Helm does not upgrade CRDs automatically. Keep the four existing CRDs. The additions are IaCStackClaim, IaCStackRetryRequest and IaCStackCheckRequest. Verify the old stack, resource, state lineage and a new revision before enabling new capabilities.
-
-Only consider a quiescent rollback for a legacy-compatible stack that has never depended on the new controls. Keep all CRDs and state. The old binary cannot enforce remediation windows, claims, Tekton gates or the new requests. Stop and reconcile external state if an outcome is unknown. Never remove a CRD to undo an upgrade.
+**v0.8.0** Inspect the current attempt before choosing an action. See [cron and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) for scheduling and [Helm lifecycle]({{< relref "/docs/operations/helm-lifecycle" >}}) for migration.
 
 ## Operator commands
 
@@ -18,11 +14,26 @@ Choose the command for the situation. Each submission requires Kubernetes author
 ```sh
 kubectl iacstack status consumer -n team -o json
 kubectl iacstack impact source -n team -o json
+```
+
+For an isolated read-only check, choose a new name.
+
+```sh
 kubectl iacstack check consumer -n team --name inspect-42 -o json
 kubectl get iacstackcheckrequest inspect-42 -n team -o json
+```
+
+For a pending change, inspect the plan.
+
+```sh
 kubectl iacstack steps consumer -n team
 kubectl iacstack logs consumer -n team --step plan
 kubectl iacstack plan consumer -n team
+```
+
+Only for a confirmed eligible failure, set `FAILED_UID` from the failed execution before submitting a retry.
+
+```sh
 kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 ```
 

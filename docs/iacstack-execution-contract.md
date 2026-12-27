@@ -103,7 +103,7 @@ Mantenha os arquivos privados e remova-os após o uso. Nunca avalie inputs como 
 
 [ADR 0018](adr/0018-native-json-inputs.md) · [RunRequest](run-request-api.md#typed-replacements)
 
-### Solicitação individual (v0.5.0)
+### Solicitação individual
 
 Uma tentativa de `IaCStackRunRequest` inclui opcionalmente `intent.runRequest`
 com `name`, `uid`, `baseIntentHash` e `overridesHash`. O hash da intenção efetiva
@@ -148,7 +148,7 @@ O resultado aceita `NoChanges` sem alteração para `apply`, `Verified` após al
 
 Os diagnósticos opcionais são `reason`, `message` e `details` como mapa curto de strings. Códigos técnicos, hashes adequados para consulta e mensagens curtas são aceitos. Mantenha segredos, planos, state e configuração sensível fora dos parâmetros e do status. A lógica de autorização usa os campos tipados. O adapter recusa envelopes incompatíveis, duplicados, maiores que 4 KiB, de identidade divergente ou com resultados contraditórios.
 
-Configure os papéis de saída do registro com as chaves abaixo, disponíveis desde a v0.4.0 e mantidas na v0.5.0:
+Configure os papéis de saída do registro com as chaves abaixo.
 
 | Chave de saída do alias | `globalName` de referência no Argo |
 | --- | --- |
@@ -235,5 +235,5 @@ manual preservam as verificações de aprovação humana e autorização técnic
   não concede novas permissões aos respectivos Workflows.
 - Atualizações compatíveis preservam os aliases e as tentativas reservadas.
   Documente a migração antes de descontinuar uma interface. Os envelopes legados não
-  precisam de migração. O recurso individual da v0.5.0 requer atualização
+  precisam de migração. O recurso individual requer atualização
   explícita dos CRDs e runner compatível, como descrito acima.

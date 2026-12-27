@@ -3,7 +3,7 @@ title: API da IaCStack
 weight: 10
 ---
 
-**v0.8.0** A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
+**v0.8.0** O chart instala sete CRDs. Atualize os schemas antes de habilitar as novas opções.
 
 ## Sete recursos por namespace
 
@@ -13,7 +13,7 @@ Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atua
 | --- | --- |
 | `IaCStack` | Declara intenção persistente, referência de workflow e ciclo de vida. Consulte observações e condições em status. |
 | `IaCStackReconcileRequest` | Pede reconciliação no modo contínuo. O mesmo objeto agrupa avanços de `spec.sequence` e se vincula a `spec.stackUID`. |
-| `IaCStackRunRequest` | Registra uma operação OnDemand individual imutável, com referência da stack e `runtimeOverrides` validados. Consulte o status do pedido. |
+| `IaCStackRunRequest` | Registra uma operação imutável em `Continuous` ou `OnDemand`, com referência da stack e `runtimeOverrides` validados. Consulte o status do pedido. |
 | `IaCStackApproval` | Registra uma decisão para os UIDs da stack e da execução, o nó e o plano exatos. Inclua `reviewDigest` quando a integração exigir. |
 | `IaCStackClaim` | O runner confiável solicita autorização técnica vinculada à concessão vigente. Reserve essa permissão à integração. |
 | `IaCStackRetryRequest` | Pede nova tentativa de uma falha elegível. O pedido imutável preserva origem, snapshot, identidade da stack e execução anterior. O RunRequest terminal permanece encerrado. |

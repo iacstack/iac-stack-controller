@@ -4,7 +4,7 @@ description: Observe drift scheduling and the approval boundary in an existing s
 weight: 63
 ---
 
-This is a diagnostic exercise for an existing **disposable, verified Continuous stack**, not the qualified Manual-first lab. The v0.6.0 EKS field test detected an out-of-band tag, paused at the native Argo gate and ran another GitOps execution when the schedule changed. The streamlined managed approval and scheduler-only change behavior remain pending qualification.
+Use a verified, disposable `Continuous` stack. For a first exercise, [repair one annotation on Kind]({{< relref "/docs/tutorials/manual-drift" >}}).
 
 ## 1. Read the baseline
 
@@ -24,7 +24,7 @@ A `DriftCheck` trigger indicates why the execution was scheduled. It does not gu
 
 ## 2. Observe a scheduled execution
 
-Use an existing schedule or, only in a disposable stack whose owners authorize this test, set a short interval in the source declaration (for example `driftCheckInterval: 2m`). Preserve other reconciliation fields. Do not combine interval and cron. For GitOps-managed stacks make this change through Git. In v0.6.0 a schedule edit can start a new GitOps run or cancel a waiting execution. Wait for any such initial run to reach a known terminal state before measuring the periodic trigger.
+Use an existing schedule or set `driftCheckInterval: 2m` on an isolated test stack without cron. Preserve other fields and use Git for GitOps stacks. Check the observed generation. [See cron and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}).
 
 For a real EKS test, verify the AWS identity, region, VPC and exact security group owned by this stack. Use only a lab-only tag not required by policy or another owner; save its original value. In Kind, use the [existing local ConfigMap drift exercise]({{< relref "/docs/kind-labs" >}}#3-change-a-configmap-outside-the-workflow) rather than AWS. Do not change ingress or egress rules for this exercise. After the external edit do not change the stack spec; wait for the next scheduled run.
 
@@ -83,6 +83,6 @@ Expect `[]` if Apply removed the tag. If remediation did not occur, restore only
 
 ## 3. Verify and restore
 
-Record the trigger, sequence, attempt, workflow UID, plan result, approval mode and resource state before and after. A rejection should not mutate the target. If the run is terminal and the experiment is complete, restore any lab-only tag and the original schedule via the same authorized ownership path. A schedule restoration can trigger another run in v0.6.0; inspect the outcome rather than assuming the controller is idle. Do not delete shared state, locks or artifacts.
+Record the trigger, sequence, attempt, UID and outcome. Verify the actual target. Restore the original schedule and any lab-only tag through the same ownership path. Preserve shared state, locks and artifacts.
 
-The target of future qualification is to change the schedule without starting a GitOps Apply, and to correct real drift via managed approval. The current exercise does not establish either behavior. [Schedule configuration]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) · [EKS cleanup]({{< relref "/docs/eks-labs/cleanup" >}}).
+[Schedule configuration]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) · [Argo EKS cleanup]({{< relref "/docs/eks-labs/s3" >}}#cleanup)

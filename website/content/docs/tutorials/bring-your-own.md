@@ -3,14 +3,17 @@ title: Bring your own workflow
 weight: 60
 ---
 
-You can reuse the modules, backend, runner and governance from an existing pipeline, including one currently running on GitHub Actions. Adapt the execution logic into an Argo WorkflowTemplate and connect it through the IaCStack execution contract.
+Start with one operation from an existing pipeline. Keep the module and its state backend. Move the commands that run it into a trusted workflow and connect the inputs and results to the IaC Stack contract.
 
+[Generate and validate a starting point locally]({{< relref "/docs/getting-started/generate" >}}). For Argo Workflows use a `WorkflowTemplate`. For Tekton Pipelines use a `Pipeline` with [contract task roles]({{< relref "/docs/reference/tekton-roles" >}}) and the [platform kit]({{< relref "/docs/getting-started/tekton-setup" >}}). The state handoff below applies to either engine.
+
+For a different kind of automation, see [Ansible playbooks]({{< relref "/docs/tutorials/ansible" >}}) or [shell scripts]({{< relref "/docs/tutorials/day2-scripts" >}}).
 
 ## What you can change and what you must keep
 
 | You own | The integration needs |
 | --- | --- |
-| Module, inputs, images, and stages. HTML reports, OPA, and approval forms are optional. | A registered Argo `WorkflowTemplate` selected by the stack. GitHub Actions YAML does not run directly. |
+| Module, inputs, images, and stages. HTML reports, OPA, and approval forms are optional. | A trusted `WorkflowTemplate` or `Pipeline` that the stack can select. GitHub Actions YAML does not run directly. |
 | Identity, target, backend, and state lock. | A consistent target binding and a single state writer. The pipeline and backend are responsible for those. |
 | When to review plans, remediate drift, or block apply. | Intent and results in the execution contract format. If the alias requires authorization, request and claim it before apply. Human approval is separate. |
 
@@ -20,7 +23,7 @@ Want to see a change before migrating? [Add a real step to a workflow]({{< relre
 
 1. Identify where the old pipeline resolves source and target, plans, reviews and applies.
 2. Package the runner dependencies and the versioned `iacstack` CLI. Alternatively, implement the transport defined in the execution contract.
-3. Give the workflow a dedicated ServiceAccount and configure its Kubernetes and provider access separately for the target and state. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}). Register its alias, template and contract settings in the controller. Select it with `spec.workflowRef.name`.
+3. Give the workflow a dedicated ServiceAccount and configure its Kubernetes and provider access separately for the target and state. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}). Configure an authorized profile for the engine or register a static Argo alias. Select the allowed name with `spec.workflowRef.name`.
 4. Check target identity, backend binding, locking and state ownership. Disable writes from the old pipeline during the handoff.
 5. Run the first plan in a controlled environment. An adoption with identical configuration should report `NoChanges` and preserve resource identities. Exercise a controlled input change before regular use.
 
@@ -28,7 +31,7 @@ Want to see a change before migrating? [Add a real step to a workflow]({{< relre
 
 [Execution contract and CLI]({{< relref "/docs/reference/execution-contract" >}}) · [Operations]({{< relref "/docs/operations" >}})
 
-## Translate the pipeline, not its state
+## Example with Argo Workflows and GitHub Actions
 
 | Existing CI/CD concept | Argo / IaC Stack equivalent |
 | --- | --- |
@@ -42,7 +45,7 @@ Want to see a change before migrating? [Add a real step to a workflow]({{< relre
 
 For example, migrate a GitHub Actions plan/apply job by extracting its shell logic to scripts in your runner or repository. Replace checkout/ref inputs with the validated intent and immutable revision. Preserve the backend configuration, provider lock file and tool versions. Use Argo artifacts or an appropriately scoped PVC to transport a saved plan and the required execution context between Pods. A fresh Pod does not inherit another Pod's files or environment.
 
-## Wire the contract
+## Connect the Argo outputs
 
 - Read `INTENT` and `WORKFLOW`; validate the requested source, operation, target and existing binding.
 - Resolve the immutable revision and backend/target binding, then publish `execution-binding`.

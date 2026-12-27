@@ -1,10 +1,10 @@
 ---
 title: Diagnóstico e solução de problemas
-description: Investigue uma IaCStack do status do recurso até a etapa que falhou no Argo.
+description: Investigue uma tentativa do status da stack até as tarefas do Argo ou Tekton.
 weight: 5
 ---
 
-Comece pela stack afetada. O status mostra o que o controller observou, e o Workflow e seus Pods mostram onde a pipeline parou. Os comandos abaixo usam os namespaces do [quickstart]({{< relref "/docs/getting-started" >}}). Substitua os valores pelos do seu ambiente.
+Comece pela stack. Com Tekton, [confira o PipelineRun](#tekton). O roteiro detalhado sobre Workflow abaixo usa Argo. Use os nomes e namespaces do seu ambiente.
 
 Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja [atualizações com Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
@@ -25,6 +25,18 @@ Conceda `get` apenas na `iacstack` e, para diagnosticar pedidos, também no `iac
 [Campos JSON, estados de pedidos e exemplos](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md#inspect-one-request)
 
 Se aparecer `ExecutionMissing`, confirme que o Workflow e o executor anterior realmente pararam antes de pedir outra execução. Sem autorização técnica no workflow, o controller não pode usar esse controle para impedir um apply que ainda esteja rodando. Confira também se houve mudança parcial no destino e valide o lock do state.
+
+## Investigue as tarefas do Tekton {#tekton}
+
+No quickstart com PVC, use o namespace da stack no plugin e o de execução para os recursos nativos. No guia S3, use `manual-approval-security-group` e `tekton-s3`.
+
+```bash
+kubectl iacstack steps hello-stack -n platform-system --verbose
+kubectl -n tekton-pvc get pipelineruns,taskruns,customruns
+kubectl iacstack logs hello-stack -n platform-system --step plan
+```
+
+Compare o UID registrado com o do PipelineRun. O CustomRun de aprovação não tem logs de Pod. Verifique o `plan` pendente e a permissão de leitura do Secret específico da revisão. Se uma TaskRun parar, confira PVCs, digest da imagem e commit do kit. Consulte os [papéis das tarefas]({{< relref "/docs/reference/tekton-roles" >}}).
 
 ## 1. Confira o recurso e seus eventos
 

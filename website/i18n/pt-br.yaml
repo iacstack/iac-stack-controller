@@ -1,57 +1,52 @@
-iac_home_headline: Orquestre mudanças de infraestrutura no Kubernetes
 iac_version: "v0.8.0"
-iac_demand: Executar sob demanda
-iac_repair: Monitorar e corrigir drift
-iac_home_summary: IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
-iac_home_benefit: Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnóstico no mesmo fluxo, respeitando o RBAC do cluster.
+iac_home_identity: "Orquestração de infraestrutura nativa de Kubernetes"
+iac_home_headline: "Seu plano de controle para infraestrutura como código"
+iac_home_summary: "Reaproveite seus módulos, playbooks e scripts. O IaC Stack coordena execuções no Argo Workflows ou no Tekton Pipelines e acompanha cada mudança do pedido à verificação."
+iac_kind_quickstart: "Testar Kind + Argo"
+iac_home_release_status: "Ver os seis quickstarts"
+iac_reconciliation_demo_link: "Veja uma correção de drift em 42 segundos"
+iac_flow_label: "Terraform · Uma EC2 a partir do Git"
+iac_flow_plan: "Plan"
+iac_flow_plan_desc: "O Terraform propõe uma instância com a tag env=dev. Revise o plano com kubectl."
+iac_flow_apply: "Apply"
+iac_flow_apply_desc: "Após aprovação e autorização, o runner aplica o plano salvo e verifica a instância."
+iac_flow_drift: "Drift"
+iac_flow_drift_desc: "Alguém altera a tag na AWS. A próxima checagem agendada detecta a diferença."
+iac_flow_reconcile: "Reconciliação"
+iac_flow_reconcile_desc: "O workflow segue suas regras de aprovação, restaura env=dev e registra o resultado na stack."
+iac_home_lab_title: "Teste uma mudança real na sua máquina"
+iac_home_lab_intro: "Crie um cluster local e acompanhe um pedido do plano até a aprovação. O OpenTofu cria uma ServiceAccount. Leia a mensagem nela para conferir o resultado. Você pode fazer tudo sem conta na nuvem."
+iac_home_lab_link: "Rodar a primeira stack"
+iac_home_lab_excerpt: "Laboratório local · trecho do status"
+iac_home_lab_result: "Após a aprovação e a verificação, procure por"
+iac_home_use_title: "Reaproveite suas ferramentas"
+iac_home_provision: "Terraform · OpenTofu"
+iac_home_provision_desc: "Provisione uma EC2 com seu módulo."
+iac_home_configure: "Ansible"
+iac_home_configure_desc: "Configure o Nginx e valide a resposta."
+iac_home_operate: "Bash · AWS CLI"
+iac_home_operate_desc: "Agende rotinas de Day 2, como inventário de EC2."
+iac_home_generate: "Gere e valide um workflow localmente"
+iac_home_adopt_title: "Evolua no ritmo do seu time"
+iac_home_govern: "Defina quando corrigir drift"
+iac_home_govern_desc: "Agende checagens por cron ou intervalo e limite as correções automáticas a uma janela de manutenção."
+iac_home_observe: "Acompanhe as stacks no Grafana"
+iac_home_observe_desc: "Use métricas do Prometheus para localizar drift, falhas e stacks que aguardam uma decisão."
+iac_home_share: "Ofereça autosserviço"
+iac_home_share_desc: "Veja como um time pode pedir um ambiente pelo Backstage enquanto a plataforma mantém o workflow."
+iac_home_optional: "Conheça outras formas de controlar ou iniciar uma execução."
 iac_start: Primeiros passos
 iac_tutorials: Explorar workflows
 iac_explore: O que você quer fazer?
 iac_reference: Referência da API e de execução
-iac_flow_declare: Declare a stack
-iac_flow_declare_desc: A IaCStack guarda o módulo, os inputs e o alias do workflow.
-iac_flow_reconcile: Coordene as mudanças
-iac_flow_reconcile_desc: O IaC Stack Controller inicia e acompanha as tentativas.
-iac_flow_execute: Execute sua pipeline
-iac_flow_execute_desc: "O motor registrado executa as etapas e informa o resultado."
 iac_search_empty: Nenhuma página encontrada.
 iac_search_error: A busca está temporariamente indisponível.
 iac_language: Idioma
 iac_product_name: IaC Stack Controller
 iac_what: O que é o IaC Stack Controller?
-iac_pillars: Três princípios
-iac_pillar_adopt: Preserve o que já funciona
-iac_pillar_adopt_desc: Adote infraestrutura, módulos IaC, state e automação existentes sem reconstruir. Valide propriedade e locking primeiro.
-iac_pillar_workflow: Defina seu próprio workflow
-iac_pillar_workflow_desc: Seus workflows, suas regras. Escolha imagens, etapas, aprovações e governança.
-iac_pillar_lifecycle: Reconcilie ao longo do tempo
-iac_pillar_lifecycle_desc: Use a API Kubernetes para reconciliação, dependências, drift e status de execução.
 iac_start_kind: Teste localmente com Kind
-iac_start_kubernetes: "Comece pelo seu cluster de testes"
-iac_kubernetes_quickstart: "Kubernetes existente"
-iac_kind_quickstart: "Kind do zero"
-iac_home_manual_status: "Revise o plano no terminal. Aprove ou rejeite a mudança antes da aplicação. O laboratório EKS gera custos na AWS."
 iac_start_eks: Explore os labs no EKS
-iac_flow_sync: Entregue a partir do Git
-iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.
-iac_flow_label: Da intenção declarada à execução
 iac_eks_quickstart: "EKS e S3"
-iac_home_argo_requirement: "Estes laboratórios usam Argo Workflows por padrão. Tekton é experimental e opcional."
-iac_home_reuse_link: "Veja o que dá para reaproveitar da sua esteira."
-iac_home_kubernetes_requirements: "Use um cluster isolado com StorageClass padrão. Instale o plugin e revise o plano antes de o OpenTofu criar uma ServiceAccount."
-iac_home_kubernetes_next: "Depois de aprovar o plano no guia, confira a mensagem na ServiceAccount"
-iac_home_release_status: "Compare os seis Quickstarts de Argo e Tekton"
-iac_home_gitops: "Próximo passo: sincronize uma stack a partir do Git"
-iac_home_use_title: "O que você pode executar"
-iac_home_use_provision: "Provisione com Terraform ou OpenTofu"
-iac_home_use_provision_desc: "Rode o workflow registrado com seus módulos e backend de state."
-iac_home_use_configure: "Gerencie configuração com Ansible"
-iac_home_use_configure_desc: "Um workflow próprio pode rodar seu playbook para configurar ou manter um sistema."
-iac_home_use_operate: "Automatize rotinas de Day 2"
-iac_home_use_operate_desc: "Rode scripts pelo workflow registrado. Um agendamento ou pedido de reconciliação pela API pode disparar a execução."
-iac_home_optional_controls: "Adicione políticas, aprovações ou checagens de drift conforme o workflow precisar. Um agendamento ou pedido não pula esses controles."
-iac_home_status_intro: "A CLI de operação diagnostica uma stack sem ler o Workflow no Argo. Por exemplo, se você tem uma stack chamada network-uat"
-iac_home_status_link: "Veja permissões e exemplos"
 iac_path_try: Rodar um laboratório
 iac_path_try_desc: "Escolha um cluster de testes existente, um novo Kind local ou uma sandbox EKS."
 iac_path_learn: Entender o produto
@@ -61,17 +56,15 @@ iac_path_integrate_desc: Reaproveite scripts, módulos e state e conecte seu wor
 iac_path_operate: Operar e diagnosticar
 iac_path_operate_desc: Acompanhe stacks, investigue falhas e planeje atualizações.
 iac_execution_title: Do pedido da stack ao resultado
-iac_execution_intent: Declara o que rodar, com quais inputs e qual alias de workflow usar.
+iac_execution_intent: Seleciona o workflow e fornece os inputs.
 iac_execution_yaml_label: Trecho de exemplo da spec de uma IaCStack
-iac_execution_controller: Observa a stack, resolve o alias e cria um Workflow a partir do template cadastrado.
-iac_execution_workflow: Executa a receita. Seu WorkflowTemplate define etapas, comandos, pausas e saídas.
+iac_execution_controller: Resolve o nome, verifica as condições e inicia a execução.
+iac_execution_workflow: Executa um Workflow ou PipelineRun e informa os resultados.
 iac_execution_runner_heading: Pod do runner
 iac_execution_runner: Usa a imagem e a ServiceAccount escolhidas para executar as ferramentas e publicar as saídas.
 iac_execution_return_title: O resultado volta para IaCStack.status
-iac_execution_return: O Argo expõe as saídas do runner. O controller observa o Workflow e atualiza o status da stack.
-iac_home_how: Veja como funciona
-iac_reconciliation_demo_link: Veja a reconciliação de EC2
+iac_execution_return: O controller lê o resultado do motor e atualiza a stack.
 iac_execution_gate_title: Exemplo com aprovação manual e autorização técnica
-iac_execution_gate_review: Revisa e aprova no Argo
+iac_execution_gate_review: Revise e aprove com kubectl
 iac_execution_gate_authorization: Controller autoriza a tentativa atual
 iac_execution_gate_reject: Se a pessoa rejeitar, a execução termina sem Apply.

@@ -4,7 +4,7 @@ description: Configure o workflow que planeja, revisa e aplica mudanças na stac
 weight: 10
 ---
 
-Argo Workflows é o motor de execução. O controller entrega a intenção da stack, e sua equipe define a pipeline que vai rodar, incluindo imagens, etapas, credenciais e pontos de decisão.
+Argo Workflows é o motor de execução padrão. O controller entrega a intenção da stack, e sua equipe define a pipeline que vai rodar, incluindo imagens, etapas, credenciais e pontos de decisão.
 
 ## Workflow, WorkflowTemplate e alias
 

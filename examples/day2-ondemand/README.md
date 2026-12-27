@@ -1,10 +1,10 @@
-# OnDemand local Day-2 recipe (v0.5.0)
+# OnDemand local Day-2 recipe
 
-This reference requires the v0.5.0 Controller/CLI and Argo watching `day2-operations`. Published v0.4.0 does not implement individual requests or OnDemand mode. No AWS, Terraform state, Policy Gate or new product service is involved. An enrolled ConfigMap represents a local agent: install changes `data.agent` to installed; verify only reads it.
+This reference requires the v0.8.0 Controller/CLI and Argo watching `day2-operations`. No AWS, Terraform state, Policy Gate or new product service is involved. An enrolled ConfigMap represents a local agent: install changes `data.agent` to installed; verify only reads it.
 
 ## Optional setup
 
-Use dedicated `day2-operations` and `day2-targets` namespaces. The runner must include Bash, jq, sha256sum, kubectl and the matching v0.5.0 iacstack CLI. The ordinary Terraform/OpenTofu runners do not include kubectl. Bring your team's image with those tools; select it explicitly and preserve dependency notices/source obligations. This custom image is separate from the ordinary published runners.
+Use dedicated `day2-operations` and `day2-targets` namespaces. The runner must include Bash, jq, sha256sum, kubectl and the matching v0.8.0 iacstack CLI. The ordinary Terraform/OpenTofu runners do not include kubectl. Bring your team's image with those tools; select it explicitly and preserve dependency notices/source obligations. This custom image is separate from the ordinary published runners.
 
 ```bash
 set -euo pipefail

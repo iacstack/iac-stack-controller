@@ -3,14 +3,17 @@ title: Traga seu próprio workflow
 weight: 60
 ---
 
-Reaproveite módulos, backend, runner e governança de uma pipeline existente, inclusive uma que hoje roda no GitHub Actions. Adapte a lógica de execução para um WorkflowTemplate no Argo e conecte-o pelo contrato da IaCStack.
+Escolha uma operação da sua pipeline. Mantenha o módulo e o backend de state. Leve os comandos para um workflow de confiança e conecte as entradas e os resultados ao contrato do IaC Stack.
 
+[Gere e valide um exemplo localmente]({{< relref "/docs/getting-started/generate" >}}). No Argo Workflows, use um `WorkflowTemplate`. No Tekton Pipelines, use uma `Pipeline` com os [papéis das tarefas]({{< relref "/docs/reference/tekton-roles" >}}) e o [kit da plataforma]({{< relref "/docs/getting-started/tekton-setup" >}}). A transição do state vale para os dois motores.
+
+Para outros tipos de automação, veja [playbooks Ansible]({{< relref "/docs/tutorials/ansible" >}}) ou [scripts de shell]({{< relref "/docs/tutorials/day2-scripts" >}}).
 
 ## O que você pode mudar e o que precisa manter
 
 | Você decide | A integração precisa de |
 | --- | --- |
-| Módulo, inputs, imagens e etapas. Relatório HTML, OPA e formulário são opcionais. | Um `WorkflowTemplate` Argo registrado e selecionado pela stack. O YAML de GitHub Actions não roda diretamente. |
+| Módulo, inputs, imagens e etapas. Relatório HTML, OPA e formulário são opcionais. | Um `WorkflowTemplate` ou uma `Pipeline` que a stack tenha permissão para selecionar. O YAML de GitHub Actions não roda diretamente. |
 | Identidade, alvo, backend e lock do state. | Um vínculo consistente com o alvo e um único escritor do state. Isso é responsabilidade da pipeline e do backend. |
 | Quando revisar um plano, corrigir drift ou bloquear um apply. | A intenção e os resultados no formato do contrato. Se o alias exige autorização, publique o pedido e faça o claim antes de aplicar. Aprovação humana não substitui isso. |
 
@@ -20,7 +23,7 @@ Quer ver uma alteração antes de migrar? [Adicione uma etapa real ao workflow](
 
 1. Identifique os passos de resolução de fonte e alvo, plan, revisão e apply.
 2. Empacote as dependências do runner e a CLI `iacstack` versionada. Você também pode implementar o transporte descrito no contrato de execução.
-3. Dê ao workflow uma ServiceAccount dedicada e configure separadamente o acesso Kubernetes e ao provedor para o alvo e state. Veja [RBAC e identidade]({{< relref "/docs/operations/rbac-identity" >}}). Registre o alias, o template e a configuração do contrato no controller. Selecione o alias com `spec.workflowRef.name`.
+3. Dê ao workflow uma ServiceAccount dedicada e configure separadamente o acesso Kubernetes e ao provedor para o alvo e state. Veja [RBAC e identidade]({{< relref "/docs/operations/rbac-identity" >}}). Configure um perfil autorizado para o motor ou registre um alias estático do Argo. Selecione o nome permitido em `spec.workflowRef.name`.
 4. Confira identidade do alvo, vínculo com o backend, locking e propriedade do state. Desabilite escritas pela pipeline anterior durante a transição.
 5. Rode o primeiro plan em um ambiente controlado. Se a configuração for idêntica, a adoção deve reportar `NoChanges` e preservar a identidade do recurso. Teste uma mudança controlada de input antes do uso regular.
 
@@ -28,7 +31,7 @@ Quer ver uma alteração antes de migrar? [Adicione uma etapa real ao workflow](
 
 [Contrato de execução e CLI]({{< relref "/docs/reference/execution-contract" >}}) · [Operação]({{< relref "/docs/operations" >}})
 
-## Traduza a pipeline, não o state
+## Exemplo com Argo Workflows e GitHub Actions
 
 | Conceito no CI/CD existente | Equivalente no Argo / IaC Stack |
 | --- | --- |
@@ -42,7 +45,7 @@ Quer ver uma alteração antes de migrar? [Adicione uma etapa real ao workflow](
 
 Por exemplo, extraia a lógica shell dos jobs de plan/apply do GitHub Actions para scripts no runner ou no repositório. Troque os inputs de checkout/ref pela intenção validada e revisão imutável. Preserve a configuração do backend, lock file dos providers e versões das ferramentas. Use artifacts do Argo ou PVC com escopo apropriado para transportar o plano salvo e o contexto necessário entre Pods. Um Pod novo não herda arquivos nem variáveis de outro Pod.
 
-## Conecte o contrato
+## Conecte as saídas do Argo
 
 - Leia `INTENT` e `WORKFLOW`; valide fonte, operação, alvo e binding existente.
 - Resolva revisão imutável e binding de backend/alvo; publique `execution-binding`.

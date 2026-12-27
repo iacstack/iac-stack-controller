@@ -105,4 +105,4 @@ helm uninstall "$RELEASE_NAME" -n "$NAMESPACE" --wait
 kubectl get crd iacstacks.iacstack.io
 ```
 
-Preserve os CRDs, os namespaces de stacks e os volumes de state de stacks que possam ser retomadas. Para versões anteriores, consulte o [guia de migração versionado](https://github.com/iacstack/iac-stack-controller/blob/v0.6.0/website/content/docs/operations/helm-lifecycle.pt-br.md) e a [homologação da v0.6.0]({{< relref "/docs/reference/qualification-v060" >}}).
+Preserve os CRDs, os namespaces de stacks e os volumes de state de stacks que possam ser retomadas.

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="920" height="679" viewBox="0 0 920 679" role="img" aria-labelledby="title desc">
-<title id="title">Execute the selected workflow</title><desc id="desc">The IaC Stack Controller selects a registered workflow. Argo prepares and plans, then reports NoChanges or evaluates OPA policy. Policy can deny, request human approval, or proceed automatically. The workflow requests a controller grant and claims it before applying. The controller records NoChanges, Blocked, or Verified.</desc>
+<title id="title">Execute the selected workflow</title><desc id="desc">The IaC Stack Controller selects a registered workflow. The selected Argo Workflows or Tekton Pipelines run prepares and plans, then reports NoChanges or evaluates OPA policy. Policy can deny, request human approval, or proceed automatically. The workflow requests a controller grant and claims it before applying. The controller records NoChanges, Blocked, or Verified.</desc>
 <defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 8 4 0 8Z" fill="#677d96"/></marker></defs>
 <g font-family="Arial, Helvetica, sans-serif">
 <rect x="1" y="1" width="918" height="677" rx="18" fill="#ffffff" stroke="#d7e2ed"/>
@@ -17,7 +17,7 @@
 <text x="781.5" y="138.5" fill="#2358a4" font-size="17" font-weight="700" text-anchor="middle">Authorize attempt</text>
 <path d="M223 133 H249" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
 <path d="M475 133 H501" fill="none" stroke="#677d96" stroke-width="1.5" stroke-linejoin="round" marker-end="url(#arrow)"/>
-<text x="48" y="206" fill="#0b6c60" font-size="15" font-weight="700" text-anchor="start">Argo Workflows</text>
+<text x="48" y="206" fill="#0b6c60" font-size="15" font-weight="700" text-anchor="start">Argo or Tekton</text>
 <text x="180" y="206" fill="#475b72" font-size="14" font-weight="400" text-anchor="start">Governed example</text>
 <path d="M32 215 H887" fill="none" stroke="#dce6ef" stroke-width="1"/>
 <rect x="340" y="231" width="260" height="57" rx="10" fill="#f3f6fa" stroke="none"/>

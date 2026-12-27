@@ -4,7 +4,7 @@ description: Confira o manifesto e o ZIP antes de instalar, atualizar ou restaur
 weight: 14
 ---
 
-**v0.8.0.** Este caminho opcional exige uma release com `iacstack.yaml`. A v0.6.0 ainda não inclui o plugin independente. O envio ao índice Krew aguarda decisão. A [instalação direta por ZIP]({{< relref "/docs/getting-started/install-cli" >}}) continua como caminho principal.
+**v0.8.0.** Baixe `iacstack.yaml` [nesta release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). O envio ao índice Krew aguarda decisão. A [instalação direta por ZIP]({{< relref "/docs/getting-started/install-cli" >}}) continua como caminho principal.
 
 ## 1. Confira o ambiente
 

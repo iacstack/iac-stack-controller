@@ -6,11 +6,11 @@ weight: 23
 
 An `IaCStack` declares intent in the Kubernetes API. Version 0.8.0 supports a static alias or a named definition in a platform-authorized profile. Argo Workflows is the default. Tekton Pipelines is a supported alternative selected explicitly.
 
-![Architecture from Kubernetes intent through the controller, Argo Workflows and Terraform or OpenTofu]({{< site-asset "diagrams/architecture.svg" >}}?rev=2)
+![Kubernetes intent, controller, Argo Workflows or Tekton Pipelines, runner and state backend]({{< site-asset "diagrams/architecture.svg" >}}?rev=3)
 
-Solid arrows show intent and execution. Dashed arrows show the result returning through Argo and the controller updating the stack status. The Argo adapter is part of the controller, not a separately deployed service.
+Follow the solid arrows from the stack to the runner. Choose one engine per execution. Dashed arrows trace the result back to the stack. Both adapters are part of the controller.
 
-This diagram illustrates the default Argo deployment and uses Terraform/OpenTofu as an execution example. A registered workflow may also use Ansible or custom scripts; the controller neither installs nor runs those tools. Drift intervals, cron and request-API calls enter the same reconciliation path.
+The runner in this example uses Terraform or OpenTofu. Other workflows can use Ansible or scripts. [Cron and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) control different parts of the lifecycle.
 
 ## Separation of responsibilities
 
@@ -38,7 +38,7 @@ In v0.8.0, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identif
 
 A continuous stack can monitor drift by interval or Cron. A calendar applies only to periodic repair and retries of that origin. Compatible integrations continue detection. Declarative changes, explicit requests, OnDemand and Destroy retain their own governance. A read-only dependency check may report a difference without starting an Apply.
 
-[Controls and migration]({{< relref "/docs/reference/qualification-v060" >}}) · [Requests and evidence]({{< relref "/docs/reference/iacstack-api" >}})
+[Checks and retries]({{< relref "/docs/reference/qualification-v060" >}}) · [Requests and evidence]({{< relref "/docs/reference/iacstack-api" >}})
 
 ## From declaration to apply with Argo
 

@@ -32,9 +32,9 @@ O comando `claim` usa as credenciais do Pod para ler o CR e aplicar um JSON Patc
 | `4` | Expirou o prazo para obter o claim. |
 | `5` | Falha operacional, inclusive erro de API ou resposta ambígua ao gravar o claim. |
 
-Integrações legadas de reconciliação com autorização desabilitada omitem `authorization request` e `authorization claim`. Solicitações individuais da v0.5.0 não aceitam esse bypass: exigem `contract.authorization: true`. Todos os demais comandos funcionam localmente. Git, backend, credenciais de infraestrutura, política, aprovação e verificação pertencem ao workflow. [Integrações e autorização](iacstack-execution-contract.md)
+Integrações legadas de reconciliação com autorização desabilitada omitem `authorization request` e `authorization claim`. Solicitações individuais não aceitam esse bypass: exigem `contract.authorization: true`. Todos os demais comandos funcionam localmente. Git, backend, credenciais de infraestrutura, política, aprovação e verificação pertencem ao workflow. [Integrações e autorização](iacstack-execution-contract.md)
 
-## Pedido individual: UID do Workflow (v0.5.0)
+## Pedido individual: UID do Workflow
 
 Para executar `IaCStackRunRequest`, use a CLI compatível com o envelope e passe o UID concreto ao Pod que faz o claim.
 
@@ -46,4 +46,4 @@ env:
 
 O claim compara UID, pedido e snapshot base congelados, além de workflow/intenção/token e resourceVersion. UID ausente ou divergente recusa a mutação; um nome reutilizado não substitui o UID. Publique o output global mapeado por `executionBinding` antes de pedir autorização, conclua o step produtor para o Argo expor o output e obtenha o claim em outro step imediatamente antes da ação. Não copie contexto sensível para status/logs.
 
-`kubectl iacstack run`, `request` e `requests` são comandos do operador e usam a identidade Kubernetes atual. Suas permissões/saídas são distintas da CLI no runner. Veja o [contrato dos pedidos](run-request-api.md#cli-submission-and-inspection); Submitted/Pending não significa aceite, grant ou sucesso. A v0.4.0 não implementa esse caminho individual.
+`kubectl iacstack run`, `request` e `requests` são comandos do operador e usam a identidade Kubernetes atual. Suas permissões/saídas são distintas da CLI no runner. Veja o [contrato dos pedidos](run-request-api.md#cli-submission-and-inspection); Submitted/Pending não significa aceite, grant ou sucesso.

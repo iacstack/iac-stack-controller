@@ -4,7 +4,7 @@ description: Observe o agendamento de drift e o limite de aprovação em um sand
 weight: 63
 ---
 
-Este é um exercício de diagnóstico para uma **stack Continuous descartável e verificada**, não o novo laboratório Manual-first homologado. O teste de campo no EKS v0.6.0 detectou uma tag externa, pausou no gate nativo do Argo e iniciou outra execução GitOps ao mudar a agenda. A aprovação gerenciada simplificada e a alteração exclusiva do agendamento ainda dependem de homologação.
+Use uma stack `Continuous` verificada e descartável. Para começar, [corrija uma anotação no Kind]({{< relref "/docs/tutorials/manual-drift" >}}).
 
 ## 1. Consulte a situação inicial
 
@@ -24,7 +24,7 @@ O trigger `DriftCheck` indica por que a execução foi agendada; não garante um
 
 ## 2. Observe uma execução agendada
 
-Use uma agenda existente ou, somente em stack descartável cujos responsáveis autorizaram o teste, configure um intervalo curto na declaração de origem (por exemplo, `driftCheckInterval: 2m`). Preserve os demais campos de reconciliação. Não combine intervalo e cron. Para stacks gerenciadas por GitOps altere via Git. Na v0.6.0, mudar a agenda pode disparar um novo GitOps ou cancelar uma execução em espera. Aguarde essa execução inicial chegar a um estado terminal conhecido antes de medir o disparo periódico.
+Use a agenda existente ou defina `driftCheckInterval: 2m` em uma stack isolada sem cron. Preserve os demais campos e use Git em stacks com GitOps. Confira a geração observada. [Veja cron e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}).
 
 Para testar no EKS real, confira identidade AWS, região, VPC e o Security Group exato pertencente à stack. Use somente uma tag exclusiva do lab e não exigida por políticas ou outro responsável; preserve o valor original. Em Kind, use o [exercício local de drift de ConfigMap]({{< relref "/docs/kind-labs" >}}#3-altere-um-configmap-fora-do-workflow), sem AWS. Não altere regras de entrada ou saída neste exercício. Após a edição externa não mude o spec da stack; aguarde a próxima execução agendada.
 
@@ -83,6 +83,6 @@ A expectativa é `[]` se a tag foi removida pelo apply. Se não houve remediaç�
 
 ## 3. Verifique e restaure
 
-Registre trigger, sequence, attempt, UID do workflow, resultado do plan, modo de aprovação e estado do recurso antes e depois. Uma rejeição não deve alterar o alvo. Se a execução estiver em estado terminal e o experimento terminou, restaure a tag exclusiva do lab e a agenda original pelo mesmo fluxo autorizado de gestão. Na v0.6.0, restaurar a agenda pode disparar outra execução; confira o resultado em vez de presumir que o controller está ocioso. Não exclua state, locks ou artifacts compartilhados.
+Registre gatilho, sequência, tentativa, UID e resultado. Verifique o alvo real. Restaure a agenda original e as tags do teste pelo mesmo processo. Preserve state, locks e artefatos compartilhados.
 
-A homologação futura deverá demonstrar alteração da agenda sem disparar GitOps Apply e correção de drift real via aprovação gerenciada. Este exercício não comprova nenhum desses comportamentos. [Configuração do agendamento]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) · [Limpeza do EKS]({{< relref "/docs/eks-labs/cleanup" >}}).
+[Configuração da agenda]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) · [Limpeza do Argo no EKS]({{< relref "/docs/eks-labs/s3" >}}#cleanup)

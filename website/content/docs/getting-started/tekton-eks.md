@@ -6,55 +6,78 @@ weight: 17
 
 **v0.8.0 · Tekton Pipelines** Create one security group without rules using Terraform and store its state in S3.
 
-## 1. Check prerequisites and install the CLI
+Use one empty directory in Bash on Linux/WSL amd64 with kubectl, Helm 3+, curl, sed, jq, unzip and sha256sum. Stop on error. Have the platform’s **HTTPS kit URL, commit SHA and extended runner image digest** ready. The base runner lacks Python 3 and kubectl. This path runs without Argo.
 
-Use a Linux/WSL amd64 Bash session with Git, jq, curl, kubectl, Helm, unzip and sha256sum. Install Terraform and OpenTofu locally to prepare the kit. The runner image needs Python 3, Git, kubectl, iacstack 0.8.0 and the corresponding IaC tool. The published base runners do not contain all these dependencies yet; use a compatible platform-provided runner pinned by digest. Have an approved HTTPS Git repository for the kit.
+Use AWS CLI v2 in a sandbox with EKS Pod Identity, a dedicated private encrypted versioned bucket and a temporary IAM role. AWS charges apply. The plan uses a PVC. Terraform stores state in S3.
 
-If the v0.8.0 plugin is not installed, follow these steps. Otherwise verify its version and skip reinstallation.
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Platform setup · prepare the kit and runner if needed" >}}
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" >}}
+## 1. Connect to the cluster and check the CLI
 
-### Check the existing cluster
-
-Use an isolated lab cluster, not production. Verify the context, nodes and StorageClass.
+Confirm the account, region, VPC and endpoint against the lab records. Expect `ACTIVE`.
 
 ```bash
-kubectl config current-context
-kubectl get nodes
-kubectl get storageclass
-read -rp "StorageClass: " SC
-kubectl get storageclass "$SC"
+set -euo pipefail
+umask 077
+export AWS_PAGER=""
+read -rp 'AWS region: ' AWS_REGION
+export AWS_REGION
+read -rp 'EKS cluster: ' EKS_CLUSTER
+read -rp 'S3 bucket: ' BUCKET
+AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+ARN="arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
+aws eks describe-cluster --name "$EKS_CLUSTER" --query 'cluster.[arn,status,endpoint,resourcesVpcConfig.vpcId]'
+```
+
+Connect using a fresh [kubeconfig](https://docs.aws.amazon.com/cli/latest/reference/eks/update-kubeconfig.html). Require versioning, encryption, all public access blocks and zero matching groups.
+
+```bash
+export KUBECONFIG="$PWD/tekton-eks.yaml"
+test ! -e "$KUBECONFIG"
+aws eks update-kubeconfig --name "$EKS_CLUSTER" --kubeconfig "$KUBECONFIG"
+CTX=$(kubectl config current-context)
+test "$CTX" = "$ARN"
+VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.resourcesVpcConfig.vpcId --output text)
+for check in get-bucket-versioning get-bucket-encryption get-public-access-block; do
+  aws s3api "$check" --bucket "$BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID"
+done
+test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" \
+  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)" = 0
 PROFILE=s3
 ```
 
-Use EKS with Pod Identity and a lab VPC. Verify the AWS account and region and arrange a private encrypted versioned bucket. The PVC carries the plan; state lives in S3.
+Choose a StorageClass that provisions ReadWriteOnce volumes.
 
-## 2. Install Tekton and prepare the controller
-
-If Tekton Pipelines is not installed, use the official 1.18.0 release on an isolated lab cluster. If already installed, verify its version and CRDs; do not change a shared installation.
-
-```sh
-set -e
-curl -fsSL https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o tekton-release-v1.18.0.yaml
-printf '%s\n' '029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f  tekton-release-v1.18.0.yaml' | sha256sum -c -
-kubectl apply -f tekton-release-v1.18.0.yaml
-kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook --timeout=5m
-kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
+```bash
+kubectl get nodes
+kubectl get storageclass
+read -rp 'StorageClass: ' SC
+kubectl get storageclass "$SC"
 ```
 
-Set `KIT_URL` to the approved HTTPS Git URL and `RUNNER_IMAGE` to the compatible image digest before preparing the kit. The controller checkout, kit repository and Pipeline repository are separate. After reviewing the kit files, make them available through your platform and set `KIT_SHA` to the immutable commit.
+Skip the installation if `kubectl iacstack version` already prints `kubectl-iacstack v0.8.0`.
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "" >}}
+{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Install the v0.8.0 plugin" >}}
+
+## 2. Install Tekton and the controller
+
+Use the installation blocks only for components missing from this isolated lab. If the platform already provides the matching controller profile, runner account, RBAC and PVCs, run the input checks and skip profile installation.
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" "Install Tekton Pipelines 1.18.0 on a fresh cluster" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-profile" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" "Install the controller, permissions and volumes on a fresh cluster" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-s3-prereqs" "" >}}
 
 ## 3. Generate, validate and register the Pipeline
 
-To see the complete Pipeline, including its tasks and steps, expand the [reference generated by the v0.8.0 CLI](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/tekton-lab/eks-pipeline-example.yaml). Image, Git revision and environment values are illustrative. **Do not apply this copy.** The command below generates the correct `workflow.yaml` with your values.
+The expandable YAML is illustrative. Generate `workflow.yaml` with your values and inspect that file before applying it.
 
 {{< lab-file "tekton-lab/eks-pipeline-example.yaml" >}}
 
 ```bash
-set -euo pipefail
-kubectl config current-context
 WF=tekton-sg EXEC=tekton-s3 STACK=manual-approval-security-group
 kubectl iacstack generate workflow --engine tekton --tool terraform \
   --name "$WF" --preset manual-approval --service-account qs-s3 \
@@ -63,14 +86,13 @@ kubectl iacstack generate workflow --engine tekton --tool terraform \
   --runner-image "$RUNNER_IMAGE" --output "$WF"
 kubectl iacstack contract validate "$WF/workflow.yaml"
 kubectl iacstack contract test "$WF/workflow.yaml" --case C09
-git add -- "$WF"
-git diff --cached -- "$WF"
+cat "$WF/workflow.yaml"
 ```
 
 Check the image digest, commit, account and backend. C09 runs offline. After review, register only the Pipeline on the cluster.
 
 ```bash
-git commit -m "Register $WF" -- "$WF"
+test "$(kubectl config current-context)" = "$CTX"
 kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
@@ -79,18 +101,24 @@ kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 
 The example uses `Continuous`. Creating the stack starts the plan.
 
-To see the complete intent, expand the YAML from the [repository example](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/tekton-lab/s3-stack.yaml). The command below renders the local file using your environment values.
+Check the rendered intent before creating it. Its `workflowRef.name` must match `$WF` and its source must use the reviewed kit commit.
 
 {{< lab-file "tekton-lab/s3-stack.yaml" >}}
 
 ```bash
 sed -e "s/KIT_SHA/$KIT_SHA/g" -e "s/LAB_REGION/$AWS_REGION/g" \
   -e "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g" -e "s/LAB_VPC_ID/$VPC_ID/g" \
-  "$LAB/s3-stack.yaml" > "$SESSION/stack.yaml"
+  "$SESSION/intent.yaml" > "$SESSION/stack.yaml"
 cat "$SESSION/stack.yaml"
+```
+
+Create the stack and check its initial status. The PipelineRun will pause at a CustomRun for your decision.
+
+```bash
+test "$(kubectl config current-context)" = "$CTX"
+kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 kubectl create -f "$SESSION/stack.yaml"
 kubectl iacstack status "$STACK" -n platform-system
-kubectl iacstack steps "$STACK" -n platform-system --verbose
 ```
 
 ## 5. Review and approve the plan
@@ -99,18 +127,25 @@ kubectl iacstack steps "$STACK" -n platform-system --verbose
 
 Expect one creation and no other action. After `Ready / Verified / Confirmed`, verify the target.
 
-## 6. Verify the execution and resource
+## 6. Verify the resource {#verified}
 
 ```bash
-aws ec2 describe-security-groups --region "$AWS_REGION" \
+SG_ID=$(aws ec2 describe-security-groups --region "$AWS_REGION" \
   --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=iacstack-lab-manual-sg" \
-  --query 'SecurityGroups[].[GroupId,length(IpPermissions),length(IpPermissionsEgress),Tags]'
+  --query 'SecurityGroups[].GroupId' --output text)
+[[ "$SG_ID" =~ ^sg-[a-f0-9]+$ ]]
+aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "$SG_ID" \
+  --query 'SecurityGroups[].[GroupId,VpcId,length(IpPermissions),length(IpPermissionsEgress),Tags]'
 ```
 
 Require one group with zero inbound and outbound rules. Check the state and optional drift test below.
 
-## 7. Optional drift, destroy and cleanup
+{{< quickstart-section "/docs/getting-started/tekton-drift" "tekton-state" "tekton-drift-test" >}}
 
-{{< quickstart-section "/docs/getting-started/tekton-drift" "tekton-state" "" >}}
+{{< quickstart-section "/docs/getting-started/tekton-drift" "tekton-drift-test" "" "Optional · repair one changed tag" >}}
+
+## 7. Destroy the resource and clean up
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "tekton-kind-cleanup" >}}
+
+After checking state and locks, have the platform remove the temporary Pod Identity association and role. Retain the versioned bucket unless the storage owner approves its removal.

@@ -23,7 +23,7 @@ kubectl iacstack logs "$STACK" -n "$NS" --step plan
 | `plan` retorna 401, 403 ou erro TLS | Confira validade do token, RBAC, certificado e acesso do servidor a `review.txt`. |
 | `managedApproval: false` ou `approval gate does not match the recorded Workflow` | Confira o alias e o template. Pare se a execução usa o gate legado. Não altere o nó do Argo manualmente. |
 | Falha no claim | Confira a RoleBinding `iacstack-sg-claim` em `platform-system`. Ela deve apontar para `argo-workflows/iacstack-aws-sg`. |
-| Intenção inválida | Alinhe runner, plugin e chart à mesma release aprovada. O runner v0.4 não lê `intent.runRequest`. |
+| Intenção inválida | Alinhe runner, plugin e chart à mesma release aprovada. Confira o suporte a `intent.runRequest`. |
 
 Para CA privada, defina `CURL_CA_BUNDLE` com o caminho do certificado confiável. Mantenha a verificação TLS. Apenas a role dedicada do Argo Server deve buscar `review.txt` para revisores. Evite expor o plano no status do Workflow ou nos logs. Se o digest falhar, pare e refaça a [revisão]({{< relref "/docs/eks-labs/s3" >}}#review) só após corrigir a divergência.
 

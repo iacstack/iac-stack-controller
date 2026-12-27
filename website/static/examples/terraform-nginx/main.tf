@@ -95,4 +95,3 @@ terraform {
 }
 
 provider "kubernetes" {}
-

@@ -7,7 +7,7 @@ spec:
   sourceRef:
     repository: configmap://argo-workflows/nginx-module
     path: nginx
-    version: "906763b127058ca6a00ecb92bc1e170ef4378385cbd9a8e7af064f6f60eadbbc"
+    version: "b4d69062061bcefb5a26c61ff8963b51aebe6217d07a416b04460a838fe9a7b1"
   workflowRef:
     name: nginx-review
   reconciliation:

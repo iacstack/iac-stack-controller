@@ -1,6 +1,6 @@
 # IaCStack API reference
 
-**v0.8.0.** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.5.** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -42,6 +42,26 @@ Under `spec.reconciliation`, set either `driftCheckInterval` or `driftCheckSched
 ### Dependencies
 
 `spec.dependsOn[].checkOnOutputChange: true` opts into checks after a verified change of comparable output evidence on that direct dependency. The first digest establishes a baseline. An impact query lists potential descendants visible in the namespace. It cannot establish a downstream change.
+
+### Public outputs and execution metadata
+
+A producer can declare `spec.outputs: [vpc_id]`. After a confirmed base run, check `status.outputPublication.state` before using `status.outputs.vpc_id`. Only a `Fresh` publication from a ready, unsuspended producer can supply a new reference. A `Stale` value may still be visible. A confirmed destroy clears the publication.
+
+To consume the value, use a `ControllerClaimV1` integration and add the producer to `spec.dependsOn` in the same namespace. The example passes the original JSON value to the consumer's `network_id` input.
+
+```yaml
+spec:
+  dependsOn:
+    - name: network
+  inputRefs:
+    network_id:
+      stack: network
+      output: vpc_id
+```
+
+Leave `network_id` out of `spec.inputs` and `spec.allowedOverrides`. A changed output alone never starts an Apply. Reconcile the consumer to pick up the change. Destroy uses the last successfully applied values.
+
+Use `spec.executionData` to select public environment variables for the runner to collect. Inspect `status.executionData` and `status.executionDataPublication` for values and provenance. These fields have no effect on inputs or authorization. Keep secrets out of both collections. See the [runner flags and limits](iacstack-execution-contract.md).
 
 ### Reading a result
 
@@ -168,7 +188,7 @@ inputs:
 
 ## Native JSON inputs
 
-Version 0.8.0 keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+Version 0.8.5 keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
 
 ```yaml
 spec:

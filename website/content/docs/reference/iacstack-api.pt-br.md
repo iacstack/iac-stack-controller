@@ -46,6 +46,26 @@ Em `spec.reconciliation`, escolha `driftCheckInterval` ou `driftCheckSchedule` c
 
 Com `spec.dependsOn[].checkOnOutputChange: true` a stack solicita checagem quando muda a evidência verificada e comparável de outputs daquela dependência direta. O primeiro digest estabelece a referência. A consulta de impacto lista descendentes potenciais visíveis no namespace. O grafo sozinho não comprova alteração.
 
+### Outputs públicos e metadados de execução
+
+A stack produtora pode declarar `spec.outputs: [vpc_id]`. Após a confirmação da execução base, confira `status.outputPublication.state` antes de usar `status.outputs.vpc_id`. Uma nova referência exige publicação `Fresh` e produtora em `Ready`, sem suspensão. Um valor `Stale` ainda pode aparecer no status. A confirmação do destroy remove a publicação.
+
+Para consumir o valor, use uma integração `ControllerClaimV1` e inclua a produtora em `spec.dependsOn` no mesmo namespace. O exemplo fornece o valor JSON original ao input `network_id` da consumidora.
+
+```yaml
+spec:
+  dependsOn:
+    - name: network
+  inputRefs:
+    network_id:
+      stack: network
+      output: vpc_id
+```
+
+Deixe `network_id` fora de `spec.inputs` e `spec.allowedOverrides`. A mudança de um output, por si só, não inicia um Apply. Reconcilie a consumidora para usar o novo valor. O destroy usa os últimos valores aplicados com sucesso.
+
+Use `spec.executionData` para selecionar variáveis de ambiente públicas que o runner pode coletar. Consulte os valores e sua origem em `status.executionData` e `status.executionDataPublication`. Esses campos não influenciam os inputs nem a autorização. Mantenha segredos fora das duas coletas. Veja as [opções do runner e os limites]({{< relref "/docs/reference/execution-contract" >}}).
+
 ### Como interpretar o resultado
 
 Compare `metadata.generation` com `status.observedGeneration`. Em `kubectl iacstack status -o json`, leia `execution` e `capabilities` na raiz. No recurso Kubernetes, ambos ficam sob `status`. A CLI apresenta uma seleção dos campos do recurso.

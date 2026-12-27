@@ -14,7 +14,7 @@ IaC Stack is **your open-source control plane for infrastructure as code**. Decl
 
 Start with one workflow. Add approval rules, dashboards and self-service as your team needs them.
 
-**[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [v0.8.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0)
+**[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [Latest release](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
 ## Start here · Comece aqui
 
@@ -67,6 +67,7 @@ This excerpt points to the plan. Review the single addition and approve its exac
 | --- | --- |
 | Try a follow-up change on Kind | [Repair drift](https://iacstack.io/docs/tutorials/manual-drift/) · [Submit a RunRequest](https://iacstack.io/docs/tutorials/manual-run-request/) |
 | Control when repairs can start | [Cron, intervals and remediation windows](https://iacstack.io/docs/tutorials/reconciliation-triggers/) · [Guia em português](https://iacstack.io/pt-br/docs/tutorials/reconciliation-triggers/) |
+| Use a public output as an input | [Stack references and execution metadata](docs/api-reference.md#public-outputs-and-execution-metadata) |
 | Pass a typed input for one run | [RunRequest API](docs/run-request-api.md) · [OnDemand example](examples/day2-ondemand/README.md) |
 | Generate and validate locally | [Generate a workflow](docs/generate-workflow.md) · [Gerar em português](docs/generate-workflow.pt-BR.md) · [Tekton task roles](https://iacstack.io/docs/reference/tekton-roles/) · [Integration kit](examples/orchestration/v1/README.md) |
 | Find stacks that need attention | [Fleet dashboard in Grafana](https://iacstack.io/docs/tutorials/fleet-dashboard/) · [Diagnose a stack](https://iacstack.io/docs/operations/troubleshooting/#stack-status) |

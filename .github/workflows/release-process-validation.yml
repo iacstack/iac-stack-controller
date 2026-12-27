@@ -2,6 +2,13 @@ name: Verify ordinary release gate
 on:
   pull_request:
     paths:
+      - '.github/workflows/release-085.yml'
+      - '.github/ci/hosted-085.py'
+      - '.github/ci/hosted-distribution.py'
+      - '.github/ci/baseline-085.sh'
+      - 'tests/release/quickstarts_085.py'
+      - 'tests/release/kind_085.py'
+      - 'tests/release/test_hosted_085.py'
       - '.github/workflows/release-080.yml'
       - '.github/ci/hosted-080.py'
       - '.github/ci/hosted-080-tools.sh'
@@ -56,6 +63,8 @@ jobs:
           python3 -B tests/release/test_release_gate.py
           python3 -B tests/release/test_reviewed_release.py
           python3 -B tests/release/test_hosted_080.py
+          python3 -B tests/release/test_hosted_085.py
+          bash -n .github/ci/baseline-085.sh
           bash -n .github/ci/hosted-080-tools.sh
       - uses: actions/setup-go@v5
         with:
@@ -64,4 +73,4 @@ jobs:
       - name: Lint workflow
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-080.yml .github/workflows/release-process-validation.yml .github/workflows/promote-reviewed.yml .github/workflows/release.yml .github/workflows/kind-parity.yml .github/workflows/release-candidate.yml .github/workflows/container-images.yml .github/workflows/github-release.yml
+          "$(go env GOPATH)/bin/actionlint" -shellcheck="" -pyflakes="" .github/workflows/release-080.yml .github/workflows/release-085.yml .github/workflows/release-process-validation.yml .github/workflows/promote-reviewed.yml .github/workflows/release.yml .github/workflows/kind-parity.yml .github/workflows/release-candidate.yml .github/workflows/container-images.yml .github/workflows/github-release.yml

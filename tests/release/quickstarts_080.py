@@ -9,9 +9,9 @@ ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "website/static/examples"
 
 
-def check(cli, chart):
+def check(cli, chart, expected="v0.8.0"):
     version = subprocess.check_output([cli, "version"], text=True).strip()
-    if version != "kubectl-iacstack v0.8.0":
+    if version != "kubectl-iacstack " + expected:
         raise ValueError(version)
     for engine in ("argo", "tekton"):
         for environment, storage in (("kind", "standard"), ("kubernetes", "lab-class"), ("eks", None)):

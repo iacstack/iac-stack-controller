@@ -1,5 +1,5 @@
 ---
-title: Quickstart on existing Kubernetes
+title: Argo Quickstart · Kubernetes with PVC
 description: Use OpenTofu and manual approval in an isolated test cluster you already have.
 weight: 9
 ---
@@ -12,7 +12,7 @@ You will review an OpenTofu plan and decide whether to create the `hello-stack` 
 
 Use Bash on Linux or WSL x86-64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
 
-Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Verify dynamic provisioning with the default StorageClass before starting. For a real EC2 security group, use the [EKS sandbox]({{< relref "/docs/eks-labs/s3" >}}).
+Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Verify dynamic provisioning with the default StorageClass before starting. For a real EC2 security group, use the [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
 set -e

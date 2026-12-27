@@ -26,7 +26,7 @@ The platform team keeps its existing modules, state backend, and rules for execu
 ## What it does not replace
 
 - **Your tools and state.** IaC Stack coordinates reconciliation and records the result. Terraform or OpenTofu still manages your infrastructure through its own backend. The team keeps its modules, state, and locking configuration.
-- **Your workflow engine or general-purpose CI.** The engine runs the registered pipeline. Argo Workflows is the default. Tekton is experimental and opt-in per alias. To reuse GitHub Actions scripts, adapt them to the IaCStack execution contract. Keep pull request checks in your CI system.
+- **Your workflow engine or general-purpose CI.** The engine runs the registered pipeline. Argo Workflows is the default. Tekton Pipelines is supported through explicitly configured authorized profiles. To reuse GitHub Actions scripts, adapt them to the IaCStack execution contract. Keep pull request checks in your CI system.
 
 ## Main components
 

@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-Este tutorial opcional usa o formulário do Argo em um ambiente separado. Para revisar em texto e decidir pela CLI, siga o [Quickstart EKS · AWS]({{< relref "/docs/eks-labs" >}}).
+Este tutorial opcional usa o formulário do Argo em um ambiente separado. Para revisar em texto e decidir pela CLI, siga o [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
 
 **AWS sandbox · Requer configuração EKS e acesso ao Argo · Reserve 15–20 min para o exercício.**
 

@@ -17,7 +17,7 @@ iacstack generate workflow --preset policy-gate --name reviewed
 
 | Opções | Escolha e padrão |
 |---|---|
-| `--engine`, `--tool` | argo ou tekton experimental, terraform 1.17.2 ou opentofu 1.13.11. A primeira opção de cada par é o padrão. |
+| `--engine`, `--tool` | argo ou tekton, terraform 1.17.2 ou opentofu 1.13.11. A primeira opção de cada par é o padrão. |
 | `--preset` | manual-approval por padrão, direct-apply sem aprovação de negócio ou policy-gate com decisão versionada. |
 | `--backend` | pvc por padrão com `--storage-class standard` em volumes existentes. Para s3 informe `--region` e `--bucket`. O prefixo padrão de `--state-prefix` é iacstack. |
 | `--name`, `--output` | FERRAMENTA-MOTOR-BACKEND-PRESET. Nome DNS até 55 caracteres. Diretório novo com o mesmo nome por padrão. |

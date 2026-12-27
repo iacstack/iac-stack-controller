@@ -9,7 +9,7 @@ v0.8.0 · [Executar sob demanda]({{< relref "/docs/operations/orchestration#exec
 
 IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
 
-A v0.8.0 permite usar templates nativos por nome e consultar execuções retidas com o plugin kubectl. Argo é o padrão. Tekton continua experimental e opcional.
+A v0.8.0 permite usar templates nativos por nome e consultar execuções retidas com o plugin kubectl. Argo é o padrão. Tekton Pipelines é suportado e exige configuração explícita.
 
 > [Baixe o plugin v0.8.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) e confira o SHA-256 antes de instalar.
 
@@ -17,7 +17,7 @@ Reaproveite seus módulos e seu backend de state. Mantenha aprovação e diagnó
 
 Escolha um guia e siga até a limpeza. Use [o plugin]({{< relref "/docs/getting-started/install-cli" >}}) para revisar o plano e aprovar ou rejeitar a mudança. Use o plugin, o chart e o runner da v0.8.0 juntos.
 
-[Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind do zero]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS em sandbox]({{< relref "/docs/eks-labs/s3" >}})
+[Kubernetes · PVC]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind · PVC]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS · S3]({{< relref "/docs/eks-labs/s3" >}})
 
 [Ver os seis Quickstarts de Argo e Tekton]({{< relref "/docs/getting-started" >}})
 

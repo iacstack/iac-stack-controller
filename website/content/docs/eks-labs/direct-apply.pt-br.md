@@ -12,7 +12,7 @@ O template faz o checkout e confere a revisão, o vínculo do state e o digest d
 
 ## 1. Prepare o lab
 
-Há custos na AWS. Execute somente os passos 1 a 11 do [quickstart EKS]({{< relref "/docs/eks-labs" >}}#setup). Mantenha o mesmo terminal e as credenciais. A role de sandbox, o SG, a VPC, o volume de state e a Pod Identity são os mesmos do cenário manual. Confira a conta e o endpoint novamente antes da instalação.
+Há custos na AWS. Execute somente os passos 1 a 11 do [lab anterior EKS com PVC]({{< relref "/docs/eks-labs" >}}#setup). Mantenha o mesmo terminal e as credenciais. A role de sandbox, o SG, a VPC, o volume de state e a Pod Identity são os mesmos do cenário manual. Confira a conta e o endpoint novamente antes da instalação.
 
 [direct-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/direct-pvc.yaml)
 

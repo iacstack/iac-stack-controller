@@ -12,7 +12,7 @@ The template owns the checkout and checks the revision, state binding and saved 
 
 ## 1. Prepare the lab
 
-AWS charges apply. Complete steps 1–11 of the [EKS quickstart]({{< relref "/docs/eks-labs" >}}#setup) only. Keep the same terminal and credentials. The sandbox role, SG, VPC, state volume and Pod Identity are identical to the manual scenario. Check the account and endpoint again before installing anything.
+AWS charges apply. Complete steps 1–11 of the [legacy EKS PVC lab]({{< relref "/docs/eks-labs" >}}#setup) only. Keep the same terminal and credentials. The sandbox role, SG, VPC, state volume and Pod Identity are identical to the manual scenario. Check the account and endpoint again before installing anything.
 
 [opa-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/eks-lab/opa-pvc.yaml)
 

@@ -4,7 +4,7 @@ description: Entenda intenção, orquestração, execução e propriedade do sta
 weight: 23
 ---
 
-A `IaCStack` declara a intenção na API Kubernetes. A v0.8 aceita um alias estático ou uma definição selecionada pelo nome em um perfil autorizado pela plataforma. Argo Workflows é o padrão. Tekton continua opcional e experimental.
+A `IaCStack` declara a intenção na API Kubernetes. A v0.8 aceita um alias estático ou uma definição selecionada pelo nome em um perfil autorizado pela plataforma. Argo Workflows é o padrão. Tekton Pipelines é uma alternativa suportada, selecionada explicitamente.
 
 ![Arquitetura da intenção no Kubernetes até a execução com Argo Workflows e Terraform ou OpenTofu]({{< site-asset "diagrams/architecture.pt-br.svg" >}}?rev=2)
 

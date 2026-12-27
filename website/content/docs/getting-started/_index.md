@@ -5,43 +5,51 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-**IaC Stack v0.8.0**
+IaC Stack coordinates infrastructure provisioning and operations through Kubernetes without replacing Terraform, OpenTofu or your workflow engine.
 
-Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
+In each of these six guides you will register automation, declare a stack, review the plan, approve the change, and verify the resulting resource. You will also learn to clean up the lab.
 
-| Environment | Argo Workflows | Experimental Tekton |
+**IaC Stack v0.8.0 · Manual approval · Argo Workflows or Tekton Pipelines**
+
+Start with **Kind** if you do not have a cluster. Choose existing Kubernetes if your platform provides a StorageClass. Choose EKS to try Terraform with AWS and S3 state. All guides use the [v0.8.0 CLI]({{< relref "/docs/getting-started/install-cli" >}}).
+
+## Quickstarts with Argo Workflows
+
+Argo is the default engine. The guides use a release WorkflowTemplate that you inspect and register before declaring the stack.
+
+| Quickstart | What you create | State backend |
 | --- | --- | --- |
-| Kind · PVC | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kind" >}}) |
-| Kubernetes · StorageClass | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) |
-| EKS · S3 | [Create security group]({{< relref "/docs/eks-labs/s3" >}}) | [Create security group]({{< relref "/docs/getting-started/tekton-eks" >}}) |
+| [1. Kind · PVC]({{< relref "/docs/getting-started/quickstart" >}}) | ServiceAccount with OpenTofu, no AWS | Local PVC |
+| [2. Kubernetes · PVC]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | ServiceAccount with OpenTofu | PVC via StorageClass |
+| [3. EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) | Security group without rules with Terraform | S3 |
 
-Start with Kind to try the controller without AWS. On existing Kubernetes, choose an available StorageClass. Both guides use OpenTofu. On EKS, Terraform creates one security group without rules. S3 stores Terraform state and, for Argo, private artifacts. Use a sandbox account. AWS charges apply.
+## Quickstarts with Tekton Pipelines
 
-Approval applies to the reviewed plan. Before changing the resource, the runner still needs controller authorization and a successful claim.
+Tekton is a supported, explicitly configured engine. A Tekton-only installation does not require Argo. On the first installation, follow the [platform setup]({{< relref "/docs/getting-started/tekton-setup" >}}); then use the CLI to generate the Pipeline, validate its contract, version it and register the definition.
 
-## The same journey in every environment
+| Quickstart | What you create | State backend |
+| --- | --- | --- |
+| [1. Kind · PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) | ServiceAccount with OpenTofu, no AWS | Local PVC |
+| [2. Kubernetes · PVC]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) | ServiceAccount with OpenTofu | PVC via StorageClass |
+| [3. EKS · S3]({{< relref "/docs/getting-started/tekton-eks" >}}) | Security group without rules with Terraform | S3 |
+
+> The EKS guides use real AWS resources and can incur charges. Use a sandbox account. Argo with S3 also uses private plan artifacts.
+
+## What happens in every Quickstart
 
 1. Check the environment and install the CLI.
 2. Prepare the engine, controller, execution identity and state backend.
-3. Inspect and register the WorkflowTemplate or Pipeline.
-4. Submit the stack intent.
+3. Inspect and register the workflow.
+4. Declare the stack intent.
 5. Review and approve the current plan.
-6. Verify both the execution and the actual resource.
-7. Optionally observe drift, then destroy the target and clean only the lab-owned resources.
+6. Verify execution and the actual resource.
+7. Observe drift where the guide covers it and clean up the lab as directed.
 
-Choose **Argo + Kind** for a first run without AWS or a custom runner build. Tekton is experimental and needs a platform-prepared runner image and reviewed kit before the short operator guide; this preparation is part of the first installation, not a hidden automatic action.
+Human approval applies to the reviewed plan; execution still requires technical authorization from the controller. Use the plugin, chart and runner from the same version.
 
-## What you register
+## After your first lab
 
-- **Argo** uses a release WorkflowTemplate. Review the YAML and register the template before creating the stack. On EKS, read the private plan through Argo Server.
-- **Tekton** uses the CLI to generate the Pipeline. Complete the [platform setup]({{< relref "/docs/getting-started/tekton-setup" >}}), test the contract and commit the Pipeline before submitting intent.
-
-To [generate a workflow locally]({{< relref "/docs/getting-started/generate" >}}), choose the engine and backend. The offline test requires no cluster access.
-
-## Configuration and next steps
-
-[Install with Helm]({{< relref "/docs/getting-started/helm" >}}) · [Approval and permissions]({{< relref "/docs/operations/approval" >}})
-
-After understanding approval, compare [Direct, OPA and drift]({{< relref "/docs/labs" >}}), [periodic reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) and [on-demand execution]({{< relref "/docs/reference/run-requests" >}}).
-
-For platform administration, see [identity and RBAC]({{< relref "/docs/operations/rbac-identity" >}}), [architecture]({{< relref "/docs/architecture" >}}) and [workflow registration]({{< relref "/docs/tutorials/create-workflow" >}}).
+- [Generate and validate your own workflow]({{< relref "/docs/getting-started/generate" >}}) (no cluster required).
+- [Direct apply, OPA and drift]({{< relref "/docs/labs" >}}).
+- [Periodic reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) and [on-demand execution]({{< relref "/docs/reference/run-requests" >}}).
+- [Install with Helm]({{< relref "/docs/getting-started/helm" >}}), [approval and permissions]({{< relref "/docs/operations/approval" >}}) and [architecture]({{< relref "/docs/architecture" >}}).

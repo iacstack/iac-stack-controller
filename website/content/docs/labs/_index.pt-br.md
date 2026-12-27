@@ -1,14 +1,10 @@
 ---
 title: Laboratórios
-description: Escolha um lab local sem conta de nuvem ou rode Terraform na AWS em um EKS de sandbox existente.
+description: Escolha um lab local sem conta de nuvem ou rode Terraform na AWS em EKS.
 weight: 10
 ---
 
-Escolha um guia da v0.8.0. Os três guias usam aprovação manual com plano em texto.
-
-1. [Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) — crie uma ServiceAccount em um cluster de teste.
-2. [Kind do zero]({{< relref "/docs/getting-started/quickstart" >}}) — crie um cluster local descartável sem AWS.
-3. [EKS em sandbox]({{< relref "/docs/eks-labs" >}}) — provisione um Security Group real com Terraform.
+Para a primeira execução, escolha um dos [seis Quickstarts]({{< relref "/docs/getting-started" >}}): Argo ou Tekton com Kind/PVC, Kubernetes/PVC ou EKS/S3.
 
 ## Labs locais com Kind
 
@@ -32,11 +28,9 @@ O quickstart Kind registra a decisão em `IaCStackApproval`. Apenas o exercício
 
 ## Labs na AWS com EKS
 
-Para criar um Security Group com aprovação manual, siga o [Quickstart EKS · AWS]({{< relref "/docs/eks-labs" >}}) até a limpeza. Esta prévia usa EBS para state e a API Kubernetes para revisão. Use uma conta descartável. Há custos de AWS.
+Para criar um Security Group com aprovação manual, escolha [EKS · S3 com Argo]({{< relref "/docs/eks-labs/s3" >}}) ou [EKS · S3 com Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) e siga até a limpeza. Use uma conta descartável. Há custos de AWS.
 
-### Exercícios avançados em outro ambiente
-
-[Use backend e artefatos privados no S3]({{< relref "/docs/eks-labs/s3" >}}) em um sandbox novo.
+### Exercícios anteriores (fora do Quickstart)
 
 Em um sandbox novo, use o mesmo preparo com PVC para [apply direto sem revisão humana]({{< relref "/docs/eks-labs/direct-apply" >}}) ou [decisões do OPA com revisão gerenciada e bloqueio]({{< relref "/docs/eks-labs/opa-governance" >}}). Siga a limpeza do cenário escolhido.
 

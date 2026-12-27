@@ -26,7 +26,7 @@ O [sinal de outputs v1 e a operação Check](design/rfc-008-dependency-impact.md
 
 O perfil por namespace fixa motor, destino e ServiceAccount. O alias estático tem precedência mesmo quando falha. O nome de uma definição nativa não permite escolher outra identidade. Proteja a publicação de templates, referências externas, imagens e volumes por RBAC e admissão. [Perfis e precedência](adr/0020-authorized-execution-profiles.md).
 
-O [perfil experimental Tekton](design/rfc-010-tekton-task-roles.md) identifica os produtores por `iacstack-contract-role` no spec verificado. O parâmetro string `intent` leva o envelope JSON uma vez. Um sinal Allow ainda exige grant e claim para escrever. RequireApproval exige o CustomRun legítimo e entrega da decisão no prazo. O controller só concede o grant após observar a TaskRun de apply em execução nesse perfil. Uma notificação posterior não pode substituir a evidência do efeito. Se o pai falhar após o claim, investigue o resultado antes de recuperar.
+O [perfil Tekton](design/rfc-010-tekton-task-roles.md) identifica os produtores por `iacstack-contract-role` no spec verificado. O parâmetro string `intent` leva o envelope JSON uma vez. Um sinal Allow ainda exige grant e claim para escrever. RequireApproval exige o CustomRun legítimo e entrega da decisão no prazo. O controller só concede o grant após observar a TaskRun de apply em execução nesse perfil. Uma notificação posterior não pode substituir a evidência do efeito. Se o pai falhar após o claim, investigue o resultado antes de recuperar.
 
 ## Solicitação
 

@@ -1,10 +1,10 @@
 ---
-title: Tekton · EKS / S3
+title: Tekton Quickstart · EKS with S3
 description: Create one security group without rules using Terraform and store its state in S3.
 weight: 17
 ---
 
-**v0.8.0 · Experimental Tekton** Create one security group without rules using Terraform and store its state in S3.
+**v0.8.0 · Tekton Pipelines** Create one security group without rules using Terraform and store its state in S3.
 
 ## 1–2. Check the environment and prepare the platform
 
@@ -61,7 +61,7 @@ aws ec2 describe-security-groups --region "$AWS_REGION" \
   --query 'SecurityGroups[].[GroupId,length(IpPermissions),length(IpPermissionsEgress),Tags]'
 ```
 
-Require one group with zero inbound and outbound rules. Check the [state and optional drift test]({{< relref "/docs/getting-started/tekton-drift" >}}). 
+Require one group with zero inbound and outbound rules. Check the [state and optional drift test]({{< relref "/docs/getting-started/tekton-drift" >}}).
 
 ## 7. Optional drift, destroy and cleanup
 

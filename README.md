@@ -6,7 +6,7 @@
 
 **Kubernetes-native infrastructure orchestration**
 
-Bring your infrastructure automation to Kubernetes. IaC Stack is an open-source control center for the modules, playbooks and scripts you already use. See which change needs approval, where a run failed and whether a drift repair worked, all from the same Kubernetes API.
+IaC Stack is **your open-source control plane for infrastructure as code**. Request infrastructure with a Kubernetes manifest. Reuse the modules, playbooks and scripts you already run. See which change needs approval, where a run failed and whether a drift repair worked.
 
 Start with one workflow on Argo Workflows or Tekton Pipelines. Your tools still do the work. Add continuous reconciliation, approval rules, dashboards and self-service as your team needs them.
 

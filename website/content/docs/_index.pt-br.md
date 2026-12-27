@@ -4,8 +4,7 @@ type: docs
 weight: 1
 ---
 
-
-O IaC Stack reúne suas automações de infraestrutura no Kubernetes. Integre um workflow ao contrato de execução e acompanhe pela stack o que rodou, o que aguarda revisão e se a mudança funcionou.
+O IaC Stack é um plano de controle para infraestrutura como código no Kubernetes. Integre um workflow que você já usa ao contrato de execução e acompanhe cada mudança desde o pedido até a verificação do resultado.
 
 ## Rode a primeira stack
 

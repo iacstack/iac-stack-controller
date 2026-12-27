@@ -4,8 +4,7 @@ type: docs
 weight: 1
 ---
 
-
-IaC Stack brings infrastructure automation to Kubernetes. Connect a workflow to a common contract, then use the stack to see what ran, what needs review and whether the change worked.
+IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect an existing workflow to the execution contract, then follow each change from the initial request to the verified result.
 
 ## Run your first stack
 

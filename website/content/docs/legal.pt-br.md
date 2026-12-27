@@ -25,3 +25,7 @@ A entrega de fonte pareada permanece como política de release/proveniência do 
 
 
 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt) · [Apache licensing FAQ](https://www.apache.org/foundation/license-faq.html)
+
+## Ícones das tecnologias
+
+A página inicial usa ícones do [Devicon](https://github.com/devicons/devicon/tree/v2.17.0) e do [Simple Icons](https://github.com/simple-icons/simple-icons/tree/15.0.0). As marcas pertencem aos respectivos titulares. Consulte as [fontes e licenças]({{< site-asset "images/tools/NOTICE.txt" >}}).

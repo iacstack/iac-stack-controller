@@ -5,8 +5,8 @@ description: IaC Stack is an open-source control plane for infrastructure as cod
 
 **Your control plane for infrastructure as code**
 
-Declare what you need in Kubernetes. IaC Stack coordinates your workflows on Argo Workflows or Tekton Pipelines and tracks every change from request to verification.
+Reuse your modules, playbooks and scripts on Kubernetes. Start with one workflow and add approvals, continuous reconciliation and observability at your own pace.
 
-Reuse [Terraform and OpenTofu modules]({{< relref "/docs/tutorials/bring-your-own" >}}), [Ansible playbooks]({{< relref "/docs/tutorials/ansible" >}}) and [Bash scripts with the AWS CLI]({{< relref "/docs/tutorials/day2-scripts" >}}) for Day 2 operations. Review plans, approve changes, detect drift and reconcile infrastructure.
+Provision with Terraform or OpenTofu, configure hosts with Ansible, and run Day 2 tasks with Bash and cloud CLIs. Use Argo Workflows or Tekton Pipelines and track your stacks in Grafana.
 
 [Try Kind + Argo]({{< relref "/docs/getting-started/quickstart" >}}) · [Kind + Tekton]({{< relref "/docs/getting-started/tekton-kind" >}}) · [All six quickstarts]({{< relref "/docs/getting-started" >}}) · [Connect your workflow]({{< relref "/docs/tutorials/bring-your-own" >}})

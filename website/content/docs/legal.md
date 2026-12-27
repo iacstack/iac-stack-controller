@@ -25,3 +25,7 @@ The paired-source pipeline remains a project release/provenance policy. It also 
 
 
 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0.txt) · [Apache licensing FAQ](https://www.apache.org/foundation/license-faq.html)
+
+## Technology icons
+
+The homepage uses [Devicon](https://github.com/devicons/devicon/tree/v2.17.0) and [Simple Icons](https://github.com/simple-icons/simple-icons/tree/15.0.0). Brand names and marks belong to their respective owners. See [sources and notices]({{< site-asset "images/tools/NOTICE.txt" >}}).

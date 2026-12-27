@@ -22,7 +22,7 @@ Com GET da stack, leia `status.capabilities` ou `capabilities` de `kubectl iacst
 
 O [sinal de outputs v1 e a operação Check](design/rfc-008-dependency-impact.md) são opcionais. A [integridade do preview](managed-approval.md) mantém o planID do plano salvo. Preserve o executor nativo, donos e filhos, decisões, claims, pedidos, logs e artefatos privados pelo menos durante a operação, a investigação de falhas e a janela de auditoria da organização. Correlacione namespace, UID da stack, geração, revisão, sequência, UID do pedido, GVK e UID nativo. Uma repetição de nome não recupera a identidade. A stack mantém o snapshot atual e recibos limitados. Retenção e GC do motor, pods, PVCs e repositório de artefatos podem tornar a investigação parcial. Não inferir sucesso, ausência de drift ou elegibilidade a partir de lacunas. Não há novo histórico persistente.
 
-## Perfis autorizados na candidata v0.7
+## Perfis autorizados na v0.8.0
 
 O perfil por namespace fixa motor, destino e ServiceAccount. O alias estático tem precedência mesmo quando falha. O nome de uma definição nativa não permite escolher outra identidade. Proteja a publicação de templates, referências externas, imagens e volumes por RBAC e admissão. [Perfis e precedência](adr/0020-authorized-execution-profiles.md).
 
@@ -64,7 +64,7 @@ Ao agendar, o controller monta o nome do Workflow a partir do nome do CR, de um 
 
 ### Inputs JSON da tentativa
 
-A candidata v0.7 envia um único objeto JSON em `intent.inputs` no Argo e no Tekton. Se a stack omitir inputs, o runner recebe `{}`. O texto existente continua como texto. Um RunRequest substitui os valores permitidos no primeiro nível antes da execução. Preserve o envelope original, a identidade da tentativa e o digest para o claim e o resultado.
+A v0.8.0 envia um único objeto JSON em `intent.inputs` no Argo e no Tekton. Se a stack omitir inputs, o runner recebe `{}`. O texto existente continua como texto. Um RunRequest substitui os valores permitidos no primeiro nível antes da execução. Preserve o envelope original, a identidade da tentativa e o digest para o claim e o resultado.
 
 O contrato `iacstack.io/v1alpha1` aceita strings, números, booleanos, listas e objetos. Recuse `null` em qualquer nível. Use até 32 nomes no primeiro nível, 256 caracteres Unicode por string, oito níveis e 32 KiB no JSON canônico. A profundidade de cada valor inicial é 1. Inteiros devem estar entre −9007199254740991 e 9007199254740991. Frações usam binary64 finito no mesmo intervalo. Evite zero negativo. `1` e `1.0` são equivalentes. A ordem das chaves de um objeto é indiferente e a ordem dos elementos de uma lista importa. Os overrides exigem o tipo da base. O limite dos overrides é de 8192 bytes. Some os bytes UTF-8 de cada nome do primeiro nível e os da string literal sem aspas. Nos demais tipos, conte o nome e os bytes do valor em JSON canônico. Para valores que não são strings, use `enum` exato, sem mesclagem. O limite de 32 KiB admite uma exceção para mapas legados compostos apenas por strings após escape JSON, desde que a solicitação inteira caiba em 64 KiB.
 

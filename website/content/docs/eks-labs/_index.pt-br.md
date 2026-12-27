@@ -1,6 +1,6 @@
 ---
 title: Quickstart no EKS com aprovação manual
-linkTitle: Quickstart EKS
+linkTitle: EKS · PVC
 description: Revise o plano no terminal e aprove a criação de um Security Group no EKS Auto Mode.
 weight: 12
 aliases: ["/docs/getting-started/eks/"]
@@ -8,9 +8,11 @@ toc_hide: true
 hide_summary: true
 ---
 
+Este roteiro usa PVC. Para o backend remoto do Terraform, siga o [Quickstart EKS com S3]({{< relref "/docs/eks-labs/s3" >}}).
+
 Crie um Security Group em um EKS Auto Mode de sandbox, revise o plano do Terraform no terminal, aprove, confira o resultado no EC2 e remova o grupo. Use uma única sessão Bash e um diretório privado novo. Execute um bloco por vez. Pare em caso de erro.
 
-> **Candidata v0.8.0. Aguarde homologação e publicação.** Use os arquivos da mesma versão. Confirme a homologação no EKS antes de executar o laboratório. A política EC2 ainda precisa de teste real. Há custos na AWS. Use um cluster dedicado e uma conta descartável, sem outras cargas ou dados. Mantenha identificadores e logs em privado.
+> **v0.8.0** Use os arquivos da mesma versão. Confirme a homologação no EKS antes de executar o laboratório. A política EC2 ainda precisa de teste real. Há custos na AWS. Use um cluster dedicado e uma conta descartável, sem outras cargas ou dados. Mantenha identificadores e logs em privado.
 
 ## 1. Confira os acessos {#setup}
 

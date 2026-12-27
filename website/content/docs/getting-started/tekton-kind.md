@@ -4,7 +4,7 @@ description: Create a ServiceAccount on Kind with OpenTofu, manual approval and 
 weight: 15
 ---
 
-**0.8.0 candidate · experimental Tekton.** Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
+**v0.8.0 · Experimental Tekton** Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
 
 Complete the [shared setup]({{< relref "/docs/getting-started/tekton-setup" >}}) for the `pvc` profile. Start in a private Git repository with a fresh output directory. Use the disposable Kind context and the `standard` class.
 

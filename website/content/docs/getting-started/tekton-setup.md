@@ -4,7 +4,7 @@ description: Prepare one manual approval Quickstart.
 weight: 18
 ---
 
-**0.8.0 under qualification.** The platform prepares one profile at a time. The operator follows one of the three short guides.
+**v0.8.0** The platform prepares one profile at a time. The operator follows one of the three short guides.
 
 [Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
 
@@ -12,11 +12,31 @@ weight: 18
 
 - Use Bash with `set -euo pipefail`, Git, jq, kubectl, Helm and the [0.8.0 plugin]({{< relref "/docs/getting-started/install-cli" >}}). Set `SRC` to the absolute path of the approved checkout containing these examples.
 - Use an isolated cluster with Tekton Pipelines v1, TaskRun and CustomRun. The reference version is Tekton 1.18.0. For Kind run `kind create cluster --name tekton-lab --image kindest/node:v1.35.0` and check the `standard` class. For Kubernetes or EKS use the approved class on your existing cluster.
-- Set `RUNNER_IMAGE` to a Linux/amd64 `registry/repo@sha256:…` digest with Python 3, Git, kubectl, iacstack 0.8.0 and OpenTofu 1.13.11 (PVC) or Terraform 1.17.2 (S3). Verify the digest on the node when using `kind load`. Base runner images may lack kit tools.
+- Set `RUNNER_IMAGE` to a Linux/amd64 `registry/repo@sha256:…` digest with Python 3, Git, kubectl, iacstack 0.8.0 and OpenTofu 1.13.11 (PVC) or Terraform 1.17.2 (S3). Verify the digest on the node when using `kind load`.
 - The unprivileged runner must be able to write to the PVCs and use POSIX locks. Ensure compatible pod and volume placement. The lab used file system group `10001`. Isolate the execution namespace. The runner creates an immutable review. The authorized operator reads that review and creates the approval.
 - Set `KIT_URL` to a trusted Git HTTPS URL and `KIT_SHA` to a 40-character lowercase commit accessible to the pods. Keep credentials out of the URL. Set `SC` and choose `PROFILE=pvc` or `PROFILE=s3`.
 
 If the platform supplied a profile, kit and private `SESSION` directory, use the provided variables and jump to your Quickstart. The kit and workflow use separate repositories. Set `LAB` to `$SRC/website/static/examples/tekton-lab`.
+
+## Pin the release files
+
+Start in an empty directory. Pull the chart from GHCR. Copy the **controller** digest from the [release notes](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). The chart has a separate digest.
+
+```bash
+set -euo pipefail
+git clone --depth 1 --branch v0.8.0 https://github.com/iacstack/iac-stack-controller.git controller
+SRC="$PWD/controller"
+LAB="$SRC/website/static/examples/tekton-lab"
+CTRL_REPO=ghcr.io/iacstack/iacstack-controller
+helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version 0.8.0
+CHART="$PWD/iacstack-controller-0.8.0.tgz"
+read -rp 'Controller digest (sha256:...): ' CTRL_DIGEST
+[[ "$CTRL_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
+kubectl get storageclass
+```
+
+The base runners omit Python and kubectl. Use an approved runner with those tools. To reproduce the lab, the platform can build the `e2e-runner-opentofu` and `e2e-runner-terraform` targets from the [release Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/Dockerfile). These lab images are built locally and are outside the published package. Set `RUNNER_IMAGE` to the digest available to cluster nodes for the selected tool. Check access in the execution namespace.
 
 ## Kit repository contents
 

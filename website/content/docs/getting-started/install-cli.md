@@ -4,7 +4,7 @@ description: Verify and install the operator plugin for Kubernetes.
 weight: 11
 ---
 
-**v0.8.0.** The standalone ZIP is absent from v0.6.0.
+**v0.8.0** · [Download the plugin and checksums](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0).
 
 Use Bash in an empty directory on Linux or WSL x86-64. You need kubectl, unzip and sha256sum. You can skip Go, cloning the repository and installing the Argo CLI.
 
@@ -45,4 +45,4 @@ kubectl iacstack --help
 
 Expect a single `kubectl-iacstack` and `kubectl-iacstack v0.8.0`. Resolve duplicate plugins before continuing. In a new terminal, add the same directory to PATH again.
 
-Continue with [existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}), [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs" >}}). See the [CLI reference]({{< relref "/docs/reference/operator-cli" >}}#install) for other platforms.
+Continue with [existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}), [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs/s3" >}}). See the [CLI reference]({{< relref "/docs/reference/operator-cli" >}}#install) for other platforms.

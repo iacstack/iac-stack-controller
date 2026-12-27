@@ -3,7 +3,7 @@ title: API da IaCStack
 weight: 10
 ---
 
-**Candidata v0.8.0, homologação pendente.** A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
+**v0.8.0** A v0.6.0 já contém estes sete CRDs. Atualize os schemas antes de habilitar as novas opções.
 
 ## Sete recursos por namespace
 
@@ -172,7 +172,7 @@ O workflow pode usar `entity`, `environment` e `region` para resolver configura�
 
 ## Inputs JSON nativos {#json-inputs}
 
-A candidata v0.8 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
+A v0.8 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
 
 ```yaml
 spec:

@@ -4,7 +4,7 @@ description: OnDemand, immutable preconditions, queue limits and safe inspection
 weight: 15
 ---
 
-**Individual requests since v0.5.0. JSON replacements in the v0.8 candidate await qualification.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
+**Individual requests since v0.5.0. Typed JSON overrides since v0.8.0.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
 
 ## Define once, request separately
 
@@ -28,7 +28,7 @@ For strings use `enum` or a whole-value RE2 `pattern`. When both are present, bo
 
 ## Typed replacements {#typed-replacements}
 
-The v0.8 candidate accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
+Version 0.8.0 accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
 
 Use this fragment only on a disposable `sizing-demo` stack with a trusted workflow that accepts both fields. Submitting the request can start an operation.
 

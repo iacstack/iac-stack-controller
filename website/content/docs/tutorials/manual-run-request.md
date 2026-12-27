@@ -4,7 +4,7 @@ description: Check a request without changes, an invalid input and a manually ap
 weight: 66
 ---
 
-**Candidate exercise, pending qualification.** Use a fresh [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs" >}}) lab with the same candidate controller, CLI and runner. The v0.6.0 controller can launch an extra GitOps execution. The v0.4.0 runner cannot read `intent.runRequest`. This test uses Kubernetes directly. EventBridge delivery needs separate testing.
+**Optional exercise for v0.8.0.** Use a fresh [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs" >}}) lab with the v0.8.0 controller, CLI and runner. The v0.6.0 controller can launch an extra GitOps execution. The v0.4.0 runner cannot read `intent.runRequest`. This test uses Kubernetes directly. EventBridge delivery needs separate testing.
 
 ## 1. Check the target and permissions
 

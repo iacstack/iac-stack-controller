@@ -1,6 +1,6 @@
 # IaCStack API reference
 
-**v0.8.0 preview.** Wait for qualification and publication of the packages. v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.0.** v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -168,7 +168,7 @@ inputs:
 
 ## Native JSON inputs
 
-The v0.8 candidate keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+Version 0.8.0 keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
 
 ```yaml
 spec:

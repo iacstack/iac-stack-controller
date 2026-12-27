@@ -73,10 +73,10 @@ The project provides declarative lifecycle management. It does not provide an Ia
 
 [Concepts](concepts.md) · [Workflow walkthroughs](workflow-examples.md) · [Execution CLI](iacstack-execution-cli.md)
 
-## v0.7 adoption candidate
+## Manual approval in v0.8.0
 
-The three manual labs share the Kubernetes approval API. A registered Argo workflow checks out a pinned root, runs OpenTofu or Terraform, and publishes bounded review text. Workflow readers can read that text. The CLI verifies its digest. An immutable decision covers a specific plan and workflow. Only a technical grant and a successful claim permit applying the private saved plan.
+The Argo and Tekton quickstarts use the Kubernetes approval API. A registered Argo workflow checks out a pinned root, runs OpenTofu or Terraform, and publishes bounded review text. Workflow readers can read that text. The CLI verifies its digest. An immutable decision covers a specific plan and workflow. Only a technical grant and a successful claim permit applying the private saved plan.
 
-The workflow owns its local backend. A dedicated PVC stores one stack's state under namespace, name and UID. An owner marker and volume identifier guard accidental reuse. The temporary workspace holds the checkout and saved plan and can be removed on workflow completion. A PVC is no backup and ReadWriteOnce does not serialize writers on one node. Keep native locking enabled and restrict who can schedule pods or mount these volumes. Use the S3 tutorial separately for remote state. Never point the PVC tutorial at an existing remote deployment.
+In the Argo PVC guides, the workflow owns its local backend. A dedicated PVC stores one stack's state under namespace, name and UID. An owner marker and volume identifier guard accidental reuse. The temporary workspace holds the checkout and saved plan and can be removed on workflow completion. A PVC is no backup and ReadWriteOnce does not serialize writers on one node. Keep native locking enabled and restrict who can schedule pods or mount these volumes. Use the S3 tutorial separately for remote state. Never point the PVC tutorial at an existing remote deployment.
 
 [Attempt identity](adr/0016-execution-intent-separation.md) describes the operational edit boundary. The [registry proposal](adr/0015-opt-in-workflow-registry.md) was superseded by [native references](adr/0017-native-workflow-references.md). A static Helm values update must include all aliases.

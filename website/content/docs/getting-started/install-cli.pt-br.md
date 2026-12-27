@@ -4,7 +4,7 @@ description: Verifique e instale o plugin de operação para Kubernetes.
 weight: 11
 ---
 
-**v0.8.0.** A v0.6.0 ainda não inclui o ZIP do plugin.
+**v0.8.0** · [Baixe o plugin e os checksums](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0).
 
 Abra o Bash em um diretório vazio no Linux ou WSL x86-64. Você precisa de kubectl, unzip e sha256sum. Pode prosseguir sem Go, clone do repositório ou CLI do Argo.
 
@@ -45,4 +45,4 @@ kubectl iacstack --help
 
 Confira se há um único `kubectl-iacstack` e se aparece `kubectl-iacstack v0.8.0`. Resolva duplicações antes de continuar. Em outro terminal, inclua o mesmo diretório no PATH novamente.
 
-Continue em [Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}), [Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs" >}}). Para outras plataformas, consulte a [referência da CLI]({{< relref "/docs/reference/operator-cli" >}}#install).
+Continue em [Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}), [Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs/s3" >}}). Para outras plataformas, consulte a [referência da CLI]({{< relref "/docs/reference/operator-cli" >}}#install).

@@ -4,7 +4,7 @@ description: Check a clean plan, change one field outside OpenTofu or Terraform 
 weight: 65
 ---
 
-**Candidate exercise, pending qualification.** Start with the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}#verified) through verification or [EKS]({{< relref "/docs/eks-labs" >}}#verified) through verification. Approve creation and keep that terminal open. Use an isolated lab with no other writers. Stop on errors or unexpected changes. On v0.6.0 a schedule edit can trigger GitOps or cancel a waiting run.
+**Optional exercise for v0.8.0.** Start with the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}#verified) through verification or [EKS]({{< relref "/docs/eks-labs" >}}#verified) through verification. Approve creation and keep that terminal open. Use an isolated lab with no other writers. Stop on errors or unexpected changes. On v0.6.0 a schedule edit can trigger GitOps or cancel a waiting run.
 
 ## 1. Confirm your lab {#baseline}
 

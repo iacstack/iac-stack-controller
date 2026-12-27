@@ -1,6 +1,6 @@
 # Workflow examples
 
-One controller can coordinate multiple Argo WorkflowTemplates. Select a registered alias for each stack using `spec.workflowRef.name`. These labs include existing manifests with their own version and approval prerequisites. Start with the [Manual approval learning path](https://iacstack.io/docs/getting-started/manual-quickstart/); first-provisioning managed approval is pending qualification. Direct and OPA remain available as alternative scenarios.
+One controller can coordinate multiple Argo WorkflowTemplates. Select a registered alias for each stack using `spec.workflowRef.name`. These labs include existing manifests with their own version and approval prerequisites. Start with the [Manual approval learning path](https://iacstack.io/docs/getting-started/manual-quickstart/). Direct and OPA remain available as alternative scenarios.
 
 | Scenario | What you'll see | Kind | EKS |
 | --- | --- | --- | --- |

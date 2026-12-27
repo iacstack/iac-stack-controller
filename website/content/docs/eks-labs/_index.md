@@ -1,6 +1,6 @@
 ---
 title: EKS quickstart with manual approval
-linkTitle: EKS quickstart
+linkTitle: EKS · PVC
 description: Review a Terraform plan in your terminal and approve creation of a security group on EKS Auto Mode.
 weight: 12
 aliases: ["/docs/getting-started/eks/"]
@@ -8,9 +8,11 @@ toc_hide: true
 hide_summary: true
 ---
 
+This guide uses a PVC. For Terraform remote state, follow the [EKS Quickstart with S3]({{< relref "/docs/eks-labs/s3" >}}).
+
 Create one security group in an existing EKS Auto Mode sandbox, review the Terraform plan in your terminal, approve it, verify it in EC2 and remove it. Use one Bash session and a new private directory. Run one block at a time. Stop on any error.
 
-> **v0.8.0 candidate. Wait for qualification and publication.** Use matching release assets. Confirm EKS qualification before running this lab. The EC2 policy still needs live testing. This lab incurs AWS charges. Use a dedicated cluster and disposable account, with no other workloads or data. Keep identifiers and logs private.
+> **v0.8.0** Use matching release assets. Confirm EKS qualification before running this lab. The EC2 policy still needs live testing. This lab incurs AWS charges. Use a dedicated cluster and disposable account, with no other workloads or data. Keep identifiers and logs private.
 
 ## 1. Check your access {#setup}
 

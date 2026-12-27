@@ -4,7 +4,7 @@ description: Prepare os pré-requisitos de um Quickstart com aprovação manual.
 weight: 18
 ---
 
-**0.8.0 em homologação.** A plataforma prepara um perfil de cada vez. O operador segue um dos três guias curtos.
+**v0.8.0** A plataforma prepara um perfil de cada vez. O operador segue um dos três guias curtos.
 
 [Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
 
@@ -17,6 +17,26 @@ weight: 18
 - Defina `KIT_URL` como uma URL Git HTTPS confiável e `KIT_SHA` como um commit de 40 caracteres hexadecimais em minúsculas, acessível aos pods. Não inclua credenciais na URL. Defina `SC` e escolha `PROFILE=pvc` ou `PROFILE=s3`.
 
 Se a plataforma já entregou o perfil, o kit e o diretório privado `SESSION`, use as variáveis fornecidas e siga direto para o Quickstart. O kit e o workflow são repositórios distintos. Em `$LAB` use os arquivos de `$SRC/website/static/examples/tekton-lab`.
+
+## Fixe a versão dos arquivos
+
+Use uma pasta nova. O pacote do chart vem do GHCR. Copie o digest do **controller** das [notas da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). O digest do chart é diferente.
+
+```bash
+set -euo pipefail
+git clone --depth 1 --branch v0.8.0 https://github.com/iacstack/iac-stack-controller.git controller
+SRC="$PWD/controller"
+LAB="$SRC/website/static/examples/tekton-lab"
+CTRL_REPO=ghcr.io/iacstack/iacstack-controller
+helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version 0.8.0
+CHART="$PWD/iacstack-controller-0.8.0.tgz"
+read -rp 'Controller digest (sha256:...): ' CTRL_DIGEST
+[[ "$CTRL_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
+kubectl get storageclass
+```
+
+As imagens básicas dos runners não incluem Python e kubectl. Use um runner aprovado com essas ferramentas. Para reproduzir o ambiente de testes, a plataforma pode construir as imagens de laboratório com os targets `e2e-runner-opentofu` e `e2e-runner-terraform` do [Dockerfile da versão](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/Dockerfile). Essas imagens são locais e não fazem parte do pacote publicado. Para o cluster, fixe em `RUNNER_IMAGE` o digest acessível aos nós. O digest deve corresponder à ferramenta do perfil. Confira a disponibilidade no namespace de execução.
 
 ## Conteúdo do repositório do kit
 

@@ -4,11 +4,11 @@ description: Understand the build and scope of the controller security checks.
 weight: 18
 ---
 
-The v0.8 candidate uses `release.yml` on GitHub Actions. Source qualification and artifact acceptance are separate stages. After source verification the official build creates one package on an approved private runner and volume. Installation, upgrade and compatible rollback tests must exercise those exact bytes.
+Version 0.8.0 uses the manual [Publish Controller 0.8.0](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-080.yml) workflow. Packaging checks the product inputs, corresponding source, notices, provenance, component inventory and controller scan.
 
-Review the image and chart digests, provenance, SBOM, licenses, notices, security findings and CLI checksums. Human distribution approval binds the exact digests. Promotion reuses that package. On failure retain evidence and resume the affected stage. Candidate distribution and public consumer checks are pending.
+The packaged CLI generates workflows and checks contracts offline for all six profiles. The second job verifies hashes, publishes corresponding source and checks anonymous access to the packages before marking the release Latest. Offline checks do not run EKS workloads.
 
-Images target Linux/amd64. The six planned plugin ZIPs cover Linux, macOS and Windows on amd64 and arm64. Cross-compilation alone cannot establish native operation on each target. A [local Krew manifest]({{< relref "/docs/getting-started/krew" >}}) does not imply public index publication.
+Images target Linux/amd64. The six plugin ZIPs cover Linux, macOS and Windows on amd64 and arm64. Cross-compilation alone cannot establish native operation on each target. A [local Krew manifest]({{< relref "/docs/getting-started/krew" >}}) does not imply public index publication.
 
 | Check | Release gate |
 | --- | --- |

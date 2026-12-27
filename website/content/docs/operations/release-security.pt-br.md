@@ -4,11 +4,11 @@ description: Entenda os builds e o escopo dos checks de segurança do controller
 weight: 18
 ---
 
-O caminho oficial da candidata v0.8 usa `release.yml` no GitHub Actions. A qualificação da fonte e o aceite dos artefatos são etapas diferentes. Após verificar a fonte, o job de build gera uma vez o pacote em um runner e volume privados autorizados. Os testes de instalação, upgrade e rollback compatível devem usar exatamente esses bytes.
+A v0.8.0 usa o workflow manual [Publish Controller 0.8.0](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-080.yml). A etapa de empacotamento confere as entradas do produto, as fontes correspondentes, os avisos, a proveniência, o inventário de componentes e o scan do controller.
 
-Verifique os digests das imagens e do chart, a proveniência, a SBOM, as licenças, os avisos, os resultados de segurança e os checksums da CLI. A aprovação humana de distribuição identifica os digests exatos. A promoção reutiliza o mesmo pacote. Em caso de falha, preserve a evidência e retome a etapa afetada. A publicação e a verificação de consumo dos artefatos da candidata estão pendentes.
+A CLI empacotada gera workflows e testa contratos offline para os seis perfis. O segundo job verifica os hashes, publica as fontes e confere o acesso anônimo aos pacotes antes de marcar a versão como Latest. Os testes offline não executam workloads no EKS.
 
-As imagens têm como alvo Linux/amd64. Os seis ZIPs previstos para o plugin cobrem Linux, macOS e Windows em amd64 e arm64. Compilação cruzada não comprova execução em cada plataforma. Um [manifesto Krew local]({{< relref "/docs/getting-started/krew" >}}) não significa que o plugin entrou no índice público.
+As imagens têm como alvo Linux/amd64. Os seis ZIPs para o plugin cobrem Linux, macOS e Windows em amd64 e arm64. Compilação cruzada não comprova execução em cada plataforma. Um [manifesto Krew local]({{< relref "/docs/getting-started/krew" >}}) não significa que o plugin entrou no índice público.
 
 | Verificação | Gate de release |
 | --- | --- |

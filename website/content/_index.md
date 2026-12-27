@@ -5,19 +5,21 @@ description: Kubernetes controller for orchestrating provisioning and Day-2 oper
 
 **Orchestrate infrastructure changes on Kubernetes**
 
-Development preview · [Run on demand]({{< relref "/docs/operations/orchestration#run-on-demand" >}}) · [Monitor and repair drift]({{< relref "/docs/operations/orchestration#monitor-and-repair-drift" >}})
+v0.8.0 · [Run on demand]({{< relref "/docs/operations/orchestration#run-on-demand" >}}) · [Monitor and repair drift]({{< relref "/docs/operations/orchestration#monitor-and-repair-drift" >}})
 
 IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
 
 With v0.8.0, you can select native templates by name and inspect retained executions with the kubectl plugin. Argo remains the default. Tekton is experimental and opt-in.
 
-> The v0.8.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
+> [Download the v0.8.0 plugin](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) and verify the SHA-256 checksum before installation.
 
 Reuse your modules and state backend. Keep approvals and diagnostics in the same workflow while respecting cluster RBAC.
 
 Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
 
-[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS sandbox]({{< relref "/docs/eks-labs" >}})
+[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS sandbox]({{< relref "/docs/eks-labs/s3" >}})
+
+[Compare all six Argo and Tekton Quickstarts]({{< relref "/docs/getting-started" >}})
 
 ## Three principles
 

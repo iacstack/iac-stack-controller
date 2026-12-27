@@ -4,7 +4,7 @@ description: Crie um Security Group sem regras com Terraform e use o S3 como bac
 weight: 17
 ---
 
-**Candidata 0.8.0 · Tekton experimental.** Crie um Security Group sem regras com Terraform e use o S3 como backend do state.
+**v0.8.0 · Tekton experimental** Crie um Security Group sem regras com Terraform e use o S3 como backend do state.
 
 Conclua o [preparo comum]({{< relref "/docs/getting-started/tekton-setup" >}}) para o perfil `s3` antes de começar. Use um repositório Git privado e uma pasta nova. Confira conta, região, VPC e bucket privado. Há custos. O PVC guarda o plano entre as tarefas.
 

@@ -4,12 +4,13 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
-The following candidate awaits qualification and publication.
-
-## v0.8.0 — Workflow generation and independent consumers (unreleased)
+## v0.8.0 — Workflow generation and independent consumers
 
 - Generate native workflow YAML locally with `kubectl iacstack generate workflow`. Review the output and the versioned scripts before deployment.
 - Align the chart and default image with the v0.8.0 target. Verify each consumer against its exact contract and deployment before enabling writes.
+
+- Install the standalone kubectl plugin on Linux, macOS or Windows. Follow the Argo or experimental Tekton quickstart for your environment.
+- Keep destroy approval bound to the current intent across suspension and reject obsolete plans. Preserve Argo Continuous inputs through claim acquisition.
 
 ### Changes carried forward from the closed v0.7.0 preview
 
@@ -22,7 +23,7 @@ The preview had no release. Use v0.6.0 as the published upgrade and rollback bas
 - Separate infrastructure intent from scheduling and retry edits. Preserve the evidence of a converged base across equivalent individual requests. Keep uncertain outcomes blocked and re-evaluate real changes under the normal authorization and claim rules.
 - Opt in to periodic read-only checks with a separate checker identity. The default remains governed reconciliation. A missing or incompatible checker blocks the check.
 - Review inline plans through Kubernetes, inspect retained attempts by sequence and use the standalone kubectl plugin. Engine retention and RBAC limit what history can show. External artifact downloads can require additional credentials.
-- Start with managed approval on an existing Kubernetes cluster, local Kind or an EKS sandbox. The examples use a persistent state volume. Review and verify destruction before releasing persistent state.
+- Start with managed approval on an existing Kubernetes cluster, local Kind or an EKS sandbox. Kind and Kubernetes store state on a PVC. The EKS guide uses an S3 backend. Review and verify destruction before releasing persistent state.
 - Update the seven CRDs in place before upgrading the controller. Keep their UIDs and the previous static bindings. Drain active work and disable incompatible features before any rollback. See the [upgrade guide](website/content/docs/operations/helm-lifecycle.md).
 
 ## v0.6.0 — Periodic remediation windows, delegated retry and dependency checks

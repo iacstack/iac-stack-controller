@@ -1,5 +1,5 @@
 iac_home_headline: Orquestre mudanças de infraestrutura no Kubernetes
-iac_preview: Prévia em desenvolvimento
+iac_version: "v0.8.0"
 iac_demand: Executar sob demanda
 iac_repair: Monitorar e corrigir drift
 iac_home_summary: IaC Stack é um controller Kubernetes que orquestra provisionamento com Terraform e OpenTofu, configuração com Ansible e rotinas disparadas por agenda ou pela API.
@@ -30,17 +30,17 @@ iac_start_kind: Teste localmente com Kind
 iac_start_kubernetes: "Comece pelo seu cluster de testes"
 iac_kubernetes_quickstart: "Kubernetes existente"
 iac_kind_quickstart: "Kind do zero"
-iac_home_manual_status: "Revise o plano e aprove ou rejeite pelo terminal. Os guias da v0.8.0 aguardam homologação e publicação. A sandbox do EKS gera custos na AWS."
+iac_home_manual_status: "Revise o plano no terminal. Aprove ou rejeite a mudança antes da aplicação. O laboratório EKS gera custos na AWS."
 iac_start_eks: Explore os labs no EKS
 iac_flow_sync: Entregue a partir do Git
 iac_flow_sync_desc: O Argo CD ou o Flux sincroniza o manifesto no Kubernetes.
 iac_flow_label: Da intenção declarada à execução
-iac_eks_quickstart: "EKS em sandbox"
+iac_eks_quickstart: "EKS e S3"
 iac_home_argo_requirement: "Estes laboratórios usam Argo Workflows por padrão. Tekton é experimental e opcional."
 iac_home_reuse_link: "Veja o que dá para reaproveitar da sua esteira."
 iac_home_kubernetes_requirements: "Use um cluster isolado com StorageClass padrão. Instale o plugin e revise o plano antes de o OpenTofu criar uma ServiceAccount."
 iac_home_kubernetes_next: "Depois de aprovar o plano no guia, confira a mensagem na ServiceAccount"
-iac_home_release_status: "Versão pré-1.0. Testamos a v0.6.0 com Terraform e OpenTofu em Kind e EKS."
+iac_home_release_status: "Compare os seis Quickstarts de Argo e Tekton"
 iac_home_gitops: "Próximo passo: sincronize uma stack a partir do Git"
 iac_home_use_title: "O que você pode executar"
 iac_home_use_provision: "Provisione com Terraform ou OpenTofu"

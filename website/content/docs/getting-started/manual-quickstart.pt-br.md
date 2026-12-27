@@ -6,11 +6,15 @@ description: Revise um plano e aprove ou rejeite a mudança no Kubernetes.
 
 Escolha um guia e siga até a limpeza. Use [o plugin]({{< relref "/docs/getting-started/install-cli" >}}) para revisar o plano e aprovar ou rejeitar a mudança. Use o plugin, o chart e o runner da v0.8.0 juntos.
 
-1. **[Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Crie uma ServiceAccount com OpenTofu em um cluster de testes que você já tem.
-2. **[Kind do zero]({{< relref "/docs/getting-started/quickstart" >}})** — Crie um cluster local descartável e a mesma ServiceAccount, sem conta AWS.
-3. **[EKS em sandbox]({{< relref "/docs/eks-labs" >}})** — Crie um Security Group com Terraform e Pod Identity. Use uma conta AWS descartável. A política EC2 restrita aguarda validação no EKS. Há custos.
+| Ambiente | Argo Workflows | Tekton experimental |
+| --- | --- | --- |
+| Kind · PVC | [Criar ServiceAccount]({{< relref "/docs/getting-started/quickstart" >}}) | [Criar ServiceAccount]({{< relref "/docs/getting-started/tekton-kind" >}}) |
+| Kubernetes · StorageClass | [Criar ServiceAccount]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Criar ServiceAccount]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) |
+| EKS · S3 | [Criar Security Group]({{< relref "/docs/eks-labs/s3" >}}) | [Criar Security Group]({{< relref "/docs/getting-started/tekton-eks" >}}) |
 
-Os laboratórios usam volumes persistentes para o estado. O plugin lê o texto da revisão via Kubernetes. Evite dados sensíveis no laboratório.
+Comece pelo Kind para testar sem AWS. No Kubernetes, escolha uma classe de armazenamento disponível. Os dois roteiros usam OpenTofu. No EKS, o Terraform cria um Security Group sem regras. O S3 guarda o estado e, no Argo, os artefatos privados. Use uma conta de laboratório. Há custos de AWS.
+
+No EKS com Argo, confira o acesso HTTPS privado ao plano antes de criar a stack. Nos demais perfis, o plugin lê a revisão pela API do Kubernetes.
 
 ## Acompanhe e revise
 
@@ -47,7 +51,7 @@ Inclua `--field KEY=VALUE` conforme o contrato do gate. Se a execução ou plano
 
 Após aprovação, aguarde o resultado e confira a ServiceAccount ou o Security Group no alvo. Após rejeição, confirme que a mutação não ocorreu. Não confunda aprovação com autorização técnica de apply.
 
-Use a limpeza para [cluster existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#cleanup), [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) ou [EKS]({{< relref "/docs/eks-labs" >}}#cleanup). Retain não remove recursos AWS automaticamente.
+Use a limpeza para [cluster existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#cleanup), [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) ou [EKS]({{< relref "/docs/eks-labs/s3" >}}#cleanup). Retain não remove recursos AWS automaticamente.
 
 ## Próximos passos
 

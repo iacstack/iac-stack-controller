@@ -157,7 +157,7 @@ When reporting an issue, include the code revision, Kubernetes and Argo versions
 
 For the current execution, use `kubectl iacstack steps STACK -n NAMESPACE` and `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, replacing placeholders and using the exact step name. See the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Diagnose the v0.8 candidate
+## Diagnose v0.8.0
 
 | Symptom | Next check |
 | --- | --- |

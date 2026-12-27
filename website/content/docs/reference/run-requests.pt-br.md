@@ -4,7 +4,7 @@ description: OnDemand, precondições imutáveis, limites da fila e consulta seg
 weight: 15
 ---
 
-**Pedidos individuais desde a v0.5.0. Overrides JSON na candidata v0.8, com homologação pendente.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
+**Pedidos individuais desde a v0.5.0. Overrides JSON desde a v0.8.0.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
 
 ## Cadastre uma vez, peça separadamente
 
@@ -28,7 +28,7 @@ Para strings, use `enum` ou `pattern` RE2 sobre o valor completo. Quando ambos e
 
 ## Substituições tipadas {#typed-replacements}
 
-Na candidata v0.8, `--input KEY=VALUE` envia texto e `--input-json KEY=JSON` envia um valor JSON. No Bash, proteja o argumento inteiro com aspas simples. Informe cada chave uma vez entre as duas flags. Por exemplo, `--input replicas=2` envia a string `"2"`. Use `--input-json replicas=2` para enviar um número.
+Na v0.8, `--input KEY=VALUE` envia texto e `--input-json KEY=JSON` envia um valor JSON. No Bash, proteja o argumento inteiro com aspas simples. Informe cada chave uma vez entre as duas flags. Por exemplo, `--input replicas=2` envia a string `"2"`. Use `--input-json replicas=2` para enviar um número.
 
 Use o trecho apenas numa stack descartável `sizing-demo` com workflow de confiança que aceite os dois campos. Enviar o pedido pode iniciar uma operação.
 

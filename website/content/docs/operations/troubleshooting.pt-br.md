@@ -157,7 +157,7 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 
 Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Diagnóstico da candidata v0.8
+## Diagnóstico da v0.8
 
 | Sintoma | Próxima verificação |
 | --- | --- |

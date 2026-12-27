@@ -6,9 +6,45 @@ weight: 17
 
 **v0.8.0 · Tekton Pipelines** Create one security group without rules using Terraform and store its state in S3.
 
-## 1–2. Check the environment and prepare the platform
+## 1. Check prerequisites and install the CLI
 
-Complete the [shared setup]({{< relref "/docs/getting-started/tekton-setup" >}}) for the `s3` profile. Start in a private Git repository with a fresh output directory. Check the account, region, VPC and private bucket. Charges apply. The PVC carries the plan across tasks.
+Use a Linux/WSL amd64 Bash session with Git, jq, curl, kubectl, Helm, unzip and sha256sum. Install Terraform and OpenTofu locally to prepare the kit. The runner image needs Python 3, Git, kubectl, iacstack 0.8.0 and the corresponding IaC tool. The published base runners do not contain all these dependencies yet; use a compatible platform-provided runner pinned by digest. Have an approved HTTPS Git repository for the kit.
+
+If the v0.8.0 plugin is not installed, follow these steps. Otherwise verify its version and skip reinstallation.
+
+{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" >}}
+
+### Check the existing cluster
+
+Use an isolated lab cluster, not production. Verify the context, nodes and StorageClass.
+
+```bash
+kubectl config current-context
+kubectl get nodes
+kubectl get storageclass
+read -rp "StorageClass: " SC
+kubectl get storageclass "$SC"
+PROFILE=s3
+```
+
+Use EKS with Pod Identity and a lab VPC. Verify the AWS account and region and arrange a private encrypted versioned bucket. The PVC carries the plan; state lives in S3.
+
+## 2. Install Tekton and prepare the controller
+
+If Tekton Pipelines is not installed, use the official 1.18.0 release on an isolated lab cluster. If already installed, verify its version and CRDs; do not change a shared installation.
+
+```sh
+set -e
+curl -fsSL https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o tekton-release-v1.18.0.yaml
+printf '%s\n' '029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f  tekton-release-v1.18.0.yaml' | sha256sum -c -
+kubectl apply -f tekton-release-v1.18.0.yaml
+kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook --timeout=5m
+kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
+```
+
+Set `KIT_URL` to the approved HTTPS Git URL and `RUNNER_IMAGE` to the compatible image digest before preparing the kit. The controller checkout, kit repository and Pipeline repository are separate. After reviewing the kit files, make them available through your platform and set `KIT_SHA` to the immutable commit.
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "" >}}
 
 ## 3. Generate, validate and register the Pipeline
 
@@ -59,7 +95,9 @@ kubectl iacstack steps "$STACK" -n platform-system --verbose
 
 ## 5. Review and approve the plan
 
-Follow the [current plan review]({{< relref "/docs/getting-started/tekton-review" >}}). Expect one create and no other action. After `Ready / Verified / Confirmed`, verify the target.
+{{< quickstart-section "/docs/getting-started/tekton-review" "review" "cleanup" >}}
+
+Expect one creation and no other action. After `Ready / Verified / Confirmed`, verify the target.
 
 ## 6. Verify the execution and resource
 
@@ -69,8 +107,10 @@ aws ec2 describe-security-groups --region "$AWS_REGION" \
   --query 'SecurityGroups[].[GroupId,length(IpPermissions),length(IpPermissionsEgress),Tags]'
 ```
 
-Require one group with zero inbound and outbound rules. Check the [state and optional drift test]({{< relref "/docs/getting-started/tekton-drift" >}}).
+Require one group with zero inbound and outbound rules. Check the state and optional drift test below.
 
 ## 7. Optional drift, destroy and cleanup
 
-Request a new destruction plan, review it and approve only after verifying the target. Finish with [example cleanup]({{< relref "/docs/getting-started/tekton-review" >}}#cleanup).
+{{< quickstart-section "/docs/getting-started/tekton-drift" "tekton-state" "" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "tekton-kind-cleanup" >}}

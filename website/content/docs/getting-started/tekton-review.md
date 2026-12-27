@@ -25,7 +25,7 @@ kubectl iacstack steps "$STACK" --verbose -n "$NS"
 
 The v1 kit reports the operation, action counts and module and script commits. Also verify the intent, reviewed source and live target. Expect `create: 1` with `operation=apply` to create, `delete: 1` with `operation=destroy` to remove, or just `update: 1` to repair the tag. Stop on an error, uncertain target, expired review or mismatch.
 
-## Approve only the reviewed snapshot
+## Approve only the reviewed snapshot {#tekton-approve}
 
 ```bash
 test -n "$REVIEW"
@@ -58,6 +58,8 @@ kubectl -n "$EXEC" delete pipeline "$WF"
 
 The platform removes only completed PipelineRuns, expired reviews, temporary permissions and dedicated volumes after checking ownership and locks. Keep the versioned bucket and shared EKS. Dispose only of the Kind cluster created for this test.
 
+
+## Remove the disposable Kind cluster {#tekton-kind-cleanup}
 
 Only for the Kind cluster created in this guide, confirm its name and context before removing the local cluster.
 

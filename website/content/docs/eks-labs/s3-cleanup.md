@@ -4,6 +4,8 @@ description: Destroy only the lab security group, revoke permissions and remove 
 weight: 33
 ---
 
+## Check the environment before cleanup {#eks-cleanup-preflight}
+
 Return to the original operator identity and terminal. Use only the IDs saved during [setup]({{< relref "/docs/eks-labs/s3-setup" >}}). Stop on mismatch, an active run or an uncertain outcome.
 
 ```bash
@@ -17,7 +19,7 @@ test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}'
 kubectl iacstack status "$STACK" -n "$NS"
 ```
 
-## 1. Destroy the group if created
+## 1. Destroy the group if created {#eks-destroy}
 
 Skip this step after a rejected creation. Otherwise confirm the group ID and VPC, then request destruction. `Retain` leaves the group in AWS if you delete the stack first.
 
@@ -29,7 +31,7 @@ kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.appro
 
 [Review and approve the new plan]({{< relref "/docs/eks-labs/s3" >}}#review) only if it removes the exact group. Return here after approval. Wait for `Destroyed`.
 
-## 2. Confirm closure and absence
+## 2. Confirm closure and absence {#eks-verify-cleanup}
 
 As operator, require confirmed destruction or rejected creation and zero matching groups. Keep state and permissions for investigation if a check fails.
 
@@ -49,7 +51,7 @@ test "$(aws s3api list-objects-v2 --bucket "$IACSTACK_BUCKET" --expected-bucket-
   --prefix "states/$STACK/terraform.tfstate.tflock" --query KeyCount --output text)" = 0
 ```
 
-## 3. Remove the stack and runner permissions
+## 3. Remove the stack and runner permissions {#eks-revoke-runner}
 
 Confirm ownership before each deletion. If setup stopped early, remove only what you created.
 
@@ -75,7 +77,7 @@ test "$(aws iam list-attached-role-policies --role-name "$ROLE_NAME" --query 'le
 aws iam delete-role --role-name "$ROLE_NAME"
 ```
 
-## 4. Revoke the reader and uninstall
+## 4. Revoke the reader and uninstall {#eks-revoke-reader}
 
 Check the dedicated reader identity before deleting it.
 

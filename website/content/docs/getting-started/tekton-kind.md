@@ -6,9 +6,55 @@ weight: 15
 
 **v0.8.0 · Tekton Pipelines** Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
 
-## 1–2. Check the environment and prepare the platform
+## 1. Check prerequisites and install the CLI
 
-Complete the [shared setup]({{< relref "/docs/getting-started/tekton-setup" >}}) for the `pvc` profile. Start in a private Git repository with a fresh output directory. Use the disposable Kind context and the `standard` class.
+Use a Linux/WSL amd64 Bash session with Git, jq, curl, kubectl, Helm, unzip and sha256sum. Install Terraform and OpenTofu locally to prepare the kit. The runner image needs Python 3, Git, kubectl, iacstack 0.8.0 and the corresponding IaC tool. The published base runners do not contain all these dependencies yet; use a compatible platform-provided runner pinned by digest. Have an approved HTTPS Git repository for the kit.
+
+If the v0.8.0 plugin is not installed, follow these steps. Otherwise verify its version and skip reinstallation.
+
+{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" >}}
+
+### Install Kind and create the cluster
+
+Confirm Docker is running. If Kind is not installed, install 0.30.0 on Linux/WSL amd64.
+
+```sh
+set -e
+curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
+printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
+mkdir -p "$HOME/.local/bin"
+install -m 0755 kind-linux-amd64 "$HOME/.local/bin/kind"
+export PATH="$HOME/.local/bin:$PATH"
+kind version
+```
+
+Create a disposable cluster. Stop if this name already exists.
+
+```bash
+kind get clusters
+kind create cluster --name tekton-lab --image kindest/node:v1.35.0
+test "$(kubectl config current-context)" = kind-tekton-lab
+kubectl get storageclass standard
+PROFILE=pvc
+SC=standard
+```
+
+## 2. Install Tekton and prepare the controller
+
+If Tekton Pipelines is not installed, use the official 1.18.0 release on an isolated lab cluster. If already installed, verify its version and CRDs; do not change a shared installation.
+
+```sh
+set -e
+curl -fsSL https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o tekton-release-v1.18.0.yaml
+printf '%s\n' '029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f  tekton-release-v1.18.0.yaml' | sha256sum -c -
+kubectl apply -f tekton-release-v1.18.0.yaml
+kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook --timeout=5m
+kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
+```
+
+Set `KIT_URL` to the approved HTTPS Git URL and `RUNNER_IMAGE` to the compatible image digest before preparing the kit. The controller checkout, kit repository and Pipeline repository are separate. After reviewing the kit files, make them available through your platform and set `KIT_SHA` to the immutable commit.
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-s3-prereqs" >}}
 
 ## 3. Generate, validate and register the Pipeline
 
@@ -57,7 +103,9 @@ kubectl iacstack steps "$STACK" -n platform-system --verbose
 
 ## 5. Review and approve the plan
 
-Follow the [current plan review]({{< relref "/docs/getting-started/tekton-review" >}}). Expect one create and no other action. After `Ready / Verified / Confirmed`, verify the target.
+{{< quickstart-section "/docs/getting-started/tekton-review" "review" "cleanup" >}}
+
+Expect one creation and no other action. After `Ready / Verified / Confirmed`, verify the target.
 
 ## 6. Verify the execution and resource
 
@@ -71,6 +119,6 @@ Expect two `Bound` PVCs, `Hello from Tekton` and `automount=false`.
 
 ## 7. Optional drift, destroy and cleanup
 
-The documented Tekton drift exercise uses [EKS/S3]({{< relref "/docs/getting-started/tekton-drift" >}}). Do not run its AWS commands in this PVC scenario. Continue to destroy here.
+The documented Tekton drift test uses EKS/S3. In this PVC lab, continue directly to destruction.
 
-Request a new destruction plan, review it and approve only after verifying the target. Finish with [example cleanup]({{< relref "/docs/getting-started/tekton-review" >}}#cleanup).
+{{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "" >}}

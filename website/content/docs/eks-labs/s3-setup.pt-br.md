@@ -10,7 +10,7 @@ weight: 31
 
 Exija EKS Pod Identity com tags de sessão, nós Linux amd64, acesso a GitHub, GHCR, Terraform Registry e AWS, e namespaces livres. Combine com a plataforma um acesso HTTPS privado confiável ao Argo Server e um token temporário de revisão. O Helm sozinho não fornece esse acesso. O operador precisa instalar recursos no cluster e gerenciar roles IAM, PassRole, S3 e associações do EKS.
 
-## 1. Confirme a identidade antes de criar recursos
+## 1. Confirme a identidade antes de criar recursos {#eks-identity}
 
 Selecione as credenciais e o kubeconfig do sandbox. Execute um bloco por vez. Pare se houver erro. Anote os nomes e IDs em local privado para a [limpeza]({{< relref "/docs/eks-labs/s3-cleanup" >}}).
 
@@ -51,7 +51,7 @@ aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
   "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)'
 ```
 
-## 2. Crie um bucket privado com versionamento
+## 2. Crie um bucket privado com versionamento {#eks-bucket}
 
 O Terraform grava state e lock em `states/`. O Argo grava artefatos privados em `artifacts/`. Espere `Enabled`.
 
@@ -75,7 +75,7 @@ aws s3api get-bucket-encryption --bucket "$IACSTACK_BUCKET" --expected-bucket-ow
   --query 'ServerSideEncryptionConfiguration.Rules[].ApplyServerSideEncryptionByDefault.SSEAlgorithm'
 ```
 
-## 3. Instale Argo e a conta do runner
+## 3. Instale Argo e a conta do runner {#eks-argo}
 
 Instale o Argo Workflows com autenticação do cliente. Mantenha o Argo Server interno.
 
@@ -95,7 +95,7 @@ kubectl apply -f "$LAB/quickstart-runner.yaml"
 kubectl -n "$ARGO_NS" get serviceaccount "$SA"
 ```
 
-## 4. Crie a role temporária do runner
+## 4. Crie a role temporária do runner {#eks-runner-role}
 
 Revise as [condições das tags de sessão](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html). Confira o cluster, namespace e a conta do runner.
 
@@ -159,7 +159,7 @@ aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --associ
   --query 'association.[namespace,serviceAccount,roleArn,disableSessionTags]'
 ```
 
-## 5. Permita que o Argo Server leia a revisão
+## 5. Permita que o Argo Server leia a revisão {#eks-reader-role}
 
 Use uma role separada que leia só `artifacts/aws-sg/*/review.txt`. Preserve a privacidade do plano salvo e do state. Confira as duas políticas antes de prosseguir.
 
@@ -204,7 +204,7 @@ kubectl -n "$ARGO_NS" rollout restart deployment/argo-workflows-server
 kubectl -n "$ARGO_NS" rollout status deployment/argo-workflows-server --timeout=5m
 ```
 
-## 6. Prepare dois manifestos locais
+## 6. Prepare dois manifestos locais {#eks-manifests}
 
 Confira o checksum do template antes de preencher os dados do lab. O runner baixa a [configuração Terraform](https://github.com/iacstack/iac-stack-controller/blob/cf03c988831ea640e7a9899b109e499ba6b5aa9a/website/static/examples/eks-lab/terraform/security-group/main.tf) da revisão fixada.
 
@@ -218,7 +218,7 @@ kubectl apply --dry-run=server -f workflow.yaml
 cat stack.yaml
 ```
 
-Confira a VPC e o alias `manual-aws-sg`. Volte ao [quickstart]({{< relref "/docs/eks-labs/s3" >}}) neste terminal. Mantenha esses arquivos privados.
+Confira a VPC e o alias `manual-aws-sg`. Mantenha os arquivos privados e continue neste terminal.
 
 ## Permissões do revisor {#reviewer}
 

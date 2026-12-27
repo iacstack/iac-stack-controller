@@ -8,11 +8,11 @@ weight: 18
 
 [Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
 
-## Before starting
+## Before starting {#tekton-before}
 
 This is the platform-owner setup, not the three-step operator experience. On a first installation, allow time to prepare the runner image and kit. If a platform already provides a matching runner image, Git kit revision, Controller profile and private session, skip the local preparation and go directly to the matching Quickstart. Do not use an unqualified substitute for the lab runner.
 
-## Prerequisites
+## Prerequisites {#tekton-prereqs}
 
 - Use Bash with `set -euo pipefail`, Git, jq, kubectl, Helm and the [0.8.0 plugin]({{< relref "/docs/getting-started/install-cli" >}}). Set `SRC` to the absolute path of the approved checkout containing these examples.
 - Use an isolated cluster with Tekton Pipelines v1, TaskRun and CustomRun. The reference version is Tekton 1.18.0. For Kind run `kind create cluster --name tekton-lab --image kindest/node:v1.35.0` and check the `standard` class. For Kubernetes or EKS use the approved class on your existing cluster.
@@ -22,7 +22,7 @@ This is the platform-owner setup, not the three-step operator experience. On a f
 
 If the platform supplied a profile, kit and private `SESSION` directory, use the provided variables and jump to your Quickstart. The kit and workflow use separate repositories. Set `LAB` to `$SRC/website/static/examples/tekton-lab`.
 
-## Pin the release files
+## Pin the release files {#tekton-pin}
 
 Start in an empty directory. Pull the chart from GHCR. Copy the **controller** digest from the [release notes](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). The chart has a separate digest.
 
@@ -42,7 +42,7 @@ kubectl get storageclass
 
 The base runners omit Python and kubectl. Use an approved runner with those tools. To reproduce the lab, the platform can build the `e2e-runner-opentofu` and `e2e-runner-terraform` targets from the [release Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/Dockerfile). These lab images are built locally and are outside the published package. Set `RUNNER_IMAGE` to the digest available to cluster nodes for the selected tool. Check access in the execution namespace.
 
-## Kit repository contents
+## Kit repository contents {#tekton-kit}
 
 The platform maintains the kit and both roots in a reviewed repository. To prepare a new revision, start in that empty repository with both tools installed. These examples come from the controller checkout. The generator supplies the backend.
 
@@ -64,7 +64,7 @@ git diff --cached
 
 After review, make only these files available through the platform Git process. Pin the same commit in the workflow and the intent. Exclude `.terraform`, plans, state and credentials. `hello` uses the Kubernetes provider 2.38.0. `sg` uses the public [security-group 4.13.0 module](https://github.com/terraform-aws-modules/terraform-aws-security-group/tree/v4.13.0) and hashicorp/aws 5.89.0.
 
-## Install the profile
+## Install the profile {#tekton-profile}
 
 On a fresh installation set `CHART` to the approved Helm package, `CTRL_REPO` to the controller repository and `CTRL_DIGEST` to its `sha256:…` digest. For an existing installation integrate these values in a reviewed change before submitting the intent. Only one native profile can serve a stack namespace. On the same EKS, finish Kubernetes before switching to S3. Preserve previous values for restoration.
 
@@ -85,6 +85,9 @@ helm install iacstack-controller "$CHART" -n platform-system --create-namespace 
 sed "s/LAB_STORAGE_CLASS/$SC/g" "$LAB/$PROFILE-prereqs.yaml" > "$SESSION/prereqs.yaml"
 kubectl create -f "$SESSION/prereqs.yaml"
 ```
+
+
+## EKS/S3 only {#tekton-s3-prereqs}
 
 For S3 supply `AWS_REGION`, `AWS_ACCOUNT_ID`, `VPC_ID` and `BUCKET`. Require a lab VPC, a private encrypted versioned bucket and no other `iacstack-lab-manual-sg` in the VPC. The platform associates a temporary role with `tekton-s3/qs-s3` through EKS Pod Identity. Restrict trust to the cluster, namespace and service account. Scope EC2 management to the lab group in the chosen VPC with `Project=iacstack-lab` and `Purpose=aws-sg-validation`. Use the reviewed templates below. The template region and account must match the session.
 

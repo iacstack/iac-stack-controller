@@ -6,6 +6,8 @@ weight: 20
 
 Retome o [Quickstart EKS/S3]({{< relref "/docs/getting-started/tekton-eks" >}}). A chave do backend deriva do namespace e UID da stack. No kit v1 use a codificação JSON compacta. Confira a versão, a criptografia e a ausência de lock após o encerramento.
 
+## Valide o state no S3 {#tekton-state}
+
 ```bash
 NS=platform-system
 STACK_UID=$(kubectl -n "$NS" get iacstack "$STACK" -o jsonpath='{.metadata.uid}')
@@ -19,7 +21,7 @@ aws s3api list-objects-v2 --no-paginate --bucket "$BUCKET" --expected-bucket-own
 
 O último comando deve retornar zero. Não remova um lock ativo.
 
-## Teste opcional em conta de laboratório
+## Teste opcional em conta de laboratório {#tekton-drift-test}
 
 Use apenas o ID `SG_ID` registrado na criação. Confirme a conta, a VPC, as tags, zero regras e zero interfaces. Se outro operador estiver usando o alvo ou houver uma janela ou agendamento existente, pare. O único desvio permitido neste exemplo é a tag `Name`.
 

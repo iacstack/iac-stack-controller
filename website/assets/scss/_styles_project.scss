@@ -439,8 +439,33 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   border-radius: .25rem;
 }
 .iac-home .iac-hero__note { color: var(--home-muted); line-height: 1.6; }
-.iac-home .iac-hero__context { margin-top: 1.25rem; max-width: 61ch; font-size: .86rem; }
-.iac-home .iac-hero__context p { margin-block: 0 .5rem; }
+.iac-hero__tools {
+  margin: 1.2rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--home-line);
+  font-size: .94rem;
+}
+.iac-hero__tools li + li { border-top: 1px solid var(--home-line); }
+.iac-hero__tools a {
+  display: grid;
+  grid-template-columns: 11rem 1fr auto;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3rem;
+  padding: .5rem .35rem;
+  text-decoration: none;
+}
+.iac-hero__tools strong { color: var(--home-text); }
+.iac-hero__tools span:not([aria-hidden]) { color: var(--home-muted); }
+.iac-hero__tools a:is(:hover, :focus-visible) { background: #173b5c; }
+.iac-hero__tools a:is(:hover, :focus-visible) strong { text-decoration: underline; }
+.iac-home-flow-link {
+  display: inline-block;
+  margin-top: 1.2rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
 .iac-home .iac-hero__topic-links { margin-top: 1rem; font-size: .9rem; }
 .iac-home-flow-panel {
   padding: clamp(1rem, 2.25vw, 1.65rem);
@@ -491,6 +516,8 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   font: 700 .8rem/1 ui-monospace, Consolas, monospace;
 }
 .iac-home .iac-flow-node__marker::after { content: counter(iac-node, decimal-leading-zero); }
+.iac-home .iac-flow-node--drift .iac-flow-node__marker { background: #482e1e; color: #ffce91; }
+.iac-home .iac-flow-node--reconcile .iac-flow-node__marker { background: #0d4748; color: #99f4d3; }
 .iac-home .iac-flow-node strong { color: var(--home-text); font-size: 1rem; }
 .iac-home .iac-flow-node div span { color: var(--home-muted); font-size: .86rem; line-height: 1.45; }
 .iac-home .iac-home-quickstart {
@@ -596,8 +623,12 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 .iac-home .iac-hero { padding-block: 0; }
 .iac-home #reconciliation-demo { grid-template-rows: min-content 1fr; }
 @media (min-width: 992px) {
-  .iac-home .iac-hero__grid { padding-block: clamp(2.75rem, 4.9vw, 4.5rem); }
+  .iac-home .iac-hero__grid { padding-block: 6rem 2.5rem; }
   .iac-home .iac-hero h1 { font-size: clamp(2.6rem, 3.85vw, 3.35rem); max-width: 24ch; }
+}
+@media (max-width: 575.98px) {
+  .iac-hero__tools a { grid-template-columns: 1fr auto; gap: .1rem .5rem; }
+  .iac-hero__tools span[aria-hidden] { grid-column: 2; grid-row: 1 / span 2; }
 }
 @media (max-width: 767.98px) {
   .iac-home #reconciliation-demo { grid-template-rows: auto; }

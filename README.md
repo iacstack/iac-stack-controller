@@ -6,9 +6,13 @@
 
 **Kubernetes-native infrastructure orchestration**
 
-IaC Stack is **your open-source control plane for infrastructure as code**. Request infrastructure with a Kubernetes manifest. Reuse the modules, playbooks and scripts you already run. See which change needs approval, where a run failed and whether a drift repair worked.
+IaC Stack is **your open-source control plane for infrastructure as code**. Declare what you need in Kubernetes. Follow each change from request to verification on Argo Workflows or Tekton Pipelines.
 
-Start with one workflow on Argo Workflows or Tekton Pipelines. Your tools still do the work. Add continuous reconciliation, approval rules, dashboards and self-service as your team needs them.
+- **[Terraform and OpenTofu](https://iacstack.io/docs/tutorials/bring-your-own/)** · Review the plan, approve the apply and schedule drift checks and reconciliation.
+- **[Ansible](https://iacstack.io/docs/tutorials/ansible/)** · Reuse a playbook to configure Nginx and verify its HTTP response.
+- **[Bash and AWS CLI](https://iacstack.io/docs/tutorials/day2-scripts/)** · Turn a Day 2 task like collecting an EC2 inventory into a repeatable operation.
+
+Start with one workflow. Add approval rules, dashboards and self-service as your team needs them.
 
 **[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [v0.8.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0)
 
@@ -61,7 +65,6 @@ This excerpt points to the plan. Review the single addition and approve its exac
 
 | Goal | Guide |
 | --- | --- |
-| Reuse a module, playbook or script | [Terraform and OpenTofu](https://iacstack.io/docs/tutorials/bring-your-own/) · [Ansible](https://iacstack.io/docs/tutorials/ansible/) · [Shell and CLI](https://iacstack.io/docs/tutorials/day2-scripts/) |
 | Try a follow-up change on Kind | [Repair drift](https://iacstack.io/docs/tutorials/manual-drift/) · [Submit a RunRequest](https://iacstack.io/docs/tutorials/manual-run-request/) |
 | Control when repairs can start | [Cron, intervals and remediation windows](https://iacstack.io/docs/tutorials/reconciliation-triggers/) · [Guia em português](https://iacstack.io/pt-br/docs/tutorials/reconciliation-triggers/) |
 | Pass a typed input for one run | [RunRequest API](docs/run-request-api.md) · [OnDemand example](examples/day2-ondemand/README.md) |

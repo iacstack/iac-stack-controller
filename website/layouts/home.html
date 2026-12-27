@@ -6,28 +6,42 @@
       <p class="iac-hero__eyebrow">{{ T "iac_home_identity" }}</p>
       <h1>{{ T "iac_home_headline" }}</h1>
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
-      <p class="iac-hero__summary">{{ T "iac_home_benefit" }}</p>
+      <ul class="iac-hero__tools" aria-label="{{ T "iac_home_use_title" }}">
+        {{ range slice
+          (dict "key" "provision" "page" "/docs/tutorials/bring-your-own")
+          (dict "key" "configure" "page" "/docs/tutorials/ansible")
+          (dict "key" "operate" "page" "/docs/tutorials/day2-scripts")
+        }}
+          <li>
+            <a href="{{ (site.GetPage .page).RelPermalink }}">
+              <strong>{{ T (printf "iac_home_%s" .key) }}</strong>
+              <span>{{ T (printf "iac_home_%s_desc" .key) }}</span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </li>
+        {{ end }}
+      </ul>
       <div class="iac-actions">
         <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_kind_quickstart" }} <span aria-hidden="true">→</span></a>
         <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started/tekton-kind").RelPermalink }}">Kind + Tekton</a>
         <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started").RelPermalink }}">{{ T "iac_home_release_status" }}</a>
       </div>
       <div class="iac-hero__topic-links">
-        <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a>
-        <a href="#reconciliation-demo">{{ T "iac_reconciliation_demo_link" }}</a>
+        <a href="{{ (site.GetPage "/docs/getting-started/generate").RelPermalink }}">{{ T "iac_home_generate" }}</a>
         <a href="https://github.com/iacstack/iac-stack-controller/releases/tag/{{ T "iac_version" }}">{{ T "iac_version" }}</a>
       </div>
     </div>
     <div class="iac-home-flow-panel">
       <p class="iac-home-flow-label">{{ T "iac_flow_label" }}</p>
       <ol class="iac-hero__flow" aria-label="{{ T "iac_flow_label" }}">
-        {{ range slice "detect" "review" "reconcile" "verify" }}
+        {{ range slice "plan" "apply" "drift" "reconcile" }}
           <li class="iac-flow-node iac-flow-node--{{ . }}">
             <span class="iac-flow-node__marker" aria-hidden="true"></span>
             <div><strong>{{ T (printf "iac_flow_%s" .) }}</strong><span>{{ T (printf "iac_flow_%s_desc" .) }}</span></div>
           </li>
         {{ end }}
       </ol>
+      <a class="iac-home-flow-link" href="#reconciliation-demo">{{ T "iac_reconciliation_demo_link" }} <span aria-hidden="true">↓</span></a>
     </div>
     <div class="iac-mobile-search d-lg-none">{{ partial "search-input.html" . }}</div>
   </div>
@@ -49,34 +63,22 @@ APPROVAL             Pending</code></pre>
     <p>{{ T "iac_home_lab_result" }} <code>ready</code> · <code>Verified</code></p>
   </div>
 </section>
-{{ range $group, $cards := slice
-  (slice
-    (dict "key" "provision" "page" "/docs/tutorials/bring-your-own")
-    (dict "key" "configure" "page" "/docs/tutorials/ansible")
-    (dict "key" "operate" "page" "/docs/tutorials/day2-scripts"))
-  (slice
-    (dict "key" "govern" "page" "/docs/tutorials/reconciliation-triggers")
-    (dict "key" "observe" "page" "/docs/tutorials/fleet-dashboard")
-    (dict "key" "share" "page" "/docs/reference-architectures/patterns/self-service"))
-}}
-  {{ $heading := index (slice "use" "adopt") $group }}
-  <section class="iac-shell iac-doc-map" aria-labelledby="iac-{{ $heading }}-title">
-    <h2 id="iac-{{ $heading }}-title">{{ T (printf "iac_home_%s_title" $heading) }}</h2>
-    <div class="iac-pillar-grid">
-      {{ range $cards }}
-        <a class="iac-doc-card" href="{{ (site.GetPage .page).RelPermalink }}">
-          <strong class="iac-doc-card__heading">{{ T (printf "iac_home_%s" .key) }} <span aria-hidden="true">→</span></strong>
-          <span>{{ T (printf "iac_home_%s_desc" .key) }}</span>
-        </a>
-      {{ end }}
-    </div>
-    {{ if eq $heading "use" }}
-    <p class="iac-hero__note">{{ T "iac_home_contract" }} <a href="{{ (site.GetPage "/docs/getting-started/generate").RelPermalink }}">{{ T "iac_home_generate" }}</a></p>
-    {{ else }}
-    <p class="iac-hero__note">{{ T "iac_home_optional" }} <a href="{{ (site.GetPage "/docs/tutorials/policy-gate").RelPermalink }}">IaC Policy Gate</a> · <a href="{{ (site.GetPage "/docs/tutorials/sync-from-git").RelPermalink }}">GitOps</a> · <a href="{{ (site.GetPage "/docs/reference/run-requests").RelPermalink }}">RunRequest</a></p>
+<section class="iac-shell iac-doc-map" aria-labelledby="iac-adopt-title">
+  <h2 id="iac-adopt-title">{{ T "iac_home_adopt_title" }}</h2>
+  <div class="iac-pillar-grid">
+    {{ range slice
+      (dict "key" "govern" "page" "/docs/tutorials/reconciliation-triggers")
+      (dict "key" "observe" "page" "/docs/tutorials/fleet-dashboard")
+      (dict "key" "share" "page" "/docs/reference-architectures/patterns/self-service")
+    }}
+      <a class="iac-doc-card" href="{{ (site.GetPage .page).RelPermalink }}">
+        <strong class="iac-doc-card__heading">{{ T (printf "iac_home_%s" .key) }} <span aria-hidden="true">→</span></strong>
+        <span>{{ T (printf "iac_home_%s_desc" .key) }}</span>
+      </a>
     {{ end }}
-  </section>
-{{ end }}
+  </div>
+  <p class="iac-hero__note">{{ T "iac_home_optional" }} <a href="{{ (site.GetPage "/docs/tutorials/policy-gate").RelPermalink }}">IaC Policy Gate</a> · <a href="{{ (site.GetPage "/docs/tutorials/sync-from-git").RelPermalink }}">GitOps</a> · <a href="{{ (site.GetPage "/docs/reference/run-requests").RelPermalink }}">RunRequest</a></p>
+</section>
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-demo-title">
   <h2 id="iac-demo-title">{{ T "iac_reconciliation_demo_link" }}</h2>
   {{ partial "iac-reconciliation-demo.html" (dict "pt" (eq site.Language.Lang "pt-br")) }}

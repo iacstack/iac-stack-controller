@@ -14,6 +14,20 @@ Abra o Bash no Linux ou WSL x86-64 em uma pasta vazia. Mantenha o mesmo terminal
 
 Inicie o Docker e instale o Kind. Use containers Linux AMD64 com acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Este laboratório dispensa conta AWS. Reserve um kubeconfig separado para manter os comandos fora do seu cluster habitual.
 
+### Instale o Kind se ainda não estiver disponível
+
+Confira que o Docker está em execução. Se o Kind já estiver instalado, confira a versão e prossiga. Para Linux/WSL amd64, o exemplo abaixo instala a versão 0.30.0; é uma preparação da máquina, antes do roteiro de homologação do cluster.
+
+```sh
+set -e
+curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
+printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
+mkdir -p "$HOME/.local/bin"
+install -m 0755 kind-linux-amd64 "$HOME/.local/bin/kind"
+export PATH="$HOME/.local/bin:$PATH"
+kind version
+```
+
 ```bash
 set -e
 kind get clusters

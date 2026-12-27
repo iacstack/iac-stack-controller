@@ -25,7 +25,7 @@ kubectl iacstack steps "$STACK" --verbose -n "$NS"
 
 O kit v1 mostra a operação, a contagem de ações e os SHAs de módulo e scripts. Confira também a intenção, a fonte revisada e o alvo real. Para criar, espere `create: 1` com `operation=apply`. Para remover, espere `delete: 1` com `operation=destroy`. Para corrigir a tag, espere apenas `update: 1`. Em caso de erro, alvo incerto, revisão vencida ou divergência, pare.
 
-## Aprove somente a revisão conferida
+## Aprove somente a revisão conferida {#tekton-approve}
 
 ```bash
 test -n "$REVIEW"
@@ -58,6 +58,8 @@ kubectl -n "$EXEC" delete pipeline "$WF"
 
 A plataforma remove apenas PipelineRuns encerrados, revisões vencidas, permissões temporárias e volumes exclusivos após conferir a propriedade e os locks. Preserve o bucket versionado e o EKS compartilhado. Descarte somente o Kind criado para o teste.
 
+
+## Remova o Kind descartável {#tekton-kind-cleanup}
 
 Somente no Kind criado durante este guia, confirme o nome e o contexto antes de remover o cluster local.
 

@@ -1,0 +1,45 @@
+{{- /* Render an anchored section of a localized, approved Quickstart companion. No copied command blocks. */ -}}
+{{- $parent := .Page -}}
+{{- $path := .Get 0 -}}
+{{- $start := .Get 1 -}}
+{{- $stop := .Get 2 -}}
+{{- $allowed := slice "/docs/getting-started/install-cli" "/docs/eks-labs/s3-setup" "/docs/eks-labs/s3-cleanup" "/docs/getting-started/tekton-setup" "/docs/getting-started/tekton-review" "/docs/getting-started/tekton-drift" -}}
+{{- if not (in $allowed $path) -}}{{- errorf "Unsupported Quickstart companion %s" $path -}}{{- end -}}
+{{- if or (not (findRE "^[a-z0-9-]+$" $start)) (and $stop (not (findRE "^[a-z0-9-]+$" $stop))) -}}{{- errorf "Invalid Quickstart section anchors %s / %s" $start $stop -}}{{- end -}}
+{{- with .Page.Site.GetPage $path -}}
+  {{- $html := .Content | string -}}
+  {{- $matches := findRE (printf "<h2[^>]*id=\"%s\"[^>]*>" $start) $html 1 -}}
+  {{- if ne (len $matches) 1 -}}
+    {{- errorf "Missing Quickstart section %s in %s" $start $path -}}
+  {{- else -}}
+    {{- $tag := index $matches 0 -}}
+    {{- $content := printf "%s%s" $tag (index (split $html $tag) 1) -}}
+    {{- if $stop -}}
+      {{- $ends := findRE (printf "<h2[^>]*id=\"%s\"[^>]*>" $stop) $content 1 -}}
+      {{- if ne (len $ends) 1 -}}{{- errorf "Missing Quickstart end section %s in %s" $stop $path -}}{{- else -}}{{- $content = index (split $content (index $ends 0)) 0 -}}{{- end -}}
+    {{- end -}}
+    {{- $content = replaceRE "<(/?)h2([ >])" "<${1}h3${2}" $content -}}
+    {{- $content = replaceRE "(<h3[^>]*>)[0-9]+[.] " "${1}" $content -}}
+    {{- /* Navigation within an embedded lab should stay on the parent Quickstart. */ -}}
+    {{- with $parent.Site.GetPage "/docs/getting-started/tekton-review" -}}
+      {{- if eq $path "/docs/getting-started/tekton-drift" -}}
+        {{- $content = replace $content (printf "%s#review" .RelPermalink) "#review" -}}
+        {{- $content = replace $content (printf "%s#cleanup" .RelPermalink) "#cleanup" -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if eq $path "/docs/eks-labs/s3-setup" -}}
+      {{- with $parent.Site.GetPage "/docs/eks-labs/s3-cleanup" -}}
+        {{- $content = replace $content .RelPermalink "#cleanup" -}}
+      {{- end -}}
+    {{- end -}}
+    {{- if eq $path "/docs/eks-labs/s3-cleanup" -}}
+      {{- with $parent.Site.GetPage "/docs/eks-labs/s3-setup" -}}
+        {{- $content = replace $content .RelPermalink "#eks-identity" -}}
+      {{- end -}}
+    {{- end -}}
+    {{- $content = replace $content (printf "%s#" $parent.RelPermalink) "#" -}}
+    {{- $content | safeHTML -}}
+  {{- end -}}
+{{- else -}}
+  {{- errorf "Missing Quickstart companion %s" $path -}}
+{{- end -}}

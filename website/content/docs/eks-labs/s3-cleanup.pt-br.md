@@ -4,6 +4,8 @@ description: Destrua apenas o grupo do lab, revogue permissões e remova as inst
 weight: 33
 ---
 
+## Confira o ambiente antes de limpar {#eks-cleanup-preflight}
+
 Volte à identidade do operador e ao terminal inicial. Use somente os IDs anotados no [preparo]({{< relref "/docs/eks-labs/s3-setup" >}}). Pare se houver divergência, execução ativa ou resultado incerto.
 
 ```bash
@@ -17,7 +19,7 @@ test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}'
 kubectl iacstack status "$STACK" -n "$NS"
 ```
 
-## 1. Destrua o grupo se foi criado
+## 1. Destrua o grupo se foi criado {#eks-destroy}
 
 Pule este passo se rejeitou a criação. Caso contrário, confira ID e VPC do grupo e solicite a destruição. Com `Retain`, excluir a stack primeiro deixa o grupo na AWS.
 
@@ -29,7 +31,7 @@ kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.appro
 
 [Revise e aprove o novo plano]({{< relref "/docs/eks-labs/s3" >}}#review) apenas se ele remover o grupo exato. Volte aqui após aprovar. Aguarde `Destroyed`.
 
-## 2. Confirme o encerramento e a ausência
+## 2. Confirme o encerramento e a ausência {#eks-verify-cleanup}
 
 Como operador, exija destruição confirmada ou criação rejeitada e zero grupos com o nome do lab. Preserve state e permissões para investigação se uma verificação falhar.
 
@@ -49,7 +51,7 @@ test "$(aws s3api list-objects-v2 --bucket "$IACSTACK_BUCKET" --expected-bucket-
   --prefix "states/$STACK/terraform.tfstate.tflock" --query KeyCount --output text)" = 0
 ```
 
-## 3. Remova a stack e as permissões do runner
+## 3. Remova a stack e as permissões do runner {#eks-revoke-runner}
 
 Confira a propriedade antes de cada exclusão. Se o preparo parou antes do fim, remova apenas o que criou.
 
@@ -75,7 +77,7 @@ test "$(aws iam list-attached-role-policies --role-name "$ROLE_NAME" --query 'le
 aws iam delete-role --role-name "$ROLE_NAME"
 ```
 
-## 4. Revogue a leitura e desinstale
+## 4. Revogue a leitura e desinstale {#eks-revoke-reader}
 
 Confira a identidade de leitura exclusiva antes de excluí-la.
 

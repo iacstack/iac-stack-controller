@@ -1,6 +1,6 @@
 # Fleet dashboard (opt-in)
 
-Use your existing Prometheus-compatible datasource and Grafana. The controller exposes `/metrics`; its chart does not install an observability stack. The additional check and drift panels require compatible v0.8 metrics. An absent series has no implied success state.
+Use your existing Prometheus-compatible datasource and Grafana. The controller exposes `/metrics`; its chart does not install an observability stack. The additional check and drift panels require compatible v0.8.5 metrics. An absent series has no implied success state.
 
 1. Scrape each controller Pod on port **8080**, path `/metrics`, with common `job` and `instance` labels (and `cluster` when collected). Keep the stack's exported `namespace` label (`honor_labels: true`). Select one controller installation's job. A shared backend may also provide a `cluster` label; it is optional.
 2. Import [grafana-dashboard.json](grafana-dashboard.json) in Grafana, then select the Prometheus datasource, controller job and namespace. No external plugin, script or fixed datasource URL is required. The native Text header includes the approved public symbol and an independent text title.

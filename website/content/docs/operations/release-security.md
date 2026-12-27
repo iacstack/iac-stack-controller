@@ -4,9 +4,9 @@ description: Understand the build and scope of the controller security checks.
 weight: 18
 ---
 
-Version 0.8.0 uses the manual [Publish Controller 0.8.0](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-080.yml) workflow. Packaging checks the product inputs, corresponding source, notices, provenance, component inventory and controller scan.
+Version 0.8.5 uses the manual [Publish Controller 0.8.5](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-085.yml) workflow. Packaging checks the product inputs, corresponding source, notices, provenance, component inventory and controller scan.
 
-The packaged CLI generates workflows and checks contracts offline for all six profiles. The second job verifies hashes, publishes corresponding source and checks anonymous access to the packages before marking the release Latest. Offline checks do not run EKS workloads.
+The packaged CLI generates workflows and checks contracts offline for all six profiles. Kind exercises the NGINX example and a rollback to the previous controller with legacy stacks. After manual review of the exact package, the publication job verifies hashes, publishes corresponding source and checks anonymous access before marking the release Latest. Offline checks do not run EKS workloads.
 
 Images target Linux/amd64. The six plugin ZIPs cover Linux, macOS and Windows on amd64 and arm64. Cross-compilation alone cannot establish native operation on each target. A [local Krew manifest]({{< relref "/docs/getting-started/krew" >}}) does not imply public index publication.
 

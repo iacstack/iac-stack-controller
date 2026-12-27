@@ -1,6 +1,6 @@
 # Generate a native workflow
 
-[Português](generate-workflow.pt-BR.md) · [ADR 0028](adr/0028-generate-native-workflows.md) · Development preview, Controller/CLI 0.8
+[Português](generate-workflow.pt-BR.md) · [ADR 0028](adr/0028-generate-native-workflows.md) · Controller/CLI 0.8.5
 
 Use `iacstack generate workflow` or `kubectl iacstack generate workflow` in an existing writable directory. Neither entry point contacts Kubernetes, Git or AWS. Default output is a new **terraform-argo-pvc-manual-approval** directory. Existing targets are refused. See `--help` for the exact catalog pins.
 
@@ -28,7 +28,7 @@ iacstack generate workflow --preset policy-gate --name reviewed
 ## Prepare the destination
 
 1. Install Controller and engine separately. The native profile fixes the stack namespace, execution namespace, engine, existing account and standard parameter mappings. Avoid static alias collisions. Restrict publishers, module versions, Pod execution, volume access, review decisions and claims. Argo uses the selected ServiceAccount and needs artifact storage for manual reviews. Tekton gets its account from the profile. Match the account annotation before registration. Enable the CustomRun gate when reviews are possible and write-once storage for sanitized reviews. Follow [authorized profiles](adr/0020-authorized-execution-profiles.md).
-2. The default localhost image is an unpublished development reference. Preload that exact digest or supply a reviewed image. Provide Python 3.11+ with sqlite3, Git HTTPS and CA roots, iacstack with the 0.8 execution contract, kubectl for Tekton, the exact selected tool and Gate v1.2.1 for policy-gate. Use a non-root UID and private writable /tmp. Verify the toolchain and its licenses. Keep old runner digests and Git commits available during recovery.
+2. The default localhost image is an unpublished development reference. Preload that exact digest or supply a reviewed image. Provide Python 3.11+ with sqlite3, Git HTTPS and CA roots, iacstack with the 0.8.5 execution contract, kubectl for Tekton, the exact selected tool and Gate v1.2.1 for policy-gate. Use a non-root UID and private writable /tmp. Verify the toolchain and its licenses. Keep old runner digests and Git commits available during recovery.
 3. Prepare private POSIX claim NAME-work for sensitive plans, state-derived data and attempt locks. For PVC also provide NAME-state in the selected class. Require compatible scheduling, cross-pod locking, durable writes and restricted permissions. Use RWX when scheduling across nodes. Keep the state claim across attempts. For S3, preconfigure the same-account ServiceAccount identity, existing bucket and restricted prefix including lockfiles. The backend uses encryption and native locking. No account discovery, switch role, IAM or resource creation by the generator. Provider settings belong to the platform and module.
 4. The stack namespace and UID determine the state key. Attempts have separate run UID directories. Do not rename a PVC workflow, change backend or recreate a stack to migrate state. Preserve state and investigate any interrupted claim against the target. Never replay a claimed plan. Clean up only owned, expired work and review data after reconciliation. Drain users before removing a definition.
 

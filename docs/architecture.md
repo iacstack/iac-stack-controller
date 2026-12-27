@@ -18,7 +18,7 @@ A reservation protects one stack. Two stacks can still address the same state ke
 
 ## Current registration and lifecycle limits
 
-In v0.8.0, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs. [Native JSON inputs](adr/0018-native-json-inputs.md) retain their types through both adapters. The controller validates representation and replacement constraints. The trusted workflow validates tool variables and target permissions.
+In v0.8.5, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs. [Native JSON inputs](adr/0018-native-json-inputs.md) retain their types through both adapters. The controller validates representation and replacement constraints. The trusted workflow validates tool variables and target permissions.
 
 ```mermaid
 flowchart LR
@@ -73,7 +73,7 @@ The project provides declarative lifecycle management. It does not provide an Ia
 
 [Concepts](concepts.md) · [Workflow walkthroughs](workflow-examples.md) · [Execution CLI](iacstack-execution-cli.md)
 
-## Manual approval in v0.8.0
+## Manual approval in v0.8.5
 
 The Argo and Tekton quickstarts use the Kubernetes approval API. A registered Argo workflow checks out a pinned root, runs OpenTofu or Terraform, and publishes bounded review text. Workflow readers can read that text. The CLI verifies its digest. An immutable decision covers a specific plan and workflow. Only a technical grant and a successful claim permit applying the private saved plan.
 

@@ -47,7 +47,7 @@ kubectl iacstack artifacts hello-stack -n platform-system
 | plan STACK | Recuperar o artefato exato da aprovação pendente. |
 | approve STACK | Aprovar com --plan-id ID e campos --field KEY=VALUE quando exigidos. |
 | reject STACK | Rejeitar com --plan-id ID e campos exigidos. |
-| run STACK --name REQUEST | Enviar um pedido. `--input KEY=VALUE` usa texto. `--input-json KEY=JSON` conserva o tipo na [v0.8]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
+| run STACK --name REQUEST | Enviar um pedido. `--input KEY=VALUE` usa texto. `--input-json KEY=JSON` conserva o tipo na [v0.8.5]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
 | request REQUEST / requests | Consultar uma solicitação ou listar as visíveis. |
 | impact STACK | Listar possíveis impactos no namespace. |
 | check STACK --name REQUEST | Solicitar uma checagem sem apply para um alias compatível. |
@@ -86,7 +86,7 @@ O histórico cobre somente o motor e namespace registrados atualmente. Mudanças
 
 Veja [aprovação]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) e [diagnóstico]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).
 
-## Entenda a tentativa na v0.8
+## Entenda a tentativa na v0.8.5
 
 `EXECUTION_SEQUENCE` conta as execuções reservadas para a stack. `ATTEMPT` começa em zero e aumenta a cada retry automático. `READ_ONLY_CHECK` indica a operação separada de leitura. Uma execução agendada com `DriftCheck` ainda pode chegar ao apply pelos controles normais do workflow.
 

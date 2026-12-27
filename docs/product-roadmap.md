@@ -6,7 +6,7 @@ IaC Stack is a contract-oriented Kubernetes controller for infrastructure provis
 
 ## Guiding decision
 
-- Finish qualification of the 0.8 candidate without expanding its scope. Use its supported contract, once qualified, as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the candidate.
+- Finish qualification of the 0.8.5 candidate without expanding its scope. Use its supported contract, once qualified, as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the candidate.
 - Explore the adoption potential of that contract before expanding the controller. Learn from real installation and integration obstacles. Prefer changes to examples, documentation, runners, CLI and clients wherever they solve the problem.
 - After this adoption work, decide from evidence whether an intermediate release is necessary or whether to proceed towards the first stable 1.0 release. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
 - Product opportunities are unscheduled and generally intended for consideration after stability is established. **Intelligent Planning & Drift** is the sole strategic initiative worth evaluating for earlier delivery if concrete adoption evidence justifies it; it is not a release gate. All other opportunities require their own prioritization and review.

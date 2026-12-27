@@ -212,7 +212,7 @@ spec:
 
 ## Upgrade and rollback
 
-Upgrade all seven CRDs in place and align clients, controller and runners before admitting non-string values. Block incompatible writes while a string-only reader remains. Before rolling back, drain attempts, freeze writers and protect a backup. From a reviewed v0.8 checkout, check both kinds across all namespaces including retained requests and snapshots in status.
+Upgrade all seven CRDs in place and align clients, controller and runners before admitting non-string values. Block incompatible writes while a string-only reader remains. Before rolling back, drain attempts, freeze writers and protect a backup. From a reviewed v0.8.5 checkout, check both kinds across all namespaces including retained requests and snapshots in status.
 
 ```bash
 set -eo pipefail

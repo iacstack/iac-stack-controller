@@ -86,7 +86,7 @@ History covers only the currently recorded engine and namespace. Incompatible bi
 
 See [approval]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) and [troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).
 
-## Inspect a v0.8 attempt
+## Inspect a v0.8.5 attempt
 
 `EXECUTION_SEQUENCE` counts reservations for this stack. `ATTEMPT` starts at zero and increments for automatic retries. `READ_ONLY_CHECK` describes the separate check operation. A scheduled `DriftCheck` can still reach apply through the workflow's normal controls.
 

@@ -4,7 +4,7 @@ The optional [dashboard and collection/alert examples](../examples/observability
 
 ## Schedule changes and approval freshness
 
-Version 0.8.0 requires both the selected Condition and the observed stack status to match the current generation. An earlier execution generation can remain compatible after a scheduling-only edit if its frozen definition matches. Once status catches up, the same valid pending approval can report its original wait start. Before that, report unknown fleet state and policy decision without manufacturing a wait timestamp. A revision-only change or deletion also requires new identity checks. The observation never grants permission to write. See [RFC 009](design/rfc-009-execution-identity-and-native-inputs.md#decisions).
+Version 0.8.5 requires both the selected Condition and the observed stack status to match the current generation. An earlier execution generation can remain compatible after a scheduling-only edit if its frozen definition matches. Once status catches up, the same valid pending approval can report its original wait start. Before that, report unknown fleet state and policy decision without manufacturing a wait timestamp. A revision-only change or deletion also requires new identity checks. The observation never grants permission to write. See [RFC 009](design/rfc-009-execution-identity-and-native-inputs.md#decisions).
 
 ## Additive snapshot signals
 

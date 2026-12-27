@@ -78,7 +78,7 @@ Antes de publicar Pipelines com [papéis do Tekton]({{< relref "/docs/reference/
 
 Após encerrar as tentativas, **congele todas as gravações**, inclusive GitOps, clientes da API, produtores de pedidos e controllers. Faça um backup protegido e restaurável dos CRs com status, CRDs, valores da release e state. Mantenha o bloqueio durante a verificação e a transição. A lista de vários tipos de recurso não é um snapshot atômico.
 
-Execute da árvore de código revisada da v0.8 com Python 3 e permissão para listar os dois tipos em todos os namespaces. O verificador lê a lista JSON localmente. Mantenha os dados brutos fora do terminal e dos logs de CI. Se a evidência estiver incompleta ou indisponível, pare.
+Execute da árvore de código revisada da v0.8.5 com Python 3 e permissão para listar os dois tipos em todos os namespaces. O verificador lê a lista JSON localmente. Mantenha os dados brutos fora do terminal e dos logs de CI. Se a evidência estiver incompleta ou indisponível, pare.
 
 ```bash
 set -eo pipefail

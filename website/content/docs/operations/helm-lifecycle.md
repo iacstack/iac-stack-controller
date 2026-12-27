@@ -78,7 +78,7 @@ Before publishing Pipelines with [Tekton roles]({{< relref "/docs/reference/tekt
 
 Freeze **all writers** including GitOps, API clients, request producers and controllers after draining active work. Take a protected, restorable backup of the CRs including status, CRDs, release values and state. Keep writes frozen throughout the check and transition. A list across kinds is not an atomic snapshot.
 
-Run the following from the reviewed v0.8 source tree with Python 3 and permission to list both kinds in every namespace. The checker reads the JSON list locally. Keep raw data out of terminals and CI logs. Treat unavailable or partial evidence as a blocker.
+Run the following from the reviewed v0.8.5 source tree with Python 3 and permission to list both kinds in every namespace. The checker reads the JSON list locally. Keep raw data out of terminals and CI logs. Treat unavailable or partial evidence as a blocker.
 
 ```bash
 set -eo pipefail

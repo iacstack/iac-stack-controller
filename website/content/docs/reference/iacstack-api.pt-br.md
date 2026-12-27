@@ -192,7 +192,7 @@ O workflow pode usar `entity`, `environment` e `region` para resolver configura�
 
 ## Inputs JSON nativos {#json-inputs}
 
-A v0.8 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
+A v0.8.5 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
 
 ```yaml
 spec:

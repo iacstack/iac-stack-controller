@@ -159,7 +159,7 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 
 | Sintoma | Verificação |
 | --- | --- |
-| `go: command not found` | Use o ZIP verificado após a publicação da versão 0.8. O plugin independente dispensa Go. |
+| `go: command not found` | Use o ZIP verificado da v0.8.5. O plugin independente dispensa Go. |
 | `exec: iacstack: not found` | Confira a ordem do PATH. Um wrapper antigo pode ocultar o plugin independente. |
 | `InvalidOverrides` | Consulte a request e allowedOverrides da stack; não tente chaves arbitrárias. |
 | `DERIVED_REQUEST: NotFound` | O slot de reconciliação de mesmo nome pode estar ausente; consulte RunRequests separadamente. |
@@ -169,7 +169,7 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 
 Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Diagnóstico da v0.8
+## Diagnóstico da v0.8.5
 
 | Sintoma | Próxima verificação |
 | --- | --- |

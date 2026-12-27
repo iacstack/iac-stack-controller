@@ -159,7 +159,7 @@ When reporting an issue, include the code revision, Kubernetes and Argo versions
 
 | Symptom | Check |
 | --- | --- |
-| `go: command not found` | Use the verified ZIP after 0.8 publication. The standalone plugin runs without Go. |
+| `go: command not found` | Use the verified v0.8.5 ZIP. The standalone plugin runs without Go. |
 | `exec: iacstack: not found` | Check PATH order. An old wrapper can hide the standalone plugin. |
 | `InvalidOverrides` | Inspect the request and the stack's allowedOverrides; do not retry with arbitrary keys. |
 | `DERIVED_REQUEST: NotFound` | The same-name reconcile slot may be absent; inspect individual RunRequests separately. |

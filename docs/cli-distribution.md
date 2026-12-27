@@ -1,6 +1,6 @@
 # Standalone kubectl plugin
 
-Download the archive for your platform and `kubectl-iacstack-SHA256SUMS` from the [same v0.8.0 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). The [local Krew route](../website/content/docs/getting-started/krew.md) uses its `iacstack.yaml` manifest. Public index submission is separate.
+Download the archive for your platform and `kubectl-iacstack-SHA256SUMS` from the [same v0.8.5 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5). The [local Krew route](../website/content/docs/getting-started/krew.md) uses its `iacstack.yaml` manifest. Public index submission is separate.
 
 ## Install from an approved release
 
@@ -87,7 +87,7 @@ also require a trusted HTTPS endpoint and token as described in the
 
 ## Release and acceptance
 
-For 0.8.0, see the [maintainer-dispatched hosted workflow](release-cycle.md#manual-distribution-for-v080). It checks all six ZIP archives and replays the offline contracts with Linux amd64. Cross-compilation alone does not validate native execution on the other platforms.
+For 0.8.5, see the [maintainer-dispatched hosted workflow](release-cycle.md#manual-distribution-for-v085). It checks all six ZIP archives and replays the offline contracts with Linux amd64. Cross-compilation alone does not validate native execution on the other platforms.
 
 ### Private release workflow for other versions
 

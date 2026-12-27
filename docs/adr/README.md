@@ -27,7 +27,7 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0018 — Native JSON inputs](0018-native-json-inputs.md) — Accepted for development
 - [ADR 0019 — Lifecycle invariants](0019-lifecycle-invariants.md) — Accepted
 - [ADR 0020 — Authorized execution profiles](0020-authorized-execution-profiles.md) — Accepted. Partially supersedes 0002 and 0008 for alias selection.
-- [ADR 0021 — Tekton contract roles](0021-tekton-contract-roles.md) — Accepted. Tekton remains experimental.
+- [ADR 0021 — Tekton contract roles](0021-tekton-contract-roles.md) — Accepted for the v0.7 design. Tekton is supported in v0.8.0; the ADR preserves the original qualification context.
 
 - [ADR 0022 · consumer-conformance-bundle](0022-consumer-conformance-bundle.md) · Accepted
 - [ADR 0023 · review-and-drift-observation](0023-review-and-drift-observation.md) · Accepted

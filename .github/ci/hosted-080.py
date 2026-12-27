@@ -91,7 +91,7 @@ def accept(base, source):
 def notes(source, manifest):
     lines = ["## IaC Stack Controller 0.8.0", "",
              "Generate native workflows, review plans with the kubectl plugin and submit typed inputs. "
-             "Argo Workflows remains the default. Tekton Pipelines is experimental.", "",
+             "Argo Workflows remains the default. Tekton Pipelines is supported and has its own Quickstarts.", "",
              "Start with [Kind, Kubernetes or EKS](https://iacstack.io/docs/getting-started/) "
              "or [leia em português](https://iacstack.io/pt-br/docs/getting-started/). "
              "Use matching 0.8.0 components. For upgrades from 0.6.0, "

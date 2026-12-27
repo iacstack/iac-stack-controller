@@ -19,6 +19,18 @@ Comece pelo Kind para testar sem AWS. No Kubernetes, escolha uma classe de armaz
 
 A aprovação vale para o plano revisado. Antes de alterar o recurso, o runner ainda precisa obter a autorização técnica do controller e confirmar o claim.
 
+## A mesma jornada em todos os ambientes
+
+1. Confira o ambiente e instale a CLI.
+2. Prepare o motor, controller, identidade de execução e backend de state.
+3. Inspecione e registre o WorkflowTemplate ou a Pipeline.
+4. Envie a intenção da stack.
+5. Revise e aprove o plano atual.
+6. Confira a execução e o recurso real.
+7. Observe o drift opcionalmente, depois solicite a destruição e limpe somente os recursos do lab.
+
+Escolha **Argo + Kind** para a primeira execução sem AWS ou build de runner próprio. O Tekton é experimental e exige uma imagem de runner e um kit revisado preparados pela plataforma antes do roteiro curto do operador; esse preparo faz parte da primeira instalação, não é uma ação automática.
+
 ## O que você vai registrar
 
 - **Argo** usa um WorkflowTemplate pronto da versão. Revise o YAML e registre o template antes de criar a stack. No EKS, confira o plano privado pelo Argo Server.

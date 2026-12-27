@@ -8,9 +8,9 @@ O IaC Stack é um plano de controle para infraestrutura como código no Kubernet
 
 ## Rode a primeira stack
 
-[Comece localmente com Kind e Argo Workflows]({{< relref "/docs/getting-started/quickstart" >}}). Revise uma mudança do OpenTofu, aprove o plano e leia `Hello from Kind` na ServiceAccount criada. Esse teste dispensa conta AWS.
+**[Publique uma página NGINX com Terraform no Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Revise o plano no Argo Workflows, aprove pela CLI e abra a página no navegador. Depois, altere o número de réplicas de duas para cinco e aprove a correção do drift.
 
-[Prefere Tekton, um cluster existente ou EKS? Compare os seis quickstarts.]({{< relref "/docs/getting-started" >}})
+[Prefere Tekton, um cluster existente ou EKS? Compare os quickstarts.]({{< relref "/docs/getting-started" >}})
 
 ## Reaproveite suas automações
 

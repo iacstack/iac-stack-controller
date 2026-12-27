@@ -1,8 +1,12 @@
 ---
 title: Argo Quickstart · Kind with PVC
-description: Review an OpenTofu plan and approve a local ServiceAccount without AWS.
+description: Choose the Terraform and NGINX quickstart for replica drift or try the OpenTofu ServiceAccount lab.
 weight: 10
 ---
+
+**[Start with Terraform and NGINX →]({{< relref "/docs/getting-started/quickstart-nginx" >}})** Serve a page with two replicas, scale to five and approve the drift correction in IaC Stack. Review both plans and inspect the Terraform apply logs for each run.
+
+## ServiceAccount with OpenTofu {#opentofu}
 
 **v0.8.0 · Argo Workflows** Review one OpenTofu change. Approval creates the `hello-stack` ServiceAccount in `iacstack-quickstart`. Verify the message `Hello from Kind` on the account. Use sample data only, as Workflow readers can see the plan.
 

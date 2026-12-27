@@ -5,7 +5,7 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-**First stack? [Start locally with Kind and Argo Workflows]({{< relref "/docs/getting-started/quickstart" >}}).** OpenTofu will create a ServiceAccount called `hello-stack` after you approve one addition. Read its annotation to confirm the result. No AWS account required.
+**[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows. For `hello-stack` tutorials, use the [OpenTofu lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
 
 ## Choose one v0.8.0 quickstart
 
@@ -15,9 +15,9 @@ weight: 5
 | Kubernetes · PVC | [Argo · Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Tekton · Kubernetes]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) | Isolated cluster with dynamic storage |
 | EKS · S3 | [Argo · EKS]({{< relref "/docs/eks-labs/s3" >}}) | [Tekton · EKS]({{< relref "/docs/getting-started/tekton-eks" >}}) | AWS sandbox, Pod Identity and S3. Charges apply. |
 
-**Argo Workflows** uses a template from the release. **Tekton Pipelines** runs without Argo and needs a [kit and extended runner]({{< relref "/docs/getting-started/tekton-setup" >}}). Argo CD is optional for [GitOps delivery]({{< relref "/docs/tutorials/sync-from-git" >}}).
+For **Argo Workflows**, use the template in the chosen guide. **Tekton Pipelines** runs without Argo and needs a [kit and extended runner]({{< relref "/docs/getting-started/tekton-setup" >}}). Argo CD is optional for [GitOps delivery]({{< relref "/docs/tutorials/sync-from-git" >}}).
 
-Each guide includes cluster access, CLI installation and cleanup. Register the workflow before creating the `IaCStack`. Check `status` and `steps`, read the pending `plan`, then approve only the change you reviewed. Verify `Verified` and check the actual ServiceAccount or AWS security group.
+Each guide includes cluster access, CLI installation and cleanup. Register the workflow before creating the `IaCStack`. Check `status` and `steps`, read the pending `plan`, then approve only the change you reviewed. Verify `Verified` and check the NGINX page, ServiceAccount or AWS security group for your lab.
 
 ## After your first lab
 

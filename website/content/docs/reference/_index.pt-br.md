@@ -12,4 +12,4 @@ weight: 25
 - [Pedidos individuais e overrides]({{< relref "/docs/reference/run-requests" >}}).
 
 - [Observabilidade: métricas, saúde e alertas]({{< relref "/docs/operations/observability" >}}).
-- [v0.6.0]({{< relref "/docs/reference/qualification-v060" >}}).
+- [Checagens, retentativas e aprovação]({{< relref "/docs/reference/qualification-v060" >}}).

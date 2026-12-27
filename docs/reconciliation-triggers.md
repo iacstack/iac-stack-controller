@@ -2,9 +2,11 @@
 
 The controller admits triggers through an authorized execution profile. Argo is the default and Tekton requires explicit configuration. Triggers never grant workflow authorization or human approval.
 
-`Continuous` is the default when `spec.reconciliation.mode` is absent. It retains create/spec-change reconciliation and optional periodic checks. `OnDemand` (v0.5.0) waits for an explicit request: create, definition edits and elapsed time do not start a workflow. It reports Idle while eligible and waiting, rejects drift interval/cron and destroy settings, and retains infrastructure on definition deletion. Suspension, dependencies, exclusivity and retry checks remain in force.
+`Continuous` is the default when `spec.reconciliation.mode` is absent. It retains create/spec-change reconciliation and optional periodic checks. `OnDemand` waits for an explicit request: create, definition edits and elapsed time do not start a workflow. It reports Idle while eligible and waiting, rejects drift interval/cron and destroy settings, and retains infrastructure on definition deletion. Suspension, dependencies, exclusivity and retry checks remain in force.
 
-## Individual operations (v0.5.0)
+[Configure cron, remediation windows and individual requests](https://iacstack.io/docs/tutorials/reconciliation-triggers/). A stack schedule controls detection. Controller Helm values limit periodic repair starts.
+
+## Individual operations
 
 Use one immutable `IaCStackRunRequest` per operation when inputs or independent event identities matter. It works in either mode with a registered authorization-enabled integration. `kubectl iacstack run STACK --name REQUEST -n NAMESPACE --input KEY=VALUE` captures the current stack UID/generation/revision before strict creation. Version 0.8.0 adds `--input-json KEY=JSON` for [typed temporary inputs](run-request-api.md#typed-replacements). Each request has its own status; three different requests do not share the slot below. Allowed overrides are a bounded map of declared input constraints, not arbitrary stack patches.
 
@@ -114,10 +116,10 @@ The request does not accept a caller-supplied identity or cloud-event payload.
 
 ## Upgrade and verification
 
-Apply the v0.5.0 CRDs before upgrading a deployed controller. Helm's CRD
+Apply the v0.8.0 CRDs before upgrading a deployed controller. Helm's CRD
 install behavior is detailed in the [Helm lifecycle guide](../website/content/docs/operations/helm-lifecycle.md).
 The controller needs read-only `get/list/watch` access to request slots in
-the configured stack namespace. Use the v0.5.0 chart or updated Kustomize
+the configured stack namespace. Use the v0.8.0 chart or updated Kustomize
 manifests. Existing stacks need no spec changes or request slots.
 
 Use the [isolated Kind suite](../tests/e2e/README.md) to qualify the controls
@@ -149,7 +151,7 @@ Events do not include plan payloads, state, or approval tokens.
 
 ## Inspect one request
 
-For individual operations in v0.5.0, read the named record or a namespace-filtered list:
+For individual operations, read the named record or a namespace-filtered list:
 
 ```sh
 kubectl iacstack request event-001 -n platform-system -o json

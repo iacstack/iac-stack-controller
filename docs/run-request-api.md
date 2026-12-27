@@ -1,6 +1,6 @@
 # Individual run-request API contract
 
-The individual request API shipped in v0.5.0. Version 0.8.0 adds typed replacements. It does not change the existing `IaCStackReconcileRequest` slot and is not available in v0.4.0. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
+In v0.8.0, `IaCStackRunRequest` tracks a single operation with optional typed replacements. The `IaCStackReconcileRequest` slot remains separate. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
 
 ## Definition and inputs
 

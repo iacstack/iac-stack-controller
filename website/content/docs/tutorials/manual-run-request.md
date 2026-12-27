@@ -4,16 +4,18 @@ description: Check a request without changes, an invalid input and a manually ap
 weight: 66
 ---
 
-**Optional exercise for v0.8.0.** Use a fresh [Kind]({{< relref "/docs/getting-started/quickstart" >}}) or [legacy EKS/PVC lab]({{< relref "/docs/eks-labs" >}}) lab with the v0.8.0 controller, CLI and runner. The v0.6.0 controller can launch an extra GitOps execution. The v0.4.0 runner cannot read `intent.runRequest`. This test uses Kubernetes directly. EventBridge delivery needs separate testing.
+**v0.8.0** Continue after [verifying the Argo Kind stack]({{< relref "/docs/getting-started/quickstart" >}}#verified). Keep the same terminal open.
 
 ## 1. Check the target and permissions
 
-Approve creation. Complete **only** [step 1 of the drift tutorial]({{< relref "/docs/tutorials/manual-drift" >}}#baseline) in the same terminal. Keep `CTX`, `STACK` and `NS`. Leave scheduling disabled and record the stack UID, generation and execution sequence. On EKS, use the original state PVC and Pod Identity. Charges apply.
+Use the verified `hello-stack` with scheduling disabled. Record the stack UID, generation and sequence before starting.
 
 Use an isolated namespace and a target explicitly authorized for you. Namespace-wide create permission may cover other stacks. Expect two `yes` responses.
 
 ```bash
-kubectl config current-context
+CTX=kind-iacstack-manual NS=platform-system STACK=hello-stack
+test "$(kubectl config current-context)" = "$CTX"
+kubectl -n "$NS" get iacstack "$STACK" -o custom-columns=UID:.metadata.uid,GEN:.metadata.generation,SEQ:.status.execution.sequence
 kubectl -n "$NS" auth can-i create iacstackrunrequests.iacstack.io
 kubectl -n "$NS" auth can-i get iacstackrunrequests.iacstack.io
 ```
@@ -58,7 +60,7 @@ kubectl iacstack status "$STACK" -n "$NS"
 
 ## 4. Kind only — approve a temporary message
 
-Skip to cleanup on EKS. In the disposable Kind lab, the stack owner can allow a single value for the existing `message` input. This separate declarative edit requires patch permission. Stop if the stack already has override rules.
+In the disposable Kind lab, the stack owner can allow a single value for the existing `message` input. This separate declarative edit requires patch permission. Stop if the stack already has override rules.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual &&
@@ -103,4 +105,4 @@ The declared value remains `Hello from Kind`. Continuous reconciliation can prop
 
 Record request names and UIDs, workflow UID, sequence, attempt and result privately. Current logs can move to a later execution. `DERIVED_REQUEST` describes a separate reconcile slot. Keep receipts for deduplication. Never delete a running or uncertain request to cancel it.
 
-After all attempts close, follow [Kind cleanup]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS cleanup]({{< relref "/docs/eks-labs" >}}#cleanup). The AWS group requires its own approved destroy plan.
+After all attempts close, follow [Kind cleanup]({{< relref "/docs/getting-started/quickstart" >}}#cleanup).

@@ -9,7 +9,7 @@ O [guia de integração]({{< relref "/docs/tutorials/policy-gate" >}}) começa p
 
 ## Runner do exemplo
 
-O runner inclui Terraform ou OpenTofu, a CLI IaC Stack v0.4.0, Gate v1.1.0, kubectl e os scripts pequenos do pacote. A imagem deriva de runners públicos fixados; o builder verifica o binário Gate e não publica imagens.
+Para a v0.8.0, use uma imagem aprovada com CLI do runner da mesma versão, Terraform ou OpenTofu, Gate, kubectl e os scripts do exemplo. O pacote de demonstração fixa versões próprias do controller e do runner. Mantenha esse ambiente isolado dos quickstarts.
 
 {{< policy-gate-file "Dockerfile" >}}
 

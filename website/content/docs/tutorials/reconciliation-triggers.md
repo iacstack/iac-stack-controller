@@ -5,9 +5,15 @@ description: Configure periodic reconciliation or request a check through the Ku
 weight: 62
 ---
 
-IaC Stack can schedule checks of a declared intention or accept an external request. The controller decides when to start the registered workflow; that workflow performs the check and applies its governance rules. A trigger is not an approval or permission to apply.
+**v0.8.0 · Argo Workflows and Tekton Pipelines** Decide how to start work and when a periodic repair can begin. A trigger never grants approval. Use a verified test stack with an authorized workflow and a known state backend.
 
-Use a compatible Kubernetes cluster with IaC Stack Controller, Argo Workflows and an existing stack whose workflow implements the desired check. Select the authorized context and namespace for the stack.
+| I want to… | Choose |
+| --- | --- |
+| Check every 24 hours after the last run | `driftCheckInterval` |
+| Check at fixed local times | `driftCheckSchedule` |
+| Restrict when periodic repairs can start | [Remediation windows](#windows) in Helm values |
+| Recheck the same intent after an event | [ReconcileRequest](#recheck) |
+| Track one operation, optionally with temporary inputs | [RunRequest](#run-once) |
 
 ## 1. Choose a schedule
 
@@ -29,9 +35,44 @@ spec:
     driftCheckInterval: 24h
 ```
 
-Commit the change if your stack is GitOps-managed. The controller observes the schedule; the execution may wait for dependencies, suspension or another attempt. Missed calendar slots are not backfilled. The workflow decides whether to report drift, request approval or correct it.
+Use a five-field cron and an IANA time zone. Set only one schedule under `spec.reconciliation`. `OnDemand` accepts neither. Missed calendar times are skipped. For GitOps, edit the source in Git. A valid timer-only edit preserves the current intent. Check the observed generation before interpreting status.
 
-## 2. Request another check via Kubernetes API
+The default `driftCheckMode: Reconcile` can lead to an apply. For [detection only]({{< relref "/docs/tutorials/read-only-drift" >}}), set `driftCheckMode: ReadOnly` with a compatible checker and separate read identity. This setting covers periodic checks. Initial provisioning and explicit changes still use the normal workflow.
+
+## 2. Limit periodic repairs {#windows}
+
+**Platform configuration.** Merge this fragment into the controller’s reviewed Helm values, keeping the selected workflow profile. Roll out the same configuration to all replicas. Argo requires authorization and `contract.controllerClaim: true` for a windowed integration. Tekton already uses the claim protocol. If you see `WindowHandshakeRequired`, fix the integration before retrying.
+
+```yaml
+driftRemediationWindows:
+  - name: weekday-repair
+    namespaces: [platform-system]
+    kind: allow
+    cron: "0 18 * * 1-5"
+    duration: 2h
+    timeZone: America/Sao_Paulo
+  - name: friday-freeze
+    namespaces: [platform-system]
+    kind: deny
+    cron: "0 19 * * 5"
+    duration: 1h
+    timeZone: America/Sao_Paulo
+```
+
+The 08:00 check can detect drift while repair is closed. Monday to Thursday a repair can start from 18:00 until just before 20:00. On Friday `deny` shortens that period to 18:00–19:00. These times apply to stacks in `platform-system`. Omitting `namespaces` makes a rule global. Any matching deny wins. When global and namespace allow rules both apply, both scopes must be open.
+
+A closed window can leave `driftPending=true` and `WaitingForDriftRemediationWindow`. The controller can replan at the next opening or regular check. A new plan needs its own review. The window covers periodic repairs and their retries. It does not stop an apply after a successful claim or govern explicit requests, desired-state changes or destroy.
+
+Inspect the stack below, substituting your own name and namespace. `NEXT_WINDOW_UTC` appears only when the controller can determine the next opening.
+
+```bash
+kubectl iacstack status network-uat -n platform-system
+kubectl -n platform-system get iacstack network-uat -o json |
+  jq '.status | {observedGeneration,driftPending,execution:(.execution |
+    {trigger,origin,sequence,attempt,nextAllowedWindow,retryEligible,retryBlockedReason})}'
+```
+
+## 3. Request another check via Kubernetes API {#recheck}
 
 For a stack with a request slot already provisioned by the platform, request a new check by incrementing its sequence. The platform creates `IaCStackReconcileRequest` once in the stack namespace, under the same name as the stack, bound to its UID.
 
@@ -59,19 +100,15 @@ kubectl iacstack status network-uat -n platform-system
 
 Use the next sequence from your actual slot; multiple producers must coordinate or use a concurrency precondition. Repeat the same sequence when retrying delivery. A request acknowledges intent to check, not success; pending requests can coalesce. Never delete or reseed a slot merely to force another run.
 
-## 3. Select the right kind of trigger
+## 4. Request one run {#run-once}
 
-| Need | Use |
-| --- | --- |
-| Continuous reconciliation at a regular interval | driftCheckInterval |
-| Scheduled time in a chosen timezone | driftCheckSchedule |
-| Recheck the same declared intent after an external event | IaCStackReconcileRequest |
-| A separately tracked, parameterized operation | [OnDemand and run requests]({{< relref "/docs/tutorials/ondemand-day2" >}}) (v0.5.0) |
+Use an authorized `Continuous` or `OnDemand` stack with individual requests enabled. This example uses `hello-stack` from the [Argo Kind lab]({{< relref "/docs/getting-started/quickstart" >}}#verified). Run it after creation and before cleanup. It can start a real plan.
 
-An external integration receives its event, authenticates and authorizes the request, then calls the Kubernetes API. The controller is not an event bus and accepts neither an event payload nor additional permission via a reconcile slot. The individual request contract is separate; its version and prerequisites are documented in the [API reference]({{< relref "/docs/reference/run-requests" >}}).
+```bash
+REQUEST="check-$(date -u +%Y%m%d%H%M%S)"
+kubectl iacstack run hello-stack -n platform-system --name "$REQUEST"
+kubectl iacstack request "$REQUEST" -n platform-system
+kubectl iacstack status hello-stack -n platform-system
+```
 
-[Inspect stack status]({{< relref "/docs/operations/troubleshooting" >}}) · [Configure governance]({{< relref "/docs/operations/approval" >}})
-
-## Operational caveats observed in v0.6.0
-
-A scheduled `DriftCheck` trigger does not imply a read-only execution. With `capabilities.check: false`, the EKS manual workflow still ran a full plan/approval pipeline. Changing or removing `driftCheckInterval` changed the intent hash and started another GitOps execution; removing it also cancelled a waiting attempt in the observed lab. Treat schedule changes as potentially execution-triggering until a fix is qualified. `execution.sequence` identifies successive executions, not the retry count; inspect `execution.attempt` and `retryPolicy.maxRetries` separately.
+Read the same request again until it closes. With an unchanged target expect `Succeeded / NoChanges`. If submission times out, check that name before resubmitting. A different name can start another operation. For a change, verify the request and execution UID before approving. [Try a temporary input]({{< relref "/docs/tutorials/manual-run-request" >}}) or [compare text and JSON overrides]({{< relref "/docs/reference/run-requests" >}}#typed-replacements).

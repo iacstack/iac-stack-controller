@@ -3,7 +3,7 @@ title: IaCStack API
 weight: 10
 ---
 
-**v0.8.0** v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.0** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -12,8 +12,8 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 | Kind | When to use it |
 | --- | --- |
 | `IaCStack` | Persistent intent, workflow reference and lifecycle. Read status for observations and conditions. |
-| `IaCStackReconcileRequest` | Ask a continuous stack to reconcile. The named slot coalesces advances of `spec.sequence` and binds to `spec.stackUID`. |
-| `IaCStackRunRequest` | Submit an individual immutable OnDemand operation with a pinned stack reference and validated `runtimeOverrides`. Inspect its own status. |
+| `IaCStackReconcileRequest` | Request reconciliation of the current intent. The named slot coalesces advances of `spec.sequence` and binds to `spec.stackUID`. |
+| `IaCStackRunRequest` | Submit one immutable operation in `Continuous` or `OnDemand` with a pinned stack reference and validated `runtimeOverrides`. Inspect its own status. |
 | `IaCStackApproval` | Record a decision for the specific stack UID, execution UID, node and plan. Include `reviewDigest` when required by the integration. |
 | `IaCStackClaim` | A trusted runner requests a technical claim against a specific grant. Reserve this permission for the integration. |
 | `IaCStackRetryRequest` | Ask for a new attempt of an eligible failure. The immutable request preserves origin, snapshot, stack identity and failed execution. A terminal RunRequest stays closed. |

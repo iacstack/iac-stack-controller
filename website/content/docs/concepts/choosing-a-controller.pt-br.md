@@ -11,12 +11,12 @@ O IaC Stack Controller conecta automações Terraform/OpenTofu existentes ao lif
 | Dimensão | IaC Stack Controller | Tofu Controller | Burrito |
 | --- | --- | --- | --- |
 | Foco | Lifecycle API-first com execução definida pelo usuário | Reconciliação GitOps de OpenTofu/Terraform para Flux | Automação Terraform no Kubernetes, drift e fluxos PR/MR |
-| Unidade de execução | WorkflowTemplate Argo cadastrado, selecionado por stack | Recurso Terraform e pods de runner gerenciados pelo controller | TerraformRepository, TerraformLayer e pods de runner |
+| Unidade de execução | WorkflowTemplate do Argo ou Pipeline do Tekton selecionado pela stack | Recurso Terraform e pods de runner gerenciados pelo controller | TerraformRepository, TerraformLayer e pods de runner |
 | Customização | Equipe define steps, imagens, política, aprovação e backend; comunica via contrato | Runners configuráveis, opções plan/apply, aprovações e fontes Flux | Pod spec de runner, remediação e fluxo PR/MR configuráveis |
-| Automação existente | Adapte lógica ao Argo e contrato; preserve state e valide transferência de controle | Adote IaC existente pelo modelo de reconciliação GitOps | Configure repositórios/layers e automação de runners |
-| Trade-off | Exige manter Argo e pipeline confiável compatível com contrato | Boa opção para adoção do modelo Flux e lifecycle de runners | Boa opção para operações Terraform orientadas a repositório e PR |
+| Automação existente | Adapte as etapas ao contrato de execução e preserve o controle do state | Adote IaC existente pelo modelo de reconciliação GitOps | Configure repositórios/layers e automação de runners |
+| Trade-off | Exige manter um motor e uma pipeline confiável compatível com o contrato | Boa opção para adoção do modelo Flux e lifecycle de runners | Boa opção para operações Terraform orientadas a repositório e PR |
 
-Todos oferecem customização e capacidades relacionadas a drift. Não é benchmark, matriz exaustiva nem afirmação de que alternativas não possam implementar integrações equivalentes. No IaC Stack Controller, engines validados são Terraform/OpenTofu com Argo; outras integrações ainda não são suportadas.
+A comparação cobre cenários comuns. No IaC Stack, Argo Workflows e Tekton Pipelines coordenam as etapas. Terraform e OpenTofu são ferramentas executadas pelo runner.
 
 ## Por que controlar o próprio workflow?
 

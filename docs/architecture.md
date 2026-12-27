@@ -18,7 +18,7 @@ A reservation protects one stack. Two stacks can still address the same state ke
 
 ## Current registration and lifecycle limits
 
-In v0.7 development, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs. [Native JSON inputs](adr/0018-native-json-inputs.md) retain their types through both adapters. The controller validates representation and replacement constraints. The trusted workflow validates tool variables and target permissions.
+In v0.8.0, use [native references](adr/0017-native-workflow-references.md) for a new installation or keep the static catalog. The profile maps a stack namespace to one execution scope. A stack selects a template by name. Restrict writes to native definitions and configure admission for tenant policy before accepting untrusted inputs. [Native JSON inputs](adr/0018-native-json-inputs.md) retain their types through both adapters. The controller validates representation and replacement constraints. The trusted workflow validates tool variables and target permissions.
 
 ```mermaid
 flowchart LR
@@ -61,7 +61,7 @@ flowchart LR
 
 Argo maps an alias to a WorkflowTemplate and observes a Workflow. Tekton binds a pinned Pipeline specification to a PipelineRun, checks intermediate TaskRun results and handles a managed review through a CustomRun. No runner Pod waits for the human. Storage helpers can still exist. Each installation requires the engines, CRDs, watches and permissions selected by its registrations. Mixed installations need both. Neither adapter implements a second policy engine.
 
-![Argo integration example with a Terraform or OpenTofu runner](diagrams/architecture.svg)
+![Argo Workflows or Tekton Pipelines with a Terraform or OpenTofu runner](diagrams/architecture.svg)
 
 The diagram shows the default deployment. [Implementation architecture](implementation-architecture.md) traces both paths. [API reference](api-reference.md) and [execution contract](iacstack-execution-contract.md) describe the public interfaces.
 

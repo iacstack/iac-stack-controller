@@ -1,6 +1,6 @@
 # IaCStack API reference
 
-**v0.8.0.** v0.6.0 already includes these seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.0.** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -144,7 +144,7 @@ The `deletionPolicy` field uses `Retain` as the safe default and `Destroy` to re
 
 ## Namespaces
 
-An IaCStack is namespaced; stacks with the same name in different namespaces are separate resources. Dependencies still resolve within the stack namespace. Starting with v0.3.0, the controller Helm chart watches all namespaces by default; set `controller.watchAllNamespaces: false` to restrict it to `controller.stackNamespace`. A registered workflow alias uses its fixed `namespace` when specified, or the stack namespace with `namespaceMode: stack`. This choice does not isolate Terraform/OpenTofu state or cloud resources; configure distinct backend keys and target ownership where appropriate.
+An IaCStack is namespaced; stacks with the same name in different namespaces are separate resources. Dependencies still resolve within the stack namespace. The controller Helm chart watches all namespaces by default; set `controller.watchAllNamespaces: false` to restrict it to `controller.stackNamespace`. A registered workflow alias uses its fixed `namespace` when specified, or the stack namespace with `namespaceMode: stack`. This choice does not isolate Terraform/OpenTofu state or cloud resources; configure distinct backend keys and target ownership where appropriate.
 
 ## Reconciliation triggers
 

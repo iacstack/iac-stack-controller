@@ -4,16 +4,21 @@ description: Verify and install the operator plugin for Kubernetes.
 weight: 11
 ---
 
-**v0.8.0** · [Download the plugin and checksums](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0).
 
-Use Bash in an empty directory on Linux or WSL x86-64. You need kubectl, unzip and sha256sum. You can skip Go, cloning the repository and installing the Argo CLI.
+Run in an empty directory on Linux or WSL amd64. If `kubectl iacstack version` already prints `kubectl-iacstack v0.8.0`, skip installation. You need Bash, curl, kubectl, unzip and sha256sum.
 
 ## 1. Verify the download {#plugin-download}
 
-Save these two files from [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) in that directory. Stop if either file is missing.
+Download both [release files](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) and verify the ZIP. Stop if the checksum differs.
 
-- [kubectl-iacstack-v0.8.0-linux-amd64.zip](https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.0/kubectl-iacstack-v0.8.0-linux-amd64.zip)
-- [kubectl-iacstack-SHA256SUMS](https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.0/kubectl-iacstack-SHA256SUMS)
+```sh
+set -eo pipefail
+umask 077
+RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.0
+for file in kubectl-iacstack-v0.8.0-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
+  curl -fsSL "$RELEASE/$file" -o "$file"
+done
+```
 
 ```bash
 set -eo pipefail
@@ -24,11 +29,9 @@ sha256sum "$ASSET"
 grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
 ```
 
-Both lines must match the release digest. Stop on any difference.
-
 ## 2. Install and verify {#plugin-install}
 
-Extract the executable and notices into a new directory. Put it first on PATH in this terminal.
+Extract into a new directory and check the version. In a new terminal, export the same PATH again.
 
 ```bash
 BIN="$HOME/.local/opt/kubectl-iacstack/$VERSION"
@@ -40,10 +43,9 @@ export PATH="$BIN:$PATH"
 kubectl plugin list
 kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
-kubectl iacstack --help
 ```
 
-Expect a single `kubectl-iacstack` and `kubectl-iacstack v0.8.0`. Resolve duplicate plugins before continuing. In a new terminal, add the same directory to PATH again.
+Expect one plugin and `kubectl-iacstack v0.8.0`. Resolve duplicate plugins before continuing.
 
 ## Other platforms {#plugin-related}
 

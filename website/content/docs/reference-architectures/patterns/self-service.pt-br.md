@@ -30,7 +30,7 @@ Mudanças no template são revisadas separadamente das solicitações da squad. 
 
 ## Capacidade atual e experiência planejada
 
-O scaffolding genérico do Backstage e a entrega via Git já podem ser integrados à API IaCStack existente usando templates próprios. O plugin dedicado do IaC Stack para Backstage, incluindo visibilidade da frota e ações autorizadas Day 2 ou de aprovação, **é uma proposta**, não uma funcionalidade publicada na v0.5.0. Veja a [RFC-004](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/rfc-004-backstage-integration.md).
+O Backstage pode enviar manifestos por Git ou Kubernetes. O [plugin do Backstage](https://github.com/iacstack/backstage-plugin-iacstack) é uma integração separada. Confira permissões e compatibilidade antes de habilitar ações.
 
 ## Trade-offs
 

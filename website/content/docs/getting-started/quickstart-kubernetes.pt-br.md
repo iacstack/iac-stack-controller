@@ -4,18 +4,20 @@ description: Use OpenTofu e aprovação manual em um cluster de testes que você
 weight: 9
 ---
 
-**v0.8.0** Use o plugin, o chart, o runner e os manifestos desta versão. Pare se faltar algum arquivo.
-
-Você vai revisar um plano do OpenTofu e decidir se cria a ServiceAccount `hello-stack` no namespace `iacstack-quickstart`. Acompanhe tudo pelo kubectl. Quem lê o Workflow pode ver o plano. Use apenas dados de exemplo.
+**v0.8.0 · Argo Workflows** Revise uma mudança do OpenTofu. A aprovação cria a ServiceAccount `hello-stack` em `iacstack-quickstart`. Confira a mensagem `Hello from Kind` na conta. Use dados de exemplo, pois quem lê o Workflow vê o plano.
 
 ## 1. Prepare o terminal
 
-Abra o Bash no Linux ou WSL x86-64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
+Abra o Bash no Linux ou WSL x86-64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, curl, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
 
 Use um cluster de testes isolado e descartável, com kubeconfig exclusivo. Você precisa de nós Linux AMD64, permissões para instalar CRDs, RBAC e charts e acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Volumes e nós podem gerar custos. Confira o provisionamento dinâmico na StorageClass padrão antes de começar. Para criar um Security Group real no EC2, use o [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
-set -e
+set -eo pipefail
+read -rp 'Lab kubeconfig path: ' KUBECONFIG
+test -f "$KUBECONFIG"
+export KUBECONFIG
+kubectl config get-contexts
 CTX=$(kubectl config current-context)
 echo "$CTX"
 kubectl get nodes
@@ -27,12 +29,22 @@ kubectl get crd -o name
 
 Confirme o contexto esperado, nós Ready e uma StorageClass padrão para dois volumes de 1 Gi. Pare se já houver CRDs do Argo Workflows ou do IaC Stack ou qualquer um dos namespaces `argo-workflows`, `platform-system` e `iacstack-quickstart`. Se o ambiente for compartilhado, use [um novo laboratório Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
-### Instale o plugin
+### Confira a CLI
 
-Salve estes dois arquivos de [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) nesta pasta. Pare se algum estiver ausente.
+Se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.0`, pule a instalação.
 
-- `kubectl-iacstack-v0.8.0-linux-amd64.zip`
-- `kubectl-iacstack-SHA256SUMS`
+{{< quickstart-extra "Instale o plugin v0.8.0" >}}
+
+Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) e confira o ZIP. Pare se o checksum divergir.
+
+```sh
+set -eo pipefail
+umask 077
+RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.0
+for file in kubectl-iacstack-v0.8.0-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
+  curl -fsSL "$RELEASE/$file" -o "$file"
+done
+```
 
 ```bash
 set -eo pipefail
@@ -43,7 +55,7 @@ sha256sum "$ASSET"
 grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
 ```
 
-As duas linhas devem coincidir com o digest da release. Extraia o executável e os avisos de licença em uma pasta nova e coloque-a no início do PATH.
+Extraia em uma pasta nova e confira a versão. Em outro terminal, exporte o mesmo PATH novamente.
 
 ```bash
 BIN="$HOME/.local/opt/kubectl-iacstack/$VERSION"
@@ -55,16 +67,18 @@ export PATH="$BIN:$PATH"
 kubectl plugin list
 kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
-kubectl iacstack --help
 ```
 
-Confira se há apenas um `kubectl-iacstack` e se aparece `kubectl-iacstack v0.8.0`. Resolva duplicações antes de prosseguir.
+Confira se há um só plugin e se a versão é `kubectl-iacstack v0.8.0`. Resolva duplicações antes de continuar.
 
-## 2. Instale o Argo e o controller
+{{< /quickstart-extra >}}
 
-O Argo executa o workflow em `argo-workflows`. Aguarde o Helm indicar `deployed`.
+## 2. Instale o Argo Workflows e o controller
+
+O Argo Workflows executa o workflow em `argo-workflows`. Aguarde o Helm indicar `deployed`.
 
 ```bash
+test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.0"
 test "$(kubectl config current-context)" = "$CTX"
 helm install argo-workflows argo-workflows \
   --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
@@ -79,7 +93,7 @@ Os [valores do controller](https://github.com/iacstack/iac-stack-controller/blob
 REF=v0.8.0
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version "${VERSION#v}" -n platform-system --create-namespace \
+  --version "${REF#v}" -n platform-system --create-namespace \
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
@@ -87,17 +101,13 @@ Aguarde `deployed` antes de avançar.
 
 ## 3. Inspecione e registre o workflow
 
-**Gere seu próprio workflow:** o [guia de geração pela CLI]({{< relref "/docs/getting-started/generate" >}}) demonstra geração e validação offline do contrato para Argo e Tekton. Neste lab Argo real da 0.8.0, use o template da release e seu perfil correspondente, conforme abaixo. Um workflow gerado exige runner, kit, backend e perfil compatíveis; não o substitua no lab testado.
-
 Confira o [workflow e as permissões](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-manual.yaml). O manifesto cria a conta do runner, permissões específicas para resultados, ServiceAccounts e claims de execução, o volume persistente `iacstack-kind-state` e o WorkflowTemplate `iacstack-kind-review`. O plano salvo usa outro volume temporário.
-
-Se quiser visualizar o manifesto completo que você vai aplicar, abra o YAML abaixo.
 
 {{< lab-file "kind-lab/quickstart-manual.yaml" >}}
 
 ```bash
 test "$(kubectl config current-context)" = "$CTX"
-kubectl create -f "$LAB/quickstart-manual.yaml"
+kubectl apply -f "$LAB/quickstart-manual.yaml"
 kubectl -n argo-workflows get workflowtemplate iacstack-kind-review
 kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 ```
@@ -106,25 +116,26 @@ Espere o nome do template e `yes`.
 
 ## 4. Envie a intenção da stack
 
-Leia a [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml) completa abaixo. `workflowRef.name` seleciona diretamente o template. `sourceRef` fixa o [módulo OpenTofu](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/pvc-module/main.tf) em um commit que o runner confere. `inputs.message` define a anotação da ServiceAccount. Com `Retain`, apagar apenas a stack preserva o recurso.
-
-Se quiser visualizar a intenção completa antes de enviá-la, abra o YAML abaixo.
+O campo `workflowRef.name` seleciona `iacstack-kind-review`. A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml) fixa a revisão do módulo e define a mensagem da ServiceAccount.
 
 {{< lab-file "kind-lab/quickstart-stack.yaml" >}}
 
 ```bash
 kubectl create -f "$LAB/quickstart-stack.yaml"
 kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=5m
+kubectl iacstack status hello-stack -n platform-system
 ```
 
-Aguarde `Pending`. Confira as etapas e os logs de planejamento. O último comando deve ficar sem saída porque a conta solicitada ainda não existe.
+Confira se o plano está em `Pending` antes da revisão.
+
+{{< quickstart-extra "Acompanhe as etapas e consulte os logs do plano" >}}
 
 ```bash
-kubectl iacstack status hello-stack -n platform-system
 kubectl iacstack steps hello-stack -n platform-system
 kubectl iacstack logs hello-stack -n platform-system --step plan
-kubectl -n iacstack-quickstart get serviceaccount hello-stack --ignore-not-found
 ```
+
+{{< /quickstart-extra >}}
 
 ## 5. Revise e aprove o plano {#review}
 

@@ -6,11 +6,11 @@ weight: 23
 
 A `IaCStack` declara a intenção na API Kubernetes. A v0.8 aceita um alias estático ou uma definição selecionada pelo nome em um perfil autorizado pela plataforma. Argo Workflows é o padrão. Tekton Pipelines é uma alternativa suportada, selecionada explicitamente.
 
-![Arquitetura da intenção no Kubernetes até a execução com Argo Workflows e Terraform ou OpenTofu]({{< site-asset "diagrams/architecture.pt-br.svg" >}}?rev=2)
+![Intenção no Kubernetes, controller, Argo Workflows ou Tekton Pipelines, runner e backend de state]({{< site-asset "diagrams/architecture.pt-br.svg" >}}?rev=3)
 
-As setas contínuas mostram o caminho da intenção e da execução. As tracejadas mostram o resultado voltando pelo Argo e o controller atualizando o status da stack. O adapter Argo faz parte do controller, não é um serviço instalado à parte.
+Siga as setas contínuas da stack até o runner. Cada execução usa um motor. As setas tracejadas mostram o retorno do resultado para a stack. Os dois adaptadores fazem parte do controller.
 
-A figura representa o perfil padrão com Argo e mostra Terraform/OpenTofu como exemplo de execução. Um workflow registrado também pode usar Ansible ou scripts próprios; o controller não instala nem executa esses motores. Gatilhos por intervalo, cron ou pedido pela API entram no mesmo ciclo.
+O runner do exemplo usa Terraform ou OpenTofu. Outros workflows podem usar Ansible ou scripts. [Cron e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) controlam etapas diferentes do ciclo de vida.
 
 ## Separação de responsabilidades
 
@@ -38,7 +38,7 @@ Na v0.8, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) i
 
 No modo contínuo, a stack pode monitorar drift por intervalo ou Cron. A janela vale apenas para o início da remediação periódica e seus retries. Integrações compatíveis continuam a detecção. Alterações declarativas, pedidos explícitos, OnDemand e Destroy mantêm a própria governança. Uma checagem de dependência pode diagnosticar diferenças sem iniciar Apply.
 
-[Controles e migração]({{< relref "/docs/reference/qualification-v060" >}}) · [Pedidos e evidências]({{< relref "/docs/reference/iacstack-api" >}})
+[Checagens e retentativas]({{< relref "/docs/reference/qualification-v060" >}}) · [Pedidos e evidências]({{< relref "/docs/reference/iacstack-api" >}})
 
 ## Adoção de infraestrutura existente
 

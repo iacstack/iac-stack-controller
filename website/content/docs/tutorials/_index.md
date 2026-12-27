@@ -6,9 +6,9 @@ weight: 30
 aliases: ["/guides/", "/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-security-review/", "/docs/tutorials/infracost-review/"]
 ---
 
-Start here when you have run a stack and want to adapt it to your tools or team. If you haven't run one yet, use the [manual approval quickstart]({{< relref "/docs/getting-started" >}}) first. The guides use a compatible Kubernetes cluster with the required workflows, identities and access; a disposable example environment is optional.
+Start with one task you already run. If you are new here, [run a local stack]({{< relref "/docs/getting-started/quickstart" >}}) or [generate an Argo or Tekton workflow without a cluster]({{< relref "/docs/getting-started/generate" >}}).
 
-**After verifying your first 0.8 manual stack**
+**After the Kind + Argo quickstart**
 
 - [Detect drift and decide whether to correct it]({{< relref "/docs/tutorials/manual-drift" >}}).
 - [Submit an individual RunRequest and inspect the result]({{< relref "/docs/tutorials/manual-run-request" >}}).
@@ -23,7 +23,7 @@ Start here when you have run a stack and want to adapt it to your tools or team.
 
 ## Bring Terraform or OpenTofu
 
-- [Bring your existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}): keep your modules, backend, and scripts; adapt the steps to the registered Argo template.
+- [Integrate an existing workflow]({{< relref "/docs/tutorials/bring-your-own" >}}). Keep your module and backend. Connect the inputs and results to the execution contract.
 - [Migrate from GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) or [build a multi-step pipeline]({{< relref "/docs/tutorials/build-pipeline" >}}) and [pass the plan between pods]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
 
 ## Bring Ansible
@@ -35,9 +35,9 @@ Follow [Run an Ansible playbook]({{< relref "/docs/tutorials/ansible" >}}) and u
 Follow [Run Day-2 scripts and CLIs]({{< relref "/docs/tutorials/day2-scripts" >}}). [Build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}) and use the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) to return results. Bring the tools and permissions the job needs; the official Terraform and OpenTofu runners do not include the AWS CLI. An AWS CLI/Bash Day-2 recipe is planned.
 
 - [Schedule or request reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure periodic checks or request execution using the Kubernetes API.
-- [Run Day 2 on demand]({{< relref "/docs/tutorials/ondemand-day2" >}}): register once, request install/verify, and inspect the local result (v0.5.0).
+- [Run Day 2 on demand]({{< relref "/docs/tutorials/ondemand-day2" >}}): register once, request install/verify, and inspect the local result.
 
-- [Inspect scheduled drift]({{< relref "/docs/tutorials/drift-inspection" >}}): diagnostic exercise and v0.6.0 limits.
+- [Inspect scheduled drift]({{< relref "/docs/tutorials/drift-inspection" >}}): diagnostic exercise.
 - [Inspect an event-driven RunRequest]({{< relref "/docs/tutorials/event-run-inspection" >}}): individual request and workflow tracking.
 
 ## Connect GitOps and governance

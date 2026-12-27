@@ -4,7 +4,7 @@ description: Let stacks name trusted templates in a fixed execution namespace. K
 weight: 20
 ---
 
-**v0.8.0.** Upgrading from v0.6.0? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
+**v0.8.0.** Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 For a first manual approval, follow one complete guide. This page explains its Helm settings.
 

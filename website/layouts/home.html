@@ -3,92 +3,80 @@
 <section class="iac-hero">
   <div class="iac-shell iac-hero__grid">
     <div class="iac-hero__copy">
-      <p class="iac-hero__eyebrow">{{ T "iac_product_name" }}</p>
+      <p class="iac-hero__eyebrow">{{ T "iac_home_identity" }}</p>
       <h1>{{ T "iac_home_headline" }}</h1>
       <p class="iac-hero__summary">{{ T "iac_home_summary" }}</p>
       <p class="iac-hero__summary">{{ T "iac_home_benefit" }}</p>
       <div class="iac-actions">
-        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart-kubernetes").RelPermalink }}">{{ T "iac_kubernetes_quickstart" }} <span aria-hidden="true">→</span></a>
-        <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_kind_quickstart" }}</a>
-        <a class="iac-button" href="{{ (site.GetPage "/docs/eks-labs/s3").RelPermalink }}">{{ T "iac_eks_quickstart" }}</a>
-      </div>
-      <div class="iac-hero__note iac-hero__context">
-        <p>{{ T "iac_home_argo_requirement" }} <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a></p>
-        <p>{{ T "iac_home_manual_status" }}</p>
-        {{ with site.GetPage "/docs/operations/orchestration" }}
-        <p>{{ T "iac_version" }} · <a href="{{ .RelPermalink }}#{{ T "iac_demand" | anchorize }}">{{ T "iac_demand" }}</a> · <a href="{{ .RelPermalink }}#{{ T "iac_repair" | anchorize }}">{{ T "iac_repair" }}</a></p>
-        {{ end }}
-        <p><a href="{{ (site.GetPage "/docs/getting-started").RelPermalink }}">{{ T "iac_home_release_status" }}</a></p>
-        <p>{{ if eq site.Language.Lang "pt-br" }}Última release{{ else }}Latest release{{ end }}: <a href="https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0">v0.8.0</a> · {{ with site.GetPage "/docs/legal" }}<a href="{{ .RelPermalink }}">{{ if eq site.Language.Lang "pt-br" }}Código-fonte atual{{ else }}Current source{{ end }}: Apache-2.0</a>{{ end }}</p>
+        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_kind_quickstart" }} <span aria-hidden="true">→</span></a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started/tekton-kind").RelPermalink }}">Kind + Tekton</a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started").RelPermalink }}">{{ T "iac_home_release_status" }}</a>
       </div>
       <div class="iac-hero__topic-links">
-        <a href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}#how-it-works">{{ T "iac_home_how" }}</a>
-        <a href="{{ (site.GetPage "/docs/tutorials/sync-from-git").RelPermalink }}">{{ T "iac_home_gitops" }}</a>
-        <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_path_integrate" }}</a>
+        <a href="{{ (site.GetPage "/docs/tutorials/bring-your-own").RelPermalink }}">{{ T "iac_home_reuse_link" }}</a>
+        <a href="#reconciliation-demo">{{ T "iac_reconciliation_demo_link" }}</a>
+        <a href="https://github.com/iacstack/iac-stack-controller/releases/tag/{{ T "iac_version" }}">{{ T "iac_version" }}</a>
       </div>
     </div>
     <div class="iac-home-flow-panel">
       <p class="iac-home-flow-label">{{ T "iac_flow_label" }}</p>
-    <ol class="iac-hero__flow" aria-label="{{ T "iac_flow_label" }}">
-      {{ range slice "sync" "declare" "reconcile" "execute" }}
-        <li class="iac-flow-node iac-flow-node--{{ . }}">
-          <span class="iac-flow-node__marker" aria-hidden="true"></span>
-          <div><strong>{{ T (printf "iac_flow_%s" .) }}</strong><span>{{ T (printf "iac_flow_%s_desc" .) }}</span></div>
-        </li>
-      {{ end }}
-    </ol>
+      <ol class="iac-hero__flow" aria-label="{{ T "iac_flow_label" }}">
+        {{ range slice "detect" "review" "reconcile" "verify" }}
+          <li class="iac-flow-node iac-flow-node--{{ . }}">
+            <span class="iac-flow-node__marker" aria-hidden="true"></span>
+            <div><strong>{{ T (printf "iac_flow_%s" .) }}</strong><span>{{ T (printf "iac_flow_%s_desc" .) }}</span></div>
+          </li>
+        {{ end }}
+      </ol>
     </div>
     <div class="iac-mobile-search d-lg-none">{{ partial "search-input.html" . }}</div>
   </div>
 </section>
 <section class="iac-shell iac-home-quickstart" aria-labelledby="iac-home-quickstart">
   <div>
-    <p class="iac-home-kicker">Kubernetes / OpenTofu</p>
-    <h2 id="iac-home-quickstart">{{ T "iac_start_kubernetes" }}</h2>
-    <p>{{ T "iac_home_kubernetes_requirements" }}</p>
-    <a class="iac-home-inline-link" href="{{ (site.GetPage "/docs/getting-started/quickstart-kubernetes").RelPermalink }}">{{ T "iac_kubernetes_quickstart" }} <span aria-hidden="true">→</span></a>
+    <p class="iac-home-kicker">Kind + Argo Workflows</p>
+    <h2 id="iac-home-quickstart">{{ T "iac_home_lab_title" }}</h2>
+    <p>{{ T "iac_home_lab_intro" }}</p>
+    <a class="iac-home-inline-link" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_home_lab_link" }} <span aria-hidden="true">→</span></a>
   </div>
   <div class="iac-home-terminal">
-    <div class="iac-home-terminal__bar"><span aria-hidden="true"></span> Bash</div>
-    <pre><code>kubectl iacstack status hello-stack -n platform-system</code></pre>
-    <p>{{ T "iac_home_kubernetes_next" }} <code>hello-stack</code> (<code>Hello from Kind</code>).</p>
+    <div class="iac-home-terminal__bar"><span aria-hidden="true"></span> {{ T "iac_home_lab_excerpt" }}</div>
+    <pre><code>kubectl iacstack status hello-stack -n platform-system
+
+STATE                approval
+ENGINE               argo
+APPROVAL             Pending</code></pre>
+    <p>{{ T "iac_home_lab_result" }} <code>ready</code> · <code>Verified</code></p>
   </div>
 </section>
-<section class="iac-shell iac-doc-map" aria-labelledby="iac-usage-title">
-  <h2 id="iac-usage-title">{{ T "iac_home_use_title" }}</h2>
-  <div class="iac-pillar-grid">
-    {{ range slice "provision" "configure" "operate" }}
-    <div class="iac-doc-card"><strong class="iac-doc-card__heading">{{ T (printf "iac_home_use_%s" .) }}</strong><span>{{ T (printf "iac_home_use_%s_desc" .) }}</span></div>
+{{ range $group, $cards := slice
+  (slice
+    (dict "key" "provision" "page" "/docs/tutorials/bring-your-own")
+    (dict "key" "configure" "page" "/docs/tutorials/ansible")
+    (dict "key" "operate" "page" "/docs/tutorials/day2-scripts"))
+  (slice
+    (dict "key" "govern" "page" "/docs/tutorials/reconciliation-triggers")
+    (dict "key" "observe" "page" "/docs/tutorials/fleet-dashboard")
+    (dict "key" "share" "page" "/docs/reference-architectures/patterns/self-service"))
+}}
+  {{ $heading := index (slice "use" "adopt") $group }}
+  <section class="iac-shell iac-doc-map" aria-labelledby="iac-{{ $heading }}-title">
+    <h2 id="iac-{{ $heading }}-title">{{ T (printf "iac_home_%s_title" $heading) }}</h2>
+    <div class="iac-pillar-grid">
+      {{ range $cards }}
+        <a class="iac-doc-card" href="{{ (site.GetPage .page).RelPermalink }}">
+          <strong class="iac-doc-card__heading">{{ T (printf "iac_home_%s" .key) }} <span aria-hidden="true">→</span></strong>
+          <span>{{ T (printf "iac_home_%s_desc" .key) }}</span>
+        </a>
+      {{ end }}
+    </div>
+    {{ if eq $heading "use" }}
+    <p class="iac-hero__note">{{ T "iac_home_contract" }} <a href="{{ (site.GetPage "/docs/getting-started/generate").RelPermalink }}">{{ T "iac_home_generate" }}</a></p>
+    {{ else }}
+    <p class="iac-hero__note">{{ T "iac_home_optional" }} <a href="{{ (site.GetPage "/docs/tutorials/policy-gate").RelPermalink }}">IaC Policy Gate</a> · <a href="{{ (site.GetPage "/docs/tutorials/sync-from-git").RelPermalink }}">GitOps</a> · <a href="{{ (site.GetPage "/docs/reference/run-requests").RelPermalink }}">RunRequest</a></p>
     {{ end }}
-  </div>
-  <p class="iac-hero__note">{{ T "iac_home_optional_controls" }}</p>
-  <p class="iac-hero__note">{{ T "iac_home_status_intro" }} <code>kubectl iacstack status network-uat -n platform-system</code>. <a href="{{ (site.GetPage "/docs/operations/troubleshooting").RelPermalink }}#stack-status">{{ T "iac_home_status_link" }}</a></p>
-</section>
-<section class="iac-shell iac-doc-map" aria-labelledby="iac-ecosystem-title">
-  {{ if eq site.Language.Lang "pt-br" }}
-  <p class="iac-home-kicker">ECOSSISTEMA IAC STACK</p>
-  <h2 id="iac-ecosystem-title">Duas ferramentas. Uma esteira governada.</h2>
-  <p>O IaC Stack orquestra o ciclo de vida. O <a href="https://policygate.iacstack.io/pt/">IaC Policy Gate</a> avalia o plan de Terraform ou OpenTofu com as regras da sua empresa. Cada ferramenta funciona de forma independente; integrar as duas é opcional.</p>
-  <div class="iac-pillar-grid">
-    <div class="iac-doc-card"><strong class="iac-doc-card__heading">01 · Terraform / OpenTofu</strong><span>O workflow gera o plan e sua representação JSON.</span></div>
-    <a class="iac-doc-card" href="https://policygate.iacstack.io/pt/"><strong class="iac-doc-card__heading">02 · IaC Policy Gate <span aria-hidden="true">↗</span></strong><span>Avalia as políticas versionadas e devolve Allow, RequireApproval ou Deny.</span></a>
-    <div class="iac-doc-card"><strong class="iac-doc-card__heading">03 · IaC Stack + Argo</strong><span>O workflow aplica se autorizado, espera revisão ou bloqueia. O controller acompanha a execução e as próximas reconciliações.</span></div>
-  </div>
-  <p class="iac-hero__note">O Gate não executa apply nem substitui a aprovação humana. O workflow controla a autorização e o próximo passo.</p>
-  <div class="iac-actions"><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/policy-gate").RelPermalink }}">Veja o workflow de integração →</a><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/evaluating-adoption").RelPermalink }}#compare-approaches">Compare as abordagens</a></div>
-  {{ else }}
-  <p class="iac-home-kicker">IAC STACK ECOSYSTEM</p>
-  <h2 id="iac-ecosystem-title">Two tools. One governed workflow.</h2>
-  <p>IaC Stack orchestrates the lifecycle. <a href="https://policygate.iacstack.io/">IaC Policy Gate</a> evaluates Terraform or OpenTofu plans against your organization's rules. Each tool works independently; using them together is optional.</p>
-  <div class="iac-pillar-grid">
-    <div class="iac-doc-card"><strong class="iac-doc-card__heading">01 · Terraform / OpenTofu</strong><span>The workflow creates the plan and its JSON representation.</span></div>
-    <a class="iac-doc-card" href="https://policygate.iacstack.io/"><strong class="iac-doc-card__heading">02 · IaC Policy Gate <span aria-hidden="true">↗</span></strong><span>Evaluates versioned policy and returns Allow, RequireApproval or Deny.</span></a>
-    <div class="iac-doc-card"><strong class="iac-doc-card__heading">03 · IaC Stack + Argo</strong><span>The workflow applies if authorized, waits for review or blocks. The controller tracks execution and later reconciliations.</span></div>
-  </div>
-  <p class="iac-hero__note">The Gate does not perform an apply or replace human approval. The workflow controls authorization and the next step.</p>
-  <div class="iac-actions"><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/policy-gate").RelPermalink }}">See the integration workflow →</a><a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/evaluating-adoption").RelPermalink }}#compare-approaches">Compare approaches</a></div>
-  {{ end }}
-</section>
+  </section>
+{{ end }}
 <section class="iac-shell iac-doc-map" aria-labelledby="iac-demo-title">
   <h2 id="iac-demo-title">{{ T "iac_reconciliation_demo_link" }}</h2>
   {{ partial "iac-reconciliation-demo.html" (dict "pt" (eq site.Language.Lang "pt-br")) }}
@@ -97,14 +85,6 @@
   <h2 id="iac-doc-map">{{ T "iac_explore" }}</h2>
   {{ partial "reader-paths.html" . }}
   <a class="iac-reference-link" href="{{ (site.GetPage "/docs/reference").RelPermalink }}">{{ T "iac_reference" }} <span aria-hidden="true">→</span></a>
-</section>
-<section class="iac-shell iac-pillars" aria-labelledby="iac-pillars">
-  <h2 id="iac-pillars">{{ T "iac_pillars" }}</h2>
-  <div class="iac-pillar-grid">
-    {{ range slice "adopt" "workflow" "lifecycle" }}
-    <div class="iac-doc-card"><strong class="iac-doc-card__heading">{{ T (printf "iac_pillar_%s" .) }}</strong><span>{{ T (printf "iac_pillar_%s_desc" .) }}</span></div>
-    {{ end }}
-  </div>
 </section>
 </div>
 {{ end }}

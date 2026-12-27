@@ -6,53 +6,55 @@ weight: 16
 
 **v0.8.0 · Tekton Pipelines** Crie uma ServiceAccount com OpenTofu em um cluster existente usando a StorageClass da plataforma.
 
-## 1. Confira os pré-requisitos e instale a CLI
+Abra o Bash numa pasta vazia no Linux/WSL amd64 com kubectl, Helm 3+, curl, sed, jq, unzip e sha256sum. Pare se houver erro. Tenha em mãos **URL HTTPS do kit, SHA do commit e digest da imagem do runner estendido**. A imagem básica não inclui Python 3 nem kubectl. Esse caminho dispensa Argo.
 
-Use uma sessão Bash Linux/WSL amd64, Git, jq, curl, kubectl, Helm, unzip e sha256sum. Para preparar o kit local, tenha Terraform e OpenTofu instalados. A imagem do runner precisa de Python 3, Git, kubectl, iacstack 0.8.0 e a ferramenta IaC correspondente. As imagens básicas publicadas ainda não incluem todas essas dependências; use uma imagem compatível fornecida pela plataforma, fixada por digest. Tenha um repositório Git HTTPS autorizado para o kit.
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Plataforma · prepare o kit e o runner se necessário" >}}
 
-Se o plugin v0.8.0 ainda não estiver instalado, siga abaixo. Caso contrário, confira sua versão e pule a reinstalação.
+## 1. Conecte-se ao cluster e confira a CLI
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" >}}
-
-### Confira o cluster existente
-
-Use um cluster de laboratório isolado; não use um cluster de produção. Confira o contexto, os nós e a StorageClass.
+Use o kubeconfig exclusivo de um cluster de testes. Confira o contexto atual antes de prosseguir.
 
 ```bash
-kubectl config current-context
-kubectl get nodes
-kubectl get storageclass
-read -rp "StorageClass: " SC
-kubectl get storageclass "$SC"
+set -euo pipefail
+umask 077
+read -rp 'Lab kubeconfig path: ' KUBECONFIG
+test -f "$KUBECONFIG"
+export KUBECONFIG
+CTX=$(kubectl config current-context)
+echo "$CTX"
 PROFILE=pvc
 ```
 
-## 2. Instale o Tekton e prepare o controller
+Escolha uma StorageClass que provisione volumes ReadWriteOnce.
 
-Se o Tekton Pipelines ainda não estiver instalado, use a release oficial 1.18.0 num cluster de laboratório isolado. Se já existir, confira a versão e os CRDs; não modifique uma instalação compartilhada.
-
-```sh
-set -e
-curl -fsSL https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o tekton-release-v1.18.0.yaml
-printf '%s\n' '029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f  tekton-release-v1.18.0.yaml' | sha256sum -c -
-kubectl apply -f tekton-release-v1.18.0.yaml
-kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook --timeout=5m
-kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
+```bash
+kubectl get nodes
+kubectl get storageclass
+read -rp 'StorageClass: ' SC
+kubectl get storageclass "$SC"
 ```
 
-Antes de preparar o kit, defina `KIT_URL` com a URL Git HTTPS autorizada e `RUNNER_IMAGE` com o digest da imagem compatível. O checkout do controller, o repositório do kit e o repositório da Pipeline são separados. Após revisar os arquivos do kit, disponibilize ao runner pela plataforma e defina `KIT_SHA` com o commit imutável.
+Pule a instalação se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.0`.
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-s3-prereqs" >}}
+{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Instale o plugin v0.8.0" >}}
+
+## 2. Instale o Tekton e o controller
+
+Use os blocos de instalação só para os componentes que faltam no lab isolado. Se a plataforma já fornece perfil, conta do runner, RBAC e PVCs, confira os dados e pule a instalação do perfil.
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" "Instale o Tekton Pipelines 1.18.0 em cluster novo" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-profile" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" "Instale o controller, as permissões e os volumes em cluster novo" >}}
 
 ## 3. Gere, valide e registre a Pipeline
 
-Se quiser visualizar a Pipeline completa, com suas tasks e steps, abra o YAML de [referência gerado pela CLI v0.8.0](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/tekton-lab/kubernetes-pipeline-example.yaml). Os valores de imagem, revisão Git e ambiente são ilustrativos. **Não aplique essa cópia.** O comando abaixo gera o `workflow.yaml` correto com os seus valores.
+O YAML recolhido é ilustrativo. Gere o `workflow.yaml` com seus valores e confira esse arquivo antes de aplicá-lo.
 
 {{< lab-file "tekton-lab/kubernetes-pipeline-example.yaml" >}}
 
 ```bash
-set -euo pipefail
-kubectl config current-context
 WF=tekton-hello EXEC=tekton-pvc STACK=hello-stack
 kubectl iacstack generate workflow --engine tekton --tool opentofu \
   --name "$WF" --preset manual-approval --service-account qs-pvc \
@@ -61,14 +63,13 @@ kubectl iacstack generate workflow --engine tekton --tool opentofu \
   --runner-image "$RUNNER_IMAGE" --output "$WF"
 kubectl iacstack contract validate "$WF/workflow.yaml"
 kubectl iacstack contract test "$WF/workflow.yaml" --case C09
-git add -- "$WF"
-git diff --cached -- "$WF"
+cat "$WF/workflow.yaml"
 ```
 
 Confira o digest da imagem, o SHA, a conta e o backend. O teste C09 é offline. Após revisar, registre só a Pipeline no cluster.
 
 ```bash
-git commit -m "Register $WF" -- "$WF"
+test "$(kubectl config current-context)" = "$CTX"
 kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
@@ -77,16 +78,22 @@ kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 
 O exemplo usa `Continuous`. A criação da stack já dispara o plano.
 
-Se quiser visualizar a intenção completa, abra o YAML do [exemplo no repositório](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/tekton-lab/pvc-stack.yaml). O comando abaixo gera o arquivo local com os valores do seu ambiente.
+Confira a intenção gerada antes de enviá-la. O `workflowRef.name` deve corresponder a `$WF` e a origem deve usar o commit revisado do kit.
 
 {{< lab-file "tekton-lab/pvc-stack.yaml" >}}
 
 ```bash
-sed "s/KIT_SHA/$KIT_SHA/g" "$LAB/pvc-stack.yaml" > "$SESSION/stack.yaml"
+sed "s/KIT_SHA/$KIT_SHA/g" "$SESSION/intent.yaml" > "$SESSION/stack.yaml"
 cat "$SESSION/stack.yaml"
+```
+
+Crie a stack e confira o status inicial. O PipelineRun vai aguardar sua decisão em um CustomRun.
+
+```bash
+test "$(kubectl config current-context)" = "$CTX"
+kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 kubectl create -f "$SESSION/stack.yaml"
 kubectl iacstack status "$STACK" -n platform-system
-kubectl iacstack steps "$STACK" -n platform-system --verbose
 ```
 
 ## 5. Revise e aprove o plano
@@ -95,9 +102,10 @@ kubectl iacstack steps "$STACK" -n platform-system --verbose
 
 Espere uma criação e nenhuma outra ação. Após `Ready / Verified / Confirmed`, confira o alvo.
 
-## 6. Confira a execução e o recurso
+## 6. Confira o recurso {#verified}
 
 ```bash
+SA_UID=$(kubectl -n iacstack-quickstart get sa hello-stack -o jsonpath='{.metadata.uid}')
 kubectl -n "$EXEC" get pvc
 kubectl -n iacstack-quickstart get sa hello-stack -o json |
   jq '{uid:.metadata.uid,message:.metadata.annotations.message,automount:.automountServiceAccountToken}'
@@ -105,8 +113,6 @@ kubectl -n iacstack-quickstart get sa hello-stack -o json |
 
 Espere dois PVCs `Bound`, mensagem `Hello from Tekton` e `automount=false`.
 
-## 7. Drift opcional, destroy e limpeza
-
-O teste de drift documentado para Tekton usa EKS/S3. Neste laboratório PVC, siga diretamente à destruição.
+## 7. Destrua o recurso e limpe o laboratório
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "tekton-kind-cleanup" >}}

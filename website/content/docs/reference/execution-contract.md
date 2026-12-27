@@ -79,7 +79,7 @@ The execution CLI packages the protocol on the workflow side. A custom runner ca
 
 For the full command syntax, output mapping, result semantics and claim failure codes, use the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}). See the [complete transport specification](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) for identity, envelope and lifecycle rules.
 
-## Individual attempts (v0.5.0)
+## Individual attempts
 
 An individual request adds `intent.runRequest` with name, UID, baseIntentHash and overridesHash. The effective intent hash binds this identity and frozen inputs. Both modes require authorization-enabled integration and a runner CLI compatible with the envelope. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod; the controller/CLI reject a mismatched identity. The handshake-free legacy path above is not available for individual requests.
 

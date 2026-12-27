@@ -76,7 +76,7 @@ outputs:
 
 Configure the same names under the alias in Helm values. For progress and authorization, map `/tmp/execution-state` and `/tmp/authorization-request` similarly in the steps producing them. Optional signals must not become required inputs in an integration that omits them. Outputs are observed when Argo publishes them; writing a file alone does not notify the controller immediately.
 
-Use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` in the registry. Argo names are configurable; the files written by CLI v0.5.0 have their own names. The mapping below connects those two parts without changing envelopes or status.
+Use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` in the registry. Argo names are configurable; the files written by CLI v0.8.0 have their own names. The mapping below connects those two parts without changing envelopes or status.
 
 ## 4. Authorization-enabled workflow
 
@@ -152,7 +152,7 @@ The workflow owns Git, backend identity and locking, policy, credentials, plan i
 
 [Full transport specification](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) · [CLI implementation guide](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-cli.md) · [Create a workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Adopt an existing pipeline]({{< relref "/docs/tutorials/bring-your-own" >}})
 
-## Individual-request UID (v0.5.0)
+## Individual-request UID
 
 For `IaCStackRunRequest`, use the CLI that matches the controller version and set this in the mutation Pod alongside INTENT and WORKFLOW:
 
@@ -162,8 +162,8 @@ env:
     value: "{{workflow.uid}}"
 ```
 
-The claim checks the concrete Workflow UID and frozen request/base identity. Missing or wrong UID fails closed; never mutate on any nonzero claim result. Individual requests require `contract.authorization: true`, in Continuous and OnDemand; the handshake-free legacy option above does not apply. Retry uses the saved inputs; another request cannot replace the reviewed action. The [operator request commands]({{< relref "/docs/reference/run-requests#submit-and-follow-one-identity" >}}) use the current Kubernetes identity and do not grant approval or target access. v0.4.0 runners do not implement this individual-request path.
+The claim checks the concrete Workflow UID and frozen request/base identity. Missing or wrong UID fails closed; never mutate on any nonzero claim result. Individual requests require `contract.authorization: true`, in Continuous and OnDemand; the handshake-free legacy option above does not apply. Retry uses the saved inputs; another request cannot replace the reviewed action. The [operator request commands]({{< relref "/docs/reference/run-requests#submit-and-follow-one-identity" >}}) use the current Kubernetes identity and do not grant approval or target access.
 
 ## Operator CLI versus runner CLI
 
-The workstation plugin `kubectl iacstack` is distinct from the runner protocol commands above. A wrapper alone is not sufficient: its executable must be available on PATH. Check `kubectl iacstack --help` before following examples. In the v0.6.0 EKS session, `status STACK -n NAMESPACE`, `steps STACK -n NAMESPACE` and `logs STACK -n NAMESPACE --step Terraform-Plan` worked. Step names must match exactly; use `--node ID` to disambiguate. Logs select the current workflow, not historical executions. `plan` retrieves the exact pending approval artifact; `approve` and `reject` require `--plan-id ID` and a compatible managed approval gate. Artifact fetches may require `IACSTACK_ARGO_URL` (trusted HTTPS) and `IACSTACK_ARGO_TOKEN`. Never publish tokens. Precompiled distribution and Krew are not established by this guide.
+Install the [operator plugin]({{< relref "/docs/getting-started/install-cli" >}}) on your workstation. Use `status` for the current attempt, `steps` to identify a task and `logs --step` to inspect it. For a retained run use `--sequence`. Review with `plan` and bind `approve` or `reject` to `--plan-id`. See [permissions and review storage]({{< relref "/docs/reference/operator-cli" >}}).

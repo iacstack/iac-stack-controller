@@ -4,7 +4,7 @@ description: Configure a seleção de templates confiáveis por nome em um names
 weight: 20
 ---
 
-**v0.8.0.** Para atualizar a v0.6.0, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
+**v0.8.0.** Para atualizar uma instalação, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 Para a primeira aprovação manual, siga um guia completo. Esta página explica os valores do Helm usados nesses guias.
 

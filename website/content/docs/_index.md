@@ -4,27 +4,31 @@ type: docs
 weight: 1
 ---
 
-IaC Stack coordinates infrastructure provisioning and operations from intents in the Kubernetes API. The workflow engine (Argo Workflows or Tekton Pipelines) runs the automation, retaining its own tools, identities and rules.
 
-## Start here
+IaC Stack brings infrastructure automation to Kubernetes. Connect a workflow to a common contract, then use the stack to see what ran, what needs review and whether the change worked.
 
-**New to IaC Stack?** Start with the [six Quickstarts]({{< relref "/docs/getting-started" >}}). Choose Argo or Tekton and your environment: local Kind, existing Kubernetes or AWS EKS. You will install, register automation, declare a stack, approve a plan and verify the result.
+## Run your first stack
 
-[Evaluate the adoption requirements]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
+[Start locally with Kind and Argo Workflows]({{< relref "/docs/getting-started/quickstart" >}}). Review one OpenTofu change, approve the plan and read `Hello from Kind` from the new ServiceAccount. No AWS account required.
 
-## Reference architectures
+[Prefer Tekton, an existing cluster or EKS? Compare all six quickstarts.]({{< relref "/docs/getting-started" >}})
 
-[Explore eight reference designs]({{< relref "/docs/reference-architectures" >}}): platform topologies, governed provisioning, Day 2, self-service and event-driven workflows.
+## Use automation you already have
 
-## Operations and CLI
+- [Generate and validate a workflow locally]({{< relref "/docs/getting-started/generate" >}}) for Argo Workflows or Tekton Pipelines.
+- Connect [a Terraform or OpenTofu module]({{< relref "/docs/tutorials/bring-your-own" >}}), [an Ansible playbook]({{< relref "/docs/tutorials/ansible" >}}) or [a shell script]({{< relref "/docs/tutorials/day2-scripts" >}}).
+- [Evaluate adoption]({{< relref "/docs/tutorials/evaluating-adoption" >}}) and [compare eight reference architectures]({{< relref "/docs/reference-architectures" >}}).
 
-[Diagnose a stack]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) or see the [Helm lifecycle guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
+## Add the controls your team needs
 
-## Technical reference
+| Question | Guide |
+| --- | --- |
+| Which step failed or needs approval? | [Status, steps and logs]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) · [Operator CLI]({{< relref "/docs/reference/operator-cli" >}}) |
+| What changed outside the workflow? | [Try drift in Kind]({{< relref "/docs/tutorials/manual-drift" >}}) · [Fleet dashboard]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
+| When can a periodic repair start? | [Cron, intervals and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) |
+| Can I request one operation? | [RunRequest]({{< relref "/docs/reference/run-requests" >}}) · [Hands-on example]({{< relref "/docs/tutorials/manual-run-request" >}}) |
+| How can a team request its own environment? | [Self-service with Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) |
 
-[Read the API and contract]({{< relref "/docs/reference" >}}) before integrating a workflow or configuring access.
+[Architecture]({{< relref "/docs/architecture" >}}) · [API and contract]({{< relref "/docs/reference" >}}) · [Helm upgrades]({{< relref "/docs/operations/helm-lifecycle" >}})
 
-## Hands-on learning paths
-
-- [Operator CLI]({{< relref "/docs/reference/operator-cli" >}}): inspect status, steps, logs and approvals.
-- [On-demand executions]({{< relref "/docs/reference/run-requests" >}}) and [reconciliation triggers]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): understand Day 2 operations.
+The [Backstage plugin](https://github.com/iacstack/backstage-plugin-iacstack) and [MCP server](https://github.com/iacstack/iacstack-mcp) are separate projects. Check each project's compatible versions and permissions before connecting it to a cluster.

@@ -4,7 +4,7 @@ description: OnDemand, precondições imutáveis, limites da fila e consulta seg
 weight: 15
 ---
 
-**Pedidos individuais desde a v0.5.0. Overrides JSON desde a v0.8.0.** Este é o contrato da RFC-003; a v0.4.0 não implementa pedidos individuais. Para aprender começando pelo workflow, siga [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}). Esta referência explica o pedido e o que a plataforma precisa proteger.
+**v0.8.0** Cada `IaCStackRunRequest` registra uma operação com nome próprio. [Teste no Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) ou [cadastre um workflow OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
 
 ## Cadastre uma vez, peça separadamente
 
@@ -114,14 +114,10 @@ Retenha registros terminais conhecidos sob política da plataforma; não há exc
 
 A criação pertence inicialmente aos mantenedores; o chart não instala Role genérico de solicitante. RBAC Kubernetes `create` com resourceNames não limita qual Stack um pedido novo referencia. Antes de delegar, estabeleça namespace isolado, integração confiável que autoriza alvos ou admission testado. Acesso apenas a pedidos não é autorização do alvo nem aprovação de negócio; campos de ator enviados pelo cliente não autenticam ninguém.
 
-Pedidos individuais nos dois modos exigem integração com `contract.authorization: true` e CLI compatível no runner. Defina `IACSTACK_WORKFLOW_UID` como Argo `{{workflow.uid}}` no Pod do claim. Valide o cadastro do alvo, preserve identidade/contexto da ação, peça autorização e obtenha o claim correspondente antes de alterar. Um pattern válido não concede permissão no alvo. Credenciais/backend/código/workflow/política/destruição ficam fora dos overrides.
+Pedidos individuais nos dois modos exigem integração com `contract.authorization: true` e CLI compatível no runner. No Argo, defina `IACSTACK_WORKFLOW_UID` como `{{workflow.uid}}` no Pod do claim. Valide o cadastro do alvo, preserve identidade/contexto da ação, peça autorização e obtenha o claim correspondente antes de alterar. Um pattern válido não concede permissão no alvo. Credenciais/backend/código/workflow/política/destruição ficam fora dos overrides.
 
 São permitidos até 32 nomes ou regras. Use chaves ASCII de 1–64 caracteres (`[A-Za-z][A-Za-z0-9_]*`), `enum` de 1–16 valores distintos e `pattern` de 1–128 caracteres. Strings de override aceitam até 256 caracteres Unicode sem controles. O limite dos overrides é de 8192 bytes. Some os bytes UTF-8 de cada nome do primeiro nível e os da string literal sem aspas. Nos demais tipos, conte o nome e os bytes do valor em JSON canônico. O resultado também deve atender aos [limites de inputs]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}). Valide [domínio e autorização]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) e [atualize CRDs e componentes juntos]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
-## Observações de campo no EKS v0.6.0
-
-Use um runner compatível com o controller: o runner v0.4.0 testado rejeitou o envelope de intenção mais novo, enquanto o v0.6.0 concluiu uma request sem overrides como `Succeeded / NoChanges`. Uma chave de override não declarada foi rejeitada como `InvalidOverrides`; somente inputs existentes explicitamente permitidos podem ser sobrescritos. Uma execução GitOps subsequente foi observada após uma request com falha e após uma request bem-sucedida sem mudanças. Não presuma um workflow por request nesta versão. Consulte diretamente o recurso da request e preserve a referência do workflow para diagnóstico; `DERIVED_REQUEST` no status da stack refere-se a outro slot de request. A entrega externa via EventBridge não foi testada nesta sessão.
-
-## v0.8.0
+## O que acontece após a execução
 
 Um plano confirmado sem mudanças preserva a base já verificada. Uma falha confirmada antes do claim continua visível. Se o apply usou valores diferentes da base, o controller volta a reconciliar a declaração. Investigue resultados incertos antes de tentar recuperar. A chave `event_source` contém o termo protegido `source`. O recibo pode indicar a chave rejeitada sem mostrar seu valor. [Teste o pedido individual]({{< relref "/docs/tutorials/manual-run-request" >}}).

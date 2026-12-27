@@ -32,7 +32,7 @@ Compare contexto, nós, conta e ARN do operador com os do sandbox. A variável v
 
 ## 2. Instale o plugin pré-compilado {#plugin}
 
-O plugin adiciona `kubectl iacstack` à sua máquina e usa o acesso atual ao Kubernetes. Dispensa Go, clone e CLI do Argo. Salve `kubectl-iacstack-v0.8.0-linux-amd64.zip` e `kubectl-iacstack-SHA256SUMS` de [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) neste diretório. Pare se algum arquivo estiver ausente. A v0.6.0 não inclui esse ZIP.
+O plugin adiciona `kubectl iacstack` à sua máquina e usa o acesso atual ao Kubernetes. Dispensa Go, clone e CLI do Argo. Salve `kubectl-iacstack-v0.8.0-linux-amd64.zip` e `kubectl-iacstack-SHA256SUMS` de [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) neste diretório. Pare se algum arquivo estiver ausente.
 
 ```bash
 set -eo pipefail
@@ -55,7 +55,6 @@ export PATH="$BIN:$PATH"
 kubectl plugin list
 kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
-kubectl iacstack --help
 ```
 
 Espere um único `kubectl-iacstack` e a versão `v0.8.0`. Resolva duplicações antes de continuar.

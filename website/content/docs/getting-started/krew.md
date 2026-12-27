@@ -4,7 +4,7 @@ description: Verify the manifest and archive before installing, updating or roll
 weight: 14
 ---
 
-**v0.8.0.** This optional path requires a release containing `iacstack.yaml`. The v0.6.0 release has no standalone plugin. There is no approved submission to the Krew index. The [direct ZIP setup]({{< relref "/docs/getting-started/install-cli" >}}) remains the main path.
+**v0.8.0.** Download `iacstack.yaml` from [this release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). There is no approved submission to the Krew index. The [direct ZIP setup]({{< relref "/docs/getting-started/install-cli" >}}) remains the main path.
 
 ## 1. Check the environment
 

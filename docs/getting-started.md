@@ -8,7 +8,7 @@ Choose your workflow engine and backend from the [six Quickstarts](https://iacst
 - **Kubernetes · PVC:** [Argo](https://iacstack.io/docs/getting-started/quickstart-kubernetes/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-kubernetes/). Use the cluster StorageClass.
 - **EKS · S3:** [Argo](https://iacstack.io/docs/eks-labs/s3/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-eks/). Create one AWS security group without rules with Terraform. AWS charges apply.
 
-Confirm the Kubernetes context, namespace, runner identity and backend before creating an intent. Argo uses a reviewed template. Tekton requires the [platform kit and extended runner](https://iacstack.io/docs/getting-started/tekton-setup/). Review the generated Pipeline, run the offline contract test and commit it before registration.
+Confirm the Kubernetes context, namespace, runner identity and backend before creating an intent. Argo uses a reviewed template. Tekton requires the [platform kit and extended runner](https://iacstack.io/docs/getting-started/tekton-setup/). Validate the generated Pipeline offline, review the rendered file and register it in the execution namespace.
 
 Read the plan for the current workflow UID. Approve or reject its exact plan ID. Verify the resource through its API and follow the guide through cleanup. With `Retain`, deleting the stack alone leaves the managed resource in place.
 

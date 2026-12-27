@@ -4,7 +4,7 @@ description: OnDemand, immutable preconditions, queue limits and safe inspection
 weight: 15
 ---
 
-**Individual requests since v0.5.0. Typed JSON overrides since v0.8.0.** This is the RFC-003 contract; v0.4.0 does not implement individual requests. For the short workflow-first path, use [OnDemand Day2]({{< relref "/docs/tutorials/ondemand-day2" >}}). This reference explains what a request does and what the platform must protect.
+**v0.8.0** A named `IaCStackRunRequest` records one operation. [Try it on Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) or [register an OnDemand workflow]({{< relref "/docs/tutorials/ondemand-day2" >}}).
 
 ## Define once, request separately
 
@@ -114,14 +114,10 @@ Retain known terminal records under a platform-owned policy; no automatic deleti
 
 Request creation initially belongs to maintainers; the chart installs no generic requester Role. Kubernetes RBAC `create` with resourceNames cannot limit which Stack a new request references. Before delegation, establish an isolated namespace, trusted target-authorizing integration or tested admission boundary. Request-only access is neither target authorization nor business approval; client-supplied actor fields do not authenticate anyone.
 
-Individual requests in either mode require a registered `contract.authorization: true` integration and a compatible runner CLI. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod. Validate the enrolled target, preserve its identity/action context, request authorization and obtain the matching claim before mutation. A matching input pattern alone gives no target permission. Keep credentials/backend/code/workflow/policy/destruction settings out of overrides.
+Individual requests in either mode require a registered `contract.authorization: true` integration and a compatible runner CLI. In Argo, set `IACSTACK_WORKFLOW_UID` to `{{workflow.uid}}` in the claim Pod. Validate the enrolled target, preserve its identity/action context, request authorization and obtain the matching claim before mutation. A matching input pattern alone gives no target permission. Keep credentials/backend/code/workflow/policy/destruction settings out of overrides.
 
 Allow up to 32 names or rules. Use ASCII names 1–64 characters long (`[A-Za-z][A-Za-z0-9_]*`), 1–16 distinct `enum` values and 1–128 characters per `pattern`. Override strings allow up to 256 Unicode characters without controls. Count up to 8192 bytes across all overrides. Count every top-level name in UTF-8. For each value add its literal UTF-8 bytes without quotes for strings or its canonical JSON bytes for other types. The result must also meet the [input limits]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}). Validate [domain and authority]({{< relref "/docs/tutorials/secure-workflows#individual-operations" >}}) and [upgrade CRDs and components together]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
-## v0.6.0 EKS field observations
-
-Use a runner compatible with the controller: the tested v0.4.0 runner rejected the newer intent envelope, whereas v0.6.0 completed a request without overrides as `Succeeded / NoChanges`. An undeclared override key was rejected as `InvalidOverrides`; only explicitly allowed existing inputs may be overridden. A subsequent GitOps execution was observed after both a failed request and a successful no-change request. Do not assume one workflow per request in this release. Inspect the request resource directly and retain its workflow reference for diagnostics; `DERIVED_REQUEST` in stack status refers to a separate request slot. External EventBridge delivery was not tested in this session.
-
-## v0.8.0
+## What happens after a run
 
 A confirmed no-op preserves a previously verified base. A confirmed failure before claim remains visible. Applying changed overrides requires new base reconciliation. Inspect an uncertain outcome before recovery. A rejected key such as `event_source` contains the protected substring `source`. The receipt can name the key without exposing its value. [Try the individual request lab]({{< relref "/docs/tutorials/manual-run-request" >}}).

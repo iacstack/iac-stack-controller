@@ -4,22 +4,14 @@ description: Choose a trigger and check the evidence before allowing a change.
 weight: 5
 ---
 
-Version 0.8.0. Use the source tree and matching CLI. These commands inspect local files. They require no cluster.
-
-```sh
-go build -mod=readonly -o ./iacstack ./cmd/iacstack
-./iacstack contract validate examples/typed-inputs/argo.yaml --output json
-./iacstack contract test examples/typed-inputs/tekton.yaml --case C09 --output json
-```
+Choose `OnDemand` for an individual operation. Use `Continuous` for a resource that should keep matching its declaration. Both engines follow the same stack API.
 
 ## Run on demand
 
-Choose this for a bounded task such as verifying a service. Open `examples/day2-ondemand/stack.yaml`. Select the enrolled target and the verify operation. Keep OnDemand and Retain. Registration leaves the stack Idle. A separate request names the target and pins the generation. Inspect the request and execution UIDs before interpreting the result. An event may request a check. It cannot approve a change.
+An eligible `OnDemand` stack stays `Idle` until you submit a request. Start with the [local Day 2 example]({{< relref "/docs/tutorials/ondemand-day2" >}}) or [send one request from Kind]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#run-once). `run` submits the request. `request` reads the receipt. The workflow may still require approval.
 
 ## Monitor and repair drift
 
-Choose Continuous when another stack needs durable readiness. First sync can change infrastructure even with ReadOnly scheduled checks. ReadOnly detects a difference. Reconcile can propose a repair when eligible. Require a current review where policy calls for one, then verify technical authorization, claim and the postcondition. If observation stops, treat the duration as unknown. A failed notification needs its own recovery.
+A `Continuous` stack can provision on creation. Choose an [interval or cron schedule]({{< relref "/docs/tutorials/reconciliation-triggers" >}}). Use [read-only checks]({{< relref "/docs/tutorials/read-only-drift" >}}) for detection or [remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) to limit when periodic repairs can start. Keep a single writer for the target. After a timeout inspect the receipt and actual state before retrying.
 
-Compare `examples/composable-pipeline/direct`, `manual` and `combined`. Keep a single writer for each physical target. Freeze the previous pipeline before handover. After a timeout, inspect receipts and actual state before allowing another attempt. See `examples/orchestration/v1/migration.md`.
-
-For a first evaluation, record which system owns the state, what can run at registration, who approves and which receipt proves success. See [approval and permissions]({{< relref "/docs/operations/approval" >}}).
+[Try drift in Kind]({{< relref "/docs/tutorials/manual-drift" >}}) · [Verify a Tekton repair in EKS]({{< relref "/docs/getting-started/tekton-eks" >}}#verified) · [Approval and permissions]({{< relref "/docs/operations/approval" >}})

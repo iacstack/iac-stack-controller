@@ -13,7 +13,7 @@ O IaC Stack Controller pode compor o lifecycle de uma Internal Developer Platfor
 | Experiência | Software Templates Backstage, IDP, CLI ou clientes API geram intenção |
 | Entrega | PR Git e Argo CD/Flux ou serviço autorizado de API |
 | Lifecycle | IaCStack e controller reconciliam e reportam status |
-| Execução | Workflows Argo, runner, política e aprovação |
+| Execução | Argo Workflows ou Tekton Pipelines, runner, política e aprovação |
 | Infraestrutura | Providers Terraform/OpenTofu e backend existente |
 
 ## Um Golden Path

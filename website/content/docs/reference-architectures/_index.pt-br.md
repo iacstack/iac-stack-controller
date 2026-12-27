@@ -8,6 +8,8 @@ O IaC Stack Controller se integra aos sistemas existentes de infraestrutura e en
 
 São duas perspectivas complementares: **onde a plataforma opera** e **para que o IaC Stack é utilizado**. Escolha uma topologia conforme a responsabilidade e o isolamento necessários; depois, combine-a com os casos de uso que fazem sentido para o seu time.
 
+Os diagramas de referência usam Argo Workflows na execução. Com [Tekton]({{< relref "/docs/getting-started/tekton-kind" >}}), use Pipeline e PipelineRun nessa etapa. Quando aparece, o Argo CD entrega os manifestos.
+
 ## Engenharia de plataforma
 
 | Arquitetura | Quando considerar |

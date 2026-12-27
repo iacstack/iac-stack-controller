@@ -32,7 +32,7 @@ Check the context, nodes, account and caller ARN against the sandbox. The empty 
 
 ## 2. Install the prebuilt plugin {#plugin}
 
-The plugin adds `kubectl iacstack` to your workstation and uses your current Kubernetes access. No Go build, clone or Argo CLI is required. From [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) save `kubectl-iacstack-v0.8.0-linux-amd64.zip` and `kubectl-iacstack-SHA256SUMS` in this directory. Stop if either is missing. The v0.6.0 release does not provide this ZIP.
+The plugin adds `kubectl iacstack` to your workstation and uses your current Kubernetes access. No Go build, clone or Argo CLI is required. From [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) save `kubectl-iacstack-v0.8.0-linux-amd64.zip` and `kubectl-iacstack-SHA256SUMS` in this directory. Stop if either is missing.
 
 ```bash
 set -eo pipefail
@@ -55,7 +55,6 @@ export PATH="$BIN:$PATH"
 kubectl plugin list
 kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
-kubectl iacstack --help
 ```
 
 Expect one `kubectl-iacstack` and version `v0.8.0`. Resolve duplicate plugins before continuing.

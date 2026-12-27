@@ -21,7 +21,7 @@ Para seguir uma stack específica entre esses sinais, use o [guia de troubleshoo
 Para investigar uma stack específica, comece pelo [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 O [contrato completo de métricas](https://github.com/iacstack/iac-stack-controller/blob/main/docs/observability-contract.md) define labels, atualização, semântica de réplicas e limites conhecidos. Para conectar as ferramentas passo a passo, use [Sua frota no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).
 
-## Cinco métricas da v0.6.0
+## Cinco métricas instantâneas
 
 | Métrica | Interpretação |
 | --- | --- |

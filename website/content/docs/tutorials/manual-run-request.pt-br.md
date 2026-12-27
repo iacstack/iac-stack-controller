@@ -4,16 +4,18 @@ description: Confira um pedido sem alterações, um input inválido e uma mudan�
 weight: 66
 ---
 
-**Exercício opcional para a v0.8.0.** Use um laboratório novo no [Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [lab anterior EKS/PVC]({{< relref "/docs/eks-labs" >}}) com controller, CLI e runner da mesma versão. O controller v0.6.0 pode iniciar uma execução GitOps adicional. O runner v0.4.0 não lê `intent.runRequest`. Este teste usa o Kubernetes diretamente. A entrega por EventBridge exige teste separado.
+**v0.8.0** Continue após [verificar a stack do Argo no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified). Mantenha o terminal aberto.
 
 ## 1. Confira o alvo e as permissões
 
-Aprove a criação. Faça **apenas** o [passo 1 do tutorial de drift]({{< relref "/docs/tutorials/manual-drift" >}}#baseline) no mesmo terminal. Mantenha `CTX`, `STACK` e `NS`. Deixe a agenda desativada e anote UID, geração e sequência da execução da stack. No EKS, mantenha o PVC de state e o Pod Identity originais. Há custos de AWS.
+Use a `hello-stack` já verificada e sem agendamento. Anote o UID da stack, a geração e a sequência antes de começar.
 
 Use um namespace isolado e uma stack autorizada para você. A permissão de criação no namespace pode abranger outras stacks. Espere duas respostas `yes`.
 
 ```bash
-kubectl config current-context
+CTX=kind-iacstack-manual NS=platform-system STACK=hello-stack
+test "$(kubectl config current-context)" = "$CTX"
+kubectl -n "$NS" get iacstack "$STACK" -o custom-columns=UID:.metadata.uid,GEN:.metadata.generation,SEQ:.status.execution.sequence
 kubectl -n "$NS" auth can-i create iacstackrunrequests.iacstack.io
 kubectl -n "$NS" auth can-i get iacstackrunrequests.iacstack.io
 ```
@@ -58,7 +60,7 @@ kubectl iacstack status "$STACK" -n "$NS"
 
 ## 4. Somente Kind — aprove uma mensagem temporária
 
-No EKS vá direto à limpeza. No laboratório descartável do Kind, o responsável pela stack pode permitir um único valor para o input `message` existente. Essa edição declarativa separada exige permissão de patch. Pare se a stack já tiver regras de override.
+No laboratório descartável do Kind, o responsável pela stack pode permitir um único valor para o input `message` existente. Essa edição declarativa separada exige permissão de patch. Pare se a stack já tiver regras de override.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual &&
@@ -103,4 +105,4 @@ O valor declarado continua `Hello from Kind`. A reconciliação contínua pode p
 
 Registre em privado nomes e UIDs dos pedidos, UID do workflow, sequência, tentativa e resultado. Os logs atuais podem mudar para outra execução. `DERIVED_REQUEST` descreve outro mecanismo de reconciliação. Preserve recibos para deduplicação. Nunca exclua um pedido ativo ou incerto para cancelá-lo.
 
-Após encerrar todas as tentativas, siga a [limpeza do Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) ou a [limpeza do EKS]({{< relref "/docs/eks-labs" >}}#cleanup). O grupo na AWS exige um plano de destroy aprovado separadamente.
+Após encerrar as tentativas, siga a [limpeza do Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup).

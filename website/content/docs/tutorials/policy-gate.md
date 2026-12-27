@@ -5,6 +5,8 @@ description: One plan, one decision and three easy paths to follow.
 weight: 35
 ---
 
+> The downloadable lab has its own pinned toolchain. Keep it separate from the v0.8.0 quickstarts. For a new workflow, [start with the generator]({{< relref "/docs/getting-started/generate" >}}).
+
 **IaC Policy Gate** is a CLI written in Go with embedded OPA that evaluates Terraform and OpenTofu plan JSON using versioned rules and profiles. It runs between plan and apply and returns Allow, RequireApproval or Deny; it does not apply infrastructure or replace approval. The [Policy Gate documentation](https://policygate.iacstack.io/) explains rules, profiles and commands.
 
 Already using IaC Stack and Argo? Put Gate between **plan** and **apply**. In this example, creating an owned ConfigMap is allowed; updating it asks for review; removing the owner blocks the change.

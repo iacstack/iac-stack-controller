@@ -12,7 +12,7 @@ Require EKS Pod Identity with session tags, Linux amd64 nodes, outbound access t
 
 ## 1. Confirm identity before creating anything {#eks-identity}
 
-Select your sandbox credentials and kubeconfig first. Run one block at a time. Stop on error. Keep all names and IDs private for [cleanup]({{< relref "/docs/eks-labs/s3-cleanup" >}}).
+Select your sandbox credentials. Use a separate [EKS kubeconfig](https://docs.aws.amazon.com/cli/latest/reference/eks/update-kubeconfig.html) for this session. Run one block at a time. Stop on error. Keep all names and IDs private for [cleanup]({{< relref "/docs/eks-labs/s3-cleanup" >}}).
 
 ```bash
 set -eo pipefail
@@ -21,7 +21,6 @@ export AWS_PAGER=""
 read -rp 'AWS region: ' AWS_REGION
 export AWS_REGION
 read -rp 'EKS cluster: ' EKS_CLUSTER
-kubectl config current-context
 aws sts get-caller-identity
 aws eks describe-cluster --name "$EKS_CLUSTER" --query 'cluster.[arn,status,endpoint,resourcesVpcConfig.vpcId]'
 ```
@@ -29,6 +28,11 @@ aws eks describe-cluster --name "$EKS_CLUSTER" --query 'cluster.[arn,status,endp
 Require `ACTIVE`. Confirm account, region, VPC and endpoint against your lab records. The next checks require the cluster ARN in kubeconfig.
 
 ```bash
+export KUBECONFIG="$PWD/argo-eks.yaml"
+test ! -e "$KUBECONFIG"
+aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER" --kubeconfig "$KUBECONFIG"
+kubectl config current-context
+kubectl get nodes
 AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 ARN="arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
 ENDPOINT=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.endpoint --output text)
@@ -218,7 +222,7 @@ kubectl apply --dry-run=server -f workflow.yaml
 cat stack.yaml
 ```
 
-Confirm the VPC and `manual-aws-sg` alias. Return to [the quickstart]({{< relref "/docs/eks-labs/s3" >}}) in this terminal. Keep these files private.
+Confirm the VPC and `manual-aws-sg` alias. Keep these files private.
 
 ## Reviewer permissions {#reviewer}
 

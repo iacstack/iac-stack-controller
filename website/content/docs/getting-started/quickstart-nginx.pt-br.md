@@ -39,10 +39,10 @@ curl -fsSL "$URL/$ZIP" -o "$ZIP"
 curl -fsSL "$URL/kubectl-iacstack-SHA256SUMS" -o sums
 ```
 
-Confira a soma do ZIP. Só avance se aparecer a linha correspondente ao arquivo.
+Confira a soma do ZIP. Só avance se o ZIP aparecer com `OK`.
 
 ```bash
-grep -Fx "$(sha256sum "$ZIP")" sums
+sha256sum --check --ignore-missing sums
 ```
 
 Extraia o plugin e adicione a pasta ao PATH desta sessão.
@@ -76,7 +76,10 @@ Interrompa se o arquivo ou o cluster já existir.
 
 ```bash
 test ! -e "$KUBECONFIG"
-if kind get clusters | grep -Fxq "$CLUSTER"; then exit 1; fi
+CLUSTERS=$(kind get clusters)
+for name in $CLUSTERS; do
+  if [[ "$name" == "$CLUSTER" ]]; then exit 1; fi
+done
 ```
 
 Crie o cluster Kind e aguarde o nó ficar pronto.
@@ -94,11 +97,11 @@ kubectl get storageclass
 
 ### Arquivos do laboratório
 
-Baixe o módulo Terraform, os valores do Helm, o workflow e a declaração da stack.
+Baixe o módulo Terraform, a página HTML, os valores do Helm, os recursos de apoio, o template e a stack. Mantenha os arquivos juntos e preserve as quebras de linha LF.
 
 ```bash
 LAB=https://iacstack.io/examples/terraform-nginx
-for f in main.tf values.yaml workflow.yaml stack.yaml; do
+for f in main.tf index.html values.yaml resources.yaml workflow.yaml stack.yaml; do
   curl -fsSL "$LAB/$f" -o "$f"
 done
 ```
@@ -126,72 +129,106 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
 
 ## 3. Revise o módulo e registre o workflow
 
-O gerador cria uma referência offline. O arquivo aplicado é o pacote específico do NGINX. Revise suas permissões, volumes e imagens. O ConfigMap imutável `nginx-module` contém a cópia de `main.tf` usada pelo runner. O template confere seu SHA-256 com a revisão da stack antes de planejar e aplicar. Editar só a cópia local não muda a execução.
+Leia o módulo que será executado. Localize `replicas = 2` no Deployment, o Service e o ConfigMap que lê `index.html`.
 
-Gere um exemplo local com Terraform, PVC e aprovação manual.
+```bash
+cat main.tf
+```
+
+Confira a página que o NGINX vai servir.
+
+```bash
+cat index.html
+```
+
+### Gere um workflow de referência (opcional)
+
+Gere um exemplo genérico para comparação. Na próxima seção, use o template do NGINX baixado no passo 2.
 
 ```bash
 kubectl iacstack generate workflow --tool terraform --engine argo \
   --backend pvc --preset manual-approval --output exemplo
 ```
 
-Valide o contrato do exemplo sem enviá-lo ao cluster.
+Valide o exemplo gerado localmente.
 
 ```bash
 kubectl iacstack contract validate exemplo/workflow.yaml
 ```
 
-Localize `replicas = 2` no Deployment e identifique os outros dois recursos.
+### Registre o workflow do NGINX
+
+Revise as permissões do runner, o namespace e a solicitação de volume persistente.
 
 ```bash
-cat main.tf
+cat resources.yaml
 ```
 
-Revise o pacote que será registrado, incluindo as permissões do runner.
+Confira as etapas de plano, aprovação e apply do template.
 
 ```bash
 cat workflow.yaml
 ```
 
-Extraia apenas o WorkflowTemplate para a validação offline. Procure `StaticProfileValid`.
+Valide o mesmo template que será aplicado. Procure `StaticProfileValid`.
 
 ```bash
-sed -n '/^apiVersion: argoproj.io/,$p' workflow.yaml > review.yaml
-kubectl iacstack contract validate review.yaml
+kubectl iacstack contract validate workflow.yaml
 ```
 
-Registre o template `nginx-review` e os recursos de suporte no cluster.
+Crie os recursos de apoio para o runner e o estado do Terraform.
+
+```bash
+kubectl apply -f resources.yaml
+```
+
+Carregue os dois arquivos locais no ConfigMap do módulo no namespace do Argo.
+
+```bash
+kubectl create configmap nginx-module -n argo-workflows --from-file=main.tf --from-file=index.html
+```
+
+Torne a cópia imutável para preservar os arquivos entre o plano e o apply.
+
+```bash
+kubectl patch configmap nginx-module -n argo-workflows --type merge -p '{"immutable":true}'
+```
+
+Registre `nginx-review`. O template confere o digest dos dois arquivos antes de planejar e aplicar. Use os arquivos fornecidos sem alterações.
 
 ```bash
 kubectl apply -f workflow.yaml
 ```
 
-### Criação da stack
+### Crie a stack
 
-Confira o módulo selecionado, o workflow e o intervalo `driftCheckInterval: 2m`.
+Confira `sourceRef`, `workflowRef` e `driftCheckInterval: 2m`. Omita `sourceRef.version`. O controller usa `latest` internamente. A fonte é um ConfigMap local, portanto nenhuma branch Git é baixada.
 
 ```bash
 cat stack.yaml
 ```
 
-Crie `web-stack` para iniciar o primeiro plano.
+Crie `web-stack` para iniciar o plano.
 
 ```bash
 kubectl create -f stack.yaml
 ```
 
-Liste as stacks e consulte o estado de `web-stack`. Repita a consulta de status até aparecer `Pending`.
+Liste as stacks no namespace do controller.
 
 ```bash
 kubectl iacstack list -n platform-system
+```
+
+Repita até aparecer `APPROVAL Pending`.
+
+```bash
 kubectl iacstack status web-stack -n platform-system
 ```
 
 ## 4. Revise o plano e aprove pelo ID
 
-Aguarde `APPROVAL Pending`. Capture a identidade da execução antes de revisar. O ID pertence a um único plano. No Git Bash grave apenas os caracteres do ID e uma quebra de linha LF.
-
-Defina uma função que consulta o UID do workflow e o ID do plano na mesma leitura.
+Consulte juntos o UID do workflow e o ID do plano pendente para conferir os dois após a revisão.
 
 ```bash
 current_plan() {
@@ -200,40 +237,35 @@ current_plan() {
 }
 ```
 
-Guarde os identificadores da execução que você vai revisar.
+Guarde o par desta revisão.
 
 ```bash
 BINDING=$(current_plan)
-PLAN_ID=${BINDING#*:}
 test -n "${BINDING%:*}"
-test -n "$PLAN_ID"
 ```
 
-Salve o ID em `plan.id` para exibi-lo antes da aprovação.
+Busque o ID do plano pendente diretamente no status da stack.
 
 ```bash
-printf '%s\n' "$PLAN_ID" > plan.id
+PLAN_ID=$(kubectl get iacstack web-stack -n platform-system -o jsonpath='{.status.execution.approval.planID}')
 ```
 
-### Revisão do plano
+Confira se o ID está preenchido antes de ler o plano.
 
-Leia as mudanças propostas pelo Terraform.
+```bash
+test -n "$PLAN_ID"
+echo "$PLAN_ID"
+```
+
+Revise as mudanças pela CLI.
 
 ```bash
 kubectl iacstack plan web-stack -n platform-system
 ```
 
-Para a criação, espere três adições, nenhuma alteração e nenhuma exclusão. Confira o namespace, a imagem e as duas réplicas. Na segunda aprovação, aceite apenas a correção de réplicas descrita no passo 6. Se qualquer campo divergir, pare e revise o novo plano.
+Na criação, confira a imagem do NGINX, duas réplicas e `3 to add, 0 to change, 0 to destroy`. Na correção, espere apenas a mudança de `5` para `2` e `0 to add, 1 to change, 0 to destroy`. Pare se algo divergir.
 
-Confira o ID que será passado à CLI.
-
-```bash
-read -r PLAN_ID < plan.id && echo "$PLAN_ID"
-```
-
-### Aprovação manual
-
-O comando confere o contexto e os identificadores novamente. Se continuarem iguais, a CLI aprova o plano revisado.
+Aprove somente se o contexto, o workflow e o plano ainda forem os mesmos. Se alguma conferência falhar, recomece o passo 4.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$CLUSTER" &&

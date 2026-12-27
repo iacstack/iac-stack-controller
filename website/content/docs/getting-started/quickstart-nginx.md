@@ -39,10 +39,10 @@ curl -fsSL "$URL/$ZIP" -o "$ZIP"
 curl -fsSL "$URL/kubectl-iacstack-SHA256SUMS" -o sums
 ```
 
-Verify the ZIP. Continue only if the matching checksum is printed.
+Verify the ZIP. Continue only if the ZIP is marked `OK`.
 
 ```bash
-grep -Fx "$(sha256sum "$ZIP")" sums
+sha256sum --check --ignore-missing sums
 ```
 
 Extract the plugin and put its folder on the session PATH.
@@ -76,7 +76,10 @@ Stop if either the file or cluster already exists.
 
 ```bash
 test ! -e "$KUBECONFIG"
-if kind get clusters | grep -Fxq "$CLUSTER"; then exit 1; fi
+CLUSTERS=$(kind get clusters)
+for name in $CLUSTERS; do
+  if [[ "$name" == "$CLUSTER" ]]; then exit 1; fi
+done
 ```
 
 Create the Kind cluster and wait for its node to become ready.
@@ -94,11 +97,11 @@ kubectl get storageclass
 
 ### Lab files
 
-Download the Terraform module, Helm values, workflow and stack declaration.
+Download the Terraform module, HTML page, Helm values, supporting resources, template and stack. Keep the files together and preserve LF line endings.
 
 ```bash
 LAB=https://iacstack.io/examples/terraform-nginx
-for f in main.tf values.yaml workflow.yaml stack.yaml; do
+for f in main.tf index.html values.yaml resources.yaml workflow.yaml stack.yaml; do
   curl -fsSL "$LAB/$f" -o "$f"
 done
 ```
@@ -126,41 +129,72 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
 
 ## 3. Review the module and register the workflow
 
-The generator produces an offline reference. Apply the NGINX bundle after reviewing its permissions, volumes and images. The immutable `nginx-module` ConfigMap holds the runner’s copy of `main.tf`. The template checks its SHA-256 against the stack revision before planning and applying. Editing only the local copy has no effect.
+Read the module that will run. Find `replicas = 2` in the Deployment, the Service and the ConfigMap that reads `index.html`.
 
-Generate a local Terraform example with PVC storage and manual approval.
+```bash
+cat main.tf
+```
+
+Check the page that NGINX will serve.
+
+```bash
+cat index.html
+```
+
+### Generate a reference workflow (optional)
+
+Generate a generic example for comparison. The next section uses the NGINX template downloaded in step 2.
 
 ```bash
 kubectl iacstack generate workflow --tool terraform --engine argo \
   --backend pvc --preset manual-approval --output exemplo
 ```
 
-Check the example contract offline.
+Validate the generated example offline.
 
 ```bash
 kubectl iacstack contract validate exemplo/workflow.yaml
 ```
 
-Find `replicas = 2` in the Deployment and identify the other two resources.
+### Register the NGINX workflow
+
+Review the runner permissions, namespace and persistent volume claim.
 
 ```bash
-cat main.tf
+cat resources.yaml
 ```
 
-Inspect the bundle you will register, including runner permissions.
+Review the plan, approval and apply steps in the template.
 
 ```bash
 cat workflow.yaml
 ```
 
-Extract the WorkflowTemplate for offline validation. Look for `StaticProfileValid`.
+Validate the exact template you will apply. Look for `StaticProfileValid`.
 
 ```bash
-sed -n '/^apiVersion: argoproj.io/,$p' workflow.yaml > review.yaml
-kubectl iacstack contract validate review.yaml
+kubectl iacstack contract validate workflow.yaml
 ```
 
-Register `nginx-review` and its supporting resources.
+Create the supporting resources for the runner and Terraform state.
+
+```bash
+kubectl apply -f resources.yaml
+```
+
+Load both local files into the module ConfigMap in the Argo namespace.
+
+```bash
+kubectl create configmap nginx-module -n argo-workflows --from-file=main.tf --from-file=index.html
+```
+
+Make that copy immutable so the files stay the same between plan and apply.
+
+```bash
+kubectl patch configmap nginx-module -n argo-workflows --type merge -p '{"immutable":true}'
+```
+
+Register `nginx-review`. It checks the digest of both files before planning and applying. Use the supplied files unchanged.
 
 ```bash
 kubectl apply -f workflow.yaml
@@ -168,30 +202,33 @@ kubectl apply -f workflow.yaml
 
 ### Create the stack
 
-Check the selected module, workflow and `driftCheckInterval: 2m`.
+Check `sourceRef`, `workflowRef` and `driftCheckInterval: 2m`. Omit `sourceRef.version`. The controller defaults to `latest` internally. This source is a local ConfigMap, so no Git branch is fetched.
 
 ```bash
 cat stack.yaml
 ```
 
-Create `web-stack` to start the first plan.
+Create `web-stack` to start planning.
 
 ```bash
 kubectl create -f stack.yaml
 ```
 
-List stacks and inspect `web-stack`. Repeat the status command until `Pending` appears.
+List the stacks in the controller namespace.
 
 ```bash
 kubectl iacstack list -n platform-system
+```
+
+Repeat until you see `APPROVAL Pending`.
+
+```bash
 kubectl iacstack status web-stack -n platform-system
 ```
 
 ## 4. Review the plan and approve it by ID
 
-Wait for `APPROVAL Pending`. Capture the execution identity before review. The ID belongs to a single plan. In Git Bash write only the ID and a single LF line ending.
-
-Define a function that reads the workflow UID and plan ID together.
+Read the workflow UID and pending plan ID together so you can check both after review.
 
 ```bash
 current_plan() {
@@ -200,40 +237,35 @@ current_plan() {
 }
 ```
 
-Save the identifiers of the execution you will review.
+Save the pair for this review.
 
 ```bash
 BINDING=$(current_plan)
-PLAN_ID=${BINDING#*:}
 test -n "${BINDING%:*}"
-test -n "$PLAN_ID"
 ```
 
-Save the ID in `plan.id` to display it before approval.
+Read the pending ID directly from the stack status.
 
 ```bash
-printf '%s\n' "$PLAN_ID" > plan.id
+PLAN_ID=$(kubectl get iacstack web-stack -n platform-system -o jsonpath='{.status.execution.approval.planID}')
 ```
 
-### Review the plan
+Check that the ID is present before reading the plan.
 
-Read the changes proposed by Terraform.
+```bash
+test -n "$PLAN_ID"
+echo "$PLAN_ID"
+```
+
+Review the changes in the CLI.
 
 ```bash
 kubectl iacstack plan web-stack -n platform-system
 ```
 
-For creation, expect three additions, no changes and no deletions. Verify the namespace, image and two replicas. On the second approval, only accept the replica correction from step 6. Stop and review again if anything differs.
+On creation, verify the NGINX image, two replicas and `3 to add, 0 to change, 0 to destroy`. On drift correction, expect only `5` to `2` and `0 to add, 1 to change, 0 to destroy`. Stop if anything differs.
 
-Check the ID you will pass to the CLI.
-
-```bash
-read -r PLAN_ID < plan.id && echo "$PLAN_ID"
-```
-
-### Manual approval
-
-Recheck the context and both identifiers. If they still match, the CLI approves the reviewed plan.
+Approve only if the context, workflow and plan still match. If a check fails, restart step 4.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$CLUSTER" &&

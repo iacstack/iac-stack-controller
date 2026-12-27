@@ -8,9 +8,9 @@ IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect a
 
 ## Run your first stack
 
-[Start locally with Kind and Argo Workflows]({{< relref "/docs/getting-started/quickstart" >}}). Review one OpenTofu change, approve the plan and read `Hello from Kind` from the new ServiceAccount. No AWS account required.
+**[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows.
 
-[Prefer Tekton, an existing cluster or EKS? Compare all six quickstarts.]({{< relref "/docs/getting-started" >}})
+[Prefer Tekton, an existing cluster or EKS? Compare the quickstarts.]({{< relref "/docs/getting-started" >}})
 
 ## Use automation you already have
 

@@ -1,116 +1,3 @@
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: nginx-module
-  namespace: argo-workflows
-immutable: true
-binaryData:
-  main.tf: cmVzb3VyY2UgImt1YmVybmV0ZXNfZGVwbG95bWVudF92MSIgIndlYiIgewogIG1ldGFkYXRhIHsKICAgIG5hbWUgICAgICA9ICJpYWNzdGFjay1kZW1vIgogICAgbmFtZXNwYWNlID0gbG9jYWwubnMKICB9CiAgc3BlYyB7CiAgICByZXBsaWNhcyA9IDIKICAgIHNlbGVjdG9yIHsKICAgICAgbWF0Y2hfbGFiZWxzID0geyBhcHAgPSAiaWFjc3RhY2stZGVtbyIgfQogICAgfQogICAgdGVtcGxhdGUgewogICAgICBtZXRhZGF0YSB7CiAgICAgICAgbGFiZWxzID0geyBhcHAgPSAiaWFjc3RhY2stZGVtbyIgfQogICAgICB9CiAgICAgIHNwZWMgewogICAgICAgIGF1dG9tb3VudF9zZXJ2aWNlX2FjY291bnRfdG9rZW4gPSBmYWxzZQogICAgICAgIGNvbnRhaW5lciB7CiAgICAgICAgICBuYW1lICA9ICJ3ZWIiCiAgICAgICAgICBpbWFnZSA9ICJuZ2lueDoxLjI4LWFscGluZSIKICAgICAgICAgIHBvcnQgewogICAgICAgICAgICBjb250YWluZXJfcG9ydCA9IDgwCiAgICAgICAgICB9CiAgICAgICAgICByZWFkaW5lc3NfcHJvYmUgewogICAgICAgICAgICBodHRwX2dldCB7CiAgICAgICAgICAgICAgcGF0aCA9ICIvIgogICAgICAgICAgICAgIHBvcnQgPSA4MAogICAgICAgICAgICB9CiAgICAgICAgICAgIHBlcmlvZF9zZWNvbmRzID0gMgogICAgICAgICAgfQogICAgICAgICAgdm9sdW1lX21vdW50IHsKICAgICAgICAgICAgbmFtZSAgICAgICA9ICJwYWdlIgogICAgICAgICAgICBtb3VudF9wYXRoID0gIi91c3Ivc2hhcmUvbmdpbngvaHRtbCIKICAgICAgICAgICAgcmVhZF9vbmx5ICA9IHRydWUKICAgICAgICAgIH0KICAgICAgICB9CiAgICAgICAgdm9sdW1lIHsKICAgICAgICAgIG5hbWUgPSAicGFnZSIKICAgICAgICAgIGNvbmZpZ19tYXAgewogICAgICAgICAgICBuYW1lID0ga3ViZXJuZXRlc19jb25maWdfbWFwX3YxLnBhZ2UubWV0YWRhdGFbMF0ubmFtZQogICAgICAgICAgfQogICAgICAgIH0KICAgICAgfQogICAgfQogIH0KfQoKcmVzb3VyY2UgImt1YmVybmV0ZXNfc2VydmljZV92MSIgIndlYiIgewogIG1ldGFkYXRhIHsKICAgIG5hbWUgICAgICA9ICJpYWNzdGFjay1kZW1vIgogICAgbmFtZXNwYWNlID0gbG9jYWwubnMKICB9CiAgc3BlYyB7CiAgICBzZWxlY3RvciA9IHsgYXBwID0gImlhY3N0YWNrLWRlbW8iIH0KICAgIHBvcnQgewogICAgICBwb3J0ICAgICAgICA9IDgwCiAgICAgIHRhcmdldF9wb3J0ID0gODAKICAgIH0KICB9Cn0KCnJlc291cmNlICJrdWJlcm5ldGVzX2NvbmZpZ19tYXBfdjEiICJwYWdlIiB7CiAgbWV0YWRhdGEgewogICAgbmFtZSAgICAgID0gImlhY3N0YWNrLXBhZ2UiCiAgICBuYW1lc3BhY2UgPSBsb2NhbC5ucwogIH0KICBkYXRhID0gewogICAgImluZGV4Lmh0bWwiID0gPDwtSFRNTAogICAgICA8IWRvY3R5cGUgaHRtbD48aHRtbCBsYW5nPSJlbiI+PG1ldGEgY2hhcnNldD0idXRmLTgiPjx0aXRsZT5JYUMgU3RhY2sgfCBOR0lOWDwvdGl0bGU+CiAgICAgIDxzdHlsZT4KICAgICAgYm9keXttYXJnaW46MDtiYWNrZ3JvdW5kOnJhZGlhbC1ncmFkaWVudChlbGxpcHNlIGF0IHRvcCByaWdodCwjMTI0OTYzLCMwNjE3MmQgNzIlKTtjb2xvcjojZWZmOGZmO2ZvbnQ6MzJweCBBcmlhbDtkaXNwbGF5OmdyaWQ7cGxhY2UtaXRlbXM6Y2VudGVyO2hlaWdodDoxMDB2aH0KICAgICAgbWFpbnt3aWR0aDo4MCV9c21hbGx7Y29sb3I6IzY0ZTljZTtsZXR0ZXItc3BhY2luZzo0cHg7Zm9udDpib2xkIDI1cHggbW9ub3NwYWNlfQogICAgICBoMXtmb250LXNpemU6OTZweDtsZXR0ZXItc3BhY2luZzotNHB4O21hcmdpbjo0OHB4IDAgMjhweH1we2NvbG9yOiNiOGQzZTc7Zm9udC1zaXplOjQwcHh9CiAgICAgIGJ7Y29sb3I6IzY0ZTljZX1mb290ZXJ7Ym9yZGVyLXRvcDoxcHggc29saWQgIzQ2NzE4YTttYXJnaW4tdG9wOjEwMHB4O3BhZGRpbmctdG9wOjMwcHg7Zm9udDoyOHB4IG1vbm9zcGFjZX0KICAgICAgPC9zdHlsZT4KICAgICAgPG1haW4+PHNtYWxsPklhQyBTVEFDSyAmbmJzcDsgLyAmbmJzcDsgUVVJQ0tTVEFSVDwvc21hbGw+CiAgICAgIDxoMT5JbmZyYXN0cnVjdHVyZSBzdWNjZXNzZnVsbHk8YnI+cHJvdmlzaW9uZWQ8Yj4uPC9iPjwvaDE+CiAgICAgIDxwPk1hbmFnZWQgYnkgPGI+VGVycmFmb3JtPC9iPjwvcD4KICAgICAgPGZvb3Rlcj5OR0lOWCAmbmJzcDsgLyAmbmJzcDsgS3ViZXJuZXRlcyAmbmJzcDsgLyAmbmJzcDsgS2luZDwvZm9vdGVyPjwvbWFpbj48L2h0bWw+CiAgICBIVE1MCiAgfQp9Cgpsb2NhbHMgewogIG5zID0gImlhY3N0YWNrLXF1aWNrc3RhcnQiCn0KCnRlcnJhZm9ybSB7CiAgcmVxdWlyZWRfcHJvdmlkZXJzIHsKICAgIGt1YmVybmV0ZXMgPSB7CiAgICAgIHNvdXJjZSAgPSAiaGFzaGljb3JwL2t1YmVybmV0ZXMiCiAgICAgIHZlcnNpb24gPSAiPSAyLjM4LjAiCiAgICB9CiAgfQogIGJhY2tlbmQgImxvY2FsIiB7fQp9Cgpwcm92aWRlciAia3ViZXJuZXRlcyIge30K
----
-# Isolated Kubernetes test clusters only. Review text is visible to Workflow readers. Use only sample data.
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: iacstack-quickstart
----
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: iacstack-quickstart
-  namespace: argo-workflows
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: iacstack-quickstart-results
-  namespace: argo-workflows
-rules:
-  - apiGroups: [argoproj.io]
-    resources: [workflowtaskresults]
-    verbs: [create, patch]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: iacstack-quickstart-results
-  namespace: argo-workflows
-subjects:
-  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: iacstack-quickstart-results
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: iacstack-quickstart
-  namespace: iacstack-quickstart
-rules:
-  - apiGroups: [""]
-    resources: [configmaps, services]
-    verbs: [create, get, patch, update, delete]
-  - apiGroups: [apps]
-    resources: [deployments]
-    verbs: [create, get, patch, update, delete]
-  - apiGroups: [apps]
-    resources: [replicasets]
-    verbs: [get, list]
-  - apiGroups: [""]
-    resources: [pods]
-    verbs: [get, list]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: iacstack-quickstart
-  namespace: iacstack-quickstart
-subjects:
-  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: iacstack-quickstart
-
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: iacstack-quickstart-claim
-  namespace: platform-system
-rules:
-  - apiGroups: [iacstack.io]
-    resources: [iacstacks]
-    resourceNames: [web-stack]
-    verbs: [get]
-  - apiGroups: [iacstack.io]
-    resources: [iacstackclaims]
-    verbs: [create]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: iacstack-quickstart-claim
-  namespace: platform-system
-subjects:
-  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: iacstack-quickstart-claim
----
-# This claim belongs to the lab, never to an individual Workflow.
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: iacstack-kind-state
-  namespace: argo-workflows
-spec:
-  accessModes: [ReadWriteOnce]
-  resources:
-    requests:
-      storage: 1Gi
----
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
@@ -189,13 +76,14 @@ spec:
         intent=$(iacstack intent read)
         repo=configmap://argo-workflows/nginx-module
         module=nginx
-        revision=b4d69062061bcefb5a26c61ff8963b51aebe6217d07a416b04460a838fe9a7b1
+        # SHA-256 of the two sha256sum records, in this order.
+        revision=a36e531fbebfd1bfd646219dce7ea07fae74fbfe30f75e49d85b3c8913d2455e
         stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
         operation=$(jq -er '.intent.operation' <<< "$intent")
         jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
           .intent.namespace == "platform-system" and .intent.stack == "web-stack" and
           (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == "latest" and
           ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
         intent_hash=$(jq -er '.intentHash' <<< "$intent")
         root=/state/platform-system/web-stack
@@ -222,8 +110,8 @@ spec:
           printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
         }
         mkdir -p "/workspace/source/$module"
-        cp /module/main.tf "/workspace/source/$module/main.tf"
-        [[ "$(sha256sum "/workspace/source/$module/main.tf" | cut -d " " -f1)" == "$revision" ]]
+        cp /module/main.tf /module/index.html "/workspace/source/$module/"
+        [[ "$(cd "/workspace/source/$module" && sha256sum main.tf index.html | sha256sum | cut -d " " -f1)" == "$revision" ]]
         iacstack resolve --reference "$revision" --binding "$binding"
         cd "/workspace/source/$module"
         terraform init -no-color -input=false -backend-config="path=$state"
@@ -457,13 +345,14 @@ spec:
         intent=$(iacstack intent read)
         repo=configmap://argo-workflows/nginx-module
         module=nginx
-        revision=b4d69062061bcefb5a26c61ff8963b51aebe6217d07a416b04460a838fe9a7b1
+        # SHA-256 of the two sha256sum records, in this order.
+        revision=a36e531fbebfd1bfd646219dce7ea07fae74fbfe30f75e49d85b3c8913d2455e
         stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
         operation=$(jq -er '.intent.operation' <<< "$intent")
         jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
           .intent.namespace == "platform-system" and .intent.stack == "web-stack" and
           (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
+          .intent.sourceRef.path == $module and .intent.sourceRef.version == "latest" and
           ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
         intent_hash=$(jq -er '.intentHash' <<< "$intent")
         root=/state/platform-system/web-stack
@@ -485,7 +374,7 @@ spec:
           printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
         }
         cd "/workspace/source/$module"
-        [[ "$(sha256sum "/workspace/source/$module/main.tf" | cut -d " " -f1)" == "$revision" ]]
+        [[ "$(cd "/workspace/source/$module" && sha256sum main.tf index.html | sha256sum | cut -d " " -f1)" == "$revision" ]]
         [[ "$(plan_token)" == "$TOKEN" ]]
         iacstack authorization claim --token "$TOKEN" --timeout 30s
         terraform apply -lock-timeout=30s -input=false -no-color /workspace/change.plan

@@ -1,0 +1,9 @@
+<div class="iac-trio">
+  {{ range . }}
+    <a class="iac-case" href="{{ (site.GetPage (printf "/docs/%s" .path)).RelPermalink }}{{ with .anchor }}#{{ . }}{{ end }}">
+      <span>{{ .label }} <span aria-hidden="true">↗</span></span>
+      <h3>{{ T (printf "iac_case_%s" .key) }}</h3>
+      <p>{{ T (printf "iac_case_%s_desc" .key) }}</p>
+    </a>
+  {{ end }}
+</div>

@@ -53,7 +53,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			run["observationEndedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), "Failed", "ExecutionMissing", string(execengine.Failed)
 			return again(r.report(ctx, o, "Failed", "ExecutionMissing", request.Workflow, M{"execution": run, "lastCheckTime": r.stamp()}))
 		}
-		if !eligible && !changed && !suspended {
+		if !eligible && !changed && !suspended && conditions.dependency != "OutputReferenceChanged" {
 			run["dependencyInterrupted"] = true
 		}
 		if !changed && !suspended && eligible && !yes(run["cancelling"]) {
@@ -74,7 +74,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 	case !w.Phase.Terminal() && (changed || suspended || !eligible || yes(run["cancelling"])) && canCancel:
 		if !yes(run["cancelling"]) {
 			run["created"], run["cancelling"] = true, true
-			if !eligible && !changed && !suspended {
+			if !eligible && !changed && !suspended && conditions.dependency != "OutputReferenceChanged" {
 				run["dependencyInterrupted"] = true
 			}
 			delete(run, "authorization")
@@ -193,6 +193,20 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			values["driftObservation"] = reduceDrift(o, "Reconcile", str(run["workflowUID"]), "Unknown", "", "", r.clock())
 		}
 	}
+	recordExecutionData(o, run, w, values, !changed, r.stamp())
+	if len(obj(run["runRequest"])) == 0 {
+		if kind == "Ready" && (reason == "Verified" || reason == "NoChanges") && closure(run, reason) == "Confirmed" {
+			if len(obj(obj(run["intent"])["inputRefs"])) > 0 {
+				values["lastEffectiveIntent"] = copyMap(obj(run["intent"]))
+			} else {
+				values["lastEffectiveIntent"] = nil
+			}
+		}
+		if kind == "Destroyed" && reason == "Verified" && closure(run, reason) == "Confirmed" {
+			values["lastEffectiveIntent"] = nil
+		}
+		recordPublicOutputs(o, run, w, values, kind, reason, !changed && !suspended && eligible, r.stamp())
+	}
 	if changed {
 		kind, reason = "ReconcilePending", "PreviousExecutionFinished"
 	}
@@ -236,6 +250,12 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		if deleting && run["result"] == "Destroyed" {
 			o.SetFinalizers(slices.DeleteFunc(o.GetFinalizers(), func(v string) bool { return v == finalizer }))
 			return done(r.Update(ctx, o))
+		}
+		// An earlier reconciliation may have hidden the terminal condition
+		// after clearing lastEffectiveIntent. Intent validated the receipt.
+		if intent["operation"] == string(execengine.Destroy) && len(obj(intent["inputRefs"])) > 0 &&
+			run["result"] == "Destroyed" && status["lastEffectiveIntent"] == nil && !conditionTrue(o, "Destroyed") {
+			return done(r.report(ctx, o, "Destroyed", "Verified", str(run["workflow"]), M{}))
 		}
 		finished, err := time.Parse(time.RFC3339, attemptEnd(run))
 		if err != nil {
@@ -358,6 +378,13 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 		default:
 			return done(nil)
 		}
+	}
+	if (trigger == "Retry" || trigger == "ManualRetry" || trigger == "DependencyReady") && len(obj(obj(run["intent"])["inputRefs"])) > 0 {
+		frozen := obj(run["intent"])
+		if !frozenReferenceInputsMatch(frozen, intent) {
+			return done(r.report(ctx, o, "ReconcileBlocked", "OutputReferenceChanged", "Retry preserves the previous output reference snapshot.", M{}))
+		}
+		intent = copyMap(frozen)
 	}
 	next := scheduledEnvelope(intent, status, run, trigger, attempt, changed)
 	next["definitionDigest"] = execengine.DefinitionDigest(o)

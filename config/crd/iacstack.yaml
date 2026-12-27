@@ -103,6 +103,36 @@ spec:
                     x-kubernetes-preserve-unknown-fields: true
                     nullable: true
                     maxLength: 256
+                inputRefs:
+                  type: object
+                  maxProperties: 32
+                  additionalProperties:
+                    type: object
+                    required: [stack, output]
+                    properties:
+                      stack:
+                        type: string
+                        maxLength: 253
+                      output:
+                        type: string
+                        pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,127}$'
+                  description: Optional same-namespace reference to explicitly published dependency outputs; requires ControllerClaimV1.
+                executionData:
+                  type: array
+                  maxItems: 32
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z_][A-Za-z0-9_]{0,127}$'
+                  description: Explicit public execution metadata variable names; only collected when explicitly requested by the workflow.
+                outputs:
+                  type: array
+                  maxItems: 32
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,127}$'
+                  description: Explicit public output names to publish after confirmed successful base execution.
                 allowedOverrides:
                   type: object
                   description: Opt-in constraints for named inputs; absence denies every override. Matching values do not authorize their target.
@@ -222,6 +252,28 @@ spec:
               type: object
               properties:
                 capabilities:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputs:
+                  type: object
+                  maxProperties: 32
+                  additionalProperties:
+                    x-kubernetes-preserve-unknown-fields: true
+                    nullable: true
+                executionData:
+                  type: object
+                  maxProperties: 32
+                  additionalProperties:
+                    x-kubernetes-preserve-unknown-fields: true
+                    nullable: true
+                lastEffectiveIntent:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: Prior successful base input reference snapshot for governed destroy.
+                executionDataPublication:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputPublication:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                 outputEvidence:

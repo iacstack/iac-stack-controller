@@ -15,7 +15,7 @@ You can keep provisioning and configuration as separate stacks. A dependency can
 
 ## Typed inputs in the local lab
 
-In v0.8.0, the projection in `labs/ansible-kind` checks the source and `LAB_REVISION`, then writes a private JSON file for `ansible-playbook --extra-vars @file`. It accepts only `lab_heading` (up to 40 ASCII letters, digits, spaces or hyphens, starting with a letter or digit) and `lab_show_title` (boolean, default `true`). This keeps `"007"` a string and `false` a boolean. The workflow controls inventory, connection and credentials. Local validation of these values does not establish cluster execution.
+In v0.8.5, the projection in `labs/ansible-kind` checks the source and `LAB_REVISION`, then writes a private JSON file for `ansible-playbook --extra-vars @file`. It accepts only `lab_heading` (up to 40 ASCII letters, digits, spaces or hyphens, starting with a letter or digit) and `lab_show_title` (boolean, default `true`). This keeps `"007"` a string and `false` a boolean. The workflow controls inventory, connection and credentials. Local validation of these values does not establish cluster execution.
 
 ## Reference architectures {#reference-architectures}
 

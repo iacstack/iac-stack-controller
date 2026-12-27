@@ -3,7 +3,7 @@ title: API da IaCStack
 weight: 10
 ---
 
-**v0.8.0** O chart instala sete CRDs. Atualize os schemas antes de habilitar as novas opções.
+**v0.8.5** O chart instala sete CRDs. Atualize os schemas antes de habilitar as novas opções.
 
 ## Sete recursos por namespace
 
@@ -21,7 +21,7 @@ Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atua
 
 ### Selecione um workflow
 
-No [exemplo manual](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` seleciona um WorkflowTemplate. O [perfil](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-values.yaml) associa o namespace da stack a um namespace de execução, motor e ServiceAccount do runner. Argo é o padrão. Um perfil Tekton resolve uma Pipeline.
+No [exemplo manual](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` seleciona um WorkflowTemplate. O [perfil](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) associa o namespace da stack a um namespace de execução, motor e ServiceAccount do runner. Argo é o padrão. Um perfil Tekton resolve uma Pipeline.
 
 1. Um alias estático correspondente em `workflows` tem precedência. Omitir `workflowRef` exige um padrão estático.
 2. Caso contrário, um nome explícito usa o perfil `nativeWorkflows` do namespace da stack. A busca nativa é opcional. Não há CRD de registro nem busca entre namespaces.
@@ -45,6 +45,26 @@ Em `spec.reconciliation`, escolha `driftCheckInterval` ou `driftCheckSchedule` c
 ### Dependências
 
 Com `spec.dependsOn[].checkOnOutputChange: true` a stack solicita checagem quando muda a evidência verificada e comparável de outputs daquela dependência direta. O primeiro digest estabelece a referência. A consulta de impacto lista descendentes potenciais visíveis no namespace. O grafo sozinho não comprova alteração.
+
+### Outputs públicos e metadados de execução
+
+A stack produtora pode declarar `spec.outputs: [vpc_id]`. Após a confirmação da execução base, confira `status.outputPublication.state` antes de usar `status.outputs.vpc_id`. Uma nova referência exige publicação `Fresh` e produtora em `Ready`, sem suspensão. Um valor `Stale` ainda pode aparecer no status. A confirmação do destroy remove a publicação.
+
+Para consumir o valor, use uma integração `ControllerClaimV1` e inclua a produtora em `spec.dependsOn` no mesmo namespace. O exemplo fornece o valor JSON original ao input `network_id` da consumidora.
+
+```yaml
+spec:
+  dependsOn:
+    - name: network
+  inputRefs:
+    network_id:
+      stack: network
+      output: vpc_id
+```
+
+Deixe `network_id` fora de `spec.inputs` e `spec.allowedOverrides`. A mudança de um output, por si só, não inicia um Apply. Reconcilie a consumidora para usar o novo valor. O destroy usa os últimos valores aplicados com sucesso.
+
+Use `spec.executionData` para selecionar variáveis de ambiente públicas que o runner pode coletar. Consulte os valores e sua origem em `status.executionData` e `status.executionDataPublication`. Esses campos não influenciam os inputs nem a autorização. Mantenha segredos fora das duas coletas. Veja as [opções do runner e os limites]({{< relref "/docs/reference/execution-contract" >}}).
 
 ### Como interpretar o resultado
 
@@ -172,7 +192,7 @@ O workflow pode usar `entity`, `environment` e `region` para resolver configura�
 
 ## Inputs JSON nativos {#json-inputs}
 
-A v0.8 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
+A v0.8.5 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
 
 ```yaml
 spec:
@@ -203,3 +223,30 @@ spec:
 ## OnDemand e inputs temporários
 
 `reconciliation.mode: OnDemand` registra a operação sem execução automática na criação/edição/drift; ausente/Continuous mantém o comportamento acima. Use `lifecycle.deletionPolicy: Retain`, sem agendamento de drift ou destroy. `allowedOverrides` permite substituir o valor completo de um nome já declarado, mantendo o tipo. Valores que não são strings exigem `enum` exato. Valor válido não autoriza o alvo. Consulte a [referência de pedidos individuais]({{< relref "/docs/reference/run-requests" >}}) ou comece por [Day2 OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
+
+### Execução e drift são independentes
+
+A partir da 0.8.5, a apresentação humana de `kubectl iacstack status` e
+`kubectl iacstack list` mostra execução e drift separadamente. Durante a
+aprovação de uma correção, a stack pode reportar:
+
+```text
+EXECUTION            Awaiting approval
+DRIFT                Outstanding
+```
+
+Após reconciliação bem-sucedida e observação corrente confirmada:
+
+```text
+EXECUTION            Ready
+DRIFT                InSync
+```
+
+O controller continua mantendo uma única condição corrente verdadeira.
+`DriftDetected=False` histórico significa apenas que essa não é mais a
+condição corrente, e não que o desvio foi corrigido. `Outstanding` indica
+evidência de drift pendente, incluindo `driftPending: true`. `InSync`
+exige evidência corrente confirmada, vinculada à identidade, sem
+reconciliação ativa; um indicador ausente ou falso não basta. Evidência
+ausente, desatualizada, não vinculada ou incerta resulta em `Unknown`.
+A saída JSON e os filtros de estado existentes permanecem inalterados.

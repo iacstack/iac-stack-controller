@@ -4,7 +4,7 @@ description: Confira um pedido sem alterações, um input inválido e uma mudan�
 weight: 66
 ---
 
-**v0.8.0** Continue após [verificar a stack do Argo no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified). Mantenha o terminal aberto.
+**v0.8.5** Continue após [verificar a stack do Argo no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified). Mantenha o terminal aberto.
 
 ## 1. Confira o alvo e as permissões
 

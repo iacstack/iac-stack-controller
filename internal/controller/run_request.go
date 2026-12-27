@@ -383,6 +383,13 @@ func (r *Reconciler) frozenRequestCurrent(ctx context.Context, stack *unstructur
 	frozen := stack.DeepCopy()
 	frozen.SetGeneration(num(obj(run["baseIntent"])["generation"]))
 	base["generation"] = frozen.GetGeneration()
+	if len(obj(base["inputRefs"])) > 0 || base["executionData"] != nil || obj(run["baseIntent"])["executionData"] != nil {
+		saved := obj(run["baseIntent"])
+		if !equal(comparableDefinitionIntent(saved), comparableDefinitionIntent(base)) {
+			return false, false, nil
+		}
+		base = copyMap(saved)
+	}
 	effective, ref, reason := effectiveRequest(frozen, request, base)
 	return reason == "" && equal(base, run["baseIntent"]) && equal(ref, binding) && equal(effective, run["intent"]), open, nil
 }
@@ -501,7 +508,7 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 	if len(obj(old["runRequest"])) > 0 {
 		oldBase = old["baseIntent"]
 	}
-	if equal(target.intent, oldBase) || sameDefinition(stack, target.intent, old) {
+	if effectiveDefinitionEqual(target.intent, obj(oldBase)) || (len(obj(target.intent["inputRefs"])) == 0 && sameDefinition(stack, target.intent, old)) {
 		if len(ref) > 0 && !onDemand(stack) && equal(old["integration"], next["integration"]) && old["workflowRef"] == target.alias {
 			if old["result"] == "Ready" && confirmed(old) && (old["reason"] == "Verified" || old["reason"] == "NoChanges") && num(old["sequence"]) > 0 {
 				next["verifiedBase"] = M{"hash": intentDigest(target.intent), "reason": old["reason"], "sequence": old["sequence"]}

@@ -4,7 +4,7 @@ description: Approve an Argo Workflows plan and correct replica drift from five 
 weight: 11
 ---
 
-Use IaC Stack v0.8.0 to serve a page with NGINX and correct a manual change. Terraform creates a two-replica Deployment, a Service and a ConfigMap. Argo waits for approval on both plans.
+Use IaC Stack v0.8.5 to serve a page with NGINX and correct a manual change. Terraform creates a two-replica Deployment, a Service and a ConfigMap. Argo waits for approval on both plans.
 
 For tutorials using `hello-stack`, follow the [OpenTofu ServiceAccount lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu). Use a separate disposable cluster for each lab.
 
@@ -17,7 +17,7 @@ Set the release and download location. Bash stops on errors.
 ```bash
 set -eo pipefail
 umask 077
-VERSION=v0.8.0
+VERSION=v0.8.5
 URL=https://github.com/iacstack/iac-stack-controller/releases/download/$VERSION
 ```
 
@@ -54,7 +54,7 @@ chmod +x "bin/kubectl-iacstack$EXT"
 export PATH="$PWD/bin:$PATH"
 ```
 
-Check that kubectl finds v0.8.0.
+Check that kubectl finds v0.8.5.
 
 ```bash
 kubectl iacstack version
@@ -62,7 +62,7 @@ kubectl iacstack version
 
 ## 2. Create the cluster and install the components
 
-Check that the name is available and the cluster has a default StorageClass. Keep this terminal open. The examples come from the documentation site and use published v0.8.0 images.
+Check that the name is available and the cluster has a default StorageClass. Keep this terminal open. The examples and images use the same v0.8.5 release.
 
 Use an isolated kubeconfig and check existing cluster names.
 
@@ -100,7 +100,7 @@ kubectl get storageclass
 Download the Terraform module, HTML page, Helm values, supporting resources, template and stack. Keep the files together and preserve LF line endings.
 
 ```bash
-LAB=https://iacstack.io/examples/terraform-nginx
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$VERSION/website/static/examples/terraform-nginx
 for f in main.tf index.html values.yaml resources.yaml workflow.yaml stack.yaml; do
   curl -fsSL "$LAB/$f" -o "$f"
 done
@@ -122,7 +122,7 @@ The controller watches stacks in `platform-system`. The `values.yaml` file speci
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.0 \
+  --version 0.8.5 \
   -n platform-system --create-namespace \
   -f values.yaml --wait
 ```

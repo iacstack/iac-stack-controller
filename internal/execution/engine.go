@@ -21,17 +21,21 @@ type RunRequestBinding struct {
 }
 
 type Intent struct {
-	RunRequest         *RunRequestBinding `json:"runRequest,omitempty"`
-	Stack              string             `json:"stack"`
-	Namespace          string             `json:"namespace"`
-	UID                string             `json:"uid"`
-	Generation         int64              `json:"generation"`
-	RevisionAnnotation string             `json:"revisionAnnotation"`
-	Deleting           bool               `json:"deleting"`
-	WorkflowRef        *api.WorkflowRef   `json:"workflowRef,omitempty"`
-	SourceRef          api.SourceRef      `json:"sourceRef"`
-	Inputs             map[string]any     `json:"inputs"`
-	Operation          Operation          `json:"operation"`
+	RunRequest         *RunRequestBinding             `json:"runRequest,omitempty"`
+	Stack              string                         `json:"stack"`
+	Namespace          string                         `json:"namespace"`
+	UID                string                         `json:"uid"`
+	Generation         int64                          `json:"generation"`
+	RevisionAnnotation string                         `json:"revisionAnnotation"`
+	Deleting           bool                           `json:"deleting"`
+	WorkflowRef        *api.WorkflowRef               `json:"workflowRef,omitempty"`
+	SourceRef          api.SourceRef                  `json:"sourceRef"`
+	Inputs             map[string]any                 `json:"inputs"`
+	Outputs            []string                       `json:"outputs,omitempty"`
+	InputRefs          map[string]api.OutputReference `json:"inputRefs,omitempty"`
+	InputRefProvenance map[string]any                 `json:"inputRefProvenance,omitempty"`
+	ExecutionData      []string                       `json:"executionData,omitempty"`
+	Operation          Operation                      `json:"operation"`
 }
 
 type Operation string
@@ -119,7 +123,9 @@ func (o *OutputEvidence) ValidFor(uid string) bool {
 }
 
 type Result struct {
-	Outputs *OutputEvidence `json:"outputs,omitempty"`
+	Outputs       *OutputEvidence       `json:"outputs,omitempty"`
+	OutputValues  *OutputValues         `json:"outputValues,omitempty"`
+	ExecutionData *ExecutionDataReceipt `json:"executionData,omitempty"`
 	Identity
 	Outcome Outcome `json:"outcome"`
 	Diagnostics

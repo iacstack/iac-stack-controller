@@ -5,7 +5,7 @@ description: Cadastre uma vez, peça uma operação e confira um efeito local re
 weight: 63
 ---
 
-**v0.8.0** Use o controller, a CLI do runner e o plugin do kubectl da mesma versão.
+**v0.8.5** Use o controller, a CLI do runner e o plugin do kubectl da mesma versão.
 
 Já usa IaC Stack e Argo? Cadastre o workflow uma vez e peça **install** ou **verify** sem editar a stack. Aqui, `instance_id` escolhe um de dois ConfigMaps locais cadastrados. Install marca seu agente como instalado; verify apenas confere. Esta receita de aprendizado não usa AWS ou Policy Gate.
 

@@ -148,6 +148,28 @@ func (r *Reconciler) authorize(ctx context.Context, o *unstructured.Unstructured
 	if err != nil {
 		return done(err)
 	}
+	// The existing managed claim is the point where the current controller
+	// must re-observe dependency bindings. Do not resolve new values into
+	// this attempt or change its review. Kubernetes does not provide a
+	// multi-object CAS; the snapshot is re-read before accepting the claim.
+	if len(req.Intent.InputRefs) > 0 && req.Intent.Operation == execengine.Apply {
+		spec, err := specOf(o)
+		if err != nil {
+			return done(err)
+		}
+		all := stackList()
+		if err := r.listFor(ctx, "claim_input_refs", all, client.InNamespace(o.GetNamespace())); err != nil {
+			return done(err)
+		}
+		declared, err := Intent(o)
+		effective, resolveErr := materializeInputIntent(o, spec, declared, all.Items)
+		if err != nil || resolveErr != nil || dependencyReason(all.Items, o, spec, "apply") != "" || !frozenReferenceInputsMatch(obj(run["intent"]), effective) {
+			delete(run, "authorization")
+			delete(run, "grant")
+			run["cancelling"] = true
+			return again(r.report(ctx, o, "ReconcileBlocked", "OutputReferenceChanged", req.Workflow, values))
+		}
+	}
 	spec["grantID"] = grant.id
 	now = r.clock()
 	if periodic(run) && policy != "" {

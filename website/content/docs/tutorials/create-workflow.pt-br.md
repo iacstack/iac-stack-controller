@@ -4,7 +4,7 @@ description: Conecte um WorkflowTemplate do Argo a uma IaCStack.
 weight: 65
 ---
 
-Este guia avançado usa um alias estático para ligar a stack a um WorkflowTemplate do Argo. Veja [Como funciona]({{< relref "/docs/how-it-works" >}}) e a alternativa de [perfil por namespace]({{< relref "/docs/getting-started/helm" >}}) da v0.8.
+Este guia avançado usa um alias estático para ligar a stack a um WorkflowTemplate do Argo. Veja [Como funciona]({{< relref "/docs/how-it-works" >}}) e a alternativa de [perfil por namespace]({{< relref "/docs/getting-started/helm" >}}) da v0.8.5.
 
 ## 1. Clone um WorkflowTemplate que já funciona
 
@@ -35,7 +35,7 @@ spec:
           configMap:
             name: iacstack-lab-direct-script
       container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.0
+        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
         command: [bash]
         args: ["/lab/scripts/validate-plan-apply.sh"]
         env:

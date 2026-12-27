@@ -1,10 +1,10 @@
 ---
 title: Generate and review a workflow
-description: Test the v0.8.0 plugin without a cluster.
+description: Test the v0.8.5 plugin without a cluster.
 weight: 9
 ---
 
-Install the [v0.8.0 plugin]({{< relref "/docs/getting-started/install-cli" >}}) and open an empty directory inside a working Git repository. These examples run locally. The first uses a PVC with OpenTofu. The second uses a placeholder bucket for Terraform state.
+Install the [v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) and open an empty directory inside a working Git repository. These examples run locally. The first uses a PVC with OpenTofu. The second uses a placeholder bucket for Terraform state.
 
 ## Argo Workflows
 

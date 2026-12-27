@@ -9,7 +9,7 @@ The [integration guide]({{< relref "/docs/tutorials/policy-gate" >}}) starts wit
 
 ## Example runner
 
-For v0.8.0 use an approved image with the matching runner CLI, Terraform or OpenTofu, Gate, kubectl and the example scripts. The separate downloadable fixture pins its own controller and runner. Keep that fixture isolated from the quickstarts.
+For v0.8.5 use an approved image with the matching runner CLI, Terraform or OpenTofu, Gate, kubectl and the example scripts. The separate downloadable fixture pins its own controller and runner. Keep that fixture isolated from the quickstarts.
 
 {{< policy-gate-file "Dockerfile" >}}
 

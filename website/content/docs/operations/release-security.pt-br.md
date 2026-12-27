@@ -4,9 +4,9 @@ description: Entenda os builds e o escopo dos checks de segurança do controller
 weight: 18
 ---
 
-A v0.8.0 usa o workflow manual [Publish Controller 0.8.0](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-080.yml). A etapa de empacotamento confere as entradas do produto, as fontes correspondentes, os avisos, a proveniência, o inventário de componentes e o scan do controller.
+A v0.8.5 usa o workflow manual [Publish Controller 0.8.5](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-085.yml). A etapa de empacotamento confere as entradas do produto, as fontes correspondentes, os avisos, a proveniência, o inventário de componentes e o scan do controller.
 
-A CLI empacotada gera workflows e testa contratos offline para os seis perfis. O segundo job verifica os hashes, publica as fontes e confere o acesso anônimo aos pacotes antes de marcar a versão como Latest. Os testes offline não executam workloads no EKS.
+A CLI empacotada gera workflows e testa contratos offline para os seis perfis. O Kind testa o exemplo de NGINX e a reversão para o controller anterior com stacks legadas. Após a revisão manual do pacote exato, a publicação verifica os hashes, publica as fontes e confere o acesso anônimo antes de marcar a versão como Latest. Os testes offline não executam workloads no EKS.
 
 As imagens têm como alvo Linux/amd64. Os seis ZIPs para o plugin cobrem Linux, macOS e Windows em amd64 e arm64. Compilação cruzada não comprova execução em cada plataforma. Um [manifesto Krew local]({{< relref "/docs/getting-started/krew" >}}) não significa que o plugin entrou no índice público.
 

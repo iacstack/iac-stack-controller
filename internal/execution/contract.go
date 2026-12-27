@@ -65,6 +65,15 @@ func DecodeRequest(raw []byte, workflow string) (Request, error) {
 		return Request{}, errors.New("identidade ou campos obrigatórios da intenção inválidos")
 	}
 
+	if err := validateInputReferenceEnvelope(intent); err != nil {
+		return Request{}, err
+	}
+	if err := ValidateExecutionDataNames(intent.ExecutionData); err != nil {
+		return Request{}, err
+	}
+	if err := api.ValidateOutputNames(intent.Outputs); err != nil {
+		return Request{}, err
+	}
 	if binding := intent.RunRequest; binding != nil {
 		if len(validation.IsDNS1123Subdomain(binding.Name)) != 0 ||
 			!ValidOpaque(binding.UID) || !digest.MatchString(binding.BaseIntentHash) ||

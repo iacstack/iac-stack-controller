@@ -1,10 +1,10 @@
-# Get started with IaC Stack 0.8.0
+# Get started with IaC Stack 0.8.5
 
-Install the [kubectl plugin](https://iacstack.io/docs/getting-started/install-cli/) from the [v0.8.0 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0). Verify the ZIP against the checksum file. Use the matching chart and runner. The [offline workflow exercise](https://iacstack.io/docs/getting-started/generate/) works without a cluster.
+Install the [kubectl plugin](https://iacstack.io/docs/getting-started/install-cli/) from the [v0.8.5 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5). Verify the ZIP against the checksum file. Use the matching chart and runner. The [offline workflow exercise](https://iacstack.io/docs/getting-started/generate/) works without a cluster.
 
 Choose your workflow engine and backend from the [six Quickstarts](https://iacstack.io/docs/getting-started/). Argo Workflows is the default; Tekton Pipelines is supported and requires explicit configuration.
 
-- **Kind · PVC:** [Argo](https://iacstack.io/docs/getting-started/quickstart/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-kind/). Create one ServiceAccount with OpenTofu.
+- **Kind · PVC:** Start with [Terraform and NGINX on Argo](https://iacstack.io/docs/getting-started/quickstart-nginx/) and correct replica drift. To create a ServiceAccount with OpenTofu, choose [Argo](https://iacstack.io/docs/getting-started/quickstart/#opentofu) or [Tekton](https://iacstack.io/docs/getting-started/tekton-kind/).
 - **Kubernetes · PVC:** [Argo](https://iacstack.io/docs/getting-started/quickstart-kubernetes/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-kubernetes/). Use the cluster StorageClass.
 - **EKS · S3:** [Argo](https://iacstack.io/docs/eks-labs/s3/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-eks/). Create one AWS security group without rules with Terraform. AWS charges apply.
 

@@ -3,9 +3,9 @@ title: Execution contract and CLI
 weight: 20
 ---
 
-**Engine boundary.** The transport examples below use Argo. Tekton Pipelines is supported in v0.8.0 and requires explicit configuration. It observes intermediate TaskRun results before authorizing Apply. A managed CustomRun waits for the controller's existing approval decision. Verify the sanitized preview against its own digest when required and validate the private saved plan independently. The runner must obtain the required technical claim before mutation. [Architecture]({{< relref "/docs/architecture" >}}) · [Operator API]({{< relref "/docs/reference/iacstack-api" >}})
+**Engine boundary.** The transport examples below use Argo. Tekton Pipelines is supported in v0.8.5 and requires explicit configuration. It observes intermediate TaskRun results before authorizing Apply. A managed CustomRun waits for the controller's existing approval decision. Verify the sanitized preview against its own digest when required and validate the private saved plan independently. The runner must obtain the required technical claim before mutation. [Architecture]({{< relref "/docs/architecture" >}}) · [Operator API]({{< relref "/docs/reference/iacstack-api" >}})
 
-Configure a static alias or an authorized namespace profile. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals. In v0.8.0, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify producers without fixing the graph.
+Configure a static alias or an authorized namespace profile. The controller sends the intent as a JSON parameter. The workflow resolves the actual source and target before supplying result signals. In v0.8.5, [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) identify producers without fixing the graph.
 
 | Signal | Meaning |
 | --- | --- |
@@ -17,7 +17,7 @@ Configure a static alias or an authorized namespace profile. The controller send
 
 ## Attempt inputs
 
-Version 0.8.0 forwards one JSON object in `intent.inputs` for Argo and Tekton. Omitted stack inputs yield `{}`. Existing strings stay strings. A RunRequest replaces approved top-level values before execution. Keep the original envelope, attempt identity and digest for claim and result. [Types and limits]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Temporary values]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
+Version 0.8.5 forwards one JSON object in `intent.inputs` for Argo and Tekton. Omitted stack inputs yield `{}`. Existing strings stay strings. A RunRequest replaces approved top-level values before execution. Keep the original envelope, attempt identity and digest for claim and result. [Types and limits]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Temporary values]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
 
 ### Pass data to a tool {#json-files}
 
@@ -84,3 +84,60 @@ For the full command syntax, output mapping, result semantics and claim failure 
 An individual request adds `intent.runRequest` with name, UID, baseIntentHash and overridesHash. The effective intent hash binds this identity and frozen inputs. Both modes require authorization-enabled integration and a runner CLI compatible with the envelope. Set `IACSTACK_WORKFLOW_UID` to Argo `{{workflow.uid}}` in the claim Pod; the controller/CLI reject a mismatched identity. The handshake-free legacy path above is not available for individual requests.
 
 Request status is a projection of its Stack reservation; it is not authorization. A successful operation yields RunSucceeded/Idle, not global base-Stack convergence. The per-attempt `status.execution.resolvedSource` remains a real JSON status field; registry aliases do not rename it. See [requests, limits and recovery]({{< relref "/docs/reference/run-requests" >}}).
+
+## Optional native outputs and execution data (0.8.5)
+
+Producer:
+
+```yaml
+spec:
+  outputs: [vpc_id, private_subnet_ids]
+  executionData: [ENVIRONMENT, FINDINGS_COUNT]
+```
+
+Consumer (same namespace, registered ControllerClaimV1 integration):
+
+```yaml
+spec:
+  dependsOn:
+    - name: network
+  inputRefs:
+    vpc_id:
+      stack: network
+      output: vpc_id
+```
+
+Output keys are explicit; the runner is not tied to a particular module.
+For Terraform/OpenTofu, send public root outputs:
+
+```sh
+terraform output -json | iacstack execution result --outcome Verified --collect-outputs
+```
+
+Use NoChanges when the native execution verified no change. The CLI selects
+declared names marked non-sensitive and preserves JSON types. For another
+executor, use `--output-values-file selected.json` with a public selected JSON
+object. No opted-in names means no output receipt. The existing outputs
+fingerprint remains distinct.
+
+For explicitly declared execution data from any workflow, use
+`iacstack execution result --outcome Verified --collect-execution-data`. Add
+`--execution-data-json` only when all present selected environment values
+are deliberately formatted as JSON. The default preserves strings exactly.
+Missing variables are omitted; empty strings are present. Combine collection
+flags in one result if needed. The values are informational and not
+authorization or execution inputs. An allowlist-only edit does not trigger
+an Apply; the next normal attempt uses the new list.
+
+Optional collection failure produces unavailable evidence without changing
+the functional outcome. Only declare non-sensitive public information:
+status and native result parameters are visible to their existing readers.
+Never log raw output JSON. Each selected map is bounded at 2 KiB and the
+whole result at 4 KiB. Native output collection reads at most 64 KiB of stdin.
+
+
+If both public collections are explicitly enabled in the intent and the workflow has verified the actual apply, the same result invocation can collect both:
+
+```sh
+terraform output -json | iacstack execution result --outcome Verified --collect-outputs --collect-execution-data
+```

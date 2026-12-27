@@ -1,6 +1,6 @@
 # Individual run-request API contract
 
-In v0.8.0, `IaCStackRunRequest` tracks a single operation with optional typed replacements. The `IaCStackReconcileRequest` slot remains separate. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
+In v0.8.5, `IaCStackRunRequest` tracks a single operation with optional typed replacements. The `IaCStackReconcileRequest` slot remains separate. Controller, CRDs and runner CLI must be compatible; installing a CRD alone is not execution support. Start with the [local Day-2 example](../examples/day2-ondemand/README.md); this page specifies the operational boundaries.
 
 ## Definition and inputs
 
@@ -35,7 +35,7 @@ The [base input limits](api-reference.md#native-json-inputs) apply to the effect
 
 ## Typed replacements
 
-Version 0.8.0 accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
+Version 0.8.5 accepts `--input KEY=VALUE` as text and `--input-json KEY=JSON` as a JSON value. Quote the whole argument in Bash. Use each key once across both flags. For example, `--input replicas=2` submits the string `"2"`. Only `--input-json replicas=2` submits a number.
 
 Use this fragment only on a disposable `sizing-demo` stack with a trusted workflow that accepts both fields. Submitting the request can start an operation.
 
@@ -154,7 +154,7 @@ Use [the separate immutable retry request](design/rfc-005-007-development.md#pub
 
 Check requests have their [own immutable API](design/rfc-008-dependency-impact.md). An Apply request cannot stand in for a read-only check. The [retry request](design/rfc-005-change-windows.md) preserves the original snapshot. A successful retry leaves the initial terminal request unchanged. Read `status.closure` independently of the phase, including Unknown when the execution is missing or the effect uncertain. Read the retry's own UID, sequence and native execution identity. Never assume a retained request implies retained pods or logs.
 
-## Continuous convergence in v0.8.0
+## Continuous convergence in v0.8.5
 
 A request retains its immutable result. The controller can restore a previously proven Ready condition after a confirmed no-op or equivalent verified apply. The last check time still refers to the base. Changed inputs applied by the request require fresh reconciliation. A confirmed pre-claim failure stays visible without a redundant GitOps workflow when the base is known. Inspect a claimed failure with unknown outcome before any recovery. See [ADR 0016](adr/0016-execution-intent-separation.md).
 

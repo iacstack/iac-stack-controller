@@ -4,7 +4,7 @@ description: Aprove o plano no Argo Workflows e corrija o drift de cinco réplic
 weight: 11
 ---
 
-Com o IaC Stack v0.8.0, publique uma página no NGINX e corrija uma alteração manual. O Terraform cria um Deployment com duas réplicas, um Service e um ConfigMap. O Argo aguarda sua aprovação nos dois planos.
+Com o IaC Stack v0.8.5, publique uma página no NGINX e corrija uma alteração manual. O Terraform cria um Deployment com duas réplicas, um Service e um ConfigMap. O Argo aguarda sua aprovação nos dois planos.
 
 Para os tutoriais que usam `hello-stack`, siga o [laboratório de ServiceAccount com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu). Use um cluster descartável separado para cada laboratório.
 
@@ -17,7 +17,7 @@ Defina a versão e a origem do plugin. O Bash vai parar se um comando falhar.
 ```bash
 set -eo pipefail
 umask 077
-VERSION=v0.8.0
+VERSION=v0.8.5
 URL=https://github.com/iacstack/iac-stack-controller/releases/download/$VERSION
 ```
 
@@ -54,7 +54,7 @@ chmod +x "bin/kubectl-iacstack$EXT"
 export PATH="$PWD/bin:$PATH"
 ```
 
-Confira se o kubectl encontra a versão v0.8.0.
+Confira se o kubectl encontra a versão v0.8.5.
 
 ```bash
 kubectl iacstack version
@@ -62,7 +62,7 @@ kubectl iacstack version
 
 ## 2. Crie o cluster e instale os componentes
 
-Confira se o nome está livre e se existe uma StorageClass padrão. Mantenha o mesmo terminal. Os exemplos são arquivos do site e usam as imagens publicadas da v0.8.0.
+Confira se o nome está livre e se existe uma StorageClass padrão. Mantenha o mesmo terminal. Os exemplos e as imagens usam a mesma versão v0.8.5.
 
 Reserve um kubeconfig exclusivo e confira os nomes em uso.
 
@@ -100,7 +100,7 @@ kubectl get storageclass
 Baixe o módulo Terraform, a página HTML, os valores do Helm, os recursos de apoio, o template e a stack. Mantenha os arquivos juntos e preserve as quebras de linha LF.
 
 ```bash
-LAB=https://iacstack.io/examples/terraform-nginx
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$VERSION/website/static/examples/terraform-nginx
 for f in main.tf index.html values.yaml resources.yaml workflow.yaml stack.yaml; do
   curl -fsSL "$LAB/$f" -o "$f"
 done
@@ -122,7 +122,7 @@ O controller acompanha as stacks em `platform-system`. O arquivo `values.yaml` i
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.0 \
+  --version 0.8.5 \
   -n platform-system --create-namespace \
   -f values.yaml --wait
 ```

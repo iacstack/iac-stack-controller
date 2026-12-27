@@ -1,6 +1,6 @@
 # Gerar um workflow nativo
 
-[English](generate-workflow.md) · [ADR 0028](adr/0028-generate-native-workflows.md) · Prévia de desenvolvimento do Controller/CLI 0.8
+[English](generate-workflow.md) · [ADR 0028](adr/0028-generate-native-workflows.md) · Controller/CLI 0.8.5
 
 Execute `iacstack generate workflow` ou `kubectl iacstack generate workflow` em um diretório gravável. O padrão cria **terraform-argo-pvc-manual-approval**. O comando recusa destinos existentes e funciona sem rede, Git, AWS ou cluster. Consulte `--help` para ver os valores exatos.
 
@@ -28,7 +28,7 @@ iacstack generate workflow --preset policy-gate --name reviewed
 ## Preparar o destino
 
 1. Instale Controller e motor separadamente. Confira o [perfil nativo autorizado](adr/0020-authorized-execution-profiles.md), os namespaces de stack e execução, o motor, os mapeamentos padrão e a ServiceAccount existente. Evite colisão com aliases. Restrinja publicação, versões de módulos, pods, volumes, revisão e autorização. O Argo precisa de armazenamento de artefatos para aprovação. No Tekton o perfil determina a conta efetiva. Confira a anotação do Pipeline, a integração CustomRun para aprovação e a gravação única da prévia sanitizada.
-2. A imagem localhost de desenvolvimento ainda não foi publicada. Pré-carregue o digest exato ou indique uma imagem própria revisada. Inclua Python 3.11+ com sqlite3, Git HTTPS com certificados, iacstack com contrato 0.8, kubectl para Tekton, a versão exata da ferramenta e Gate v1.2.1 para policy-gate. Use UID sem privilégios e /tmp privado gravável. Confira as licenças e mantenha imagens e commits disponíveis para retomada.
+2. A imagem localhost de desenvolvimento ainda não foi publicada. Pré-carregue o digest exato ou indique uma imagem própria revisada. Inclua Python 3.11+ com sqlite3, Git HTTPS com certificados, iacstack com contrato 0.8.5, kubectl para Tekton, a versão exata da ferramenta e Gate v1.2.1 para policy-gate. Use UID sem privilégios e /tmp privado gravável. Confira as licenças e mantenha imagens e commits disponíveis para retomada.
 3. Prepare o PVC privado NOME-work para planos, dados de revisão e travas por tentativa. Para PVC prepare também NOME-state na classe indicada. Garanta persistência, locking POSIX entre pods, acesso restrito e agendamento compatível. Use RWX se necessário entre nós. Para S3, prepare a identidade da ServiceAccount na mesma conta, bucket e acesso restrito ao prefixo e arquivos de lock. O backend usa criptografia e locking nativo. A geração não consulta contas, assume roles ou configura IAM. A plataforma e o módulo definem a região do provedor.
 4. O namespace e UID da stack determinam a chave do state. O UID da execução separa tentativas. Renomear o workflow com PVC, recriar a stack ou trocar o backend exige avaliar a continuidade do state. Não há migração automática. Em caso de interrupção, inspecione os efeitos e o recibo antes de nova tentativa. Nunca reaplique um plano já reivindicado. Encerre execuções antes de remover a definição. Preserve state e evidências. Limpe apenas arquivos e prévias próprios após o prazo de retenção.
 

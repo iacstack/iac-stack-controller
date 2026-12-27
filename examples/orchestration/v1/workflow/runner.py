@@ -89,7 +89,31 @@ def approval(token,review):
     return json.loads(Path("/tmp/iacstack-approval-request").read_bytes())
 
 
-def tekton(req,uid,binding,revision,route,token,review):
+def output_enabled(intent):
+    return bool(intent.get("outputs")) and not intent.get("runRequest") and intent["operation"] == "apply"
+
+
+def output_collection_args(intent, attempt):
+    # Argo finish consumes the already-selected map from its own plan phase.
+    if not output_enabled(intent):
+        return []
+    return ["--output-values-file", str(attempt / "selected-public-outputs.json")]
+
+
+def cli_output_result(intent, iac, *args):
+    if not output_enabled(intent):
+        cli("execution","result", *args)
+        return
+    try:
+        payload = iac("output", "-json")[0]
+    except Exception:
+        payload = b""
+    # The CLI owns selection, sensitivity checks, native JSON typing and size
+    # limits. Raw Terraform output bytes are never logged or written to disk.
+    call("iacstack", "execution", "result", *args, "--collect-outputs", payload=payload)
+
+
+def tekton(req,uid,binding,revision,route,token,review,output_values=None):
     signal=dict(workflow=req["workflow"],intentHash=req["intentHash"],uid=uid,
                 binding=binding,reference=revision,decision=route)
     if route in ("Allow","RequireApproval"):
@@ -103,6 +127,10 @@ def tekton(req,uid,binding,revision,route,token,review):
         signal.update(planID=token,reviewDigest=sha256(review).hexdigest(),secretUID=receipt.decode())
         if route=="RequireApproval":
             signal["approval"]=approval(token,review)
+    if route == "NoChanges" and output_values is not None:
+        signal["outputValues"] = output_values
+        if len(encode(signal)) > 2700:
+            signal["outputValues"] = {"version": "v1", "state": "Unavailable"}
     require(len(encode(signal))<=2700,"SignalTooLarge")
     for k,v in (("signal",signal),("decision",route),("plan-id",token)):
         put(Path("/tekton/results"),k,v)
@@ -133,8 +161,9 @@ def run(cfg,phase,checkout,work_root=Path("/work"),state_root=Path("/state"),out
         if phase=="finish":
             route=(attempt/"route").read_text()
             require(route in ("Deny","NoChanges"),"UnknownRoute")
-            cli("result","--outcome","Blocked" if route=="Deny" else "NoChanges",
-                "--reason","PolicyDenied" if route=="Deny" else "NoChanges",*provenance)
+            cli("execution","result","--outcome","Blocked" if route=="Deny" else "NoChanges",
+                "--reason","PolicyDenied" if route=="Deny" else "NoChanges",*provenance,
+                *(output_collection_args(intent, attempt) if route=="NoChanges" else []))
             return
         if phase!="plan":
             review=preview.read_bytes()
@@ -147,10 +176,10 @@ def run(cfg,phase,checkout,work_root=Path("/work"),state_root=Path("/state"),out
         if phase=="review":
             require(json.loads(review)["decision"]=="RequireApproval","NotPending")
             approval(token,review)
-            cli("progress","--phase","Waiting",*provenance)
+            cli("execution","progress","--phase","Waiting",*provenance)
             return
         if phase=="reject":
-            cli("result","--outcome","Blocked","--reason","ApprovalRejected",*provenance)
+            cli("execution","result","--outcome","Blocked","--reason","ApprovalRejected",*provenance)
             return
         require(phase in ("plan","apply"),"Phase")
         module=checkout(dict(repository=platform["repository"],revision=revision,
@@ -188,7 +217,7 @@ def run(cfg,phase,checkout,work_root=Path("/work"),state_root=Path("/state"),out
             cli("authorization","claim","--token",token,"--timeout","2m")
             iac("apply","-input=false","-no-color",str(saved))
             iac("plan",*options)
-            cli("result","--outcome","Verified",*provenance)
+            cli_output_result(intent,iac,"--outcome","Verified",*provenance)
             if cfg["engine"]=="tekton":
                 (results/"result").write_bytes((outputs/"execution-result").read_bytes())
             return
@@ -209,10 +238,16 @@ def run(cfg,phase,checkout,work_root=Path("/work"),state_root=Path("/state"),out
         route="NoChanges" if code==0 and op=="apply" and decision!="Deny" else decision
         token="none" if route in ("NoChanges","Deny") else plan_id(cfg,req,uid,binding,saved,review)
         print(review.decode(),flush=True)
+        output_values = None
+        if route == "NoChanges" and output_enabled(intent):
+            cli_output_result(intent,iac,"--outcome","NoChanges")
+            output_values = json.loads((outputs/"execution-result").read_bytes()).get("outputValues")
+            if cfg["engine"]=="argo" and output_values and output_values.get("state")=="Collected":
+                put(attempt,"selected-public-outputs.json",output_values["values"])
         if cfg["engine"]=="tekton":
-            tekton(req,uid,binding,revision,route,token,review)
+            tekton(req,uid,binding,revision,route,token,review,output_values)
         else:
-            cli("resolve","--reference",revision,"--binding",binding)
+            cli("execution","binding","--reference",revision,"--binding",binding)
             put(outputs,"route",route)
             put(outputs,"plan-id",token)
             put(attempt,"route",route)

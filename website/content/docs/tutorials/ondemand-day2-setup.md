@@ -5,11 +5,11 @@ description: Custom runner, dedicated namespaces and named target permissions.
 weight: 65
 ---
 
-The [Day-2 guide]({{< relref "/docs/tutorials/ondemand-day2" >}}) starts with the workflow. This setup assumes Argo and the v0.8.0 Controller/CLI are installed. It does not install cloud infrastructure or publish an image.
+The [Day-2 guide]({{< relref "/docs/tutorials/ondemand-day2" >}}) starts with the workflow. This setup assumes Argo and the v0.8.5 Controller/CLI are installed. It does not install cloud infrastructure or publish an image.
 
 ## Runner and namespaces
 
-Use a trusted image with **Bash, jq, sha256sum, kubectl and the matching v0.8.0 iacstack CLI**, plus writable `/tmp` for UID 10001. Ordinary Terraform/OpenTofu runners do not include kubectl. The [custom runner guide]({{< relref "/docs/tutorials/custom-runner" >}}) explains extending a toolchain; preserve dependency notices and source obligations. Extend a released v0.8.0 runner with kubectl, or use an equivalent trusted image supplied by your team. Pin the resulting custom image immutably; it is separate from the ordinary released runners.
+Use a trusted image with **Bash, jq, sha256sum, kubectl and the matching v0.8.5 iacstack CLI**, plus writable `/tmp` for UID 10001. Ordinary Terraform/OpenTofu runners do not include kubectl. The [custom runner guide]({{< relref "/docs/tutorials/custom-runner" >}}) explains extending a toolchain; preserve dependency notices and source obligations. Extend a released v0.8.5 runner with kubectl, or use an equivalent trusted image supplied by your team. Pin the resulting custom image immutably; it is separate from the ordinary released runners.
 
 ```bash
 set -euo pipefail

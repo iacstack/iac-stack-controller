@@ -135,6 +135,8 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			delete(run, "reviewBinding")
 		}
 	}
+	projectPublicOutputs(o, status)
+	projectExecutionData(o, status)
 	observability.EnrichStatus(old, status, r.clock())
 	if equal(status, old) {
 		return nil
@@ -348,6 +350,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 	operation := str(d["operation"])
 	dependency := ""
+	effectiveIntent := d
 	// Retain does not consult the dependency graph. Other operations still
 	// need a fresh namespace snapshot before making execution decisions.
 	if operation != string(execengine.Retain) {
@@ -356,6 +359,18 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			return done(e)
 		}
 		dependency = dependencyReason(all.Items, o, s, operation)
+		if len(s.InputRefs) > 0 && dependency == "" && (desiredErr != nil || !yes(desiredEngine.Snapshot()["controllerClaim"]) || !authorizationRequired(desiredEngine.Snapshot())) {
+			dependency = "InputRefsRequireControllerClaim"
+		} else if len(s.InputRefs) > 0 && operation == "apply" && dependency == "" {
+			if candidate, err := materializeInputIntent(o, s, d, all.Items); err != nil {
+				dependency = "OutputUnavailable"
+			} else {
+				effectiveIntent = candidate
+				if active && !applying && !frozenReferenceInputsMatch(obj(run["intent"]), effectiveIntent) {
+					dependency = "OutputReferenceChanged"
+				}
+			}
+		}
 	}
 	eligible := dependency == ""
 	logger.V(1).Info("dependencies evaluated", "event", "dependency.evaluated", "eligible", eligible, "reason", dependency)
@@ -385,7 +400,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			changed = changed || !current
 		}
 	}
-	target := desiredExecution{intent: d, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
+	target := desiredExecution{intent: effectiveIntent, engine: desiredEngine, alias: desiredName, drift: drift, retryPolicy: s.Reconciliation.RetryPolicy}
 	if !active && desiredErr == nil && e == nil && operation != "retain" {
 		c := attemptConditions{changed: changed || !requestCurrent, suspended: s.Suspend, dependency: dependency}
 		retry, err := r.delegatedRetry(ctx, o, run, target, c)
@@ -400,7 +415,11 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		}
 		if retry != nil {
 			c.manualRetry, c.retry = true, retry
-			target.intent = copyMap(obj(run["intent"]))
+			frozen := obj(run["intent"])
+			if len(obj(frozen["inputRefs"])) > 0 && !frozenReferenceInputsMatch(frozen, effectiveIntent) {
+				return done(r.report(ctx, o, "ReconcileBlocked", "OutputReferenceChanged", "Retry requires the original output reference snapshot.", M{}))
+			}
+			target.intent = copyMap(frozen)
 			return r.scheduleNextAttempt(ctx, o, status, run, target, c)
 		}
 	}

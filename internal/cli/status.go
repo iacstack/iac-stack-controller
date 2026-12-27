@@ -258,6 +258,8 @@ func printStackStatus(out io.Writer, v stackView) error {
 	}
 	line("STACK", v.Namespace+"/"+v.Name)
 	line("STATE", v.State)
+	line("EXECUTION", v.executionDisplay)
+	line("DRIFT", v.driftDisplay)
 	if v.ReviewState != "" {
 		line("REVIEW BINDING", v.ReviewState)
 	}

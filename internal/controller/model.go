@@ -98,6 +98,15 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 		if v, present := obj(o.Object["spec"])["inputs"]; present && v == nil {
 			return nil, fmt.Errorf("inputs must be a JSON object")
 		}
+		if err := api.ValidateOutputReferences(o.GetName(), s.Inputs, s.AllowedOverrides, s.DependsOn, s.InputRefs); err != nil {
+			return nil, err
+		}
+		if err := execengine.ValidateExecutionDataNames(s.ExecutionData); err != nil {
+			return nil, err
+		}
+		if err := api.ValidateOutputNames(s.Outputs); err != nil {
+			return nil, err
+		}
 		if err := api.ValidateInputs(s.Inputs); err != nil {
 			return nil, err
 		}
@@ -116,9 +125,16 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 	intent := &execengine.Intent{
 		Stack: o.GetName(), Namespace: o.GetNamespace(), UID: string(o.GetUID()),
 		Generation: o.GetGeneration(), RevisionAnnotation: o.GetAnnotations()[revision],
-		Deleting: deleting, WorkflowRef: s.WorkflowRef, SourceRef: s.SourceRef, Inputs: s.Inputs, Operation: op,
+		Deleting: deleting, WorkflowRef: s.WorkflowRef, SourceRef: s.SourceRef, Inputs: s.Inputs, Outputs: s.Outputs, ExecutionData: s.ExecutionData, InputRefs: s.InputRefs, Operation: op,
 	}
-	return runtime.DefaultUnstructuredConverter.ToUnstructured(intent)
+	declared, err := runtime.DefaultUnstructuredConverter.ToUnstructured(intent)
+	if err != nil {
+		return nil, err
+	}
+	if op == execengine.Destroy {
+		return restoreDestroyInputs(o, declared)
+	}
+	return declared, nil
 }
 
 // Current definition for an already reserved execution. Do not rewrite
@@ -131,9 +147,9 @@ func sameDefinition(stack *unstructured.Unstructured, desired, run M) bool {
 	if !execengine.MatchesGeneration(stack, num(frozen["generation"]), run) {
 		return false
 	}
-	comparison := copyMap(frozen)
+	comparison := comparableDefinitionIntent(frozen)
 	comparison["generation"] = desired["generation"]
-	return equal(comparison, desired)
+	return equal(comparison, comparableDefinitionIntent(desired))
 }
 
 func knownTrigger(value string) bool {

@@ -4,7 +4,7 @@ description: OnDemand, precondições imutáveis, limites da fila e consulta seg
 weight: 15
 ---
 
-**v0.8.0** Cada `IaCStackRunRequest` registra uma operação com nome próprio. [Teste no Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) ou [cadastre um workflow OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
+**v0.8.5** Cada `IaCStackRunRequest` registra uma operação com nome próprio. [Teste no Kind]({{< relref "/docs/tutorials/manual-run-request" >}}) ou [cadastre um workflow OnDemand]({{< relref "/docs/tutorials/ondemand-day2" >}}).
 
 ## Cadastre uma vez, peça separadamente
 
@@ -28,7 +28,7 @@ Para strings, use `enum` ou `pattern` RE2 sobre o valor completo. Quando ambos e
 
 ## Substituições tipadas {#typed-replacements}
 
-Na v0.8, `--input KEY=VALUE` envia texto e `--input-json KEY=JSON` envia um valor JSON. No Bash, proteja o argumento inteiro com aspas simples. Informe cada chave uma vez entre as duas flags. Por exemplo, `--input replicas=2` envia a string `"2"`. Use `--input-json replicas=2` para enviar um número.
+Na v0.8.5, `--input KEY=VALUE` envia texto e `--input-json KEY=JSON` envia um valor JSON. No Bash, proteja o argumento inteiro com aspas simples. Informe cada chave uma vez entre as duas flags. Por exemplo, `--input replicas=2` envia a string `"2"`. Use `--input-json replicas=2` para enviar um número.
 
 Use o trecho apenas numa stack descartável `sizing-demo` com workflow de confiança que aceite os dois campos. Enviar o pedido pode iniciar uma operação.
 

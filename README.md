@@ -14,16 +14,17 @@ IaC Stack is **your open-source control plane for infrastructure as code**. Decl
 
 Start with one workflow. Add approval rules, dashboards and self-service as your team needs them.
 
-**[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [v0.8.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0)
+**[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart-nginx/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart-nginx/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [Latest release](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
 ## Start here · Comece aqui
 
-**Kind + Argo Workflows** is the shortest path. On Linux or WSL, use Docker and a local cluster to review one OpenTofu change. Approve the saved plan, then read `Hello from Kind` from the ServiceAccount it created. No cloud account required.
+**Kind + Argo Workflows**. [Deploy NGINX with Terraform](https://iacstack.io/docs/getting-started/quickstart-nginx/) on a local cluster. Approve the plan, open the page and scale the deployment from two replicas to five. Review and approve the drift correction back to two. No cloud account required.
 
-**Primeira vez?** O IaC Stack reúne pedidos, aprovações e resultados da sua automação no Kubernetes. Comece com **Kind + Argo Workflows**. O guia vai da criação do cluster à verificação da ServiceAccount e à limpeza do ambiente.
+**Primeira vez?** O IaC Stack reúne pedidos, aprovações e resultados da sua automação no Kubernetes. Comece com **Kind + Argo Workflows**. No [guia de NGINX com Terraform](https://iacstack.io/pt-br/docs/getting-started/quickstart-nginx/), aprove a criação, abra a página e altere o número de réplicas de duas para cinco. Revise e aprove a correção para voltar a duas.
 
 | Environment | Argo Workflows | Tekton Pipelines | Result |
 | --- | --- | --- | --- |
+| Kind · PVC · NGINX | [EN](https://iacstack.io/docs/getting-started/quickstart-nginx/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/quickstart-nginx/) | — | Terraform deployment and replica drift |
 | Kind · PVC | [EN](https://iacstack.io/docs/getting-started/quickstart/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/quickstart/) | [EN](https://iacstack.io/docs/getting-started/tekton-kind/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-kind/) | OpenTofu ServiceAccount |
 | Kubernetes · PVC | [EN](https://iacstack.io/docs/getting-started/quickstart-kubernetes/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/quickstart-kubernetes/) | [EN](https://iacstack.io/docs/getting-started/tekton-kubernetes/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-kubernetes/) | OpenTofu ServiceAccount |
 | EKS · S3 | [EN](https://iacstack.io/docs/eks-labs/s3/) · [PT-BR](https://iacstack.io/pt-br/docs/eks-labs/s3/) | [EN](https://iacstack.io/docs/getting-started/tekton-eks/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-eks/) | Terraform security group in AWS |
@@ -32,7 +33,7 @@ Argo Workflows is the default. Argo CD and Flux are optional ways to deliver the
 
 ## What needs my attention?
 
-During the Kind + Argo quickstart, ask the stack where the run stopped.
+In the OpenTofu ServiceAccount example on Kind with Argo, ask the stack where the run stopped.
 
 ```sh
 kubectl iacstack status hello-stack -n platform-system
@@ -67,6 +68,7 @@ This excerpt points to the plan. Review the single addition and approve its exac
 | --- | --- |
 | Try a follow-up change on Kind | [Repair drift](https://iacstack.io/docs/tutorials/manual-drift/) · [Submit a RunRequest](https://iacstack.io/docs/tutorials/manual-run-request/) |
 | Control when repairs can start | [Cron, intervals and remediation windows](https://iacstack.io/docs/tutorials/reconciliation-triggers/) · [Guia em português](https://iacstack.io/pt-br/docs/tutorials/reconciliation-triggers/) |
+| Use a public output as an input | [Stack references and execution metadata](docs/api-reference.md#public-outputs-and-execution-metadata) |
 | Pass a typed input for one run | [RunRequest API](docs/run-request-api.md) · [OnDemand example](examples/day2-ondemand/README.md) |
 | Generate and validate locally | [Generate a workflow](docs/generate-workflow.md) · [Gerar em português](docs/generate-workflow.pt-BR.md) · [Tekton task roles](https://iacstack.io/docs/reference/tekton-roles/) · [Integration kit](examples/orchestration/v1/README.md) |
 | Find stacks that need attention | [Fleet dashboard in Grafana](https://iacstack.io/docs/tutorials/fleet-dashboard/) · [Diagnose a stack](https://iacstack.io/docs/operations/troubleshooting/#stack-status) |

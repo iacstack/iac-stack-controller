@@ -5,7 +5,7 @@ aliases: ["/pt-br/docs/reference/qualification-v060/"]
 weight: 28
 ---
 
-**v0.8.0** Confira a tentativa atual antes de escolher uma ação. Consulte [cron e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) para configurar horários e [ciclo do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) para migração.
+**v0.8.5** Confira a tentativa atual antes de escolher uma ação. Consulte [cron e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) para configurar horários e [ciclo do Helm]({{< relref "/docs/operations/helm-lifecycle" >}}) para migração.
 
 ## Comandos de operação
 

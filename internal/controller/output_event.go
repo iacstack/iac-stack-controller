@@ -76,7 +76,11 @@ func sourceEvent(o *unstructured.Unstructured) M {
 	run := obj(status["execution"])
 	ev := obj(status["outputEvidence"])
 	d, err := Intent(o)
-	if err != nil || !equal(run["intent"], d) || !conditionTrue(o, "Ready") || yes(obj(o.Object["spec"])["suspend"]) || !o.GetDeletionTimestamp().IsZero() || run["closure"] != "Confirmed" || run["reason"] != "Verified" || !yes(ev["changed"]) || ev["workflowUID"] != run["workflowUID"] || ev["sequence"] != run["sequence"] {
+	matches := equal(run["intent"], d)
+	if len(obj(d["inputRefs"])) > 0 || d["executionData"] != nil || obj(run["intent"])["executionData"] != nil {
+		matches = sameDefinition(o, d, run)
+	}
+	if err != nil || !matches || !conditionTrue(o, "Ready") || yes(obj(o.Object["spec"])["suspend"]) || !o.GetDeletionTimestamp().IsZero() || run["closure"] != "Confirmed" || run["reason"] != "Verified" || !yes(ev["changed"]) || ev["workflowUID"] != run["workflowUID"] || ev["sequence"] != run["sequence"] {
 		return nil
 	}
 	return M{"name": o.GetName(), "uid": string(o.GetUID()), "generation": o.GetGeneration(), "revisionAnnotation": o.GetAnnotations()[revision], "intentHash": run["intentHash"], "workflowUID": run["workflowUID"], "workflow": run["workflow"], "sequence": run["sequence"], "version": ev["version"], "sha256": ev["sha256"]}

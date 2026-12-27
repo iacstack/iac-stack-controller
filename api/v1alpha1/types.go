@@ -117,12 +117,15 @@ const (
 )
 
 type StackSpec struct {
-	WorkflowRef      *WorkflowRef            `json:"workflowRef,omitempty"`
-	SourceRef        SourceRef               `json:"sourceRef"`
-	Inputs           map[string]any          `json:"inputs,omitempty"`
-	AllowedOverrides map[string]OverrideRule `json:"allowedOverrides,omitempty"`
-	DependsOn        []Dependency            `json:"dependsOn,omitempty"`
-	Suspend          bool                    `json:"suspend,omitempty"`
+	WorkflowRef      *WorkflowRef               `json:"workflowRef,omitempty"`
+	SourceRef        SourceRef                  `json:"sourceRef"`
+	Inputs           map[string]any             `json:"inputs,omitempty"`
+	Outputs          []string                   `json:"outputs,omitempty"`
+	InputRefs        map[string]OutputReference `json:"inputRefs,omitempty"`
+	ExecutionData    []string                   `json:"executionData,omitempty"`
+	AllowedOverrides map[string]OverrideRule    `json:"allowedOverrides,omitempty"`
+	DependsOn        []Dependency               `json:"dependsOn,omitempty"`
+	Suspend          bool                       `json:"suspend,omitempty"`
 	Lifecycle        struct {
 		Destroy        bool           `json:"destroy,omitempty"`
 		DeletionPolicy DeletionPolicy `json:"deletionPolicy,omitempty"`

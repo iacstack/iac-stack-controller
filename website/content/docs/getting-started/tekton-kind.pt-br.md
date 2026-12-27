@@ -12,6 +12,10 @@ Conclua o [preparo comum]({{< relref "/docs/getting-started/tekton-setup" >}}) p
 
 ## 3. Gere, valide e registre a Pipeline
 
+Se quiser visualizar a Pipeline completa, com suas tasks e steps, abra o YAML de [referência gerado pela CLI v0.8.0](https://github.com/iacstack/iac-stack-controller/blob/main/website/static/examples/tekton-lab/kind-pipeline-example.yaml). Os valores de imagem, revisão Git e ambiente são ilustrativos. **Não aplique essa cópia.** O comando abaixo gera o `workflow.yaml` correto com os seus valores.
+
+{{< lab-file "tekton-lab/kind-pipeline-example.yaml" >}}
+
 ```bash
 set -euo pipefail
 kubectl config current-context
@@ -38,6 +42,10 @@ kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ## 4. Envie a intenção da stack
 
 O exemplo usa `Continuous`. A criação da stack já dispara o plano.
+
+Se quiser visualizar a intenção completa, abra o YAML do [exemplo no repositório](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/tekton-lab/pvc-stack.yaml). O comando abaixo gera o arquivo local com os valores do seu ambiente.
+
+{{< lab-file "tekton-lab/pvc-stack.yaml" >}}
 
 ```bash
 sed "s/KIT_SHA/$KIT_SHA/g" "$LAB/pvc-stack.yaml" > "$SESSION/stack.yaml"

@@ -91,6 +91,8 @@ Wait for `deployed` before continuing.
 
 Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
 
+To see the complete manifest you will apply, expand the YAML below.
+
 {{< lab-file "kind-lab/quickstart-manual.yaml" >}}
 
 ```bash
@@ -106,7 +108,9 @@ Expect the template name and `yes`.
 
 Read the complete [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/quickstart-stack.yaml) below. `workflowRef.name` selects the template directly. `sourceRef` pins the [OpenTofu module](https://github.com/iacstack/iac-stack-controller/blob/v0.8.0/website/static/examples/kind-lab/pvc-module/main.tf) to a commit the runner checks. `inputs.message` becomes the ServiceAccount annotation. `Retain` means deleting the stack alone leaves the resource in place.
 
-{{< lab-file "kind-lab/quickstart-stack.yaml" "open" >}}
+To see the complete intent before submitting it, expand the YAML below.
+
+{{< lab-file "kind-lab/quickstart-stack.yaml" >}}
 
 ```bash
 kubectl create -f "$LAB/quickstart-stack.yaml"

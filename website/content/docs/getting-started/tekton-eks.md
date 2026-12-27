@@ -4,7 +4,7 @@ description: Create one security group without rules using Terraform and store i
 weight: 17
 ---
 
-**0.8.0 candidate · experimental Tekton.** Create one security group without rules using Terraform and store its state in S3.
+**v0.8.0 · Experimental Tekton** Create one security group without rules using Terraform and store its state in S3.
 
 Complete the [shared setup]({{< relref "/docs/getting-started/tekton-setup" >}}) for the `s3` profile. Start in a private Git repository with a fresh output directory. Check the account, region, VPC and private bucket. Charges apply. The PVC carries the plan across tasks.
 

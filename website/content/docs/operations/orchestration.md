@@ -4,7 +4,7 @@ description: Choose a trigger and check the evidence before allowing a change.
 weight: 5
 ---
 
-Development preview, 2026-12-25. Use the source tree and matching CLI. These commands inspect local files. They require no cluster.
+Version 0.8.0. Use the source tree and matching CLI. These commands inspect local files. They require no cluster.
 
 ```sh
 go build -mod=readonly -o ./iacstack ./cmd/iacstack

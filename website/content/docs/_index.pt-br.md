@@ -10,9 +10,13 @@ O IaC Stack coordena mudanças de infraestrutura a partir de intenções na API 
 
 Escolha um guia e siga até a limpeza. Use [o plugin]({{< relref "/docs/getting-started/install-cli" >}}) para revisar o plano e aprovar ou rejeitar a mudança. Use o plugin, o chart e o runner da v0.8.0 juntos.
 
-1. **[Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Crie uma ServiceAccount com OpenTofu em um cluster de testes que você já tem.
-2. **[Kind do zero]({{< relref "/docs/getting-started/quickstart" >}})** — Crie um cluster local descartável e a mesma ServiceAccount, sem conta AWS.
-3. **[EKS em sandbox]({{< relref "/docs/eks-labs" >}})** — Crie um Security Group com Terraform e Pod Identity. Use uma conta AWS descartável. A política EC2 restrita aguarda validação no EKS. Há custos.
+| Ambiente | Argo Workflows | Tekton experimental |
+| --- | --- | --- |
+| Kind · PVC | [Criar ServiceAccount]({{< relref "/docs/getting-started/quickstart" >}}) | [Criar ServiceAccount]({{< relref "/docs/getting-started/tekton-kind" >}}) |
+| Kubernetes · StorageClass | [Criar ServiceAccount]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Criar ServiceAccount]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) |
+| EKS · S3 | [Criar Security Group]({{< relref "/docs/eks-labs/s3" >}}) | [Criar Security Group]({{< relref "/docs/getting-started/tekton-eks" >}}) |
+
+Comece pelo Kind para testar sem AWS. No Kubernetes, escolha uma classe de armazenamento disponível. Os dois roteiros usam OpenTofu. No EKS, o Terraform cria um Security Group sem regras. O S3 guarda o estado e, no Argo, os artefatos privados. Use uma conta de laboratório. Há custos de AWS.
 
 [Avalie os requisitos de adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}).
 

@@ -4,7 +4,7 @@ description: Crie uma ServiceAccount com OpenTofu em um cluster existente usando
 weight: 16
 ---
 
-**Candidata 0.8.0 · Tekton experimental.** Crie uma ServiceAccount com OpenTofu em um cluster existente usando a StorageClass da plataforma.
+**v0.8.0 · Tekton experimental** Crie uma ServiceAccount com OpenTofu em um cluster existente usando a StorageClass da plataforma.
 
 Conclua o [preparo comum]({{< relref "/docs/getting-started/tekton-setup" >}}) para o perfil `pvc` antes de começar. Use um repositório Git privado e uma pasta nova. Defina `SC` com a classe usada nos dois PVCs. Em EKS Auto Mode, confira o provisionador `ebs.csi.eks.amazonaws.com`.
 

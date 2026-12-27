@@ -4,7 +4,7 @@ description: Use OpenTofu e aprovação manual em um cluster de testes que você
 weight: 9
 ---
 
-**Candidata v0.8.0. Aguarde homologação e publicação.** Use o plugin, o chart, o runner e os manifestos desta versão. Pare se faltar algum arquivo.
+**v0.8.0** Use o plugin, o chart, o runner e os manifestos desta versão. Pare se faltar algum arquivo.
 
 Você vai revisar um plano do OpenTofu e decidir se cria a ServiceAccount `hello-stack` no namespace `iacstack-quickstart`. Acompanhe tudo pelo kubectl. Quem lê o Workflow pode ver o plano. Use apenas dados de exemplo.
 
@@ -12,7 +12,7 @@ Você vai revisar um plano do OpenTofu e decidir se cria a ServiceAccount `hello
 
 Abra o Bash no Linux ou WSL x86-64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
 
-Use um cluster de testes isolado e descartável, com kubeconfig exclusivo. Você precisa de nós Linux AMD64, permissões para instalar CRDs, RBAC e charts e acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Volumes e nós podem gerar custos. A homologação por provedor está pendente. Para criar um Security Group real no EC2, use o [EKS em sandbox]({{< relref "/docs/eks-labs" >}}).
+Use um cluster de testes isolado e descartável, com kubeconfig exclusivo. Você precisa de nós Linux AMD64, permissões para instalar CRDs, RBAC e charts e acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Volumes e nós podem gerar custos. Confira o provisionamento dinâmico na StorageClass padrão antes de começar. Para criar um Security Group real no EC2, use o [EKS em sandbox]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
 set -e

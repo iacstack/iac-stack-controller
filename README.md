@@ -5,11 +5,11 @@
 
 [![Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Latest release](https://img.shields.io/github/v/release/iacstack/iac-stack-controller)](https://github.com/iacstack/iac-stack-controller/releases/latest) [![Pre-1.0](https://img.shields.io/badge/status-pre--1.0-orange.svg)](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
-**Infrastructure orchestration on Kubernetes** · Development preview
+**Infrastructure orchestration on Kubernetes** · v0.8.0
 
 [Run on demand](website/content/docs/operations/orchestration.md#run-on-demand) · [Monitor and repair drift](website/content/docs/operations/orchestration.md#monitor-and-repair-drift)
 
-**Orquestração de infraestrutura no Kubernetes** · Prévia em desenvolvimento
+**Orquestração de infraestrutura no Kubernetes** · v0.8.0
 
 [Executar sob demanda](website/content/docs/operations/orchestration.pt-br.md#executar-sob-demanda) · [Monitorar e corrigir drift](website/content/docs/operations/orchestration.pt-br.md#monitorar-e-corrigir-drift)
 
@@ -17,7 +17,7 @@
 
 [Local integration kit](examples/orchestration/v1/README.md) · [Consumer contract](docs/design/rfc-011-consumer-compatibility.md)
 
-> The v0.8.0 guides require matching assets from [official releases](https://github.com/iacstack/iac-stack-controller/releases). If any are missing, wait for publication.
+> Download the matching [v0.8.0 release assets](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.0) before starting.
 
 IaC Stack is a Kubernetes controller that orchestrates provisioning with Terraform and OpenTofu, configuration with Ansible, and routines triggered on a schedule or through the API.
 
@@ -33,15 +33,17 @@ Review a plain-text plan with `kubectl iacstack` and approve or reject it before
 | --- | --- | --- |
 | [Existing Kubernetes](website/content/docs/getting-started/quickstart-kubernetes.md) | Create a ServiceAccount with OpenTofu in an isolated test cluster. | [Kubernetes existente](website/content/docs/getting-started/quickstart-kubernetes.pt-br.md) |
 | [Kind from scratch](website/content/docs/getting-started/quickstart.md) | Start a disposable local cluster and create the same ServiceAccount without AWS. | [Kind do zero](website/content/docs/getting-started/quickstart.pt-br.md) |
-| [EKS sandbox](website/content/docs/eks-labs/_index.md) | Create a security group with Terraform and Pod Identity. Use a disposable account. The scoped EC2 policy awaits EKS validation. AWS charges apply. | [EKS em sandbox](website/content/docs/eks-labs/_index.pt-br.md) |
+| [EKS sandbox](website/content/docs/eks-labs/s3.md) | Create a security group with Terraform and Pod Identity. Use a disposable account. S3 holds Terraform state and private plan artifacts. AWS charges apply. | [EKS em sandbox](website/content/docs/eks-labs/s3.pt-br.md) |
 
-Nos três guias, use o [plugin](website/content/docs/getting-started/install-cli.pt-br.md) para revisar o plano e aprovar ou rejeitar a mudança. O estado fica em um volume persistente. No EKS, use uma conta descartável. A política EC2 restrita aguarda validação no EKS. Há custos. Use os pacotes da v0.8.0. Pare se faltar algum arquivo.
+Argo Workflows is the default. With experimental Tekton, use [Kind](website/content/docs/getting-started/tekton-kind.md), [Kubernetes](website/content/docs/getting-started/tekton-kubernetes.md) or [EKS](website/content/docs/getting-started/tekton-eks.md).
+
+[Compare os seis Quickstarts](https://iacstack.io/pt-br/docs/getting-started/). O Kind e o Kubernetes usam PVC. No EKS, o Terraform grava o estado no S3 e cria um único Security Group sem regras. Há custos de AWS.
 
 ## Migration from v0.6.0
 
-The v0.8 candidate adds [native JSON inputs](docs/api-reference.md#native-json-inputs) and typed [RunRequest overrides](docs/run-request-api.md). Qualification is pending.
+Version 0.8.0 adds [native JSON inputs](docs/api-reference.md#native-json-inputs) and typed [RunRequest overrides](docs/run-request-api.md).
 
-A candidata v0.8 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md). A homologação está pendente.
+A v0.8 inclui [inputs JSON nativos](website/content/docs/reference/iacstack-api.pt-br.md) e [overrides tipados](website/content/docs/reference/run-requests.pt-br.md).
 
 The [v0.8.0 migration guide](website/content/docs/operations/helm-lifecycle.md) covers schema updates, static aliases, native profiles and rollback limits. Version 0.6.0 introduced [periodic remediation windows, delegated retry and dependency checks](website/content/docs/reference/qualification-v060.md) ([português](website/content/docs/reference/qualification-v060.pt-br.md)). Argo remains the default. [Tekton](examples/tekton/README.md) is experimental and opt-in. The v0.7 design lets platform authors mark evidence producers in their own Pipeline graph. See [task roles](website/content/docs/reference/tekton-roles.md) and [papéis das tarefas](website/content/docs/reference/tekton-roles.pt-br.md). A Tekton-only installation needs Tekton Pipelines and the controller, with no Argo dependency. Upgrade all seven CRDs before upgrading Helm.
 
@@ -155,7 +157,7 @@ Workflow registrations use `executionBinding`, `executionProgress`, `authorizati
 
 | Scenario | What you'll see | Kind | EKS |
 | --- | --- | --- | --- |
-| Managed manual approval | Review the exact plan before apply. | [Kind quickstart](website/content/docs/getting-started/quickstart.md) | [EKS quickstart](website/content/docs/eks-labs/_index.md) |
+| Managed manual approval | Review the exact plan before apply. | [Kind quickstart](website/content/docs/getting-started/quickstart.md) | [EKS quickstart](website/content/docs/eks-labs/s3.md) |
 | Direct apply | Automatically apply a change in a separate lab. | [Kind labs](https://iacstack.io/docs/labs/) | [Direct apply](https://iacstack.io/docs/eks-labs/direct-apply/) |
 | Native Argo approval | Explore the separate approval flow and optional HTML report on EKS. | [Argo approval](https://iacstack.io/docs/kind-labs/#1-manual-approval) | [HTML plan review](https://iacstack.io/docs/eks-labs/manual-approval/) |
 | OPA governance | Evaluate the plan against a Rego policy and act on the decision. | [OPA governance](https://iacstack.io/docs/kind-labs/#2-opa-governance) | [OPA governance](https://iacstack.io/docs/eks-labs/opa-governance/) |

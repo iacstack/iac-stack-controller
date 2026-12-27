@@ -4,7 +4,7 @@ description: Use OpenTofu and manual approval in an isolated test cluster you al
 weight: 9
 ---
 
-**v0.8.0 candidate. Wait for qualification and publication.** Use the plugin, chart, runner and manifests from this release. Stop if any matching file is missing.
+**v0.8.0** Use the plugin, chart, runner and manifests from this release. Stop if any matching file is missing.
 
 You will review an OpenTofu plan and decide whether to create the `hello-stack` ServiceAccount in `iacstack-quickstart`. You can do this with kubectl. Workflow readers can see the plan, so use sample data only.
 
@@ -12,7 +12,7 @@ You will review an OpenTofu plan and decide whether to create the `hello-stack` 
 
 Use Bash on Linux or WSL x86-64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
 
-Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Provider qualification is pending. For a real EC2 security group, use the [EKS sandbox]({{< relref "/docs/eks-labs" >}}).
+Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Verify dynamic provisioning with the default StorageClass before starting. For a real EC2 security group, use the [EKS sandbox]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
 set -e

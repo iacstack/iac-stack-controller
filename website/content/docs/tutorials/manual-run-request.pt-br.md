@@ -4,7 +4,7 @@ description: Confira um pedido sem alterações, um input inválido e uma mudan�
 weight: 66
 ---
 
-**Exercício da candidata, pendente de homologação.** Use um laboratório novo no [Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs" >}}) com controller, CLI e runner da mesma candidata. O controller v0.6.0 pode iniciar uma execução GitOps adicional. O runner v0.4.0 não lê `intent.runRequest`. Este teste usa o Kubernetes diretamente. A entrega por EventBridge exige teste separado.
+**Exercício opcional para a v0.8.0.** Use um laboratório novo no [Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs" >}}) com controller, CLI e runner da mesma versão. O controller v0.6.0 pode iniciar uma execução GitOps adicional. O runner v0.4.0 não lê `intent.runRequest`. Este teste usa o Kubernetes diretamente. A entrega por EventBridge exige teste separado.
 
 ## 1. Confira o alvo e as permissões
 

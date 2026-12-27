@@ -6,7 +6,7 @@ weight: 31
 
 **v0.8.0.** Start after [plugin verification]({{< relref "/docs/getting-started/install-cli" >}}). Use a new directory on Linux or WSL with Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq and sha256sum.
 
-> Use a disposable account and a dedicated EKS Auto Mode cluster. AWS charges apply. Isolate the bucket and limit use of the runner service account. The EC2 and S3 permissions [await real validation]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
+> Use a disposable account and a dedicated EKS Auto Mode cluster. AWS charges apply. Isolate the bucket and limit use of the runner service account. [Check EC2 and S3 permissions]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
 
 Require EKS Pod Identity with session tags, Linux amd64 nodes, outbound access to GitHub, GHCR, Terraform Registry and AWS, and empty lab namespaces. Arrange private trusted HTTPS access to Argo Server and a short-lived reviewer token with your platform team. Helm alone cannot provide these. The operator needs cluster installation, IAM role management, PassRole, S3 and EKS association permissions.
 
@@ -86,7 +86,7 @@ helm install argo-workflows argo-workflows \
   --set server.secure=true --set 'server.authModes[0]=client' --wait --timeout 5m
 ```
 
-[Review the manifests](https://github.com/iacstack/iac-stack-controller/tree/f3c666224de7881d96cb69c02d008fc1de344571/website/static/examples/eks-lab). The runner account can create and patch step results.
+[Review the manifests](https://github.com/iacstack/iac-stack-controller/tree/v0.8.0/website/static/examples/eks-lab). The runner account can create and patch step results.
 
 ```bash
 REF=v0.8.0

@@ -57,3 +57,11 @@ kubectl -n "$EXEC" delete pipeline "$WF"
 ```
 
 The platform removes only completed PipelineRuns, expired reviews, temporary permissions and dedicated volumes after checking ownership and locks. Keep the versioned bucket and shared EKS. Dispose only of the Kind cluster created for this test.
+
+
+Only for the Kind cluster created in this guide, confirm its name and context before removing the local cluster.
+
+```bash
+test "$(kubectl config current-context)" = kind-tekton-lab &&
+  kind delete cluster --name tekton-lab
+```

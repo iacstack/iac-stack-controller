@@ -4,7 +4,7 @@ description: Escolha o disparo e confira a evidência antes de permitir uma muda
 weight: 5
 ---
 
-Prévia em desenvolvimento, 25/12/2026. Use o código e a CLI da mesma revisão. Os comandos inspecionam arquivos locais e dispensam cluster.
+Versão 0.8.0. Use o código e a CLI da mesma revisão. Os comandos inspecionam arquivos locais e dispensam cluster.
 
 ```sh
 go build -mod=readonly -o ./iacstack ./cmd/iacstack

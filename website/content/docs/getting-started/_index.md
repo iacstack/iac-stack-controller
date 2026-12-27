@@ -5,17 +5,26 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-**v0.8.0 candidate.** Wait for qualification and release assets.
+**IaC Stack v0.8.0**
 
 Choose one guide and follow it through cleanup. Use [the plugin]({{< relref "/docs/getting-started/install-cli" >}}) to review the plan and approve or reject the change. Use the v0.8.0 plugin, chart and runner together.
 
-1. **[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — Create a ServiceAccount with OpenTofu in a test cluster you already have.
-2. **[Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}})** — Create a disposable local cluster and the same ServiceAccount without an AWS account.
-3. **[EKS sandbox]({{< relref "/docs/eks-labs" >}})** — Create a security group using Terraform and Pod Identity. Use a disposable AWS account. The scoped EC2 policy awaits EKS validation. Charges apply.
+| Environment | Argo Workflows | Experimental Tekton |
+| --- | --- | --- |
+| Kind · PVC | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kind" >}}) |
+| Kubernetes · StorageClass | [Create ServiceAccount]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Create ServiceAccount]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) |
+| EKS · S3 | [Create security group]({{< relref "/docs/eks-labs/s3" >}}) | [Create security group]({{< relref "/docs/getting-started/tekton-eks" >}}) |
+
+Start with Kind to try the controller without AWS. On existing Kubernetes, choose an available StorageClass. Both guides use OpenTofu. On EKS, Terraform creates one security group without rules. S3 stores Terraform state and, for Argo, private artifacts. Use a sandbox account. AWS charges apply.
 
 Approval applies to the reviewed plan. Before changing the resource, the runner still needs controller authorization and a successful claim.
 
-**Experimental Tekton quickstarts** · [Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
+## What you register
+
+- **Argo** uses a release WorkflowTemplate. Review the YAML and register the template before creating the stack. On EKS, read the private plan through Argo Server.
+- **Tekton** uses the CLI to generate the Pipeline. Complete the [platform setup]({{< relref "/docs/getting-started/tekton-setup" >}}), test the contract and commit the Pipeline before submitting intent.
+
+To [generate a workflow locally]({{< relref "/docs/getting-started/generate" >}}), choose the engine and backend. The offline test requires no cluster access.
 
 ## Configuration and next steps
 

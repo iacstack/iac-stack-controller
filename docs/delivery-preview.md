@@ -8,8 +8,8 @@ or confer approval. No existing candidate is enrolled.
 ## Human operation and five handoffs
 
 [Workflow inventory and migration checklist](delivery-workflows.md).
-This is the proposed default after review. The current implementation runs
-on a design PR and has no production admission or publication authority.
+This is the proposed default after review. The source workflow activates only on its configured events. Production
+packaging and publication remain subject to the existing gate.
 The roles below are responsibilities. A person can perform every step
 through the same commands, reviews and GitHub Actions controls, subject to
 the existing separation of duties. Optional agent definitions and guidance
@@ -128,11 +128,11 @@ fixture checks, with both environments NOT_RUN. A hard cancellation can stop
 even a finalizer. A missing verdict must block the protected collector.
 
 GitHub [requires the dispatch file on the default branch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
-This PR uses pull_request only. No pre-merge dispatch or publisher.
+This workflow uses pull_request and protected homologation pushes. No publisher.
 The current kind-parity group permits replacement of a pending run even
 with cancel-in-progress disabled. Do not send diagnostics there during
 homologation. Give each preview run and attempt a separate diagnostic group.
-The plan proposes one delivery-homologation group for official cycles and
+The source workflow serializes pushes in delivery-homologation. Retain
 the existing publish-release group across versions for authorized writers.
 After G3, coordinate migration of **all** entry points under a common protected
 admission lock before enabling them. The [queue max option](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
@@ -213,9 +213,9 @@ habilita infraestrutura. A adoção depende da revisão G3.
 
 ## Disposable integration comparison / Comparação descartável
 
-On the same-repository design branch only, eight separate GitHub-hosted
+On the design PR and homologation events, eight separate GitHub-hosted
 workers run the complete versioned Kind suites via the same run_group
-adapter as local execution. The fixture job remains independent. The
+adapter as local execution. The fixture job runs first. The
 always-run coverage job checks exact group membership, checkout SHA/tree,
 catalog, workflow, run and attempt, exit, cleanup and matrix result.
 A rerun across attempts requires a fresh full matrix. Run cycle.py check
@@ -224,7 +224,7 @@ Raw logs expire with the worker. Their fingerprints aid correlation only.
 PR code controls this evidence, so no protected consumer can reuse it for
 approval. Other branches skip integration and cannot claim complete coverage.
 
-A comparação roda em máquinas efêmeras do GitHub na branch de desenho.
+A comparação usa máquinas efêmeras do GitHub em PRs e na homologação.
 O resumo exige a matriz inteira na mesma tentativa, com limpeza comprovada.
 Os resultados do PR servem apenas para diagnóstico. EKS permanece NOT_RUN.
 
@@ -241,3 +241,51 @@ not cover installation, upgrade or rollback of a signed final bundle.
 O teste gera seis ZIPs e um chart temporários. Executa a CLI Linux x64
 extraída e valida os perfis Kind offline de Argo e Tekton. Instalação,
 upgrade e rollback dos bytes finais continuam pendentes de custódia aprovada.
+
+## Protected source cutover
+
+1. Review the exact source PR, workflow changes and evidence. Confirm
+   both status contexts come from the GitHub Actions app (15368) and
+   validate the [proposed rule](../tools/delivery/homologation-ruleset.json)
+   with repository administrators. Target only test/release-homologation.
+   Require strict up-to-date checks, linear history, PR review workflow,
+   deletion and force-push prevention and no bypass actors. Bootstrap only
+   from the verified main commit with the ruleset already in force. Creation
+   cannot authorize qualification. Read back the effective rules and
+   current head. Stop if protection or the app identity cannot be verified.
+2. For dev/* PRs the router always adds Go, contract and smoke checks to
+   the path-based selection. PRs targeting the homologation branch and
+   those leaving it for main additionally run the full source comparison
+   on the merge ref. The original design PR exercises the exact head.
+   Require CI gate and coverage. Admit only one reviewed change at a time.
+   Close or expressly abandon the current slot before advancing it.
+3. A push to the protected branch uses the exact integrated SHA. Source
+   verification checks protection, workflow identity and branch tip before
+   and after testing. A displaced or incomplete run supplies no reusable
+   result. Require a full fresh attempt if any group is lost. A reviewer
+   can independently recheck an entire successful push from the matching
+   clean checkout using the public API with the following command.
+
+```sh
+python3 -B tools/delivery/origin.py --run "$RUN_ID" --attempt "$ATTEMPT"
+```
+
+The output records the complete catalog and successful job identities.
+Verify the reviewed harness and run summary before relying on the result.
+API errors, missing checks and old attempts fail closed. Keep the reviewed
+record under existing retention controls. Selective diagnostics remain
+local. A passing source receipt cannot authorize publication or replace
+the current mandatory release evidence. EKS is optional for source review.
+The ordinary release gate still requires its approved EKS scope and cleanup.
+The protected release process remains unchanged until migration of custody,
+producer, exact-byte acceptance and approval controls is proved separately.
+
+## Ativação da homologação
+
+Confira os contextos CI gate e coverage e o aplicativo emissor antes de
+aplicar a regra exclusiva da homologação. Crie a branch protegida a partir
+da main conferida, sem exceção para usuários. A criação isolada não
+qualifica uma candidata. Admita uma alteração por vez. Confirme os
+resultados do SHA integrado com origin.py. Falta de prova, consulta
+indisponível ou alteração da ponta bloqueiam o reaproveitamento. A
+publicação continua subordinada às exigências atuais de G1 e G2.

@@ -1,23 +1,17 @@
-name: Delivery cycle rehearsal
+name: Controller source qualification
 on:
   pull_request:
-    paths:
-      - 'tools/delivery/**'
-      - 'docs/delivery-preview.md'
-      - 'docs/delivery-workflows.md'
-      - '.github/workflows/delivery-preview.yml'
-      - 'tests/e2e/parity/suite.py'
-      - 'tests/e2e/qualification.py'
-      - 'tests/e2e/run.py'
-      - '.github/ci/release-gate.py'
-      - '.github/ci/scope.py'
+    branches: [main, test/release-homologation]
+  push:
+    branches: [test/release-homologation]
 concurrency:
-  group: delivery-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+  group: ${{ github.event_name == 'push' && 'delivery-homologation' || format('delivery-diagnostic-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   preview:
+    if: github.event_name == 'push' || github.base_ref == 'test/release-homologation' || github.head_ref == 'test/release-homologation' || github.head_ref == 'dev/delivery-cycle-preview'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -26,6 +20,8 @@ jobs:
           persist-credentials: false
       - name: Install test dependency
         run: python3 -m pip install PyYAML==6.0.3
+      - name: Check event and protected admission
+        run: python3 -B tools/delivery/hosted.py preflight
       - name: Replay local delivery checks without credentials or publication
         id: rehearsal
         run: python3 -B tools/delivery/cycle.py check
@@ -35,7 +31,8 @@ jobs:
           REHEARSAL_OUTCOME: ${{ steps.rehearsal.outcome }}
         run: python3 -B tools/delivery/cycle.py preview-result
   integration:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dev/delivery-cycle-preview'
+    needs: preview
+    if: needs.preview.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 160
     strategy:
@@ -54,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: python3 -m pip install PyYAML==6.0.3
       - uses: actions/setup-go@v5
@@ -71,35 +68,38 @@ jobs:
       - name: Run existing suite and check cleanup
         id: real
         env:
-          PRODUCT_SHA: ${{ github.event.pull_request.head.sha }}
+          PRODUCT_SHA: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
           GROUP: ${{ matrix.group }}
         run: python3 -Bu tools/delivery/hosted.py run --group "$GROUP"
   coverage:
-    if: ${{ always() && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dev/delivery-cycle-preview' }}
-    needs: integration
+    if: ${{ always() && (github.event_name == 'push' || github.base_ref == 'test/release-homologation' || github.head_ref == 'test/release-homologation' || github.head_ref == 'dev/delivery-cycle-preview') }}
+    needs: [preview, integration, archives]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: python3 -m pip install PyYAML==6.0.3
-      - name: Require complete diagnostic evidence
+      - name: Require complete Kind group evidence and archive checks
         if: ${{ always() }}
         env:
-          PRODUCT_SHA: ${{ github.event.pull_request.head.sha }}
+          PRODUCT_SHA: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
+          PREFLIGHT_RESULT: ${{ needs.preview.result }}
+          ARCHIVES_RESULT: ${{ needs.archives.result }}
           MATRIX_RESULT: ${{ needs.integration.result }}
           RECEIPTS: ${{ toJSON(needs.integration.outputs) }}
         run: python3 -B tools/delivery/hosted.py aggregate
   archives:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dev/delivery-cycle-preview'
+    needs: preview
+    if: needs.preview.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - run: python3 -m pip install PyYAML==6.0.3
       - uses: actions/setup-go@v5
@@ -108,5 +108,5 @@ jobs:
           cache: false
       - name: Build once and consume disposable CLI and Helm archives
         env:
-          PRODUCT_SHA: ${{ github.event.pull_request.head.sha }}
+          PRODUCT_SHA: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
         run: python3 -Bu tools/delivery/archives.py --version v99.0.0-rc.1 --previous v98.0.0

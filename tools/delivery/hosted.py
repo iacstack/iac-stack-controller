@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Diagnostic receipts for one disposable PR matrix. Never release evidence."""
+"""Source receipts for one isolated Kind matrix. Never release evidence."""
 import argparse
 import json
 import os
@@ -9,6 +9,23 @@ import subprocess
 import tempfile
 
 import cycle as c
+import origin
+
+
+def admission():
+    env = os.environ
+    c.need(env["GITHUB_REPOSITORY"] == origin.REPO, "Wrong repository")
+    if env["GITHUB_EVENT_NAME"] == "pull_request":
+        return "pr-diagnostic-only"
+    c.need(env["GITHUB_EVENT_NAME"] == "push" and env["GITHUB_REF"] == origin.REF
+           and env["GITHUB_REF_PROTECTED"] == "true"
+           and env["GITHUB_WORKFLOW_REF"] == origin.REPO + "/" + origin.PATH + "@" + origin.REF
+           and env["GITHUB_WORKFLOW_SHA"] == env["GITHUB_SHA"], "Wrong source workflow")
+    source = c.gate["source_id"](c.ROOT)
+    c.need(source["candidateSHA"] == env["GITHUB_SHA"], "Wrong checkout")
+    origin.current(source["candidateSHA"], source["candidateTree"], origin.api)
+    return "protected-source-only"
+
 
 
 def key(group):
@@ -19,7 +36,7 @@ def scope():
     source = c.gate["source_id"](c.ROOT)
     c.need(source["candidateSHA"] == os.environ["PRODUCT_SHA"], "Checkout mismatch")
     c.need(not subprocess.check_output(["git", "status", "--porcelain"]), "Dirty checkout")
-    return dict(source, run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+    return dict(source, event=os.environ["GITHUB_EVENT_NAME"], ref=os.environ["GITHUB_REF"], run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
                 workflow=os.environ["GITHUB_WORKFLOW_SHA"], repository=os.environ["GITHUB_REPOSITORY"],
                 catalog=c.digest(c.encode(c.catalog())), platform="ubuntu-24.04/X64", kind="v0.30.0")
 
@@ -27,9 +44,9 @@ def scope():
 def run(group):
     before = scope()
     c.need(__debug__ and not os.getenv("PYTHONOPTIMIZE") and os.environ["RUNNER_ARCH"] == "X64"
-           and os.environ["GITHUB_EVENT_NAME"] == "pull_request" and c.empty()
+           and os.environ["GITHUB_EVENT_NAME"] in ("push", "pull_request") and c.empty()
            and not any(k.startswith(("AWS_", "GH_TOKEN", "GITHUB_TOKEN")) for k in os.environ),
-           "Expected empty credential-free PR worker")
+           "Expected empty credential-free Kind worker")
     cases = c.catalog()[group]
     with tempfile.TemporaryDirectory(dir=os.environ["RUNNER_TEMP"]) as tmp:
         folder = Path(tmp)
@@ -67,15 +84,23 @@ def aggregate(expected, matrix, outputs):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["run", "aggregate"])
+    parser.add_argument("action", choices=["run", "aggregate", "preflight"])
     parser.add_argument("--group", choices=c.catalog())
     args = parser.parse_args()
     os.chdir(c.ROOT)
+    if args.action == "preflight":
+        print(admission())
+        return
     if args.action == "run":
         return run(args.group)
     try:
         report = aggregate(scope(), os.environ["MATRIX_RESULT"], json.loads(os.environ["RECEIPTS"]))
-    except (KeyError, TypeError, ValueError, subprocess.CalledProcessError):
+        report["evidence"] = admission()
+        report["archives"] = os.environ["ARCHIVES_RESULT"]
+        report["preflight"] = os.environ["PREFLIGHT_RESULT"]
+        if report["archives"] != "success" or report["preflight"] != "success":
+            report["verdict"] = "FAIL"
+    except (KeyError, TypeError, ValueError, OSError, subprocess.CalledProcessError):
         report = aggregate({}, "invalid", {})
     c.emit(report)
 

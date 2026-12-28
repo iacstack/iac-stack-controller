@@ -174,6 +174,12 @@ def self_test():
         assert not classify(paths)["smoke"], paths
     assert kind_profile([], full=True) == "full"
 
+def required_pr_checks(selected, head, base):
+    if head.startswith("dev/") or "test/release-homologation" in (head, base):
+        selected.update(go=True, contract=True, smoke=True)
+    return selected
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--full", action="store_true")
@@ -189,6 +195,8 @@ def main():
         if reused:
             selected["smoke"] = False
             print("Verified scoped Kind jobs from run " + str(reused), file=sys.stderr)
+    if os.getenv("GITHUB_EVENT_NAME") == "pull_request":
+        required_pr_checks(selected, os.environ["GITHUB_HEAD_REF"], os.environ["GITHUB_BASE_REF"])
     for key, value in selected.items():
         print(f"{key}={'true' if value else 'false'}")
     print(f"kind_profile={kind_profile(paths, full=args.full)}")

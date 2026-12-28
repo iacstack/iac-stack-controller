@@ -197,11 +197,15 @@ class Delivery(unittest.TestCase):
         import yaml
         workflow = yaml.safe_load((c.ROOT / ".github/workflows/delivery-preview.yml").read_bytes())
         trigger = workflow.get("on", workflow.get(True))
-        self.assertEqual(set(trigger), {"pull_request"})
+        self.assertEqual(set(trigger), {"pull_request", "push"})
+        self.assertEqual(trigger["push"]["branches"], [c.BRANCH])
+        self.assertIn(c.BRANCH, trigger["pull_request"]["branches"])
         self.assertEqual(workflow["permissions"], {"contents": "read"})
         self.assertIn("always()", workflow["jobs"]["preview"]["steps"][-1]["if"])
         queues = c.queues()
-        self.assertEqual(workflow["concurrency"], queues["diagnostic"])
+        self.assertFalse(workflow["concurrency"]["cancel-in-progress"])
+        for name in ["delivery-homologation", "delivery-diagnostic", "github.run_id", "github.run_attempt"]:
+            self.assertIn(name, workflow["concurrency"]["group"])
         self.assertIn("github.run_id", queues["diagnostic"]["group"])
         self.assertNotIn("kind-parity", {q["group"] for q in queues.values()})
         self.assertEqual(len({q["group"] for q in queues.values()}), 3)
@@ -375,6 +379,66 @@ class Migration(unittest.TestCase):
         self.assertEqual(plan["kind"], c.catalog())
         self.assertEqual(plan["eks"]["status"], "NOT_RUN")
         self.assertEqual(plan["package"]["publication"], "DISABLED")
+
+
+class ProtectedSource(unittest.TestCase):
+    def test_dev_and_homologation_checks(self):
+        for head, base in [("dev/example", "main"), ("fix/example", c.BRANCH), (c.BRANCH, "main")]:
+            result = c.ROUTER["required_pr_checks"]({"security": True}, head, base)
+            self.assertTrue(all(result[k] for k in ("go", "contract", "smoke", "security")))
+
+    def test_event_boundary(self):
+        import hosted
+        import origin
+        env = dict(GITHUB_REPOSITORY=origin.REPO, GITHUB_EVENT_NAME="pull_request")
+        with patch.dict(os.environ, env, clear=True):
+            self.assertEqual(hosted.admission(), "pr-diagnostic-only")
+        sha = c.gate["source_id"](c.ROOT)["candidateSHA"]
+        env.update(GITHUB_EVENT_NAME="push", GITHUB_REF=origin.REF, GITHUB_REF_PROTECTED="true",
+                   GITHUB_WORKFLOW_REF=origin.REPO + "/" + origin.PATH + "@" + origin.REF,
+                   GITHUB_SHA=sha, GITHUB_WORKFLOW_SHA=sha)
+        with patch.object(origin, "current") as remote, patch.dict(os.environ, env, clear=True):
+            self.assertEqual(hosted.admission(), "protected-source-only")
+            remote.assert_called_once()
+            for key in env:
+                with patch.dict(os.environ, {key: "other"}), self.assertRaises(ValueError):
+                    hosted.admission()
+
+    def test_source_reuse(self):
+        import origin
+        sha, tree = "a"*40, "b"*40
+        source = dict(candidateSHA=sha, candidateTree=tree)
+        repo = dict(full_name=origin.REPO)
+        run = dict(id=35, run_attempt=2, event="push", repository=repo, head_repository=repo,
+                   path=origin.PATH, head_branch=c.BRANCH, head_sha=sha, status="completed", conclusion="success")
+        names = ["preview", "coverage", "archives"] + ["integration (" + g + ")" for g in c.catalog()]
+        jobs = [dict(id=i+1, name=n, run_id=35, run_attempt=2, head_sha=sha, labels=["ubuntu-24.04"],
+                     status="completed", conclusion="success") for i, n in enumerate(names)]
+        branch = dict(name=c.BRANCH, protected=True, commit=dict(sha=sha))
+        policy = c.read(c.ROOT / "tools/delivery/homologation-ruleset.json")
+        self.assertEqual(policy["conditions"], {"ref_name": {"include": [origin.REF], "exclude": []}})
+        self.assertEqual(policy["bypass_actors"], [])
+        self.assertEqual(policy["enforcement"], "active")
+        rules = policy["rules"]
+        data = {"actions/runs/35": run, "actions/runs/35/attempts/2/jobs?per_page=100":
+                dict(jobs=jobs, total_count=len(jobs)), "branches/test%2Frelease-homologation": branch,
+                "git/commits/" + sha: dict(tree=dict(sha=tree)), "rules/branches/test%2Frelease-homologation": rules}
+
+        def verify():
+            return origin.verify(source, 35, 2, data.__getitem__)
+
+        self.assertEqual(verify()["cases"], c.ids(c.catalog()))
+        for target, change in [(branch, dict(protected=False)), (branch, dict(commit=dict(sha="e"*40))),
+                               (run, dict(event="pull_request")), (run, dict(run_attempt=3)),
+                               (run, dict(head_repository=dict(full_name="fork/project"))),
+                               (jobs[3], dict(conclusion="skipped")), (jobs[1], dict(run_attempt=1)),
+                               (jobs[2], dict(name="preview")), (jobs[1], dict(id=1)),
+                               (source, dict(candidateTree="c"*40))]:
+            with patch.dict(target, change), self.assertRaises(ValueError):
+                verify()
+        rules.pop()
+        with self.assertRaises(ValueError):
+            verify()
 
 
 if __name__ == "__main__":

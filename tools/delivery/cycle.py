@@ -82,7 +82,7 @@ def command(group, cases, dest):
 
 
 def dev(paths):
-    scope = ROUTER["classify"](paths)
+    scope = ROUTER["required_pr_checks"](ROUTER["classify"](paths), "dev/local", "main")
     checks = [name for name, selected in scope.items() if selected]
     return dict(checks=checks, profile=ROUTER["kind_profile"](paths) if scope["smoke"] else None,
                 qualification=False)

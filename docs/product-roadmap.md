@@ -133,6 +133,27 @@ A minimal intent should need only the resource identity and source reference, wh
 - Test golden snapshots and machine-readable compatibility for pending, running, manual approval, success, rejection, failure, drift, expired/closed/identity-changed reviews, unknown/incomplete observations, missing optional fields, wide identifiers, and terminal/non-interactive streams. Include negative tests for stale plan/revision/attempt or changed identity; no action suggestion or implicit decision. Test raw output byte equality and existing structured JSON consumers. Keep any YAML/output format not already supported as optional separately justified design.
 - Update CLI help, README, bilingual CLI reference/Quickstarts, examples and v0.8.7 changelog. Coordinate documentation with the active documentation work rather than overwriting its branch. Qualification must demonstrate the interactive end-to-end status → plan → explicit approve/reject using the actual displayed Plan ID → status → describe flow (no JSONPath or jq), as well as continued legacy automation and the actual packaged binary. Report before/after examples and verified test results. No automatic publication or modification of the paused 0.8.6 candidate.
 
+### H. Native Argo workflows by default in Helm
+
+**Target for new v0.8.7 installations.** Install the controller without a custom values file. A platform operator can then publish compatible Argo WorkflowTemplates independently with `kubectl apply`. Stack authors select a template by its Kubernetes name in `spec.workflowRef.name`. Adding a template requires no Helm upgrade.
+
+In v0.8.5, `watchAllNamespaces` already defaults to true. It controls which stacks the controller observes. Native lookup still requires an exact stack namespace profile, and the chart defaults to a static alias. Propose these defaults for fresh installs with Argo available.
+
+```yaml
+controller:
+  watchAllNamespaces: true
+workflows: []
+nativeWorkflows:
+  - stackNamespace: "*"
+    namespace: argo-workflows
+    serviceAccountName: iacstack-runner
+```
+
+- **Resolution.** Preserve precedence for explicitly configured static aliases. For native lookup, prefer the exact stack namespace profile over one global fallback. The wildcard matches observed stack namespaces only. It never expands the workflow namespace, runner identity or watch scope. Reject duplicate profiles. If an exact profile lacks the requested template or fails validation, stop without falling back to a different identity.
+- **Ownership.** Keep templates, runner ServiceAccounts, runner RBAC, state storage and infrastructure permissions outside the controller chart. Document who can publish templates and which stacks may use the shared runner. Support disabling the fallback and configuring dedicated profiles for isolated teams. Keep Tekton explicitly configurable.
+- **Compatibility.** Preserve existing static aliases, default workflow selection, namespace profiles and active attempts on upgrade. Document the migration and rollback path for installations relying on implicit chart defaults. Verify that an upgrade cannot silently redirect a stack to a different template or runner. Preserve review digests, explicit approval, controller claims and state isolation. This change only selects workflow profiles and leaves cross-namespace resource binding out of scope.
+- **Acceptance.** On a fresh Kind cluster, install Argo and the packaged chart without `-f` or workflow overrides. Apply runner resources and a Git-backed Terraform template separately. Run NGINX from one stack namespace, approve the plan through the CLI and verify drift repair from five replicas to two. Add a second template and run a different stack from another namespace without changing the Helm release. Test exact overrides, missing templates, restricted watches, legacy upgrades and Tekton regression. Update the chart reference and both Quickstart languages with the tested commands.
+
 **Out of scope:** novel automation engines, new operations/CRDs, new policy packs, new commercial features, cross-namespace binding, implicit cascading Apply and unrelated refactors. Do not make all future 1.0 opportunities prerequisites for 0.8.7. Success is an understandable beta API with verified backward compatibility and no unintended change in infrastructure or governance.
 
 See the pinned [0.8.5 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/config/crd/iacstack.yaml), [API reference](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/content/docs/reference/iacstack-api.pt-br.md), [execution contract](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/iacstack-execution-contract.md), [output ADR](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/adr/0029-native-public-output-composition.md) and [release process](../RELEASE_PROCESS.md). All other product opportunities below remain unscheduled.

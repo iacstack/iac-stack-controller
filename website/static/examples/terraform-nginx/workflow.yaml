@@ -4,7 +4,7 @@ metadata:
   name: terraform-manual
   namespace: argo-workflows
 spec:
-  serviceAccountName: iacstack-quickstart
+  serviceAccountName: iacstack-runner
   entrypoint: pipeline
   securityContext:
     runAsUser: 10001

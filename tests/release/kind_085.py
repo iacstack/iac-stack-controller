@@ -150,7 +150,15 @@ def ready(image):
 
 
 def argo_examples(cluster, cli, images, legacy):
-    k('apply', '-f', WEB / 'resources.yaml')
+    # The migration fixture runs both templates under the original native profile.
+    account = yaml.safe_load((HELLO / 'quickstart-values.yaml').read_text())['nativeWorkflows'][0]['serviceAccountName']
+    resources = list(yaml.safe_load_all((WEB / 'resources.yaml').read_text()))
+    for obj in resources:
+        if obj['kind'] == 'ServiceAccount':
+            obj['metadata']['name'] = account
+        elif obj['kind'].endswith('Binding'):
+            obj['subjects'][0]['name'] = account
+    k('apply', '-f', '-', data=yaml.safe_dump_all(resources))
     run(cli, 'contract', 'validate', WEB / 'workflow.yaml')
     for manifest, tool in [(WEB / 'workflow.yaml', 'terraform'), (HELLO / 'quickstart-manual.yaml', 'opentofu')]:
         for obj in yaml.safe_load_all(manifest.read_text()):
@@ -160,6 +168,8 @@ def argo_examples(cluster, cli, images, legacy):
                 if obj['kind'] == 'RoleBinding':
                     obj['roleRef']['name'] += '-hello'
             elif obj['kind'] == 'WorkflowTemplate':
+                if tool == 'terraform':
+                    obj['spec']['serviceAccountName'] = account
                 containers = [t['container'] for t in obj['spec']['templates'] if 'container' in t]
                 require(len(containers) == 4, 'Missing runner step')
                 for c in containers:
@@ -171,7 +181,7 @@ def argo_examples(cluster, cli, images, legacy):
     web = yaml.safe_load((WEB / 'stack.yaml').read_text())
     if legacy:
         del web['spec']['reconciliation']  # No scheduled activity during migration.
-    k('create', '-f', '-', data=json.dumps(web))
+    k('-n', NS, 'create', '-f', '-', data=json.dumps(web))
     first = approve(cluster, cli, 'web-stack')
     replicas(2)
     if not legacy:

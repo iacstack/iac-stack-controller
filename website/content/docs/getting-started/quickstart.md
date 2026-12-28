@@ -57,7 +57,7 @@ kubectl -n tekton-pipelines wait --for=condition=Available --timeout=5m \
 
 {{< engine-part "argo" >}}
 
-The chart watches all namespaces by default. The `-f` option registers the shared `terraform-manual` workflow in `argo-workflows` and enables CLI approval. This command also updates an earlier installation in this lab. Wait for `STATUS: deployed`.
+The Helm flag `-n platform-system` selects where to install the controller. You can choose another namespace at installation. In v0.8.5, `-f` configures the `terraform-manual` alias to use the template and the `iacstack-runner` account in `argo-workflows`. Stacks from any namespace can use this alias. Wait for `STATUS: deployed`.
 
 {{< lab-file "terraform-nginx/values.yaml" >}}
 
@@ -149,8 +149,11 @@ The `web-stack` intent points to the [Terraform module in Git](https://github.co
 
 {{< lab-file "terraform-nginx/stack.yaml" >}}
 
+Choose the IaCStack namespace with `STACK_NS`. Use `iacstack-quickstart`, created in step 4, or select another existing namespace such as `dev`. Keep the variable in the same terminal to review and approve the plan. The Terraform module always deploys NGINX in `iacstack-quickstart`.
+
 ```bash
-kubectl create -f "$LAB/stack.yaml"
+STACK_NS=iacstack-quickstart
+kubectl create -n "$STACK_NS" -f "$LAB/stack.yaml"
 ```
 
 {{< engine-part "end" >}}
@@ -180,9 +183,9 @@ kubectl create -f stack.yaml
 Keep the workflow UID and plan ID printed before the review.
 
 ```bash
-kubectl wait -n platform-system iacstack/web-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+kubectl wait -n "$STACK_NS" iacstack/web-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
   -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
-  kubectl iacstack plan web-stack -n platform-system
+  kubectl iacstack plan web-stack -n "$STACK_NS"
 ```
 
 For creation, check for `nginx:1.28-alpine`, two replicas and `3 to add, 0 to change, 0 to destroy`. Terraform creates a Deployment, a Service and the `iacstack-page` ConfigMap that supplies HTML to NGINX in `iacstack-quickstart`.
@@ -210,7 +213,7 @@ For creation, expect `operation` to be `apply` and only `create: 1` in `actions`
 Replace `PLAN_ID` with the reviewed ID. If the plan differs, [reject it or troubleshoot]({{< relref "/docs/getting-started/quickstart-review" >}}).
 
 ```bash
-kubectl iacstack approve web-stack -n platform-system --plan-id PLAN_ID
+kubectl iacstack approve web-stack -n "$STACK_NS" --plan-id PLAN_ID
 ```
 
 {{< engine-part "end" >}}
@@ -230,8 +233,8 @@ kubectl iacstack approve hello-stack -n platform-system --plan-id PLAN_ID
 {{< engine-part "argo" >}}
 
 ```bash
-kubectl wait -n platform-system iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
-kubectl iacstack status web-stack -n platform-system
+kubectl wait -n "$STACK_NS" iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
+kubectl iacstack status web-stack -n "$STACK_NS"
 kubectl get deployment iacstack-demo -n iacstack-quickstart
 ```
 

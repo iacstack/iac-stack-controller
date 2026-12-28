@@ -99,7 +99,8 @@ class ManualGuides(unittest.TestCase):
                 self.assertEqual(commands.count("helm install argo-workflows"), int(engine == "argo"))
                 self.assertEqual(commands.count("tektoncd/pipeline/"), int(engine == "tekton"))
                 self.assertEqual(commands.count("kubectl iacstack approve "), 1)
-                self.assertIn(f"kubectl iacstack approve {stack} -n platform-system --plan-id PLAN_ID", commands)
+                ns = '"$STACK_NS"' if engine == "argo" else "platform-system"
+                self.assertIn(f"kubectl iacstack approve {stack} -n {ns} --plan-id PLAN_ID", commands)
                 self.assertLess(commands.index(".approval.planID"), commands.index("kubectl iacstack plan "))
                 self.assertLess(commands.index("--plan-id PLAN_ID"), commands.index("execution.closure}"))
                 if engine == "tekton":
@@ -123,7 +124,15 @@ class ManualGuides(unittest.TestCase):
         values = yaml.safe_load((base / "values.yaml").read_text())
         self.assertIs(values["controller"]["watchAllNamespaces"], True)
         alias, = values["workflows"]
-        stack = yaml.safe_load((base / "stack.yaml").read_text())["spec"]
+        manifest = yaml.safe_load((base / "stack.yaml").read_text())
+        self.assertNotIn("namespace", manifest["metadata"])
+        self.assertNotIn("stackNamespace", values["controller"])
+        self.assertEqual(alias["serviceAccountName"], "iacstack-runner")
+        self.assertEqual(alias["namespace"], "argo-workflows")
+        self.assertIn("STACK_NS=iacstack-quickstart", commands)
+        for action in ("plan", "status", "approve"):
+            self.assertIn(f'kubectl iacstack {action} web-stack -n "$STACK_NS"', commands)
+        stack = manifest["spec"]
         self.assertEqual(stack["workflowRef"]["name"], alias["name"])
         self.assertEqual(stack["reconciliation"]["driftCheckInterval"], "2m")
         source = stack["sourceRef"]
@@ -148,7 +157,11 @@ class ManualGuides(unittest.TestCase):
         role, = [obj for obj in resources if obj["kind"] == "ClusterRole"]
         binding, = [obj for obj in resources if obj["kind"] == "ClusterRoleBinding"]
         self.assertEqual(binding["roleRef"]["name"], role["metadata"]["name"])
-        self.assertEqual(binding["subjects"][0]["name"], alias["serviceAccountName"])
+        account, = [obj["metadata"] for obj in resources if obj["kind"] == "ServiceAccount"]
+        self.assertEqual(account, {"name": alias["serviceAccountName"], "namespace": alias["namespace"]})
+        for obj in resources:
+            if obj["kind"].endswith("Binding"):
+                self.assertEqual(obj["subjects"], [{"kind": "ServiceAccount", **account}])
         self.assertEqual(role["rules"], [
             {"apiGroups": ["iacstack.io"], "resources": ["iacstacks"], "verbs": ["get"]},
             {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]},
@@ -229,7 +242,7 @@ class ManualGuides(unittest.TestCase):
                     review = ["approvalState"]
                     completion = "--for=condition=Ready"
                 else:
-                    create = 'kubectl create -f "$LAB/stack.yaml"' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
+                    create = 'kubectl create -n "$STACK_NS" -f "$LAB/stack.yaml"' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
                     review = [create, ".approval.pending}'=true",
                               ".approval.workflowUID", ".approval.planID"]
                     completion = "execution.closure}"

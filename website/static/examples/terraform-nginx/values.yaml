@@ -1,13 +1,14 @@
 controller:
   watchAllNamespaces: true
 
-# A single static integration serves stacks in any namespace on v0.8.5.
+# v0.8.5 requires an exact stackNamespace for native lookup.
+# Use one shared Argo alias so kubectl -n can select any stack namespace.
 workflows:
   - name: terraform-manual
     namespace: argo-workflows
     templateRef:
       name: terraform-manual
-    serviceAccountName: iacstack-quickstart
+    serviceAccountName: iacstack-runner
     contract:
       authorization: true
       controllerClaim: true

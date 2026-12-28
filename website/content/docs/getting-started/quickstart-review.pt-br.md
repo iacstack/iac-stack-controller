@@ -4,7 +4,7 @@ description: Confirme que a rejeição impede o apply e investigue uma execuçã
 weight: 12
 ---
 
-Use o [quickstart do Kind]({{< relref "/docs/getting-started/quickstart" >}}) no mesmo terminal.
+Use o [quickstart do Kind]({{< relref "/docs/getting-started/quickstart" >}}) no mesmo terminal, com `STACK_NS` definido no passo 5 do Argo.
 
 ## Rejeite uma mudança pendente
 
@@ -13,14 +13,14 @@ Conclua a [revisão do plano]({{< relref "/docs/getting-started/quickstart" >}}#
 ```bash
 set -e
 test "$(kubectl config current-context)" = kind-iacstack-quickstart
-kubectl iacstack reject web-stack -n platform-system --plan-id PLAN_ID
+kubectl iacstack reject web-stack -n "$STACK_NS" --plan-id PLAN_ID
 ```
 
 Aguarde `ApprovalRejected`. Se rejeitou a criação, o último comando deve ficar sem saída. Se rejeitou uma alteração, confira se o valor anterior permanece.
 
 ```bash
-kubectl -n platform-system wait iacstack/web-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
-kubectl -n platform-system get iacstack web-stack -o jsonpath='{.status.result.reason}{"\n"}'
+kubectl -n "$STACK_NS" wait iacstack/web-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
+kubectl -n "$STACK_NS" get iacstack web-stack -o jsonpath='{.status.result.reason}{"\n"}'
 kubectl -n iacstack-quickstart get deployment iacstack-demo --ignore-not-found
 ```
 
@@ -32,10 +32,10 @@ Confira primeiro o contexto. Espere `kind-iacstack-quickstart`. Liste as stacks 
 
 ```bash
 kubectl config current-context
-kubectl iacstack list -n platform-system
-kubectl iacstack status web-stack -n platform-system
-kubectl iacstack steps web-stack -n platform-system
-kubectl iacstack artifacts web-stack -n platform-system
+kubectl iacstack list -n "$STACK_NS"
+kubectl iacstack status web-stack -n "$STACK_NS"
+kubectl iacstack steps web-stack -n "$STACK_NS"
+kubectl iacstack artifacts web-stack -n "$STACK_NS"
 ```
 
 **Plano ausente ou ID diferente** — volte à [revisão]({{< relref "/docs/getting-started/quickstart" >}}#review) e leia o plano atual. Nunca reutilize uma decisão anterior. No Kind o texto está no Workflow. Você dispensa login no Argo.
@@ -45,15 +45,15 @@ kubectl iacstack artifacts web-stack -n platform-system
 ```bash
 kubectl get storageclass
 kubectl -n argo-workflows get pods,pvc
-kubectl -n platform-system describe iacstack web-stack
+kubectl -n "$STACK_NS" describe iacstack web-stack
 ```
 
 **Falha de claim** — verifique a identidade do runner e a permissão de criar claims. Espere `yes` com um administrador do laboratório autorizado a representar o runner.
 
 ```bash
 kubectl get clusterrolebinding iacstack-quickstart-claim
-kubectl -n platform-system auth can-i create iacstackclaims.iacstack.io \
-  --as=system:serviceaccount:argo-workflows:iacstack-quickstart
+kubectl -n "$STACK_NS" auth can-i create iacstackclaims.iacstack.io \
+  --as=system:serviceaccount:argo-workflows:iacstack-runner
 ```
 
 Mantenha os logs brutos privados. Para outros cenários, use laboratórios separados de [apply direto]({{< relref "/docs/kind-labs/direct-apply" >}}) ou [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}).

@@ -1,0 +1,37 @@
+name: Rehearse hosted distribution channels
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hosted-channels-check.yml'
+      - '.github/ci/hosted-channels.py'
+      - '.github/ci/release-cli.py'
+      - '.github/ci/release-source.py'
+      - '.github/ci/native-oci.py'
+      - 'tests/release/test_hosted_channels.py'
+      - 'charts/iacstack-controller/**'
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            machine: x86_64
+          - runner: ubuntu-24.04-arm
+            machine: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Exercise both delivery paths with temporary fixtures
+        env:
+          EXPECTED_MACHINE: ${{ matrix.machine }}
+        run: |
+          test "$(uname -m)" = "$EXPECTED_MACHINE"
+          helm version --short
+          python3 -B tests/release/test_hosted_channels.py -v
+          python3 -B tests/release/test_reviewed_release.py

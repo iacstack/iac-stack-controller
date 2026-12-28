@@ -98,7 +98,8 @@ class ManualGuides(unittest.TestCase):
                 self.assertNotIn(other, commands)
                 self.assertEqual(commands.count("helm install argo-workflows"), int(engine == "argo"))
                 self.assertEqual(commands.count("tektoncd/pipeline/"), int(engine == "tekton"))
-                self.assertEqual(commands.count("kubectl iacstack approve "), 1)
+                self.assertEqual(commands.count("kubectl iacstack approve "), 2 if engine == "argo" else 1)
+                self.assertEqual("echo-stack" in selected, engine == "argo")
                 ns = 'iacstack-quickstart' if engine == "argo" else "platform-system"
                 self.assertIn(f"kubectl iacstack approve {stack} -n {ns} --plan-id PLAN_ID", commands)
                 self.assertLess(commands.index(".approval.planID"), commands.index("kubectl iacstack plan "))
@@ -109,6 +110,21 @@ class ManualGuides(unittest.TestCase):
                     self.assertLess(commands.index("contract test workflow.yaml"), commands.index("create -f workflow.yaml"))
                 if sys.platform != "win32":
                     subprocess.run(["bash", "-n"], input=commands, text=True, check=True)
+
+    def test_kind_echo_stack(self):
+        base = ROOT / "terraform-http-echo"
+        stack = yaml.safe_load((base / "stack.yaml").read_text())
+        preview = yaml.safe_load((base / "stack-preview.yaml").read_text())
+        self.assertRegex(preview["spec"]["sourceRef"].pop("version"), r"^[0-9a-f]{40}$")
+        self.assertEqual(stack, preview)
+        self.assertEqual(stack["metadata"], {"name": "echo-stack"})
+        self.assertEqual(stack["spec"]["sourceRef"]["path"], "examples/terraform-http-echo")
+        self.assertEqual(stack["spec"]["workflowRef"]["name"], "terraform-manual")
+        guide = self.engine_page(self.page("getting-started/quickstart"))
+        self.assertIn('terraform-http-echo/{{% quickstart-ref "kind-stack" %}}', guide)
+        self.assertIn("kubectl iacstack approve echo-stack -n iacstack-quickstart --plan-id PLAN_ID", guide)
+        self.assertIn("2 to add, 0 to change, 0 to destroy", guide)
+        self.assertIn("services/iacstack-echo:80/proxy/", guide)
 
     def test_kind_shared_terraform_workflow(self):
         base = ROOT / "terraform-nginx"
@@ -121,7 +137,7 @@ class ManualGuides(unittest.TestCase):
         self.assertIn("kubectl scale deployment iacstack-demo --replicas=5", commands)
         self.assertIn("0 to add, 1 to change, 0 to destroy", guide)
         for name in ("values", "resources", "workflow", "stack"):
-            filename = '{{% quickstart-ref "nginx-stack" %}}' if name == 'stack' else name + '.yaml'
+            filename = '{{% quickstart-ref "kind-stack" %}}' if name == 'stack' else name + '.yaml'
             self.assertIn(f'-f {url}/{filename}', commands)
             self.assertIn(f'lab-file "terraform-nginx/{name}.yaml"', guide)
         values = yaml.safe_load((base / "values.yaml").read_text())
@@ -265,7 +281,7 @@ class ManualGuides(unittest.TestCase):
                 self.assertGreater(script.rindex("kubectl iacstack status "), positions[-1])
                 for cmd, page in (("approve", index), ("reject", reject)):
                     decisions = [b for b in KIND_GUIDE["blocks"](self.engine_page(self.page(page))) if f"kubectl iacstack {cmd} " in b]
-                    self.assertEqual(len(decisions), 2 if page == "eks-labs/_index" else 1)
+                    self.assertEqual(len(decisions), 2 if page in ("eks-labs/_index", "getting-started/quickstart") else 1)
                     for decision in decisions:
                         if index == "eks-labs/_index":
                             self.assertIn('--plan-id "$PLAN_ID"', decision)
@@ -301,8 +317,8 @@ class ManualGuides(unittest.TestCase):
         for name in KIND_GUIDE["MANIFESTS"]:
             self.assertTrue((ROOT / "kind-lab" / name).is_file())
             self.assertIn("/{{% quickstart-ref %}}/website/static/examples/kind-lab/" + name, existing)
-        for guide in (commands, existing):
-            self.assertEqual(guide.count("kubectl iacstack approve "), 1)
+        for guide, count in ((commands, 2), (existing, 1)):
+            self.assertEqual(guide.count("kubectl iacstack approve "), count)
             self.assertNotIn("kubectl iacstack reject ", guide)
             self.assertIn(".approval.pending}'=true", guide)
             self.assertLess(guide.index(".approval.planID"), guide.index("kubectl iacstack plan "))

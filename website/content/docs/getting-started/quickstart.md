@@ -153,7 +153,7 @@ The `web-stack` intent points to the [Terraform module in Git](https://github.co
 Create the `web-stack` IaCStack in the `iacstack-quickstart` namespace created in step 4.
 
 ```bash
-kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/{{% quickstart-ref "nginx-stack" %}}
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/{{% quickstart-ref "kind-stack" %}}
 ```
 
 {{< engine-part "end" >}}
@@ -256,9 +256,31 @@ kubectl get deployment iacstack-demo -n iacstack-quickstart
 
 Check for `5/5`. [Repeat step 6](#review) to wait for the next `DriftCheck`. The interval starts when the previous execution ends. Approve with the **new ID** only if the plan reduces replicas from five to two with `0 to add, 1 to change, 0 to destroy`. [Repeat the checks](#verified) and confirm `2/2`.
 
-**Try another module**
+**Optional · Try another module with HTTP Echo**
 
-Download the intent from step 5. Give the stack a new name and choose an existing namespace. Set `sourceRef` to a trusted public HTTPS repository and the module directory. Omit `version` to use `main` or provide a full commit SHA. Keep `terraform-manual` and the local backend. The runner needs access to Git and the provider registry. Each stack has its own state. Use unique resource names and adjust RBAC if your module needs other permissions.
+Create `echo-stack` to run [HashiCorp HTTP Echo](https://github.com/hashicorp/http-echo) on the same Kind cluster without an AWS account. The [lab’s Terraform module](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-http-echo) reuses the NGINX workflow and permissions. The new stack has its own state and leaves NGINX running.
+
+{{< lab-file "terraform-http-echo/stack.yaml" >}}
+
+```bash
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-http-echo/{{% quickstart-ref "kind-stack" %}}
+kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+  -o jsonpath='{"PLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
+  kubectl iacstack plan echo-stack -n iacstack-quickstart
+```
+
+Approve only if the plan creates a Deployment and a Service named `iacstack-echo` and shows `2 to add, 0 to change, 0 to destroy`. Replace `PLAN_ID` with the ID you just reviewed for `echo-stack`.
+
+```bash
+kubectl iacstack approve echo-stack -n iacstack-quickstart --plan-id PLAN_ID
+```
+
+Wait for confirmation and query the Service. Expect `Hello from Kind`.
+
+```bash
+kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
+kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:80/proxy/
+```
 
 {{< engine-part "end" >}}
 

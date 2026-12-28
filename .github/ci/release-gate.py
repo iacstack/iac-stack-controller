@@ -696,17 +696,18 @@ def native_accept(args, arch, source, env, receipt, scope, chart):
                             [sys.executable, "-Bu", "tests/release/native_086.py", "kind"]):
                 subprocess.run(command, env=env, cwd=args.candidate, check=True,
                                stdout=log, stderr=subprocess.STDOUT)
-        reports = folder / "reports"
-        reports.mkdir(mode=0o700, exist_ok=True)
-        need(not reports.is_symlink(), "Linked reports")
-        key = sha(Path(log.name))
-        dest = reports / key
-        if not dest.exists():
-            shutil.copyfile(log.name, dest)
-        need(sha(dest) == key, "Changed native evidence")
-        receipt.update(platform="linux/" + arch, nativeReportSHA256=key,
-                       pluginSHA256=sha(binary), pluginArchiveSHA256=sha(path),
-                       acceptanceRunID=int(env["GITHUB_RUN_ID"]), acceptanceAttempt=int(env["GITHUB_RUN_ATTEMPT"]))
+        plugin_sha = sha(binary)
+    reports = folder / "reports"
+    reports.mkdir(mode=0o700, exist_ok=True)
+    need(not reports.is_symlink(), "Linked reports")
+    key = sha(Path(log.name))
+    dest = reports / key
+    if not dest.exists():
+        shutil.copyfile(log.name, dest)
+    need(sha(dest) == key, "Changed native evidence")
+    receipt.update(platform="linux/" + arch, nativeReportSHA256=key,
+                   pluginSHA256=plugin_sha, pluginArchiveSHA256=sha(path),
+                   acceptanceRunID=int(env["GITHUB_RUN_ID"]), acceptanceAttempt=int(env["GITHUB_RUN_ATTEMPT"]))
 
 
 def verify_native_acceptance(folder, manifest, source):

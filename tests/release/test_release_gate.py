@@ -3,7 +3,10 @@
 import importlib.util
 from pathlib import Path
 import copy
+import tempfile
+from types import SimpleNamespace
 import unittest
+import zipfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,6 +78,42 @@ def eks_fixture(row, failed=False, cleanup=True):
 
 
 class ReleaseGate(unittest.TestCase):
+    def test_native_accept_receipt_survives_temporary_plugin_cleanup(self):
+        for arch in g.CPUS:
+            with self.subTest(arch=arch), tempfile.TemporaryDirectory() as root:
+                folder = Path(root) / g.NATIVE / S["candidateSHA"]
+                args = SimpleNamespace(private=folder, candidate=ROOT)
+                platform = "linux/" + arch
+                path = folder / "bundle/kubectl-plugin" / g.plugin["filename"](g.NATIVE, platform)
+                path.parent.mkdir(parents=True)
+                payload = b"fixture-" + arch.encode()
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr("kubectl-iacstack", payload)
+                g.write(folder / "producer.json", dict(producerRunID=12, producerAttempt=1))
+                chart = folder / "bundle/chart.tgz"
+                chart.write_bytes(b"chart")
+                tools = Path(root) / "tools"
+                tools.mkdir()
+                (tools / "argo-workflows-2.0.20.tgz").write_bytes(b"argo")
+                env = dict(GITHUB_RUN_ID="34", GITHUB_RUN_ATTEMPT="2")
+                receipt = {}
+
+                def exercise(command, *, env, cwd, check, stdout, stderr):
+                    binary = Path(env["RUNNER_TEMP"]) / "kubectl-iacstack"
+                    self.assertEqual(binary.read_bytes(), payload)
+                    stdout.write(command[-1].encode() + b"\n")
+
+                with patch.dict(g.plugin, verify_archive=lambda *args: None), patch.object(
+                        g.subprocess, "run", side_effect=exercise):
+                    g.native_accept(args, arch, S, env, receipt, {}, chart)
+                self.assertFalse(Path(env["RUNNER_TEMP"]).exists())
+                report = b"accept\noffline\nkind\n"
+                self.assertEqual((folder / "reports" / g.digest(report)).read_bytes(), report)
+                self.assertEqual(receipt, dict(platform=platform, nativeReportSHA256=g.digest(report),
+                                               pluginSHA256=g.digest(payload), pluginArchiveSHA256=g.sha(path),
+                                               acceptanceRunID=34, acceptanceAttempt=2))
+
+
     def test_exact_oci_config_and_scanner_pin(self):
         a,b,c = ("sha256:" + x*64 for x in ("a","b","c"))
         fake = {a[7:]: {"manifests":[{"digest":b,"platform":{"os":"linux","architecture":"amd64"}}]},

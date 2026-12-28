@@ -9,15 +9,15 @@ Use a fresh lab. Stop after [reading the plan]({{< relref "/docs/eks-labs/s3" >}
 ```bash
 test -n "$WORKFLOW_UID"
 test -n "$PLAN_ID"
-test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack "$STACK" -n "$NS" -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
-kubectl iacstack reject "$STACK" -n "$NS" --plan-id "$PLAN_ID"
+test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack manual-approval-security-group -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+kubectl iacstack reject manual-approval-security-group -n platform-system --plan-id "$PLAN_ID"
 ```
 
 Wait for `ApprovalRejected`. Confirm that the group count is zero.
 
 ```bash
-kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl -n platform-system wait iacstack/manual-approval-security-group --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
+kubectl iacstack status manual-approval-security-group -n platform-system
 aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
   "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)'
 ```

@@ -147,13 +147,13 @@ Gere um exemplo genérico para comparação. Na próxima seção, use o template
 
 ```bash
 kubectl iacstack generate workflow --tool terraform --engine argo \
-  --backend pvc --preset manual-approval --output exemplo
+  --backend pvc --preset manual-approval --output example
 ```
 
 Valide o exemplo gerado localmente.
 
 ```bash
-kubectl iacstack contract validate exemplo/workflow.yaml
+kubectl iacstack contract validate example/workflow.yaml
 ```
 
 ### Registre o workflow do NGINX
@@ -312,7 +312,9 @@ kubectl port-forward -n iacstack-quickstart svc/iacstack-demo 18082:80 --address
 
 Abra [a página local](http://127.0.0.1:18082). Confira “Managed by Terraform” e encerre o encaminhamento com Ctrl+C.
 
-## 6. Provoque o drift e aprove a correção
+## 6. Drift opcional
+
+{{< quickstart-extra "Escalar de duas para cinco réplicas e aprovar a correção" >}}
 
 O intervalo de dois minutos começa no fim da execução anterior. Aguarde uma nova execução com `TRIGGER DriftCheck` e `NoChanges`. Escale por fora do Terraform.
 
@@ -335,6 +337,9 @@ kubectl get deployments,pods,services -n iacstack-quickstart
 ```
 
 Confira cinco pods. Na próxima execução `DriftCheck`, espere `Pending`. Repita **todo o passo 4**, capturando o novo ID. O plano deve atualizar apenas o Deployment de cinco para duas réplicas, sem criar nem excluir recursos. Após a aprovação, repita o passo 5. Confira uma alteração aplicada e duas réplicas disponíveis.
+
+{{< /quickstart-extra >}}
+
 
 ## 7. Remova o cluster de teste
 

@@ -6,47 +6,46 @@ weight: 16
 
 **v0.8.5 · Tekton Pipelines** Crie uma ServiceAccount com OpenTofu em um cluster existente usando a StorageClass da plataforma.
 
-Abra o Bash numa pasta vazia no Linux/WSL amd64 com kubectl, Helm 3+, curl, sed, jq, unzip e sha256sum. Pare se houver erro. Tenha em mãos **URL HTTPS do kit, SHA do commit e digest da imagem do runner estendido**. A imagem básica não inclui Python 3 nem kubectl. Esse caminho dispensa Argo.
+Use uma pasta privada vazia no Bash em Linux/WSL amd64. Mantenha o terminal aberto e pare se algo falhar. Use kubectl, Helm 3+, curl, jq, unzip e sha256sum.
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Plataforma · prepare o kit e o runner se necessário" >}}
+Use sed, commit revisado do kit HTTPS e digest de runner estendido compatível com 0.8.5 com Git, Python 3, kubectl e iacstack. A imagem base sozinha é insuficiente.
 
-## 1. Conecte-se ao cluster e confira a CLI
+Conecte kubectl ao cluster Linux amd64 isolado com armazenamento dinâmico RWO.
 
-Use o kubeconfig exclusivo de um cluster de testes. Confira o contexto atual antes de prosseguir.
+Reserve `tekton-pvc/qs-pvc`, dois PVCs e `iacstack-quickstart` para o alvo.
+
+## 1. Prepare a sessão
+
+{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Instalar a CLI se necessário · v0.8.5" >}}
 
 ```bash
 set -euo pipefail
 umask 077
-read -rp 'Lab kubeconfig path: ' KUBECONFIG
-test -f "$KUBECONFIG"
-export KUBECONFIG
+test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
 CTX=$(kubectl config current-context)
-echo "$CTX"
 PROFILE=pvc
-```
-
-Escolha uma StorageClass que provisione volumes ReadWriteOnce.
-
-```bash
-kubectl get nodes
-kubectl get storageclass
 read -rp 'StorageClass: ' SC
-kubectl get storageclass "$SC"
 ```
-
-Pule a instalação se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.5`.
-
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Instale o plugin v0.8.5" >}}
 
 ## 2. Instale o Tekton e o controller
 
-Use os blocos de instalação só para os componentes que faltam no lab isolado. Se a plataforma já fornece perfil, conta do runner, RBAC e PVCs, confira os dados e pule a instalação do perfil.
+Reutilize o perfil da plataforma se for compatível. Em cluster novo execute os painéis de instalação na ordem. Mantenha Controller e stacks em `platform-system`.
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" "Instale o Tekton Pipelines 1.18.0 em cluster novo" >}}
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Preparar o kit e runner estendido" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" "Instalar Tekton Pipelines 1.18.0" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-profile" >}}
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" "Instale o controller, as permissões e os volumes em cluster novo" >}}
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" "Instalar Controller, permissões e PVCs" >}}
+
+{{< lab-file "tekton-lab/pvc-values.yaml" >}}
+
+{{< lab-file "tekton-lab/pvc-prereqs.yaml" >}}
+
+Em perfil pronto, confira a identidade do runner, as permissões e o armazenamento antes de seguir.
+
+Confirme que o nome do alvo e o estado pertencem apenas a este lab.
 
 ## 3. Gere, valide e registre a Pipeline
 
@@ -55,30 +54,27 @@ O YAML recolhido é ilustrativo. Gere o `workflow.yaml` com seus valores e confi
 {{< lab-file "tekton-lab/kubernetes-pipeline-example.yaml" >}}
 
 ```bash
-WF=tekton-hello EXEC=tekton-pvc STACK=hello-stack
 kubectl iacstack generate workflow --engine tekton --tool opentofu \
-  --name "$WF" --preset manual-approval --service-account qs-pvc \
+  --name tekton-hello --preset manual-approval --service-account qs-pvc \
   --backend pvc --storage-class "$SC" \
   --scripts-repository "$KIT_URL" --scripts-path workflow --scripts-revision "$KIT_SHA" \
-  --runner-image "$RUNNER_IMAGE" --output "$WF"
-kubectl iacstack contract validate "$WF/workflow.yaml"
-kubectl iacstack contract test "$WF/workflow.yaml" --case C09
-cat "$WF/workflow.yaml"
+  --runner-image "$RUNNER_IMAGE" --output tekton-hello
+kubectl iacstack contract validate "tekton-hello/workflow.yaml"
+cat "tekton-hello/workflow.yaml"
 ```
 
-Confira o digest da imagem, o SHA, a conta e o backend. O teste C09 é offline. Após revisar, registre só a Pipeline no cluster.
+Confira digest da imagem, revisão da origem, conta e backend. Registre a Pipeline revisada.
 
 ```bash
 test "$(kubectl config current-context)" = "$CTX"
-kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
-kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
+kubectl -n tekton-pvc create -f "tekton-hello/workflow.yaml"
 ```
 
 ## 4. Envie a intenção da stack
 
 O exemplo usa `Continuous`. A criação da stack já dispara o plano.
 
-Confira a intenção gerada antes de enviá-la. O `workflowRef.name` deve corresponder a `$WF` e a origem deve usar o commit revisado do kit.
+Confira a intenção gerada antes de enviá-la. O `workflowRef.name` deve corresponder a `tekton-hello` e a origem deve usar o commit revisado do kit.
 
 {{< lab-file "tekton-lab/pvc-stack.yaml" >}}
 
@@ -90,29 +86,68 @@ cat "$SESSION/stack.yaml"
 Crie a stack e confira o status inicial. O PipelineRun vai aguardar sua decisão em um CustomRun.
 
 ```bash
-test "$(kubectl config current-context)" = "$CTX"
-kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
-kubectl create -f "$SESSION/stack.yaml"
-kubectl iacstack status "$STACK" -n platform-system
+STACK_UID=$(kubectl create -f "$SESSION/stack.yaml" -o jsonpath='{.metadata.uid}')
 ```
 
-## 5. Revise e aprove o plano
+## 5. Revise o plano pendente {#review}
 
-{{< quickstart-section "/docs/getting-started/tekton-review" "review" "cleanup" >}}
+```bash
+kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=5m
+read -r WORKFLOW_UID PLAN_ID < <(kubectl -n platform-system get iacstack hello-stack -o json |
+  jq -er --arg u "$STACK_UID" 'select(.metadata.uid==$u) | .status.execution | select(.approval.pending and .workflowUID==.approval.workflowUID) | [.workflowUID,.approval.planID] | @tsv')
+test -n "$WORKFLOW_UID" && test -n "$PLAN_ID" || exit 1
+kubectl iacstack plan hello-stack -n platform-system
+```
 
-Espere uma criação e nenhuma outra ação. Após `Ready / Verified / Confirmed`, confira o alvo.
+Confira operação, destino e revisões. Exija uma criação, uma exclusão no destroy ou só a atualização da tag no drift. O CustomRun aguarda a decisão.
+
+### Decide once {#decision}
+
+Aprove só o que revisou. Para recusar, use `reject` e pare. Se o contexto ou os IDs mudarem, reinicie a revisão. A autorização técnica e o claim do runner continuam obrigatórios.
+
+```bash
+test "$(kubectl config current-context)" = "$CTX"
+test "$STACK_UID:$WORKFLOW_UID:$PLAN_ID" = "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.metadata.uid}:{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+kubectl iacstack approve hello-stack -n platform-system --plan-id "$PLAN_ID"
+kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=5m
+kubectl -n platform-system get iacstack hello-stack -o json |
+  jq -e --arg w "$WORKFLOW_UID" '.status.execution | select(.workflowUID==$w and .reason=="Verified" and .closure=="Confirmed") | {result,reason,closure}'
+```
+
+Exija `Ready` na criação ou `Destroyed` na remoção, com `Verified / Confirmed`. Pare diante de qualquer outro resultado.
 
 ## 6. Confira o recurso {#verified}
 
 ```bash
 SA_UID=$(kubectl -n iacstack-quickstart get sa hello-stack -o jsonpath='{.metadata.uid}')
-kubectl -n "$EXEC" get pvc
+kubectl -n tekton-pvc get pvc
 kubectl -n iacstack-quickstart get sa hello-stack -o json |
   jq '{uid:.metadata.uid,message:.metadata.annotations.message,automount:.automountServiceAccountToken}'
 ```
 
 Espere dois PVCs `Bound`, mensagem `Hello from Tekton` e `automount=false`.
 
-## 7. Destrua o recurso e limpe o laboratório
+## 7. Destrua e limpe {#cleanup}
 
-{{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "tekton-kind-cleanup" >}}
+Pare qualquer agendamento de teste. Retain mantém recursos se você apagar a stack primeiro.
+
+```bash
+test "$(kubectl config current-context)" = "$CTX"
+test "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test "$(kubectl -n iacstack-quickstart get sa hello-stack -o jsonpath='{.metadata.uid}')" = "$SA_UID"
+kubectl -n platform-system patch iacstack hello-stack --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+```
+
+Repita a [etapa 5](#review) com **novos IDs** só para esta exclusão. Exija Destroyed, Verified e Confirmed. Preserve as evidências se houver dúvida.
+
+```bash
+test "$(kubectl config current-context)" = "$CTX"
+test "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.status.execution.result}:{.status.execution.workflowUID}')" = "Destroyed:$WORKFLOW_UID"
+ABSENT=$(kubectl -n iacstack-quickstart get sa hello-stack --ignore-not-found -o name)
+test -z "$ABSENT"
+kubectl -n platform-system delete iacstack hello-stack
+kubectl -n tekton-pvc delete pipeline tekton-hello
+```
+
+A plataforma remove só execuções, revisões, permissões e volumes dedicados após conferir propriedade e locks. Preserve recursos compartilhados.

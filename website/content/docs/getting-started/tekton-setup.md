@@ -72,10 +72,6 @@ kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pip
 Keep the same shell. Use the three platform values. The HTTPS repository contains the `workflow` scripts and approved module. Use a 40-character commit and an image ending in `@sha256:…`.
 
 ```bash
-set -euo pipefail
-test "$(kubectl config current-context)" = "$CTX"
-test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
-kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
 read -rp 'Kit Git URL (HTTPS): ' KIT_URL
 read -rp 'Kit commit: ' KIT_SHA
 read -rp 'Runner image (repo@sha256:...): ' RUNNER_IMAGE
@@ -113,9 +109,10 @@ kubectl create -f "$SESSION/prereqs.yaml"
 
 ## Give the runner access to the lab VPC and S3 {#tekton-s3-prereqs}
 
-The platform supplies a temporary IAM role for `tekton-s3/qs-s3`. Review the rendered policies. Restrict trust to this cluster, namespace and account. The EC2 policy targets the lab VPC and tagged groups. S3 permits state access under `states/tekton-qs/` and deletion of lockfiles only.
+Only an authorized operator with IAM and PassRole may create a temporary role for `tekton-s3/qs-s3`. Review the rendered policies. Restrict trust to this cluster, namespace and account. The EC2 policy targets the lab VPC and tagged groups. S3 permits state access under `states/tekton-qs/` and deletion of lockfiles only.
 
 ```bash
+ARN="arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
 for policy in trust ec2 state; do
   curl -fsSL "$LAB/$policy.json" |
     sed -e "s|LAB_CLUSTER_ARN|$ARN|g" -e "s/LAB_CLUSTER_NAME/$EKS_CLUSTER/g" \
@@ -128,9 +125,12 @@ done
 Use `trust.json` for the role trust policy and `ec2.json` and `state.json` as its only permissions. Have the platform associate that role via EKS Pod Identity with session tags enabled. Check the association before submitting the stack. Expect one matching role.
 
 ```bash
-aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" \
-  --namespace tekton-s3 --service-account qs-s3 --query 'associations[].associationId'
-read -rp 'Association ID: ' ASSOC_ID
+ROLE_NAME="tekton-qs-$(date +%s)"
+ROLE_ARN=$(aws iam create-role --role-name "$ROLE_NAME" --assume-role-policy-document "file://$SESSION/trust.json" --query Role.Arn --output text)
+aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --policy-document "file://$SESSION/ec2.json"
+aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-state --policy-document "file://$SESSION/state.json"
+ASSOC_ID=$(aws eks create-pod-identity-association --cluster-name "$EKS_CLUSTER" \
+  --namespace tekton-s3 --service-account qs-s3 --role-arn "$ROLE_ARN" --query association.associationId --output text)
 aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID" \
   --query 'association.[namespace,serviceAccount,roleArn,disableSessionTags]'
 ```

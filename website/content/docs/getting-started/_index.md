@@ -5,7 +5,7 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-**[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows. For `hello-stack` tutorials, use the [OpenTofu lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
+**[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Optionally scale from two replicas to five and approve the drift correction through Argo Workflows. For `hello-stack` tutorials, use the [OpenTofu lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
 
 ## Choose one v0.8.5 quickstart
 
@@ -17,7 +17,7 @@ weight: 5
 
 For **Argo Workflows**, use the template in the chosen guide. **Tekton Pipelines** runs without Argo and needs a [kit and extended runner]({{< relref "/docs/getting-started/tekton-setup" >}}). Argo CD is optional for [GitOps delivery]({{< relref "/docs/tutorials/sync-from-git" >}}).
 
-Each guide includes cluster access, CLI installation and cleanup. Register the workflow before creating the `IaCStack`. Check `status` and `steps`, read the pending `plan`, then approve only the change you reviewed. Verify `Verified` and check the NGINX page, ServiceAccount or AWS security group for your lab.
+Kind starts from scratch. For Kubernetes and EKS, start with kubectl connected to the target. Register the workflow before creating the `IaCStack`. Check `status` and `steps`, read the pending `plan`, then approve only the change you reviewed. Verify `Verified` and check the NGINX page, ServiceAccount or AWS security group for your lab.
 
 ## After your first lab
 

@@ -13,7 +13,9 @@ Crie uma rede, uma instância gerenciada e uma página. Use o mesmo desenho no [
 - Reutilize templates Argo aprovados ou instale o pacote revisado e registre aliases no perfil do Controller com aprovação manual, reviewDigest, autorização e claim. Exija coleta de saídas tipadas no Terraform e perfil Ansible qualificado para aplicação e remoção. O template do Quickstart SG é específico para sua origem.
 
 ```bash
+set -euo pipefail
 NS=web-demo
+ARGO_NS=argo-workflows
 kubectl config current-context
 aws sts get-caller-identity --query Account
 kubectl -n "$ARGO_NS" get workflowtemplates
@@ -22,6 +24,8 @@ kubectl -n "$NS" get iacstacks
 ```
 
 Comece com namespace vazio e chaves de estado novas. As raízes Terraform 1.17.2 usaram hashicorp/aws 6.75.0, terraform-aws-modules/vpc/aws 6.9.0, security-group/aws 6.0.0 e ec2-instance/aws 6.4.1 do mesmo mantenedor. Elas acrescentam padrões da plataforma e expõem as saídas abaixo. Execução direta dos módulos upstream não foi testada.
+
+O operador sincroniza manualmente. O exercício não validou Argo CD. Use `web-demo` em todos os manifestos e comandos. Ajuste ARGO_NS ao namespace real dos workflows.
 
 ## 2. Salve três intenções
 
@@ -147,6 +151,7 @@ kubectl iacstack plan "$STACK" -n "$NS"
 Só após revisar o artefato inteiro desse ID, confirme que a tentativa continua atual e aprove uma vez. Caso contrário, pare.
 
 ```bash
+test "$PLAN_ID" = "$(kubectl -n "$NS" get iacstack "$STACK" -o jsonpath='{.status.execution.approval.planID}')"
 kubectl iacstack approve "$STACK" -n "$NS" --plan-id "$PLAN_ID"
 ```
 
@@ -172,9 +177,12 @@ aws ssm start-session --target "$INSTANCE" --document-name AWS-StartPortForwardi
 ```
 
 ```bash
+test -s expected.html
 curl -fsS -o actual.html -w '%{http_code}\n' http://127.0.0.1:18080/
 cmp expected.html actual.html
 ```
+
+Salve a referência renderizada de forma independente antes da primeira comparação. Mantenha o mesmo arquivo nas sequências 1 e 2. Nunca use a resposta alterada como referência.
 
 ## 5. Repita e corrija uma alteração controlada
 
@@ -187,7 +195,7 @@ kubectl -n "$NS" patch iacstackreconcilerequest web-nginx --type=json \
   -p='[{"op":"test","path":"/spec/sequence","value":0},{"op":"replace","path":"/spec/sequence","value":1}]'
 ```
 
-Opcional e só no sandbox. O operador autorizado altera apenas o cabeçalho via SSM. Repita curl e cmp. HTTP ainda pode retornar 200 enquanto cmp falha. Concluída a sequência 1, solicite correção explícita. Não houve detecção automática do HTML.
+Opcional e só no sandbox. O operador autorizado altera apenas o cabeçalho via SSM. Repita curl e cmp. HTTP ainda pode retornar 200 enquanto cmp falha. Teste essa diferença no segundo terminal e volte ao terminal do operador. Concluída a sequência 1, solicite correção explícita. Não houve detecção automática do HTML.
 
 ```bash
 kubectl -n "$NS" patch iacstackreconcilerequest web-nginx --type=json \
@@ -202,14 +210,22 @@ Feche o túnel e coordene o GitOps para evitar reaplicação. Retain preserva re
 
 ```bash
 STACK=web-nginx
-kubectl -n "$NS" patch iacstack "$STACK" --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+kubectl -n "$NS" patch iacstack "$STACK" --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}' -o json |
+  jq -er '[.metadata.uid,.metadata.generation] | @tsv' > "$STACK.destroy.tsv"
 kubectl -n "$NS" get iacstack "$STACK" -o json | jq '.status.execution | {intent: .intent.operation,workflowUID,approvalState}'
 ```
 
 Aguarde destroy e Pending. Repita a etapa 3 apenas para esse Plan ID. Confira a remoção e o workflow correspondente antes de avançar.
 
+Em outro terminal retome `NS=web-demo`, o nome exato da stack e o mesmo cluster. Transfira apenas UID e geração pelo recibo `.destroy.tsv` correspondente em canal confiável.
+
 ```bash
+read -r UID_EXPECTED GENERATION < "$STACK.destroy.tsv"
 kubectl -n "$NS" wait "iacstack/$STACK" --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=12m
+kubectl -n "$NS" get iacstack "$STACK" -o json |
+  jq -e --arg u "$UID_EXPECTED" --argjson g "$GENERATION" '
+    .metadata.uid==$u and .metadata.generation==$g and .status.observedGeneration==$g and
+    (.status.execution | .result=="Destroyed" and .reason=="Verified" and .closure=="Confirmed")'
 ```
 
 Após as três confirmações, confira instância encerrada, rede removida, estado sem recursos gerenciados e ausência de locks. Remova só estes objetos do lab. Preserve evidências. O operador confere discos residuais, objetos de transferência, buckets versionados e custos ativos.

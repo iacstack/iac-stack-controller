@@ -13,7 +13,9 @@ Build a network, one managed instance and a page. Use the same graph in [Backsta
 - Reuse approved Argo templates, or install their reviewed bundle and register aliases in the Controller profile with manual approval, reviewDigest, authorization and claim. Require typed output collection for Terraform and an Ansible profile qualified for both apply and removal. The SG Quickstart template is specific to its own source.
 
 ```bash
+set -euo pipefail
 NS=web-demo
+ARGO_NS=argo-workflows
 kubectl config current-context
 aws sts get-caller-identity --query Account
 kubectl -n "$ARGO_NS" get workflowtemplates
@@ -22,6 +24,8 @@ kubectl -n "$NS" get iacstacks
 ```
 
 Start with an empty namespace and new state keys. The reviewed Terraform 1.17.2 roots used hashicorp/aws 6.75.0, terraform-aws-modules/vpc/aws 6.9.0, security-group/aws 6.0.0 and ec2-instance/aws 6.4.1 under the same publisher. They add platform defaults and expose the outputs below. Direct execution of upstream modules was not tested.
+
+The operator syncs manually. This exercise did not validate Argo CD. Use `web-demo` in every manifest and command. Set ARGO_NS to the actual workflow namespace.
 
 ## 2. Save three intentions
 
@@ -147,6 +151,7 @@ kubectl iacstack plan "$STACK" -n "$NS"
 Only after reviewing the entire artifact for that ID, confirm the attempt is still current and approve once. Otherwise stop.
 
 ```bash
+test "$PLAN_ID" = "$(kubectl -n "$NS" get iacstack "$STACK" -o jsonpath='{.status.execution.approval.planID}')"
 kubectl iacstack approve "$STACK" -n "$NS" --plan-id "$PLAN_ID"
 ```
 
@@ -172,9 +177,12 @@ aws ssm start-session --target "$INSTANCE" --document-name AWS-StartPortForwardi
 ```
 
 ```bash
+test -s expected.html
 curl -fsS -o actual.html -w '%{http_code}\n' http://127.0.0.1:18080/
 cmp expected.html actual.html
 ```
+
+Save the independently rendered reference before the first comparison. Keep the same reference for sequences 1 and 2. Never use the altered response as the baseline.
 
 ## 5. Repeat, then repair a controlled change
 
@@ -187,7 +195,7 @@ kubectl -n "$NS" patch iacstackreconcilerequest web-nginx --type=json \
   -p='[{"op":"test","path":"/spec/sequence","value":0},{"op":"replace","path":"/spec/sequence","value":1}]'
 ```
 
-Optional in the sandbox only. Ask the authorized operator to change just the heading through SSM. Repeat curl and cmp. HTTP may still return 200 while cmp fails. Once sequence 1 is complete, request correction explicitly. No automatic HTML detector was exercised.
+Optional in the sandbox only. Ask the authorized operator to change just the heading through SSM. Repeat curl and cmp. HTTP may still return 200 while cmp fails. Run this expected mismatch in the second terminal and return to the operator shell. Once sequence 1 is complete, request correction explicitly. No automatic HTML detector was exercised.
 
 ```bash
 kubectl -n "$NS" patch iacstackreconcilerequest web-nginx --type=json \
@@ -202,14 +210,22 @@ Stop the tunnel and coordinate GitOps to prevent reapplication. Retain preserves
 
 ```bash
 STACK=web-nginx
-kubectl -n "$NS" patch iacstack "$STACK" --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+kubectl -n "$NS" patch iacstack "$STACK" --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}' -o json |
+  jq -er '[.metadata.uid,.metadata.generation] | @tsv' > "$STACK.destroy.tsv"
 kubectl -n "$NS" get iacstack "$STACK" -o json | jq '.status.execution | {intent: .intent.operation,workflowUID,approvalState}'
 ```
 
 Wait for destroy and Pending. Repeat step 3 for that Plan ID only. Check removal and the matching workflow before proceeding.
 
+In another shell restore `NS=web-demo`, the exact stack name and the same cluster. Transfer only the UID and generation in the matching `.destroy.tsv` receipt through a trusted channel.
+
 ```bash
+read -r UID_EXPECTED GENERATION < "$STACK.destroy.tsv"
 kubectl -n "$NS" wait "iacstack/$STACK" --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=12m
+kubectl -n "$NS" get iacstack "$STACK" -o json |
+  jq -e --arg u "$UID_EXPECTED" --argjson g "$GENERATION" '
+    .metadata.uid==$u and .metadata.generation==$g and .status.observedGeneration==$g and
+    (.status.execution | .result=="Destroyed" and .reason=="Verified" and .closure=="Confirmed")'
 ```
 
 After all three confirmations verify instance termination, network removal, empty managed state and no locks. Remove only these lab objects. Preserve audit evidence. The operator reviews residual disks, transfer objects, versioned buckets and ongoing charges.

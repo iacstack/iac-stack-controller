@@ -10,13 +10,10 @@ Return to the original operator identity and terminal. Use only the IDs saved du
 
 ```bash
 set -eo pipefail
-export AWS_PAGER=""
-test "$ARN" = "arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
-test "$IACSTACK_BUCKET" = "iacstack-lab-$AWS_ACCOUNT_ID-$LAB_ID"
 aws s3api head-bucket --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID"
 test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
 test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl iacstack status manual-approval-security-group -n platform-system
 ```
 
 ## 1. Destroy the group if created {#eks-destroy}
@@ -24,13 +21,15 @@ kubectl iacstack status "$STACK" -n "$NS"
 Skip this step after a rejected creation. Otherwise confirm the group ID and VPC, then request destruction. `Retain` leaves the group in AWS if you delete the stack first.
 
 ```bash
-test "$(kubectl get iacstack "$STACK" -n "$NS" -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
+test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
+test "$(kubectl get iacstack manual-approval-security-group -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
 aws ec2 describe-security-groups --group-ids "$SG_ID" --output json |
   jq -e --arg vpc "$LAB_VPC_ID" '.SecurityGroups[0] |
     .VpcId == $vpc and .GroupName == "iacstack-lab-manual-sg"'
 unset WORKFLOW_UID PLAN_ID
-kubectl patch iacstack "$STACK" -n "$NS" --type merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
-kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
+kubectl patch iacstack manual-approval-security-group -n platform-system --type merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+kubectl -n platform-system wait iacstack/manual-approval-security-group --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
 ```
 
 [Review and approve the new plan]({{< relref "/docs/eks-labs/s3" >}}#review) only if it removes the exact group. Return here after approval. Wait for `Destroyed`.
@@ -38,9 +37,10 @@ kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.appro
 Expect `0 to add, 0 to change, 1 to destroy`. Compare the group ID with the one saved earlier. A rejected destroy leaves the group in place. Stop and preserve state in that case. After approval run the following as operator.
 
 ```bash
-kubectl -n "$NS" wait iacstack/"$STACK" --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m
-kubectl get iacstack "$STACK" -n "$NS" -o json |
-  jq -e --arg wf "$WORKFLOW_UID" --argjson gen "$GEN" '
+kubectl -n platform-system wait iacstack/manual-approval-security-group --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m
+kubectl get iacstack manual-approval-security-group -n platform-system -o json |
+  jq -e --arg uid "$STACK_UID" --arg wf "$WORKFLOW_UID" --argjson gen "$GEN" '
+    .metadata.uid == $uid and
     .metadata.generation == $gen and .status.observedGeneration == $gen and
     .status.execution.workflowUID == $wf and .status.execution.reason == "Verified" and
     .status.execution.result == "Destroyed" and .status.execution.closure == "Confirmed"'
@@ -53,8 +53,8 @@ test "$(aws ec2 describe-security-groups --filters "Name=group-id,Values=$SG_ID"
 As operator, require confirmed destruction or rejected creation and zero matching groups. Keep state and permissions for investigation if a check fails.
 
 ```bash
-kubectl iacstack status "$STACK" -n "$NS"
-kubectl get iacstack "$STACK" -n "$NS" -o json | jq -e '
+kubectl iacstack status manual-approval-security-group -n platform-system
+kubectl get iacstack manual-approval-security-group -n platform-system -o json | jq -e '
   .metadata.generation == .status.observedGeneration and
   (.status | .execution.closure == "Confirmed" and
   (.execution.result == "Destroyed" or (.execution.intent.operation == "apply" and .result.reason == "ApprovalRejected")))'
@@ -66,7 +66,7 @@ Before revoking access, check for an active lock. If one remains, preserve the r
 
 ```bash
 test "$(aws s3api list-objects-v2 --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
-  --prefix "states/$STACK/terraform.tfstate.tflock" --query KeyCount --output text)" = 0
+  --prefix "states/manual-approval-security-group/terraform.tfstate.tflock" --query KeyCount --output text)" = 0
 ```
 
 ## 3. Remove the stack and runner permissions {#eks-revoke-runner}
@@ -75,11 +75,16 @@ Confirm ownership before each deletion. If setup stopped early, remove only what
 
 ```bash
 unset IACSTACK_ARGO_TOKEN IACSTACK_ARGO_URL CURL_CA_BUNDLE
-test "$(kubectl get iacstack "$STACK" -n "$NS" -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test "$(kubectl get iacstack manual-approval-security-group -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
 kubectl delete -f stack.yaml
 kubectl delete -f workflow.yaml
 kubectl delete -f "$LAB/quickstart-claim.yaml"
 ```
+
+## Only for a fresh platform installation {#dedicated-only}
+
+Skip all remaining steps on a prepared platform.
+
 
 Delete the runner association and only the two inline policies created here. Stop if any other permissions remain.
 
@@ -114,9 +119,9 @@ Uninstall only these lab releases. Verify that both association IDs disappear.
 Stop the tunnel with Ctrl+C in the second terminal. Retire the temporary reviewer identity according to platform policy. Protect retained evidence and dispose of the lab key and certificate after use.
 
 ```bash
-helm uninstall iacstack-controller -n "$NS"
-helm uninstall argo-workflows -n "$ARGO_NS"
-kubectl -n "$ARGO_NS" delete secret quickstart-argo-tls
+helm uninstall iacstack-controller -n platform-system
+helm uninstall argo-workflows -n argo-workflows
+kubectl -n argo-workflows delete secret quickstart-argo-tls
 aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" --query 'associations[].associationId'
 aws s3api list-object-versions --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" --query 'length(Versions || `[]`)'
 ```

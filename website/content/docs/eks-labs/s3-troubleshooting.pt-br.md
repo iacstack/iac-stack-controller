@@ -7,11 +7,11 @@ weight: 34
 Comece pela execução atual. Confira a coluna `STEP` antes de consultar logs. Use `--node` com o `NODE_ID` exato se os nomes se repetirem. Mantenha toda a saída privada.
 
 ```bash
-kubectl iacstack list -n "$NS"
-kubectl iacstack status "$STACK" -n "$NS"
-kubectl iacstack steps "$STACK" -n "$NS"
-kubectl iacstack artifacts "$STACK" -n "$NS"
-kubectl iacstack logs "$STACK" -n "$NS" --step plan
+kubectl iacstack list -n platform-system
+kubectl iacstack status manual-approval-security-group -n platform-system
+kubectl iacstack steps manual-approval-security-group -n platform-system
+kubectl iacstack artifacts manual-approval-security-group -n platform-system
+kubectl iacstack logs manual-approval-security-group -n platform-system --step plan
 ```
 
 ## Se algo falhar

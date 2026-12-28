@@ -6,13 +6,13 @@ weight: 11
 
 Com o IaC Stack v0.8.5, publique uma página no NGINX e corrija uma alteração manual. O Terraform cria um Deployment com duas réplicas, um Service e um ConfigMap. O Argo aguarda sua aprovação nos dois planos.
 
-Para os tutoriais que usam `hello-stack`, siga o [laboratório de ServiceAccount com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu). Use um cluster descartável separado para cada laboratório.
+Para os tutoriais que usam `hello-stack`, siga o [laboratório de ServiceAccount com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}). Use um cluster descartável separado para cada laboratório.
 
 Abra o Bash em uma pasta vazia no Linux x86-64 ou Git Bash no Windows x64. Use Docker local com contêineres Linux, Kind, kubectl, Helm 3, curl, unzip e sha256sum. Use somente dados de exemplo. Os leitores do Workflow podem ver o plano. Interrompa em caso de erro.
 
 ## 1. Instale o plugin kubectl iacstack {#plugin-download}
 
-**Obrigatório** · [Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e confira a versão.
+[Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e confira a versão.
 
 ## 2. Crie o cluster Kind e instale o Argo Workflows {#step-2}
 

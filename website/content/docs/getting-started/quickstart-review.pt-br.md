@@ -8,15 +8,12 @@ Use o [quickstart do Kind]({{< relref "/docs/getting-started/quickstart" >}}) no
 
 ## Rejeite uma mudança pendente
 
-Conclua a [revisão do plano]({{< relref "/docs/getting-started/quickstart" >}}#review). Pare **antes de aprovar**. Se já aprovou, use um novo laboratório para testar a rejeição. Confira os dois IDs e rejeite em até uma hora.
+Conclua a [revisão do plano]({{< relref "/docs/getting-started/quickstart" >}}#review). Pare **antes de aprovar**. Se já aprovou, use um novo laboratório para testar a rejeição. Substitua `PLAN_ID` pelo ID do plano revisado e rejeite em até uma hora.
 
 ```bash
 set -e
 test "$(kubectl config current-context)" = kind-iacstack-manual
-test -n "$WORKFLOW_UID"
-test -n "$PLAN_ID"
-test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
-kubectl iacstack reject hello-stack -n platform-system --plan-id "$PLAN_ID"
+kubectl iacstack reject hello-stack -n platform-system --plan-id PLAN_ID
 ```
 
 Aguarde `ApprovalRejected`. Se rejeitou a criação, o último comando deve ficar sem saída. Se rejeitou uma alteração, confira se o valor anterior permanece.

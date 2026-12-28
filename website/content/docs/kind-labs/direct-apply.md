@@ -11,14 +11,13 @@ The template owns the checkout and checks the revision, state binding and saved 
 
 ## 1. Prepare the lab
 
-Complete only steps 1 and 2 of the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}). Stop before requesting a ServiceAccount. Keep that Bash session open.
+Complete steps 1–3 of the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) with Argo. Stop before registering the workflow and keep the terminal open.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual
 NS=platform-system
 STACK=hello-stack
-test "$REF" = "$VERSION"
-kubectl apply -f "$LAB/direct-pvc.yaml"
+kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/direct-pvc.yaml
 kubectl -n argo-workflows get workflowtemplate iacstack-kind-direct-pvc
 ```
 
@@ -27,7 +26,7 @@ kubectl -n argo-workflows get workflowtemplate iacstack-kind-direct-pvc
 Expect `workflowRef.name` to select `iacstack-kind-direct-pvc` by its exact name. Stop on a missing template or a permission error.
 
 ```bash
-kubectl create -f "$LAB/direct-pvc-stack.yaml"
+kubectl create -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/direct-pvc-stack.yaml
 ```
 
 ```bash

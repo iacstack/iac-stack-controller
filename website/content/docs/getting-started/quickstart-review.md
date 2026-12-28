@@ -8,15 +8,12 @@ Use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) in 
 
 ## Reject a pending change
 
-Complete the [plan review]({{< relref "/docs/getting-started/quickstart" >}}#review). Stop **before approval**. If you already approved, use a new lab to test rejection. Verify both IDs and reject within one hour.
+Complete the [plan review]({{< relref "/docs/getting-started/quickstart" >}}#review). Stop **before approval**. If you already approved, use a new lab to test rejection. Replace `PLAN_ID` with the reviewed plan ID and reject within one hour.
 
 ```bash
 set -e
 test "$(kubectl config current-context)" = kind-iacstack-manual
-test -n "$WORKFLOW_UID"
-test -n "$PLAN_ID"
-test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
-kubectl iacstack reject hello-stack -n platform-system --plan-id "$PLAN_ID"
+kubectl iacstack reject hello-stack -n platform-system --plan-id PLAN_ID
 ```
 
 Wait for `ApprovalRejected`. For a rejected creation, the last command should print nothing. For an update, verify that the previous value remains.

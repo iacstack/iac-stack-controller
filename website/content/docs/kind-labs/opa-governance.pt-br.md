@@ -11,14 +11,13 @@ O template faz o checkout e confere a revisão, o vínculo do state e o digest d
 
 ## 1. Prepare o lab
 
-Execute apenas os passos 1 e 2 do [quickstart Kind]({{< relref "/docs/getting-started/quickstart" >}}). Pare antes do pedido de ServiceAccount. Mantenha a sessão Bash aberta.
+Siga os passos 1 a 3 do [quickstart Kind]({{< relref "/docs/getting-started/quickstart" >}}) com Argo. Pare antes de registrar o workflow e mantenha o terminal aberto.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual
 NS=platform-system
 STACK=hello-stack
-test "$REF" = "$VERSION"
-kubectl apply -f "$LAB/opa-pvc.yaml"
+kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/opa-pvc.yaml
 kubectl -n argo-workflows get workflowtemplate iacstack-kind-opa-pvc
 ```
 
@@ -27,7 +26,7 @@ kubectl -n argo-workflows get workflowtemplate iacstack-kind-opa-pvc
 Espere que `workflowRef.name` selecione `iacstack-kind-opa-pvc` pelo nome exato. Pare se o template não existir ou houver erro de permissão.
 
 ```bash
-kubectl create -f "$LAB/opa-pvc-stack.yaml"
+kubectl create -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/opa-pvc-stack.yaml
 ```
 
 A criação isolada de `hello-stack` com montagem automática de token desativada e mensagem `Hello from Kind` segue o caminho `AutoApply`.

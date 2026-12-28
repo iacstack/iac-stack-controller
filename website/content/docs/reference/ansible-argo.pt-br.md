@@ -395,4 +395,4 @@ Recusa ou expiração bloqueia Apply. A aprovação precede a autorização téc
 kubectl iacstack steps "$STACK" -n "$NS" --verbose
 kubectl iacstack request example-01 -n "$NS"
 ```
-[EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})

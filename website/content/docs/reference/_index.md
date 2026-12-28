@@ -3,7 +3,7 @@ title: Technical reference
 weight: 25
 ---
 
-[EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
 
 - [Operator CLI]({{< relref "/docs/reference/operator-cli" >}}).
 - [IaCStack API (CRD)]({{< relref "/docs/reference/iacstack-api" >}}).

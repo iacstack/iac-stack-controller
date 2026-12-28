@@ -1,13 +1,13 @@
 ---
 title: Legacy EKS lab with PVC
-linkTitle: Legacy lab · PVC
+linkTitle: EKS labs
 description: Review a Terraform plan in your terminal and approve creation of a security group on EKS Auto Mode.
 weight: 12
 toc_hide: true
 hide_summary: true
 ---
 
-This is a legacy lab, kept for existing exercise links and reference. The only recommended EKS Quickstart uses S3. Follow the [EKS Quickstart with S3]({{< relref "/docs/eks-labs/s3" >}}).
+This is a legacy lab, kept for existing exercise links and reference. The only recommended EKS Quickstart uses S3. Follow the [EKS Quickstart]({{< relref "/docs/eks-labs/s3" >}}).
 
 Create one security group in an existing EKS Auto Mode sandbox, review the Terraform plan in your terminal, approve it, verify it in EC2 and remove it. Use one Bash session and a new private directory. Run one block at a time. Stop on any error.
 

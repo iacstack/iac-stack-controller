@@ -4,7 +4,7 @@ description: Escolha um lab local sem conta de nuvem ou rode Terraform na AWS em
 weight: 10
 ---
 
-[EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
 
 Para a primeira execução, escolha um dos [seis Quickstarts]({{< relref "/docs/getting-started" >}}): Argo ou Tekton com Kind/PVC, Kubernetes/PVC ou EKS/S3.
 
@@ -30,7 +30,7 @@ O quickstart Kind registra a decisão em `IaCStackApproval`. Apenas o exercício
 
 ## Labs na AWS com EKS
 
-Para criar um Security Group com aprovação manual, escolha [EKS · S3 com Argo]({{< relref "/docs/eks-labs/s3" >}}) ou [EKS · S3 com Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) e siga até a limpeza. Use uma conta descartável. Há custos de AWS.
+Para criar um Security Group com aprovação manual, escolha [EKS com Argo]({{< relref "/docs/eks-labs/s3" >}}) ou [EKS com Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) e siga até a limpeza. Use uma conta descartável. Há custos de AWS.
 
 ### Exercícios anteriores (fora do Quickstart)
 

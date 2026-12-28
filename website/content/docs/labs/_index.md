@@ -5,7 +5,7 @@ weight: 10
 aliases: ["/labs/"]
 ---
 
-[EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
 
 For your first run, choose one of the [six Quickstarts]({{< relref "/docs/getting-started" >}}): Argo or Tekton with Kind/PVC, Kubernetes/PVC or EKS/S3.
 
@@ -31,7 +31,7 @@ The Kind quickstart records decisions as `IaCStackApproval`. Only the separate n
 
 ## AWS labs on EKS
 
-To create a security group with manual approval, choose [EKS · S3 with Argo]({{< relref "/docs/eks-labs/s3" >}}) or [EKS · S3 with Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) and follow through cleanup. Use a disposable account. AWS charges apply.
+To create a security group with manual approval, choose [EKS with Argo]({{< relref "/docs/eks-labs/s3" >}}) or [EKS with Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) and follow through cleanup. Use a disposable account. AWS charges apply.
 
 ### Legacy exercises (not Quickstarts)
 

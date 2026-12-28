@@ -6,7 +6,7 @@ weight: 19
 
 Keep the Quickstart shell open. Repeat this procedure for every creation, repair or destruction plan.
 
-[Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
+[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 
 ## Read the plan {#review}
 

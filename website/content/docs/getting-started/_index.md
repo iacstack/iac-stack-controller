@@ -5,17 +5,13 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-**[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows. For `hello-stack` tutorials, use the [OpenTofu lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
+[Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and choose where to run the lab. In step 2, select Argo Workflows or Tekton Pipelines.
 
-## Choose one v0.8.5 quickstart
+- **[Kind]({{< relref "/docs/getting-started/quickstart" >}})** — create a local Docker cluster and a ServiceAccount with OpenTofu.
+- **[Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — use an existing test cluster with dynamic volumes.
+- **[EKS]({{< relref "/docs/eks-labs/s3" >}})** — create a security group with Terraform in a sandbox account with Pod Identity and S3. AWS charges apply.
 
-**Required:** [Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and check the version.
-
-- [Kind · PVC]({{< relref "/docs/getting-started/quickstart" >}}) · Docker. The guide creates the cluster.
-- [Kubernetes · PVC]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · Isolated cluster with dynamic storage
-- [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · AWS sandbox, Pod Identity and S3. Charges apply.
-
-Choose Argo or Tekton once inside your guide.
+To see an application in the browser, [deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).
 
 ## After your first lab
 

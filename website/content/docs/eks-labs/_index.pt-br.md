@@ -1,13 +1,13 @@
 ---
 title: Laboratório anterior no EKS com PVC
-linkTitle: Lab anterior · PVC
+linkTitle: Laboratórios no EKS
 description: Revise o plano no terminal e aprove a criação de um Security Group no EKS Auto Mode.
 weight: 12
 toc_hide: true
 hide_summary: true
 ---
 
-Este é um laboratório anterior, mantido para referência e links dos exercícios legados. O único Quickstart recomendado para EKS usa S3. Siga o [Quickstart EKS com S3]({{< relref "/docs/eks-labs/s3" >}}).
+Este é um laboratório anterior, mantido para referência e links dos exercícios legados. O único Quickstart recomendado para EKS usa S3. Siga o [Quickstart EKS]({{< relref "/docs/eks-labs/s3" >}}).
 
 Crie um Security Group em um EKS Auto Mode de sandbox, revise o plano do Terraform no terminal, aprove, confira o resultado no EC2 e remova o grupo. Use uma única sessão Bash e um diretório privado novo. Execute um bloco por vez. Pare em caso de erro.
 

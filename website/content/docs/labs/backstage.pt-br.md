@@ -68,4 +68,4 @@ Use **Simular como squad** e confira os três manifestos. Envie o blueprint para
 3. Após a observação, vincule o leitor operacional aos UIDs, gerações e hashes de integração atuais em scopes. Em **Operações**, abra cada stack, execução e topologia. EC2 e NGINX devem aguardar. O operador autorizado revisa cada artefato em privado e aprova separadamente o Plan ID correspondente. A squad continua só com leitura.
 4. Confira BUILD_ID na tentativa final. Siga o lab para verificar HTTP 200 e HTML exato via SSM e depois limpar na ordem inversa.
 
-[EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})

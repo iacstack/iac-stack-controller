@@ -4,7 +4,7 @@ description: Verifique o backend S3 e a convergência de uma tag no grupo isolad
 weight: 20
 ---
 
-Retome o [Quickstart EKS/S3]({{< relref "/docs/getting-started/tekton-eks" >}}). A chave do backend deriva do namespace e UID da stack. No kit v1 use a codificação JSON compacta. Confira a versão, a criptografia e a ausência de lock após o encerramento.
+Retome o [Quickstart EKS]({{< relref "/docs/getting-started/tekton-eks" >}}). A chave do backend deriva do namespace e UID da stack. No kit v1 use a codificação JSON compacta. Confira a versão, a criptografia e a ausência de lock após o encerramento.
 
 ## Valide o state no S3 {#tekton-state}
 

@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-This optional tutorial uses the Argo form in a separate environment. To review text and decide with the CLI, use the [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
+This optional tutorial uses the Argo form in a separate environment. To review text and decide with the CLI, use the [EKS]({{< relref "/docs/eks-labs/s3" >}}).
 
 **AWS sandbox · EKS setup and Argo access required · Set aside 15–20 min for the exercise.**
 

@@ -94,19 +94,21 @@ class NativeVariants(unittest.TestCase):
                     self.assertEqual(commands, script(".pt-br"))
                     version = "v" + yaml.safe_load(
                         (SITE.parent / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
-                    setup_page = "eks-labs/_index.md" if env == "eks" else "getting-started/quickstart.md"
-                    setup = (DOCS / setup_page).read_text(encoding="utf-8")
-                    self.assertEqual(re.findall(r"(?m)^REF=(.+)$", setup), [version])
-                    self.assertIn(f"/$REF/website/static/examples/{env}-lab", setup)
                     self.assertNotRegex(commands, r"(?m)^(REF|LAB)=")
                     if env == "eks":
+                        setup = (DOCS / "eks-labs/_index.md").read_text(encoding="utf-8")
+                        self.assertEqual(re.findall(r"(?m)^REF=(.+)$", setup), [version])
+                        self.assertIn("/$REF/website/static/examples/eks-lab", setup)
+                        base = "$LAB"
                         self.assertNotRegex(commands, r"\$(?:ARGO_)?NS\b")
                         self.assertIn("STACK_UID=", commands)
                     else:
-                        self.assertIn('test "$REF" = "$VERSION"', commands)
+                        # The manual quickstart no longer exports variables for other labs.
+                        self.assertNotRegex(commands, r"\$(?:REF|VERSION|LAB)\b")
+                        base = f"https://raw.githubusercontent.com/iacstack/iac-stack-controller/{version}/website/static/examples/kind-lab"
                     self.assertNotRegex(commands, r"prepare\.sh|configmap|\.html|git clone|kustomize|argo node")
-                    self.assertIn(f"$LAB/{variant}-pvc-stack.yaml", commands)
-                    self.assertIn(f"$LAB/{variant}-pvc.yaml", commands)
+                    self.assertIn(f"{base}/{variant}-pvc-stack.yaml", commands)
+                    self.assertIn(f"{base}/{variant}-pvc.yaml", commands)
                     if sys.platform != "win32":
                         subprocess.run(["bash", "-n"], input=commands, text=True, check=True)
 

@@ -6,13 +6,13 @@ weight: 11
 
 Use IaC Stack v0.8.5 to serve a page with NGINX and correct a manual change. Terraform creates a two-replica Deployment, a Service and a ConfigMap. Argo waits for approval on both plans.
 
-For tutorials using `hello-stack`, follow the [OpenTofu ServiceAccount lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu). Use a separate disposable cluster for each lab.
+For tutorials using `hello-stack`, follow the [OpenTofu ServiceAccount lab]({{< relref "/docs/getting-started/quickstart" >}}). Use a separate disposable cluster for each lab.
 
 Start Bash in an empty folder on Linux x86-64 or Git Bash on Windows x64. Use local Docker with Linux containers, Kind, kubectl, Helm 3, curl, unzip and sha256sum. Only use sample data. Workflow readers can see the plan. Stop on any error.
 
 ## 1. Install the kubectl iacstack plugin {#plugin-download}
 
-**Required:** [Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and check the version.
+[Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and check the version.
 
 ## 2. Create the Kind cluster and install Argo Workflows {#step-2}
 

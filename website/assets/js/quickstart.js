@@ -13,15 +13,21 @@
     for (const part of parts) part.hidden = part.dataset.qsEngine !== engine;
   }
   select(new URLSearchParams(location.search).get('engine') === 'tekton' ? 'tekton' : 'argo');
-  selector.addEventListener('change', event => select(event.target.value));
+  selector.addEventListener('change', event => {
+    const engine = event.target.value;
+    select(engine);
+    const url = new URL(location.href);
+    url.searchParams.set('engine', engine);
+    history.replaceState(history.state, '', url);
+  });
 })();
 
 // Bookmarks from the separate guides refer to these earlier step identifiers.
 (() => {
   if (!document.querySelector('.qs-engine')) return;
   const anchors = {
-    'plugin-install': 'plugin-download', 'engine-1': 'plugin-download',
-    'tekton-kit': 'plugin-download', 'create-the-kind-cluster': 'plugin-download',
+    'opentofu': 'plugin-download', 'plugin-install': 'plugin-download', 'engine-1': 'plugin-download',
+    'tekton-kit': 'step-2', 'create-the-kind-cluster': 'plugin-download',
     'crie-o-cluster-kind': 'plugin-download', 'tekton-install': 'step-2',
     'tekton-pin': 'step-4', 'tekton-profile': 'step-3', 'eks-manifests': 'step-4',
     'step-6': 'review', 'tekton-approve': 'decision', 'step-7': 'verified',

@@ -99,7 +99,7 @@ iac_product_name: IaC Stack Controller
 iac_what: O que é o IaC Stack Controller?
 iac_start_kind: Teste localmente com Kind
 iac_start_eks: Explore os labs no EKS
-iac_eks_quickstart: "EKS e S3"
+iac_eks_quickstart: "EKS"
 iac_path_try: Rodar um laboratório
 iac_path_try_desc: "Escolha um cluster de testes existente, um novo Kind local ou uma sandbox EKS."
 iac_path_learn: Entender o produto

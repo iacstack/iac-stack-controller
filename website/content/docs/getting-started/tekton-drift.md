@@ -4,7 +4,7 @@ description: Verify the S3 backend and one tag on the isolated security group.
 weight: 20
 ---
 
-Resume the [EKS/S3 quickstart]({{< relref "/docs/getting-started/tekton-eks" >}}). The backend key derives from the stack namespace and UID. The v1 kit uses compact JSON encoding. Verify the version, encryption and absence of a lock after completion.
+Resume the [EKS quickstart]({{< relref "/docs/getting-started/tekton-eks" >}}). The backend key derives from the stack namespace and UID. The v1 kit uses compact JSON encoding. Verify the version, encryption and absence of a lock after completion.
 
 ## Verify the S3 state {#tekton-state}
 

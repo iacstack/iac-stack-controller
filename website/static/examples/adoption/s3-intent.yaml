@@ -1,0 +1,20 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: manual-approval-security-group
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: public-roots
+    path: references/adoption/security-group
+    version: dc56cd72a34bcd82127c4e69eccd380755f8ddbd
+  workflowRef:
+    name: terraform-s3
+  inputs:
+    account_id: "ACCOUNT_ID"
+    region: AWS_REGION
+    vpc_id: VPC_ID
+  reconciliation:
+    mode: Continuous
+  lifecycle:
+    deletionPolicy: Retain

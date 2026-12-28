@@ -1,0 +1,9 @@
+controller:
+  watchAllNamespaces: false
+  stackNamespace: platform-system
+workflows: []
+nativeWorkflows:
+- stackNamespace: platform-system
+  namespace: argo-workflows
+  serviceAccountName: qs-s3
+  engine: argo

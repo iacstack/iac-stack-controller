@@ -1,0 +1,346 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  annotations:
+    iacstack.io/recipe: workflow/v1
+    iacstack.io/runner-service-account: qs-s3
+  name: terraform-s3
+  namespace: argo-workflows
+spec:
+  arguments:
+    parameters:
+    - name: intent
+  entrypoint: run
+  serviceAccountName: qs-s3
+  templates:
+  - container:
+      command:
+      - python3
+      - -I
+      - -B
+      - /opt/iacstack/checkout.py
+      - plan
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: RECIPE
+        value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/argo-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"argo","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+      image: RUNNER_IMAGE_DIGEST
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - mountPath: /work
+        name: work
+    name: plan
+    outputs:
+      parameters:
+      - name: route
+        valueFrom:
+          path: /tmp/route
+      - name: plan-id
+        valueFrom:
+          path: /tmp/plan-id
+      - globalName: execution-binding
+        name: execution-binding
+        valueFrom:
+          path: /tmp/resolved-source
+  - container:
+      command:
+      - python3
+      - -I
+      - -B
+      - /opt/iacstack/checkout.py
+      - finish
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: RECIPE
+        value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/argo-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"argo","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+      image: RUNNER_IMAGE_DIGEST
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - mountPath: /work
+        name: work
+    name: finish
+    outputs:
+      parameters:
+      - globalName: execution-result
+        name: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+  - container:
+      command:
+      - python3
+      - -I
+      - -B
+      - /opt/iacstack/checkout.py
+      - authorize
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: PLAN_ID
+        value: '{{inputs.parameters.plan-id}}'
+      - name: RECIPE
+        value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/argo-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"argo","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+      image: RUNNER_IMAGE_DIGEST
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - mountPath: /work
+        name: work
+    inputs:
+      parameters:
+      - name: plan-id
+    name: authorize
+    outputs:
+      parameters:
+      - globalName: authorization-request
+        name: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+  - container:
+      command:
+      - python3
+      - -I
+      - -B
+      - /opt/iacstack/checkout.py
+      - apply
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: PLAN_ID
+        value: '{{inputs.parameters.plan-id}}'
+      - name: RECIPE
+        value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/argo-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"argo","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+      image: RUNNER_IMAGE_DIGEST
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - mountPath: /work
+        name: work
+    inputs:
+      parameters:
+      - name: plan-id
+    name: apply
+    outputs:
+      parameters:
+      - globalName: execution-result
+        name: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+  - inputs:
+      parameters:
+      - name: plan-id
+    name: commit-plan
+    steps:
+    - - arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+        name: authorize
+        template: authorize
+    - - arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+        name: apply
+        template: apply
+  - container:
+      command:
+      - python3
+      - -I
+      - -B
+      - /opt/iacstack/checkout.py
+      - review
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: PLAN_ID
+        value: '{{inputs.parameters.plan-id}}'
+      - name: RECIPE
+        value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/argo-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"argo","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+      image: RUNNER_IMAGE_DIGEST
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - mountPath: /work
+        name: work
+    inputs:
+      parameters:
+      - name: plan-id
+    name: review
+    outputs:
+      artifacts:
+      - archive:
+          none: {}
+        name: plan
+        path: /tmp/review.txt
+        s3:
+          bucket: STATE_BUCKET
+          region: AWS_REGION
+          endpoint: s3.AWS_REGION.amazonaws.com
+          useSDKCreds: true
+          key: reviews/{{workflow.uid}}/review.txt
+      parameters:
+      - globalName: approval-request
+        name: approval-envelope
+        valueFrom:
+          path: /tmp/iacstack-approval-request
+      - globalName: execution-progress
+        name: execution-progress
+        valueFrom:
+          path: /tmp/execution-state
+  - container:
+      command:
+      - python3
+      - -I
+      - -B
+      - /opt/iacstack/checkout.py
+      - reject
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: PLAN_ID
+        value: '{{inputs.parameters.plan-id}}'
+      - name: RECIPE
+        value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/argo-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"argo","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+      image: RUNNER_IMAGE_DIGEST
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+          - ALL
+        runAsNonRoot: true
+      volumeMounts:
+      - mountPath: /work
+        name: work
+    inputs:
+      parameters:
+      - name: plan-id
+    name: reject
+    outputs:
+      parameters:
+      - globalName: execution-result
+        name: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+  - inputs:
+      parameters:
+      - default: Reject
+        enum:
+        - Reject
+        - Approve
+        name: approval
+      - name: iacstack-approval-request
+    name: approval
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom:
+          default: Reject
+          supplied: {}
+    suspend:
+      duration: 1h
+  - inputs:
+      parameters:
+      - name: plan-id
+    name: review-plan
+    steps:
+    - - arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+        name: review
+        template: review
+    - - arguments:
+          parameters:
+          - name: iacstack-approval-request
+            value: '{{steps.review.outputs.parameters.approval-envelope}}'
+        name: approval
+        template: approval
+    - - arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+        name: reject
+        template: reject
+        when: '{{steps.approval.outputs.parameters.approval}} != Approve'
+    - - arguments:
+          parameters:
+          - name: plan-id
+            value: '{{inputs.parameters.plan-id}}'
+        name: commit-plan
+        template: commit-plan
+        when: '{{steps.approval.outputs.parameters.approval}} == Approve'
+  - name: run
+    steps:
+    - - name: plan
+        template: plan
+    - - name: finish
+        template: finish
+        when: '{{steps.plan.outputs.parameters.route}} == Deny || {{steps.plan.outputs.parameters.route}} == NoChanges'
+    - - arguments:
+          parameters:
+          - name: plan-id
+            value: '{{steps.plan.outputs.parameters.plan-id}}'
+        name: review-plan
+        template: review-plan
+        when: '{{steps.plan.outputs.parameters.route}} == RequireApproval'
+  volumes:
+  - name: work
+    persistentVolumeClaim:
+      claimName: terraform-s3-work
+  securityContext:
+    runAsNonRoot: true
+    fsGroup: 10001

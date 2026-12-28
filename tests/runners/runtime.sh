@@ -55,6 +55,7 @@ cat >playbook.yml <<'YAML'
         content: "{{ 'verified' | fixture.localdemo.decorate }}"
         mode: '0600'
 YAML
+cd "$work/repo"
 git init -q
 git add .
 git -c user.name=fixture -c user.email=fixture@example.invalid commit -qm fixture
@@ -63,6 +64,7 @@ git clone -q --no-local "$work/repo" "$work/checkout"
 cd "$work/checkout/module"
 git checkout -q --detach "$revision"
 test "$(git rev-parse HEAD)" = "$revision"
+mkdir -p "$work/attempt" "$work/collections" "$work/python"
 export PYTHONPATH="$work/python" ANSIBLE_COLLECTIONS_PATH="$work/collections"
 python -m pip install --no-index --require-hashes --target "$PYTHONPATH" -r requirements.txt
 ansible-galaxy collection install --offline -r requirements.yml -p "$ANSIBLE_COLLECTIONS_PATH"

@@ -62,8 +62,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y skopeo
       - name: Build and exercise only the selected native runner
+        id: build
         run: bash tests/runners/check.sh
       - name: Scan the local image and keep raw findings on the disposable host
+        if: ${{ !cancelled() && steps.build.outputs.loaded == 'true' }}
         env:
           PLATFORM: ${{ matrix.trivy }}
           CHECKSUM: ${{ matrix.checksum }}

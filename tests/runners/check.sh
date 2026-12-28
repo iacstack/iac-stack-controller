@@ -23,6 +23,7 @@ skopeo copy "oci:$layout" "docker-daemon:$image"
 test "$(docker image inspect --format '{{.Id}}' "$image")" = "$config"
 test "$(docker image inspect --format '{{.Config.User}}' "$image")" = 10001:10001
 python3 -B tests/runners/verify.py "$TARGET" "$ARCH" inventory
+echo 'loaded=true' >> "$GITHUB_OUTPUT"
 run=(docker run --pull never --rm --network none --read-only --cap-drop ALL
      --security-opt no-new-privileges --tmpfs /tmp:rw,exec,mode=1777)
 "${run[@]}" -v "$PWD/tests/release/runner_086.sh:/smoke.sh:ro" "$config" -euc '

@@ -34,7 +34,7 @@ class RunnerScope(unittest.TestCase):
                 if path.as_posix() == "internal/cli/generator/catalog.go":
                     old = old.replace(b'"terraform": "1.17.2", "opentofu": "1.13.11"',
                                       b'"terraform": "1.17.3", "opentofu": "1.13.13"')
-                self.assertEqual(old, path.read_bytes(), str(path))
+                self.assertTrue(old == path.read_bytes(), str(path))
         for name in ("go.mod", "go.sum"):
             self.assertEqual((base / name).read_bytes(), Path(name).read_bytes())
 

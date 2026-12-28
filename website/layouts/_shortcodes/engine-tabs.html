@@ -1,12 +1,10 @@
-{{- /* Real links keep the engine selected across the whole guide, including deep links. */ -}}
-{{- $step := .Get 0 -}}
-{{- $routes := dict "eks" (slice "/docs/eks-labs/s3" "/docs/getting-started/tekton-eks") "kind" (slice "/docs/getting-started/quickstart" "/docs/getting-started/tekton-kind") "kubernetes" (slice "/docs/getting-started/quickstart-kubernetes" "/docs/getting-started/tekton-kubernetes") -}}
-{{- $pages := index $routes (.Get 1) -}}
-<nav id="engine-{{ $step }}" class="nav nav-tabs mb-3" aria-label="{{ if eq .Page.Language.Lang "pt-br" }}Motor da etapa{{ else }}Workflow engine for step{{ end }} {{ $step }}">
-  {{ range $i, $path := $pages }}
-    {{ $page := $.Page.Site.GetPage $path }}
-    {{ $active := eq $page.RelPermalink $.Page.RelPermalink }}
-    <a class="nav-link{{ if $active }} active{{ end }}" {{ if $active }}aria-current="page"{{ end }}
-      href="{{ $page.RelPermalink }}#engine-{{ $step }}">{{ index (slice "Argo" "Tekton") $i }}</a>
+{{ $pt := eq .Site.Language.Lang "pt-br" }}
+<fieldset class="qs-engine mb-3">
+  <legend>{{ if $pt }}Motor de workflows{{ else }}Workflow engine{{ end }}</legend>
+  {{ range $engine := slice "argo" "tekton" }}
+    <input class="btn-check" type="radio" id="engine-{{ $engine }}" name="qs-engine"
+           value="{{ $engine }}" {{ if eq $engine "argo" }}checked{{ end }}>
+    <label class="btn btn-outline-primary" for="engine-{{ $engine }}">{{ title $engine }}</label>
   {{ end }}
-</nav>
+  <noscript>{{ if $pt }}Ative JavaScript para mudar de motor.{{ else }}Enable JavaScript to switch engines.{{ end }}</noscript>
+</fieldset>

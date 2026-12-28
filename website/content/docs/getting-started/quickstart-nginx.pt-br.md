@@ -12,19 +12,18 @@ Abra o Bash em uma pasta vazia no Linux x86-64 ou Git Bash no Windows x64. Use D
 
 ## 1. Instale o plugin kubectl iacstack {#plugin-download}
 
-{{< plugin-install >}}
+**Obrigatório** · [Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e confira a versão.
 
 ## 2. Crie o cluster Kind e instale o Argo Workflows {#step-2}
 
 Confira se o nome está livre e se existe uma StorageClass padrão. Mantenha o mesmo terminal. Os exemplos e as imagens usam a mesma versão v0.8.5.
 
-Reserve um kubeconfig exclusivo e confira os nomes em uso.
+Comece com KUBECONFIG apontando para um arquivo novo. Pare se iacstack-nginx já existir.
 
 ```bash
 set -eo pipefail
 umask 077
-export KUBECONFIG=kind.yaml
-CLUSTER=iacstack-nginx
+: "${KUBECONFIG:?}"
 kind get clusters
 ```
 
@@ -32,22 +31,18 @@ Interrompa se o arquivo ou o cluster já existir.
 
 ```bash
 test ! -e "$KUBECONFIG"
-CLUSTERS=$(kind get clusters)
-for name in $CLUSTERS; do
-  if [[ "$name" == "$CLUSTER" ]]; then exit 1; fi
-done
 ```
 
 Crie o cluster Kind e aguarde o nó ficar pronto.
 
 ```bash
-kind create cluster --name "$CLUSTER" --kubeconfig "$KUBECONFIG" --wait 2m
+kind create cluster --name iacstack-nginx --kubeconfig "$KUBECONFIG" --wait 2m
 ```
 
 Confirme o contexto e procure a StorageClass marcada como padrão. Ela atende aos volumes de estado e de plano.
 
 ```bash
-test "$(kubectl config current-context)" = "kind-$CLUSTER"
+test "$(kubectl config current-context)" = kind-iacstack-nginx
 kubectl get storageclass
 ```
 
@@ -56,10 +51,12 @@ kubectl get storageclass
 Baixe o módulo Terraform, a página HTML, os valores do Helm, os recursos de apoio, o template e a stack. Mantenha os arquivos juntos e preserve as quebras de linha LF.
 
 ```bash
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx
-for f in main.tf index.html values.yaml resources.yaml workflow.yaml stack.yaml; do
-  curl -fsSL "$LAB/$f" -o "$f"
-done
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx/main.tf -o main.tf
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx/index.html -o index.html
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx/values.yaml -o values.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx/resources.yaml -o resources.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx/workflow.yaml -o workflow.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx/stack.yaml -o stack.yaml
 ```
 
 ### Instalação do Argo Workflows
@@ -81,6 +78,7 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
   --version 0.8.5 \
   -n platform-system --create-namespace \
   -f values.yaml --wait
+kubectl get crd iacstacks.iacstack.io
 ```
 
 ## 4. Revise o módulo e registre o workflow {#step-4}
@@ -224,7 +222,7 @@ Na criação, confira a imagem do NGINX, duas réplicas e `3 to add, 0 to change
 Aprove somente se o contexto, o workflow e o plano ainda forem os mesmos. Se alguma conferência falhar, recomece o passo 5.
 
 ```bash
-test "$(kubectl config current-context)" = "kind-$CLUSTER" &&
+test "$(kubectl config current-context)" = kind-iacstack-nginx &&
   test "$BINDING" = "$(current_plan)" &&
   test "$PLAN_ID" = "${BINDING#*:}" &&
   kubectl iacstack approve web-stack -n platform-system --plan-id "$PLAN_ID"
@@ -299,6 +297,6 @@ A remoção apaga os volumes de estado do laboratório.
 Confira o contexto antes de remover o cluster Kind deste laboratório.
 
 ```bash
-test "$(kubectl config current-context)" = "kind-$CLUSTER" &&
-  kind delete cluster --name "$CLUSTER" --kubeconfig "$KUBECONFIG"
+test "$(kubectl config current-context)" = kind-iacstack-nginx &&
+  kind delete cluster --name iacstack-nginx --kubeconfig "$KUBECONFIG"
 ```

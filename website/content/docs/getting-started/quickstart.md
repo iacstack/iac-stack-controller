@@ -1,181 +1,271 @@
 ---
-title: Argo Quickstart · Kind with PVC
-description: Choose the Terraform and NGINX quickstart for replica drift or try the OpenTofu ServiceAccount lab.
+title: Quickstart · Kind · PVC
+linkTitle: Kind · PVC
+description: Create the hello-stack ServiceAccount with OpenTofu.
 weight: 10
 ---
 
 **[Start with Terraform and NGINX →]({{< relref "/docs/getting-started/quickstart-nginx" >}})** Serve a page with two replicas, scale to five and approve the drift correction in IaC Stack. Review both plans and inspect the Terraform apply logs for each run.
 
-## ServiceAccount with OpenTofu {#opentofu}
+## ServiceAccount · OpenTofu {#opentofu}
 
-**v0.8.5 · Argo Workflows** Review one OpenTofu change. Approval creates the `hello-stack` ServiceAccount in `iacstack-quickstart`. Verify the message `Hello from Kind` on the account. Use sample data only, as Workflow readers can see the plan.
+Create the hello-stack ServiceAccount with OpenTofu. Use Bash, kubectl, Helm 3+, curl and jq in an empty folder. Stop on error.
 
-Use Bash on Linux or WSL x86-64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, curl, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
+Start Docker with Linux containers. Install Kind 0.30.0 and use KUBECONFIG pointing to a new file.
 
-## 1. Install the kubectl iacstack plugin {#plugin-download}
+## 1. Prepare your session {#plugin-download}
 
-{{< plugin-install >}}
+**Required:** [Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and check the version.
 
-Start Docker. Use Linux AMD64 containers with internet access to GitHub, GHCR, Argo images and OpenTofu providers. This lab needs no AWS account. Reserve a separate kubeconfig so the commands stay off your usual cluster.
+{{< engine-tabs >}}
+
+Choose one engine before starting. Use the same terminal throughout.
+
+{{< engine-part "argo" >}}
+
+Use the default StorageClass for state and plans. Use only sample data. Workflow readers can see the plan.
+
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+**Preview for 0.8.5.** The platform must provide the [approved kit and extended runner]({{< relref "/docs/getting-started/adoption-kit" >}}), a private POSIX StorageClass and compatible Linux nodes. The base runner lacks Python and kubectl.
+
+Enable CustomRun approval and protect the review Secrets.
+
+{{< engine-part "end" >}}
 
 ```bash
-set -e
-```
-
-{{< quickstart-extra "Install Kind if needed" >}}
-
-```sh
-curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
-printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
-mkdir -p "$HOME/.local/bin"
-install -m 0755 kind-linux-amd64 "$HOME/.local/bin/kind"
-export PATH="$HOME/.local/bin:$PATH"
-kind version
-```
-
-{{< /quickstart-extra >}}
-
-```bash
-kind get clusters
-export KUBECONFIG="$PWD/kind-manual.yaml"
+set -eo pipefail
+umask 077
+: "${KUBECONFIG:?}"
 test ! -e "$KUBECONFIG"
+kind get clusters
 ```
 
-Stop if `iacstack-manual` already exists or the kubeconfig path is in use.
-
-### Create the Kind cluster
+Stop if the name is in use.
 
 ```bash
 kind create cluster --name iacstack-manual --kubeconfig "$KUBECONFIG" --wait 2m
-kubectl config current-context
 test "$(kubectl config current-context)" = kind-iacstack-manual
 kubectl get storageclass
 ```
 
-Confirm `kind-iacstack-manual` and a default StorageClass for two 1 Gi volumes. Stop if the context differs or the class is missing.
-
 ## 2. Install the workflow engine {#step-2}
 
-{{< engine-tabs "2" "kind" >}}
+Skip components already provided by the platform.
 
-Argo Workflows runs the workflow in `argo-workflows`. Wait for Helm to report `deployed`.
+{{< engine-part "argo" >}}
 
 ```bash
-test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
-test "$(kubectl config current-context)" = kind-iacstack-manual
-helm install argo-workflows argo-workflows \
-  --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
-  -n argo-workflows --create-namespace --wait --timeout 5m
+helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
+  -n argo-workflows --create-namespace --wait
 ```
+
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+```bash
+kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml
+kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook --timeout=5m
+```
+
+{{< engine-part "end" >}}
 
 ## 3. Install the IaC Stack Controller {#step-3}
 
-{{< engine-tabs "3" "kind" >}}
+The chart defaults to `watchAllNamespaces: true`. These values limit stacks to `platform-system` and select the execution namespace and ServiceAccount. Skip installation for a matching profile.
 
-The [controller values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) watch stacks in `platform-system` and allow native templates in `argo-workflows` with the `iacstack-quickstart` runner account. Restrict template writes to trusted administrators.
+{{< engine-part "argo" >}}
 
 {{< lab-file "kind-lab/quickstart-values.yaml" >}}
 
 ```bash
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab
-helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 -n platform-system --create-namespace \
-  -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml -o values.yaml
 ```
 
-Wait for `deployed` before continuing.
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+Create only missing, dedicated namespaces.
+
+```bash
+kubectl create namespace iacstack-quickstart
+kubectl create namespace tekton-pvc
+```
+
+{{< lab-file "adoption/tekton-pvc-values.yaml" >}}
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/4d586e1bbd83fe9ceb63e2d1a0ccbffa215a1977/website/static/examples/adoption/tekton-pvc-values.yaml -o values.yaml
+```
+
+{{< engine-part "end" >}}
+
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.5 -n platform-system --create-namespace -f values.yaml --wait
+kubectl get crd iacstacks.iacstack.io iacstackapprovals.iacstack.io iacstackclaims.iacstack.io
+```
 
 ## 4. Register the workflow {#step-4}
 
-{{< engine-tabs "4" "kind" >}}
+{{< engine-part "argo" >}}
 
-Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
+This file creates the dedicated account, permissions, PVC and template. Use only unused names.
 
 {{< lab-file "kind-lab/quickstart-manual.yaml" >}}
 
 ```bash
-test "$(kubectl config current-context)" = kind-iacstack-manual
-kubectl apply -f "$LAB/quickstart-manual.yaml"
-kubectl -n argo-workflows get workflowtemplate iacstack-kind-review
-kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/quickstart-manual.yaml -o workflow.yaml
+kubectl create -f workflow.yaml
 ```
 
-Expect the template name and `yes`.
+{{< engine-part "end" >}}
 
-## 5. Submit the stack intent {#step-5}
+{{< engine-part "tekton" >}}
 
-{{< engine-tabs "5" "kind" >}}
+{{< lab-file "adoption/tekton-pvc-access.yaml" >}}
 
-`workflowRef.name` selects `iacstack-kind-review`. The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) pins the module revision and sets the message on the ServiceAccount.
+{{< lab-file "adoption/tekton-pvc.yaml" >}}
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/4d586e1bbd83fe9ceb63e2d1a0ccbffa215a1977/website/static/examples/adoption/tekton-pvc-access.yaml -o access.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/4d586e1bbd83fe9ceb63e2d1a0ccbffa215a1977/website/static/examples/adoption/tekton-pvc.yaml -o workflow.yaml
+```
+
+In `access.yaml`, replace `STORAGE_CLASS`. In `workflow.yaml`, replace **every** `KIT_HTTPS_URL`, `KIT_COMMIT` (full SHA) and `RUNNER_IMAGE_DIGEST` (full image with digest).
+
+```bash
+kubectl iacstack contract validate workflow.yaml
+kubectl iacstack contract test workflow.yaml
+kubectl create -f access.yaml
+```
+
+```bash
+kubectl create -f workflow.yaml
+```
+
+{{< engine-part "end" >}}
+
+## 5. Submit the intent {#step-5}
+
+{{< engine-part "argo" >}}
 
 {{< lab-file "kind-lab/quickstart-stack.yaml" >}}
 
 ```bash
-kubectl create -f "$LAB/quickstart-stack.yaml"
-kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=5m
-kubectl iacstack status hello-stack -n platform-system
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml -o stack.yaml
 ```
 
-Check for `Pending` before reviewing the plan.
+{{< engine-part "end" >}}
 
-{{< quickstart-extra "Inspect the steps and plan logs" >}}
+{{< engine-part "tekton" >}}
+
+{{< lab-file "adoption/pvc-intent.yaml" >}}
 
 ```bash
-kubectl iacstack steps hello-stack -n platform-system
-kubectl iacstack logs hello-stack -n platform-system --step plan
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/4d586e1bbd83fe9ceb63e2d1a0ccbffa215a1977/website/static/examples/adoption/pvc-intent.yaml -o stack.yaml
 ```
 
-{{< /quickstart-extra >}}
+Set `MODULE_COMMIT` in `stack.yaml` to the approved commit of the hello root.
+
+{{< engine-part "end" >}}
+
+Create a new stack only. Keep its UID for cleanup.
+
+```bash
+STACK_UID=$(kubectl create -f stack.yaml -o jsonpath='{.metadata.uid}')
+test -n "$STACK_UID"
+kubectl iacstack status hello-stack -n platform-system
+```
 
 ## 6. Review and approve the plan {#review}
 
-{{< engine-tabs "6" "kind" >}}
-
-Capture the current workflow UID and plan ID. The plugin verifies the review digest using Kubernetes. No Argo Server credentials are needed.
+Wait for the current attempt. Read the entire review. Stop on an error or digest mismatch.
 
 ```bash
-WORKFLOW_UID=$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}')
-PLAN_ID=$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.planID}')
+kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
+kubectl iacstack steps hello-stack -n platform-system
+read -r GEN WORKFLOW_UID PLAN_ID < <(kubectl -n platform-system get iacstack hello-stack -o json |
+  jq -er --arg uid "$STACK_UID" 'select(.metadata.uid==$uid and .metadata.generation==.status.observedGeneration) |
+  .metadata.generation as $g | .status.execution | select(.approval.pending and .workflowUID==.approval.workflowUID and (.approval.planID|length)>0) |
+  [$g,.workflowUID,.approval.planID] | @tsv')
 kubectl iacstack plan hello-stack -n platform-system
 ```
 
-For creation, expect `1 to add, 0 to change, 0 to destroy`. Check the name `hello-stack`, namespace `iacstack-quickstart`, message `Hello from Kind` and `automount_service_account_token = false`.
+{{< engine-part "argo" >}}
 
-### Decide once {#decision}
+Expect `1 to add, 0 to change, 0 to destroy`, hello-stack, Hello from Kind and disabled token automount.
 
-To decline, stop here and use [the rejection commands]({{< relref "/docs/getting-started/quickstart-review" >}}) instead of the block below.
+{{< engine-part "end" >}}
 
-**Approve only the change you reviewed**, within one hour. The checks below stop if your context, execution or plan changed. If that happens, start the review again.
+{{< engine-part "tekton" >}}
+
+Expect only `create: 1` for apply. Match the source, script commits, inputs and actual target. The review summarizes actions.
+
+{{< engine-part "end" >}}
+
+### Approve this attempt {#decision}
+
+Approve only the reviewed ID within one hour. If it changes, start step 6 again. The controller must then authorize the operation and the runner must claim it.
 
 ```bash
-test "$(kubectl config current-context)" = kind-iacstack-manual
-test -n "$WORKFLOW_UID"
-test -n "$PLAN_ID"
-test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
+test -n "$WORKFLOW_UID" && test -n "$PLAN_ID" || exit 1
+test "$STACK_UID:$GEN:$WORKFLOW_UID:$PLAN_ID" = "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.metadata.uid}:{.metadata.generation}:{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
 kubectl iacstack approve hello-stack -n platform-system --plan-id "$PLAN_ID"
 ```
 
-Expect an `IaCStackApproval`. The controller must still authorize the operation and the runner must claim it before using the saved plan.
+## 7. Verify the result {#verified}
 
-## 7. Verify the resource {#verified}
-
-{{< engine-tabs "7" "kind" >}}
-
-Expect `Verified` and `Hello from Kind false`. Inspect the plan and steps if these values differ. Keep logs private.
+Confirm `Verified / Confirmed` for this attempt. Keep the evidence. Never retry an uncertain apply.
 
 ```bash
-kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
+kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
 kubectl iacstack status hello-stack -n platform-system
-kubectl -n iacstack-quickstart get serviceaccount hello-stack -o jsonpath='{.metadata.annotations.message}{" "}{.automountServiceAccountToken}{"\n"}'
+test "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.metadata.uid}:{.metadata.generation}:{.status.observedGeneration}:{.status.execution.workflowUID}:{.status.execution.reason}:{.status.execution.closure}')" = "$STACK_UID:$GEN:$GEN:$WORKFLOW_UID:Verified:Confirmed"
 ```
 
-Need help? [Inspect the run and permissions]({{< relref "/docs/getting-started/quickstart-review" >}}#diagnostics).
+```bash
+kubectl -n iacstack-quickstart get serviceaccount hello-stack -o jsonpath='{.metadata.uid}{" "}{.metadata.annotations.message}{" "}{.automountServiceAccountToken}{"\n"}'
+```
 
-## 8. Optional drift and cleanup {#cleanup}
+Save the account UID. Expect the message from the intent and `false`.
 
-{{< engine-tabs "8" "kind" >}}
+{{< engine-part "argo" >}}
 
-Before deleting, you can try [drift]({{< relref "/docs/tutorials/manual-drift" >}}) or [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}). Delete only this disposable cluster. Its state volume will be lost. Confirm it disappears from the list.
+[Optional Argo drift exercise]({{< relref "/docs/tutorials/manual-drift" >}})
+
+{{< engine-part "end" >}}
+
+## 8. Destroy and clean up {#cleanup}
+
+Replace `SERVICE_ACCOUNT_UID` with the recorded UID and confirm the cluster. With Retain, deleting the stack alone leaves the resource.
+
+```bash
+test "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+test "$(kubectl -n iacstack-quickstart get sa hello-stack -o jsonpath='{.metadata.uid}')" = "SERVICE_ACCOUNT_UID"
+kubectl -n platform-system patch iacstack hello-stack --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+```
+
+Repeat [step 6](#review) with the **new** Plan ID. Approve only the deletion of this target. Then return here.
+
+```bash
+kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m
+test "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.metadata.uid}:{.metadata.generation}:{.status.observedGeneration}:{.status.execution.workflowUID}:{.status.execution.reason}:{.status.execution.closure}')" = "$STACK_UID:$GEN:$GEN:$WORKFLOW_UID:Verified:Confirmed"
+TARGET=$(kubectl -n iacstack-quickstart get sa hello-stack --ignore-not-found -o name)
+test -z "$TARGET"
+```
+
+Only after confirmed destruction and target absence, remove your own objects. Retain the state and receipts on any uncertainty.
+
+```bash
+test -n "$STACK_UID"
+test "$(kubectl get -f stack.yaml -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+kubectl delete -f stack.yaml
+```
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual

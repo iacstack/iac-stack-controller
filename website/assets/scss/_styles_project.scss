@@ -871,12 +871,13 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 .iac-policy-flow__caption { color:#465d74 !important; }
 .td-content .iac-policy-flow__panel h3 { color:#17304e !important; }
 
-// Keep each OS pair together and long release URLs readable on small screens.
+// Keep all three platforms in one row and long release URLs readable on small screens.
 .td-content .plugin-choices {
   max-width: 42rem;
+  .nav-link span { display: block; font-size: .78rem; }
   .nav-link.active { background: var(--doc-highlight, var(--bs-secondary-bg)); font-weight: 600; }
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   .nav-link { padding-inline: .25rem; font-size: .92rem; }
 }
 .td-content .plugin-commands { max-width: 42rem; }
@@ -886,4 +887,10 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   overflow-wrap: anywhere;
 }
 .td-content .plugin-commands pre { padding-right: 2.25rem; }
-.td-content nav[id^="engine-"] { scroll-margin-top: 9rem; }
+.qs-engine {
+  legend { font-size: 1.05rem; font-weight: 600; }
+  .btn { min-width: 7rem; color: inherit; border-color: currentColor; }
+  input:checked + label { color: white; background: #175988; }
+  input:focus-visible + label { outline: 3px solid currentColor; outline-offset: 3px; }
+}
+.td-content [data-qs-engine][hidden] { display: none !important; }

@@ -10,15 +10,10 @@
     (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Core concepts"))
     (dict "path" "/docs/labs" "label" (cond $pt "Laboratórios" "Labs"))
     (dict "path" "/docs/tutorials" "label" (cond $pt "Guias" "Guides"))))
-  (dict "title" (cond $pt "Quickstarts · Argo" "Quickstarts · Argo") "items" (slice
+  (dict "title" "Quickstarts" "items" (slice
     (dict "path" "/docs/getting-started/quickstart" "label" "1. Kind · PVC")
     (dict "path" "/docs/getting-started/quickstart-kubernetes" "label" "2. Kubernetes · PVC")
     (dict "path" "/docs/eks-labs/s3" "label" "3. EKS · S3")))
-  (dict "title" (cond $pt "Quickstarts · Tekton" "Quickstarts · Tekton") "items" (slice
-    (dict "path" "/docs/getting-started/tekton-kind" "label" "1. Kind · PVC")
-    (dict "path" "/docs/getting-started/tekton-kubernetes" "label" "2. Kubernetes · PVC")
-    (dict "path" "/docs/getting-started/tekton-eks" "label" "3. EKS · S3")
-    (dict "path" "/docs/getting-started/tekton-setup" "label" (cond $pt "Preparo da plataforma" "Platform setup"))))
   (dict "title" (cond $pt "Arquiteturas de referência" "Reference architectures") "items" (slice
     (dict "path" "/docs/reference-architectures" "label" (cond $pt "Visão geral" "Overview"))
     (dict "path" "/docs/reference-architectures/platform" "label" (cond $pt "Engenharia de plataforma" "Platform engineering"))

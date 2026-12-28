@@ -9,15 +9,13 @@ weight: 5
 
 ## Escolha um quickstart da v0.8.5
 
-| Ambiente | Argo Workflows | Tekton Pipelines | O que você precisa |
-| --- | --- | --- | --- |
-| Kind · PVC | [Argo · Kind]({{< relref "/docs/getting-started/quickstart" >}}) | [Tekton · Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) | Docker. O guia cria o cluster. |
-| Kubernetes · PVC | [Argo · Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Tekton · Kubernetes]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) | Cluster isolado com provisionamento dinâmico de volumes |
-| EKS · S3 | [Argo · EKS]({{< relref "/docs/eks-labs/s3" >}}) | [Tekton · EKS]({{< relref "/docs/getting-started/tekton-eks" >}}) | Conta AWS de teste, Pod Identity e S3. Há custos. |
+**Obrigatório** · [Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e confira a versão.
 
-Para **Argo Workflows**, use o template do guia escolhido. **Tekton Pipelines** funciona sem Argo e precisa de [kit e runner estendido]({{< relref "/docs/getting-started/tekton-setup" >}}). O Argo CD é opcional para [entrega via GitOps]({{< relref "/docs/tutorials/sync-from-git" >}}).
+- [Kind · PVC]({{< relref "/docs/getting-started/quickstart" >}}) · Docker. O guia cria o cluster.
+- [Kubernetes · PVC]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · Cluster isolado com provisionamento dinâmico de volumes
+- [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · Conta AWS de teste, Pod Identity e S3. Há custos.
 
-Cada guia inclui acesso ao cluster, instalação da CLI e limpeza. Registre o workflow antes de criar a `IaCStack`. Acompanhe a execução com `status` e `steps`, leia o plano com `plan` e aprove só a mudança revisada. Ao ver `Verified`, confira a página do NGINX, a ServiceAccount ou o grupo de segurança na AWS, conforme o laboratório.
+Escolha Argo ou Tekton uma vez dentro do guia.
 
 ## Depois do primeiro laboratório
 

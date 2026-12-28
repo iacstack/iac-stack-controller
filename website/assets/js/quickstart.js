@@ -1,0 +1,40 @@
+(() => {
+  const redirect = document.querySelector('[data-qs-redirect]');
+  if (redirect) {
+    location.replace(redirect.href + location.hash);
+    return;
+  }
+  const selector = document.querySelector('.qs-engine');
+  if (!selector) return;
+  const options = selector.querySelectorAll('input');
+  const parts = document.querySelectorAll('[data-qs-engine]');
+  function select(engine) {
+    for (const input of options) input.checked = input.value === engine;
+    for (const part of parts) part.hidden = part.dataset.qsEngine !== engine;
+  }
+  select(new URLSearchParams(location.search).get('engine') === 'tekton' ? 'tekton' : 'argo');
+  selector.addEventListener('change', event => select(event.target.value));
+})();
+
+// Bookmarks from the separate guides refer to these earlier step identifiers.
+(() => {
+  if (!document.querySelector('.qs-engine')) return;
+  const anchors = {
+    'plugin-install': 'plugin-download', 'engine-1': 'plugin-download',
+    'tekton-kit': 'plugin-download', 'create-the-kind-cluster': 'plugin-download',
+    'crie-o-cluster-kind': 'plugin-download', 'tekton-install': 'step-2',
+    'tekton-pin': 'step-4', 'tekton-profile': 'step-3', 'eks-manifests': 'step-4',
+    'step-6': 'review', 'tekton-approve': 'decision', 'step-7': 'verified',
+    'tekton-state': 'verified', 'tekton-drift-test': 'cleanup',
+    'step-8': 'cleanup', 'tekton-kind-cleanup': 'cleanup'
+  };
+  for (let n = 2; n <= 8; n++) anchors['engine-' + n] = anchors['step-' + n] || 'step-' + n;
+  function resolveBookmark() {
+    const id = location.hash.slice(1);
+    const target = /^(choose|plugin)-(linux|windows|darwin)-/.test(id)
+      ? 'plugin-download' : Object.hasOwn(anchors, id) && anchors[id];
+    if (target) document.getElementById(target)?.scrollIntoView();
+  }
+  window.addEventListener('hashchange', resolveBookmark);
+  resolveBookmark();
+})();

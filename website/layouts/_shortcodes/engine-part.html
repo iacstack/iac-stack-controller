@@ -1,0 +1,8 @@
+{{- $engine := .Get 0 -}}
+{{- if eq $engine "end" -}}
+</div>
+{{- else if in (slice "argo" "tekton") $engine -}}
+<div data-qs-engine="{{ $engine }}"{{ if eq $engine "tekton" }} hidden{{ end }}>
+{{- else -}}
+  {{- errorf "Unknown engine: %s" $engine -}}
+{{- end -}}

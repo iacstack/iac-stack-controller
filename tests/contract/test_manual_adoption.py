@@ -1,5 +1,6 @@
 """Public example wiring. Real approval and cloud IAM require a fresh cluster."""
 import hashlib
+import json
 from pathlib import Path
 import re
 import runpy
@@ -25,6 +26,12 @@ class ManualGuides(unittest.TestCase):
     def kind_pages(cls):
         return {name: KIND_GUIDE["blocks"](cls.page("getting-started/" + name)) for name in KIND_GUIDE["PAGES"]}
 
+    @staticmethod
+    def historical_blocks():
+        # Only for regression of the v0.8.5 hosted replay parser. Never feed
+        # this fixture to run() or use it as evidence for the current guide.
+        return json.loads(Path(__file__).with_name("kind-v0.8.5-blocks.json").read_text())
+
     def test_no_replay_from_pr_or_incomplete_guide(self):
         with patch.dict("os.environ", {"GITHUB_EVENT_NAME": "pull_request"}), \
                 patch("subprocess.check_output") as fetch, patch("subprocess.run") as execute:
@@ -32,7 +39,10 @@ class ManualGuides(unittest.TestCase):
                 KIND_GUIDE["run"]("v9.9.9")
             fetch.assert_not_called()
             execute.assert_not_called()
-        pages = self.kind_pages()
+        # The published replay must fail closed on unsigned preview commands.
+        with self.assertRaises(ValueError):
+            KIND_GUIDE["session"](self.kind_pages(), "approve")
+        pages = self.historical_blocks()
         for index, invalid in ((9, ""), (10, ""), (12, ""), (8, "aws sts get-caller-identity\n")):
             damaged = pages["quickstart"].copy()
             damaged[index] = invalid + (damaged[index] if invalid else "")
@@ -72,15 +82,20 @@ class ManualGuides(unittest.TestCase):
                 self.assertNotRegex(script, r"(?m)/main/|:latest\b|:v0\.4\.|/sg-root")
 
     def test_linux_install_and_review_order(self):
-        pages = self.kind_pages()
-        install = "".join(pages["install-cli"][:2])
-        version, = re.findall(r"^VERSION=(v\d+\.\d+\.\d+)$", install, re.M)
-        self.assertIn('ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"', install)
-        self.assertIn(f"kubectl-iacstack-{version}-linux-amd64.zip", self.page("getting-started/install-cli"))
-        ordered = ["kubectl-iacstack-SHA256SUMS", 'mkdir -p "$BIN"', 'unzip -q "$ASSET"',
-                   'export PATH="$BIN:$PATH"', "kubectl plugin list", "kubectl iacstack version"]
-        positions = [install.index(step) for step in ordered]
+        version = "v" + yaml.safe_load((ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
+        install = (DOCS.parents[1] / "layouts/_shortcodes/plugin-install.html").read_text()
+        self.assertIn("releases/download/" + version + "/", install)
+        self.assertIn("kubectl-iacstack-" + version + "-%s.zip", install)
+        self.assertIn('{{< plugin-install >}}', self.page("getting-started/install-cli"))
+        markers = ["-o %s", "kubectl-iacstack-SHA256SUMS", "sha256sum -c -",
+                   "unzip %s", "install -m 0755", "kubectl iacstack version"]
+        positions = [install.index(marker) if marker != "kubectl iacstack version"
+                     else install.rindex(marker) for marker in markers]
         self.assertEqual(positions, sorted(positions))
+        self.assertIn("Get-FileHash",install)
+        self.assertIn("shasum -a 256",install)
+        self.assertIn("Expand-Archive",install)
+        self.assertIn("Copy-Item",install)
         for index, reject, setup_page in (
             ("getting-started/quickstart", "getting-started/quickstart-review", None),
             ("eks-labs/_index", "eks-labs/manual-reject", "eks-labs/manual-setup"),
@@ -90,12 +105,21 @@ class ManualGuides(unittest.TestCase):
                 commands = KIND_GUIDE["blocks"](self.page(index))
                 script = "".join(commands)
                 setup = "".join(KIND_GUIDE["blocks"](self.page(setup_page))) if setup_page else ""
-                self.assertIn(f"VERSION={version}", setup + script)
-                self.assertIn('--version "${VERSION#v}"', script)
+                if index == "eks-labs/_index":
+                    self.assertIn(f"VERSION={version}", setup + script)
+                    self.assertIn('--version "${VERSION#v}"', script)
+                else:
+                    self.assertIn("--version " + version[1:] + " -n platform-system", script)
+                    self.assertIn("/docs/getting-started/install-cli", self.page(index))
+                    self.assertIn(".approval.pending", script)
+                    self.assertIn("Verified:Confirmed", script)
                 self.assertNotIn("kubectl iacstack reject ", script)
-                if not setup:
+                if index == "eks-labs/_index":
                     self.assertIn("--step plan", script)
-                completion = "--for=condition=Ready" if index=="eks-labs/_index" else "finishedAt"
+                elif not setup:
+                    self.assertIn("kubectl iacstack steps hello-stack -n platform-system", script)
+                    self.assertLess(script.index("kubectl iacstack steps "), script.index("kubectl iacstack plan "))
+                completion = "--for=condition=Ready" if index=="eks-labs/_index" else "execution.closure}"
                 ordered = ["helm install iacstack-controller", "approvalState", "kubectl iacstack plan ",
                            "kubectl iacstack approve ", completion]
                 positions = [script.index(step) for step in ordered]
@@ -115,26 +139,25 @@ class ManualGuides(unittest.TestCase):
         commands = "".join(pages["quickstart"])
         self.assertNotRegex(commands, r"\baws |IACSTACK_ARGO_|sed ")
         version = "v" + yaml.safe_load((ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
-        ref, = re.findall(r"^REF=(.+)$", commands, re.M)
-        self.assertEqual(ref, version)
-        KIND_GUIDE["require_release_guide"](pages, version)
+        pages = self.historical_blocks()
+        KIND_GUIDE["require_release_guide"](pages, "v0.8.5")
         for other in ("dev/adoption-dx", "main", "v0.6.0"):
-            wrong = [block.replace("REF=" + version, "REF=" + other) for block in pages["quickstart"]]
+            wrong = [block.replace("REF=v0.8.5", "REF=" + other) for block in pages["quickstart"]]
             with self.subTest(ref=other), self.assertRaises(SystemExit):
-                KIND_GUIDE["require_release_guide"]({**pages, "quickstart": wrong}, version)
+                KIND_GUIDE["require_release_guide"]({**pages, "quickstart": wrong}, "v0.8.5")
         existing = "".join(KIND_GUIDE["blocks"](self.page("getting-started/quickstart-kubernetes")))
-        self.assertIn("REF=" + ref, existing)
-        for guide in ("getting-started/quickstart", "getting-started/quickstart-kubernetes", "eks-labs/_index"):
-            self.assertEqual(KIND_GUIDE["blocks"](self.page(guide))[1:3], pages["install-cli"][:2])
-        self.assertIn("/$REF/website/static/examples/kind-lab", existing)
         self.assertNotRegex(existing, r"\baws |kind (create|delete)|IACSTACK_ARGO_")
-        self.assertLess(existing.index('"destroy":true'), existing.index("Destroyed:Verified"))
+        self.assertLess(existing.index('"destroy":true'), existing.index("=Destroyed"))
         self.check_volume_cleanup(existing, "iacstack-kind-state")
-        for name in ("quickstart-values.yaml", "quickstart-manual.yaml", "quickstart-stack.yaml"):
-            self.assertTrue((ROOT / "kind-lab" / name).is_file())
-            self.assertIn("$LAB/" + name, commands)
-        for linked in re.findall(r"/blob/([^ )]+?)/website/static/examples/kind-lab/quickstart-", page):
-            self.assertEqual(linked, ref)
+        for guide in (commands,existing):
+            for name in KIND_GUIDE["MANIFESTS"]:
+                self.assertTrue((ROOT / "kind-lab" / name).is_file())
+                self.assertIn("/" + version + "/website/static/examples/kind-lab/" + name, guide)
+            self.assertEqual(guide.count("kubectl iacstack approve "), 1)
+            self.assertNotIn("kubectl iacstack reject ", guide)
+            self.assertIn("$STACK_UID:$GEN:$WORKFLOW_UID:$PLAN_ID",guide)
+            self.assertIn(".status.observedGeneration",guide)
+            self.assertIn("Verified:Confirmed",guide)
         stack = yaml.safe_load((ROOT / "kind-lab/quickstart-stack.yaml").read_text())
         source = stack["spec"]["sourceRef"]
         flow = (ROOT / "kind-lab/quickstart-manual.yaml").read_text()
@@ -143,7 +166,6 @@ class ManualGuides(unittest.TestCase):
         self.assertIn("revision=" + source["version"], flow)
         self.assertIn("module=" + source["path"], flow)
         self.assertTrue((ROOT.parents[2] / source["path"] / "main.tf").is_file())
-        version, = re.findall(r"^VERSION=(v\d+\.\d+\.\d+)$", commands, re.M)
         self.assertIn("iacstack-runner-opentofu:" + version, flow)
         for chosen, other in (("approve", "reject"), ("reject", "approve")):
             session = KIND_GUIDE["session"](pages, chosen)
@@ -155,7 +177,8 @@ class ManualGuides(unittest.TestCase):
     def check_volume_cleanup(self, commands, claim):
         # Completed Argo pods can keep pvc-protection active after destroy.
         release = 'delete workflows.argoproj.io -l "iacstack.io/stack-uid=$STACK_UID" --cascade=foreground'
-        verified = commands.rindex("Destroyed:Verified")
+        verified = (commands.rindex("Destroyed:Verified") if "Destroyed:Verified" in commands
+                    else commands.index("Verified:Confirmed",commands.index("=Destroyed")))
         protected = commands[verified:commands.index(release)]
         self.assertIn('test -n "$STACK_UID"', protected)
         self.assertIn("{.metadata.uid}", protected)
@@ -208,11 +231,21 @@ class ManualGuides(unittest.TestCase):
         else:
             assets.append("ec2.json")
         for suffix in assets:
-            self.assertIn("$LAB/quickstart-" + suffix, commands)
+            if prefix != "s3" or suffix not in (profile, "claim.yaml"):
+                self.assertIn("$LAB/quickstart-" + suffix, commands)
+            else:
+                self.assertIn("adoption/argo-s3-values.yaml", commands)
+                self.assertIn("adoption/argo-s3-access.yaml", commands)
+                self.assertIn("adoption/argo-s3.yaml", commands)
+                self.assertIn("adoption/s3-intent.yaml", commands)
             self.assertTrue((folder / ("quickstart-" + suffix)).is_file())
         for linked in re.findall(r"/blob/([^ )]+?)/website/static/examples/eks-lab/quickstart-", "\n".join(pages)):
             self.assertEqual(linked, ref)
-        version, = set(re.findall(r"^VERSION=(v\d+\.\d+\.\d+)$", commands, re.M))
+        if prefix == "s3":
+            version = ref
+            self.assertIn("--version " + ref[1:] + " -n platform-system", commands)
+        else:
+            version, = set(re.findall(r"^VERSION=(v\d+\.\d+\.\d+)$", commands, re.M))
         self.assertIn("iacstack-runner-terraform:" + version, flow)
         for val in stack["spec"]["sourceRef"].values():
             self.assertIn(val, flow)

@@ -1,5 +1,5 @@
 {{- $pt := eq .Page.Language.Lang "pt-br" -}}
-{{- $choices := slice "linux-amd64" "linux-arm64" "windows-amd64" "windows-arm64" "darwin-amd64" "darwin-arm64" -}}
+{{- $choices := slice "linux-amd64" "windows-amd64" "darwin-arm64" -}}
 {{- $names := dict "linux" "Linux" "windows" "Windows" "darwin" "macOS" -}}
 {{- $url := "https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.5/" -}}
 <p id="plugin-install">{{ if $pt }}O plugin é obrigatório. Baixe o ZIP do seu sistema em uma pasta vazia. Para os passos em Bash no WSL, instale a versão Linux dentro do WSL.{{ else }}The plugin is required. Download the ZIP for your system into an empty folder. For Bash steps in WSL, install the Linux version inside WSL.{{ end }}</p>
@@ -8,7 +8,7 @@
     {{ $parts := split $target "-" }}
     <button class="nav-link{{ if not $i }} active{{ end }}" type="button" role="tab"
       id="choose-{{ $target }}" aria-selected="{{ eq $i 0 }}" aria-controls="plugin-{{ $target }}"
-      data-bs-toggle="tab" data-bs-target="#plugin-{{ $target }}">{{ index $names (index $parts 0) }} · {{ upper (index $parts 1) }}</button>
+      data-bs-toggle="tab" data-bs-target="#plugin-{{ $target }}">{{ index $names (index $parts 0) }} <span>{{ if eq $target "darwin-arm64" }}Apple Silicon {{ end }}{{ upper (index $parts 1) }}</span></button>
   {{ end }}
 </div>
 <div class="tab-content plugin-commands">
@@ -43,3 +43,10 @@
   {{ end }}
 </div>
 <p>{{ if $pt }}Resultado esperado{{ else }}Expected output{{ end }} <code>kubectl-iacstack v0.8.5</code>.</p>
+
+<small>{{ if $pt }}Outras arquiteturas{{ else }}Other architectures{{ end }} ·
+  <a href="{{ $url }}kubectl-iacstack-v0.8.5-linux-arm64.zip">Linux ARM64</a> ·
+  <a href="{{ $url }}kubectl-iacstack-v0.8.5-windows-arm64.zip">Windows ARM64</a> ·
+  <a href="{{ $url }}kubectl-iacstack-v0.8.5-darwin-amd64.zip">macOS Intel</a>.
+  {{ if $pt }}Use o nome do ZIP escolhido nos comandos do sistema correspondente.{{ else }}Use the selected ZIP filename in the commands for that OS.{{ end }}
+</small>

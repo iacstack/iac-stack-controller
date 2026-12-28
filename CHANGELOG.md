@@ -4,6 +4,11 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+## v0.8.6 — Distribution candidate
+
+- Target Linux amd64 and arm64 for the Controller and runners. Keep the six CLI targets and the 0.8.5 execution contract.
+- Update Terraform to 1.17.3 and OpenTofu to 1.13.13. Add a generic Ansible Runner 2.4.3 image with the IaC Stack CLI. Supply projects, inventory, transports and additional dependencies at run time.
+
 ## v0.8.5 — Public outputs and execution metadata
 
 - Select public outputs explicitly and consume their native JSON values through same-namespace dependencies with managed claims.

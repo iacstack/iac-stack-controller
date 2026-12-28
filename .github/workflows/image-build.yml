@@ -5,42 +5,43 @@ permissions:
   contents: read
 jobs:
   build:
-    name: Build and smoke test / ${{ matrix.target }}
-    runs-on: ubuntu-latest
+    name: Build and smoke test / ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        target: [controller, runner-opentofu, runner-terraform]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     env:
-      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
-      - name: Verify legal files in the actual Docker context
-        if: matrix.target == 'controller'
-        run: python3 tests/licensing/test_docker_legal_context.py
-      - name: Build image
-        run: docker buildx build --pull --platform linux/amd64 --load --target "$TARGET" -t "iacstack-$TARGET:test" .
-      - name: Verify controller runtime
-        if: matrix.target == 'controller'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare local tools
         run: |
-          test "$(docker image inspect --format '{{.Config.User}}' iacstack-controller:test)" = "10001:10001"
-          docker run --rm --read-only iacstack-controller:test --help
-      - name: Verify runner runtime
-        if: matrix.target != 'controller'
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install PyYAML==6.0.3
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          go install sigs.k8s.io/kind@v0.30.0
+          curl -fsSL --retry 3 https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz -o "$RUNNER_TEMP/argo.tgz"
+      - name: Verify legal inputs
         run: |
-          docker run --rm --read-only --tmpfs /tmp:rw,mode=1777 "iacstack-$TARGET:test" -euc '
-            test "$(id -u)" = 10001
-            test -w "$HOME"
-            test -s /etc/ssl/certs/ca-certificates.crt
-            iacstack --help
-            git --version
-            jq --version
-            case "$1" in
-              runner-opentofu) tofu version; ! command -v terraform ;;
-              runner-terraform) terraform version; ! command -v tofu ;;
-            esac
-          ' bash "$TARGET"
-      - name: Record image size
-        run: |
-          bytes=$(docker image inspect --format '{{.Size}}' "iacstack-$TARGET:test")
-          printf '%s linux/amd64 local image size: %s bytes\n' "$TARGET" "$bytes" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 -B tests/licensing/test_docker_legal_context.py
+          python3 -B tests/licensing/test_engine_licenses.py
+      - name: Package CLI and chart and replay offline Quickstarts
+        run: python3 -Bu tests/release/native_086.py prepare
+      - name: Verify local OCI images, attestations and runner lifecycles
+        run: bash .github/ci/native-086.sh
+      - name: Exercise Terraform and OpenTofu Quickstarts on disposable Kind
+        run: python3 -Bu tests/release/native_086.py kind

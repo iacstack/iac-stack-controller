@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "releaseApproval": false,
+  "engines": [
+    {
+      "engine": "opentofu",
+      "observedImageReference": "ghcr.io/opentofu/opentofu:1.13.13-minimal@sha256:2cacb6e552b6f985af5bd6f8b47f7ac23c4454c04c1d738f87f2477b7d9ee7dd",
+      "verifiedPlatform": "linux/amd64",
+      "manifestDigest": "sha256:41003c2900281b8316fb246244fa868dff12163af24fc0d5a095fc318b62e068",
+      "inventory": "licensing/native/opentofu-1.13.13-linux-amd64.json",
+      "inventorySHA256": "89fe04bb3896751a2d1c94d565964d146f97ba0901b0632e5867ddd5c8506fe1",
+      "binarySHA256": "478f3b7e50593e192f800dfea45c2564de494a5cd1e6b70884a48c7b2799b703",
+      "noticeBundle": "licensing/native/opentofu-NOTICES.txt",
+      "noticeBundleSHA256": "7fa0f4d55279361b5c213dee68ee4376dd4b26c617be9839a2a2f76ad0f530a6",
+      "engineRebuildExecuted": false
+    },
+    {
+      "engine": "opentofu",
+      "observedImageReference": "ghcr.io/opentofu/opentofu:1.13.13-minimal@sha256:2cacb6e552b6f985af5bd6f8b47f7ac23c4454c04c1d738f87f2477b7d9ee7dd",
+      "verifiedPlatform": "linux/arm64",
+      "manifestDigest": "sha256:d9d77c6d11a2913da056c8fdb0381f5af0023eec053e15701d0865e02029b6c3",
+      "inventory": "licensing/native/opentofu-1.13.13-linux-arm64.json",
+      "inventorySHA256": "baf7d5296de4d696bdf1627eb653ff5b5930e8575f928ab9f8055f21d34e3843",
+      "binarySHA256": "daf423d589ef069f2b4df32576a066143c3db29890fad1b361ac53e3d15eee05",
+      "noticeBundle": "licensing/native/opentofu-NOTICES.txt",
+      "noticeBundleSHA256": "7fa0f4d55279361b5c213dee68ee4376dd4b26c617be9839a2a2f76ad0f530a6",
+      "engineRebuildExecuted": false
+    },
+    {
+      "engine": "terraform",
+      "observedImageReference": "hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f",
+      "verifiedPlatform": "linux/amd64",
+      "manifestDigest": "sha256:3126d09a7adae832964b36a88738fa21e862b4dfd3a6ee3616782c02747f17b9",
+      "inventory": "licensing/native/terraform-1.17.3-linux-amd64.json",
+      "inventorySHA256": "3cf494fd3bf406e7ac10af5bb67f1d59456f0b694d26ef6596e28bdc01a244bb",
+      "binarySHA256": "1adb12a74e822f9e41db5716c1b07e361bd488aaf984d5bb6b315ec07b2b7525",
+      "noticeBundle": "licensing/native/terraform-NOTICES.txt",
+      "noticeBundleSHA256": "fc6937b20a643ae30304afb2c95cf89d84eb3f8ef42b8c7db5bec627ee090a05",
+      "engineRebuildExecuted": false
+    },
+    {
+      "engine": "terraform",
+      "observedImageReference": "hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f",
+      "verifiedPlatform": "linux/arm64",
+      "manifestDigest": "sha256:eb0f78269a8cea46f25c87dc52f7b4a26e8e3ecf9c16dc27723ee281fbd14fea",
+      "inventory": "licensing/native/terraform-1.17.3-linux-arm64.json",
+      "inventorySHA256": "4e1cbd7419e13c923fdbe5a04b4a9316529e6d761735d37c2643b0b465b06b89",
+      "binarySHA256": "a94a4c45b78f031e717f295f713f7dc6abf896de20efaca609f9562439f7a6fe",
+      "noticeBundle": "licensing/native/terraform-NOTICES.txt",
+      "noticeBundleSHA256": "fc6937b20a643ae30304afb2c95cf89d84eb3f8ef42b8c7db5bec627ee090a05",
+      "engineRebuildExecuted": false
+    }
+  ]
+}

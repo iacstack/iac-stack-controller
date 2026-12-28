@@ -103,22 +103,26 @@ class EngineInventory(unittest.TestCase):
         self.assertFalse((self.root/"tampered.txt").exists())
 
     def test_pinned_payloads_have_matching_inventory_and_verbatim_notices(self):
-        observed = json.loads((ROOT/"licensing/engines/observed-images.json").read_text())
+        observed = json.loads((ROOT/"licensing/native/observed-images.json").read_text())
         dockerfile = (ROOT/"Dockerfile").read_text()
         self.assertFalse(observed["releaseApproval"])
+        self.assertCountEqual([(r["engine"], r["verifiedPlatform"]) for r in observed["engines"]],
+                              [(e, "linux/" + a) for e in ("terraform", "opentofu") for a in ("amd64", "arm64")])
         for row in observed["engines"]:
             with self.subTest(engine=row["engine"]):
                 self.assertIn("FROM "+row["observedImageReference"]+" AS "+row["engine"], dockerfile)
                 data = (ROOT/row["inventory"]).read_bytes()
                 self.assertEqual(hashlib.sha256(data).hexdigest(), row["inventorySHA256"])
                 metadata = json.loads(data)
-                self.assertEqual(metadata["platform"], "linux/amd64")
+                self.assertEqual(metadata["platform"], row["verifiedPlatform"])
                 self.assertEqual(metadata["binarySHA256"], row["binarySHA256"])
                 self.assertEqual(metadata["errors"], [])
                 self.assertEqual(metadata["unresolvedLocalModules"], [])
                 self.assertFalse(metadata["releaseApproval"])
                 notices = (ROOT/row["noticeBundle"]).read_bytes()
                 self.assertEqual(hashlib.sha256(notices).hexdigest(), row["noticeBundleSHA256"])
+                self.assertEqual(metadata["noticeBundle"]["sha256"], row["noticeBundleSHA256"])
+                self.assertIn("COPY "+row["noticeBundle"]+" ", dockerfile)
                 self.assertIn(metadata["goRuntime"]["licenseSHA256"].encode(), notices)
                 self.assertIn(metadata["goRuntime"]["patentsSHA256"].encode(), notices)
                 self.assertFalse(row["engineRebuildExecuted"])

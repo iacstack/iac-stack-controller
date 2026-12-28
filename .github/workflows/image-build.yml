@@ -47,6 +47,11 @@ jobs:
         run: python3 -Bu tests/release/native_086.py prepare
       - name: Verify local OCI images, attestations and runner lifecycles
         run: bash .github/ci/native-086.sh
+      - name: Report installed Debian package and copyright metadata for source review
+        run: |
+          for file in "$RUNNER_TEMP"/*-inventory.json; do
+            jq -c '.target as $image | .packages[] | {image: $image, debian: .}' "$file"
+          done
       - name: Exercise Terraform and OpenTofu Quickstarts on disposable Kind
         run: python3 -Bu tests/release/native_086.py kind
       - name: Record only verified native descriptors

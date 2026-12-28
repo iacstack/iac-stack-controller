@@ -14,7 +14,7 @@ Use um cluster isolado. Com Tekton, o Argo é dispensável. A stack fica em `pla
 
 ## Pré-requisitos {#tekton-prereqs}
 
-Use o [plugin v0.8.6]({{< relref "/docs/getting-started/install-cli" >}}) e um runner Linux/amd64 com Git, Python 3, kubectl, `iacstack` e OpenTofu 1.13.11 (PVC) ou Terraform 1.17.2 (S3). As imagens básicas publicadas não incluem Python nem kubectl. Garanta escrita sem root e locks POSIX nos PVCs. O lab usa o grupo `10001`. Confira o agendamento dos volumes e restrinja quem pode criar Pods ou ler os Secrets de revisão.
+Use o [plugin v0.8.6]({{< relref "/docs/getting-started/install-cli" >}}) e um runner Linux/amd64 com Git, Python 3, kubectl, `iacstack` e OpenTofu 1.13.13 (PVC) ou Terraform 1.17.3 (S3). As imagens básicas publicadas não incluem Python nem kubectl. Garanta escrita sem root e locks POSIX nos PVCs. O lab usa o grupo `10001`. Confira o agendamento dos volumes e restrinja quem pode criar Pods ou ler os Secrets de revisão.
 
 ## Prepare o kit e o runner uma vez {#tekton-kit}
 

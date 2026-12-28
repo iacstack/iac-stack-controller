@@ -6,7 +6,7 @@ weight: 15
 
 **v0.8.6 · Tekton Pipelines** Crie uma ServiceAccount no Kind com OpenTofu, aprovação manual e PVCs locais.
 
-Abra o Bash numa pasta vazia no Linux/WSL amd64 com kubectl, Helm 3+, curl, sed, jq, unzip e sha256sum. Pare se houver erro. Tenha em mãos **URL HTTPS do kit, SHA do commit e digest da imagem do runner estendido**. A imagem básica não inclui Python 3 nem kubectl. Esse caminho dispensa Argo.
+Abra o Bash numa pasta vazia no Linux/WSL amd64 ou ARM64 com kubectl, Helm 3+, curl, sed, jq, unzip e sha256sum. Pare se houver erro. Tenha em mãos **URL HTTPS do kit, SHA do commit e digest da imagem do runner estendido**. A imagem básica não inclui Python 3 nem kubectl. Esse caminho dispensa Argo.
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Plataforma · prepare o kit e o runner se necessário" >}}
 
@@ -18,10 +18,15 @@ Inicie o Docker. Pare se `tekton-lab` já existir. Use um kubeconfig separado pa
 
 ```sh
 set -e
-curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
-printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
+case "$(uname -m)" in
+  x86_64) ARCH=amd64; SUM=517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889 ;;
+  aarch64|arm64) ARCH=arm64; SUM=7ea2de9d2d190022ed4a8a4e3ac0636c8a455e460b9a13ccf19f15d07f4f00eb ;;
+  *) exit 1 ;;
+esac
+curl -fsSL "https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-$ARCH" -o kind-linux
+printf '%s  kind-linux\n' "$SUM" | sha256sum -c -
 mkdir -p "$HOME/.local/bin"
-install -m 0755 kind-linux-amd64 "$HOME/.local/bin/kind"
+install -m 0755 kind-linux "$HOME/.local/bin/kind"
 export PATH="$HOME/.local/bin:$PATH"
 kind version
 ```

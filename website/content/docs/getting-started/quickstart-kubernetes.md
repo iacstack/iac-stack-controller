@@ -8,9 +8,9 @@ weight: 9
 
 ## 1. Prepare your session
 
-Use Bash on Linux or WSL x86-64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, curl, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
+Use Bash on Linux or WSL x86-64 or ARM64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, curl, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
 
-Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Verify dynamic provisioning with the default StorageClass before starting. For a real EC2 security group, use the [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
+Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 or ARM64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Verify dynamic provisioning with the default StorageClass before starting. For a real EC2 security group, use the [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
 set -eo pipefail
@@ -36,6 +36,8 @@ If `kubectl iacstack version` already prints `kubectl-iacstack v0.8.6`, skip ins
 {{< quickstart-extra "Install the v0.8.6 plugin" >}}
 
 Download both [release files](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) and verify the ZIP. Stop if the checksum differs.
+
+On Linux ARM64 download `kubectl-iacstack-v0.8.6-linux-arm64.zip` and replace `linux-amd64` with `linux-arm64` in `ASSET`. Verify the checksum before installation.
 
 ```sh
 set -eo pipefail

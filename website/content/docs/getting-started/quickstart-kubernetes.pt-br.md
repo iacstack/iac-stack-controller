@@ -8,9 +8,9 @@ weight: 9
 
 ## 1. Prepare o terminal
 
-Abra o Bash no Linux ou WSL x86-64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, curl, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
+Abra o Bash no Linux ou WSL x86-64 ou ARM64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, curl, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
 
-Use um cluster de testes isolado e descartável, com kubeconfig exclusivo. Você precisa de nós Linux AMD64, permissões para instalar CRDs, RBAC e charts e acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Volumes e nós podem gerar custos. Confira o provisionamento dinâmico na StorageClass padrão antes de começar. Para criar um Security Group real no EC2, use o [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
+Use um cluster de testes isolado e descartável, com kubeconfig exclusivo. Você precisa de nós Linux AMD64 ou ARM64, permissões para instalar CRDs, RBAC e charts e acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Volumes e nós podem gerar custos. Confira o provisionamento dinâmico na StorageClass padrão antes de começar. Para criar um Security Group real no EC2, use o [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
 set -eo pipefail
@@ -36,6 +36,8 @@ Se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.6`, pule a insta
 {{< quickstart-extra "Instale o plugin v0.8.6" >}}
 
 Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) e confira o ZIP. Pare se o checksum divergir.
+
+No Linux ARM64, use `kubectl-iacstack-v0.8.6-linux-arm64.zip` no download e troque `linux-amd64` por `linux-arm64` em `ASSET`. Confira o checksum antes de instalar.
 
 ```sh
 set -eo pipefail

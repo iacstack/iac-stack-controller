@@ -42,6 +42,7 @@ jobs:
         run: |
           python3 -B tests/licensing/test_docker_legal_context.py
           python3 -B tests/licensing/test_engine_licenses.py
+          python3 -B tests/release/test_native_086.py
       - name: Package CLI and chart and replay offline Quickstarts
         run: python3 -Bu tests/release/native_086.py prepare
       - name: Verify local OCI images, attestations and runner lifecycles

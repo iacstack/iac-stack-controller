@@ -1,0 +1,23 @@
+{
+  "imageDigest": "sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76",
+  "manifests": {
+    "amd64": "sha256:c0f2c86bffc717a7b42cb53ff6022ff5f51f25f355ef496fca4b06b316e78fcd",
+    "arm64": "sha256:94f81d83e0b4004eac3b36d9895112740bd9d5524a2981fe6fb7b3e4324f7170"
+  },
+  "sources": [
+    {
+      "name": "python",
+      "version": "3.12.16",
+      "url": "https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz",
+      "sha256": "b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c",
+      "bytes": 20839652
+    },
+    {
+      "name": "pip",
+      "version": "25.0.1",
+      "url": "https://files.pythonhosted.org/packages/70/53/b309b4a497b09655cb7e07088966881a57d082f48ac3cb54ea729fd2c6cf/pip-25.0.1.tar.gz",
+      "sha256": "88f96547ea48b940a3a385494e181e29fb8637898f88d88737c5049780f196ea",
+      "bytes": 1950850
+    }
+  ]
+}

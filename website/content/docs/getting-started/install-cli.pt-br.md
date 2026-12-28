@@ -5,11 +5,13 @@ weight: 11
 ---
 
 
-Use uma pasta vazia no Linux ou WSL amd64. Se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.6`, pule a instalação. Tenha Bash, curl, kubectl, unzip e sha256sum instalados.
+Use uma pasta vazia no Linux ou WSL amd64 ou ARM64. Se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.6`, pule a instalação. Tenha Bash, curl, kubectl, unzip e sha256sum instalados.
 
 ## 1. Verifique o download {#plugin-download}
 
 Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) e confira o ZIP. Pare se o checksum divergir.
+
+No Linux ARM64, use `kubectl-iacstack-v0.8.6-linux-arm64.zip` no download e troque `linux-amd64` por `linux-arm64` em `ASSET`. Confira o checksum antes de instalar.
 
 ```sh
 set -eo pipefail

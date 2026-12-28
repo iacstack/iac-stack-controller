@@ -12,18 +12,23 @@ weight: 10
 
 ## 1. Prepare o terminal
 
-Abra o Bash no Linux ou WSL x86-64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, curl, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
+Abra o Bash no Linux ou WSL x86-64 ou ARM64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, curl, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
 
-Inicie o Docker. Use containers Linux AMD64 com acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Este laboratório dispensa conta AWS. Reserve um kubeconfig separado para manter os comandos fora do seu cluster habitual.
+Inicie o Docker. Use containers Linux AMD64 ou ARM64 com acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Este laboratório dispensa conta AWS. Reserve um kubeconfig separado para manter os comandos fora do seu cluster habitual.
 
 {{< quickstart-extra "Instale o Kind se necessário" >}}
 
 ```sh
 set -e
-curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
-printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
+case "$(uname -m)" in
+  x86_64) ARCH=amd64; SUM=517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889 ;;
+  aarch64|arm64) ARCH=arm64; SUM=7ea2de9d2d190022ed4a8a4e3ac0636c8a455e460b9a13ccf19f15d07f4f00eb ;;
+  *) exit 1 ;;
+esac
+curl -fsSL "https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-$ARCH" -o kind-linux
+printf '%s  kind-linux\n' "$SUM" | sha256sum -c -
 mkdir -p "$HOME/.local/bin"
-install -m 0755 kind-linux-amd64 "$HOME/.local/bin/kind"
+install -m 0755 kind-linux "$HOME/.local/bin/kind"
 export PATH="$HOME/.local/bin:$PATH"
 kind version
 ```
@@ -46,6 +51,8 @@ Se o plugin v0.8.6 já estiver no PATH, execute `VERSION=v0.8.6` e pule a instal
 {{< quickstart-extra "Instale o plugin v0.8.6" >}}
 
 Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) e confira o ZIP. Pare se o checksum divergir.
+
+No Linux ARM64, use `kubectl-iacstack-v0.8.6-linux-arm64.zip` no download e troque `linux-amd64` por `linux-arm64` em `ASSET`. Confira o checksum antes de instalar.
 
 ```sh
 set -eo pipefail

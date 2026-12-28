@@ -34,7 +34,12 @@ esac
 Baixe o ZIP e a lista de checksums da mesma release.
 
 ```bash
-ZIP=kubectl-iacstack-$VERSION-$OS-amd64.zip
+case "$(uname -m)" in
+  x86_64) ARCH=amd64 ;;
+  aarch64|arm64) ARCH=arm64 ;;
+  *) exit 1 ;;
+esac
+ZIP=kubectl-iacstack-$VERSION-$OS-$ARCH.zip
 curl -fsSL "$URL/$ZIP" -o "$ZIP"
 curl -fsSL "$URL/kubectl-iacstack-SHA256SUMS" -o sums
 ```

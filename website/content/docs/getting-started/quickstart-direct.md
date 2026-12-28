@@ -12,7 +12,7 @@ Use a separate cluster for the OPA, native approval and drift exercises. For a f
 
 Create an `IaCStack` in Kind. Argo runs a workflow that creates a ConfigMap. No AWS account or local image build needed.
 
-**Prerequisites:** Docker or another Kind runtime, Kind, kubectl, Helm 3+, curl and Bash. Use Linux/amd64 nodes.
+**Prerequisites:** Docker or another Kind runtime, Kind, kubectl, Helm 3+, curl and Bash. Use Linux/amd64 or ARM64 nodes.
 
 ## 1. Prepare the cluster and install
 

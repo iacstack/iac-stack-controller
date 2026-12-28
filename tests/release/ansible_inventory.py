@@ -8,6 +8,13 @@ import platform
 import sys
 
 arch = {"aarch64": "arm64", "x86_64": "amd64"}[platform.machine()]
+for path, digest in (
+    (Path(sys.prefix) / "lib/python3.12/LICENSE.txt", "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"),
+    (importlib.metadata.distribution("pip").locate_file("pip-25.0.1.dist-info/LICENSE.txt"),
+     "634300a669d49aeae65b12c6c48c924c51a4cdf3d1ff086dc3456dc8bcaa2104"),
+):
+    if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+        raise ValueError("Interpreter or pip license mismatch")
 entries = json.loads(Path(sys.argv[1]).read_bytes())
 for entry in entries:
     dist = importlib.metadata.distribution(entry["name"])

@@ -21,6 +21,7 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
   test "$(docker image inspect --format '{{.Architecture}}' "$image")" = "$ARCH"
   test "$(docker image inspect --format '{{.Config.User}}' "$image")" = 10001:10001
   docker image inspect --format '{{.Size}}' "$image"
+  python3 -B scripts/native-image-inventory.py "$target" "$config"
   if [[ "$target" == controller ]]; then
     docker run --rm --network none --read-only "$image" --help
     continue

@@ -1,16 +1,118 @@
 # IaC Stack ecosystem roadmap
 
-> **Adoption first.** This is the unified strategy for IaC Stack Controller, CLI, IaC Policy Gate, Backstage and MCP. The two roadmap tracks below describe priorities and future opportunities, not release commitments, dates, support claims or automatic acceptance criteria. The historical roadmap and its detailed acceptance records remain preserved below.
+> **Adoption first.** This is the unified strategy for IaC Stack Controller, CLI, IaC Policy Gate, Backstage and MCP. The prioritized v0.8.7 design scope below is the maintainer's next release direction, subject to review and qualification. The two broader roadmap tracks describe future opportunities, not release commitments, dates or support claims. The historical roadmap and its detailed acceptance records remain preserved below.
 
 IaC Stack is a contract-oriented Kubernetes controller for infrastructure provisioning and Day-2 operations. It lets engineers bring existing Terraform/OpenTofu modules, Ansible playbooks, scripts and native workflows into governed, observable execution without rewriting their automation. The controller reconciles intent and coordinates lifecycle; the registered workflow and runner own tool-specific execution, policies and verification. The state backend remains independent.
 
 ## Guiding decision
 
-- Finish qualification of the 0.8.5 candidate without expanding its scope. Use its supported contract, once qualified, as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the candidate.
+- Use published v0.8.5 as the current adoption baseline; preserve the separate 0.8.6 multi-architecture candidate and qualify it through its own process. Prioritize the v0.8.7 contract refinement described below. Reference recipes and educational work may develop independently without changing a frozen candidate.
 - Explore the adoption potential of that contract before expanding the controller. Learn from real installation and integration obstacles. Prefer changes to examples, documentation, runners, CLI and clients wherever they solve the problem.
-- After this adoption work, decide from evidence whether an intermediate release is necessary or whether to proceed towards the first stable 1.0 release. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
+- Evaluate adoption evidence and the prioritized contract refinement before proceeding toward stable 1.0. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
 - Product opportunities are unscheduled and generally intended for consideration after stability is established. **Intelligent Planning & Drift** is the sole strategic initiative worth evaluating for earlier delivery if concrete adoption evidence justifies it; it is not a release gate. All other opportunities require their own prioritization and review.
 - Keep the ecosystem modular, preserve the execution contract and existing governance, and distinguish observed results from unknown or unverified behavior. No change of roadmap priority changes authorization, policy or qualification requirements.
+
+## Next release priority — v0.8.7: Contract Refinement & API Readiness
+
+**Maintainer direction (2026-12-28):** prioritize a contract and adoption refinement release after the separate 0.8.6 multi-architecture work. This is a design input for the Designer/Codex, not a shipped capability, implementation approval, or a release date. The public baseline is [v0.8.5](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5); verify the actual published 0.8.6 artifacts before starting the 0.8.7 release baseline. Do not change the 0.8.6 candidate, its qualification or its release gates.
+
+**Goal:** simpler human-authored intents, a consistent Kubernetes API, a predictable status, and an additive transition to `iacstack.io/v1beta1`, while preserving the existing orchestration, governance, integration and state ownership model. Adoption remains the guiding strategy.
+
+### A. Source reference and intent ergonomics
+
+- `spec.sourceRef.repository` remains required. Make `sourceRef.path` optional, so omitted or explicitly `.` selects the repository root; an explicit subdirectory selects only that directory. Document the current behavior (0.8.5 requires `path` and rejects `.`) separately from the proposed behavior. Preserve the validation, source/target restrictions, effective revision pinning and workspace boundaries.
+- The Designer must determine a canonical root representation across CRD defaulting, reconciliation, intent serialization, registered workflow/runner, CLI and clients. Do not assume Kubernetes defaulting alone makes an existing workflow understand a new value. Preserve canonical explicit non-root paths and legacy behavior. Omitted and explicit root should agree for an otherwise identical intent; editing a CR may change its generation and must not reuse approvals or execution identity belonging to a different revision or target.
+- A selected Git directory is not necessarily a runnable Terraform root configuration. Use pinned, runnable upstream VPC and EC2 examples where inputs, outputs, provider/backend settings and prerequisites fit. If an example needs a separate composition entry point, explain the distinction; do not assume selecting the root substitutes for invoking a child module. Do not hard-code VPC, EC2, AWS, or Nginx in a generic workflow.
+- Keep existing public field names and types; refine descriptions, defaults, optionality, validation consistency and examples, not the overall model. Review `workflowRef`, typed JSON `inputs`, `outputs`, `inputRefs`, `executionData`, `dependsOn`, `allowedOverrides`, `reconciliation`, `lifecycle` and `suspend`. Preserve optional fields and existing defaults unless the design demonstrates a compatible, necessary correction.
+- Distinguish execution intent from runtime evidence: declared public outputs and native JSON input bindings preserve type and provenance. `executionData` is informational, not authorization, policy, input or a trigger. Keep the existing allowlists, bounds, freshness, same-namespace references, and explicit dependency edges. `checkOnOutputChange` is a read-only check when supported, not an implicit Apply. Preserve behavior of RunRequest, CheckRequest, RetryRequest and ReconcileRequest; no new operations.
+
+Illustrative **proposed** beta intent (requires a compatible registered workflow; module names/inputs are illustrative, not a qualified runnable configuration):
+
+```yaml
+apiVersion: iacstack.io/v1beta1
+kind: IaCStack
+metadata:
+  name: web-server
+  namespace: payments-uat
+spec:
+  sourceRef:
+    repository: https://github.com/org/terraform-ec2.git
+    version: v1.2.0
+    # path: modules/ec2  # optional; omit for root
+  workflowRef:
+    name: terraform-manual
+  inputs:
+    instance_type: t3.micro
+    environment: uat
+  dependsOn:
+    - name: network
+      checkOnOutputChange: true
+  inputRefs:
+    subnet_id:
+      stack: network
+      output: private_subnet_id
+  outputs:
+    - instance_id
+    - private_ip
+  executionData:
+    - ENVIRONMENT
+    - POLICY_RESULT
+  allowedOverrides:
+    instance_type:
+      enum: [t3.micro, t3.small]
+  reconciliation:
+    mode: Continuous
+    driftCheckMode: Reconcile
+    driftCheckSchedule:
+      cron: '0 2 * * *'
+      timeZone: America/Sao_Paulo
+    retryPolicy:
+      strategy: ExponentialBackoff
+      interval: 30s
+      maxInterval: 10m
+      maxRetries: 3
+  lifecycle:
+    deletionPolicy: Retain
+    destroy: false
+  suspend: false
+```
+
+A minimal intent should need only the resource identity and source reference, when the platform supplies a compatible default workflow. Native output references continue to require the supported ControllerClaimV1 integration; an arbitrary workflow name does not establish that capability.
+
+### B. Beta API transition and compatibility — mandatory acceptance
+
+- Offer `iacstack.io/v1beta1` for **all seven** CRDs: `IaCStack`, `IaCStackReconcileRequest`, `IaCStackRunRequest`, `IaCStackApproval`, `IaCStackClaim`, `IaCStackRetryRequest`, and `IaCStackCheckRequest`. Preserve the served `v1alpha1` API. Product SemVer and Kubernetes API versions remain independent.
+- Expected consumer experience for a compatible existing declaration: change only `apiVersion: iacstack.io/v1alpha1` to `iacstack.io/v1beta1`. Both versions represent the same Kubernetes object, not two objects. An API-version-only round trip must not recreate stacks, duplicate executions, change infrastructure identity, lose status/evidence, or reauthorize a previous approval. A genuine spec/revision/generation change still follows current execution and governance semantics.
+- Designer must document served/preferred/storage versions, conversion strategy, round-trip semantics and defaulting for each resource. Evaluate whether identical schemas and native conversion suffice or whether differences need explicit handling. Do not silently prune newer fields or lose the ability to represent an existing resource. In particular, reconcile beta root-path optionality with alpha's previously mandatory path and old components, and define behavior for both directions and mixed versions before implementation.
+- Map and preserve active/terminal requests, exact plan/artifact/review evidence, stack/attempt/workflow UIDs, generations, input/output provenance, retries and recorded effective inputs for governed destroy. Do not reinterpret an old grant or initiate an execution solely because an API representation changed.
+- Define a reversible storage-version and migration/rollback plan separately; do not change storage merely to advertise beta. Demonstrate upgrade from the released baseline, compatibility of existing API clients and old workflow/runner versions, round trips across both API versions, and rollback including any beta-created objects. If a data shape cannot safely be represented in the earlier release, document and prove the supported rollback boundary rather than promising lossless rollback without evidence.
+- Keep existing command aliases, workflow registration, wire contract, RBAC boundaries and approval/claim checks. Preserve existing object kinds, namespace scope, API paths and semantics for legacy clients. Do not bypass the release process or relax controls as part of API promotion.
+
+### C. Status/observability consistency
+
+- Review the public status schema and JSON/CLI presentation together. Make execution state, active attempt and closure, drift observation/pending/converged/unknown, and output/execution-data publication/freshness independently understandable. Maintain `observedGeneration` and explicit unknown/stale semantics.
+- Existing 0.8.5 presentation distinguishes execution and drift. Review whether independent condition types better express simultaneous truths; legacy condition interpretation, kubectl columns, JSON consumers and status selectors must remain compatible. Do not infer completed remediation from a historical false condition or from successful process exit alone.
+- Preserve public outputs and informational metadata only within their documented bounds and identity/freshness guarantees. Evidence is not a new authorization surface. Review schema, runtime validation, conditions, reason/message vocabulary and documentation across all seven CRDs.
+- Align CLI output and API-version selection, Backstage typed intent generation and read views, MCP contract validation/diagnostics and reference workflows. Component-specific code/version changes, if necessary, have their own review and qualification. Do not claim a client supports beta before its actual compatibility is verified.
+
+### D. Documentation and human adoption
+
+- Complete both EN/PT-BR API references, including `outputs`, `inputRefs`, `executionData` and `allowedOverrides` in the main field reference table. Clearly label mandatory fields, exact defaults, optional fields, types, limits, legal combinations and observable output/status examples. Document minimal and complete CRs side by side; teach the simplest correct authoring path first.
+- Preserve existing Quickstarts and paths, make beta examples runnable only after qualification and include how existing alpha manifests continue to work or migrate. Keep Terraform/OpenTofu and Ansible generic workflows independent of cloud and module-specific logic, with a pinned runnable Golden Path VPC → EC2 → Ansible (Amazon Linux 2023/SSM, health checks belong in the playbook, not Controller; cloud prerequisites are documented separately).
+- Explain product beta API maturity versus stable `v1`; no production/stability guarantee solely from naming. Document explicitly supported legacy clients and any rollback limits. Do not require customers to change their source code, Terraform state or existing workflow solely for this release.
+
+### E. Designer output and release acceptance
+
+1. **Design first:** inventory actual CRDs, API constants, client discovery, validation/defaulting, watches, RBAC, serialization, request/attempt/review binding, registered integrations, all reference docs and existing tests against the verified baseline. Produce compatibility matrix, proposed CRD/OpenAPI and status examples, conversion/storage strategy, migration and rollback notes, scoped implementation plan and test matrix. Present for review before implementation.
+2. **Contract tests:** all seven kinds via both served versions, unchanged field names/types/defaults and explicit root/omitted/subdirectory cases, version round trips, same-object identity and lossless representations; invalid inputs/paths continue to be rejected. Test distinct genuinely changed generations and no reuse of prior approvals. Confirm old non-root intent serialization and supported execution identity unchanged.
+3. **Lifecycle regression:** existing active plan awaiting approval across upgrade; approved/denied outcomes, suspended/drifting/unknown/ready/failed state, read-only check, on-demand/reconcile/retry requests, retries and governed destroy against previously bound state/inputs, active-execution exclusivity, retained resources and rollback. Verify no writes solely from an API-version conversion; preserve current authorization and evidence. Test mixed supported Controller, CLI and engine versions.
+4. **Kind:** Argo and Tekton with Terraform and OpenTofu; representative generic Ansible workflow and verification. Exercise actual packaged install/upgrade and rollback from the released baseline, including legacy alpha and new beta examples. Use reusable test fixtures and record immutable source, package, engine, runtime and evidence.
+5. **EKS:** separately qualify the composed runnable VPC → EC2 → Ansible web server against disposable lab resources, outputs/inputRefs and actual readiness, verification and governed cleanup. No EKS/AWS execution without the maintainer's authorized lab scope and cost/cleanup plan. Keep recorded Kind evidence separate from EKS. If a reference cannot yet be qualified, report the actual limitation; no release claim based on a mock.
+6. **Release:** normal G1 design/distribution review, G2 acceptance of exact staged artifacts, then promotion without rebuilding according to the existing release process. Include CLI/Helm/images already supported by the prior release, legacy API and client compatibility matrix, release notes, bilingual docs and evidence. Do not alter the frozen 0.8.6 candidate, waive gates or publish before acceptance.
+
+**Out of scope:** novel automation engines, new operations/CRDs, new policy packs, new commercial features, cross-namespace binding, implicit cascading Apply and unrelated refactors. Do not make all future 1.0 opportunities prerequisites for 0.8.7. Success is an understandable beta API with verified backward compatibility and no unintended change in infrastructure or governance.
+
+See the pinned [0.8.5 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/config/crd/iacstack.yaml), [API reference](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/content/docs/reference/iacstack-api.pt-br.md), [execution contract](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/iacstack-execution-contract.md), [output ADR](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/adr/0029-native-public-output-composition.md) and [release process](../RELEASE_PROCESS.md). All other product opportunities below remain unscheduled.
 
 ## Track 1 — Adoption roadmap
 

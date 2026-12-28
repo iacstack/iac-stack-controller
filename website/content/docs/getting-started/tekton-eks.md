@@ -4,15 +4,23 @@ description: Create one security group without rules using Terraform and store i
 weight: 17
 ---
 
-**v0.8.5 · Tekton Pipelines** Create one security group without rules using Terraform and store its state in S3.
+{{< engine-tabs "1" "eks" >}}
 
-Use one empty directory in Bash on Linux/WSL amd64 with kubectl, Helm 3+, curl, sed, jq, unzip and sha256sum. Stop on error. Have the platform’s **HTTPS kit URL, commit SHA and extended runner image digest** ready. The base runner lacks Python 3 and kubectl. This path runs without Argo.
+Create a security group without rules using Terraform. Follow one engine throughout. Start with kubectl connected to EKS, AWS CLI v2 configured for the sandbox and `AWS_REGION` set. Use Bash on Linux or WSL with Helm 3+, curl, sed, jq, unzip and sha256sum. AWS charges apply.
 
-Use AWS CLI v2 in a sandbox with EKS Pod Identity, a dedicated private encrypted versioned bucket and a temporary IAM role. AWS charges apply. The plan uses a PVC. Terraform stores state in S3.
+Use a private, encrypted, versioned bucket with a new state key. Reserve the name `iacstack-lab-manual-sg` in the lab VPC.
 
-## 1. Check the cluster and CLI
+The platform supplies the [kit and runner]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-kit), Pod Identity for `tekton-s3/qs-s3` and a ReadWriteOnce StorageClass. The kit requires an HTTPS URL and commit SHA. Use an extended runner pinned by digest with Python 3 and kubectl. The plan uses a PVC.
 
-Start with kubectl connected to EKS and AWS CLI configured for the sandbox and `AWS_REGION`. The platform supplies the [kit and runner]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-kit), Pod Identity for `tekton-s3/qs-s3` and a ReadWriteOnce StorageClass. Reserve `iacstack-lab-manual-sg` in the VPC.
+## 1. Install the kubectl iacstack plugin {#plugin-download}
+
+{{< plugin-install >}}
+
+## 2. Install the workflow engine {#step-2}
+
+{{< engine-tabs "2" "eks" >}}
+
+Use one Bash session. Stop on errors.
 
 ```bash
 set -euo pipefail
@@ -25,21 +33,23 @@ read -rp 'StorageClass: ' SC
 PROFILE=s3
 ```
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Install the v0.8.5 plugin" >}}
-
-## 2. Install Tekton and the controller
-
 Use the installation blocks only for components missing from this isolated lab. If the platform already provides the matching controller profile, runner account, RBAC and PVCs, run the input checks and skip profile installation.
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" "Install Tekton Pipelines 1.18.0 on a fresh cluster" >}}
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-profile" >}}
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" "Install the controller, permissions and volumes on a fresh cluster" >}}
+## 3. Install the IaC Stack Controller {#step-3}
+
+{{< engine-tabs "3" "eks" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" >}}
 
 If needed, the operator [configures the role]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-s3-prereqs) using the cluster name `EKS_CLUSTER` and its ARN `ARN`.
 
-## 3. Generate, validate and register the Pipeline
+## 4. Generate, validate and register the Pipeline {#step-4}
+
+{{< engine-tabs "4" "eks" >}}
 
 The expandable YAML is illustrative. Generate `workflow.yaml` with your values and inspect that file before applying it.
 
@@ -65,7 +75,9 @@ kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
 
-## 4. Submit the stack intent
+## 5. Submit the stack intent {#step-5}
+
+{{< engine-tabs "5" "eks" >}}
 
 The example uses `Continuous`. Creating the stack starts the plan.
 
@@ -89,13 +101,17 @@ kubectl create -f "$SESSION/stack.yaml"
 kubectl iacstack status "$STACK" -n platform-system
 ```
 
-## 5. Review and approve the plan
+## 6. Review and approve the plan {#step-6}
+
+{{< engine-tabs "6" "eks" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "review" "cleanup" >}}
 
 Expect one creation and no other action. After `Ready / Verified / Confirmed`, verify the target.
 
-## 6. Verify the resource {#verified}
+## 7. Verify the resource {#verified}
+
+{{< engine-tabs "7" "eks" >}}
 
 ```bash
 SG_ID=$(aws ec2 describe-security-groups --region "$AWS_REGION" \
@@ -112,7 +128,9 @@ Require one group with zero inbound and outbound rules. Check the state and opti
 
 {{< quickstart-section "/docs/getting-started/tekton-drift" "tekton-drift-test" "" "Optional · repair one changed tag" >}}
 
-## 7. Destroy the resource and clean up
+## 8. Destroy the resource and clean up {#step-8}
+
+{{< engine-tabs "8" "eks" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "tekton-kind-cleanup" >}}
 

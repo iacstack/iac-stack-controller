@@ -4,15 +4,23 @@ description: Crie um Security Group sem regras com Terraform e use o S3 como bac
 weight: 17
 ---
 
-**v0.8.5 · Tekton Pipelines** Crie um Security Group sem regras com Terraform e use o S3 como backend do state.
+{{< engine-tabs "1" "eks" >}}
 
-Abra o Bash numa pasta vazia no Linux/WSL amd64 com kubectl, Helm 3+, curl, sed, jq, unzip e sha256sum. Pare se houver erro. Tenha em mãos **URL HTTPS do kit, SHA do commit e digest da imagem do runner estendido**. A imagem básica não inclui Python 3 nem kubectl. Esse caminho dispensa Argo.
+Crie um Security Group sem regras com Terraform. Siga um único motor do início ao fim. Comece com kubectl conectado ao EKS, AWS CLI v2 configurada para a conta de teste e `AWS_REGION` definida. Use Bash em Linux ou WSL com Helm 3+, curl, sed, jq, unzip e sha256sum. Há custos na AWS.
 
-Use a AWS CLI v2 em uma conta de teste com EKS Pod Identity, bucket exclusivo, privado, criptografado e versionado e uma role IAM temporária. Há custos na AWS. O plano usa um PVC. O Terraform armazena o state no S3.
+Use um bucket privado, criptografado e versionado com uma chave de state nova. Reserve o nome `iacstack-lab-manual-sg` na VPC do lab.
 
-## 1. Confira o cluster e a CLI
+A plataforma fornece o [kit e runner]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-kit), Pod Identity para `tekton-s3/qs-s3` e StorageClass ReadWriteOnce. O kit exige URL HTTPS e SHA do commit. Use um runner estendido com Python 3 e kubectl, fixado por digest. O plano usa um PVC.
 
-Comece com kubectl conectado ao EKS e AWS CLI configurada para a sandbox e `AWS_REGION`. A plataforma fornece o [kit e runner]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-kit), Pod Identity para `tekton-s3/qs-s3` e StorageClass ReadWriteOnce. Reserve `iacstack-lab-manual-sg` na VPC.
+## 1. Instale o plugin kubectl iacstack {#plugin-download}
+
+{{< plugin-install >}}
+
+## 2. Instale o motor de workflows {#step-2}
+
+{{< engine-tabs "2" "eks" >}}
+
+Use a mesma sessão Bash até o fim. Pare se houver erro.
 
 ```bash
 set -euo pipefail
@@ -25,21 +33,23 @@ read -rp 'StorageClass: ' SC
 PROFILE=s3
 ```
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Instale o plugin v0.8.5" >}}
-
-## 2. Instale o Tekton e o controller
-
 Use os blocos de instalação só para os componentes que faltam no lab isolado. Se a plataforma já fornece perfil, conta do runner, RBAC e PVCs, confira os dados e pule a instalação do perfil.
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" "Instale o Tekton Pipelines 1.18.0 em cluster novo" >}}
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-profile" >}}
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" "Instale o controller, as permissões e os volumes em cluster novo" >}}
+## 3. Instale o IaC Stack Controller {#step-3}
+
+{{< engine-tabs "3" "eks" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" >}}
 
 Se necessário, o operador [configura a role]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-s3-prereqs) com o nome do cluster `EKS_CLUSTER` e seu ARN `ARN`.
 
-## 3. Gere, valide e registre a Pipeline
+## 4. Gere, valide e registre a Pipeline {#step-4}
+
+{{< engine-tabs "4" "eks" >}}
 
 O YAML recolhido é ilustrativo. Gere o `workflow.yaml` com seus valores e confira esse arquivo antes de aplicá-lo.
 
@@ -65,7 +75,9 @@ kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
 
-## 4. Envie a intenção da stack
+## 5. Envie a intenção da stack {#step-5}
+
+{{< engine-tabs "5" "eks" >}}
 
 O exemplo usa `Continuous`. A criação da stack já dispara o plano.
 
@@ -89,13 +101,17 @@ kubectl create -f "$SESSION/stack.yaml"
 kubectl iacstack status "$STACK" -n platform-system
 ```
 
-## 5. Revise e aprove o plano
+## 6. Revise e aprove o plano {#step-6}
+
+{{< engine-tabs "6" "eks" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "review" "cleanup" >}}
 
 Espere uma criação e nenhuma outra ação. Após `Ready / Verified / Confirmed`, confira o alvo.
 
-## 6. Confira o recurso {#verified}
+## 7. Confira o recurso {#verified}
+
+{{< engine-tabs "7" "eks" >}}
 
 ```bash
 SG_ID=$(aws ec2 describe-security-groups --region "$AWS_REGION" \
@@ -112,7 +128,9 @@ Exija um único grupo com zero regras de entrada e saída. Confira o state e o t
 
 {{< quickstart-section "/docs/getting-started/tekton-drift" "tekton-drift-test" "" "Opcional · corrija a alteração de uma tag" >}}
 
-## 7. Destrua o recurso e limpe o laboratório
+## 8. Destrua o recurso e limpe o laboratório {#step-8}
+
+{{< engine-tabs "8" "eks" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "tekton-kind-cleanup" >}}
 

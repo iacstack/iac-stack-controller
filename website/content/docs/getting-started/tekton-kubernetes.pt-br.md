@@ -10,7 +10,9 @@ Abra o Bash numa pasta vazia no Linux/WSL amd64 com kubectl, Helm 3+, curl, sed,
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Plataforma · prepare o kit e o runner se necessário" >}}
 
-## 1. Conecte-se ao cluster e confira a CLI
+## 1. Instale o plugin kubectl iacstack {#plugin-download}
+
+{{< plugin-install >}}
 
 Use o kubeconfig exclusivo de um cluster de testes. Confira o contexto atual antes de prosseguir.
 
@@ -34,21 +36,25 @@ read -rp 'StorageClass: ' SC
 kubectl get storageclass "$SC"
 ```
 
-Pule a instalação se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.5`.
+## 2. Instale o motor de workflows {#step-2}
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Instale o plugin v0.8.5" >}}
-
-## 2. Instale o Tekton e o controller
+{{< engine-tabs "2" "kubernetes" >}}
 
 Use os blocos de instalação só para os componentes que faltam no lab isolado. Se a plataforma já fornece perfil, conta do runner, RBAC e PVCs, confira os dados e pule a instalação do perfil.
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" "Instale o Tekton Pipelines 1.18.0 em cluster novo" >}}
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-profile" >}}
 
-{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" "Instale o controller, as permissões e os volumes em cluster novo" >}}
+## 3. Instale o IaC Stack Controller {#step-3}
 
-## 3. Gere, valide e registre a Pipeline
+{{< engine-tabs "3" "kubernetes" >}}
+
+{{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" >}}
+
+## 4. Gere, valide e registre a Pipeline {#step-4}
+
+{{< engine-tabs "4" "kubernetes" >}}
 
 O YAML recolhido é ilustrativo. Gere o `workflow.yaml` com seus valores e confira esse arquivo antes de aplicá-lo.
 
@@ -74,7 +80,9 @@ kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
 
-## 4. Envie a intenção da stack
+## 5. Envie a intenção da stack {#step-5}
+
+{{< engine-tabs "5" "kubernetes" >}}
 
 O exemplo usa `Continuous`. A criação da stack já dispara o plano.
 
@@ -96,13 +104,17 @@ kubectl create -f "$SESSION/stack.yaml"
 kubectl iacstack status "$STACK" -n platform-system
 ```
 
-## 5. Revise e aprove o plano
+## 6. Revise e aprove o plano {#step-6}
+
+{{< engine-tabs "6" "kubernetes" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "review" "cleanup" >}}
 
 Espere uma criação e nenhuma outra ação. Após `Ready / Verified / Confirmed`, confira o alvo.
 
-## 6. Confira o recurso {#verified}
+## 7. Confira o recurso {#verified}
+
+{{< engine-tabs "7" "kubernetes" >}}
 
 ```bash
 SA_UID=$(kubectl -n iacstack-quickstart get sa hello-stack -o jsonpath='{.metadata.uid}')
@@ -113,6 +125,8 @@ kubectl -n iacstack-quickstart get sa hello-stack -o json |
 
 Espere dois PVCs `Bound`, mensagem `Hello from Tekton` e `automount=false`.
 
-## 7. Destrua o recurso e limpe o laboratório
+## 8. Destrua o recurso e limpe o laboratório {#step-8}
+
+{{< engine-tabs "8" "kubernetes" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "tekton-kind-cleanup" >}}

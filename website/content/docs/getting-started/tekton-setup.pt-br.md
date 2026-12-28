@@ -55,12 +55,13 @@ Revise os arquivos em staging em `kit`. Publique-os pelo fluxo Git da plataforma
 
 Para o runner de laboratório, selecione `e2e-runner-opentofu` ou `e2e-runner-terraform` no [Dockerfile da release](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/Dockerfile). Faça o build a partir de `controller` pelo processo da plataforma. Esses alvos ficam fora da distribuição publicada. Confirme que os nós acessam a imagem pelo digest aprovado. Volte ao quickstart com a URL do repositório, o commit e a referência da imagem.
 
+No uso avulso, comece o Bash com `set -euo pipefail`.
+
 ## Instale o Tekton Pipelines {#tekton-install}
 
 Use este bloco apenas em cluster de laboratório novo. Se já houver uma instalação compatível, siga direto para a verificação dos CRDs.
 
 ```sh
-set -e
 curl -fsSL https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o tekton-release-v1.18.0.yaml
 printf '%s\n' '029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f  tekton-release-v1.18.0.yaml' | sha256sum -c -
 kubectl apply -f tekton-release-v1.18.0.yaml
@@ -72,7 +73,6 @@ kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pip
 Mantenha o mesmo terminal. Informe os três valores da plataforma. O repositório HTTPS contém os scripts em `workflow` e o módulo aprovado. Use um commit de 40 caracteres e uma imagem terminada em `@sha256:…`.
 
 ```bash
-set -euo pipefail
 test "$(kubectl config current-context)" = "$CTX"
 test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
 kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev

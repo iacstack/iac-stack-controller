@@ -1,0 +1,45 @@
+{{- $pt := eq .Page.Language.Lang "pt-br" -}}
+{{- $choices := slice "linux-amd64" "linux-arm64" "windows-amd64" "windows-arm64" "darwin-amd64" "darwin-arm64" -}}
+{{- $names := dict "linux" "Linux" "windows" "Windows" "darwin" "macOS" -}}
+{{- $url := "https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.5/" -}}
+<p id="plugin-install">{{ if $pt }}O plugin é obrigatório. Baixe o ZIP do seu sistema em uma pasta vazia. Para os passos em Bash no WSL, instale a versão Linux dentro do WSL.{{ else }}The plugin is required. Download the ZIP for your system into an empty folder. For Bash steps in WSL, install the Linux version inside WSL.{{ end }}</p>
+<div class="nav nav-tabs plugin-choices" role="tablist" aria-label="{{ if $pt }}Sistema e arquitetura{{ else }}System and architecture{{ end }}">
+  {{ range $i, $target := $choices }}
+    {{ $parts := split $target "-" }}
+    <button class="nav-link{{ if not $i }} active{{ end }}" type="button" role="tab"
+      id="choose-{{ $target }}" aria-selected="{{ eq $i 0 }}" aria-controls="plugin-{{ $target }}"
+      data-bs-toggle="tab" data-bs-target="#plugin-{{ $target }}">{{ index $names (index $parts 0) }} · {{ upper (index $parts 1) }}</button>
+  {{ end }}
+</div>
+<div class="tab-content plugin-commands">
+  {{ range $i, $target := $choices }}
+    {{ $zip := printf "kubectl-iacstack-v0.8.5-%s.zip" $target }}
+    {{ $win := hasPrefix $target "windows" }}
+    {{ $lang := cond $win "powershell" "bash" }}
+    {{ $curl := cond $win "curl.exe" "curl" }}
+    <div class="tab-pane pt-3{{ if not $i }} show active{{ end }}" id="plugin-{{ $target }}" role="tabpanel" aria-labelledby="choose-{{ $target }}" tabindex="0">
+      {{ if $win }}
+        <p>{{ if $pt }}No PowerShell, use uma pasta de instalação do kubectl com permissão de escrita no PATH.{{ else }}Use PowerShell with kubectl in a writable folder on PATH.{{ end }}</p>
+      {{ end }}
+      {{ highlight (printf "%s -fsSL %s%s -o %s" $curl $url $zip $zip) $lang "" }}
+      <details class="iac-policy-source">
+        <summary>{{ if $pt }}Recomendado · verifique o SHA-256 antes de extrair{{ else }}Recommended · verify SHA-256 before extraction{{ end }}</summary>
+        <p>{{ if $pt }}Pare se a verificação falhar.{{ else }}Stop if verification fails.{{ end }}</p>
+        {{ $check := printf "grep -F '  %s' kubectl-iacstack-SHA256SUMS | sha256sum -c -" $zip }}
+        {{ if hasPrefix $target "darwin" }}
+          {{ $check = replace $check "sha256sum" "shasum -a 256" }}
+        {{ else if $win }}
+          {{ $check = printf "if ((Get-Content kubectl-iacstack-SHA256SUMS) -notcontains \"$((Get-FileHash %s -Algorithm SHA256).Hash)  %s\") { throw 'SHA-256' }" $zip $zip }}
+        {{ end }}
+        {{ highlight (printf "%s -fsSL %skubectl-iacstack-SHA256SUMS -o kubectl-iacstack-SHA256SUMS\n%s" $curl $url $check) $lang "" }}
+      </details>
+      <p>{{ if $pt }}Extraia, instale no PATH e confirme a versão.{{ else }}Extract, install on PATH and check the version.{{ end }}</p>
+      {{ if $win }}
+        {{ highlight (printf "Expand-Archive %s -DestinationPath .\nCopy-Item .\\kubectl-iacstack.exe -Destination (Split-Path (Get-Command kubectl.exe).Source)\nkubectl iacstack version" $zip) $lang "" }}
+      {{ else }}
+        {{ highlight (printf "unzip %s\nsudo install -m 0755 kubectl-iacstack /usr/local/bin/kubectl-iacstack\nkubectl iacstack version" $zip) $lang "" }}
+      {{ end }}
+    </div>
+  {{ end }}
+</div>
+<p>{{ if $pt }}Resultado esperado{{ else }}Expected output{{ end }} <code>kubectl-iacstack v0.8.5</code>.</p>

@@ -10,16 +10,21 @@ weight: 10
 
 **v0.8.5 · Argo Workflows** Review one OpenTofu change. Approval creates the `hello-stack` ServiceAccount in `iacstack-quickstart`. Verify the message `Hello from Kind` on the account. Use sample data only, as Workflow readers can see the plan.
 
-## 1. Prepare your session
-
 Use Bash on Linux or WSL x86-64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, curl, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
 
+## 1. Install the kubectl iacstack plugin {#plugin-download}
+
+{{< plugin-install >}}
+
 Start Docker. Use Linux AMD64 containers with internet access to GitHub, GHCR, Argo images and OpenTofu providers. This lab needs no AWS account. Reserve a separate kubeconfig so the commands stay off your usual cluster.
+
+```bash
+set -e
+```
 
 {{< quickstart-extra "Install Kind if needed" >}}
 
 ```sh
-set -e
 curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
 printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
 mkdir -p "$HOME/.local/bin"
@@ -31,57 +36,12 @@ kind version
 {{< /quickstart-extra >}}
 
 ```bash
-set -e
 kind get clusters
 export KUBECONFIG="$PWD/kind-manual.yaml"
 test ! -e "$KUBECONFIG"
 ```
 
 Stop if `iacstack-manual` already exists or the kubeconfig path is in use.
-
-### Check the CLI
-
-If the v0.8.5 plugin is already on your PATH, run `VERSION=v0.8.5` and skip the installation below.
-
-{{< quickstart-extra "Install the v0.8.5 plugin" >}}
-
-Download both [release files](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) and verify the ZIP. Stop if the checksum differs.
-
-```sh
-set -eo pipefail
-umask 077
-RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.5
-for file in kubectl-iacstack-v0.8.5-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
-  curl -fsSL "$RELEASE/$file" -o "$file"
-done
-```
-
-```bash
-set -eo pipefail
-umask 077
-VERSION=v0.8.5
-ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
-sha256sum "$ASSET"
-grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
-```
-
-Extract into a new directory and check the version. In a new terminal, export the same PATH again.
-
-```bash
-BIN="$HOME/.local/opt/kubectl-iacstack/$VERSION"
-test ! -e "$BIN"
-mkdir -p "$BIN"
-unzip -q "$ASSET" -d "$BIN"
-chmod +x "$BIN/kubectl-iacstack"
-export PATH="$BIN:$PATH"
-kubectl plugin list
-kubectl iacstack version
-test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
-```
-
-Expect one plugin and `kubectl-iacstack v0.8.5`. Resolve duplicate plugins before continuing.
-
-{{< /quickstart-extra >}}
 
 ### Create the Kind cluster
 
@@ -94,7 +54,9 @@ kubectl get storageclass
 
 Confirm `kind-iacstack-manual` and a default StorageClass for two 1 Gi volumes. Stop if the context differs or the class is missing.
 
-## 2. Install Argo Workflows and the controller
+## 2. Install the workflow engine {#step-2}
+
+{{< engine-tabs "2" "kind" >}}
 
 Argo Workflows runs the workflow in `argo-workflows`. Wait for Helm to report `deployed`.
 
@@ -106,21 +68,26 @@ helm install argo-workflows argo-workflows \
   -n argo-workflows --create-namespace --wait --timeout 5m
 ```
 
+## 3. Install the IaC Stack Controller {#step-3}
+
+{{< engine-tabs "3" "kind" >}}
+
 The [controller values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) watch stacks in `platform-system` and allow native templates in `argo-workflows` with the `iacstack-quickstart` runner account. Restrict template writes to trusted administrators.
 
 {{< lab-file "kind-lab/quickstart-values.yaml" >}}
 
 ```bash
-REF=v0.8.5
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version "${VERSION#v}" -n platform-system --create-namespace \
+  --version 0.8.5 -n platform-system --create-namespace \
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
 Wait for `deployed` before continuing.
 
-## 3. Inspect and register the workflow
+## 4. Register the workflow {#step-4}
+
+{{< engine-tabs "4" "kind" >}}
 
 Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
 
@@ -135,7 +102,9 @@ kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 
 Expect the template name and `yes`.
 
-## 4. Submit the stack intent
+## 5. Submit the stack intent {#step-5}
+
+{{< engine-tabs "5" "kind" >}}
 
 `workflowRef.name` selects `iacstack-kind-review`. The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) pins the module revision and sets the message on the ServiceAccount.
 
@@ -158,7 +127,9 @@ kubectl iacstack logs hello-stack -n platform-system --step plan
 
 {{< /quickstart-extra >}}
 
-## 5. Review and approve the plan {#review}
+## 6. Review and approve the plan {#review}
+
+{{< engine-tabs "6" "kind" >}}
 
 Capture the current workflow UID and plan ID. The plugin verifies the review digest using Kubernetes. No Argo Server credentials are needed.
 
@@ -186,7 +157,9 @@ kubectl iacstack approve hello-stack -n platform-system --plan-id "$PLAN_ID"
 
 Expect an `IaCStackApproval`. The controller must still authorize the operation and the runner must claim it before using the saved plan.
 
-## 6. Verify the resource {#verified}
+## 7. Verify the resource {#verified}
+
+{{< engine-tabs "7" "kind" >}}
 
 Expect `Verified` and `Hello from Kind false`. Inspect the plan and steps if these values differ. Keep logs private.
 
@@ -198,7 +171,9 @@ kubectl -n iacstack-quickstart get serviceaccount hello-stack -o jsonpath='{.met
 
 Need help? [Inspect the run and permissions]({{< relref "/docs/getting-started/quickstart-review" >}}#diagnostics).
 
-## 7. Optional drift and cleanup {#cleanup}
+## 8. Optional drift and cleanup {#cleanup}
+
+{{< engine-tabs "8" "kind" >}}
 
 Before deleting, you can try [drift]({{< relref "/docs/tutorials/manual-drift" >}}) or [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}). Delete only this disposable cluster. Its state volume will be lost. Confirm it disappears from the list.
 

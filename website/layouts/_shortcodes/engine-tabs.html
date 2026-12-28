@@ -1,0 +1,12 @@
+{{- /* Real links keep the engine selected across the whole guide, including deep links. */ -}}
+{{- $step := .Get 0 -}}
+{{- $routes := dict "eks" (slice "/docs/eks-labs/s3" "/docs/getting-started/tekton-eks") "kind" (slice "/docs/getting-started/quickstart" "/docs/getting-started/tekton-kind") "kubernetes" (slice "/docs/getting-started/quickstart-kubernetes" "/docs/getting-started/tekton-kubernetes") -}}
+{{- $pages := index $routes (.Get 1) -}}
+<nav id="engine-{{ $step }}" class="nav nav-tabs mb-3" aria-label="{{ if eq .Page.Language.Lang "pt-br" }}Motor da etapa{{ else }}Workflow engine for step{{ end }} {{ $step }}">
+  {{ range $i, $path := $pages }}
+    {{ $page := $.Page.Site.GetPage $path }}
+    {{ $active := eq $page.RelPermalink $.Page.RelPermalink }}
+    <a class="nav-link{{ if $active }} active{{ end }}" {{ if $active }}aria-current="page"{{ end }}
+      href="{{ $page.RelPermalink }}#engine-{{ $step }}">{{ index (slice "Argo" "Tekton") $i }}</a>
+  {{ end }}
+</nav>

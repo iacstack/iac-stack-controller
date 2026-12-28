@@ -8,65 +8,21 @@ Use IaC Stack v0.8.5 to serve a page with NGINX and correct a manual change. Ter
 
 For tutorials using `hello-stack`, follow the [OpenTofu ServiceAccount lab]({{< relref "/docs/getting-started/quickstart" >}}#opentofu). Use a separate disposable cluster for each lab.
 
-## 1. Install the plugin
-
 Start Bash in an empty folder on Linux x86-64 or Git Bash on Windows x64. Use local Docker with Linux containers, Kind, kubectl, Helm 3, curl, unzip and sha256sum. Only use sample data. Workflow readers can see the plan. Stop on any error.
 
-Set the release and download location. Bash stops on errors.
+## 1. Install the kubectl iacstack plugin {#plugin-download}
 
-```bash
-set -eo pipefail
-umask 077
-VERSION=v0.8.5
-URL=https://github.com/iacstack/iac-stack-controller/releases/download/$VERSION
-```
+{{< plugin-install >}}
 
-Select the Linux or Windows Git Bash package.
-
-```bash
-case "$(uname -s)" in
-  Linux) OS=linux ; EXT= ;;
-  MINGW*|MSYS*) OS=windows ; EXT=.exe ;;
-  *) exit 1 ;;
-esac
-```
-
-Download the ZIP and checksums from the same release.
-
-```bash
-ZIP=kubectl-iacstack-$VERSION-$OS-amd64.zip
-curl -fsSL "$URL/$ZIP" -o "$ZIP"
-curl -fsSL "$URL/kubectl-iacstack-SHA256SUMS" -o sums
-```
-
-Verify the ZIP. Continue only if the ZIP is marked `OK`.
-
-```bash
-sha256sum --check --ignore-missing sums
-```
-
-Extract the plugin and put its folder on the session PATH.
-
-```bash
-mkdir bin
-unzip -q "$ZIP" -d bin
-chmod +x "bin/kubectl-iacstack$EXT"
-export PATH="$PWD/bin:$PATH"
-```
-
-Check that kubectl finds v0.8.5.
-
-```bash
-kubectl iacstack version
-```
-
-## 2. Create the cluster and install the components
+## 2. Create the Kind cluster and install Argo Workflows {#step-2}
 
 Check that the name is available and the cluster has a default StorageClass. Keep this terminal open. The examples and images use the same v0.8.5 release.
 
 Use an isolated kubeconfig and check existing cluster names.
 
 ```bash
+set -eo pipefail
+umask 077
 export KUBECONFIG=kind.yaml
 CLUSTER=iacstack-nginx
 kind get clusters
@@ -100,7 +56,7 @@ kubectl get storageclass
 Download the Terraform module, HTML page, Helm values, supporting resources, template and stack. Keep the files together and preserve LF line endings.
 
 ```bash
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$VERSION/website/static/examples/terraform-nginx
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx
 for f in main.tf index.html values.yaml resources.yaml workflow.yaml stack.yaml; do
   curl -fsSL "$LAB/$f" -o "$f"
 done
@@ -116,7 +72,7 @@ helm install argo-workflows argo-workflows \
   -n argo-workflows --create-namespace --wait
 ```
 
-### Install the IaC Stack Controller
+## 3. Install the IaC Stack Controller {#step-3}
 
 The controller watches stacks in `platform-system`. The `values.yaml` file specifies the Argo account allowed to run the template. Wait for `STATUS: deployed`.
 
@@ -127,7 +83,7 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
   -f values.yaml --wait
 ```
 
-## 3. Review the module and register the workflow
+## 4. Review the module and register the workflow {#step-4}
 
 Read the module that will run. Find `replicas = 2` in the Deployment, the Service and the ConfigMap that reads `index.html`.
 
@@ -226,7 +182,7 @@ Repeat until you see `APPROVAL Pending`.
 kubectl iacstack status web-stack -n platform-system
 ```
 
-## 4. Review the plan and approve it by ID
+## 5. Review the plan and approve it by ID {#step-5}
 
 Read the workflow UID and pending plan ID together so you can check both after review.
 
@@ -265,7 +221,7 @@ kubectl iacstack plan web-stack -n platform-system
 
 On creation, verify the NGINX image, two replicas and `3 to add, 0 to change, 0 to destroy`. On drift correction, expect only `5` to `2` and `0 to add, 1 to change, 0 to destroy`. Stop if anything differs.
 
-Approve only if the context, workflow and plan still match. If a check fails, restart step 4.
+Approve only if the context, workflow and plan still match. If a check fails, restart step 5.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$CLUSTER" &&
@@ -274,7 +230,7 @@ test "$(kubectl config current-context)" = "kind-$CLUSTER" &&
   kubectl iacstack approve web-stack -n platform-system --plan-id "$PLAN_ID"
 ```
 
-## 5. Follow the apply and open NGINX
+## 6. Follow the apply and open NGINX {#step-6}
 
 Approval releases the saved plan for apply. Wait for the `apply` step to finish before reading the logs. Check for `Succeeded`, `Verified` and two available replicas.
 
@@ -312,7 +268,7 @@ kubectl port-forward -n iacstack-quickstart svc/iacstack-demo 18082:80 --address
 
 Open [the local page](http://127.0.0.1:18082). Look for “Managed by Terraform” and stop forwarding with Ctrl+C.
 
-## 6. Cause drift and approve the repair
+## 7. Cause drift and approve the repair {#step-7}
 
 The two-minute interval starts when the previous execution finishes. Wait for a new run showing `TRIGGER DriftCheck` and `NoChanges`. Scale outside Terraform.
 
@@ -334,9 +290,9 @@ Check how many replicas became available.
 kubectl get deployments,pods,services -n iacstack-quickstart
 ```
 
-Check for five pods. Wait for `Pending` on the next `DriftCheck`. Repeat **all of step 4** to collect a fresh ID. The plan should only update the Deployment from five to two replicas without creating or destroying resources. After approval repeat step 5. Verify one applied change and two available replicas.
+Check for five pods. Wait for `Pending` on the next `DriftCheck`. Repeat **all of step 5** to collect a fresh ID. The plan should only update the Deployment from five to two replicas without creating or destroying resources. After approval repeat step 6. Verify one applied change and two available replicas.
 
-## 7. Remove the test cluster
+## 8. Remove the test cluster {#step-8}
 
 Deletion removes the lab state volumes.
 

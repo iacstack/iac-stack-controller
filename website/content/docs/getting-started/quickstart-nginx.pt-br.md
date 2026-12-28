@@ -8,65 +8,21 @@ Com o IaC Stack v0.8.5, publique uma página no NGINX e corrija uma alteração 
 
 Para os tutoriais que usam `hello-stack`, siga o [laboratório de ServiceAccount com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu). Use um cluster descartável separado para cada laboratório.
 
-## 1. Instale o plugin
-
 Abra o Bash em uma pasta vazia no Linux x86-64 ou Git Bash no Windows x64. Use Docker local com contêineres Linux, Kind, kubectl, Helm 3, curl, unzip e sha256sum. Use somente dados de exemplo. Os leitores do Workflow podem ver o plano. Interrompa em caso de erro.
 
-Defina a versão e a origem do plugin. O Bash vai parar se um comando falhar.
+## 1. Instale o plugin kubectl iacstack {#plugin-download}
 
-```bash
-set -eo pipefail
-umask 077
-VERSION=v0.8.5
-URL=https://github.com/iacstack/iac-stack-controller/releases/download/$VERSION
-```
+{{< plugin-install >}}
 
-Selecione o pacote para Linux ou Git Bash no Windows.
-
-```bash
-case "$(uname -s)" in
-  Linux) OS=linux ; EXT= ;;
-  MINGW*|MSYS*) OS=windows ; EXT=.exe ;;
-  *) exit 1 ;;
-esac
-```
-
-Baixe o ZIP e a lista de checksums da mesma release.
-
-```bash
-ZIP=kubectl-iacstack-$VERSION-$OS-amd64.zip
-curl -fsSL "$URL/$ZIP" -o "$ZIP"
-curl -fsSL "$URL/kubectl-iacstack-SHA256SUMS" -o sums
-```
-
-Confira a soma do ZIP. Só avance se o ZIP aparecer com `OK`.
-
-```bash
-sha256sum --check --ignore-missing sums
-```
-
-Extraia o plugin e adicione a pasta ao PATH desta sessão.
-
-```bash
-mkdir bin
-unzip -q "$ZIP" -d bin
-chmod +x "bin/kubectl-iacstack$EXT"
-export PATH="$PWD/bin:$PATH"
-```
-
-Confira se o kubectl encontra a versão v0.8.5.
-
-```bash
-kubectl iacstack version
-```
-
-## 2. Crie o cluster e instale os componentes
+## 2. Crie o cluster Kind e instale o Argo Workflows {#step-2}
 
 Confira se o nome está livre e se existe uma StorageClass padrão. Mantenha o mesmo terminal. Os exemplos e as imagens usam a mesma versão v0.8.5.
 
 Reserve um kubeconfig exclusivo e confira os nomes em uso.
 
 ```bash
+set -eo pipefail
+umask 077
 export KUBECONFIG=kind.yaml
 CLUSTER=iacstack-nginx
 kind get clusters
@@ -100,7 +56,7 @@ kubectl get storageclass
 Baixe o módulo Terraform, a página HTML, os valores do Helm, os recursos de apoio, o template e a stack. Mantenha os arquivos juntos e preserve as quebras de linha LF.
 
 ```bash
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$VERSION/website/static/examples/terraform-nginx
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/terraform-nginx
 for f in main.tf index.html values.yaml resources.yaml workflow.yaml stack.yaml; do
   curl -fsSL "$LAB/$f" -o "$f"
 done
@@ -116,7 +72,7 @@ helm install argo-workflows argo-workflows \
   -n argo-workflows --create-namespace --wait
 ```
 
-### Instalação do IaC Stack Controller
+## 3. Instale o IaC Stack Controller {#step-3}
 
 O controller acompanha as stacks em `platform-system`. O arquivo `values.yaml` indica qual conta do Argo pode executar o template. Aguarde `STATUS: deployed`.
 
@@ -127,7 +83,7 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
   -f values.yaml --wait
 ```
 
-## 3. Revise o módulo e registre o workflow
+## 4. Revise o módulo e registre o workflow {#step-4}
 
 Leia o módulo que será executado. Localize `replicas = 2` no Deployment, o Service e o ConfigMap que lê `index.html`.
 
@@ -226,7 +182,7 @@ Repita até aparecer `APPROVAL Pending`.
 kubectl iacstack status web-stack -n platform-system
 ```
 
-## 4. Revise o plano e aprove pelo ID
+## 5. Revise o plano e aprove pelo ID {#step-5}
 
 Consulte juntos o UID do workflow e o ID do plano pendente para conferir os dois após a revisão.
 
@@ -265,7 +221,7 @@ kubectl iacstack plan web-stack -n platform-system
 
 Na criação, confira a imagem do NGINX, duas réplicas e `3 to add, 0 to change, 0 to destroy`. Na correção, espere apenas a mudança de `5` para `2` e `0 to add, 1 to change, 0 to destroy`. Pare se algo divergir.
 
-Aprove somente se o contexto, o workflow e o plano ainda forem os mesmos. Se alguma conferência falhar, recomece o passo 4.
+Aprove somente se o contexto, o workflow e o plano ainda forem os mesmos. Se alguma conferência falhar, recomece o passo 5.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$CLUSTER" &&
@@ -274,7 +230,7 @@ test "$(kubectl config current-context)" = "kind-$CLUSTER" &&
   kubectl iacstack approve web-stack -n platform-system --plan-id "$PLAN_ID"
 ```
 
-## 5. Acompanhe o apply e abra o NGINX
+## 6. Acompanhe o apply e abra o NGINX {#step-6}
 
 A aprovação libera o apply do plano salvo. Aguarde a etapa `apply` terminar antes de consultar os logs. Verifique `Succeeded`, `Verified` e duas réplicas disponíveis.
 
@@ -312,7 +268,7 @@ kubectl port-forward -n iacstack-quickstart svc/iacstack-demo 18082:80 --address
 
 Abra [a página local](http://127.0.0.1:18082). Confira “Managed by Terraform” e encerre o encaminhamento com Ctrl+C.
 
-## 6. Provoque o drift e aprove a correção
+## 7. Provoque o drift e aprove a correção {#step-7}
 
 O intervalo de dois minutos começa no fim da execução anterior. Aguarde uma nova execução com `TRIGGER DriftCheck` e `NoChanges`. Escale por fora do Terraform.
 
@@ -334,9 +290,9 @@ Verifique quantas réplicas ficaram disponíveis.
 kubectl get deployments,pods,services -n iacstack-quickstart
 ```
 
-Confira cinco pods. Na próxima execução `DriftCheck`, espere `Pending`. Repita **todo o passo 4**, capturando o novo ID. O plano deve atualizar apenas o Deployment de cinco para duas réplicas, sem criar nem excluir recursos. Após a aprovação, repita o passo 5. Confira uma alteração aplicada e duas réplicas disponíveis.
+Confira cinco pods. Na próxima execução `DriftCheck`, espere `Pending`. Repita **todo o passo 5**, capturando o novo ID. O plano deve atualizar apenas o Deployment de cinco para duas réplicas, sem criar nem excluir recursos. Após a aprovação, repita o passo 6. Confira uma alteração aplicada e duas réplicas disponíveis.
 
-## 7. Remova o cluster de teste
+## 8. Remova o cluster de teste {#step-8}
 
 A remoção apaga os volumes de estado do laboratório.
 

@@ -10,14 +10,20 @@ Use one empty directory in Bash on Linux/WSL amd64 with kubectl, Helm 3+, curl, 
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Platform setup · prepare the kit and runner if needed" >}}
 
-## 1. Connect to the cluster and check the CLI
+## 1. Install the kubectl iacstack plugin {#plugin-download}
+
+{{< plugin-install >}}
 
 Start Docker. Stop if `tekton-lab` already exists. Use a separate kubeconfig for this disposable cluster.
+
+```bash
+set -euo pipefail
+umask 077
+```
 
 {{< quickstart-extra "Install Kind if needed" >}}
 
 ```sh
-set -e
 curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
 printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
 mkdir -p "$HOME/.local/bin"
@@ -29,8 +35,6 @@ kind version
 {{< /quickstart-extra >}}
 
 ```bash
-set -euo pipefail
-umask 077
 kind get clusters
 export KUBECONFIG="$PWD/tekton-kind.yaml"
 test ! -e "$KUBECONFIG"
@@ -47,19 +51,23 @@ kubectl get storageclass standard
 PROFILE=pvc SC=standard
 ```
 
-Skip the installation if `kubectl iacstack version` already prints `kubectl-iacstack v0.8.5`.
+## 2. Install the workflow engine {#step-2}
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Install the v0.8.5 plugin" >}}
-
-## 2. Install Tekton and the controller
+{{< engine-tabs "2" "kind" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-install" "tekton-pin" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-pin" "tekton-profile" >}}
 
+## 3. Install the IaC Stack Controller {#step-3}
+
+{{< engine-tabs "3" "kind" >}}
+
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-profile" "tekton-s3-prereqs" >}}
 
-## 3. Generate, validate and register the Pipeline
+## 4. Generate, validate and register the Pipeline {#step-4}
+
+{{< engine-tabs "4" "kind" >}}
 
 The expandable YAML is illustrative. Generate `workflow.yaml` with your values and inspect that file before applying it.
 
@@ -85,7 +93,9 @@ kubectl -n "$EXEC" apply -f "$WF/workflow.yaml"
 kubectl iacstack workflows describe "$WF" --engine tekton -n "$EXEC"
 ```
 
-## 4. Submit the stack intent
+## 5. Submit the stack intent {#step-5}
+
+{{< engine-tabs "5" "kind" >}}
 
 The example uses `Continuous`. Creating the stack starts the plan.
 
@@ -107,13 +117,17 @@ kubectl create -f "$SESSION/stack.yaml"
 kubectl iacstack status "$STACK" -n platform-system
 ```
 
-## 5. Review and approve the plan
+## 6. Review and approve the plan {#step-6}
+
+{{< engine-tabs "6" "kind" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "review" "cleanup" >}}
 
 Expect one creation and no other action. After `Ready / Verified / Confirmed`, verify the target.
 
-## 6. Verify the resource {#verified}
+## 7. Verify the resource {#verified}
+
+{{< engine-tabs "7" "kind" >}}
 
 ```bash
 SA_UID=$(kubectl -n iacstack-quickstart get sa hello-stack -o jsonpath='{.metadata.uid}')
@@ -124,6 +138,8 @@ kubectl -n iacstack-quickstart get sa hello-stack -o json |
 
 Expect two `Bound` PVCs, `Hello from Tekton` and `automount=false`.
 
-## 7. Destroy the resource and clean up
+## 8. Destroy the resource and clean up {#step-8}
+
+{{< engine-tabs "8" "kind" >}}
 
 {{< quickstart-section "/docs/getting-started/tekton-review" "cleanup" "" >}}

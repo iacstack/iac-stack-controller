@@ -7,11 +7,11 @@ aliases:
   - /docs/getting-started/quickstart-nginx/
 ---
 
-Você vai publicar uma página com duas réplicas, aumentar para cinco pelo Kubernetes e aprovar a volta para duas. Use um cluster Kind descartável. O runner pode ler stacks e criar claims em todos os namespaces. Quem lê o Workflow pode ver o plano. Use apenas módulos confiáveis e dados de teste.
+Escolha **Argo Workflows** para publicar o NGINX com Terraform e corrigir o drift de cinco para duas réplicas. A opção **Tekton Pipelines** usa o kit de adoção com OpenTofu e cria uma ServiceAccount. Use um cluster descartável e dados de teste.
 
 ## 1. Crie o cluster {#plugin-download}
 
-[Instale o plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) se necessário. Use Bash com Docker, Kind, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
+[Instale o plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) se necessário. Use Bash com Docker, Kind, curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
 
 ```bash
 kind create cluster --name iacstack-quickstart --wait 2m
@@ -21,7 +21,15 @@ kubectl get storageclass
 
 Confirme o contexto `kind-iacstack-quickstart` e uma StorageClass marcada como `(default)`.
 
-## 2. Instale o Argo Workflows {#step-2}
+## 2. Instale o motor de workflows {#step-2}
+
+Selecione um motor para atualizar os próximos passos. Se já estiver instalado, vá ao passo 3.
+
+{{< engine-tabs >}}
+
+{{< engine-part "argo" >}}
+
+O runner do laboratório pode ler stacks e criar claims em todos os namespaces. Quem lê o Workflow pode ver o plano. Use apenas módulos confiáveis.
 
 ```bash
 helm install argo-workflows argo-workflows \
@@ -29,9 +37,27 @@ helm install argo-workflows argo-workflows \
   -n argo-workflows --create-namespace --wait
 ```
 
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+Nesta prévia, peça à plataforma o [kit e a imagem do runner]({{< relref "/docs/getting-started/adoption-kit" >}}) e uma StorageClass POSIX privada.
+
+Use aprovação via `CustomRun` e restrinja o acesso aos Secrets de revisão. Aguarde o controller e o webhook ficarem disponíveis.
+
+```bash
+kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml
+kubectl -n tekton-pipelines wait --for=condition=Available --timeout=5m \
+  deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook
+```
+
+{{< engine-part "end" >}}
+
 ## 3. Instale o IaC Stack Controller {#step-3}
 
-O controller observa todos os namespaces. O alias `terraform-manual` usa um único WorkflowTemplate em `argo-workflows`. O comando também atualiza uma instalação anterior deste laboratório. Aguarde `STATUS: deployed`.
+{{< engine-part "argo" >}}
+
+O chart já observa todos os namespaces por padrão. O `-f` registra o workflow compartilhado `terraform-manual` em `argo-workflows` e habilita a aprovação pela CLI. O comando também atualiza uma instalação anterior deste laboratório. Aguarde `STATUS: deployed`.
 
 {{< lab-file "terraform-nginx/values.yaml" >}}
 
@@ -42,7 +68,36 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
   -f "$LAB/values.yaml"
 ```
 
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+O Helm busca a configuração no repositório. Se o controller já acompanha `platform-system` com esse motor, pule a instalação.
+
+Crie apenas os namespaces que ainda não existem.
+
+```bash
+kubectl create namespace iacstack-quickstart
+kubectl create namespace tekton-pvc
+```
+
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.5 -n platform-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/adoption/tekton-pvc-values.yaml
+```
+
+Confira se os três tipos de recurso foram registrados.
+
+```bash
+kubectl get crd iacstacks.iacstack.io iacstackapprovals.iacstack.io iacstackclaims.iacstack.io
+```
+
+{{< engine-part "end" >}}
+
 ## 4. Registre o workflow {#step-4}
+
+{{< engine-part "argo" >}}
 
 - `resources.yaml` cria a ServiceAccount do runner, o RBAC, o namespace de destino e o PVC de estado. As permissões para alterar Deployments, Services e ConfigMaps ficam em `iacstack-quickstart`.
 - `workflow.yaml` define o plano do Terraform, a aprovação manual e a aplicação do plano salvo.
@@ -54,18 +109,73 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
 kubectl apply -f "$LAB/resources.yaml" -f "$LAB/workflow.yaml"
 ```
 
-## 5. Publique o módulo e crie a stack {#step-5}
+{{< engine-part "end" >}}
 
-O ConfigMap imutável `nginx-module` contém `main.tf` e `index.html`. A stack `web-stack` seleciona esse módulo e agenda a verificação de drift a cada dois minutos.
+{{< engine-part "tekton" >}}
 
-{{< lab-file "terraform-nginx/module.yaml" >}}
+{{< lab-file "adoption/tekton-pvc-access.yaml" "access.yaml" "Ver conta, permissões e volumes" >}}
+
+{{< lab-file "adoption/tekton-pvc.yaml" "workflow.yaml" "Ver a Pipeline do Tekton" >}}
+
+```bash
+curl -fsSL -o access.yaml https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/adoption/tekton-pvc-access.yaml
+curl -fsSL -o workflow.yaml https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/adoption/tekton-pvc.yaml
+```
+
+Edite os dois arquivos. Substitua todas as ocorrências de cada marcador.
+
+- Em `access.yaml`, troque `STORAGE_CLASS` pelo nome da StorageClass.
+- Em `workflow.yaml`, use `KIT_HTTPS_URL` para a URL do kit, `KIT_COMMIT` para o SHA completo aprovado e `RUNNER_IMAGE_DIGEST` para a imagem com digest.
+
+Valide o contrato e teste o workflow localmente. Se os dois comandos passarem, crie os recursos de acesso.
+
+```bash
+kubectl iacstack contract validate workflow.yaml
+kubectl iacstack contract test workflow.yaml
+```
+
+```bash
+kubectl create -f access.yaml
+kubectl create -f workflow.yaml
+```
+
+{{< engine-part "end" >}}
+
+## 5. Envie a intenção {#step-5}
+
+{{< engine-part "argo" >}}
+
+A intenção `web-stack` aponta para o [módulo Terraform no Git](https://github.com/iacstack/iac-stack-controller/tree/8380191a5bb7c07b533e95c80290d6ada16b2e3f/examples/terraform-nginx). A pasta contém `main.tf` e `index.html`. O runner busca o commit indicado em `sourceRef.version` e mantém a mesma cópia até o apply. A stack verifica o drift a cada dois minutos.
+
 {{< lab-file "terraform-nginx/stack.yaml" >}}
 
 ```bash
-kubectl create -f "$LAB/module.yaml" -f "$LAB/stack.yaml"
+kubectl create -f "$LAB/stack.yaml"
 ```
 
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+A intenção escolhe o workflow em `workflowRef` e indica o código do OpenTofu em `sourceRef`. O resultado será a conta `hello-stack` no namespace `iacstack-quickstart`.
+
+{{< lab-file "adoption/pvc-intent.yaml" "stack.yaml" "Ver a intenção" >}}
+
+```bash
+curl -fsSL -o stack.yaml https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/adoption/pvc-intent.yaml
+```
+
+Em `stack.yaml`, substitua `MODULE_COMMIT` pelo SHA aprovado do módulo `hello` no repositório cadastrado como `quickstart`. Esse commit é diferente do commit do kit.
+
+```bash
+kubectl create -f stack.yaml
+```
+
+{{< engine-part "end" >}}
+
 ## 6. Revise e aprove o plano {#review}
+
+{{< engine-part "argo" >}}
 
 Guarde o UID da execução e o ID do plano que aparecem antes da revisão.
 
@@ -75,7 +185,27 @@ kubectl wait -n platform-system iacstack/web-stack --for=jsonpath='{.status.exec
   kubectl iacstack plan web-stack -n platform-system
 ```
 
-Na criação, confira `nginx:1.28-alpine`, duas réplicas e `3 to add, 0 to change, 0 to destroy`. O Terraform cria um Deployment, um Service e um ConfigMap em `iacstack-quickstart`.
+Na criação, confira `nginx:1.28-alpine`, duas réplicas e `3 to add, 0 to change, 0 to destroy`. O Terraform cria um Deployment, um Service e o ConfigMap `iacstack-page` que fornece o HTML ao NGINX em `iacstack-quickstart`.
+
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+Aguarde o pedido de aprovação. O primeiro comando mostra o UID da execução e o ID do plano. O segundo mostra as mudanças.
+
+```bash
+kubectl wait -f stack.yaml --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+  -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}'
+kubectl iacstack plan hello-stack -n platform-system
+```
+
+Para criar, espere `operation` igual a `apply` e apenas `create: 1` em `actions`. Confira os commits de `module` e `scripts`. A revisão resume as ações, então confira o destino e os valores em `stack.yaml`.
+
+{{< engine-part "end" >}}
+
+### Aprove o plano revisado {#decision}
+
+{{< engine-part "argo" >}}
 
 Substitua `PLAN_ID` pelo ID revisado. Se o plano divergir, [rejeite ou investigue]({{< relref "/docs/getting-started/quickstart-review" >}}).
 
@@ -83,7 +213,21 @@ Substitua `PLAN_ID` pelo ID revisado. Se o plano divergir, [rejeite ou investigu
 kubectl iacstack approve web-stack -n platform-system --plan-id PLAN_ID
 ```
 
-## 7. Confira o NGINX {#verified}
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+Substitua `PLAN_ID` pelo ID que acabou de revisar. Aprove em até uma hora. Se algum comando falhar, a execução mudar ou o plano divergir, pare e refaça a revisão.
+
+```bash
+kubectl iacstack approve hello-stack -n platform-system --plan-id PLAN_ID
+```
+
+{{< engine-part "end" >}}
+
+## 7. Confira o resultado {#verified}
+
+{{< engine-part "argo" >}}
 
 ```bash
 kubectl wait -n platform-system iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
@@ -97,7 +241,7 @@ Confira o mesmo UID, `Verified`, `InSync` e `2/2`. Abra [a página local](http:/
 kubectl port-forward -n iacstack-quickstart svc/iacstack-demo 18082:80 --address 127.0.0.1
 ```
 
-## 8. Provoque e corrija o drift {#drift}
+**Provoque e corrija o drift**
 
 Altere o Deployment diretamente. O Terraform continua declarando duas réplicas.
 
@@ -109,11 +253,30 @@ kubectl get deployment iacstack-demo -n iacstack-quickstart
 
 Confira `5/5`. [Repita o passo 6](#review) para aguardar o próximo `DriftCheck`. O intervalo começa no fim da execução anterior. Aprove com o **novo ID** somente se o plano reduzir as réplicas de cinco para duas com `0 to add, 1 to change, 0 to destroy`. [Repita a verificação](#verified) e confirme `2/2`.
 
-### Teste outro módulo
+**Teste outro módulo**
 
-Crie outro ConfigMap em `argo-workflows` com os arquivos do módulo em um único nível e backend local. Na cópia de `stack.yaml`, troque o nome da stack, o namespace e `sourceRef.repository` para `configmap://argo-workflows/NOME`. Use um nome simples em `sourceRef.path` e mantenha `terraform-manual`. Cada stack tem estado próprio. Use nomes de recursos distintos e ajuste o RBAC se o módulo precisar de outras permissões.
+Baixe `stack.yaml` no passo 5. Dê outro nome à stack e escolha um namespace existente. Em `sourceRef`, informe a URL HTTPS de um repositório público confiável, o caminho da pasta do módulo e o SHA completo do commit. Mantenha `terraform-manual` e o backend local. O runner precisa de acesso ao Git e ao registro de provedores. Cada stack tem estado próprio. Use nomes de recursos distintos e ajuste o RBAC se o módulo precisar de outras permissões.
 
-## 9. Remova o laboratório {#cleanup}
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
+
+```bash
+kubectl wait -f stack.yaml --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
+kubectl iacstack status hello-stack -n platform-system
+```
+
+Confirme `Verified` e `Confirmed` para o mesmo `WORKFLOW_UID`. Se o resultado for incerto, preserve o estado e não repita a aplicação.
+
+```bash
+kubectl -n iacstack-quickstart get serviceaccount hello-stack -o yaml
+```
+
+Confira a mensagem de `stack.yaml` em `metadata.annotations.message` e o campo `automountServiceAccountToken: false`.
+
+{{< engine-part "end" >}}
+
+## 8. Limpe o laboratório {#cleanup}
 
 Este comando apaga o cluster de teste e todos os seus volumes de estado.
 

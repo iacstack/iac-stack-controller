@@ -81,15 +81,43 @@ class ManualGuides(unittest.TestCase):
                 self.assertNotRegex(script, r"(?i)kustomize|configmap|\.html?\b|\.sh\b|git clone|go (build|install)|argo node|curl .*?\|\s*(ba)?sh\b")
                 self.assertNotRegex(script, r"(?m)/main/|:latest\b|:v0\.4\.|/sg-root")
 
+    @staticmethod
+    def engine_page(source, engine="argo"):
+        sections = r'\{\{< engine-part "(argo|tekton)" >\}\}(.*?)\{\{< engine-part "end" >\}\}'
+        return re.sub(sections, lambda m: m[2] if m[1] == engine else "", source, flags=re.S)
+
+    def test_kind_engine_switch(self):
+        for lang in ("", ".pt-br"):
+            page = self.page("getting-started/quickstart", lang)
+            self.assertEqual(page.count("{{< engine-tabs >}}"), 1)
+            self.assertLess(page.index("{#step-2}"), page.index("{{< engine-tabs >}}"))
+            for engine, stack, other in (("argo", "web-stack", "hello-stack"), ("tekton", "hello-stack", "web-stack")):
+                selected = self.engine_page(page, engine)
+                self.assertNotIn("engine-part", selected)
+                commands = "".join(KIND_GUIDE["blocks"](selected))
+                self.assertNotIn(other, commands)
+                self.assertEqual(commands.count("helm install argo-workflows"), int(engine == "argo"))
+                self.assertEqual(commands.count("tektoncd/pipeline/"), int(engine == "tekton"))
+                self.assertEqual(commands.count("kubectl iacstack approve "), 1)
+                self.assertIn(f"kubectl iacstack approve {stack} -n platform-system --plan-id PLAN_ID", commands)
+                self.assertLess(commands.index(".approval.planID"), commands.index("kubectl iacstack plan "))
+                self.assertLess(commands.index("--plan-id PLAN_ID"), commands.index("execution.closure}"))
+                if engine == "tekton":
+                    for filename in ("tekton-pvc-values", "tekton-pvc-access", "tekton-pvc", "pvc-intent"):
+                        self.assertIn(f"/adoption/{filename}.yaml", commands)
+                    self.assertLess(commands.index("contract test workflow.yaml"), commands.index("create -f workflow.yaml"))
+                if sys.platform != "win32":
+                    subprocess.run(["bash", "-n"], input=commands, text=True, check=True)
+
     def test_kind_shared_terraform_workflow(self):
         base = ROOT / "terraform-nginx"
-        guide = self.page("getting-started/quickstart")
-        commands = "".join(self.kind_pages()["quickstart"])
+        guide = self.engine_page(self.page("getting-started/quickstart"))
+        commands = "".join(KIND_GUIDE["blocks"](guide))
         self.assertIn("/{{% quickstart-ref %}}/website/static/examples/terraform-nginx", commands)
         self.assertNotIn("hello-stack", guide)
         self.assertIn("kubectl scale deployment iacstack-demo --replicas=5", commands)
         self.assertIn("0 to add, 1 to change, 0 to destroy", guide)
-        for name in ("values", "resources", "workflow", "module", "stack"):
+        for name in ("values", "resources", "workflow", "stack"):
             self.assertIn(f'$LAB/{name}.yaml', commands)
             self.assertIn(f'lab-file "terraform-nginx/{name}.yaml"', guide)
         values = yaml.safe_load((base / "values.yaml").read_text())
@@ -98,12 +126,17 @@ class ManualGuides(unittest.TestCase):
         stack = yaml.safe_load((base / "stack.yaml").read_text())["spec"]
         self.assertEqual(stack["workflowRef"]["name"], alias["name"])
         self.assertEqual(stack["reconciliation"]["driftCheckInterval"], "2m")
-        source = yaml.safe_load((base / "module.yaml").read_text())
-        self.assertTrue(source["immutable"])
-        self.assertEqual(stack["sourceRef"]["repository"], "configmap://argo-workflows/" + source["metadata"]["name"])
-        self.assertEqual(source["data"], {f: (base / f).read_text() for f in ("main.tf", "index.html")})
+        source = stack["sourceRef"]
+        self.assertEqual(source["repository"], "https://github.com/iacstack/iac-stack-controller.git")
+        self.assertRegex(source["version"], r"^[0-9a-f]{40}$")
+        self.assertIn(f'/tree/{source["version"]}/{source["path"]}', guide)
+        for name in ("main.tf", "index.html"):
+            self.assertTrue((ROOT.parents[2] / source["path"] / name).is_file())
+        self.assertNotIn("module.yaml", guide)
         raw = (base / "workflow.yaml").read_text()
-        self.assertNotRegex(raw, r"web-stack|nginx|platform-system")
+        self.assertNotRegex(raw, r"web-stack|nginx|platform-system|configmap://|mountPath: /module")
+        self.assertEqual(raw.count('fetch -q --depth 1 "$repo" "$revision"'), 1)
+        self.assertEqual(raw.count('rev-parse HEAD)" == "$revision"'), 2)
         flow = yaml.safe_load(raw)
         self.assertEqual(alias["templateRef"]["name"], flow["metadata"]["name"])
         self.assertEqual(alias["namespace"], flow["metadata"]["namespace"])
@@ -122,7 +155,6 @@ class ManualGuides(unittest.TestCase):
         ])
 
     def test_quickstart_engine_choices(self):
-        sections = r'\{\{< engine-part "(argo|tekton)" >\}\}(.*?)\{\{< engine-part "end" >\}\}'
         for path in ("getting-started/quickstart-kubernetes", "eks-labs/s3"):
             for lang in ("", ".pt-br"):
                 source = self.page(path, lang)
@@ -131,7 +163,7 @@ class ManualGuides(unittest.TestCase):
                 self.assertNotRegex(source, r"(?m)^(?:title|linkTitle):.*(?:PVC|S3)")
                 for engine in ("argo", "tekton"):
                     with self.subTest(path=path, lang=lang, engine=engine):
-                        page = re.sub(sections, lambda m: m[2] if m[1] == engine else "", source, flags=re.S)
+                        page = self.engine_page(source, engine)
                         script = "".join(KIND_GUIDE["blocks"](page))
                         self.assertNotIn("engine-part", page)
                         self.assertNotRegex(script, r"\$(?:REF|LAB|PLAN_ID|WORKFLOW_UID|STACK_UID)\b|\bjq\b")
@@ -180,7 +212,7 @@ class ManualGuides(unittest.TestCase):
             ("eks-labs/s3", "eks-labs/s3-reject", "eks-labs/s3-setup"),
         ):
             with self.subTest(index=index):
-                commands = KIND_GUIDE["blocks"](self.page(index))
+                commands = KIND_GUIDE["blocks"](self.engine_page(self.page(index)))
                 script = "".join(commands)
                 setup = "".join(KIND_GUIDE["blocks"](self.page(setup_page))) if setup_page else ""
                 if index == "eks-labs/_index":
@@ -197,7 +229,7 @@ class ManualGuides(unittest.TestCase):
                     review = ["approvalState"]
                     completion = "--for=condition=Ready"
                 else:
-                    create = 'kubectl create -f "$LAB/module.yaml" -f "$LAB/stack.yaml"' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
+                    create = 'kubectl create -f "$LAB/stack.yaml"' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
                     review = [create, ".approval.pending}'=true",
                               ".approval.workflowUID", ".approval.planID"]
                     completion = "execution.closure}"
@@ -208,7 +240,7 @@ class ManualGuides(unittest.TestCase):
                 self.assertEqual(positions, sorted(positions))
                 self.assertGreater(script.rindex("kubectl iacstack status "), positions[-1])
                 for cmd, page in (("approve", index), ("reject", reject)):
-                    decisions = [b for b in KIND_GUIDE["blocks"](self.page(page)) if f"kubectl iacstack {cmd} " in b]
+                    decisions = [b for b in KIND_GUIDE["blocks"](self.engine_page(self.page(page))) if f"kubectl iacstack {cmd} " in b]
                     self.assertEqual(len(decisions), 2 if page == "eks-labs/_index" else 1)
                     for decision in decisions:
                         if index == "eks-labs/_index":
@@ -222,8 +254,7 @@ class ManualGuides(unittest.TestCase):
                             self.assertNotIn("kubectl get", decision)
 
     def test_kind_pins_and_exclusive_decisions(self):
-        pages = self.kind_pages()
-        commands = "".join(pages["quickstart"])
+        commands = "".join(KIND_GUIDE["blocks"](self.engine_page(self.page("getting-started/quickstart"))))
         self.assertNotRegex(commands, r"\baws |IACSTACK_ARGO_|sed ")
         version = "v" + yaml.safe_load((ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
         pages = self.historical_blocks()

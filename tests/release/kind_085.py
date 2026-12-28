@@ -151,9 +151,6 @@ def ready(image):
 
 def argo_examples(cluster, cli, images, legacy):
     k('apply', '-f', WEB / 'resources.yaml')
-    k('create', 'configmap', 'nginx-module', '-n', ARGO, '--from-file=' + str(WEB / 'main.tf'),
-      '--from-file=' + str(WEB / 'index.html'))
-    k('patch', 'configmap', 'nginx-module', '-n', ARGO, '--type=merge', '-p', '{"immutable":true}')
     run(cli, 'contract', 'validate', WEB / 'workflow.yaml')
     for manifest, tool in [(WEB / 'workflow.yaml', 'terraform'), (HELLO / 'quickstart-manual.yaml', 'opentofu')]:
         for obj in yaml.safe_load_all(manifest.read_text()):
@@ -196,7 +193,7 @@ def replicas(expected):
     require(deployment['spec']['replicas'] == deployment['status']['availableReplicas'] == expected,
             'Wrong NGINX replica count')
     page = k('get', '--raw', '/api/v1/namespaces/iacstack-quickstart/services/iacstack-demo:80/proxy/')
-    require(page == (WEB / 'index.html').read_text().strip(), 'NGINX did not serve the sample page')
+    require(page == (ROOT / 'examples/terraform-nginx/index.html').read_text().strip(), 'NGINX did not serve the sample page')
 
 
 def snapshot():

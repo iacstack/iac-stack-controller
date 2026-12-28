@@ -4,7 +4,7 @@ weight: 8
 description: Review a plan and approve or reject it on Kubernetes.
 ---
 
-Choose one of the manual approval guides, grouped by engine and environment in [Getting Started]({{< relref "/docs/getting-started" >}}). Follow your chosen guide through cleanup; the commands below are an operational reference.
+Choose one of the six manual approval guides, grouped by engine and environment in [Getting Started]({{< relref "/docs/getting-started" >}}). Follow your chosen guide through cleanup; the commands below are an operational reference.
 
 For Argo on EKS, confirm private HTTPS access to plan artifacts before creating the stack. For other profiles the plugin reads the review through the Kubernetes API.
 

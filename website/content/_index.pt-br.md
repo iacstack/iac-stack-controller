@@ -9,4 +9,4 @@ Reaproveite seus módulos, playbooks e scripts no Kubernetes. Comece com um work
 
 Provisione com Terraform ou OpenTofu, configure servidores com Ansible e execute operações de Day 2 com Bash e CLIs de nuvem. Use Argo Workflows ou Tekton Pipelines e acompanhe suas stacks no Grafana.
 
-[Testar Kind + Argo]({{< relref "/docs/getting-started/quickstart" >}}) · [Kubernetes + Tekton]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Ver os quickstarts]({{< relref "/docs/getting-started" >}}) · [Integrar meu workflow]({{< relref "/docs/tutorials/bring-your-own" >}})
+[Testar Kind + Argo]({{< relref "/docs/getting-started/quickstart" >}}) · [Kind + Tekton]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Ver os seis quickstarts]({{< relref "/docs/getting-started" >}}) · [Integrar meu workflow]({{< relref "/docs/tutorials/bring-your-own" >}})

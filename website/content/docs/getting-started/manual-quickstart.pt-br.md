@@ -4,7 +4,7 @@ weight: 8
 description: Revise um plano e aprove ou rejeite a mudança no Kubernetes.
 ---
 
-Escolha um dos guias de aprovação manual, organizados por motor e ambiente em [Primeiros passos]({{< relref "/docs/getting-started" >}}). Use o guia escolhido até a limpeza; os comandos abaixo são uma referência de operação.
+Escolha um dos seis guias de aprovação manual, organizados por motor e ambiente em [Primeiros passos]({{< relref "/docs/getting-started" >}}). Use o guia escolhido até a limpeza; os comandos abaixo são uma referência de operação.
 
 No EKS com Argo, confira o acesso HTTPS privado ao plano antes de criar a stack. Nos demais perfis, o plugin lê a revisão pela API do Kubernetes.
 

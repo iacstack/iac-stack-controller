@@ -15,9 +15,6 @@ spec:
     parameters:
     - name: intent
   volumes:
-  - name: module
-    configMap:
-      name: "{{=sprig.trimPrefix('configmap://argo-workflows/', jsonpath(workflow.parameters.intent, '$.intent.sourceRef.repository'))}}"
   - name: backend
     persistentVolumeClaim:
       claimName: iacstack-kind-state
@@ -64,9 +61,6 @@ spec:
       volumeMounts:
       - name: workspace
         mountPath: /workspace
-      - name: module
-        mountPath: /module
-        readOnly: true
       - name: backend
         mountPath: /state
       args:
@@ -74,7 +68,6 @@ spec:
         set -euo pipefail
         umask 077
         intent=$(iacstack intent read)
-        # Use one flat ConfigMap per Terraform module. Keep the reviewed snapshot on the workflow PVC.
         namespace=$(jq -er '.intent.namespace' <<< "$intent")
         stack=$(jq -er '.intent.stack' <<< "$intent")
         stack_uid=$(jq -er '.intent.uid' <<< "$intent")
@@ -82,16 +75,21 @@ spec:
         operation=$(jq -er '.intent.operation' <<< "$intent")
         intent_hash=$(jq -er '.intentHash' <<< "$intent")
         [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
-        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$module" =~ ^[A-Za-z0-9_][-A-Za-z0-9_.]*$ ]]
-        [[ "$operation" == apply || "$operation" == destroy ]]
-        jq -e '.intent.sourceRef | .version == "latest" and
-          (.repository | test("^configmap://argo-workflows/[a-z0-9][-a-z0-9.]*$"))' <<< "$intent" >/dev/null
-        source_dir="/workspace/source/$module"
-        mkdir -p "$source_dir"
-        cp /module/* "$source_dir/"
-        (cd "$source_dir" && LC_ALL=C bash -c 'sha256sum -- *') > /workspace/source.sha256
-        revision=$(sha256sum /workspace/source.sha256 | cut -d " " -f1)
+        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
+        repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
+        revision=$(jq -er '.intent.sourceRef.version' <<< "$intent")
+        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ && "$revision" =~ ^[0-9a-f]{40}$ ]]
+        [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
         jq -e --arg sha "$revision" '(.pinnedReference // "") | . == "" or . == $sha' <<< "$intent" >/dev/null
+        source_dir="/workspace/source/$module"
+        # Fetch once. The approval and apply use this exact checkout on the workflow PVC.
+        git init -q /workspace/source
+        git -C /workspace/source sparse-checkout set -- "$module"
+        GIT_TERMINAL_PROMPT=0 git -C /workspace/source fetch -q --depth 1 "$repo" "$revision"
+        git -C /workspace/source checkout -q --detach FETCH_HEAD
+        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
+        git -C /workspace/source diff --quiet HEAD -- "$module"
         root="/state/$namespace/$stack"
         owner="$root/owner"
         if [[ ! -e "$owner" ]]; then
@@ -115,7 +113,6 @@ spec:
           digest=$(sha256sum /workspace/change.plan)
           printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
         }
-        (cd "$source_dir" && sha256sum -c /workspace/source.sha256)
         iacstack resolve --reference "$revision" --binding "$binding"
         cd "$source_dir"
         terraform init -no-color -input=false -backend-config="path=$state"
@@ -337,9 +334,6 @@ spec:
       volumeMounts:
       - name: workspace
         mountPath: /workspace
-      - name: module
-        mountPath: /module
-        readOnly: true
       - name: backend
         mountPath: /state
       args:
@@ -347,7 +341,6 @@ spec:
         set -euo pipefail
         umask 077
         intent=$(iacstack intent read)
-        # Use one flat ConfigMap per Terraform module. Keep the reviewed snapshot on the workflow PVC.
         namespace=$(jq -er '.intent.namespace' <<< "$intent")
         stack=$(jq -er '.intent.stack' <<< "$intent")
         stack_uid=$(jq -er '.intent.uid' <<< "$intent")
@@ -355,13 +348,16 @@ spec:
         operation=$(jq -er '.intent.operation' <<< "$intent")
         intent_hash=$(jq -er '.intentHash' <<< "$intent")
         [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
-        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$module" =~ ^[A-Za-z0-9_][-A-Za-z0-9_.]*$ ]]
-        [[ "$operation" == apply || "$operation" == destroy ]]
-        jq -e '.intent.sourceRef | .version == "latest" and
-          (.repository | test("^configmap://argo-workflows/[a-z0-9][-a-z0-9.]*$"))' <<< "$intent" >/dev/null
-        source_dir="/workspace/source/$module"
-        revision=$(sha256sum /workspace/source.sha256 | cut -d " " -f1)
+        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
+        repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
+        revision=$(jq -er '.intent.sourceRef.version' <<< "$intent")
+        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ && "$revision" =~ ^[0-9a-f]{40}$ ]]
+        [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
         jq -e --arg sha "$revision" '(.pinnedReference // "") | . == "" or . == $sha' <<< "$intent" >/dev/null
+        source_dir="/workspace/source/$module"
+        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
+        git -C /workspace/source diff --quiet HEAD -- "$module"
         root="/state/$namespace/$stack"
         owner="$root/owner"
         read -r saved_uid volume_id < "$owner"
@@ -381,7 +377,6 @@ spec:
           printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
         }
         cd "$source_dir"
-        (cd "$source_dir" && sha256sum -c /workspace/source.sha256)
         [[ "$(plan_token)" == "$TOKEN" ]]
         iacstack authorization claim --token "$TOKEN" --timeout 30s
         terraform apply -lock-timeout=30s -input=false -no-color /workspace/change.plan

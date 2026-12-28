@@ -5,9 +5,9 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-[Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and choose where to run the lab. For Kubernetes and EKS, select Argo Workflows or Tekton Pipelines.
+[Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and choose where to run the lab. In step 2, select Argo Workflows or Tekton Pipelines.
 
-- **[Kind]({{< relref "/docs/getting-started/quickstart" >}})** — deploy NGINX with Terraform and Argo Workflows and correct drift.
+- **[Kind]({{< relref "/docs/getting-started/quickstart" >}})** — deploy NGINX with Terraform on Argo or create a ServiceAccount with OpenTofu on Tekton.
 - **[Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}})** — use an existing test cluster with dynamic volumes.
 - **[EKS]({{< relref "/docs/eks-labs/s3" >}})** — create a security group with Terraform in a sandbox account with Pod Identity and S3. AWS charges apply.
 

@@ -59,9 +59,72 @@ def inspect(folder, arch):
     return runtime["config"]["digest"], descriptors
 
 
+TARGETS = ("controller", "runner-terraform", "runner-opentofu", "runner-ansible")
+ARCHES = ("amd64", "arm64")
+MEDIA = "application/vnd.oci.image.index.v1+json"
+
+
+def encode(data):
+    return json.dumps(data, sort_keys=True, separators=(",", ":")).encode()
+
+
+def combine(parts):
+    need(set(parts) == set(ARCHES), "Missing native result")
+    result = []
+    for arch in ARCHES:
+        descriptors = parts[arch]
+        runtime, = [d for d in descriptors if d.get("platform", {}).get("os") == "linux"]
+        need(runtime["platform"]["architecture"] == arch, "Architecture mismatch")
+        need(len(descriptors) > 1 and all(d == runtime or (
+            d["annotations"]["vnd.docker.reference.digest"] == runtime["digest"]
+            and d["annotations"]["vnd.docker.reference.type"] == "attestation-manifest")
+            for d in descriptors), "Missing or mismatched proof")
+        result.extend(descriptors)
+    need(len({d["digest"] for d in result}) == len(result), "Duplicate descriptor")
+    return encode(dict(schemaVersion=2, mediaType=MEDIA, manifests=result))
+
+
+def assemble(base, destination):
+    """Join two private layouts, retaining the original verified layers and proofs."""
+    import shutil
+    for target in TARGETS:
+        dest = destination / target
+        blobs = dest / "blobs/sha256"
+        blobs.mkdir(parents=True, exist_ok=False)
+        parts = {}
+        for arch in ARCHES:
+            folder = base / arch / target
+            _, parts[arch] = inspect(folder, arch)
+            for item in (folder / "blobs/sha256").iterdir():
+                need(item.is_file() and not item.is_symlink() and re.fullmatch("[a-f0-9]{64}", item.name),
+                     "Unexpected blob")
+                path = blobs / item.name
+                if not path.exists():
+                    shutil.copyfile(item, path)
+                    with path.open("rb") as stream:
+                        need(hashlib.file_digest(stream, "sha256").hexdigest() == path.name, "Copy mismatch")
+        raw = combine(parts)
+        key = hashlib.sha256(raw).hexdigest()
+        (blobs / key).write_bytes(raw)
+        root = dict(mediaType=MEDIA, digest="sha256:" + key, size=len(raw))
+        (dest / "index.json").write_bytes(encode(dict(schemaVersion=2, manifests=[root])))
+        (dest / "oci-layout").write_bytes(encode(dict(imageLayoutVersion="1.0.0")))
+        print(target, root["digest"])
+
+
 if __name__ == "__main__":
-    layout, cpu = Path(sys.argv[1]), sys.argv[2]
-    digest, entries = inspect(layout, cpu)
-    print(digest)
-    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as output:
-        print(layout.name, cpu, digest, json.dumps(entries), file=output)
+    if sys.argv[1] == "assemble":
+        assemble(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif sys.argv[1] == "preview":
+        reports = {a: json.loads(os.environ[a.upper()]) for a in ARCHES}
+        for name in TARGETS:
+            raw = combine({a: reports[a][name] for a in ARCHES})
+            print(name, "sha256:" + hashlib.sha256(raw).hexdigest(), raw.decode())
+    elif sys.argv[1] == "report":
+        folder = Path(os.environ["RUNNER_TEMP"])
+        cpu = os.environ["ARCH"]
+        items = {name: inspect(folder / name, cpu)[1] for name in TARGETS}
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            print(cpu + "=" + encode(items).decode(), file=output)
+    else:
+        print(inspect(Path(sys.argv[1]), sys.argv[2])[0])

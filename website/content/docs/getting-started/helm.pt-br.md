@@ -4,7 +4,7 @@ description: Configure a seleção de templates confiáveis por nome em um names
 weight: 20
 ---
 
-**v0.8.5.** Para atualizar uma instalação, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
+**v0.8.6.** Para atualizar uma instalação, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 Para a primeira aprovação manual, siga um guia completo. Esta página explica os valores do Helm usados nesses guias.
 
@@ -23,7 +23,7 @@ kubectl get storageclass
 
 ## 2. Defina um perfil para o namespace da stack
 
-Estes [valores para Kubernetes e Kind](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
+Estes [valores para Kubernetes e Kind](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
 
 ```yaml
 controller:
@@ -36,15 +36,15 @@ nativeWorkflows:
     serviceAccountName: iacstack-quickstart
 ```
 
-A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
+A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
 
 ## 3. Instale uma vez
 
 Pule este bloco se já instalou o controller no quickstart. Em um cluster novo o chart instala o controller, seu RBAC e sete CRDs. Aguarde `deployed`.
 
 ```bash
-VERSION=v0.8.5
-REF=v0.8.5
+VERSION=v0.8.6
+REF=v0.8.6
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${VERSION#v}" -n platform-system --create-namespace \
@@ -64,3 +64,15 @@ Argo é o padrão. Um perfil com `engine: tekton` seleciona uma Pipeline no name
 A busca nativa é opcional. O chart mantém por padrão o alias estático `iacstack`, `namespaceMode: stack` e `controller.watchAllNamespaces: true`. Um alias estático em `workflows` tem precedência em caso de nomes iguais. Omitir `workflowRef` usa o padrão estático. Com apenas perfis nativos, informe o nome. Use o arquivo completo de valores no upgrade. O Helm substitui listas mesmo com `--reuse-values`.
 
 Se um alias estático estiver indisponível, a tentativa para. Não há busca por um nome igual em outro perfil ou motor. Confira colisões antes de remover aliases. Publique definições em namespaces protegidos e reveja os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) antes de permitir auxiliares e referências externas.
+
+## Seleção de runners para 0.8.6
+
+A candidata tem como alvo Linux amd64 e arm64. O chart instala o Controller. Seu workflow seleciona um runner de `ghcr.io/iacstack/` pela tag correspondente ou pelo digest revisado do índice OCI.
+
+| Imagem | Ferramenta incluída |
+| --- | --- |
+| `iacstack-runner-terraform` | Terraform 1.17.3 |
+| `iacstack-runner-opentofu` | OpenTofu 1.13.13 |
+| `iacstack-runner-ansible` | Ansible Runner 2.4.3, ansible-core 2.21.7, Python 3.12.16 |
+
+Cada runner inclui a CLI IaC Stack. O runner Ansible inicia o Bash com UID 10001. Forneça um diretório gravável, um repositório Git confiável, uma revisão fixa e o caminho do projeto. Escolha o playbook, o inventário e os plugins de conexão nesse projeto. Em execução, instale as coleções revisadas de `requirements.yml` com `ansible-galaxy collection install` e as dependências Python em um ambiente isolado gravável. Forneça as ferramentas de transporte e credenciais separadamente. A imagem não inclui playbooks de domínio, coleções externas nem um novo adaptador do Controller. O teste em localhost não comprova suporte a transportes remotos.

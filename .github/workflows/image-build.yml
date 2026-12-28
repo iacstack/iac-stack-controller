@@ -8,6 +8,9 @@ jobs:
     name: Build and smoke test / ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 70
+    outputs:
+      amd64: ${{ steps.report.outputs.amd64 }}
+      arm64: ${{ steps.report.outputs.arm64 }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,3 +48,18 @@ jobs:
         run: bash .github/ci/native-086.sh
       - name: Exercise Terraform and OpenTofu Quickstarts on disposable Kind
         run: python3 -Bu tests/release/native_086.py kind
+      - name: Record only verified native descriptors
+        id: report
+        run: python3 -B .github/ci/native-oci.py report
+  indexes:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compose four OCI indexes from native descriptor metadata
+        env:
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+        run: python3 -B .github/ci/native-oci.py preview

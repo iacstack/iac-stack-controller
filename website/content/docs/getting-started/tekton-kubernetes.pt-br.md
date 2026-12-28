@@ -4,7 +4,7 @@ description: Crie uma ServiceAccount com OpenTofu em um cluster existente usando
 weight: 16
 ---
 
-**v0.8.5 · Tekton Pipelines** Crie uma ServiceAccount com OpenTofu em um cluster existente usando a StorageClass da plataforma.
+**v0.8.6 · Tekton Pipelines** Crie uma ServiceAccount com OpenTofu em um cluster existente usando a StorageClass da plataforma.
 
 Abra o Bash numa pasta vazia no Linux/WSL amd64 com kubectl, Helm 3+, curl, sed, jq, unzip e sha256sum. Pare se houver erro. Tenha em mãos **URL HTTPS do kit, SHA do commit e digest da imagem do runner estendido**. A imagem básica não inclui Python 3 nem kubectl. Esse caminho dispensa Argo.
 
@@ -34,9 +34,9 @@ read -rp 'StorageClass: ' SC
 kubectl get storageclass "$SC"
 ```
 
-Pule a instalação se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.5`.
+Pule a instalação se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.6`.
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Instale o plugin v0.8.5" >}}
+{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Instale o plugin v0.8.6" >}}
 
 ## 2. Instale o Tekton e o controller
 

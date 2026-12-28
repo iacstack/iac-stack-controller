@@ -10,7 +10,7 @@ docker buildx create --use
 for target in controller runner-terraform runner-opentofu runner-ansible; do
   layout="$RUNNER_TEMP/$target"
   image="iacstack-$target:v0.8.6"
-  docker buildx build --pull --platform "linux/$ARCH" --target "$target" \
+  docker buildx build --pull --platform "linux/$ARCH" --target "$target" --tag "ghcr.io/iacstack/$image" \
     --label "org.opencontainers.image.revision=$GITHUB_SHA" \
     --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.version=v0.8.6" \
@@ -39,7 +39,11 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
       esac
       bash /smoke.sh "$1"
     ' bash "$target"
-  if [[ "$target" != runner-ansible ]]; then
+  if [[ "$target" == runner-ansible ]]; then
+    docker run --rm --network none --read-only --entrypoint python \
+      -v "$PWD/tests/release/ansible_inventory.py:/verify.py:ro" \
+      -v "$PWD/licensing/native/python.json:/inventory.json:ro" "$image" /verify.py /inventory.json
+  else
     engine=${target#runner-}
     jq -er --arg engine "$engine" --arg platform "linux/$ARCH" '
       .engines[] | select(.engine == $engine and .verifiedPlatform == $platform) |

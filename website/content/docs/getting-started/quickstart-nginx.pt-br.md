@@ -4,7 +4,7 @@ description: Aprove o plano no Argo Workflows e corrija o drift de cinco réplic
 weight: 11
 ---
 
-Com o IaC Stack v0.8.5, publique uma página no NGINX e corrija uma alteração manual. O Terraform cria um Deployment com duas réplicas, um Service e um ConfigMap. O Argo aguarda sua aprovação nos dois planos.
+Com o IaC Stack v0.8.6, publique uma página no NGINX e corrija uma alteração manual. O Terraform cria um Deployment com duas réplicas, um Service e um ConfigMap. O Argo aguarda sua aprovação nos dois planos.
 
 Para os tutoriais que usam `hello-stack`, siga o [laboratório de ServiceAccount com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu). Use um cluster descartável separado para cada laboratório.
 
@@ -17,7 +17,7 @@ Defina a versão e a origem do plugin. O Bash vai parar se um comando falhar.
 ```bash
 set -eo pipefail
 umask 077
-VERSION=v0.8.5
+VERSION=v0.8.6
 URL=https://github.com/iacstack/iac-stack-controller/releases/download/$VERSION
 ```
 
@@ -54,7 +54,7 @@ chmod +x "bin/kubectl-iacstack$EXT"
 export PATH="$PWD/bin:$PATH"
 ```
 
-Confira se o kubectl encontra a versão v0.8.5.
+Confira se o kubectl encontra a versão v0.8.6.
 
 ```bash
 kubectl iacstack version
@@ -62,7 +62,7 @@ kubectl iacstack version
 
 ## 2. Crie o cluster e instale os componentes
 
-Confira se o nome está livre e se existe uma StorageClass padrão. Mantenha o mesmo terminal. Os exemplos e as imagens usam a mesma versão v0.8.5.
+Confira se o nome está livre e se existe uma StorageClass padrão. Mantenha o mesmo terminal. Os exemplos e as imagens usam a mesma versão v0.8.6.
 
 Reserve um kubeconfig exclusivo e confira os nomes em uso.
 
@@ -122,7 +122,7 @@ O controller acompanha as stacks em `platform-system`. O arquivo `values.yaml` i
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 \
+  --version 0.8.6 \
   -n platform-system --create-namespace \
   -f values.yaml --wait
 ```

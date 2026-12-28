@@ -77,17 +77,28 @@ spec:
         [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
         [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
         repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
-        revision=$(jq -er '.intent.sourceRef.version' <<< "$intent")
-        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ && "$revision" =~ ^[0-9a-f]{40}$ ]]
+        version=$(jq -er '.intent.sourceRef.version // "latest"' <<< "$intent")
+        pinned=$(jq -r '.pinnedReference // ""' <<< "$intent")
+        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ ]]
+        [[ "$version" == latest || "$version" =~ ^[0-9a-f]{40}$ ]]
+        [[ -z "$pinned" || "$pinned" =~ ^[0-9a-f]{40}$ ]]
         [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
-        jq -e --arg sha "$revision" '(.pinnedReference // "") | . == "" or . == $sha' <<< "$intent" >/dev/null
         source_dir="/workspace/source/$module"
         # Fetch once. The approval and apply use this exact checkout on the workflow PVC.
         git init -q /workspace/source
         git -C /workspace/source sparse-checkout set -- "$module"
-        GIT_TERMINAL_PROMPT=0 git -C /workspace/source fetch -q --depth 1 "$repo" "$revision"
+        # A retry or drift check may already be bound to an immutable commit.
+        ref="${pinned:-$version}"
+        if [[ "$ref" == latest ]]; then
+          [[ "$operation" == apply ]]
+          ref=refs/heads/main
+        fi
+        GIT_TERMINAL_PROMPT=0 git -C /workspace/source fetch -q --depth 1 "$repo" "$ref"
         git -C /workspace/source checkout -q --detach FETCH_HEAD
-        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        revision=$(git -C /workspace/source rev-parse HEAD)
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+        [[ "$version" == latest || "$version" == "$revision" ]]
+        [[ -z "$pinned" || "$pinned" == "$revision" ]]
         [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
         git -C /workspace/source diff --quiet HEAD -- "$module"
         root="/state/$namespace/$stack"
@@ -350,12 +361,17 @@ spec:
         [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
         [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
         repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
-        revision=$(jq -er '.intent.sourceRef.version' <<< "$intent")
-        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ && "$revision" =~ ^[0-9a-f]{40}$ ]]
+        version=$(jq -er '.intent.sourceRef.version // "latest"' <<< "$intent")
+        pinned=$(jq -r '.pinnedReference // ""' <<< "$intent")
+        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ ]]
+        [[ "$version" == latest || "$version" =~ ^[0-9a-f]{40}$ ]]
+        [[ -z "$pinned" || "$pinned" =~ ^[0-9a-f]{40}$ ]]
         [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
-        jq -e --arg sha "$revision" '(.pinnedReference // "") | . == "" or . == $sha' <<< "$intent" >/dev/null
         source_dir="/workspace/source/$module"
-        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
+        revision=$(git -C /workspace/source rev-parse HEAD)
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+        [[ "$version" == latest || "$version" == "$revision" ]]
+        [[ -z "$pinned" || "$pinned" == "$revision" ]]
         [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
         git -C /workspace/source diff --quiet HEAD -- "$module"
         root="/state/$namespace/$stack"

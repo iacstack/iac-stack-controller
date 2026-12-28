@@ -11,11 +11,11 @@ from quickstarts_080 import LAB, check
 
 def nginx(cli, chart):
     folder = LAB / "terraform-nginx"
-    source = yaml.safe_load((folder / "stack.yaml").read_text())["spec"]["sourceRef"]
+    source = yaml.safe_load((folder / "stack-preview.yaml").read_text())["spec"]["sourceRef"]
     template = (folder / "workflow.yaml").read_text()
     if (not re.fullmatch("[a-f0-9]{40}", source["version"])
             or source["path"] != "examples/terraform-nginx"
-            or template.count('rev-parse HEAD)" == "$revision"') != 2
+            or template.count('revision=$(git -C /workspace/source rev-parse HEAD)') != 2
             or template.count("image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5") != 4):
         raise ValueError("Check the pinned Git module, both revision checks and all four runner images")
     subprocess.run(["helm", "template", "iacstack-controller", chart, "-n", "platform-system",

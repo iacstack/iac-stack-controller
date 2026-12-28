@@ -121,7 +121,8 @@ class ManualGuides(unittest.TestCase):
         self.assertIn("kubectl scale deployment iacstack-demo --replicas=5", commands)
         self.assertIn("0 to add, 1 to change, 0 to destroy", guide)
         for name in ("values", "resources", "workflow", "stack"):
-            self.assertIn(f'-f {url}/{name}.yaml', commands)
+            filename = '{{% quickstart-ref "nginx-stack" %}}' if name == 'stack' else name + '.yaml'
+            self.assertIn(f'-f {url}/{filename}', commands)
             self.assertIn(f'lab-file "terraform-nginx/{name}.yaml"', guide)
         values = yaml.safe_load((base / "values.yaml").read_text())
         self.assertIs(values["controller"]["watchAllNamespaces"], True)
@@ -143,15 +144,18 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(stack["reconciliation"]["driftCheckInterval"], "2m")
         source = stack["sourceRef"]
         self.assertEqual(source["repository"], "https://github.com/iacstack/iac-stack-controller.git")
-        self.assertRegex(source["version"], r"^[0-9a-f]{40}$")
-        self.assertIn(f'/tree/{source["version"]}/{source["path"]}', guide)
+        self.assertNotIn("version", source)
+        preview = yaml.safe_load((base / "stack-preview.yaml").read_text())
+        self.assertRegex(preview["spec"]["sourceRef"].pop("version"), r"^[0-9a-f]{40}$")
+        self.assertEqual(preview, manifest)
+        self.assertIn('/tree/{{% quickstart-ref %}}/' + source["path"], guide)
         for name in ("main.tf", "index.html"):
             self.assertTrue((ROOT.parents[2] / source["path"] / name).is_file())
         self.assertNotIn("module.yaml", guide)
         raw = (base / "workflow.yaml").read_text()
         self.assertNotRegex(raw, r"web-stack|nginx|platform-system|configmap://|mountPath: /module")
-        self.assertEqual(raw.count('fetch -q --depth 1 "$repo" "$revision"'), 1)
-        self.assertEqual(raw.count('rev-parse HEAD)" == "$revision"'), 2)
+        self.assertEqual(raw.count('fetch -q --depth 1 "$repo" "$ref"'), 1)
+        self.assertEqual(raw.count('revision=$(git -C /workspace/source rev-parse HEAD)'), 2)
         flow = yaml.safe_load(raw)
         self.assertEqual(alias["templateRef"]["name"], flow["metadata"]["name"])
         self.assertEqual(alias["namespace"], flow["metadata"]["namespace"])

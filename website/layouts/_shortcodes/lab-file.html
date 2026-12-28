@@ -1,4 +1,7 @@
 {{- $file := .Get 0 -}}
+{{- if and (eq $file "terraform-nginx/stack.yaml") (ne (partial "quickstart-ref.html" .) "main") -}}
+  {{- $file = "terraform-nginx/stack-preview.yaml" -}}
+{{- end -}}
 {{- if not (findRE "^((kind|eks|tekton)-lab|adoption|terraform-nginx)/[a-z0-9-]+[.](yaml|json)$" $file) -}}
   {{- errorf "Unsupported lab file %s" $file -}}
 {{- else -}}

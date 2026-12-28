@@ -1,0 +1,7 @@
+{{- /* Only the adoption preview branch contains the v0.8.5 examples before merge. */ -}}
+{{- $host := (urls.Parse .Site.BaseURL).Hostname -}}
+{{- if or hugo.IsServer (in (slice "localhost" "127.0.0.1") $host) (strings.HasSuffix $host ".iac-stack-controller.pages.dev") -}}
+  {{- "docs/eks-s3-adoption-085" -}}
+{{- else -}}
+  {{- "main" -}}
+{{- end -}}

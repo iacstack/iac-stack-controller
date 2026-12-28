@@ -146,14 +146,14 @@ kubectl create -f workflow.yaml
 
 {{< engine-part "argo" >}}
 
-A intenção `web-stack` aponta para o [módulo Terraform no Git](https://github.com/iacstack/iac-stack-controller/tree/8380191a5bb7c07b533e95c80290d6ada16b2e3f/examples/terraform-nginx). A pasta contém `main.tf` e `index.html`. O runner busca o commit indicado em `sourceRef.version` e mantém a mesma cópia até o apply. A stack verifica o drift a cada dois minutos.
+A intenção `web-stack` aponta para o [módulo Terraform no Git](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-nginx). A pasta contém `main.tf` e `index.html`. Sem `sourceRef.version`, o runner resolve a branch `main` no primeiro plano. Na prévia, o manifesto fixa um commit de homologação. O apply usa o mesmo código do plano aprovado. A stack verifica o drift a cada dois minutos.
 
 {{< lab-file "terraform-nginx/stack.yaml" >}}
 
 Crie a IaCStack `web-stack` no namespace `iacstack-quickstart`, criado no passo 4.
 
 ```bash
-kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/stack.yaml
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/{{% quickstart-ref "nginx-stack" %}}
 ```
 
 {{< engine-part "end" >}}
@@ -258,7 +258,7 @@ Confira `5/5`. [Repita o passo 6](#review) para aguardar o próximo `DriftCheck`
 
 **Teste outro módulo**
 
-Baixe `stack.yaml` no passo 5. Dê outro nome à stack e escolha um namespace existente. Em `sourceRef`, informe a URL HTTPS de um repositório público confiável, o caminho da pasta do módulo e o SHA completo do commit. Mantenha `terraform-manual` e o backend local. O runner precisa de acesso ao Git e ao registro de provedores. Cada stack tem estado próprio. Use nomes de recursos distintos e ajuste o RBAC se o módulo precisar de outras permissões.
+Baixe a intenção do passo 5. Dê outro nome à stack e escolha um namespace existente. Em `sourceRef`, informe a URL HTTPS de um repositório público confiável e o caminho da pasta do módulo. Omita `version` para usar `main` ou informe o SHA completo de um commit. Mantenha `terraform-manual` e o backend local. O runner precisa de acesso ao Git e ao registro de provedores. Cada stack tem estado próprio. Use nomes de recursos distintos e ajuste o RBAC se o módulo precisar de outras permissões.
 
 {{< engine-part "end" >}}
 

@@ -185,7 +185,7 @@ def argo_examples(cluster, cli, images, legacy):
             else:
                 continue
             k('create', '-f', '-', data=json.dumps(obj))
-    web = yaml.safe_load((WEB / 'stack.yaml').read_text())
+    web = yaml.safe_load((WEB / 'stack-preview.yaml').read_text())
     if legacy:
         del web['spec']['reconciliation']  # No scheduled activity during migration.
     k('-n', NS, 'create', '-f', '-', data=json.dumps(web))

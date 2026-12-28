@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+configurations:
+  - transformers.yaml
+resources:
+  - workflow.yaml
+configMapGenerator:
+  - name: ansible-reference-kit
+    files:
+      - runner.py
+      - platform.json
+generatorOptions:
+  immutable: true
+# Replace this name/tag with the reviewed, published Ansible runner's digest.
+images:
+  - name: localhost/ansible-reference-runner
+    newName: localhost/ansible-reference-runner
+    newTag: configure-me

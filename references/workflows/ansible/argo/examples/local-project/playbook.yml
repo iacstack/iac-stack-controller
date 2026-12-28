@@ -1,0 +1,12 @@
+---
+- name: Verify the declared title locally
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Check the typed input
+      ansible.builtin.assert:
+        that:
+          - deployment.title is defined
+          - deployment.title is string
+          - deployment.title | length > 0
+        quiet: true

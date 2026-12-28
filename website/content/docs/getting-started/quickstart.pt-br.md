@@ -256,11 +256,15 @@ kubectl get deployment iacstack-demo -n iacstack-quickstart
 
 Confira `5/5`. [Repita o passo 6](#review) para aguardar o próximo `DriftCheck`. O intervalo começa no fim da execução anterior. Aprove com o **novo ID** somente se o plano reduzir as réplicas de cinco para duas com `0 to add, 1 to change, 0 to destroy`. [Repita a verificação](#verified) e confirme `2/2`.
 
-**Opcional · Teste outro módulo com o HTTP Echo**
+Quer testar outro recurso no mesmo cluster? Crie uma nova intenção apontando para outro módulo Terraform.
 
-Crie a `echo-stack` para testar o [HTTP Echo da HashiCorp](https://github.com/hashicorp/http-echo) no mesmo Kind, sem conta na AWS. O [módulo Terraform do laboratório](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-http-echo) reutiliza o workflow e as permissões do NGINX. A nova stack tem estado próprio e mantém o NGINX em execução.
+{{< kind-example "Exemplo: crie um serviço com o HTTP Echo da HashiCorp" >}}
 
-{{< lab-file "terraform-http-echo/stack.yaml" >}}
+Compare esta intenção com a do passo 5. Dê à nova stack o nome `echo-stack` em `metadata.name` e aponte `spec.sourceRef.path` para `examples/terraform-http-echo`. Mantenha o workflow `terraform-manual` e as mesmas permissões.
+
+O [módulo do laboratório](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-http-echo) cria um Deployment e um Service para o [HTTP Echo da HashiCorp](https://github.com/hashicorp/http-echo). Ele roda no Kind sem AWS e deixa o NGINX em execução. A intenção abaixo já traz as alterações.
+
+{{< lab-file "terraform-http-echo/stack.yaml" "open" >}}
 
 ```bash
 kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-http-echo/{{% quickstart-ref "kind-stack" %}}
@@ -281,6 +285,8 @@ Aguarde a confirmação e consulte o Service. A resposta esperada é `Hello from
 kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
 kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:80/proxy/
 ```
+
+{{< kind-example "end" >}}
 
 {{< engine-part "end" >}}
 

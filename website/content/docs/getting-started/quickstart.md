@@ -256,11 +256,15 @@ kubectl get deployment iacstack-demo -n iacstack-quickstart
 
 Check for `5/5`. [Repeat step 6](#review) to wait for the next `DriftCheck`. The interval starts when the previous execution ends. Approve with the **new ID** only if the plan reduces replicas from five to two with `0 to add, 1 to change, 0 to destroy`. [Repeat the checks](#verified) and confirm `2/2`.
 
-**Optional · Try another module with HTTP Echo**
+Want to try another resource on the same cluster? Create a new intent that points to a different Terraform module.
 
-Create `echo-stack` to run [HashiCorp HTTP Echo](https://github.com/hashicorp/http-echo) on the same Kind cluster without an AWS account. The [lab’s Terraform module](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-http-echo) reuses the NGINX workflow and permissions. The new stack has its own state and leaves NGINX running.
+{{< kind-example "Example: create a service with HashiCorp HTTP Echo" >}}
 
-{{< lab-file "terraform-http-echo/stack.yaml" >}}
+Compare this intent with step 5. Set `metadata.name` to `echo-stack` and `spec.sourceRef.path` to `examples/terraform-http-echo`. Keep the same `terraform-manual` workflow and permissions.
+
+The [lab module](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-http-echo) creates a Deployment and a Service for [HashiCorp HTTP Echo](https://github.com/hashicorp/http-echo). It runs on Kind without AWS and leaves NGINX running. The intent below already includes these changes.
+
+{{< lab-file "terraform-http-echo/stack.yaml" "open" >}}
 
 ```bash
 kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-http-echo/{{% quickstart-ref "kind-stack" %}}
@@ -281,6 +285,8 @@ Wait for confirmation and query the Service. Expect `Hello from Kind`.
 kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
 kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:80/proxy/
 ```
+
+{{< kind-example "end" >}}
 
 {{< engine-part "end" >}}
 

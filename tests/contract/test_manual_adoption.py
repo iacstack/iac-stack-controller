@@ -99,7 +99,7 @@ class ManualGuides(unittest.TestCase):
                 self.assertEqual(commands.count("helm install argo-workflows"), int(engine == "argo"))
                 self.assertEqual(commands.count("tektoncd/pipeline/"), int(engine == "tekton"))
                 self.assertEqual(commands.count("kubectl iacstack approve "), 1)
-                ns = '"$STACK_NS"' if engine == "argo" else "platform-system"
+                ns = 'iacstack-quickstart' if engine == "argo" else "platform-system"
                 self.assertIn(f"kubectl iacstack approve {stack} -n {ns} --plan-id PLAN_ID", commands)
                 self.assertLess(commands.index(".approval.planID"), commands.index("kubectl iacstack plan "))
                 self.assertLess(commands.index("--plan-id PLAN_ID"), commands.index("execution.closure}"))
@@ -133,9 +133,11 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(alias["namespace"], "argo")
         self.assertIn("-n argo --create-namespace --wait", commands)
         self.assertEqual((base / "workflow.yaml").read_text().count("pvc:argo/iacstack-kind-state/"), 2)
-        self.assertIn("STACK_NS=iacstack-quickstart", commands)
+        for lang in ("", ".pt-br"):
+            for page in ("quickstart", "quickstart-review"):
+                self.assertNotIn("STACK_NS", self.page("getting-started/" + page, lang))
         for action in ("plan", "status", "approve"):
-            self.assertIn(f'kubectl iacstack {action} web-stack -n "$STACK_NS"', commands)
+            self.assertIn(f'kubectl iacstack {action} web-stack -n iacstack-quickstart', commands)
         stack = manifest["spec"]
         self.assertEqual(stack["workflowRef"]["name"], alias["name"])
         self.assertEqual(stack["reconciliation"]["driftCheckInterval"], "2m")
@@ -247,7 +249,7 @@ class ManualGuides(unittest.TestCase):
                     review = ["approvalState"]
                     completion = "--for=condition=Ready"
                 else:
-                    create = 'kubectl create -n "$STACK_NS" -f https://raw.githubusercontent.com/' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
+                    create = 'kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
                     review = [create, ".approval.pending}'=true",
                               ".approval.workflowUID", ".approval.planID"]
                     completion = "execution.closure}"

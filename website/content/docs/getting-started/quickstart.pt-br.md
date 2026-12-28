@@ -150,11 +150,10 @@ A intenção `web-stack` aponta para o [módulo Terraform no Git](https://github
 
 {{< lab-file "terraform-nginx/stack.yaml" >}}
 
-Escolha o namespace da IaCStack em `STACK_NS`. Use `iacstack-quickstart`, criado no passo 4, ou troque por outro namespace existente, como `dev`. Mantenha a variável no mesmo terminal para revisar e aprovar o plano. O módulo Terraform sempre publica o NGINX em `iacstack-quickstart`.
+Crie a IaCStack `web-stack` no namespace `iacstack-quickstart`, criado no passo 4.
 
 ```bash
-STACK_NS=iacstack-quickstart
-kubectl create -n "$STACK_NS" -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/stack.yaml
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/stack.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -184,9 +183,9 @@ kubectl create -f stack.yaml
 Guarde o UID da execução e o ID do plano que aparecem antes da revisão.
 
 ```bash
-kubectl wait -n "$STACK_NS" iacstack/web-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+kubectl wait -n iacstack-quickstart iacstack/web-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
   -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
-  kubectl iacstack plan web-stack -n "$STACK_NS"
+  kubectl iacstack plan web-stack -n iacstack-quickstart
 ```
 
 Na criação, confira `nginx:1.28-alpine`, duas réplicas e `3 to add, 0 to change, 0 to destroy`. O Terraform cria um Deployment, um Service e o ConfigMap `iacstack-page` que fornece o HTML ao NGINX em `iacstack-quickstart`.
@@ -214,7 +213,7 @@ Para criar, espere `operation` igual a `apply` e apenas `create: 1` em `actions`
 Substitua `PLAN_ID` pelo ID revisado. Se o plano divergir, [rejeite ou investigue]({{< relref "/docs/getting-started/quickstart-review" >}}).
 
 ```bash
-kubectl iacstack approve web-stack -n "$STACK_NS" --plan-id PLAN_ID
+kubectl iacstack approve web-stack -n iacstack-quickstart --plan-id PLAN_ID
 ```
 
 {{< engine-part "end" >}}
@@ -234,8 +233,8 @@ kubectl iacstack approve hello-stack -n platform-system --plan-id PLAN_ID
 {{< engine-part "argo" >}}
 
 ```bash
-kubectl wait -n "$STACK_NS" iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
-kubectl iacstack status web-stack -n "$STACK_NS"
+kubectl wait -n iacstack-quickstart iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
+kubectl iacstack status web-stack -n iacstack-quickstart
 kubectl get deployment iacstack-demo -n iacstack-quickstart
 ```
 

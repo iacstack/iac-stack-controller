@@ -4,7 +4,7 @@ description: Confirm that rejection prevents apply and inspect a stalled run.
 weight: 12
 ---
 
-Use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) in the same terminal with `STACK_NS` set in Argo step 5.
+Use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) with Argo Workflows. The commands below use `web-stack` in the `iacstack-quickstart` namespace.
 
 ## Reject a pending change
 
@@ -13,14 +13,14 @@ Complete the [plan review]({{< relref "/docs/getting-started/quickstart" >}}#rev
 ```bash
 set -e
 test "$(kubectl config current-context)" = kind-iacstack-quickstart
-kubectl iacstack reject web-stack -n "$STACK_NS" --plan-id PLAN_ID
+kubectl iacstack reject web-stack -n iacstack-quickstart --plan-id PLAN_ID
 ```
 
 Wait for `ApprovalRejected`. For a rejected creation, the last command should print nothing. For an update, verify that the previous value remains.
 
 ```bash
-kubectl -n "$STACK_NS" wait iacstack/web-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
-kubectl -n "$STACK_NS" get iacstack web-stack -o jsonpath='{.status.result.reason}{"\n"}'
+kubectl -n iacstack-quickstart wait iacstack/web-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
+kubectl -n iacstack-quickstart get iacstack web-stack -o jsonpath='{.status.result.reason}{"\n"}'
 kubectl -n iacstack-quickstart get deployment iacstack-demo --ignore-not-found
 ```
 
@@ -32,10 +32,10 @@ Check the context first. Expect `kind-iacstack-quickstart`. List the stacks and 
 
 ```bash
 kubectl config current-context
-kubectl iacstack list -n "$STACK_NS"
-kubectl iacstack status web-stack -n "$STACK_NS"
-kubectl iacstack steps web-stack -n "$STACK_NS"
-kubectl iacstack artifacts web-stack -n "$STACK_NS"
+kubectl iacstack list -n iacstack-quickstart
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl iacstack steps web-stack -n iacstack-quickstart
+kubectl iacstack artifacts web-stack -n iacstack-quickstart
 ```
 
 **Missing plan or different ID** — return to [review]({{< relref "/docs/getting-started/quickstart" >}}#review) and read the current plan. Never reuse a previous decision. In Kind the review text is in the Workflow. No Argo login is required.
@@ -45,14 +45,14 @@ kubectl iacstack artifacts web-stack -n "$STACK_NS"
 ```bash
 kubectl get storageclass
 kubectl -n argo get pods,pvc
-kubectl -n "$STACK_NS" describe iacstack web-stack
+kubectl -n iacstack-quickstart describe iacstack web-stack
 ```
 
 **Claim failed** — check the runner identity and its permission to create claims. Expect `yes` from a lab administrator allowed to impersonate the runner.
 
 ```bash
 kubectl get clusterrolebinding iacstack-quickstart-claim
-kubectl -n "$STACK_NS" auth can-i create iacstackclaims.iacstack.io \
+kubectl -n iacstack-quickstart auth can-i create iacstackclaims.iacstack.io \
   --as=system:serviceaccount:argo:iacstack-runner
 ```
 

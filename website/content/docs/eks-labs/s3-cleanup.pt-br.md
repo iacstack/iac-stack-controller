@@ -21,32 +21,12 @@ kubectl iacstack status manual-approval-security-group -n platform-system
 Pule este passo se rejeitou a criação. Caso contrário, confira ID e VPC do grupo e solicite a destruição. Com `Retain`, excluir a stack primeiro deixa o grupo na AWS.
 
 ```bash
-test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
-test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
-test "$(kubectl get iacstack manual-approval-security-group -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
-aws ec2 describe-security-groups --group-ids "$SG_ID" --output json |
-  jq -e --arg vpc "$LAB_VPC_ID" '.SecurityGroups[0] |
-    .VpcId == $vpc and .GroupName == "iacstack-lab-manual-sg"'
 unset WORKFLOW_UID PLAN_ID
 kubectl patch iacstack manual-approval-security-group -n platform-system --type merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
 kubectl -n platform-system wait iacstack/manual-approval-security-group --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
 ```
 
 [Revise e aprove o novo plano]({{< relref "/docs/eks-labs/s3" >}}#review) apenas se ele remover o grupo exato. Volte aqui após aprovar. Aguarde `Destroyed`.
-
-Espere `0 to add, 0 to change, 1 to destroy`. Compare o ID do grupo com o que você guardou. Se o destroy for recusado, o grupo permanece. Nesse caso, pare e preserve o estado. Após a aprovação, execute como operador.
-
-```bash
-kubectl -n platform-system wait iacstack/manual-approval-security-group --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m
-kubectl get iacstack manual-approval-security-group -n platform-system -o json |
-  jq -e --arg uid "$STACK_UID" --arg wf "$WORKFLOW_UID" --argjson gen "$GEN" '
-    .metadata.uid == $uid and
-    .metadata.generation == $gen and .status.observedGeneration == $gen and
-    .status.execution.workflowUID == $wf and .status.execution.reason == "Verified" and
-    .status.execution.result == "Destroyed" and .status.execution.closure == "Confirmed"'
-test "$(aws ec2 describe-security-groups --filters "Name=group-id,Values=$SG_ID" \
-  --query 'length(SecurityGroups)' --output text)" = 0
-```
 
 ## 2. Confirme o encerramento e a ausência {#eks-verify-cleanup}
 
@@ -55,9 +35,8 @@ Como operador, exija destruição confirmada ou criação rejeitada e zero grupo
 ```bash
 kubectl iacstack status manual-approval-security-group -n platform-system
 kubectl get iacstack manual-approval-security-group -n platform-system -o json | jq -e '
-  .metadata.generation == .status.observedGeneration and
-  (.status | .execution.closure == "Confirmed" and
-  (.execution.result == "Destroyed" or (.execution.intent.operation == "apply" and .result.reason == "ApprovalRejected")))'
+  .status | .execution.closure == "Confirmed" and
+  (.execution.result == "Destroyed" or (.execution.intent.operation == "apply" and .result.reason == "ApprovalRejected"))'
 test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
   "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)" = 0
 ```
@@ -74,17 +53,16 @@ test "$(aws s3api list-objects-v2 --bucket "$IACSTACK_BUCKET" --expected-bucket-
 Confira a propriedade antes de cada exclusão. Se o preparo parou antes do fim, remova apenas o que criou.
 
 ```bash
-unset IACSTACK_ARGO_TOKEN IACSTACK_ARGO_URL CURL_CA_BUNDLE
-test "$(kubectl get iacstack manual-approval-security-group -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+unset IACSTACK_ARGO_TOKEN
+test "$(kubectl -n platform-system get iacstack manual-approval-security-group -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
 kubectl delete -f stack.yaml
 kubectl delete -f workflow.yaml
 kubectl delete -f "$LAB/quickstart-claim.yaml"
 ```
 
-## Somente para instalação nova da plataforma {#dedicated-only}
+### Somente para plataforma dedicada {#platform-only}
 
-Pule todas as etapas restantes em uma plataforma já preparada.
-
+Pare aqui se a plataforma já estava pronta. Remova somente instalações e roles que você criou.
 
 Exclua a associação do runner e apenas as duas políticas inline criadas aqui. Pare se houver outras permissões.
 
@@ -116,12 +94,9 @@ aws iam delete-role --role-name "$READER_ROLE"
 
 Desinstale apenas as releases do lab. Confirme que os dois IDs de associação desapareceram.
 
-Encerre o túnel com Ctrl+C no segundo terminal. Encerre o acesso temporário de revisão conforme a política da plataforma. Proteja as evidências retidas e descarte a chave e o certificado do laboratório após o uso.
-
 ```bash
 helm uninstall iacstack-controller -n platform-system
 helm uninstall argo-workflows -n argo-workflows
-kubectl -n argo-workflows delete secret quickstart-argo-tls
 aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" --query 'associations[].associationId'
 aws s3api list-object-versions --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" --query 'length(Versions || `[]`)'
 ```

@@ -9,8 +9,9 @@ Resume the [EKS/S3 quickstart]({{< relref "/docs/getting-started/tekton-eks" >}}
 ## Verify the S3 state {#tekton-state}
 
 ```bash
-test "$(kubectl -n platform-system get iacstack manual-approval-security-group -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
-KEY=$(jq -cjn --arg ns platform-system --arg id "$STACK_UID" '[$ns,$id]' | sha256sum | cut -c1-64)
+NS=platform-system
+STACK_UID=$(kubectl -n "$NS" get iacstack "$STACK" -o jsonpath='{.metadata.uid}')
+KEY=$(jq -cjn --arg ns "$NS" --arg id "$STACK_UID" '[$ns,$id]' | sha256sum | cut -c1-64)
 STATE="states/tekton-qs/$KEY/terraform.tfstate"
 aws s3api head-object --bucket "$BUCKET" --key "$STATE" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
   --query '[VersionId,ServerSideEncryption]'
@@ -35,21 +36,21 @@ aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "$SG_ID" |
 test "$(aws ec2 describe-network-interfaces --region "$AWS_REGION" \
   --filters "Name=group-id,Values=$SG_ID" --query 'length(NetworkInterfaces)' --output text)" = 0
 aws ec2 create-tags --region "$AWS_REGION" --resources "$SG_ID" --tags Key=Name,Value=iacstack-lab-manual-sg-drift
-kubectl -n platform-system patch iacstack manual-approval-security-group --type=merge \
+kubectl -n "$NS" patch iacstack "$STACK" --type=merge \
   -p '{"spec":{"reconciliation":{"mode":"Continuous","driftCheckMode":"Reconcile","driftCheckInterval":"1m"}}}'
-kubectl -n platform-system wait "iacstack/manual-approval-security-group" --for=jsonpath='{.status.driftPending}'=true --timeout=5m
-kubectl iacstack status manual-approval-security-group -n platform-system
-kubectl get iacstack manual-approval-security-group -n platform-system -o json |
+kubectl -n "$NS" wait "iacstack/$STACK" --for=jsonpath='{.status.driftPending}'=true --timeout=5m
+kubectl iacstack status "$STACK" -n "$NS"
+kubectl get iacstack "$STACK" -n "$NS" -o json |
   jq '.status | {lastDriftTime,driftPending,execution:(.execution | {trigger,drift,approvalState})}'
 ```
 
 Check `DriftCheck`, `execution.drift=true`, `driftPending=true`, `lastDriftTime` and pending approval. During `Waiting`, the transient `DriftDetected` condition may already be false and `driftObservation.state` may still be `Unknown`. Check the changed tag in AWS and [review the single update]({{< relref "/docs/getting-started/tekton-review" >}}#review). After `Verified` require the original tag on the same ID, `InSync` and another periodic execution with `NoChanges` and no apply. The interval starts at the end of the previous execution. This scenario has no maintenance window.
 
 ```bash
-kubectl -n platform-system wait "iacstack/manual-approval-security-group" --for=jsonpath='{.status.execution.reason}'=NoChanges --timeout=5m
-kubectl iacstack history manual-approval-security-group -n platform-system
+kubectl -n "$NS" wait "iacstack/$STACK" --for=jsonpath='{.status.execution.reason}'=NoChanges --timeout=5m
+kubectl iacstack history "$STACK" -n "$NS"
 aws ec2 describe-security-groups --region "$AWS_REGION" --group-ids "$SG_ID" --query 'SecurityGroups[0].Tags'
-kubectl -n platform-system patch iacstack manual-approval-security-group --type=json \
+kubectl -n "$NS" patch iacstack "$STACK" --type=json \
   -p '[{"op":"test","path":"/spec/reconciliation/driftCheckInterval","value":"1m"},{"op":"remove","path":"/spec/reconciliation/driftCheckInterval"}]'
 ```
 

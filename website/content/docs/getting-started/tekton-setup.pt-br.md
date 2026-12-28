@@ -72,6 +72,10 @@ kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pip
 Mantenha o mesmo terminal. Informe os três valores da plataforma. O repositório HTTPS contém os scripts em `workflow` e o módulo aprovado. Use um commit de 40 caracteres e uma imagem terminada em `@sha256:…`.
 
 ```bash
+set -euo pipefail
+test "$(kubectl config current-context)" = "$CTX"
+test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
+kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
 read -rp 'Kit Git URL (HTTPS): ' KIT_URL
 read -rp 'Kit commit: ' KIT_SHA
 read -rp 'Runner image (repo@sha256:...): ' RUNNER_IMAGE
@@ -88,7 +92,7 @@ curl -fsSL "$LAB/$PROFILE-stack.yaml" -o "$SESSION/intent.yaml"
 Use apenas num laboratório novo. Confirme que os namespaces são exclusivos do teste. O [digest da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) fixa o controller. Confira a conta do runner, as permissões e a StorageClass antes de criar os recursos.
 
 ```bash
-read -rp 'Controller v0.8.5 digest (sha256:...): ' CTRL_DIGEST
+read -rp 'Digest do controller v0.8.5 (sha256:...): ' CTRL_DIGEST
 [[ "$CTRL_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
 curl -fsSL "$LAB/$PROFILE-values.yaml" -o "$SESSION/values.yaml"
 curl -fsSL "$LAB/$PROFILE-prereqs.yaml" | sed "s/LAB_STORAGE_CLASS/$SC/g" > "$SESSION/prereqs.yaml"
@@ -109,10 +113,9 @@ kubectl create -f "$SESSION/prereqs.yaml"
 
 ## Dê ao runner acesso à VPC de teste e ao S3 {#tekton-s3-prereqs}
 
-Só o operador autorizado com IAM e PassRole pode criar uma role temporária para `tekton-s3/qs-s3`. Confira as políticas preenchidas. Restrinja a confiança a este cluster, namespace e conta. A política de EC2 limita as alterações à VPC de teste e aos grupos com as tags do lab. No S3, a role acessa o state em `states/tekton-qs/` e pode excluir apenas locks.
+A plataforma fornece uma role IAM temporária para `tekton-s3/qs-s3`. Confira as políticas preenchidas. Restrinja a confiança a este cluster, namespace e conta. A política de EC2 limita as alterações à VPC de teste e aos grupos com as tags do lab. No S3, a role acessa o state em `states/tekton-qs/` e pode excluir apenas locks.
 
 ```bash
-ARN="arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
 for policy in trust ec2 state; do
   curl -fsSL "$LAB/$policy.json" |
     sed -e "s|LAB_CLUSTER_ARN|$ARN|g" -e "s/LAB_CLUSTER_NAME/$EKS_CLUSTER/g" \
@@ -125,12 +128,9 @@ done
 Use `trust.json` como política de confiança e apenas `ec2.json` e `state.json` para as permissões. A plataforma deve associar a role via EKS Pod Identity com tags de sessão habilitadas. Confira a associação antes de enviar a stack. Espere uma única role correspondente.
 
 ```bash
-ROLE_NAME="tekton-qs-$(date +%s)"
-ROLE_ARN=$(aws iam create-role --role-name "$ROLE_NAME" --assume-role-policy-document "file://$SESSION/trust.json" --query Role.Arn --output text)
-aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --policy-document "file://$SESSION/ec2.json"
-aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-state --policy-document "file://$SESSION/state.json"
-ASSOC_ID=$(aws eks create-pod-identity-association --cluster-name "$EKS_CLUSTER" \
-  --namespace tekton-s3 --service-account qs-s3 --role-arn "$ROLE_ARN" --query association.associationId --output text)
+aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" \
+  --namespace tekton-s3 --service-account qs-s3 --query 'associations[].associationId'
+read -rp 'Association ID: ' ASSOC_ID
 aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID" \
   --query 'association.[namespace,serviceAccount,roleArn,disableSessionTags]'
 ```

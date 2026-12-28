@@ -18,7 +18,7 @@ kubectl iacstack logs manual-approval-security-group -n platform-system --step p
 
 | Symptom | What to check |
 |---|---|
-| HTTP 500 while reading the plan | A Ready server can lack Pod Identity. Check the reader association, session tags and injected variables on the new pod. Repeat the [server check]({{< relref "/docs/eks-labs/s3-setup" >}}#eks-reader-role) after propagation. Restart the tunnel, check TLS and read the same pending plan again. |
+| HTTP 500 reading `review.txt` | Verify [Pod Identity on Argo Server]({{< relref "/docs/eks-labs/s3-setup" >}}#eks-reader-role) after association and rollout. Retry the same pending review. |
 | `ExecutionFailed` | Use `steps` and `logs --step` on the failed execution. Check the first pod error. |
 | `AccessDenied` | Identify the action, role and key. Check `terraform.tfstate`, `terraform.tfstate.tflock` with `use_lockfile=true`, artifacts and group tags separately. |
 | `plan` returns 401, 403 or TLS errors | Check token expiry, RBAC, certificate and server access to `review.txt`. |
@@ -36,6 +36,4 @@ The [runner policy](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5
 - [Argo](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/) uses a fixed region and no artifact garbage collection. The runner reads and writes `validated-source.tgz`, `workspace.tgz`, `plan.txt` and `review.txt` under `artifacts/aws-sg/<workflow UID>/`. The server role reads only reviews.
 - [S3 listing](https://docs.aws.amazon.com/AmazonS3/latest/userguide/amazon-s3-policy-keys.html) is prefix-restricted. A [403 on HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html) can mask a missing object. Check the exact key and role before changing any policy. A different encryption policy requires separate review of the key and permissions.
 
-**Confirmed on EKS with Argo Workflows and IaC Stack 0.8.5.** One group without rules, encrypted versioned state, released lock, CLI review and approval, correction of the Name tag after a scheduled drift check, a later NoChanges plan and confirmed destruction.
-
-**Still unverified in this exercise.** Concurrent lock contention, rejection, independent review and denials outside the allowed prefixes, VPC and tags. Use separate authorized disposable fixtures for negative tests. Never probe production state. Keep sanitized evidence and stop on any unexplained denial.
+The EKS lab verified creation, CLI review, approval, tag correction and destroy. Concurrent lock contention, rejection and denials outside the allowed prefixes, VPC and tags still need separate tests with disposable resources. Never probe production state.

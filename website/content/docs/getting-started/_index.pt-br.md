@@ -5,7 +5,7 @@ description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
-**[Publique uma página NGINX com Terraform no Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Revise o plano no Argo Workflows, aprove pela CLI e abra a página no navegador. Depois, se quiser testar drift, altere de duas para cinco réplicas e aprove a correção. Para os tutoriais com `hello-stack`, use o [laboratório com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
+**[Publique uma página NGINX com Terraform no Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Revise o plano no Argo Workflows, aprove pela CLI e abra a página no navegador. Depois, altere o número de réplicas de duas para cinco e aprove a correção do drift. Para os tutoriais com `hello-stack`, use o [laboratório com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
 
 ## Escolha um quickstart da v0.8.5
 
@@ -17,7 +17,7 @@ weight: 5
 
 Para **Argo Workflows**, use o template do guia escolhido. **Tekton Pipelines** funciona sem Argo e precisa de [kit e runner estendido]({{< relref "/docs/getting-started/tekton-setup" >}}). O Argo CD é opcional para [entrega via GitOps]({{< relref "/docs/tutorials/sync-from-git" >}}).
 
-No Kind, crie o cluster no próprio guia. Para Kubernetes e EKS, comece com kubectl conectado ao destino. Registre o workflow antes de criar a `IaCStack`. Acompanhe a execução com `status` e `steps`, leia o plano com `plan` e aprove só a mudança revisada. Ao ver `Verified`, confira a página do NGINX, a ServiceAccount ou o grupo de segurança na AWS, conforme o laboratório.
+Cada guia inclui acesso ao cluster, instalação da CLI e limpeza. Registre o workflow antes de criar a `IaCStack`. Acompanhe a execução com `status` e `steps`, leia o plano com `plan` e aprove só a mudança revisada. Ao ver `Verified`, confira a página do NGINX, a ServiceAccount ou o grupo de segurança na AWS, conforme o laboratório.
 
 ## Depois do primeiro laboratório
 

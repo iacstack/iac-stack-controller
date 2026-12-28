@@ -4,17 +4,17 @@ description: Escolha o Quickstart com Terraform e NGINX para testar drift ou use
 weight: 10
 ---
 
-**Primeiro resultado:** uma ServiceAccount aprovada com `Hello from Kind`. [Comece aqui](#opentofu).
-
-**[Opcional · Terraform e NGINX →]({{< relref "/docs/getting-started/quickstart-nginx" >}})** Publique uma página com duas réplicas, escale para cinco e aprove a correção do drift no IaC Stack. O guia inclui os dois planos e os logs dos dois applies.
+**[Comece com Terraform e NGINX →]({{< relref "/docs/getting-started/quickstart-nginx" >}})** Publique uma página com duas réplicas, escale para cinco e aprove a correção do drift no IaC Stack. O guia inclui os dois planos e os logs dos dois applies.
 
 ## ServiceAccount com OpenTofu {#opentofu}
 
 **v0.8.5 · Argo Workflows** Revise uma mudança do OpenTofu. A aprovação cria a ServiceAccount `hello-stack` em `iacstack-quickstart`. Confira a mensagem `Hello from Kind` na conta. Use dados de exemplo, pois quem lê o Workflow vê o plano.
 
-## 1. Prepare o cluster
+## 1. Prepare o terminal
 
-Inicie Docker e use Linux/WSL amd64 com Bash, kubectl, Helm 3+, curl, unzip e sha256sum. Use uma pasta nova. Pare se iacstack-manual existir ou algum comando falhar.
+Abra o Bash no Linux ou WSL x86-64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, curl, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
+
+Inicie o Docker. Use containers Linux AMD64 com acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Este laboratório dispensa conta AWS. Reserve um kubeconfig separado para manter os comandos fora do seu cluster habitual.
 
 {{< quickstart-extra "Instale o Kind se necessário" >}}
 
@@ -37,8 +37,11 @@ export KUBECONFIG="$PWD/kind-manual.yaml"
 test ! -e "$KUBECONFIG"
 ```
 
+Pare se `iacstack-manual` já existir ou se o arquivo kubeconfig já estiver em uso.
 
-Se a CLI 0.8.5 já estiver instalada, defina `VERSION=v0.8.5` e pule o download.
+### Confira a CLI
+
+Se o plugin v0.8.5 já estiver no PATH, execute `VERSION=v0.8.5` e pule a instalação abaixo.
 
 {{< quickstart-extra "Instale o plugin v0.8.5" >}}
 
@@ -80,21 +83,32 @@ Confira se há um só plugin e se a versão é `kubectl-iacstack v0.8.5`. Resolv
 
 {{< /quickstart-extra >}}
 
+### Crie o cluster Kind
+
 ```bash
 kind create cluster --name iacstack-manual --kubeconfig "$KUBECONFIG" --wait 2m
+kubectl config current-context
 test "$(kubectl config current-context)" = kind-iacstack-manual
+kubectl get storageclass
 ```
+
+Confirme o contexto `kind-iacstack-manual` e uma StorageClass padrão para dois volumes de 1 Gi. Pare se o contexto for outro ou se faltar a classe.
 
 ## 2. Instale o Argo Workflows e o controller
 
-{{< lab-file "kind-lab/quickstart-values.yaml" >}}
+O Argo Workflows executa o workflow em `argo-workflows`. Aguarde o Helm indicar `deployed`.
 
 ```bash
 test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
+test "$(kubectl config current-context)" = kind-iacstack-manual
 helm install argo-workflows argo-workflows \
   --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
   -n argo-workflows --create-namespace --wait --timeout 5m
 ```
+
+Os [valores do controller](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) limitam as stacks a `platform-system` e permitem templates nativos em `argo-workflows` com a conta `iacstack-quickstart`. Restrinja a escrita de templates a administradores de confiança.
+
+{{< lab-file "kind-lab/quickstart-values.yaml" >}}
 
 ```bash
 REF=v0.8.5
@@ -104,26 +118,38 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
+Aguarde `deployed` antes de avançar.
+
 ## 3. Inspecione e registre o workflow
 
-Confira runner, permissões de claim, PVC de estado e template `iacstack-kind-review`. O plano salvo tem volume próprio.
+Confira o [workflow e as permissões](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-manual.yaml). O manifesto cria a conta do runner, permissões específicas para resultados, ServiceAccounts e claims de execução, o volume persistente `iacstack-kind-state` e o WorkflowTemplate `iacstack-kind-review`. O plano salvo usa outro volume temporário.
 
 {{< lab-file "kind-lab/quickstart-manual.yaml" >}}
 
 ```bash
-kubectl create -f "$LAB/quickstart-manual.yaml"
+test "$(kubectl config current-context)" = kind-iacstack-manual
+kubectl apply -f "$LAB/quickstart-manual.yaml"
+kubectl -n argo-workflows get workflowtemplate iacstack-kind-review
+kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
 ```
 
+Espere o nome do template e `yes`.
+
 ## 4. Envie a intenção da stack
+
+O campo `workflowRef.name` seleciona `iacstack-kind-review`. A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) fixa a revisão do módulo e define a mensagem da ServiceAccount.
 
 {{< lab-file "kind-lab/quickstart-stack.yaml" >}}
 
 ```bash
 kubectl create -f "$LAB/quickstart-stack.yaml"
 kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=5m
+kubectl iacstack status hello-stack -n platform-system
 ```
 
-{{< quickstart-extra "Conferir etapas e logs" >}}
+Confira se o plano está em `Pending` antes da revisão.
+
+{{< quickstart-extra "Acompanhe as etapas e consulte os logs do plano" >}}
 
 ```bash
 kubectl iacstack steps hello-stack -n platform-system
@@ -131,7 +157,6 @@ kubectl iacstack logs hello-stack -n platform-system --step plan
 ```
 
 {{< /quickstart-extra >}}
-
 
 ## 5. Revise e aprove o plano {#review}
 
@@ -168,23 +193,17 @@ Espere `Verified` e `Hello from Kind false`. Se os valores divergirem, confira o
 ```bash
 kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
 kubectl iacstack status hello-stack -n platform-system
-test "$WORKFLOW_UID:Verified:Confirmed" = "$(kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.status.execution.workflowUID}:{.status.execution.reason}:{.status.execution.closure}')"
 kubectl -n iacstack-quickstart get serviceaccount hello-stack -o jsonpath='{.metadata.annotations.message}{" "}{.automountServiceAccountToken}{"\n"}'
 ```
 
 Precisa de ajuda? [Confira a execução e as permissões]({{< relref "/docs/getting-started/quickstart-review" >}}#diagnostics).
 
-{{< quickstart-extra "Opcional · drift e solicitações" >}}
+## 7. Drift opcional e limpeza {#cleanup}
 
-[Drift]({{< relref "/docs/tutorials/manual-drift" >}}) · [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}})
-
-{{< /quickstart-extra >}}
-
-## 7. Limpeza {#cleanup}
-
-Remova apenas o Kind criado aqui. Isso também apaga o estado.
+Antes da exclusão, você pode testar [drift]({{< relref "/docs/tutorials/manual-drift" >}}) ou [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}). Exclua apenas este cluster descartável. O volume de estado será perdido. Confirme que saiu da lista.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual
 kind delete cluster --name iacstack-manual --kubeconfig "$KUBECONFIG"
+kind get clusters
 ```

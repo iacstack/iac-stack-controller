@@ -147,13 +147,13 @@ Generate a generic example for comparison. The next section uses the NGINX templ
 
 ```bash
 kubectl iacstack generate workflow --tool terraform --engine argo \
-  --backend pvc --preset manual-approval --output example
+  --backend pvc --preset manual-approval --output exemplo
 ```
 
 Validate the generated example offline.
 
 ```bash
-kubectl iacstack contract validate example/workflow.yaml
+kubectl iacstack contract validate exemplo/workflow.yaml
 ```
 
 ### Register the NGINX workflow
@@ -312,9 +312,7 @@ kubectl port-forward -n iacstack-quickstart svc/iacstack-demo 18082:80 --address
 
 Open [the local page](http://127.0.0.1:18082). Look for “Managed by Terraform” and stop forwarding with Ctrl+C.
 
-## 6. Optional drift
-
-{{< quickstart-extra "Scale from two to five and approve the repair" >}}
+## 6. Cause drift and approve the repair
 
 The two-minute interval starts when the previous execution finishes. Wait for a new run showing `TRIGGER DriftCheck` and `NoChanges`. Scale outside Terraform.
 
@@ -337,9 +335,6 @@ kubectl get deployments,pods,services -n iacstack-quickstart
 ```
 
 Check for five pods. Wait for `Pending` on the next `DriftCheck`. Repeat **all of step 4** to collect a fresh ID. The plan should only update the Deployment from five to two replicas without creating or destroying resources. After approval repeat step 5. Verify one applied change and two available replicas.
-
-{{< /quickstart-extra >}}
-
 
 ## 7. Remove the test cluster
 

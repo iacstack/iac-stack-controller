@@ -4,6 +4,8 @@ description: Escolha um lab local sem conta de nuvem ou rode Terraform na AWS em
 weight: 10
 ---
 
+[EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+
 Para a primeira execução, escolha um dos [seis Quickstarts]({{< relref "/docs/getting-started" >}}): Argo ou Tekton com Kind/PVC, Kubernetes/PVC ou EKS/S3.
 
 ## Labs locais com Kind

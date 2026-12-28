@@ -5,6 +5,8 @@ weight: 10
 aliases: ["/labs/"]
 ---
 
+[EKS · S3]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+
 For your first run, choose one of the [six Quickstarts]({{< relref "/docs/getting-started" >}}): Argo or Tekton with Kind/PVC, Kubernetes/PVC or EKS/S3.
 
 ## Local labs with Kind

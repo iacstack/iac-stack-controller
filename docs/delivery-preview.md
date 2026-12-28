@@ -1,11 +1,47 @@
-# Delivery cycle proposal for G3 review
+# Proposed standard delivery process
 
 The [active cycle](release-cycle.md), [normal gate](release-normal.md) and
 [ADR 0012](adr/0012-release-provenance-and-documentation.md) remain in force.
 This parallel preview cannot write to GitHub, publish, dispatch infrastructure
 or confer approval. No existing candidate is enrolled.
 
-## Five handoffs
+## Human operation and five handoffs
+
+[Workflow inventory and migration checklist](delivery-workflows.md).
+This is the proposed default after review. The current implementation runs
+on a design PR and has no production admission or publication authority.
+The roles below are responsibilities. A person can perform every step
+through the same commands, reviews and GitHub Actions controls, subject to
+the existing separation of duties. Optional agent definitions and guidance
+live solely in iacstack-maintainers. No agent identity, AI service, private
+repository checkout or model decision is needed to run the comparison.
+
+1. Record the problem, expected evidence, exclusions and reproduction in the
+   issue. Design the change, select baseline and scope, obtain the applicable
+   reviews and keep sensitive records private.
+2. Open a dev/* PR using the repository template. Run check, dev and plan
+   below. Inspect CI gate and scoped checks in Actions. On the comparison
+   branch inspect the archives job and the final coverage record as well.
+3. On an isolated disposable host freeze the diagnostic slot below, inspect
+   schedule, then run the following from the same clean checkout. Reserve
+   release mode for an authorized homologation branch. A human reads the
+   failed IDs and cleanup state before choosing a retry.
+
+```sh
+python3 -B tools/delivery/cycle.py run-kind --slot "$SLOT" --inputs "$INPUTS"
+python3 -B tools/delivery/cycle.py result --slot "$SLOT" --inputs "$INPUTS"
+```
+
+4. Use the existing reviewed Kind dispatch for authoritative evidence on
+   the admitted revision under the active rules. Verify all profiles and
+   cleanup. Leave EKS unselected unless separately authorized.
+5. An authorized human follows [the active process](release-normal.md).
+   In Actions the Controller release phases are stage, prepare-acceptance,
+   scan-controller, packet and promote. Stop before staging without G1,
+   approved infrastructure and the complete evidence required there.
+   Promotion requires separate G2 on the exact packet digest. Never use
+   these PR diagnostics as approval or enable a publisher for rehearsal.
+
 
 | Owner | Input and action | Output and stop condition |
 | --- | --- | --- |
@@ -158,6 +194,15 @@ a different package under an existing digest or infer stable approval from RC.
    Never roll back by rewriting a public tag or suppressing a failing check.
 
 ## Operação em português
+
+O fluxo proposto ainda depende de revisão para entrar em operação.
+As cinco responsabilidades podem ser exercidas por pessoas, mantendo as
+autorizações e a separação de funções. As orientações dos agentes ficam
+somente em iacstack-maintainers. Nenhuma etapa exige IA. Use o modelo
+do PR, execute check, dev e plan e confira o CI gate. Para o ensaio
+descartável use freeze, schedule, run-kind e result com os mesmos insumos.
+Consulte a cobertura, a limpeza e os casos ausentes antes de repetir.
+Siga os controles vigentes de homologação e release para decisões oficiais.
 
 Qualificação registra a necessidade. Design define escopo e critérios.
 Implementação entrega código, testes e documentação em duas línguas.

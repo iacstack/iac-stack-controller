@@ -330,5 +330,52 @@ class Hosted(unittest.TestCase):
             self.assertEqual(h.aggregate(scope, "success", outputs)["kind"], "FAIL")
 
 
+class Migration(unittest.TestCase):
+    def test_inventory_and_callers(self):
+        import re
+        import yaml
+        from collections import Counter
+        inventory = (c.ROOT / "docs/delivery-workflows.md").read_text()
+        rows = re.findall(r"^\| ([-a-z0-9]+\.yml) \|", inventory, re.M)
+        workflows = {p.name: yaml.safe_load(p.read_text()) for p in
+                     (c.ROOT / ".github/workflows").glob("*.y*ml")}
+        preview = workflows.pop("delivery-preview.yml")
+        self.assertCountEqual(rows, list(workflows))
+        calls = Counter()
+        timers = {}
+        for name, flow in workflows.items():
+            events = flow.get("on", flow.get(True))
+            if isinstance(events, dict) and "schedule" in events:
+                timers[name] = events["schedule"]
+            for job in flow["jobs"].values():
+                target = job.get("uses", "")
+                if target.startswith("./.github/workflows/"):
+                    calls[name, Path(target).name] += 1
+        self.assertEqual(timers, {"security.yml": [{"cron": "30 5 * * *"}],
+                                  "iacstack-kind-e2e.yml": [{"cron": "0 5 * * *"}]})
+        expected = {"validate": ["security", "image-build", "documentation-check", "iacstack-kind-e2e"],
+                    "container-images": ["validate", "security", "image-build", "iacstack-kind-e2e"],
+                    "release-candidate": ["validate", "security", "security"]}
+        self.assertEqual(calls, Counter((caller + ".yml", item + ".yml")
+                                        for caller, targets in expected.items() for item in targets))
+        self.assertEqual(workflows["validate.yml"]["jobs"]["gate"]["name"], "CI gate")
+        for job in preview["jobs"].values():
+            self.assertEqual(job["runs-on"], "ubuntu-24.04")
+            self.assertFalse({"environment", "permissions", "secrets", "uses"} & set(job))
+            for step in job["steps"]:
+                if "uses" in step:
+                    self.assertIn(step["uses"].split("@")[0], {"actions/checkout", "actions/setup-go"})
+        self.assertNotRegex(json.dumps(preview).lower(), r"secrets\.|github\.actor|maintainers|codex|openai")
+
+    def test_human_plan(self):
+        clean = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"]}
+        plan = json.loads(subprocess.check_output(
+            [sys.executable, "-B", "tools/delivery/cycle.py", "plan", "--version", "v1.2.3",
+             "--previous", "v1.2.2"], env=clean, cwd=c.ROOT))
+        self.assertEqual(plan["kind"], c.catalog())
+        self.assertEqual(plan["eks"]["status"], "NOT_RUN")
+        self.assertEqual(plan["package"]["publication"], "DISABLED")
+
+
 if __name__ == "__main__":
     unittest.main()

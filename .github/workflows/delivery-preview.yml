@@ -4,6 +4,7 @@ on:
     paths:
       - 'tools/delivery/**'
       - 'docs/delivery-preview.md'
+      - 'docs/delivery-workflows.md'
       - '.github/workflows/delivery-preview.yml'
       - 'tests/e2e/parity/suite.py'
       - 'tests/e2e/qualification.py'

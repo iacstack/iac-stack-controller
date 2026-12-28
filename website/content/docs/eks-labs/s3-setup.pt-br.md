@@ -4,7 +4,7 @@ description: Configure backend privado, identidade do workflow e acesso à revis
 weight: 31
 ---
 
-**v0.8.5.** Comece após a [verificação do plugin]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta nova no Linux ou WSL com Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq e sha256sum.
+**v0.8.5.** Comece após a [verificação do plugin]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta nova no Linux ou WSL com Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq, OpenSSL 1.1.1+ e sha256sum.
 
 > Use uma conta descartável e um cluster EKS Auto Mode exclusivo. Há custos de AWS. Isole o bucket e limite o uso da ServiceAccount. [Confira as permissões de EC2 e S3]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
 
@@ -50,7 +50,8 @@ NS=platform-system
 STACK=manual-approval-security-group
 ARGO_NS=argo-workflows
 SA=iacstack-aws-sg
-kubectl get namespace "$NS" "$ARGO_NS" --ignore-not-found
+EXISTING=$(kubectl get namespace "$NS" "$ARGO_NS" --ignore-not-found -o name)
+test -z "$EXISTING"
 aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
   "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)'
 ```
@@ -81,16 +82,24 @@ aws s3api get-bucket-encryption --bucket "$IACSTACK_BUCKET" --expected-bucket-ow
 
 ## 3. Instale Argo e a conta do runner {#eks-argo}
 
-Instale o Argo Workflows com autenticação do cliente. Mantenha o Argo Server interno.
+Mantenha o servidor interno com autenticação de cliente. Para este laboratório descartável, crie um certificado de um dia para o túnel local. Proteja a chave privada e entregue somente o certificado ao revisor por um canal confiável.
 
 ```bash
+kubectl create namespace "$ARGO_NS"
+openssl req -x509 -nodes -newkey rsa:2048 -days 1 -subj '/CN=localhost' \
+  -addext 'subjectAltName=DNS:localhost,IP:127.0.0.1,DNS:argo-workflows-server.argo-workflows.svc,DNS:argo-workflows-server.argo-workflows.svc.cluster.local' \
+  -keyout argo.key -out argo.crt
+kubectl -n "$ARGO_NS" create secret tls quickstart-argo-tls --cert=argo.crt --key=argo.key
 helm install argo-workflows argo-workflows \
   --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
-  --namespace "$ARGO_NS" --create-namespace \
-  --set server.secure=true --set 'server.authModes[0]=client' --wait --timeout 5m
+  --namespace "$ARGO_NS" --set server.secure=true --set 'server.authModes[0]=client' \
+  --set-string 'server.extraArgs[0]=--tls-certificate-secret-name=quickstart-argo-tls' \
+  --wait --timeout 5m
 ```
 
 [Confira os manifestos](https://github.com/iacstack/iac-stack-controller/tree/v0.8.5/website/static/examples/eks-lab). A conta do runner pode criar e atualizar resultados das etapas.
+
+{{< lab-file "eks-lab/quickstart-runner.yaml" >}}
 
 ```bash
 REF=v0.8.5
@@ -102,6 +111,8 @@ kubectl -n "$ARGO_NS" get serviceaccount "$SA"
 ## 4. Crie a role temporária do runner {#eks-runner-role}
 
 Revise as [condições das tags de sessão](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html). Confira o cluster, namespace e a conta do runner.
+
+{{< lab-file "eks-lab/quickstart-trust.json" >}}
 
 ```bash
 curl -fsSL "$LAB/quickstart-trust.json" -o trust-template.json
@@ -122,6 +133,8 @@ printf '%s\n' "$ROLE_ARN"
 
 Confira as duas políticas inline antes de conceder acesso. A [política EC2](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-ec2.json) limita mudanças à VPC do lab e aos grupos com tags `Project=iacstack-lab` e `Purpose=aws-sg-validation`. Preserve as duas tags. Confira a conta, a região e a VPC.
 
+{{< lab-file "eks-lab/quickstart-ec2.json" >}}
+
 ```bash
 curl -fsSL "$LAB/quickstart-ec2.json" -o ec2-template.json
 sed -e "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g" -e "s/LAB_REGION/$AWS_REGION/g" \
@@ -130,6 +143,8 @@ cat ec2.json
 ```
 
 A [política S3](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-s3.json) permite acesso ao estado do workspace padrão, ao lock e a quatro caminhos de artefatos neste bucket exclusivo. Só o lock pode ser excluído pelo runner. Confira os nomes do bucket e dos objetos.
+
+{{< lab-file "eks-lab/quickstart-s3.json" >}}
 
 ```bash
 curl -fsSL "$LAB/quickstart-s3.json" -o s3-template.json
@@ -166,6 +181,8 @@ aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --associ
 ## 5. Permita que o Argo Server leia a revisão {#eks-reader-role}
 
 Use uma role separada que leia só `artifacts/aws-sg/*/review.txt`. Preserve a privacidade do plano salvo e do state. Confira as duas políticas antes de prosseguir.
+
+{{< lab-file "eks-lab/quickstart-reader.json" >}}
 
 ```bash
 SERVER_SA=$(kubectl -n "$ARGO_NS" get deployment argo-workflows-server -o jsonpath='{.spec.template.spec.serviceAccountName}')
@@ -208,6 +225,22 @@ kubectl -n "$ARGO_NS" rollout restart deployment/argo-workflows-server
 kubectl -n "$ARGO_NS" rollout status deployment/argo-workflows-server --timeout=5m
 ```
 
+Um rollout concluído só confirma prontidão. Confira em cada pod ativo do servidor a conta leitora, as duas variáveis de Pod Identity e a montagem do token projetado. Não exiba credenciais. Se falhar, aguarde a propagação da associação, repita o restart e confira novamente antes de continuar.
+
+```bash
+SERVER_SELECTOR=$(kubectl -n "$ARGO_NS" get deployment argo-workflows-server -o json |
+  jq -er '.spec.selector.matchLabels | to_entries | map(.key+"="+.value) | join(",") | select(length>0)')
+kubectl -n "$ARGO_NS" get pods -l "$SERVER_SELECTOR" -o json |
+  jq -e --arg sa "$SERVER_SA" '
+    [.items[] | select(.metadata.deletionTimestamp == null)] |
+    length > 0 and all(.[];
+      .spec.serviceAccountName == $sa and
+      any(.spec.containers[];
+        ([.env[]?.name] | contains(["AWS_CONTAINER_CREDENTIALS_FULL_URI","AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE"])) and
+        any(.volumeMounts[]?; .mountPath == "/var/run/secrets/pods.eks.amazonaws.com/serviceaccount")
+      ))'
+```
+
 ## 6. Prepare dois manifestos locais {#eks-manifests}
 
 Confira o checksum do template antes de preencher os dados do lab. O runner baixa a [configuração Terraform](https://github.com/iacstack/iac-stack-controller/blob/cf03c988831ea640e7a9899b109e499ba6b5aa9a/website/static/examples/eks-lab/terraform/security-group/main.tf) da revisão fixada.
@@ -229,6 +262,7 @@ Confira a VPC e o alias `manual-aws-sg`. Mantenha os arquivos privados e continu
 Após instalar o controller, rode estas verificações como revisor. Exija `yes` em todas. Volte à identidade do operador antes de enviar a stack.
 
 ```bash
+test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
 kubectl auth can-i get iacstacks.iacstack.io -n "$NS"
 kubectl auth can-i watch iacstacks.iacstack.io -n "$NS"
 kubectl auth can-i list iacstacks.iacstack.io -n "$NS"

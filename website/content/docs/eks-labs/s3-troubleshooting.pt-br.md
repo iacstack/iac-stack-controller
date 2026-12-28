@@ -18,6 +18,7 @@ kubectl iacstack logs "$STACK" -n "$NS" --step plan
 
 | Sintoma | O que conferir |
 |---|---|
+| HTTP 500 na leitura do plano | Mesmo pronto, o servidor pode estar sem Pod Identity. Confira associação da role leitora, tags de sessão e variáveis injetadas no novo pod. Repita a [verificação do servidor]({{< relref "/docs/eks-labs/s3-setup" >}}#eks-reader-role) após a propagação. Reabra o túnel, confira o TLS e releia o mesmo plano pendente. |
 | `ExecutionFailed` | Use `steps` e `logs --step` na execução que falhou. Confira o primeiro erro do pod. |
 | `AccessDenied` | Identifique a ação, a role e a chave. Confira `terraform.tfstate`, `terraform.tfstate.tflock` com `use_lockfile=true`, artefatos e tags do grupo separadamente. |
 | `plan` retorna 401, 403 ou erro TLS | Confira validade do token, RBAC, certificado e acesso do servidor a `review.txt`. |
@@ -35,4 +36,6 @@ A [política do runner](https://github.com/iacstack/iac-stack-controller/blob/v0
 - O [Argo](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/) usa região fixa e mantém os artefatos. O runner lê e grava `validated-source.tgz`, `workspace.tgz`, `plan.txt` e `review.txt` em `artifacts/aws-sg/<UID do workflow>/`. A role do servidor só lê revisões.
 - A [listagem do S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/amazon-s3-policy-keys.html) é limitada por prefixo. Um [403 no HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html) pode ocultar um objeto ausente. Confira a chave e a role antes de alterar permissões. Outro tipo de criptografia exige revisão separada da chave e das permissões.
 
-**Validação real no EKS pendente.** Com a identidade exata do runner, teste criação inicial do estado, contenção e liberação do lock, acesso aos artefatos pela CLI, aprovação, rejeição, novo plano e destroy verificado. Confirme negativas fora dos prefixos, VPC e tags permitidos. Teste operações proibidas em recursos descartáveis separados. Nunca experimente no estado de produção. Guarde evidências sanitizadas da ação, role e resultado. Pare diante de qualquer negativa sem explicação.
+**Confirmado em EKS com os arquivos Argo da versão 0.8.5 do IaC Stack.** Um grupo sem regras, estado criptografado e versionado, trava liberada, revisão e aprovação pela CLI, correção da tag Name após verificação agendada, novo plano sem mudanças e destruição confirmada.
+
+**Ainda sem validação neste exercício.** Disputa simultânea pela trava, rejeição, revisão independente e negativas fora dos prefixos, VPC e tags autorizados. Reserve ambientes descartáveis separados e autorizados para os testes negativos. Nunca teste no estado de produção. Guarde evidências sanitizadas e pare diante de qualquer negativa sem explicação.

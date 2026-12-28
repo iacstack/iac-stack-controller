@@ -62,10 +62,9 @@ O `-n iacstack-system` escolhe onde instalar o controller. Você pode usar outro
 {{< lab-file "terraform-nginx/values.yaml" >}}
 
 ```bash
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version 0.8.5 -n iacstack-system --create-namespace --wait \
-  -f "$LAB/values.yaml"
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/values.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -106,7 +105,9 @@ kubectl get crd iacstacks.iacstack.io iacstackapprovals.iacstack.io iacstackclai
 {{< lab-file "terraform-nginx/workflow.yaml" >}}
 
 ```bash
-kubectl apply -f "$LAB/resources.yaml" -f "$LAB/workflow.yaml"
+kubectl apply \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/resources.yaml \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/workflow.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -153,7 +154,7 @@ Escolha o namespace da IaCStack em `STACK_NS`. Use `iacstack-quickstart`, criado
 
 ```bash
 STACK_NS=iacstack-quickstart
-kubectl create -n "$STACK_NS" -f "$LAB/stack.yaml"
+kubectl create -n "$STACK_NS" -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/stack.yaml
 ```
 
 {{< engine-part "end" >}}

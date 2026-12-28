@@ -114,12 +114,14 @@ class ManualGuides(unittest.TestCase):
         base = ROOT / "terraform-nginx"
         guide = self.engine_page(self.page("getting-started/quickstart"))
         commands = "".join(KIND_GUIDE["blocks"](guide))
-        self.assertIn("/{{% quickstart-ref %}}/website/static/examples/terraform-nginx", commands)
+        url = ("https://raw.githubusercontent.com/iacstack/iac-stack-controller/"
+               "{{% quickstart-ref %}}/website/static/examples/terraform-nginx")
+        self.assertNotIn("$LAB", commands)
         self.assertNotIn("hello-stack", guide)
         self.assertIn("kubectl scale deployment iacstack-demo --replicas=5", commands)
         self.assertIn("0 to add, 1 to change, 0 to destroy", guide)
         for name in ("values", "resources", "workflow", "stack"):
-            self.assertIn(f'$LAB/{name}.yaml', commands)
+            self.assertIn(f'-f {url}/{name}.yaml', commands)
             self.assertIn(f'lab-file "terraform-nginx/{name}.yaml"', guide)
         values = yaml.safe_load((base / "values.yaml").read_text())
         self.assertIs(values["controller"]["watchAllNamespaces"], True)
@@ -245,7 +247,7 @@ class ManualGuides(unittest.TestCase):
                     review = ["approvalState"]
                     completion = "--for=condition=Ready"
                 else:
-                    create = 'kubectl create -n "$STACK_NS" -f "$LAB/stack.yaml"' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
+                    create = 'kubectl create -n "$STACK_NS" -f https://raw.githubusercontent.com/' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
                     review = [create, ".approval.pending}'=true",
                               ".approval.workflowUID", ".approval.planID"]
                     completion = "execution.closure}"

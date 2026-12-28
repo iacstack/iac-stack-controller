@@ -1,0 +1,140 @@
+# Delivery cycle proposal for G3 review
+
+The [active cycle](release-cycle.md), [normal gate](release-normal.md) and
+[ADR 0012](adr/0012-release-provenance-and-documentation.md) remain in force.
+This parallel preview cannot write to GitHub, publish, dispatch infrastructure
+or confer approval. No existing candidate is enrolled.
+
+## Five handoffs
+
+| Owner | Input and action | Output and stop condition |
+| --- | --- | --- |
+| Qualification | Triage the maintainer request, user impact, affected contracts and distribution rights | Linked need, scope, reproduction and exclusions. Return ambiguous intent for decision. |
+| Design | Map behavior, ADRs, risks, references, test plan, baseline and cloud need | Reviewed design and G1 scope. Record the exact revision at freeze. G3 separately reviews process changes. |
+| Implementation | Work on dev/* with scoped unit, contract, security and smoke checks. Update scripts, examples and EN/PT-BR docs together. | Reviewed PR, clean immutable candidate and test inputs. Never give PR code release credentials. |
+| Homologation | Admit one candidate on test/release-homologation. Run the complete Kind catalog and supplements. Record failures, scoped retests and cleanup. | Case ledger with product/harness identity, independent source proof and remaining gaps. Return product failures to dev. |
+| Release | Prepare one private build per scope, recheck installed licenses and sources, security, docs and acceptance on those bytes | Sanitized packet for human G2. A separate trusted writer promotes the same bytes. Verify public reads, release state and bilingual docs. |
+
+Keep one active admission record across jobs and runs. The local exclusive
+freeze file models that record. Production needs protected compare-and-set
+storage and one repository-wide queue without cancellation. Job concurrency
+alone cannot enforce that invariant. Finish or explicitly abandon the slot
+under review, preserve its evidence, and admit a new identity after changes.
+
+## Workflow and script map
+
+All workflow names below are under .github/workflows. Native scripts stay
+in the repository. Existing inline logic remains active until parity review.
+
+| Existing orchestration | Versioned entry points and inputs | Outputs / consumer |
+| --- | --- | --- |
+| validate.yml, documentation-check.yml, security.yml, image-build.yml | .github/ci/scope.py on changed paths, Go tests/vet/envtest, tests/contract, tests/acceptance/install_parity.py, native CLI/image checks, CodeQL, govulncheck and Trivy | CI gate, scoped checks and native previews. A PR smoke never fills the release ledger. |
+| iacstack-kind-e2e.yml, kind-parity.yml | tests/e2e/run.py, parity/suite.py and qualification.py with driver, binary, cases and temporary diagnostics | Argo and Tekton cases, dependency assertions, setup/teardown and bounded results. export-kind-summary.py is a reporting adapter. |
+| alpha-regression-dev.yml, managed-approval-dev.yml, kind-stress.yml, ansible-kind-lab.yml | Existing dev subsets, composable tests, tests/e2e/stress.py and the opt-in Ansible lab | Preserve distinct historical, stress, benchmark and lab profiles. They supplement the functional catalog when scoped. |
+| eks-homologation.yml | Main only registers dispatch. Protected lab owns OIDC, reviewed manifest, suite and session. release-gate.py collect-eks validates job evidence | Explicitly scoped preflight, up, sequential test/retest, diagnose, down and independent absence check. Default NOT_RUN. No cloud invocation here. |
+| release-process-validation.yml, release.yml | scope.py, release-cycle.py, release-gate.py, native-oci.py, release-bundle.sh, release-cli.py, release-source.py and scripts/verify-upstream-source-artifacts.py consume G1, frozen checkout, qualification, tools and private store | Producer record, native layouts, source pairs, inventories, checksums, manifest and immutable bundle index. |
+| release.yml acceptance and packet | release-gate.py prepare-acceptance, scan-controller, packet, tests/release and tests/acceptance harnesses on exact staged bytes | Install, Quickstart, upgrade/rollback, cleanup, CLI, security and documentation evidence for G2. |
+| release.yml, promote-reviewed.yml | reviewed-release.py, release-gate.py and verify-native-pulls.py with protected review and accepted digest | Authorized source first, then verified images, chart, CLI and release. Preserve existing tags. |
+| documentation-acceptance.yml, documentation.yml | tests/acceptance scripts, website and reviewed examples | Acceptance and site delivery after release verification. |
+| release-080.yml, release-085.yml, release-candidate.yml, container-images.yml, github-release.yml | Version-bound historical paths and their original evidence | Keep historical behavior isolated. Do not reuse their approvals, transport or version exceptions. |
+
+The private maintainer interface needs an owner for scope and legal records,
+trusted job and report lookup, protected lab/session inventory, storage ACLs,
+retention, recovery, publication review and rollback instructions. This map
+uses public contracts only. Private paths, permissions and runbooks are
+unverified. Keep raw evidence and maintainer records outside public artifacts.
+
+## Operator rehearsal
+
+Run from a clean checkout with Python 3.12, PyYAML and Git. Local and PR
+validation use the same command. Version numbers here are synthetic examples.
+
+```sh
+python3 -B tools/delivery/cycle.py check
+python3 -B tools/delivery/cycle.py dev internal/controller/example.go
+python3 -B tools/delivery/cycle.py plan --version v1.2.3 --previous v1.2.2
+python3 -B tools/delivery/cycle.py plan --version v1.2.4-rc.1 --previous v1.2.3 --mode release
+```
+
+For an isolated rehearsal use a new private directory outside the checkout
+and a reviewed input file containing fixture, toolchain, execution environment
+and dependency identities. Never put credentials in it. The commands below
+plan work without executing a cluster.
+
+```sh
+python3 -B tools/delivery/cycle.py freeze --slot "$SLOT" --inputs "$INPUTS" --version v1.2.3 --previous v1.2.2
+python3 -B tools/delivery/cycle.py schedule --slot "$SLOT" --inputs "$INPUTS"
+python3 -B tools/delivery/cycle.py schedule --slot "$SLOT" --inputs "$INPUTS" --case tekton/tofu/window
+python3 -B tools/delivery/cycle.py schedule --slot "$SLOT" --inputs "$INPUTS" --retry failed
+python3 -B tools/delivery/cycle.py coverage --slot "$SLOT" --inputs "$INPUTS"
+```
+
+Only the separate run-kind command executes the selected local scripts.
+Use a disposable native Linux host with an empty Kind inventory and no
+credentials. Explicit case IDs select affected cases. Keep dependencies and
+rerun grouped supplements together. Diagnostics have their own namespace.
+Coverage is advisory. Missing, failed, canceled or unclean attempts cannot
+contribute a pass. A newer attempt supersedes earlier evidence. Recheck
+the input file and Git state at each operation. The trusted gate must still
+verify run/job/attempt, origin, immutable report digests, workflow and scope.
+A local file cannot establish remote provenance.
+
+## Frozen package handoff
+
+Use `build-plan --slot "$SLOT" --inputs "$INPUTS"` with the same CLI after
+the selected diagnostics, or after complete local coverage on the designated
+homologation branch for release mode. It records one non-executable request
+and returns the same digest on retries. It seals the slot against more runs.
+Native commands are a review plan. Existing release adapters still have
+version-specific assumptions. No candidate is built by this command.
+
+The prospective `inspect` and `recheck` operations require the same slot and
+inputs plus `--stage` pointing to a private producer directory. Inspect rehashes
+the existing regular-file inventory, paired source, chart layer, image indexes
+and six CLI archives and seals the payload identity once. Recheck repeats this
+against the same bytes, with `--reports` pointing to an external private directory.
+Each planned acceptance ID maps to one JSON file with slashes replaced by
+double underscores. Bind case, payloadSHA256, status and cleanupComplete,
+plus previousVersion, identityPreserved and rollbackComplete for upgrades.
+Hold until trusted run metadata, real job evidence and the active gate
+independently establish authorization. These local projections have no privilege.
+
+Use `--retry affected --case <id>` for intentionally scoped regression
+replacement on unchanged inputs. A plain selector is diagnostic only.
+Use an entirely separate slot for diagnostic packaging. Retain the checkout,
+input file and receipts unchanged. For EKS, `plan --eks` only displays the
+required stages. An explicitly requested session blocks the local release
+path. The protected lab and real cleanup proof remain external.
+
+For a future public RC, issue separate reviewed scope and G2 before any
+public transfer. Stable can also proceed directly. Keep the RC off Latest.
+Promotion without rebuilding images requires the same product identity,
+verified immutable indexes and reviewed label policy. Version-specific
+chart, CLI and source changes require new checks and stable G2. Never relabel
+a different package under an existing digest or infer stable approval from RC.
+
+## Migration and recovery
+
+1. Compare the preview catalog and CLI outputs against existing native suites,
+   including supplemental and historical checks. Resolve drift explicitly.
+2. After G3, review admission, evidence storage and authenticated collector
+   integration separately. Use standard public hosted workers for unprivileged
+   tests. Stop release preparation until durable private custody, isolation,
+   restoration and zero incremental cost are demonstrated.
+3. Generalize version-specific producers and acceptance harnesses under review.
+   Run parallel comparisons using approved private bytes. Never replace the
+   current G1/G2 verification with a preview decision. Re-evaluate tree and scope
+   before adopting a new cycle. Protect release writes separately from tests.
+4. Stop the preview on mismatch and continue using the active workflows.
+   Retain failed attempts. Retry transport only against identical accepted
+   bytes. For a changed input, close the old candidate and obtain new review.
+   Never roll back by rewriting a public tag or suppressing a failing check.
+
+## Operação em português
+
+Qualificação registra a necessidade. Design define escopo e critérios.
+Implementação entrega código, testes e documentação em duas línguas.
+Homologação congela uma candidata, verifica toda a matriz Kind e registra
+EKS como NOT_RUN quando não executado. Release submete os bytes aceitos
+à revisão G2 e verifica a publicação autorizada. O ensaio não publica nem
+habilita infraestrutura. A adoção depende da revisão G3.

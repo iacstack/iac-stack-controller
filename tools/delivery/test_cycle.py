@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Dry-run fixtures. No release store, GitHub, Docker, cluster or cloud calls."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import cycle as c
+import package as pkg
+
+
+class Delivery(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.root = Path(work.name)
+        self.inputs = self.root / "inputs"
+        self.inputs.write_bytes(b"synthetic tool, dependency and fixture identities")
+        self.slot = self.root / "slot"
+        self.version = ["--version", "v1.2.3", "--previous", "v1.2.2"]
+        self.binding = ["--inputs", str(self.inputs), "--slot", str(self.slot)]
+
+    def cli(self, *args, succeeds=True):
+        result = subprocess.run([sys.executable, "-B", c.__file__, *args], cwd=c.ROOT,
+                                text=True, capture_output=True)
+        if succeeds:
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return json.loads(result.stdout)
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_dev_routes_and_real_catalog(self):
+        dev = self.cli("dev", "internal/controller/sample.go")
+        self.assertEqual(dev["profile"], "smoke")
+        self.assertTrue({"go", "contract", "smoke"} <= set(dev["checks"]))
+        self.assertFalse(dev["qualification"])
+        self.assertEqual(set(self.cli("dev", "unknown")["checks"]), set(c.ROUTER["KEYS"]))
+        plan = self.cli("plan", *self.version)
+        self.assertEqual(plan["eks"], dict(status="NOT_RUN", phases=[]))
+        for driver in c.DRIVERS:
+            actual = json.loads(subprocess.check_output([sys.executable, "-B", "tests/e2e/parity/suite.py",
+                                  "inventory", "--execution-engine", driver], cwd=c.ROOT))
+            for tool in c.TOOLS:
+                group = driver + "/" + tool
+                self.assertTrue(set(actual) <= set(plan["kind"][group]))
+                self.assertIn("helm-uninstall", plan["kind"][group])
+        for profile in c.profiles.PROFILES:
+            if not profile.startswith("tekton-"):
+                self.assertEqual(set(plan["kind"]["supplement/" + profile]), c.profiles.required(profile))
+        eks = self.cli("plan", *self.version, "--eks")["eks"]
+        self.assertEqual(eks["status"], "NOT_RUN")
+        self.assertEqual(eks["phases"][-2:], ["down", "absence"])
+
+    def test_slot_and_inputs(self):
+        self.cli("freeze", *self.version, *self.binding)
+        self.cli("freeze", *self.version, *self.binding, succeeds=False)
+        result = self.cli("coverage", *self.binding)
+        self.assertEqual(set(result["cases"].values()), {"NOT_RUN"})
+        self.assertEqual(result["kind"], "INCOMPLETE")
+        self.assertEqual(result["publication"], "DISABLED")
+        normal = self.cli("schedule", *self.binding)
+        self.assertEqual(normal["groups"], c.catalog())
+        partial = self.cli("schedule", *self.binding, "--case", "tekton/tofu/window")
+        self.assertEqual(partial["namespace"], "diagnostic")
+        self.assertEqual(partial["groups"]["tekton/tofu"], ["setup", "impact", "window", "cleanup"])
+        self.assertEqual(self.cli("schedule", *self.binding, "--retry", "failed")["groups"], {})
+        self.cli("schedule", *self.binding, "--case", "argo/tofu/window", succeeds=False)
+        self.inputs.write_bytes(b"changed")
+        self.cli("coverage", *self.binding, succeeds=False)
+
+    def test_build_request_is_idempotent_and_bound(self):
+        self.cli("freeze", *self.version, *self.binding)
+        result = self.cli("build-plan", *self.binding)
+        request = c.read(self.slot / "request.json")
+        self.assertEqual(result, self.cli("build-plan", *self.binding))
+        self.assertEqual(len({tuple(cmd) for cmd in request["native"]}), 8)
+        self.assertEqual(request["execution"], "DISABLED")
+        self.assertTrue(all("--push" not in cmd for cmd in request["native"]))
+        self.assertEqual(request["plan"]["afterReview"], [])
+        frozen = c.read(self.slot / "candidate.json")
+        frozen["plan"] = pkg.recipe("v1.2.3", "v1.2.2", "release")
+        states = dict.fromkeys(c.ids(c.catalog()), "NOT_RUN")
+        with self.assertRaises(ValueError):
+            c.request(frozen, states, "a" * 64)
+        passed = dict.fromkeys(states, "PASS")
+        with self.assertRaises(ValueError):
+            c.reserve(self.slot, frozen, passed, "b" * 64)
+        with self.assertRaises(ValueError):
+            c.request(dict(frozen, eksRequested=True), passed, "a" * 64)
+
+    def test_immutable_identity(self):
+        for field in ("candidateSHA", "candidateTree", "harnessSHA", "catalogSHA256"):
+            with self.subTest(field=field):
+                frozen = c.snapshot("v1.2.3", "v1.2.2", "diagnostic", self.inputs, False)
+                slot = self.root / field
+                c.freeze(slot, {**frozen, field: "changed"})
+                with self.assertRaises(ValueError):
+                    c.binding(slot, self.inputs)
+
+    def test_dependencies_and_disjoint_selection(self):
+        expected = c.select(["tekton/terraform/helm-uninstall"])
+        self.assertEqual(expected["tekton/terraform"], ["setup", "quickstart", "helm-uninstall", "cleanup"])
+        command = c.command("tekton/terraform", expected["tekton/terraform"], self.root)
+        self.assertEqual(command[-1], "quickstart")
+        groups = c.schedule({}, ["supplement/continuous/admission"], "affected")
+        self.assertEqual(groups["supplement/continuous"], c.catalog()["supplement/continuous"])
+        self.assertEqual(c.select(["argo/tofu/quickstart"])["argo/tofu"], ["quickstart", "helm-uninstall"])
+        with self.assertRaises(ValueError):
+            c.schedule({}, [], "affected")
+        with self.assertRaises(ValueError):
+            c.schedule({}, ["argo/tofu/governed"], "failed")
+
+    def test_real_adapter_with_simulated_process_and_retest(self):
+        frozen = c.snapshot("v1.2.3", "v1.2.2", "diagnostic", self.inputs, False)
+        c.freeze(self.slot, frozen)
+        group = "argo/terraform"
+        selection = c.select([group + "/retries"])
+        original = subprocess.run
+        outputs = [(1, b"FAIL retries: fixture\n"), (0, b"PASS retries\n"), (0, b"PASS retries\n")]
+
+        def simulate(argv, **kwargs):
+            if "tests/e2e/parity/suite.py" not in argv:
+                return original(argv, **kwargs)
+            self.assertEqual(argv[-2:], ["--scenario", "retries"])
+            code, log = outputs.pop(0)
+            kwargs["stdout"].write(log)
+            return subprocess.CompletedProcess(argv, code)
+
+        with patch.dict(os.environ, {"PATH": os.environ["PATH"]}, clear=True), \
+                patch.object(c, "empty", return_value=True), patch.object(subprocess, "run", side_effect=simulate):
+            states = c.execute(self.slot, self.inputs, frozen, "regression", selection)
+            self.assertEqual(states[group + "/retries"], "FAIL")
+            retry = c.schedule(states, [], "failed")
+            self.assertEqual(retry, selection)
+            c.execute(self.slot, self.inputs, frozen, "diagnostic", retry)
+            self.assertEqual(c.history(self.slot, frozen, "regression")[0], states)
+            states = c.execute(self.slot, self.inputs, frozen, "regression", retry)
+            self.assertEqual(states[group + "/retries"], "PASS")
+            self.assertEqual(c.coverage(states, frozen)["kind"], "INCOMPLETE")
+        (self.slot / "regression/000001/output.log").write_bytes(b"PASS retries\n")
+        with self.assertRaises(ValueError):
+            c.history(self.slot, frozen, "regression")
+
+    def test_failed_or_missing_cleanup_and_mixed_results(self):
+        log = self.root / "raw"
+        log.write_text("PASS retries\nFAIL retries: conflict\n")
+        self.assertEqual(c.status("argo/tofu", ["retries"], log, 0, True), "FAIL")
+        log.write_text("PASS retries\n")
+        self.assertEqual(c.status("argo/tofu", ["retries"], log, 0, False), "BLOCKED")
+        self.assertEqual(c.status("argo/tofu", ["retries"], log, 1, True), "FAIL")
+        self.assertEqual(c.status("argo/tofu", ["retries", "governed"], log, 0, True), "FAIL")
+        states = dict.fromkeys(c.ids(c.catalog()), "PASS")
+        frozen = dict(eksRequested=True)
+        self.assertEqual(c.coverage(states, frozen)["kind"], "COMPLETE")
+        self.assertEqual(c.coverage(states, frozen)["eks"], "NOT_RUN")
+        states["argo/tofu/retries"] = "BLOCKED"
+        self.assertEqual(c.coverage(states, frozen)["kind"], "INCOMPLETE")
+        states.pop("argo/tofu/retries")
+        with self.assertRaises(ValueError):
+            c.coverage(states, frozen)
+
+    def test_channels_and_scope(self):
+        for version in ("v01.2.3", "latest", "v1.2.3-rc.0", "v1.2.2", "v1.2.3+foo"):
+            self.cli("plan", "--version", version, "--previous", "v1.2.2", succeeds=False)
+        rc = self.cli("plan", "--version", "v1.2.3-rc.1", "--previous", "v1.2.2", "--mode", "release")
+        self.assertEqual(rc["package"]["afterReview"][-1], "prerelease-without-latest")
+        stable = self.cli("plan", *self.version, "--mode", "release")["package"]
+        self.assertEqual(stable["afterReview"][-1], "stable-then-latest")
+        self.assertEqual(stable["publication"], "DISABLED")
+        self.assertEqual(len(stable["build"]), 8)
+        self.assertEqual(len(stable["clients"]), 6)
+        self.assertEqual(len(stable["acceptance"]), 28)
+        self.assertEqual(self.cli("plan", *self.version)["package"]["afterReview"], [])
+
+    def test_exact_payload_and_acceptance(self):
+        plan = pkg.recipe("v1.2.3", "v1.2.2", "release")
+        bundle = self.root / "bundle"
+        bundle.mkdir()
+        data = bundle / "artifact"
+        data.write_bytes(b"synthetic package")
+        record = dict(recipeSHA256=c.digest(c.encode(plan)), files=c.gate["inventory"](bundle))
+        reports = {}
+        for case in plan["acceptance"]:
+            report = dict(case=case, payloadSHA256=c.digest(c.encode(record)), status="PASS", cleanupComplete=True,
+                          previousVersion="v1.2.2", identityPreserved=True, rollbackComplete=True)
+            path = self.root / case.replace("/", "__")
+            c.gate["write"](path, report)
+            reports[case] = path
+        self.assertEqual(len(pkg.rehearsal(plan, record, record, reports)), 64)
+        data.write_bytes(b"different package")
+        with self.assertRaises(ValueError):
+            pkg.rehearsal(plan, record, dict(record, files=c.gate["inventory"](bundle)), reports)
+        with self.assertRaises(ValueError):
+            pkg.rehearsal(dict(plan, mode="diagnostic"), record, record, reports)
+        path = reports["upgrade-rollback/argo/tofu"]
+        path.write_bytes(c.encode(dict(c.read(path), rollbackComplete=False)))
+        with self.assertRaises(ValueError):
+            pkg.rehearsal(plan, record, record, reports)
+        reports.pop("upgrade-rollback/argo/tofu")
+        with self.assertRaises(ValueError):
+            pkg.rehearsal(plan, record, record, reports)
+
+
+if __name__ == "__main__":
+    unittest.main()

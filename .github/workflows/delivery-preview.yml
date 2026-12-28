@@ -1,0 +1,26 @@
+name: Delivery cycle rehearsal
+on:
+  pull_request:
+    paths:
+      - 'tools/delivery/**'
+      - 'docs/delivery-preview.md'
+      - '.github/workflows/delivery-preview.yml'
+      - 'tests/e2e/parity/suite.py'
+      - 'tests/e2e/qualification.py'
+      - 'tests/e2e/run.py'
+      - '.github/ci/release-gate.py'
+      - '.github/ci/scope.py'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Install test dependency
+        run: python3 -m pip install PyYAML==6.0.3
+      - name: Replay local delivery checks without credentials or publication
+        run: python3 -B tools/delivery/cycle.py check

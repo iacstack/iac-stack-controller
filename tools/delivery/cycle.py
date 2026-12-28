@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Read-only CI rehearsal and isolated local Kind adapter. Never dispatch a release."""
 import argparse
+from contextlib import contextmanager
 import fcntl
 import json
 import os
@@ -175,30 +176,46 @@ def empty():
     return not subprocess.check_output(["kind", "get", "clusters"], text=True).strip()
 
 
+@contextmanager
+def lease(slot):
+    private(slot)
+    with (slot / "candidate.json").open() as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+
+
+def queues():
+    # Planning data only. Never enqueue from this process.
+    return {
+        "diagnostic": {"group": "delivery-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}",
+                       "cancel-in-progress": False},
+        "homologation": {"group": "delivery-homologation", "cancel-in-progress": False, "queue": "max"},
+        "publication": {"group": "publish-release", "cancel-in-progress": False, "queue": "max"},
+    }
+
+
 def execute(slot, inputs, frozen, namespace, groups):
     need(not os.environ.get("CI") and __debug__ and not os.environ.get("PYTHONOPTIMIZE"),
          "Local isolated execution only")
     need(not any(k.startswith(("AWS_", "GH_TOKEN", "GITHUB_TOKEN")) for k in os.environ),
          "Use a credential-free lab")
-    with (slot / "candidate.json").open() as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        for group, cases in groups.items():
-            need(binding(slot, inputs) == frozen and empty(), "Candidate drift or occupied Kind host")
-            states, previous, count = history(slot, frozen, namespace)
-            need("BLOCKED" not in states.values(), "Inspect failed cleanup before retry")
-            folder = slot / namespace / f"{count + 1:06d}"
-            folder.mkdir(mode=0o700, parents=True)
-            log = folder / "output.log"
-            with log.open("xb") as stream:
-                proc = subprocess.run(command(group, cases, folder), cwd=ROOT,
-                                      env=dict(os.environ, RUNNER_TEMP=str(folder)),
-                                      stdout=stream, stderr=subprocess.STDOUT)
-            clean = empty()
-            need(binding(slot, inputs) == frozen, "Candidate changed during execution")
-            gate["write"](folder / "receipt.json", dict(previous=previous, namespace=namespace,
-                          group=group, cases=cases, attempt=count + 1, logSHA256=sha(log),
-                          exitCode=proc.returncode, clean=clean))
-            need(clean, "Cleanup incomplete")
+    for group, cases in groups.items():
+        need(binding(slot, inputs) == frozen and empty(), "Candidate drift or occupied Kind host")
+        states, previous, count = history(slot, frozen, namespace)
+        need("BLOCKED" not in states.values(), "Inspect failed cleanup before retry")
+        folder = slot / namespace / f"{count + 1:06d}"
+        folder.mkdir(mode=0o700, parents=True)
+        log = folder / "output.log"
+        with log.open("xb") as stream:
+            proc = subprocess.run(command(group, cases, folder), cwd=ROOT,
+                                  env=dict(os.environ, RUNNER_TEMP=str(folder)),
+                                  stdout=stream, stderr=subprocess.STDOUT)
+        clean = empty()
+        need(binding(slot, inputs) == frozen, "Candidate changed during execution")
+        gate["write"](folder / "receipt.json", dict(previous=previous, namespace=namespace,
+                      group=group, cases=cases, attempt=count + 1, logSHA256=sha(log),
+                      exitCode=proc.returncode, clean=clean))
+        need(clean, "Cleanup incomplete")
     return history(slot, frozen, namespace)[0]
 
 
@@ -208,6 +225,24 @@ def coverage(states, frozen):
     return dict(kind="COMPLETE" if complete else "INCOMPLETE", cases=states,
                 eks="NOT_RUN", pendingCloud=frozen["eksRequested"], publication="DISABLED",
                 evidence="local-only")
+
+
+def result(states, frozen):
+    required = set(ids(catalog()))
+    missing = sorted(required - set(states))
+    unexpected = sorted(set(states) - required)
+    failed = sorted(k for k in required & set(states) if states[k] != "PASS")
+    complete = not (missing or failed or unexpected)
+    return dict(kind="PASS" if complete else "FAIL", required=len(required),
+                passed=len(required) - len(missing) - len(failed), missing=missing,
+                failed=failed, unexpected=unexpected, eks="NOT_RUN", publication="DISABLED",
+                evidence="local-only", verdict="PASS" if complete and not frozen["eksRequested"] else "FAIL")
+
+
+def emit(data):
+    print(json.dumps(data, sort_keys=True), flush=True)
+    if data["verdict"] != "PASS":
+        raise SystemExit(1)
 
 
 def request(frozen, states, chain):
@@ -246,8 +281,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("check")
+    commands.add_parser("preview-result")
     commands.add_parser("dev").add_argument("paths", nargs="+")
-    for action in ("plan", "freeze", "schedule", "run-kind", "coverage", "build-plan", "inspect", "recheck"):
+    for action in ("plan", "freeze", "schedule", "run-kind", "coverage", "result", "build-plan", "inspect", "recheck"):
         sub = commands.add_parser(action)
         if action in ("plan", "freeze"):
             sub.add_argument("--version", required=True)
@@ -266,6 +302,10 @@ def main():
             sub.add_argument("--reports", type=Path, required=True)
     args = parser.parse_args()
     os.chdir(ROOT)
+    if args.action == "preview-result":
+        # CI step outcome is only about the offline rehearsal. It is never an input to qualification.
+        return emit(dict(verdict="PASS" if os.getenv("REHEARSAL_OUTCOME") == "success" else "FAIL",
+                         evidence="fixture-checks-only", kind="NOT_RUN", eks="NOT_RUN", publication="DISABLED"))
     if args.action == "check":
         need(__debug__, "Enable Python assertions")
         for folder, pattern in (("tools/delivery", "test_cycle.py"), ("tests/e2e", "test_native_kind.py"),
@@ -277,7 +317,7 @@ def main():
     if args.action == "dev":
         return dev(args.paths)
     if args.action == "plan":
-        return dict(gate["source_id"](ROOT), branch=BRANCH, kind=catalog(),
+        return dict(gate["source_id"](ROOT), branch=BRANCH, kind=catalog(), concurrency=queues(),
                     eks=dict(status="NOT_RUN", phases=["preflight", "up", "test", "down", "absence"]
                              if args.eks else []), package=recipe(args.version, args.previous, args.mode))
     slot = args.slot.absolute()
@@ -285,8 +325,15 @@ def main():
         record = snapshot(args.version, args.previous, args.mode, args.inputs, args.eks)
         freeze(slot, record)
         return dict(frozen=digest(encode(record)), publication="DISABLED")
+    with lease(slot):
+        return operate(args, slot)
+
+
+def operate(args, slot):
     frozen = binding(slot, args.inputs)
     states, chain, _ = history(slot, frozen, "regression")
+    if args.action == "result":
+        return emit(result(states, frozen))
     if args.action == "coverage":
         return coverage(states, frozen)
     if args.action == "build-plan":
@@ -317,8 +364,11 @@ def main():
     need(not (slot / "request.json").exists(), "Build request already frozen")
     need(groups, "No eligible cases to execute")
     observed = execute(slot, args.inputs, frozen, namespace, groups)
-    need(all(observed[key] == "PASS" for key in ids(groups)), "Failed local selection")
-    return dict(namespace=namespace, selected=ids(groups), publication="DISABLED")
+    if namespace == "regression":
+        return emit(result(observed, frozen))
+    return emit(dict(namespace=namespace, selected=ids(groups), kind="NOT_RUN", eks="NOT_RUN",
+                     publication="DISABLED", verdict="PASS" if all(
+                         observed[key] == "PASS" for key in ids(groups)) else "FAIL"))
 
 
 if __name__ == "__main__":
@@ -326,5 +376,8 @@ if __name__ == "__main__":
         output = main()
         if output is not None:
             print(json.dumps(output, sort_keys=True, indent=2))
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
+    except (ValueError, TypeError, KeyError, OSError, subprocess.CalledProcessError) as error:
+        if sys.argv[1:2] in (["result"], ["run-kind"]):
+            emit(dict(verdict="FAIL", kind="FAIL", eks="NOT_RUN", publication="DISABLED",
+                      reason="invalid-or-unavailable-evidence"))
         raise SystemExit(f"Delivery preview blocked ({type(error).__name__})") from None

@@ -162,6 +162,61 @@ class Delivery(unittest.TestCase):
         with self.assertRaises(ValueError):
             c.coverage(states, frozen)
 
+    def test_verdict_rejects_absent_canceled_skipped_or_incomplete(self):
+        frozen = {"eksRequested": False}
+        clean = dict.fromkeys(c.ids(c.catalog()), "PASS")
+        accepted = c.result(clean, frozen)
+        self.assertEqual((accepted["kind"], accepted["eks"], accepted["verdict"]), ("PASS", "NOT_RUN", "PASS"))
+        self.assertEqual(c.result(clean, {"eksRequested": True})["verdict"], "FAIL")
+        for status in ("FAIL", "BLOCKED", "NOT_RUN", "SKIPPED", "CANCELED", "cancelled", None):
+            partial = dict(clean)
+            partial["tekton/tofu/window"] = status
+            self.assertEqual(c.result(partial, frozen)["verdict"], "FAIL")
+        del clean["argo/terraform/quickstart"]
+        self.assertEqual(c.result(clean, frozen)["missing"], ["argo/terraform/quickstart"])
+        self.assertEqual(c.result(clean, frozen)["verdict"], "FAIL")
+
+    def test_always_report_and_exclusive_candidate(self):
+        def blocked():
+            p = subprocess.run([sys.executable, "-B", c.__file__, "result", *self.binding],
+                               cwd=c.ROOT, text=True, capture_output=True)
+            self.assertNotEqual(p.returncode, 0)
+            result = json.loads(p.stdout)
+            self.assertEqual((result["kind"], result["eks"], result["verdict"]), ("FAIL", "NOT_RUN", "FAIL"))
+            return result
+        blocked()
+        self.cli("freeze", *self.version, *self.binding)
+        self.assertEqual(blocked()["passed"], 0)
+        with c.lease(self.slot):
+            self.assertIn("reason", blocked())
+            self.cli("build-plan", *self.binding, succeeds=False)
+        (self.slot / "regression/000001").mkdir(parents=True)
+        self.assertIn("reason", blocked())
+
+    def test_preview_and_queues_are_isolated(self):
+        import yaml
+        workflow = yaml.safe_load((c.ROOT / ".github/workflows/delivery-preview.yml").read_bytes())
+        trigger = workflow.get("on", workflow.get(True))
+        self.assertEqual(set(trigger), {"pull_request"})
+        self.assertEqual(workflow["permissions"], {"contents": "read"})
+        self.assertIn("always()", workflow["jobs"]["preview"]["steps"][-1]["if"])
+        queues = c.queues()
+        self.assertEqual(workflow["concurrency"], queues["diagnostic"])
+        self.assertIn("github.run_id", queues["diagnostic"]["group"])
+        self.assertNotIn("kind-parity", {q["group"] for q in queues.values()})
+        self.assertEqual(len({q["group"] for q in queues.values()}), 3)
+        for lane in ("homologation", "publication"):
+            self.assertEqual(queues[lane]["queue"], "max")
+            self.assertFalse(queues[lane]["cancel-in-progress"])
+        self.assertEqual(queues["publication"]["group"], "publish-release")
+        for outcome in ("", "failure", "cancelled", "skipped", "success"):
+            p = subprocess.run([sys.executable, "-B", c.__file__, "preview-result"],
+                               env=dict(os.environ, REHEARSAL_OUTCOME=outcome), text=True, capture_output=True)
+            self.assertEqual(p.returncode == 0, outcome == "success")
+            record = json.loads(p.stdout)
+            self.assertEqual((record["kind"], record["eks"], record["publication"]),
+                             ("NOT_RUN", "NOT_RUN", "DISABLED"))
+
     def test_channels_and_scope(self):
         for version in ("v01.2.3", "latest", "v1.2.3-rc.0", "v1.2.2", "v1.2.3+foo"):
             self.cli("plan", "--version", version, "--previous", "v1.2.2", succeeds=False)

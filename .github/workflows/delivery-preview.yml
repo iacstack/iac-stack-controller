@@ -10,6 +10,9 @@ on:
       - 'tests/e2e/run.py'
       - '.github/ci/release-gate.py'
       - '.github/ci/scope.py'
+concurrency:
+  group: delivery-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -23,4 +26,10 @@ jobs:
       - name: Install test dependency
         run: python3 -m pip install PyYAML==6.0.3
       - name: Replay local delivery checks without credentials or publication
+        id: rehearsal
         run: python3 -B tools/delivery/cycle.py check
+      - name: Record the offline rehearsal outcome even on failure
+        if: ${{ always() }}
+        env:
+          REHEARSAL_OUTCOME: ${{ steps.rehearsal.outcome }}
+        run: python3 -B tools/delivery/cycle.py preview-result

@@ -79,6 +79,33 @@ the input file and Git state at each operation. The trusted gate must still
 verify run/job/attempt, origin, immutable report digests, workflow and scope.
 A local file cannot establish remote provenance.
 
+## Result and concurrency policy
+
+Use `result --slot "$SLOT" --inputs "$INPUTS"` as an unconditional finalizer
+after each regression, including failed jobs. It returns a nonzero exit and
+a bounded failure record on missing, canceled, skipped, interrupted, stale,
+conflicting, failed or unclean evidence. Full local coverage requires every
+expected ID. A targeted regression still fails the full verdict while gaps
+remain. Optional unselected EKS stays NOT_RUN. Requested EKS blocks progress
+pending independent proof. The separate always-run PR summary reports only
+fixture checks, with both environments NOT_RUN. A hard cancellation can stop
+even a finalizer. A missing verdict must block the protected collector.
+
+GitHub [requires the dispatch file on the default branch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow).
+This PR uses pull_request only. No pre-merge dispatch or publisher.
+The current kind-parity group permits replacement of a pending run even
+with cancel-in-progress disabled. Do not send diagnostics there during
+homologation. Give each preview run and attempt a separate diagnostic group.
+The plan proposes one delivery-homologation group for official cycles and
+the existing publish-release group across versions for authorized writers.
+After G3, coordinate migration of **all** entry points under a common protected
+admission lock before enabling them. The [queue max option](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+allows 100 pending jobs or runs. Reject overflow, confirm admission from the
+protected record and require fresh checks before any write. Do not rely on
+queue order. Local readers and writers take a nonblocking exclusive slot lock.
+The preview never joins a lab session or invokes EKS test, cleanup or OIDC.
+The session owner alone handles the existing lab lifecycle.
+
 ## Frozen package handoff
 
 Use `build-plan --slot "$SLOT" --inputs "$INPUTS"` with the same CLI after

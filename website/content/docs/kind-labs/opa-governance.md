@@ -3,7 +3,7 @@ title: OPA decisions on Kind
 weight: 30
 ---
 
-For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m` and choose Argo in the Kubernetes guide.
+For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m`.
 
 **v0.8.5.** Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
@@ -13,7 +13,7 @@ The template owns the checkout and checks the revision, state binding and saved 
 
 ## 1. Prepare the lab
 
-Follow steps 1–3 of the [Kubernetes quickstart]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}).
+Follow steps 1–3 of the [Helm guide]({{< relref "/docs/getting-started/helm" >}}).
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual

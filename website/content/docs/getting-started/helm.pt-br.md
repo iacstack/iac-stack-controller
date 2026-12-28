@@ -8,14 +8,18 @@ weight: 20
 
 Para a primeira aprovação manual, siga um guia completo. Esta página explica os valores do Helm usados nesses guias.
 
-[Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind do zero]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS]({{< relref "/docs/eks-labs/s3" >}})
+[Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS]({{< relref "/docs/eks-labs/s3" >}})
 
 ## 1. Confira o namespace de execução
 
-Use o mesmo terminal após a etapa 1 e a instalação do Argo na etapa 2 do [quickstart Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}). Exija o cluster isolado original, Pods do Argo prontos e uma StorageClass padrão.
+Este perfil é para os laboratórios com OpenTofu e Argo. Use um cluster de teste isolado com StorageClass padrão. Confira o contexto antes de instalar o Argo em `argo-workflows`.
 
 ```bash
-test "$(kubectl config current-context)" = "$CTX"
+kubectl config current-context
+```
+
+```bash
+helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm -n argo-workflows --create-namespace --wait
 kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io
 kubectl get pods -n argo-workflows
 kubectl get storageclass
@@ -40,7 +44,7 @@ A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/s
 
 ## 3. Instale uma vez
 
-Pule este bloco se já instalou o controller no quickstart. Em um cluster novo o chart instala o controller, seu RBAC e sete CRDs. Aguarde `deployed`.
+Instale em um cluster novo. O chart instala o controller, o RBAC e sete CRDs. Aguarde `deployed`.
 
 ```bash
 VERSION=v0.8.5
@@ -51,7 +55,16 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
-Continue pela etapa 3 do [guia Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}). Ela instala o template, as permissões do runner e o armazenamento. Em seguida, solicite a stack, revise o plano e aprove a execução.
+## Exemplo opcional com OpenTofu {#hello-stack}
+
+Somente para os tutoriais que usam `hello-stack`, registre o template e crie a stack.
+
+```bash
+kubectl create -f "$LAB/quickstart-manual.yaml"
+kubectl create -f "$LAB/quickstart-stack.yaml"
+```
+
+Siga a [revisão manual]({{< relref "/docs/getting-started/manual-quickstart" >}}) para `hello-stack` em `platform-system`. Confira a criação da ServiceAccount `hello-stack` em `iacstack-quickstart` e aguarde `Verified` e `Confirmed`.
 
 ## RBAC e namespaces {#rbac-and-namespaces}
 

@@ -14,4 +14,4 @@ With `kubectl` installed, open an empty directory and select your operating syst
 
 ## Next steps {#plugin-related}
 
-Choose a lab for [Kind]({{< relref "/docs/getting-started/quickstart" >}}), [Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) or [EKS]({{< relref "/docs/eks-labs/s3" >}}). To build your own template, see how to [generate and validate a workflow]({{< relref "/docs/getting-started/generate" >}}).
+Choose a lab for [Kind or existing Kubernetes]({{< relref "/docs/getting-started/quickstart" >}}) or [EKS]({{< relref "/docs/eks-labs/s3" >}}). To build your own template, see how to [generate and validate a workflow]({{< relref "/docs/getting-started/generate" >}}).

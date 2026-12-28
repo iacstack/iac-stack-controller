@@ -68,7 +68,7 @@ class ManualGuides(unittest.TestCase):
 
     def test_commands_match_in_both_languages(self):
         paths = ["getting-started/" + name for name in KIND_GUIDE["PAGES"]]
-        paths += ["getting-started/quickstart-kubernetes", "eks-labs/_index", "eks-labs/s3"]
+        paths += ["eks-labs/_index", "eks-labs/s3"]
         paths += [f"eks-labs/{prefix}-{name}" for prefix in ("s3", "manual")
                   for name in ("setup", "reject", "cleanup", "troubleshooting")]
         for guide in paths:
@@ -193,41 +193,39 @@ class ManualGuides(unittest.TestCase):
             {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]},
         ])
 
-    def test_quickstart_engine_choices(self):
-        for path in ("getting-started/quickstart-kubernetes", "eks-labs/s3"):
-            for lang in ("", ".pt-br"):
-                source = self.page(path, lang)
-                self.assertEqual(source.count("{{< engine-tabs >}}"), 1)
-                self.assertLess(source.index("{#step-2}"), source.index("{{< engine-tabs >}}"))
-                self.assertNotRegex(source, r"(?m)^(?:title|linkTitle):.*(?:PVC|S3)")
-                for engine in ("argo", "tekton"):
-                    with self.subTest(path=path, lang=lang, engine=engine):
-                        page = self.engine_page(source, engine)
-                        script = "".join(KIND_GUIDE["blocks"](page))
-                        self.assertNotIn("engine-part", page)
-                        self.assertNotRegex(script, r"\$(?:REF|LAB|PLAN_ID|WORKFLOW_UID|STACK_UID)\b|\bjq\b")
-                        self.assertEqual(script.count("helm install iacstack-controller"), 1)
-                        self.assertEqual(script.count("helm install argo-workflows"), int(engine == "argo"))
-                        self.assertEqual(script.count("tektoncd/pipeline/"), int(engine == "tekton"))
-                        self.assertNotIn("workflow.serviceAccount.create", script)
-                        self.assertNotIn("--version 2.0.20", script)
-                        self.assertIn(" --plan-id PLAN_ID", script)
-                        prefix = "/{{% quickstart-ref %}}/website/static/examples/"
-                        files = re.findall(r'\{\{< lab-file "([^"]+)" "([^"]+)"', page)
-                        self.assertEqual({dest for _, dest in files}, {"workflow.yaml", "stack.yaml"} |
-                                         ({"access.yaml"} if engine == "tekton" or path == "eks-labs/s3" else set()))
-                        for filename, dest in files:
-                            self.assertTrue((ROOT / filename).is_file())
-                            self.assertIn(prefix + filename, script)
-                            self.assertNotEqual(dest, "open")
-                        if engine == "tekton" or path == "eks-labs/s3":
-                            steps = ["contract validate workflow.yaml", "contract test workflow.yaml",
-                                     "create -f access.yaml", "create -f workflow.yaml"]
-                            indices = [script.index(step) for step in steps]
-                            self.assertEqual(indices, sorted(indices))
-                        if sys.platform != "win32":
-                            subprocess.run(["bash", "-n"], input=script.replace("{{% quickstart-ref %}}", "main"),
-                                           text=True, check=True)
+    def test_eks_quickstart_engine_choices(self):
+        path = "eks-labs/s3"
+        for lang in ("", ".pt-br"):
+            source = self.page(path, lang)
+            self.assertEqual(source.count("{{< engine-tabs >}}"), 1)
+            self.assertLess(source.index("{#step-2}"), source.index("{{< engine-tabs >}}"))
+            self.assertNotRegex(source, r"(?m)^(?:title|linkTitle):.*(?:PVC|S3)")
+            for engine in ("argo", "tekton"):
+                with self.subTest(path=path, lang=lang, engine=engine):
+                    page = self.engine_page(source, engine)
+                    script = "".join(KIND_GUIDE["blocks"](page))
+                    self.assertNotIn("engine-part", page)
+                    self.assertNotRegex(script, r"\$(?:REF|LAB|PLAN_ID|WORKFLOW_UID|STACK_UID)\b|\bjq\b")
+                    self.assertEqual(script.count("helm install iacstack-controller"), 1)
+                    self.assertEqual(script.count("helm install argo-workflows"), int(engine == "argo"))
+                    self.assertEqual(script.count("tektoncd/pipeline/"), int(engine == "tekton"))
+                    self.assertNotIn("workflow.serviceAccount.create", script)
+                    self.assertNotIn("--version 2.0.20", script)
+                    self.assertIn(" --plan-id PLAN_ID", script)
+                    prefix = "/{{% quickstart-ref %}}/website/static/examples/"
+                    files = re.findall(r'\{\{< lab-file "([^"]+)" "([^"]+)"', page)
+                    self.assertEqual({dest for _, dest in files}, {"workflow.yaml", "stack.yaml", "access.yaml"})
+                    for filename, dest in files:
+                        self.assertTrue((ROOT / filename).is_file())
+                        self.assertIn(prefix + filename, script)
+                        self.assertNotEqual(dest, "open")
+                    steps = ["contract validate workflow.yaml", "contract test workflow.yaml",
+                             "create -f access.yaml", "create -f workflow.yaml"]
+                    indices = [script.index(step) for step in steps]
+                    self.assertEqual(indices, sorted(indices))
+                    if sys.platform != "win32":
+                        subprocess.run(["bash", "-n"], input=script.replace("{{% quickstart-ref %}}", "main"),
+                                       text=True, check=True)
 
     def test_linux_install_and_review_order(self):
         version = "v" + yaml.safe_load((ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
@@ -303,26 +301,23 @@ class ManualGuides(unittest.TestCase):
             wrong = [block.replace("REF=v0.8.5", "REF=" + other) for block in pages["quickstart"]]
             with self.subTest(ref=other), self.assertRaises(SystemExit):
                 KIND_GUIDE["require_release_guide"]({**pages, "quickstart": wrong}, "v0.8.5")
-        existing = "".join(KIND_GUIDE["blocks"](self.page("getting-started/quickstart-kubernetes")))
-        self.assertNotRegex(existing, r"\baws |kind (create|delete)|IACSTACK_ARGO_")
-        cleanup = ['"destroy":true', "=Destroyed", "{.metadata.uid}", "{.status.execution.workflowUID}",
-                   "{.status.execution.reason}", "{.status.execution.closure}", "--ignore-not-found",
-                   "delete -f stack.yaml", "delete workflows.argoproj.io -l iacstack.io/stack-uid=STACK_UID --cascade=foreground",
-                   "delete pvc iacstack-kind-state"]
-        position = -1
-        for marker in cleanup:
-            position = existing.index(marker, position + 1)
-        self.assertNotIn("finalizers", existing)
-        self.assertLess(commands.index("kubectl config current-context"), commands.index("kind delete cluster --name iacstack-quickstart"))
+        for lang in ("", ".pt-br"):
+            page = self.page("getting-started/quickstart", lang)
+            self.assertIn("  - /docs/getting-started/quickstart-kubernetes/", page)
+            self.assertEqual(page.count("{#cleanup}"), 1)
+            blocks = KIND_GUIDE["blocks"](page)
+            self.assertEqual(blocks[0].strip(), "kind create cluster --name iacstack-quickstart --wait 2m")
+            self.assertEqual(blocks[1].strip(), "kubectl config current-context\nkubectl get storageclass")
+            self.assertIn('test "$(kubectl config current-context)" = kind-iacstack-quickstart &&', blocks[-1])
+            self.assertIn("kind delete cluster --name iacstack-quickstart", blocks[-1])
+            self.assertNotIn("quickstart-kubernetes", self.page("getting-started/_index", lang))
         for name in KIND_GUIDE["MANIFESTS"]:
             self.assertTrue((ROOT / "kind-lab" / name).is_file())
-            self.assertIn("/{{% quickstart-ref %}}/website/static/examples/kind-lab/" + name, existing)
-        for guide, count in ((commands, 2), (existing, 1)):
-            self.assertEqual(guide.count("kubectl iacstack approve "), count)
-            self.assertNotIn("kubectl iacstack reject ", guide)
-            self.assertIn(".approval.pending}'=true", guide)
-            self.assertLess(guide.index(".approval.planID"), guide.index("kubectl iacstack plan "))
-            self.assertLess(guide.index(" --plan-id PLAN_ID"), guide.index("execution.closure}'=Confirmed"))
+        self.assertEqual(commands.count("kubectl iacstack approve "), 2)
+        self.assertNotIn("kubectl iacstack reject ", commands)
+        self.assertIn(".approval.pending}'=true", commands)
+        self.assertLess(commands.index(".approval.planID"), commands.index("kubectl iacstack plan "))
+        self.assertLess(commands.index(" --plan-id PLAN_ID"), commands.index("execution.closure}'=Confirmed"))
         stack = yaml.safe_load((ROOT / "kind-lab/quickstart-stack.yaml").read_text())
         source = stack["spec"]["sourceRef"]
         flow = (ROOT / "kind-lab/quickstart-manual.yaml").read_text()

@@ -6,7 +6,7 @@ weight: 18
 
 **v0.8.5** Escolha o guia do seu cluster. Cada um já inclui as etapas abaixo. Prepare o kit uma vez se a plataforma ainda não fornecer um.
 
-[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
+[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 
 ## O que a plataforma fornece {#tekton-before}
 

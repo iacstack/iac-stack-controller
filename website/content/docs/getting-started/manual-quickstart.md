@@ -4,7 +4,7 @@ weight: 8
 description: Review a plan and approve or reject it on Kubernetes.
 ---
 
-Choose one of the six manual approval guides, grouped by engine and environment in [Getting Started]({{< relref "/docs/getting-started" >}}). Follow your chosen guide through cleanup; the commands below are an operational reference.
+Choose one of the manual approval guides, grouped by engine and environment in [Getting Started]({{< relref "/docs/getting-started" >}}). Follow your chosen guide through cleanup; the commands below are an operational reference.
 
 For Argo on EKS, confirm private HTTPS access to plan artifacts before creating the stack. For other profiles the plugin reads the review through the Kubernetes API.
 
@@ -43,7 +43,7 @@ Include `--field KEY=VALUE` as required by the gate contract. If the execution o
 
 After approval, wait for the result and verify the NGINX deployment, ServiceAccount or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
 
-Use the [existing cluster]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#cleanup), [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs/s3" >}}#cleanup) recipe cleanup. Retain does not automatically delete AWS resources.
+Use the [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs/s3" >}}#cleanup) recipe cleanup. Retain does not automatically delete AWS resources.
 
 ## Next steps
 

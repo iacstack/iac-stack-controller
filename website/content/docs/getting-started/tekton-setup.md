@@ -6,7 +6,7 @@ weight: 18
 
 **v0.8.5** Start with the quickstart for your cluster. Each guide includes the steps below. Prepare the kit once if your platform does not already provide one.
 
-[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
+[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 
 ## What the platform provides {#tekton-before}
 

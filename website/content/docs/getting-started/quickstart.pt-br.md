@@ -4,22 +4,32 @@ linkTitle: Kind
 description: Publique o NGINX com Terraform e Argo Workflows, revise o plano e corrija o drift.
 weight: 10
 aliases:
+  - /docs/getting-started/quickstart-kubernetes/
   - /docs/getting-started/quickstart-nginx/
 ---
 
 Escolha **Argo Workflows** para publicar o NGINX com Terraform e corrigir o drift de cinco para duas réplicas. A opção **Tekton Pipelines** usa o kit de adoção com OpenTofu e cria uma ServiceAccount. Use um cluster descartável e dados de teste.
 
-## 1. Crie o cluster {#plugin-download}
+## 1. Prepare o cluster {#plugin-download}
 
-[Instale o plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) se necessário. Use Bash com Docker, Kind, curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
+[Instale o plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) se necessário. Use Bash com curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
+
+**Já tem um cluster Kubernetes de teste?** Pule a criação do Kind e confira o contexto e a StorageClass abaixo. Use um cluster isolado com provisionamento dinâmico de volumes, acesso aos repositórios e permissão para instalar CRDs e RBAC. O exemplo Argo usa o namespace `argo`.
+
+Para criar um cluster local, use Docker e Kind.
 
 ```bash
 kind create cluster --name iacstack-quickstart --wait 2m
+```
+
+Nos dois casos, confira o cluster antes de instalar os componentes.
+
+```bash
 kubectl config current-context
 kubectl get storageclass
 ```
 
-Confirme o contexto `kind-iacstack-quickstart` e uma StorageClass marcada como `(default)`.
+Confirme o contexto do cluster de teste (`kind-iacstack-quickstart` no Kind) e uma StorageClass marcada como `(default)`.
 
 ## 2. Instale o motor de workflows {#step-2}
 
@@ -307,7 +317,9 @@ Confira a mensagem de `stack.yaml` em `metadata.annotations.message` e o campo `
 
 {{< engine-part "end" >}}
 
-## 8. Limpe o laboratório {#cleanup}
+## 8. Exclua o cluster criado com Kind {#cleanup}
+
+**Se usou um cluster existente, pule este comando.** Os recursos e volumes do laboratório permanecem no cluster. Siga o procedimento de limpeza do seu ambiente.
 
 Este comando apaga o cluster de teste e todos os seus volumes de estado.
 

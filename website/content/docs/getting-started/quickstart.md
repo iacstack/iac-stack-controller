@@ -4,22 +4,32 @@ linkTitle: Kind
 description: Deploy NGINX with Terraform and Argo Workflows, review the plan and correct drift.
 weight: 10
 aliases:
+  - /docs/getting-started/quickstart-kubernetes/
   - /docs/getting-started/quickstart-nginx/
 ---
 
 Choose **Argo Workflows** to deploy NGINX with Terraform and correct drift from five replicas to two. **Tekton Pipelines** uses the OpenTofu adoption kit to create a ServiceAccount. Use a disposable cluster and test data.
 
-## 1. Create the cluster {#plugin-download}
+## 1. Prepare the cluster {#plugin-download}
 
-[Install the v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) if needed. Use Bash with Docker, Kind, curl, kubectl and Helm 3+. Stay in the same terminal and stop if a command fails.
+[Install the v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) if needed. Use Bash with curl, kubectl and Helm 3+. Stay in the same terminal and stop if a command fails.
+
+**Already have a Kubernetes test cluster?** Skip Kind creation and check the context and StorageClass below. Use an isolated cluster with dynamic volume provisioning, repository access and permission to install CRDs and RBAC. The Argo example uses the `argo` namespace.
+
+To create a local cluster, use Docker and Kind.
 
 ```bash
 kind create cluster --name iacstack-quickstart --wait 2m
+```
+
+In either case, check the cluster before installing components.
+
+```bash
 kubectl config current-context
 kubectl get storageclass
 ```
 
-Check for the `kind-iacstack-quickstart` context and a StorageClass marked `(default)`.
+Confirm the test cluster context (`kind-iacstack-quickstart` on Kind) and a StorageClass marked `(default)`.
 
 ## 2. Install the workflow engine {#step-2}
 
@@ -307,7 +317,9 @@ Check that `metadata.annotations.message` matches `stack.yaml` and that `automou
 
 {{< engine-part "end" >}}
 
-## 8. Clean up the lab {#cleanup}
+## 8. Delete the cluster created with Kind {#cleanup}
+
+**If you used an existing cluster, skip this command.** Lab resources and volumes remain in the cluster. Follow your environment’s cleanup procedure.
 
 This deletes the test cluster and all its state volumes.
 

@@ -6,7 +6,7 @@ weight: 19
 
 Continue no shell do Quickstart. Use este procedimento para cada novo plano de criação, reparo ou destruição.
 
-[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
+[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 
 ## Leia o plano {#review}
 

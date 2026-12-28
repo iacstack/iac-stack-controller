@@ -14,4 +14,4 @@ Com o `kubectl` instalado, abra uma pasta vazia e selecione seu sistema. No WSL,
 
 ## Próximos passos {#plugin-related}
 
-Escolha seu laboratório em [Kind]({{< relref "/docs/getting-started/quickstart" >}}), [Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) ou [EKS]({{< relref "/docs/eks-labs/s3" >}}). Para criar seu próprio modelo, veja como [gerar e validar um workflow]({{< relref "/docs/getting-started/generate" >}}).
+Escolha seu laboratório em [Kind ou Kubernetes existente]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs/s3" >}}). Para criar seu próprio modelo, veja como [gerar e validar um workflow]({{< relref "/docs/getting-started/generate" >}}).

@@ -3,7 +3,7 @@ title: Decisões do OPA no Kind
 weight: 30
 ---
 
-Para este exercício com OpenTofu, crie um Kind separado com `kind create cluster --name iacstack-manual --wait 2m` e escolha Argo no guia Kubernetes.
+Para este exercício com OpenTofu, crie um Kind separado com `kind create cluster --name iacstack-manual --wait 2m`.
 
 **v0.8.5.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
 
@@ -13,7 +13,7 @@ O template faz o checkout e confere a revisão, o vínculo do state e o digest d
 
 ## 1. Prepare o lab
 
-Siga os passos 1 a 3 do [Quickstart Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}).
+Siga os passos 1 a 3 do [guia Helm]({{< relref "/docs/getting-started/helm" >}}).
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual

@@ -4,9 +4,9 @@ description: Change one annotation in Kind and review the OpenTofu repair.
 weight: 65
 ---
 
-For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m` and choose Argo in the Kubernetes guide.
+For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m`.
 
-**v0.8.5** Continue in the original [Argo Kind session]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#verified) after verifying creation. For EKS, follow the tag exercise in [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) or [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
+**v0.8.5** Continue in the original [Argo Kind session]({{< relref "/docs/getting-started/helm" >}}#hello-stack) after verifying creation. For EKS, follow the tag exercise in [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) or [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
 
 ## 1. Confirm your lab {#baseline}
 
@@ -94,7 +94,7 @@ kubectl iacstack logs "$STACK" -n "$NS" --step plan
 
 Review the new plan before deciding. Respect any remediation window. Approval still requires controller authorization and a runner claim before apply.
 
-**Kind** — repeat [review and decision]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#review) for message restoration alone. After completion expect `Hello from Kind` on approval or `Drift lab` on rejection.
+**Kind** — repeat [review and decision]({{< relref "/docs/getting-started/manual-quickstart" >}}) for message restoration alone. After completion expect `Hello from Kind` on approval or `Drift lab` on rejection.
 
 ```bash
 kubectl --context kind-iacstack-manual -n iacstack-quickstart get serviceaccount hello-stack \

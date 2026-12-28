@@ -102,7 +102,7 @@ Use a próxima sequência do recurso real; produtores simultâneos precisam coor
 
 ## 4. Solicite uma execução individual {#run-once}
 
-Use uma stack `Continuous` ou `OnDemand` autorizada para pedidos individuais. O exemplo usa `hello-stack` do [lab Kubernetes com Argo]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#verified). Execute depois da criação e antes da limpeza. O pedido pode iniciar um plano real.
+Use uma stack `Continuous` ou `OnDemand` autorizada para pedidos individuais. O exemplo usa `hello-stack` do [lab OpenTofu com Argo]({{< relref "/docs/getting-started/helm" >}}#hello-stack). Execute depois da criação e antes da limpeza. O pedido pode iniciar um plano real.
 
 ```bash
 REQUEST="check-$(date -u +%Y%m%d%H%M%S)"

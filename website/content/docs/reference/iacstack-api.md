@@ -92,7 +92,7 @@ kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 
 ## From the first stack to its result
 
-The [Kubernetes guide]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) submits `hello-stack` using the `iacstack-kind-review` template. Inspect the result after the plan is approved and the change verified.
+The [Helm example]({{< relref "/docs/getting-started/helm" >}}#hello-stack) submits `hello-stack` using the `iacstack-kind-review` template. Inspect the result after the plan is approved and the change verified.
 
 ```bash
 kubectl iacstack status hello-stack -n platform-system

@@ -41,6 +41,8 @@ if __name__ == "__main__":
     folder = Path(os.environ["RUNNER_TEMP"])
     if sys.argv[1] == "prepare":
         prepare(folder, target)
+    elif sys.argv[1] == "offline":
+        check(folder / "kubectl-iacstack", folder / "iacstack-controller-0.8.6.tgz", VERSION)
     elif sys.argv[1] == "kind":
         from kind_085 import exercise
         exercise(folder, "argo", version_tag=VERSION)

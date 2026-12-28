@@ -6,22 +6,33 @@ case "$(uname -m):$ARCH:$RUNNER_ARCH" in
   x86_64:amd64:X64|aarch64:arm64:ARM64) ;;
   *) echo 'Native architecture mismatch' >&2; exit 1 ;;
 esac
-docker buildx create --use
+if [[ "${1:-build}" == build ]]; then
+  docker buildx create --use
+fi
 for target in controller runner-terraform runner-opentofu runner-ansible; do
   layout="$RUNNER_TEMP/$target"
   image="iacstack-$target:v0.8.6"
+  if [[ "${1:-build}" == build ]]; then
   docker buildx build --pull --platform "linux/$ARCH" --target "$target" --tag "ghcr.io/iacstack/$image" \
     --label "org.opencontainers.image.revision=$GITHUB_SHA" \
     --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.version=v0.8.6" \
     --provenance=mode=min --sbom=true --output "type=oci,dest=$layout,tar=false" .
+  else
+    layout="$BUNDLE/$target"
+  fi
   config=$(python3 -B .github/ci/native-oci.py "$layout" "$ARCH")
-  skopeo copy "oci:$layout" "docker-daemon:$image"
+  if [[ "${1:-build}" == build ]]; then
+    skopeo copy "oci:$layout" "docker-daemon:$image"
+  fi
   test "$(docker image inspect --format '{{.Id}}' "$image")" = "$config"
   test "$(docker image inspect --format '{{.Architecture}}' "$image")" = "$ARCH"
   test "$(docker image inspect --format '{{.Config.User}}' "$image")" = 10001:10001
   docker image inspect --format '{{.Size}}' "$image"
   python3 -B scripts/native-image-inventory.py "$target" "$config"
+  if [[ "${1:-build}" == accept ]]; then
+    cmp "$RUNNER_TEMP/$target-inventory.json" "$BUNDLE/native/$ARCH/$target-inventory.json"
+  fi
   if [[ "$target" == controller ]]; then
     docker run --rm --network none --read-only "$image" --help
     continue

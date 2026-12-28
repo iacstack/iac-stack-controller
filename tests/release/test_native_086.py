@@ -65,6 +65,32 @@ class NativeIndex(unittest.TestCase):
             self.assertEqual(len(data["files"]), 415)
             self.assertTrue(all(set(row["platforms"]) == {"linux/amd64", "linux/arm64"} for row in data["files"]))
 
+            full = source["delivery_index"](source["ROOT"])
+            path.write_bytes(source["serialized"](full))
+            source["tools"]["load_index"](path, native=True)
+            self.assertEqual(set(full["expectedArtifacts"]),
+                             {a + "/" + t for a in oci["ARCHES"] for t in oci["TARGETS"]})
+            pins = {(c["sourcePackage"], c["sourceVersion"]) for c in full["components"]}
+            self.assertEqual(pins, {(r["sourcePackage"], r["sourceVersion"])
+                                   for pkgs in full["expectedArtifacts"].values() for pkg in pkgs
+                                   for r in (pkg, *pkg["builtUsing"], *pkg["staticBuiltUsing"])})
+            self.assertTrue(all(row["copyrightSHA256"] for pkgs in full["expectedArtifacts"].values()
+                                for row in pkgs))
+
+    def test_controller_scan_cannot_be_replayed_on_another_cpu(self):
+        gate = runpy.run_path(str(ROOT / ".github/ci/release-gate.py"))
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp)
+            folder = bundle / "native/arm64"
+            folder.mkdir(parents=True)
+            (folder / "controller-inventory.json").write_bytes(oci["encode"](
+                dict(platform="linux/arm64", config="arm")))
+            scan = dict(platform="linux/arm64", digest="index", status="PASS", critical=0, highFixable=0)
+            manifest = dict(digests=dict(controller="index"))
+            gate["check_scan_platform"](bundle, "arm64", scan, {"Metadata": {"ImageID": "arm"}}, manifest)
+            with self.assertRaises(ValueError):
+                gate["check_scan_platform"](bundle, "arm64", scan, {"Metadata": {"ImageID": "x64"}}, manifest)
+
     def test_join_preserves_each_manifest_and_proof(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
@@ -78,6 +104,11 @@ class NativeIndex(unittest.TestCase):
                 raw = (layout / "blobs/sha256" / root["digest"][7:]).read_bytes()
                 self.assertEqual("sha256:" + hashlib.sha256(raw).hexdigest(), root["digest"])
                 parts = {arch: oci["inspect"](base / arch / name, arch)[1] for arch in oci["ARCHES"]}
+                for arch in oci["ARCHES"]:
+                    _, actual = oci["inspect"](layout, arch, joined=True, expected=root["digest"], revision=SHA)
+                    self.assertEqual(actual, parts[arch])
+                with self.assertRaisesRegex(ValueError, "Unexpected OCI index"):
+                    oci["inspect"](layout, "arm64", joined=True, expected="sha256:" + "0" * 64)
                 self.assertEqual(raw, oci["combine"](parts))
                 self.assertEqual(len(json.loads(raw)["manifests"]), 4)
                 with self.assertRaises(ValueError):

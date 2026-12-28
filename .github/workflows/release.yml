@@ -41,19 +41,68 @@ jobs:
           [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           candidate=$(jq -er --arg version "$VERSION" 'select(.status=="approved" and .gate=="G1" and .version==$version) | .candidateSHA | select(test("^[0-9a-f]{40}$"))' "licensing/release-scopes/$VERSION.json")
           echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
-  prepare:
-    name: Private release / ${{ inputs.phase }}
+  native:
+    name: Private release / native / ${{ matrix.cpu.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu:
+          - {arch: amd64, label: X64}
+          - {arch: arm64, label: ARM64}
     needs: select
-    if: inputs.phase != 'promote'
+    if: inputs.phase == 'stage' && inputs.version == 'v0.8.6'
     environment: controller-release
     runs-on:
       group: controller-private-release
+      labels: ${{ matrix.cpu.label }}
     timeout-minutes: 120
     permissions:
       contents: read
       actions: read
       pull-requests: read
     env:
+      ARCH: ${{ matrix.cpu.arch }}
+      CANDIDATE: ${{ needs.select.outputs.candidate }}
+      RELEASE_STORE: ${{ vars.CONTROLLER_RELEASE_STORE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: control
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          ref: ${{ needs.select.outputs.candidate }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Execute selected phase
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PHASE: native-stage
+        run: python3 -B control/.github/ci/release-cycle.py "$PHASE"
+  prepare:
+    name: Private release / ${{ inputs.phase }}${{ inputs.phase == 'prepare-acceptance' && format(' / {0}', matrix.arch) || '' }}
+    needs: [select, native]
+    if: >-
+      always() && !cancelled() && needs.select.result == 'success' && inputs.phase != 'promote' &&
+      ((inputs.version == 'v0.8.6' && inputs.phase == 'stage' && needs.native.result == 'success') ||
+       ((inputs.version != 'v0.8.6' || inputs.phase != 'stage') && needs.native.result == 'skipped'))
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON(inputs.version == 'v0.8.6' && inputs.phase == 'prepare-acceptance' && '["amd64","arm64"]' || '["amd64"]') }}
+    environment: controller-release
+    runs-on:
+      group: controller-private-release
+      labels: ${{ matrix.arch == 'arm64' && 'ARM64' || 'X64' }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    env:
+      ARCH: ${{ matrix.arch }}
       CANDIDATE: ${{ needs.select.outputs.candidate }}
       RELEASE_STORE: ${{ vars.CONTROLLER_RELEASE_STORE }}
     steps:
@@ -118,23 +167,27 @@ jobs:
           export HELM_REGISTRY_CONFIG="$RUNNER_TEMP/anonymous-helm.json"
           mkdir "$DOCKER_CONFIG"
           printf '{"auths":{}}\n' > "$HELM_REGISTRY_CONFIG"
-          for target in controller runner-opentofu runner-terraform; do
-            repo="ghcr.io/iacstack/iacstack-$target"
-            ref="$repo:$VERSION"
-            digest=$(jq -er --arg t "$target" '.digests[$t]' "$receipt")
-            docker pull --platform linux/amd64 "$ref"
-            docker inspect "$ref" | jq -e --arg want "$repo@$digest" --arg v "$VERSION" \
-              --arg src "$(jq -er .source_sha "$receipt")" '.[0] |
-              (.RepoDigests | index($want) != null) and
-              .Config.Labels["org.opencontainers.image.revision"] == $src and
-              .Config.Labels["org.opencontainers.image.version"] == $v'
-            if [[ "$target" != controller ]]; then
-              cid=$(docker create --pull never "$ref")
-              docker cp "$cid:/usr/local/bin/iacstack" "$RUNNER_TEMP/$target-cli"
-              docker rm "$cid"
-              cmp "$root/acceptance-cli/iacstack" "$RUNNER_TEMP/$target-cli"
-            fi
-          done
+          if [[ "$VERSION" == v0.8.6 ]]; then
+            python3 -B control/.github/ci/verify-native-pulls.py "$root" "$receipt"
+          else
+            for target in controller runner-opentofu runner-terraform; do
+              repo="ghcr.io/iacstack/iacstack-$target"
+              ref="$repo:$VERSION"
+              digest=$(jq -er --arg t "$target" '.digests[$t]' "$receipt")
+              docker pull --platform linux/amd64 "$ref"
+              docker inspect "$ref" | jq -e --arg want "$repo@$digest" --arg v "$VERSION" \
+                --arg src "$(jq -er .source_sha "$receipt")" '.[0] |
+                (.RepoDigests | index($want) != null) and
+                .Config.Labels["org.opencontainers.image.revision"] == $src and
+                .Config.Labels["org.opencontainers.image.version"] == $v'
+              if [[ "$target" != controller ]]; then
+                cid=$(docker create --pull never "$ref")
+                docker cp "$cid:/usr/local/bin/iacstack" "$RUNNER_TEMP/$target-cli"
+                docker rm "$cid"
+                cmp "$root/acceptance-cli/iacstack" "$RUNNER_TEMP/$target-cli"
+              fi
+            done
+          fi
           helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version "${VERSION#v}" \
             --destination "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/chart-pull.log"
           test "$(awk '/^Digest: sha256:/ {print $2}' "$RUNNER_TEMP/chart-pull.log")" = "$(jq -er .digests.chart "$receipt")"

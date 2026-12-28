@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bind copied upstream sources to the actual three linux/amd64 release images.
+"""Bind copied upstream sources to the exact release image inventories.
 
 Uses Docker's flattened export of a non-running, labelled container, not an OCI
 layer interpreter. No image command is executed. A receipt is evidence of these
@@ -326,7 +326,10 @@ def check_chart(bundle, manifest, root):
 def identity(bundle, manifest, raw):
     require(manifest['version'].startswith('v') and re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-(?:rc|alpha|beta)\.[0-9]+)?', manifest['version']),
             'Invalid candidate version')
-    require(set(manifest['digests']) == set(TARGETS) | {'chart'}, 'Unexpected candidate targets')
+    targets = set(TARGETS) | {'chart'}
+    if manifest.get('version') == 'v0.8.6':
+        targets.add('runner-ansible')
+    require(set(manifest['digests']) == targets, 'Unexpected candidate targets')
     require(all(re.fullmatch('sha256:[a-f0-9]{64}', x) for x in manifest['digests'].values()), 'Invalid candidate digests')
     require(all(re.fullmatch('[a-f0-9]{40}', manifest.get(key, '')) for key in ('source_sha', 'source_tree')),
             'Invalid candidate source identity')
@@ -339,7 +342,86 @@ def identity(bundle, manifest, raw):
             'version': manifest['version'], 'sourceSHA': manifest['source_sha'], 'sourceTree': manifest['source_tree']}
 
 
+def native_evidence(bundle, manifest, root, *, inspect_payload):
+    import runpy
+    native = runpy.run_path(str(root / '.github/ci/native-oci.py'))
+    collector = runpy.run_path(str(root / 'scripts/collect-native-runner-sources.py'))
+    index = collector['delivery_index'](root / 'licensing/native')
+    raw = collector['serialized'](index)
+    binding = identity(bundle, manifest, raw)
+    check_chart(bundle, manifest, root)
+    names = set(native['TARGETS'])
+    results = {}
+    producers = []
+    engines = read_json(root / 'licensing/native/observed-images.json')['engines']
+    modules = read_json(root / 'licensing/go-modules.json')['modules']
+    notices = dict(goModules=len(modules), moduleLegalFiles=sum(len(x['legalFiles']) for x in modules),
+                   goRuntimeLegalFiles=len(index['goRuntimeNotices']))
+    for arch in native['ARCHES']:
+        folder = bundle / 'native' / arch
+        producer = read_json(folder / 'producer.json')
+        require(producer['candidateSHA'] == manifest['source_sha'] and producer['candidateTree'] == manifest['source_tree']
+                and producer['controlPlaneSHA'] == manifest['control_plane_sha'] and producer['platform'] == 'linux/' + arch
+                and set(producer['indexes']) == set(producer['inventories']) == names, 'Native producer mismatch')
+        producers.append({k: producer[k] for k in ('scopeSHA256', 'producerRunID', 'producerAttempt')})
+        cli = set()
+        for name in sorted(names):
+            key = arch + '/' + name
+            digest = manifest['digests'][name]
+            layout = bundle / name
+            config, entries = native['inspect'](layout, arch, joined=True, expected=digest, revision=manifest['source_sha'])
+            original = producer['indexes'][name]
+            require(re.fullmatch('sha256:[a-f0-9]{64}', original), 'Invalid producer index')
+            path = layout / 'blobs/sha256' / original[7:]
+            require(digest_file(path) == original[7:] and sorted(read_json(path)['manifests'], key=lambda x:x['digest']) ==
+                    sorted(entries, key=lambda x:x['digest']), 'Native descriptors changed during assembly')
+            path = folder / (name + '-inventory.json')
+            record = read_json(path)
+            require(producer['inventories'][name] == digest_file(path) and record['config'] == config
+                    and record['target'] == name and record['revision'] == manifest['source_sha']
+                    and record['platform'] == 'linux/' + arch and record['notices'] == notices
+                    and record['packages'] == index['expectedArtifacts'][key], 'Installed package or notice drift: ' + key)
+            hashes = record['binaries']
+            if name != 'controller':
+                cli.add(hashes['usr/local/bin/iacstack'])
+            if name in ('runner-terraform', 'runner-opentofu'):
+                engine = name.removeprefix('runner-')
+                row, = [x for x in engines if x['engine'] == engine and x['verifiedPlatform'] == record['platform']]
+                meta = read_json(root / row['inventory'])
+                binary = 'usr/local/bin/' + ('tofu' if engine == 'opentofu' else engine)
+                require(digest_file(root / row['inventory']) == row['inventorySHA256'] and
+                        meta['binarySHA256'] == row['binarySHA256'] == hashes[binary] and
+                        digest_file(root / row['noticeBundle']) == meta['noticeBundle']['sha256'] ==
+                        row['noticeBundleSHA256'], 'Engine source binding differs')
+            results[key] = dict(config=config, inventorySHA256=producer['inventories'][name],
+                                nativeIndex=original, installedPackages=len(record['packages']))
+        require(len(cli) == 1 and HEX.fullmatch(next(iter(cli))), 'Native runner CLIs differ')
+    require(producers[0] == producers[1], 'Mixed native producer attempts')
+    payload = dict(indexSHA256=sha(raw), files=len(index['files']), bytes=sum(r['bytes'] for r in index['files']))
+    if inspect_payload:
+        require(check_payload(bundle_file(bundle, manifest['source_archive']), raw, index) == payload,
+                'Incomplete native source archive')
+    return dict(schema=2, binding=binding, payload=payload, images=results, producer=producers[0])
+
+
+def native_record(bundle, manifest, root, create):
+    record = native_evidence(bundle, manifest, root, inspect_payload=create)
+    path = bundle / RECEIPT
+    if create:
+        with path.open('x') as stream:
+            json.dump(record, stream, sort_keys=True, indent=2)
+    else:
+        require(read_json(path) == record, 'Native inventory or source record changed')
+    metadata = dict(file=RECEIPT, sha256=digest_file(path), source_index_sha256=record['payload']['indexSHA256'])
+    if not create:
+        require(manifest.get('upstream_sources') == metadata, 'Native receipt mismatch')
+    return metadata
+
+
 def verify(bundle, root=ROOT):
+    manifest = read_json(bundle / 'manifest.json')
+    if manifest.get('version') == 'v0.8.6':
+        return native_record(bundle, manifest, root, True)
     output = bundle / RECEIPT
     require(not output.exists() and not output.is_symlink(), 'Refusing an existing artifact verification receipt')
     raw, index = load_index(root)
@@ -364,6 +446,9 @@ def verify(bundle, root=ROOT):
 
 
 def check_record(bundle, root=ROOT):
+    manifest = read_json(bundle / 'manifest.json')
+    if manifest.get('version') == 'v0.8.6':
+        return native_record(bundle, manifest, root, False)
     raw, index = load_index(root)
     manifest = read_json(bundle / 'manifest.json')
     entry = manifest.get('upstream_sources', {})

@@ -13,7 +13,7 @@ def need(value, message):
         raise ValueError(message)
 
 
-def inspect(folder, arch):
+def inspect(folder, arch, *, revision=None, joined=False, expected=None):
     def blob(desc, parse=True):
         digest = desc["digest"]
         need(re.fullmatch(r"sha256:[0-9a-f]{64}", digest), "Invalid digest")
@@ -25,14 +25,25 @@ def inspect(folder, arch):
             return json.loads(path.read_bytes())
 
     root, = json.loads((folder / "index.json").read_bytes())["manifests"]
+    if expected is not None:
+        need(root["digest"] == expected, "Unexpected OCI index")
     descriptors = blob(root)["manifests"]
+    if joined:
+        parts = {}
+        for cpu in ARCHES:
+            image, = [d for d in descriptors if d.get("platform", {}).get("architecture") == cpu]
+            parts[cpu] = [image] + [d for d in descriptors if
+                d.get("annotations", {}).get("vnd.docker.reference.digest") == image["digest"]]
+        need("sha256:" + hashlib.sha256(combine(parts)).hexdigest() == root["digest"],
+             "Non-canonical or extra manifest")
+        descriptors = parts[arch]
     native, = [d for d in descriptors if d.get("platform", {}).get("architecture") == arch]
     need(native["platform"]["os"] == "linux", "Wrong OS")
     runtime = blob(native)
     config = blob(runtime["config"])
     need(config["os"] == "linux" and config["architecture"] == arch, "Wrong config platform")
     labels = config["config"]["Labels"]
-    need(labels["org.opencontainers.image.revision"] == os.environ["GITHUB_SHA"]
+    need(labels["org.opencontainers.image.revision"] == (revision or os.environ["GITHUB_SHA"])
          and labels["org.opencontainers.image.version"] == "v0.8.6", "Image identity mismatch")
     for layer in runtime["layers"]:
         blob(layer, False)
@@ -94,7 +105,8 @@ def assemble(base, destination):
         parts = {}
         for arch in ARCHES:
             folder = base / arch / target
-            _, parts[arch] = inspect(folder, arch)
+            _, entries = inspect(folder, arch)
+            parts[arch] = sorted(entries, key=lambda d: d.get("platform", {}).get("os") != "linux")
             for item in (folder / "blobs/sha256").iterdir():
                 need(item.is_file() and not item.is_symlink() and re.fullmatch("[a-f0-9]{64}", item.name),
                      "Unexpected blob")
@@ -127,4 +139,5 @@ if __name__ == "__main__":
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             print(cpu + "=" + encode(items).decode(), file=output)
     else:
-        print(inspect(Path(sys.argv[1]), sys.argv[2])[0])
+        folder = Path(sys.argv[1])
+        print(inspect(folder, sys.argv[2], joined=(folder.parent / "manifest.json").is_file())[0])

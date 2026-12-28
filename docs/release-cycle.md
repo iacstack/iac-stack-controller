@@ -81,3 +81,15 @@ Recover from a failed scan, acceptance or transport by retaining the private dir
 | Release storage | Set `PRIVATE_RELEASE_STORE_APPROVED` as a repository variable for selection. Set `CONTROLLER_RELEASE_STORE` on the protected environment. Set up the group restriction before enabling selection. Each job needs a clean Docker daemon and workspace. |
 | Evidence inputs | Run `release-gate.py collect-eks --candidate /path/to/frozen --private /path/to/version/sha --version "$VERSION"` against existing runs to assemble the pre-build qualification record. For an explicitly approved Kind-only scope, provide the verified Kind rows and empty `eksCleanup`. The private acceptance environment runs its checks with the packaged chart, runner and CLI and deposits hash-addressed reports. |
 | Public docs | After verified Latest, check the bilingual preview and merge the documentation PR. Dispatch `gh workflow run documentation.yml --ref main -f publish=true`. Verify the homepage, installation, migration, engine requirements, API, license and language links at the official domain. |
+
+
+## Controller v0.8.6 native distribution
+
+Use the ordinary private workflow above. The v0.8.5 hosted dispatcher remains bound to its own release. Review the workflow changes under G3. Record G1 on protected main in `licensing/release-scopes/v0.8.6.json` with the selected SHA and tree, previous version `v0.8.5`, `platforms` in order `linux/amd64`, `linux/arm64`, all six CLI platforms and explicit unchanged-provider cloud exclusion. Keep the required Kind Argo and Tekton cases for Terraform and OpenTofu, four packaged installs and both Argo upgrades and rollbacks from the published AMD64 baseline. Pull request previews do not approve scope or delivery.
+
+Provision restricted X64 and ARM64 Linux workers with separate disposable Docker daemons and the same approved private volume. Both need Buildx, skopeo, ORAS, Helm, kubectl, Kind, jq, Go and Python 3.12 with PyYAML. Place the reviewed Argo chart under `tools/argo-workflows-2.0.20.tgz` on the volume. The harness checks its hash. Preserve the pinned Trivy archive and [corresponding source inputs](../licensing/native/README.md).
+
+1. Stage builds each platform on its own CPU. Both producers must have the same scope, revision, workflow run and attempt. Assembly retains the original manifests and proofs in four OCI indexes. Keep the source verification receipt, eight installed inventories and private layouts together.
+2. Prepare acceptance loads those layouts on each CPU. Check the native reports, CLI and chart hashes, Kind cleanup and runtime Ansible fixture. Complete the ordinary packaged and CLI cases as well.
+3. Scan both controller configs. Include the AMD64 receipt in `security.images.controller` and the ARM64 receipt in `security.controllerArm64`, with each raw Trivy JSON under its report hash. Keep all mandatory code and image findings checks.
+4. Review the resulting packet and the two `nativeAcceptance` hashes. G2 must identify this packet. Promote source before binaries, verify anonymous reads of all eight configs and the chart, then verify Latest and the CLI assets.

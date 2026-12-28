@@ -68,13 +68,66 @@ def inputs(root):
                 files=[files[k] for k in sorted(files)])
 
 
+
+def delivery_index(root):
+    """Attach Debian sources and exact package expectations to the reviewed app sources."""
+    data = inputs(root)
+    system = json.loads((root / "systems.json").read_bytes())
+    baseline = json.loads((root.parent / "upstream-source-index.json").read_bytes())
+    data["goRuntimeNotices"] = baseline["goRuntimeNotices"]
+    images = ("controller", "runner-terraform", "runner-opentofu", "runner-ansible")
+    arches = ("amd64", "arm64")
+    expected = {arch + "/" + image for arch in arches for image in images}
+    require(set(system["packages"]) == expected, "Missing native OS inventory")
+    data["expectedArtifacts"] = system["packages"]
+    required = {}
+    for key, packages in system["packages"].items():
+        arch, image = key.split("/")
+        require(packages and len({row["package"] for row in packages}) == len(packages), "Duplicate packages")
+        for row in packages:
+            require(row["architecture"] in (arch, "all"), "Wrong package architecture")
+            for source in [row, *row["builtUsing"], *row["staticBuiltUsing"]]:
+                pair = (source["sourcePackage"], source["sourceVersion"])
+                required.setdefault(pair, set()).add(key)
+    files = {row["path"]: row for row in baseline["files"] if row["kind"] == "debian-source-file"}
+    components = {(x["sourcePackage"], x["sourceVersion"]): x for x in baseline["components"]
+                  if x["id"].startswith("debian:")}
+    for row in system["files"]:
+        require(row["path"] not in files and row["kind"] == "debian-source-file", "Overlapping source pin")
+        files[row["path"]] = row
+    for item in system["components"]:
+        pair = item["sourcePackage"], item["sourceVersion"]
+        require(pair in required and pair not in components, "Unexpected OS source pin")
+        components[pair] = item
+    data["components"] = []
+    used = set()
+    for pair, keys in sorted(required.items()):
+        item = components[pair]
+        targets = sorted({key.split("/")[1] for key in keys})
+        platforms = sorted({"linux/" + key.split("/")[0] for key in keys})
+        require(item["id"] == "debian:" + pair[0] + "@" + pair[1] and
+                sum(path.endswith(".dsc") for path in item["sourceFiles"]) == 1, "Missing descriptor")
+        data["components"].append(dict(item, targets=targets, platforms=platforms))
+        for name in item["sourceFiles"]:
+            require(name not in used and name.rsplit("/", 1)[0] == item["directory"], "OS source alias")
+            used.add(name)
+            data["files"].append(dict(files[name], targets=targets, platforms=platforms))
+    require(all(r["path"] in used for r in system["files"]), "Unused source file")
+    return data
+
+
+def serialized(data):
+    return (json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n").encode()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--cache", type=Path)
     parser.add_argument("--fetch", action="store_true")
+    parser.add_argument("--include-system", action="store_true")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         path = Path(temp) / "index.json"
-        path.write_text(json.dumps(inputs(ROOT), indent=2, sort_keys=True) + "\n")
+        path.write_bytes(serialized(delivery_index(ROOT) if args.include_system else inputs(ROOT)))
         print(tools["collect"](path, args.output, args.cache, args.fetch, native=True))

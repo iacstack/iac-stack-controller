@@ -64,6 +64,9 @@ jobs:
           python3 -B tests/release/test_reviewed_release.py
           python3 -B tests/release/test_hosted_080.py
           python3 -B tests/release/test_hosted_085.py
+          python3 -B tests/release/test_native_086.py
+          bash -n .github/ci/native-086.sh
+          bash -n .github/ci/release-bundle.sh
           bash -n .github/ci/baseline-085.sh
           bash -n .github/ci/hosted-080-tools.sh
       - uses: actions/setup-go@v5

@@ -35,10 +35,23 @@ def inventory(target, config, arch):
             subprocess.run(["docker", "export", cid], stdout=stream, timeout=180, check=True,
                            preexec_fn=verify["limited_export"])
             stream.seek(0)
-            reader = FlatExport(stream)
+            binaries = ["usr/local/bin/" + name for name in ("terraform", "tofu", "iacstack")]
+            reader = FlatExport(stream, binaries)
         packages = reader.packages(arch=arch)
+        expected = json.loads((root / "licensing/native/systems.json").read_bytes())
+        require(packages == expected["packages"][arch + "/" + target], "Installed Debian inventory differs")
         legal = verify["check_notices"](reader, root)
-        return dict(target=target, platform="linux/" + arch, config=config,
+        hashes = {p: reader.digest(p) for p in binaries if reader.digest(p)}
+        if target != "controller":
+            require(hashes.get(binaries[2]), "Missing runner CLI")
+        if target in ("runner-terraform", "runner-opentofu"):
+            engine = target.removeprefix("runner-")
+            observed = json.loads((root / "licensing/native/observed-images.json").read_bytes())
+            row, = [r for r in observed["engines"] if r["engine"] == engine and r["verifiedPlatform"] == "linux/" + arch]
+            require(hashes.get(binaries[int(engine == "opentofu")]) == row["binarySHA256"], "Engine hash differs")
+            notice = reader.read("usr/share/licenses/iacstack/engines/" + engine + "-NOTICES.txt")
+            require(notice and hashlib.sha256(notice).hexdigest() == row["noticeBundleSHA256"], "Notice hash differs")
+        return dict(binaries=hashes, target=target, platform="linux/" + arch, config=config,
                     packages=packages, notices=legal, revision=os.environ["GITHUB_SHA"])
     finally:
         state(cid, token, image)

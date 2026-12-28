@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """Version-independent release evidence gate. No registry writes."""
 import argparse
+import platform
+import zipfile
 import base64
 from functools import lru_cache
 import hashlib
@@ -25,6 +27,14 @@ VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alph
 ID = re.compile(r"[a-zA-Z0-9_.:-]{1,100}")
 BRANCH = re.compile(r"[a-zA-Z0-9_./-]{1,160}")
 TARGETS = {"controller", "runner-opentofu", "runner-terraform", "chart"}
+NATIVE = "v0.8.6"
+CPUS = ("amd64", "arm64")
+
+
+def targets_for(version):
+    return TARGETS | ({"runner-ansible"} if version == NATIVE else set())
+
+
 sys.dont_write_bytecode = True
 CONTROL = Path(__file__).resolve().parents[2]
 plugin = runpy.run_path(str(CONTROL / ".github/ci/release-cli.py"))
@@ -134,6 +144,11 @@ def scope_check(scope, version, source):
     need(VERSION.fullmatch(previous) and previous != version, "Exact previous release baseline required")
     need(scope.get("distributionModel") == "free-self-hosted-no-linked-paid-service-support",
          "Changed distribution model needs independent legal review")
+    if version == NATIVE:
+        need(previous == "v0.8.5" and set(plugin["platforms"](scope)) == plugin["SUPPORTED"]
+             and scope.get("platforms") == ["linux/amd64", "linux/arm64"]
+             and scope.get("cloudScope", {}).get("decision") == "out-of-scope",
+             "0.8.6 requires six CLI targets, both Linux platforms and Kind-only G1")
     cases = scope["qualification"]
     need(isinstance(cases, list) and cases, "No approved qualification cases")
     keys = set()
@@ -501,9 +516,24 @@ def verify_reports(folder, report, scope):
         evidence_file(folder, row["reportSHA256"])
 
 
-def validate_security_reports(folder, security):
+def check_scan_platform(bundle, arch, scan, raw, manifest):
+    record = read(bundle / "native" / arch / "controller-inventory.json")
+    need(scan["platform"] == record["platform"] == "linux/" + arch
+         and raw["Metadata"]["ImageID"] == record["config"]
+         and scan["digest"] == manifest["digests"]["controller"]
+         and scan["status"] == "PASS" and scan["critical"] == scan["highFixable"] == 0,
+         "Controller scan does not match the staged native image or failed its threshold")
+
+
+def validate_security_reports(folder, security, manifest=None):
     evidence_file(folder, security["codeReportSHA256"])
-    for scan in security["images"].values():
+    scans = list(security["images"].values())
+    if manifest and manifest["version"] == NATIVE:
+        scans.append(security["controllerArm64"])
+        for arch, scan in zip(CPUS, (security["images"]["controller"], security["controllerArm64"])):
+            raw = read(evidence_file(folder, scan["reportSHA256"]))
+            check_scan_platform(folder / "bundle", arch, scan, raw, manifest)
+    for scan in scans:
         path = evidence_file(folder, scan["reportSHA256"])
         # Require actual Trivy JSON and verify counts instead of relying
         # exclusively on the producer's asserted PASS.
@@ -554,7 +584,7 @@ def inventory(bundle):
 def manifest_check(manifest, version, source):
     need(manifest["version"] == version and manifest["source_sha"] == source["candidateSHA"]
          and manifest["source_tree"] == source["candidateTree"]
-         and set(manifest["digests"]) == TARGETS
+         and set(manifest["digests"]) == targets_for(version)
          and all(re.fullmatch(r"sha256:[a-f0-9]{64}", d) for d in manifest["digests"].values())
          and all(HASH.fullmatch(manifest[key]) for key in ("chart_archive_sha256", "source_archive_sha256"))
          and re.fullmatch(r"sha256:[a-f0-9]{64}", manifest["source_oci_digest"])
@@ -576,8 +606,8 @@ def packet_checks(accept, security, docs, scope, source, manifest, manifest_sha)
             need(row["previousVersion"] == scope["previousVersion"] and row.get("identityPreserved") is True
                  and row.get("rollbackComplete") is True, "Published baseline upgrade/rollback unproved")
     targets = set(scope.get("securityTargets", ["controller"]))
-    need("controller" in targets and targets <= TARGETS - {"chart"}
-         and targets <= set(security["images"]) <= TARGETS - {"chart"} and security.get("codeStatus") == "PASS"
+    need("controller" in targets and targets <= targets_for(manifest["version"]) - {"chart"}
+         and targets <= set(security["images"]) <= targets_for(manifest["version"]) - {"chart"} and security.get("codeStatus") == "PASS"
          and HASH.fullmatch(security["codeReportSHA256"]), "Missing security scope or code report")
     for target, scan in security["images"].items():
         need(scan["digest"] == manifest["digests"][target]
@@ -608,6 +638,111 @@ def review_check(review, packet_hash, packet):
          "G2 missing, unresolved, wrong candidate/digest or wrong distribution scope")
 
 
+def cpu():
+    arch = os.environ["ARCH"]
+    need(arch in CPUS and platform.system() == "Linux" and
+         (platform.machine(), os.environ.get("RUNNER_ARCH")) ==
+         {"amd64": ("x86_64", "X64"), "arm64": ("aarch64", "ARM64")}[arch], "Native host required")
+    return arch
+
+
+def native_identity(path, source, scope_hash):
+    names = targets_for(NATIVE) - {"chart"}
+    return dict(source, platform="linux/" + path.name, scopeSHA256=scope_hash,
+                controlPlaneSHA=git(CONTROL, "rev-parse", "HEAD"),
+                producerRunID=int(os.environ["GITHUB_RUN_ID"]),
+                producerAttempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
+                indexes={t: read(path / t / "index.json")["manifests"][0]["digest"] for t in names},
+                inventories={t: sha(path / (t + "-inventory.json")) for t in names})
+
+
+def native_stage(args, source, scope_hash):
+    arch = cpu()
+    need(args.version == NATIVE and os.environ["GITHUB_JOB"] == "native"
+         and os.environ["GITHUB_WORKFLOW_REF"] == REPO + "/.github/workflows/release.yml@refs/heads/main"
+         and not (args.private / "bundle").exists(), "Protected native stage only")
+    base = args.private / "native"
+    base.mkdir(mode=0o700, exist_ok=True)
+    path = private_dir(base) / arch
+    path.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory() as auth:
+        env = {k: v for k,v in os.environ.items() if k not in
+               ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG", "ORAS_REGISTRY_CONFIG")}
+        env.update(GITHUB_SHA=source["candidateSHA"], DOCKER_CONFIG=auth, RUNNER_TEMP=str(path))
+        with (args.private / ("native-" + arch + ".log")).open("xb") as log:
+            subprocess.run(["bash", ".github/ci/native-086.sh"], env=env, cwd=args.candidate,
+                           stdout=log, stderr=subprocess.STDOUT, check=True)
+    write(path / "producer.json", native_identity(path, source, scope_hash))
+
+
+def native_accept(args, arch, source, env, receipt, scope, chart):
+    folder = args.private
+    bundle = folder / "bundle"
+    path = bundle / "kubectl-plugin" / plugin["filename"](NATIVE, "linux/" + arch)
+    producer = read(folder / "producer.json")
+    plugin["verify_archive"](path, scope, "linux/" + arch, producer["producerRunID"], producer["producerAttempt"])
+    with tempfile.TemporaryDirectory(dir=folder) as work:
+        out = Path(work)
+        env.update(ARCH=arch, GITHUB_SHA=source["candidateSHA"], RUNNER_TEMP=work)
+        with zipfile.ZipFile(path) as archive:
+            binary = out / "kubectl-iacstack"
+            binary.write_bytes(archive.read(binary.name))
+            binary.chmod(0o700)
+        shutil.copyfile(chart, out / chart.name)
+        shutil.copyfile(folder.parents[1] / "tools/argo-workflows-2.0.20.tgz", out / "argo.tgz")
+        with tempfile.NamedTemporaryFile(dir=folder, delete=False, prefix="accept-" + arch) as log:
+            for command in (["bash", ".github/ci/native-086.sh", "accept"],
+                            [sys.executable, "-Bu", "tests/release/native_086.py", "offline"],
+                            [sys.executable, "-Bu", "tests/release/native_086.py", "kind"]):
+                subprocess.run(command, env=env, cwd=args.candidate, check=True,
+                               stdout=log, stderr=subprocess.STDOUT)
+        reports = folder / "reports"
+        reports.mkdir(mode=0o700, exist_ok=True)
+        need(not reports.is_symlink(), "Linked reports")
+        key = sha(Path(log.name))
+        dest = reports / key
+        if not dest.exists():
+            shutil.copyfile(log.name, dest)
+        need(sha(dest) == key, "Changed native evidence")
+        receipt.update(platform="linux/" + arch, nativeReportSHA256=key,
+                       pluginSHA256=sha(binary), pluginArchiveSHA256=sha(path),
+                       acceptanceRunID=int(env["GITHUB_RUN_ID"]), acceptanceAttempt=int(env["GITHUB_RUN_ATTEMPT"]))
+
+
+def verify_native_acceptance(folder, manifest, source):
+    result = {}
+    for arch in CPUS:
+        path = folder / ("acceptance-inputs.json" if arch == "amd64" else "acceptance-inputs-arm64.json")
+        data = read(path)
+        need(data["platform"] == "linux/" + arch and data["version"] == NATIVE
+             and all(data[k] == v for k,v in source.items())
+             and data["manifestSHA256"] == sha(folder / "bundle/manifest.json")
+             and data["chartSHA256"] == manifest["chart_archive_sha256"], "Stale native acceptance")
+        archive = folder / "bundle/kubectl-plugin" / plugin["filename"](NATIVE, "linux/" + arch)
+        need(data["pluginArchiveSHA256"] == sha(archive), "Native CLI archive mismatch")
+        with zipfile.ZipFile(archive) as z:
+            need(data["pluginSHA256"] == digest(z.read("kubectl-iacstack")), "Wrong native plugin")
+        evidence_file(folder, data["nativeReportSHA256"])
+        run = gh("actions/runs/" + run_id(data["acceptanceRunID"]))
+        need(run["path"] == ".github/workflows/release.yml" and run["event"] == "workflow_dispatch"
+             and run["head_branch"] == "main" and run["repository"]["full_name"] == REPO
+             and run["head_sha"] == read(folder / "producer.json")["controlPlaneSHA"]
+             and run["conclusion"] == "success", "Native acceptance workflow failed")
+        jobs = gh("actions/runs/" + run_id(data["acceptanceRunID"]) + "/attempts/" +
+                  run_id(data["acceptanceAttempt"]) + "/jobs")["jobs"]
+        need(any(j["name"] == "Private release / prepare-acceptance / " + arch and j["conclusion"] == "success"
+                 for j in jobs), "Native acceptance job missing")
+        for name in targets_for(NATIVE) - {"chart"}:
+            image = data["images"][name]
+            need(image["digest"] == manifest["digests"][name] and image["config"] ==
+                 linux_image_config(folder / "bundle" / name, image["digest"], arch), "Native config mismatch")
+            if name != "controller":
+                record = read(folder / "bundle/native" / arch / (name + "-inventory.json"))
+                need(data["cliSHA256"] == record["binaries"]["usr/local/bin/iacstack"], "Runner CLI mismatch")
+        result[arch] = sha(path)
+    return result
+
+
 def stage(args, scope, source, scope_hash, report):
     need(os.environ.get("GITHUB_WORKFLOW_REF") == REPO + "/.github/workflows/release.yml@refs/heads/main",
          "Stage through the protected GitHub Actions release workflow")
@@ -630,6 +765,13 @@ def stage(args, scope, source, scope_hash, report):
                GITHUB_REPOSITORY=REPO, GITHUB_SERVER_URL="https://github.com",
                GITHUB_STEP_SUMMARY=str(args.private / "private-summary.md"),
                EVIDENCE_RUN_ID=str(next(row["runID"] for row in report["cases"] if row["environment"] == "Kind" and row["event"] != "local")))
+    if args.version == NATIVE:
+        base = private_dir(args.private / "native")
+        env["IACSTACK_NATIVE"] = str(base)
+        for arch in CPUS:
+            part = private_dir(base / arch)
+            record = read(part / "producer.json")
+            need(record == native_identity(part, source, scope_hash), "Mixed or changed native build attempts")
     with (args.private / "private-package.log").open("xb") as log:
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "package"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -657,8 +799,8 @@ def staged_inputs(args, source, scope_hash):
     return bundle, manifest
 
 
-def linux_image_config(bundle, digest_value):
-    """Resolve exactly one linux/amd64 OCI manifest and its config."""
+def linux_image_config(bundle, digest_value, arch="amd64"):
+    need(arch in CPUS, "Invalid Linux architecture")
     def blob(value):
         need(re.fullmatch(r"sha256:[a-f0-9]{64}", value), "Invalid OCI descriptor")
         path = bundle / "blobs/sha256" / value.removeprefix("sha256:")
@@ -666,12 +808,12 @@ def linux_image_config(bundle, digest_value):
         return read(path)
     top = blob(digest_value)
     if "manifests" in top:
-        matches = [m for m in top["manifests"] if m.get("platform", {}).get("os") == "linux" and m.get("platform", {}).get("architecture") == "amd64"]
-        need(len(matches) == 1, "Missing or ambiguous Linux amd64 image")
+        matches = [m for m in top["manifests"] if m.get("platform", {}).get("os") == "linux" and m.get("platform", {}).get("architecture") == arch]
+        need(len(matches) == 1, "Missing or ambiguous Linux image")
         top = blob(matches[0]["digest"])
     config = top["config"]["digest"]
     data = blob(config)
-    need(data.get("os") == "linux" and data.get("architecture") == "amd64", "Wrong image platform")
+    need(data.get("os") == "linux" and data.get("architecture") == arch, "Wrong image platform")
     return config
 
 
@@ -723,11 +865,12 @@ def prepare_acceptance(args, source, scope_hash, scope):
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "load-local"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     images = {}
-    for target in sorted(TARGETS - {"chart"}):
+    arch = cpu() if args.version == NATIVE else "amd64"
+    for target in sorted(targets_for(args.version) - {"chart"}):
         image = "iacstack-" + target + ":" + args.version
         info, = json.loads(subprocess.check_output(["docker", "image", "inspect", image], text=True, env=env))
         labels = info["Config"]["Labels"]
-        config = linux_image_config(bundle / target, manifest["digests"][target])
+        config = linux_image_config(bundle / target, manifest["digests"][target], arch)
         # containerd reports the OCI index ID, classic Docker the config ID.
         index = manifest["digests"][target]
         index_match = info["Id"] == index and (info.get("Descriptor") or {}).get("digest") == index
@@ -735,10 +878,10 @@ def prepare_acceptance(args, source, scope_hash, scope):
              and labels.get("org.opencontainers.image.version") == args.version, "Loaded image bytes/labels differ")
         images[target] = dict(tag=image, config=config, digest=index, localID=info["Id"])
     # Copy the exact packaged CLI from non-running containers, never build it.
-    cli_folder = folder / "acceptance-cli"
+    cli_folder = folder / ("acceptance-cli" if arch == "amd64" else "acceptance-cli-arm64")
     cli_folder.mkdir(mode=0o700, exist_ok=True)
     need(not cli_folder.is_symlink(), "Linked CLI folder")
-    for target in ("runner-terraform", "runner-opentofu"):
+    for target in sorted(images.keys() - {"controller"}):
         with tempfile.TemporaryDirectory(dir=cli_folder, prefix="inspect-") as temp:
             path = Path(temp) / "iacstack"
             cid = subprocess.check_output(["docker", "create", "--pull", "never", images[target]["localID"]], text=True, env=env).strip()
@@ -759,7 +902,9 @@ def prepare_acceptance(args, source, scope_hash, scope):
                    **crd_inventory(args.candidate, source["candidateSHA"], scope["previousVersion"], chart),
                    cliAssets=plugin["asset_hashes"](bundle, scope),
                    chart=str(chart), chartSHA256=sha(chart), images=images, cli=str(cli_folder / "iacstack"), cliSHA256=sha(cli_folder / "iacstack"))
-    receipt_path = folder / "acceptance-inputs.json"
+    if args.version == NATIVE:
+        native_accept(args, arch, source, env, receipt, scope, chart)
+    receipt_path = folder / ("acceptance-inputs.json" if arch == "amd64" else "acceptance-inputs-arm64.json")
     if receipt_path.exists():
         need(read(receipt_path) == receipt, "Prepared acceptance inputs differ")
     else:
@@ -793,33 +938,37 @@ def scan_controller(args, source, scope_hash):
         binary.chmod(0o700)
         need(re.search(r"^Version:\s+" + re.escape(version) + r"$",
                        subprocess.check_output([str(binary), "--version"], text=True), re.M), "Scanner pin/version differs")
-        report = root / "controller.json"
-        env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
-        with (folder / "private-security-scan.log").open("ab") as log:
-            subprocess.run([str(binary), "image", "--input", str(bundle / "controller"), "--platform", "linux/amd64",
-                            "--scanners", "vuln", "--timeout", "10m", "--format", "json", "--output", str(report)],
-                           check=True, env=env, stdout=log, stderr=subprocess.STDOUT)
-        raw = read(report)
-        need(raw.get("SchemaVersion") == 2 and raw.get("Results"), "Scanner emitted no results")
-        vulnerabilities = [v for r in raw["Results"] for v in (r.get("Vulnerabilities") or [])]
-        critical = sum(v["Severity"] == "CRITICAL" for v in vulnerabilities)
-        high_fixable = sum(v["Severity"] == "HIGH" and bool(v.get("FixedVersion")) for v in vulnerabilities)
-        checksum = sha(report)
-        reports = folder / "reports"
-        reports.mkdir(mode=0o700, exist_ok=True)
-        need(not reports.is_symlink(), "Linked private reports")
-        target = reports / checksum
-        if target.exists():
-            need(sha(target) == checksum, "Existing scanner proof differs")
-        else:
-            shutil.copyfile(report, target)
-        receipt = dict(source, schema=1, version=args.version, manifestSHA256=sha(bundle / "manifest.json"),
-                       scannerVersion=version, scannerArchiveSHA256=pinned, digest=manifest["digests"]["controller"],
-                       status="PASS" if critical == high_fixable == 0 else "FAIL", critical=critical,
-                       highFixable=high_fixable, reportSHA256=checksum)
-        write(folder / ("controller-scan-" + checksum + ".json"), receipt)
-        need(receipt["status"] == "PASS", "Existing controller vulnerability threshold failed; private report retained")
-        print("PASS: exact staged controller scan; combine receipt with actual code-security evidence.")
+        for arch in (CPUS if args.version == NATIVE else ("amd64",)):
+            report = root / (arch + ".json")
+            env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
+            with (folder / "private-security-scan.log").open("ab") as log:
+                subprocess.run([str(binary), "image", "--input", str(bundle / "controller"), "--platform", "linux/" + arch,
+                                "--scanners", "vuln", "--timeout", "10m", "--format", "json", "--output", str(report)],
+                               check=True, env=env, stdout=log, stderr=subprocess.STDOUT)
+            raw = read(report)
+            need(raw.get("SchemaVersion") == 2 and raw.get("Results"), "Scanner emitted no results")
+            vulnerabilities = [v for r in raw["Results"] for v in (r.get("Vulnerabilities") or [])]
+            critical = sum(v["Severity"] == "CRITICAL" for v in vulnerabilities)
+            high_fixable = sum(v["Severity"] == "HIGH" and bool(v.get("FixedVersion")) for v in vulnerabilities)
+            checksum = sha(report)
+            reports = folder / "reports"
+            reports.mkdir(mode=0o700, exist_ok=True)
+            need(not reports.is_symlink(), "Linked private reports")
+            target = reports / checksum
+            if target.exists():
+                need(sha(target) == checksum, "Existing scanner proof differs")
+            else:
+                shutil.copyfile(report, target)
+            receipt = dict(source, schema=1, version=args.version, manifestSHA256=sha(bundle / "manifest.json"),
+                           scannerVersion=version, scannerArchiveSHA256=pinned, digest=manifest["digests"]["controller"],
+                           status="PASS" if critical == high_fixable == 0 else "FAIL", critical=critical,
+                           highFixable=high_fixable, reportSHA256=checksum)
+            if args.version == NATIVE:
+                receipt["platform"] = "linux/" + arch
+                check_scan_platform(bundle, arch, receipt, raw, manifest)
+            write(folder / ("controller-scan-" + checksum + ".json"), receipt)
+            need(receipt["status"] == "PASS", "Existing controller vulnerability threshold failed; private report retained")
+            print("PASS: exact staged controller scan; combine receipt with actual code-security evidence.")
 
 
 def check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source, inventory):
@@ -903,11 +1052,14 @@ def packet(args, scope, source, scope_hash):
     chart = bundle / ("iacstack-controller-" + args.version[1:] + ".tgz")
     check_acceptance_receipts(folder, acceptance, manifest, manifest_sha, source,
                               crd_inventory(args.candidate, source["candidateSHA"], scope["previousVersion"], chart))
-    validate_security_reports(folder, security)
+    validate_security_reports(folder, security, manifest)
     evidence_file(folder, docs["reportSHA256"])
     # Whitelist sanitized metadata only. Private paths, case logs, cloud
     # identifiers, full file inventory and scanner reports stay on private disk.
-    return dict(source, schema=1, version=args.version, manifestSHA256=manifest_sha,
+    native = {}
+    if args.version == NATIVE:
+        native["nativeAcceptance"] = verify_native_acceptance(folder, manifest, source)
+    return dict(source, **native, schema=1, version=args.version, manifestSHA256=manifest_sha,
                 bundleIndexSHA256=expected["bundleIndexSHA256"], scopeSHA256=scope_hash,
                 producerSHA256=sha(folder / "producer.json"), qualificationSHA256=expected["qualificationSHA256"],
                 acceptanceSHA256=sha(folder / "acceptance.json"), securitySHA256=sha(folder / "security.json"),
@@ -1002,7 +1154,7 @@ def transfer_verified(args, candidate_sha, manifest_sha, index_sha):
     spec.loader.exec_module(helper)
     helper.check(bundle, manifest_path)
     targets = {t: ("ghcr.io/iacstack/charts/iacstack-controller:" + args.version[1:] if t == "chart"
-                   else "ghcr.io/iacstack/iacstack-" + t + ":" + args.version) for t in sorted(TARGETS)}
+                   else "ghcr.io/iacstack/iacstack-" + t + ":" + args.version) for t in sorted(targets_for(args.version))}
     with tempfile.TemporaryDirectory(prefix="release-auth-", dir=args.private) as temporary:
         config = Path(temporary) / "registry.json"
         config.write_text('{"auths":{}}')
@@ -1056,7 +1208,7 @@ def transfer_verified(args, candidate_sha, manifest_sha, index_sha):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("preflight", "collect-eks", "stage", "prepare-acceptance", "scan-controller", "packet", "authorize", "promote"))
+    parser.add_argument("phase", choices=("preflight", "collect-eks", "native-stage", "stage", "prepare-acceptance", "scan-controller", "packet", "authorize", "promote"))
     parser.add_argument("--version", required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--private", type=Path, required=True)
@@ -1081,7 +1233,9 @@ def main():
         return
     report = qualification(read(args.private / "qualification.json"), scope, source, args.candidate, folder=args.private)
     verify_reports(args.private, report, scope)
-    if args.phase == "stage":
+    if args.phase == "native-stage":
+        native_stage(args, source, scope_hash)
+    elif args.phase == "stage":
         stage(args, scope, source, scope_hash, report)
     elif args.phase == "prepare-acceptance":
         prepare_acceptance(args, source, scope_hash, scope)

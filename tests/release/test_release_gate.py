@@ -205,6 +205,23 @@ class ReleaseGate(unittest.TestCase):
             changed=commit("controller.go", "different")
             with self.assertRaises(ValueError): check(changed)
 
+    def test_086_requires_native_scope_and_four_images(self):
+        scope, manifest, *_ = fixture()
+        scope.update(version=g.NATIVE, previousVersion="v0.8.5",
+                     platforms=["linux/amd64", "linux/arm64"], cliPlatforms=sorted(g.plugin["SUPPORTED"]),
+                     cloudScope=dict(decision="out-of-scope", providerInputsChanged=False, reason="Distribution only"),
+                     qualification=[case for case in scope["qualification"] if case["environment"] == "Kind"])
+        g.scope_check(scope, g.NATIVE, S)
+        for change in (dict(platforms=["linux/amd64"]), dict(previousVersion="v0.8.0"),
+                       dict(cliPlatforms=["linux/amd64"]), dict(cloudScope={})):
+            with self.assertRaises(ValueError):
+                g.scope_check(dict(scope, **change), g.NATIVE, S)
+        manifest.update(version=g.NATIVE)
+        with self.assertRaises(ValueError):
+            g.manifest_check(manifest, g.NATIVE, S)
+        manifest["digests"] = dict(manifest["digests"], **{"runner-ansible": "sha256:" + H})
+        g.manifest_check(manifest, g.NATIVE, S)
+
     def test_generic_next_version(self):
         scope, manifest, report, accept, security, docs, packet, review = fixture()
         g.scope_check(scope,V,S)

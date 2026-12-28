@@ -11,11 +11,21 @@ ROOT = Path(__file__).resolve().parents[2]
 delivery = runpy.run_path(str(ROOT / ".github/ci/reviewed-release.py"))
 g = delivery["gate"]
 WORKFLOW = ".github/workflows/release.yml"
-PHASES = ("stage", "prepare-acceptance", "scan-controller", "packet", "promote", "latest")
+PHASES = ("native-stage", "stage", "prepare-acceptance", "scan-controller", "packet", "promote", "latest")
 
 
 def verify_image_attestations(bundle, digests):
     """Verify BuildKit OCI reference, attestation bytes and SPDX package inventory."""
+    if "runner-ansible" in digests:
+        oci = runpy.run_path(str(ROOT / ".github/ci/native-oci.py"))
+        manifest = g["read"](bundle / "manifest.json")
+        g["need"](manifest["version"] == g["NATIVE"] and set(digests) == g["targets_for"](g["NATIVE"]),
+                  "Invalid native target set")
+        for target in oci["TARGETS"]:
+            for arch in oci["ARCHES"]:
+                oci["inspect"](bundle / target, arch, revision=manifest["source_sha"],
+                               joined=True, expected=digests[target])
+        return
     for image in ("controller", "runner-terraform", "runner-opentofu"):
         layout = bundle / image
         def blob(digest):
@@ -54,6 +64,10 @@ def verify_producer(folder, version):
               and producer["version"] == version, "Official producer run mismatch")
     jobs = g["gh"]("actions/runs/" + str(run["id"]) + "/attempts/" +
                    g["run_id"](producer["producerAttempt"]) + "/jobs")
+    if version == g["NATIVE"]:
+        for arch in g["CPUS"]:
+            g["need"](any(j["name"] == "Private release / native / " + arch and j["conclusion"] == "success"
+                          for j in jobs["jobs"]), "Missing successful native producer")
     g["need"](any(j["name"] == "Private release / stage" and j["conclusion"] == "success"
                   for j in jobs["jobs"]), "Successful build attempt required")
 
@@ -102,10 +116,10 @@ def main():
     g["scope_check"](scope, version, g["source_id"](candidate))
     base = g["private_dir"](Path(os.environ["RELEASE_STORE"]))
     folder = g["private_dir"](base / version / scope["candidateSHA"])
-    if args.phase == "stage":
+    if args.phase in ("stage", "native-stage"):
         g["need"](not g["git"](ROOT, "ls-remote", "--tags", "https://github.com/" + g["REPO"],
                                "refs/tags/" + version), "Existing release tag")
-    if args.phase != "stage":
+    if args.phase not in ("stage", "native-stage"):
         verify_producer(folder, version)
     command = [sys.executable, "-B", str(ROOT / ".github/ci/release-gate.py"), args.phase,
                "--candidate", str(candidate), "--version", version, "--private", str(folder)]

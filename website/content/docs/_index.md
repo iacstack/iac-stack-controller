@@ -8,7 +8,7 @@ IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect a
 
 ## Run your first stack
 
-**[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows.
+**[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows.
 
 [Prefer Tekton, an existing cluster or EKS? Compare the quickstarts.]({{< relref "/docs/getting-started" >}})
 

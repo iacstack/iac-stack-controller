@@ -17,6 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / 'website/static/examples'
 WEB = EXAMPLES / 'terraform-nginx'
+# The two-template migration exercise needs native discovery for both names.
 HELLO = EXAMPLES / 'kind-lab'
 TYPED = ROOT / 'examples/typed-inputs'
 NS, ARGO, DEMO = 'platform-system', 'argo-workflows', 'iacstack-quickstart'
@@ -227,13 +228,13 @@ def migrate(chart, current, previous):
     k('-n', ARGO, 'wait', '--for=condition=Ready', 'pod/inspect-state', '--timeout=120s')
     before = snapshot()
     schemas(chart, True)
-    install(chart, current['controller'], WEB / 'values.yaml')
+    install(chart, current['controller'], HELLO / 'quickstart-values.yaml')
     require(snapshot() == before, 'Upgrade changed legacy identities or state')
     run('helm', 'rollback', RELEASE, '1', '-n', NS, '--wait', '--timeout', '5m')
     ready(previous['controller'])
     schemas(chart, False)
     require(snapshot() == before, 'Rollback changed legacy identities or state')
-    install(chart, current['controller'], WEB / 'values.yaml')
+    install(chart, current['controller'], HELLO / 'quickstart-values.yaml')
     require(snapshot() == before, 'Restoration changed legacy identities or state')
     print('PASS upgrade, rollback and restoration with Terraform and OpenTofu', flush=True)
 
@@ -270,7 +271,7 @@ def exercise(base, profile, prefix='iacstack'):
                     '--set', 'controller.extraEnv[0].name=DEFAULT_REQUEUE_TIME',
                     '--set-string', 'controller.extraEnv[0].value=1s', '--wait', '--timeout', '5m')
                 images = loaded[OLD if legacy else NEW]
-                install(previous if legacy else chart, images['controller'], WEB / 'values.yaml')
+                install(previous if legacy else chart, images['controller'], HELLO / 'quickstart-values.yaml')
                 require(len(crds()) == 7, 'Incorrect CRD count')
                 if not legacy:
                     schemas(chart, False)

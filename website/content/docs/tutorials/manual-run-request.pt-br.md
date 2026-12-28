@@ -4,7 +4,9 @@ description: Confira um pedido sem alterações, um input inválido e uma mudan�
 weight: 66
 ---
 
-**v0.8.5** Continue após [verificar a stack do Argo no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified). Mantenha o terminal aberto.
+Para este exercício com OpenTofu, crie um Kind separado com `kind create cluster --name iacstack-manual --wait 2m` e escolha Argo no guia Kubernetes.
+
+**v0.8.5** Continue após [verificar a stack do Argo no Kind]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#verified). Mantenha o terminal aberto.
 
 ## 1. Confira o alvo e as permissões
 
@@ -92,7 +94,7 @@ kubectl iacstack steps hello-stack -n platform-system
 kubectl iacstack logs hello-stack -n platform-system --step plan
 ```
 
-Repita a [revisão e decisão do Kind]({{< relref "/docs/getting-started/quickstart" >}}#review) para o plano que muda apenas a mensagem da ServiceAccount para `Day two`. A regra de input continua exigindo aprovação, autorização do controller e claim do runner. Após o apply espere `Succeeded / Verified` no recibo.
+Repita a [revisão e decisão do Kind]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#review) para o plano que muda apenas a mensagem da ServiceAccount para `Day two`. A regra de input continua exigindo aprovação, autorização do controller e claim do runner. Após o apply espere `Succeeded / Verified` no recibo.
 
 ```bash
 kubectl iacstack request "$CHANGE" -n platform-system
@@ -105,4 +107,4 @@ O valor declarado continua `Hello from Kind`. A reconciliação contínua pode p
 
 Registre em privado nomes e UIDs dos pedidos, UID do workflow, sequência, tentativa e resultado. Os logs atuais podem mudar para outra execução. `DERIVED_REQUEST` descreve outro mecanismo de reconciliação. Preserve recibos para deduplicação. Nunca exclua um pedido ativo ou incerto para cancelá-lo.
 
-Após encerrar as tentativas, siga a [limpeza do Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup).
+Depois que a execução terminar, remova apenas este cluster descartável com `kind delete cluster --name iacstack-manual`.

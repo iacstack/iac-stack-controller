@@ -4,7 +4,9 @@ description: Check a request without changes, an invalid input and a manually ap
 weight: 66
 ---
 
-**v0.8.5** Continue after [verifying the Argo Kind stack]({{< relref "/docs/getting-started/quickstart" >}}#verified). Keep the same terminal open.
+For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m` and choose Argo in the Kubernetes guide.
+
+**v0.8.5** Continue after [verifying the Argo Kind stack]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#verified). Keep the same terminal open.
 
 ## 1. Check the target and permissions
 
@@ -92,7 +94,7 @@ kubectl iacstack steps hello-stack -n platform-system
 kubectl iacstack logs hello-stack -n platform-system --step plan
 ```
 
-Repeat the [Kind review and decision]({{< relref "/docs/getting-started/quickstart" >}}#review) for the plan changing only the ServiceAccount message to `Day two`. The input rule still requires approval, controller authorization and the runner claim. After apply expect `Succeeded / Verified` on the receipt.
+Repeat the [Kind review and decision]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#review) for the plan changing only the ServiceAccount message to `Day two`. The input rule still requires approval, controller authorization and the runner claim. After apply expect `Succeeded / Verified` on the receipt.
 
 ```bash
 kubectl iacstack request "$CHANGE" -n platform-system
@@ -105,4 +107,4 @@ The declared value remains `Hello from Kind`. Continuous reconciliation can prop
 
 Record request names and UIDs, workflow UID, sequence, attempt and result privately. Current logs can move to a later execution. `DERIVED_REQUEST` describes a separate reconcile slot. Keep receipts for deduplication. Never delete a running or uncertain request to cancel it.
 
-After all attempts close, follow [Kind cleanup]({{< relref "/docs/getting-started/quickstart" >}}#cleanup).
+Once the execution finishes, remove this disposable cluster with `kind delete cluster --name iacstack-manual`.

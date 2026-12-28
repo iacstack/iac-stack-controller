@@ -14,7 +14,7 @@ Para a primeira execução, escolha um dos [seis Quickstarts]({{< relref "/docs/
 
 | Quero… | Receita |
 | --- | --- |
-| Rodar a primeira stack | [Aprove ou rejeite o plano do OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}). |
+| Rodar a primeira stack | [Revise o plano do Terraform para o NGINX]({{< relref "/docs/getting-started/quickstart" >}}). |
 | Comparar workflows com PVC em um cluster novo | [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). |
 | Testar sem revisão manual | [Apply direto com Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}). |
 | Revisar um plano no Argo | [Pause e aprove ou rejeite]({{< relref "/docs/kind-labs" >}}#1-aprovação-manual). É a aprovação nativa do Argo. |

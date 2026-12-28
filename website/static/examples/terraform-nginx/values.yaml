@@ -1,8 +1,23 @@
 controller:
-  stackNamespace: platform-system
-  watchAllNamespaces: false
-workflows: []
-nativeWorkflows:
-  - stackNamespace: platform-system
+  watchAllNamespaces: true
+
+# A single static integration serves stacks in any namespace on v0.8.5.
+workflows:
+  - name: terraform-manual
     namespace: argo-workflows
+    templateRef:
+      name: terraform-manual
     serviceAccountName: iacstack-quickstart
+    contract:
+      authorization: true
+      controllerClaim: true
+      reviewDigest: true
+    parameters:
+      input:
+        intent: intent
+      output:
+        executionProgress: execution-progress
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: execution-binding
+        approvalRequest: approval-request

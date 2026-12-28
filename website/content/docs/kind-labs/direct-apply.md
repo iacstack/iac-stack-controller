@@ -3,6 +3,8 @@ title: Direct apply on Kind
 weight: 20
 ---
 
+For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m` and choose Argo in the Kubernetes guide.
+
 **v0.8.5.** Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
 Direct applies any planned change **without human review**, including destruction. Use it only when the workflow and all authorized requests can be trusted to change the lab. For a human decision use the manual quickstart.
@@ -11,7 +13,7 @@ The template owns the checkout and checks the revision, state binding and saved 
 
 ## 1. Prepare the lab
 
-Complete steps 1–3 of the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) with Argo. Stop before registering the workflow and keep the terminal open.
+Follow steps 1–3 of the [Kubernetes quickstart]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}).
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual
@@ -41,4 +43,4 @@ Expect `Verified` and `Hello from Kind false`.
 
 ## Clean up
 
-After the run closes, [delete only this Kind cluster]({{< relref "/docs/getting-started/quickstart" >}}#cleanup). Deleting the stack alone leaves the ServiceAccount and state volume.
+Once the execution finishes, remove this disposable cluster with `kind delete cluster --name iacstack-manual`.

@@ -4,7 +4,9 @@ description: Altere uma anotação no Kind e revise a correção do OpenTofu.
 weight: 65
 ---
 
-**v0.8.5** Continue no terminal do [lab Argo com Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) após verificar a criação. Para EKS, siga o teste de tag do [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) ou do [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
+Para este exercício com OpenTofu, crie um Kind separado com `kind create cluster --name iacstack-manual --wait 2m` e escolha Argo no guia Kubernetes.
+
+**v0.8.5** Continue no terminal do [lab Argo com Kind]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#verified) após verificar a criação. Para EKS, siga o teste de tag do [Argo]({{< relref "/docs/eks-labs/s3" >}}#cleanup) ou do [Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}#verified).
 
 ## 1. Confirme seu laboratório {#baseline}
 
@@ -92,11 +94,11 @@ kubectl iacstack logs "$STACK" -n "$NS" --step plan
 
 Revise o novo plano antes de decidir. Respeite eventuais janelas de remediação. Após a aprovação, o apply ainda depende de autorização do controller e claim do runner.
 
-**Kind** — repita a [revisão e decisão]({{< relref "/docs/getting-started/quickstart" >}}#review) apenas para restaurar a mensagem. Após o encerramento espere `Hello from Kind` se aprovar ou `Drift lab` se rejeitar.
+**Kind** — repita a [revisão e decisão]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}#review) apenas para restaurar a mensagem. Após o encerramento espere `Hello from Kind` se aprovar ou `Drift lab` se rejeitar.
 
 ```bash
 kubectl --context kind-iacstack-manual -n iacstack-quickstart get serviceaccount hello-stack \
   -o jsonpath='{.metadata.annotations.message}{"\n"}'
 ```
 
-Repita `kubectl iacstack status "$STACK" -n "$NS"` após dois minutos. Confira se o agendamento parou e faça a [limpeza do Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup).
+Repita `kubectl iacstack status "$STACK" -n "$NS"` após dois minutos. Confira se o agendamento parou. Depois que a execução terminar, remova apenas este cluster descartável com `kind delete cluster --name iacstack-manual`.

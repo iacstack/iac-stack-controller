@@ -8,7 +8,7 @@ spec:
     repository: configmap://argo-workflows/nginx-module
     path: nginx
   workflowRef:
-    name: nginx-review
+    name: terraform-manual
   reconciliation:
     driftCheckInterval: 2m
   lifecycle:

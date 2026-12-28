@@ -1,5 +1,5 @@
 {{- $file := .Get 0 -}}
-{{- if not (findRE "^((kind|eks|tekton)-lab|adoption)/[a-z0-9-]+[.](yaml|json)$" $file) -}}
+{{- if not (findRE "^((kind|eks|tekton)-lab|adoption|terraform-nginx)/[a-z0-9-]+[.](yaml|json)$" $file) -}}
   {{- errorf "Unsupported lab file %s" $file -}}
 {{- else -}}
   {{- $source := readFile (printf "static/examples/%s" $file) -}}

@@ -6,4 +6,4 @@ build:
   list: never
 ---
 
-{{< engine-legacy "/docs/getting-started/quickstart" >}}
+{{< engine-legacy "/docs/getting-started/quickstart-kubernetes" >}}

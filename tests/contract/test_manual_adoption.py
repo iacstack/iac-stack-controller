@@ -81,9 +81,49 @@ class ManualGuides(unittest.TestCase):
                 self.assertNotRegex(script, r"(?i)kustomize|configmap|\.html?\b|\.sh\b|git clone|go (build|install)|argo node|curl .*?\|\s*(ba)?sh\b")
                 self.assertNotRegex(script, r"(?m)/main/|:latest\b|:v0\.4\.|/sg-root")
 
+    def test_kind_shared_terraform_workflow(self):
+        base = ROOT / "terraform-nginx"
+        guide = self.page("getting-started/quickstart")
+        commands = "".join(self.kind_pages()["quickstart"])
+        self.assertIn("/{{% quickstart-ref %}}/website/static/examples/terraform-nginx", commands)
+        self.assertNotIn("hello-stack", guide)
+        self.assertIn("kubectl scale deployment iacstack-demo --replicas=5", commands)
+        self.assertIn("0 to add, 1 to change, 0 to destroy", guide)
+        for name in ("values", "resources", "workflow", "module", "stack"):
+            self.assertIn(f'$LAB/{name}.yaml', commands)
+            self.assertIn(f'lab-file "terraform-nginx/{name}.yaml"', guide)
+        values = yaml.safe_load((base / "values.yaml").read_text())
+        self.assertIs(values["controller"]["watchAllNamespaces"], True)
+        alias, = values["workflows"]
+        stack = yaml.safe_load((base / "stack.yaml").read_text())["spec"]
+        self.assertEqual(stack["workflowRef"]["name"], alias["name"])
+        self.assertEqual(stack["reconciliation"]["driftCheckInterval"], "2m")
+        source = yaml.safe_load((base / "module.yaml").read_text())
+        self.assertTrue(source["immutable"])
+        self.assertEqual(stack["sourceRef"]["repository"], "configmap://argo-workflows/" + source["metadata"]["name"])
+        self.assertEqual(source["data"], {f: (base / f).read_text() for f in ("main.tf", "index.html")})
+        raw = (base / "workflow.yaml").read_text()
+        self.assertNotRegex(raw, r"web-stack|nginx|platform-system")
+        flow = yaml.safe_load(raw)
+        self.assertEqual(alias["templateRef"]["name"], flow["metadata"]["name"])
+        self.assertEqual(alias["namespace"], flow["metadata"]["namespace"])
+        self.assertEqual(alias["serviceAccountName"], flow["spec"]["serviceAccountName"])
+        for step in flow["spec"]["templates"]:
+            if "container" in step and sys.platform != "win32":
+                subprocess.run(["bash", "-n"], input=step["container"]["args"][0], text=True, check=True)
+        resources = list(yaml.safe_load_all((base / "resources.yaml").read_text()))
+        role, = [obj for obj in resources if obj["kind"] == "ClusterRole"]
+        binding, = [obj for obj in resources if obj["kind"] == "ClusterRoleBinding"]
+        self.assertEqual(binding["roleRef"]["name"], role["metadata"]["name"])
+        self.assertEqual(binding["subjects"][0]["name"], alias["serviceAccountName"])
+        self.assertEqual(role["rules"], [
+            {"apiGroups": ["iacstack.io"], "resources": ["iacstacks"], "verbs": ["get"]},
+            {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]},
+        ])
+
     def test_quickstart_engine_choices(self):
         sections = r'\{\{< engine-part "(argo|tekton)" >\}\}(.*?)\{\{< engine-part "end" >\}\}'
-        for path in ("getting-started/quickstart", "getting-started/quickstart-kubernetes", "eks-labs/s3"):
+        for path in ("getting-started/quickstart-kubernetes", "eks-labs/s3"):
             for lang in ("", ".pt-br"):
                 source = self.page(path, lang)
                 self.assertEqual(source.count("{{< engine-tabs >}}"), 1)
@@ -157,10 +197,12 @@ class ManualGuides(unittest.TestCase):
                     review = ["approvalState"]
                     completion = "--for=condition=Ready"
                 else:
-                    review = ["kubectl create -f stack.yaml", ".approval.pending}'=true",
+                    create = 'kubectl create -f "$LAB/module.yaml" -f "$LAB/stack.yaml"' if index == "getting-started/quickstart" else "kubectl create -f stack.yaml"
+                    review = [create, ".approval.pending}'=true",
                               ".approval.workflowUID", ".approval.planID"]
                     completion = "execution.closure}"
-                ordered = ["helm install iacstack-controller", *review, "kubectl iacstack plan ",
+                install_cmd = "helm upgrade --install" if index == "getting-started/quickstart" else "helm install"
+                ordered = [install_cmd + " iacstack-controller", *review, "kubectl iacstack plan ",
                            "kubectl iacstack approve ", completion]
                 positions = [script.index(step) for step in ordered]
                 self.assertEqual(positions, sorted(positions))
@@ -200,11 +242,11 @@ class ManualGuides(unittest.TestCase):
         for marker in cleanup:
             position = existing.index(marker, position + 1)
         self.assertNotIn("finalizers", existing)
-        self.assertLess(commands.index("kubectl config current-context"), commands.index("kind delete cluster --name iacstack-manual"))
-        for guide in (commands,existing):
-            for name in KIND_GUIDE["MANIFESTS"]:
-                self.assertTrue((ROOT / "kind-lab" / name).is_file())
-                self.assertIn("/{{% quickstart-ref %}}/website/static/examples/kind-lab/" + name, guide)
+        self.assertLess(commands.index("kubectl config current-context"), commands.index("kind delete cluster --name iacstack-quickstart"))
+        for name in KIND_GUIDE["MANIFESTS"]:
+            self.assertTrue((ROOT / "kind-lab" / name).is_file())
+            self.assertIn("/{{% quickstart-ref %}}/website/static/examples/kind-lab/" + name, existing)
+        for guide in (commands, existing):
             self.assertEqual(guide.count("kubectl iacstack approve "), 1)
             self.assertNotIn("kubectl iacstack reject ", guide)
             self.assertIn(".approval.pending}'=true", guide)

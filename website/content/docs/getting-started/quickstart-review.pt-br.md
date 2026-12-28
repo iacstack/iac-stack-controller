@@ -12,30 +12,30 @@ Conclua a [revisão do plano]({{< relref "/docs/getting-started/quickstart" >}}#
 
 ```bash
 set -e
-test "$(kubectl config current-context)" = kind-iacstack-manual
-kubectl iacstack reject hello-stack -n platform-system --plan-id PLAN_ID
+test "$(kubectl config current-context)" = kind-iacstack-quickstart
+kubectl iacstack reject web-stack -n platform-system --plan-id PLAN_ID
 ```
 
 Aguarde `ApprovalRejected`. Se rejeitou a criação, o último comando deve ficar sem saída. Se rejeitou uma alteração, confira se o valor anterior permanece.
 
 ```bash
-kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
-kubectl -n platform-system get iacstack hello-stack -o jsonpath='{.status.result.reason}{"\n"}'
-kubectl -n iacstack-quickstart get serviceaccount hello-stack --ignore-not-found
+kubectl -n platform-system wait iacstack/web-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
+kubectl -n platform-system get iacstack web-stack -o jsonpath='{.status.result.reason}{"\n"}'
+kubectl -n iacstack-quickstart get deployment iacstack-demo --ignore-not-found
 ```
 
 As duas decisões criam uma `IaCStackApproval` para um plano específico. Após a aprovação, o apply ainda exige autorização do controller e claim do runner. Após rejeitar, siga a [limpeza do Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup).
 
 ## Inspecione uma execução {#diagnostics}
 
-Confira primeiro o contexto. Espere `kind-iacstack-manual`. Liste as stacks e confira os artefatos da execução atual.
+Confira primeiro o contexto. Espere `kind-iacstack-quickstart`. Liste as stacks e confira os artefatos da execução atual.
 
 ```bash
 kubectl config current-context
 kubectl iacstack list -n platform-system
-kubectl iacstack status hello-stack -n platform-system
-kubectl iacstack steps hello-stack -n platform-system
-kubectl iacstack artifacts hello-stack -n platform-system
+kubectl iacstack status web-stack -n platform-system
+kubectl iacstack steps web-stack -n platform-system
+kubectl iacstack artifacts web-stack -n platform-system
 ```
 
 **Plano ausente ou ID diferente** — volte à [revisão]({{< relref "/docs/getting-started/quickstart" >}}#review) e leia o plano atual. Nunca reutilize uma decisão anterior. No Kind o texto está no Workflow. Você dispensa login no Argo.
@@ -45,13 +45,13 @@ kubectl iacstack artifacts hello-stack -n platform-system
 ```bash
 kubectl get storageclass
 kubectl -n argo-workflows get pods,pvc
-kubectl -n platform-system describe iacstack hello-stack
+kubectl -n platform-system describe iacstack web-stack
 ```
 
 **Falha de claim** — verifique a identidade do runner e a permissão de criar claims. Espere `yes` com um administrador do laboratório autorizado a representar o runner.
 
 ```bash
-kubectl -n platform-system get rolebinding iacstack-quickstart-claim
+kubectl get clusterrolebinding iacstack-quickstart-claim
 kubectl -n platform-system auth can-i create iacstackclaims.iacstack.io \
   --as=system:serviceaccount:argo-workflows:iacstack-quickstart
 ```

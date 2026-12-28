@@ -1,7 +1,7 @@
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
-  name: nginx-review
+  name: terraform-manual
   namespace: argo-workflows
 spec:
   serviceAccountName: iacstack-quickstart
@@ -17,7 +17,7 @@ spec:
   volumes:
   - name: module
     configMap:
-      name: nginx-module
+      name: "{{=sprig.trimPrefix('configmap://argo-workflows/', jsonpath(workflow.parameters.intent, '$.intent.sourceRef.repository'))}}"
   - name: backend
     persistentVolumeClaim:
       claimName: iacstack-kind-state
@@ -74,19 +74,25 @@ spec:
         set -euo pipefail
         umask 077
         intent=$(iacstack intent read)
-        repo=configmap://argo-workflows/nginx-module
-        module=nginx
-        # SHA-256 of the two sha256sum records, in this order.
-        revision=a36e531fbebfd1bfd646219dce7ea07fae74fbfe30f75e49d85b3c8913d2455e
-        stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
+        # Use one flat ConfigMap per Terraform module. Keep the reviewed snapshot on the workflow PVC.
+        namespace=$(jq -er '.intent.namespace' <<< "$intent")
+        stack=$(jq -er '.intent.stack' <<< "$intent")
+        stack_uid=$(jq -er '.intent.uid' <<< "$intent")
+        module=$(jq -er '.intent.sourceRef.path' <<< "$intent")
         operation=$(jq -er '.intent.operation' <<< "$intent")
-        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
-          .intent.namespace == "platform-system" and .intent.stack == "web-stack" and
-          (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == "latest" and
-          ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
         intent_hash=$(jq -er '.intentHash' <<< "$intent")
-        root=/state/platform-system/web-stack
+        [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
+        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$module" =~ ^[A-Za-z0-9_][-A-Za-z0-9_.]*$ ]]
+        [[ "$operation" == apply || "$operation" == destroy ]]
+        jq -e '.intent.sourceRef | .version == "latest" and
+          (.repository | test("^configmap://argo-workflows/[a-z0-9][-a-z0-9.]*$"))' <<< "$intent" >/dev/null
+        source_dir="/workspace/source/$module"
+        mkdir -p "$source_dir"
+        cp /module/* "$source_dir/"
+        (cd "$source_dir" && LC_ALL=C bash -c 'sha256sum -- *') > /workspace/source.sha256
+        revision=$(sha256sum /workspace/source.sha256 | cut -d " " -f1)
+        jq -e --arg sha "$revision" '(.pinnedReference // "") | . == "" or . == $sha' <<< "$intent" >/dev/null
+        root="/state/$namespace/$stack"
         owner="$root/owner"
         if [[ ! -e "$owner" ]]; then
           [[ "$operation" == apply && -z "$(jq -r '.binding // empty' <<< "$intent")" ]]
@@ -96,7 +102,7 @@ spec:
         read -r saved_uid volume_id < "$owner"
         [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
         state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo-workflows/iacstack-kind-state/platform-system/web-stack/$stack_uid/$volume_id"
+        binding="pvc:argo-workflows/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
         plan_args=()
         if [[ "$operation" == destroy ]]; then
           [[ -s "$state" ]]
@@ -109,11 +115,9 @@ spec:
           digest=$(sha256sum /workspace/change.plan)
           printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
         }
-        mkdir -p "/workspace/source/$module"
-        cp /module/main.tf /module/index.html "/workspace/source/$module/"
-        [[ "$(cd "/workspace/source/$module" && sha256sum main.tf index.html | sha256sum | cut -d " " -f1)" == "$revision" ]]
+        (cd "$source_dir" && sha256sum -c /workspace/source.sha256)
         iacstack resolve --reference "$revision" --binding "$binding"
-        cd "/workspace/source/$module"
+        cd "$source_dir"
         terraform init -no-color -input=false -backend-config="path=$state"
         terraform validate -no-color
         status=0
@@ -343,24 +347,27 @@ spec:
         set -euo pipefail
         umask 077
         intent=$(iacstack intent read)
-        repo=configmap://argo-workflows/nginx-module
-        module=nginx
-        # SHA-256 of the two sha256sum records, in this order.
-        revision=a36e531fbebfd1bfd646219dce7ea07fae74fbfe30f75e49d85b3c8913d2455e
-        stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
+        # Use one flat ConfigMap per Terraform module. Keep the reviewed snapshot on the workflow PVC.
+        namespace=$(jq -er '.intent.namespace' <<< "$intent")
+        stack=$(jq -er '.intent.stack' <<< "$intent")
+        stack_uid=$(jq -er '.intent.uid' <<< "$intent")
+        module=$(jq -er '.intent.sourceRef.path' <<< "$intent")
         operation=$(jq -er '.intent.operation' <<< "$intent")
-        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
-          .intent.namespace == "platform-system" and .intent.stack == "web-stack" and
-          (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == "latest" and
-          ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
         intent_hash=$(jq -er '.intentHash' <<< "$intent")
-        root=/state/platform-system/web-stack
+        [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
+        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$module" =~ ^[A-Za-z0-9_][-A-Za-z0-9_.]*$ ]]
+        [[ "$operation" == apply || "$operation" == destroy ]]
+        jq -e '.intent.sourceRef | .version == "latest" and
+          (.repository | test("^configmap://argo-workflows/[a-z0-9][-a-z0-9.]*$"))' <<< "$intent" >/dev/null
+        source_dir="/workspace/source/$module"
+        revision=$(sha256sum /workspace/source.sha256 | cut -d " " -f1)
+        jq -e --arg sha "$revision" '(.pinnedReference // "") | . == "" or . == $sha' <<< "$intent" >/dev/null
+        root="/state/$namespace/$stack"
         owner="$root/owner"
         read -r saved_uid volume_id < "$owner"
         [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
         state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo-workflows/iacstack-kind-state/platform-system/web-stack/$stack_uid/$volume_id"
+        binding="pvc:argo-workflows/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
         plan_args=()
         if [[ "$operation" == destroy ]]; then
           [[ -s "$state" ]]
@@ -373,8 +380,8 @@ spec:
           digest=$(sha256sum /workspace/change.plan)
           printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
         }
-        cd "/workspace/source/$module"
-        [[ "$(cd "/workspace/source/$module" && sha256sum main.tf index.html | sha256sum | cut -d " " -f1)" == "$revision" ]]
+        cd "$source_dir"
+        (cd "$source_dir" && sha256sum -c /workspace/source.sha256)
         [[ "$(plan_token)" == "$TOKEN" ]]
         iacstack authorization claim --token "$TOKEN" --timeout 30s
         terraform apply -lock-timeout=30s -input=false -no-color /workspace/change.plan

@@ -59,6 +59,7 @@ def select(requested):
         if "quickstart" in chosen:
             chosen.append("helm-uninstall")
         if group.startswith("tekton/"):
+            chosen = [case for case in chosen if case not in {"setup", "cleanup"}]
             chosen = ["setup", *inventory("tekton", profiles.selection(
                 "tekton-" + group.split("/")[1], " ".join(chosen))), "cleanup"]
         result[group] = [item for item in cases if item in chosen]
@@ -132,7 +133,14 @@ def status(group, cases, log, code, clean):
             elif profiles.MARKER.fullmatch(line):
                 profile = tool if driver == "supplement" else "tekton-" + tool
                 engine, binary, _ = profiles.plan(profile, log.parent)
-                item = profiles.marker(line, profile, engine, binary)
+                if profile == "argo-contracts":
+                    # qualification.py has already normalized the driver's plain markers.
+                    item = line if line in {
+                        profiles.marker(prefix + name + suffix, profile, engine, binary)
+                        for name in profiles.ARGO for prefix, suffix in (("PASS ", ""), ("FAIL ", ":"))
+                    } else None
+                else:
+                    item = profiles.marker(line, profile, engine, binary)
                 if item and item.startswith(("PASS ", "FAIL ")):
                     (passed if item.startswith("PASS ") else failed).add(profiles.evidence_key(profile, item))
     # A failed group cannot contribute isolated passes without stronger job evidence.

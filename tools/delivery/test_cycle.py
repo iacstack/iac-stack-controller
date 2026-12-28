@@ -217,6 +217,51 @@ class Delivery(unittest.TestCase):
             self.assertEqual((record["kind"], record["eks"], record["publication"]),
                              ("NOT_RUN", "NOT_RUN", "DISABLED"))
 
+    def test_complete_ledger_through_the_operator_cli(self):
+        self.cli("freeze", *self.version, *self.binding)
+        frozen = c.binding(self.slot, self.inputs)
+        chain = c.digest(c.encode(frozen))
+        for number, (group, cases) in enumerate(c.catalog().items(), 1):
+            folder = self.slot / "regression" / f"{number:06d}"
+            folder.mkdir(parents=True)
+            driver, tool = group.split("/")
+            markers = []
+            self.assertEqual(c.select([group + "/" + name for name in cases]), {group: cases})
+            for case in cases:
+                if driver == "argo":
+                    markers.append("PASS " + case)
+                    continue
+                if tool == "argo-contracts":
+                    markers.append(c.profiles.marker("PASS " + case, tool, "argo", "terraform"))
+                    continue
+                engine, binary, child, check = driver, tool, "TaskRun", "verified"
+                if driver == "supplement":
+                    engine, binary, _ = c.profiles.plan(tool, folder)
+                    child = "Workflow"
+                    if tool == "typed-inputs":
+                        if case in ("setup", "cleanup"):
+                            child = "none"
+                            check = "both_ready" if case == "setup" else "lab_removed"
+                        else:
+                            engine, case = case.split("/")
+                            binary, child = c.profiles.TYPED[engine]
+                            check = "plan"
+                markers.append(f"PASS case={case} engine={engine} binary={binary} child={child} check={check}")
+            log = folder / "output.log"
+            log.write_text("\n".join(markers) + "\n")
+            receipt = folder / "receipt.json"
+            c.gate["write"](receipt, dict(previous=chain, namespace="regression", group=group,
+                            cases=cases, attempt=number, logSHA256=c.sha(log), exitCode=0, clean=True))
+            chain = c.sha(receipt)
+        result = self.cli("result", *self.binding)
+        self.assertEqual(result["passed"], len(c.ids(c.catalog())))
+        self.assertEqual(result["kind"], "PASS")
+        self.assertEqual(result["publication"], "DISABLED")
+        self.assertEqual(result["eks"], "NOT_RUN")
+        self.assertEqual(self.cli("schedule", *self.binding, "--retry", "failed")["groups"], {})
+        log.write_text("FAIL missing cleanup")
+        self.cli("result", *self.binding, succeeds=False)
+
     def test_channels_and_scope(self):
         for version in ("v01.2.3", "latest", "v1.2.3-rc.0", "v1.2.2", "v1.2.3+foo"):
             self.cli("plan", "--version", version, "--previous", "v1.2.2", succeeds=False)

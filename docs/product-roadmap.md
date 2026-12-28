@@ -135,24 +135,97 @@ A minimal intent should need only the resource identity and source reference, wh
 
 ### H. Native Argo workflows by default in Helm
 
-**Target for new v0.8.7 installations.** Install the controller without a custom values file. A platform operator can then publish compatible Argo WorkflowTemplates independently with `kubectl apply`. Stack authors select a template by its Kubernetes name in `spec.workflowRef.name`. Adding a template requires no Helm upgrade.
+**Target for fresh v0.8.7 installations.** Install the controller without `-f`. Let operators publish compatible Argo WorkflowTemplates separately with `kubectl apply`. Stack authors choose a template by its Kubernetes name in `spec.workflowRef.name`. Adding another compatible template requires no Helm upgrade.
 
-In v0.8.5, `watchAllNamespaces` already defaults to true. It controls which stacks the controller observes. Native lookup still requires an exact stack namespace profile, and the chart defaults to a static alias. Propose these defaults for fresh installs with Argo available.
+#### Chart defaults
+
+The [v0.8.5 values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/charts/iacstack-controller/values.yaml) and [main at 58a538c](https://github.com/iacstack/iac-stack-controller/blob/58a538c6bae1f5841fdc5d273c712a3741d73e4f/charts/iacstack-controller/values.yaml) are identical, although main identifies the chart as 0.8.6. Keep the deployment, image, controller identity, watch scope, concurrency, election, logging and resource defaults. Replace the bundled static alias with native discovery for new installs. Use the following public Helm values for new installations.
 
 ```yaml
+replicaCount: 2
+image:
+  repository: ghcr.io/iacstack/iacstack-controller
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+
 controller:
   watchAllNamespaces: true
+  stackNamespace: ""
+  workers: 4
+  leaderElection: true
+
+argo:
+  namespace: argo
+  serviceAccountName: iacstack-runner
+
+defaultWorkflow: ""
 workflows: []
+nativeWorkflows: []
+
+logLevel: info
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+```
+
+#### Installation and placement
+
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.7 -n iacstack-system --create-namespace --wait
+```
+
+- Helm `-n` chooses the controller release namespace. An empty `controller.stackNamespace` resolves to that namespace for the leader election lease and, when cluster-wide watch is disabled, the single watched namespace. With the default watch, a stack author can choose any existing namespace using `kubectl apply -n dev -f stack.yaml` when the manifest omits `metadata.namespace`.
+- `argo.namespace` selects the WorkflowTemplate and Workflow namespace. Default to `argo`. For an existing installation in `argo-workflows`, append `--set argo.namespace=argo-workflows`. Allow `--set argo.serviceAccountName=terraform-runner` independently. Render the controller's Argo RBAC in the effective workflow namespace. These options do not install or relocate Argo.
+- `serviceAccount` configures the controller identity. `argo.serviceAccountName` identifies the externally managed runner account in the Argo namespace. Keep WorkflowTemplates, runner RBAC, state storage and infrastructure credentials outside the chart. The infrastructure module determines its deployment targets.
+
+#### Effective controller configuration
+
+On fresh installs with no explicit integrations, the chart must generate the following profile from the two `argo` values. The empty lists above represent user overrides. Users should never have to supply both this profile and the shorthand.
+
+```yaml
 nativeWorkflows:
-  - stackNamespace: "*"
-    namespace: argo-workflows
+  - engine: argo
+    stackNamespace: "*"
+    namespace: argo
     serviceAccountName: iacstack-runner
 ```
 
-- **Resolution.** Preserve precedence for explicitly configured static aliases. For native lookup, prefer the exact stack namespace profile over one global fallback. The wildcard matches observed stack namespaces only. It never expands the workflow namespace, runner identity or watch scope. Reject duplicate profiles. If an exact profile lacks the requested template or fails validation, stop without falling back to a different identity.
-- **Ownership.** Keep templates, runner ServiceAccounts, runner RBAC, state storage and infrastructure permissions outside the controller chart. Document who can publish templates and which stacks may use the shared runner. Support disabling the fallback and configuring dedicated profiles for isolated teams. Keep Tekton explicitly configurable.
-- **Compatibility.** Preserve existing static aliases, default workflow selection, namespace profiles and active attempts on upgrade. Document the migration and rollback path for installations relying on implicit chart defaults. Verify that an upgrade cannot silently redirect a stack to a different template or runner. Preserve review digests, explicit approval, controller claims and state isolation. This change only selects workflow profiles and leaves cross-namespace resource binding out of scope.
-- **Acceptance.** On a fresh Kind cluster, install Argo and the packaged chart without `-f` or workflow overrides. Apply runner resources and a Git-backed Terraform template separately. Run NGINX from one stack namespace, approve the plan through the CLI and verify drift repair from five replicas to two. Add a second template and run a different stack from another namespace without changing the Helm release. Test exact overrides, missing templates, restricted watches, legacy upgrades and Tekton regression. Update the chart reference and both Quickstart languages with the tested commands.
+- The wildcard is a proposed v0.8.7 feature. v0.8.5 requires an exact stack namespace. Match only namespaces inside the controller's watch scope. A wildcard never expands the workflow namespace, runner identity or watch scope.
+- Explicit `workflows` or `nativeWorkflows` lists take precedence over shorthand generation. Do not inject an additional global profile into restricted, legacy or Tekton configurations. Allow operators to declare a global profile alongside exact overrides explicitly. Reject duplicate scopes. Keep explicit static aliases first, then exact native profiles, then a global fallback. A failed lookup or validation within an exact profile must stop there.
+- In native-only mode require `spec.workflowRef.name` and resolve it against the selected profile. No template named `iacstack` is required. Document who can publish templates and which stacks may use the shared runner.
+
+#### Preserve the execution contract
+
+The v0.8.5 chart ships one implicit default alias, `iacstack`, with `namespaceMode: stack`, template `iacstack`, account `iacstack-executor` and `contract.authorization: true`. Its input and output keys already use the current contract. The values map those roles to Argo parameter names. Preserve the following mappings for existing integrations and use the [native defaults](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/internal/controller/native.go) for new native templates.
+
+| Contract role | v0.8.5 bundled alias | Native Argo default |
+| --- | --- | --- |
+| `input.intent` | `intent` | `intent` |
+| `output.executionProgress` | `execution-state` | `execution-progress` |
+| `output.authorizationRequest` | `authorization-request` | `authorization-request` |
+| `output.executionResult` | `execution-result` | `execution-result` |
+| `output.executionBinding` | `resolved-source` | `execution-binding` |
+| `output.approvalRequest` | Unmapped | `approval-request` |
+
+Keep technical authorization enabled, preserve controller claims and review digest verification, and retain explicit human decisions for templates that request approval. Technical authorization alone does not request manual approval. Native users should not need to repeat these mappings in Helm.
+
+#### Acceptance and migration
+
+- Verify rendered values, controller RBAC and execution on Kind with the packaged chart and Argo in `argo` without `-f`. Repeat with a different release namespace, Argo namespace and runner account using the flags above. Check that no controller binding remains in the wrong namespace.
+- Apply runner resources and a Git-backed Terraform template separately. Run NGINX from one stack namespace, approve the plan through the CLI and verify drift repair from five replicas to two. Add a second template and run a different stack from another namespace without changing the Helm release.
+- Test exact overrides, missing templates, duplicate profiles, restricted watches, explicit static aliases and Tekton. Preserve default alias selection, active attempts, state isolation and namespace profiles during upgrades and rollback. Include installations relying on implicit v0.8.5 defaults. Require an explicit migration before changing an existing execution target or identity. This feature leaves cross-namespace resource binding out of scope.
+- Update the chart reference and both Quickstart languages. Align the Argo install, runner resources, bindings, PVCs and templates with `argo` before removing the temporary `-f` line. Keep a documented override for labs using `argo-workflows`. Leave the published v0.8.5 procedure usable until the new chart is available.
 
 **Out of scope:** novel automation engines, new operations/CRDs, new policy packs, new commercial features, cross-namespace binding, implicit cascading Apply and unrelated refactors. Do not make all future 1.0 opportunities prerequisites for 0.8.7. Success is an understandable beta API with verified backward compatibility and no unintended change in infrastructure or governance.
 

@@ -44,7 +44,7 @@ kubectl iacstack artifacts web-stack -n "$STACK_NS"
 
 ```bash
 kubectl get storageclass
-kubectl -n argo-workflows get pods,pvc
+kubectl -n argo get pods,pvc
 kubectl -n "$STACK_NS" describe iacstack web-stack
 ```
 
@@ -53,7 +53,7 @@ kubectl -n "$STACK_NS" describe iacstack web-stack
 ```bash
 kubectl get clusterrolebinding iacstack-quickstart-claim
 kubectl -n "$STACK_NS" auth can-i create iacstackclaims.iacstack.io \
-  --as=system:serviceaccount:argo-workflows:iacstack-runner
+  --as=system:serviceaccount:argo:iacstack-runner
 ```
 
 Mantenha os logs brutos privados. Para outros cenários, use laboratórios separados de [apply direto]({{< relref "/docs/kind-labs/direct-apply" >}}) ou [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}).

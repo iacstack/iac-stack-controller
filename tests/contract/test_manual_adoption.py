@@ -128,7 +128,9 @@ class ManualGuides(unittest.TestCase):
         self.assertNotIn("namespace", manifest["metadata"])
         self.assertNotIn("stackNamespace", values["controller"])
         self.assertEqual(alias["serviceAccountName"], "iacstack-runner")
-        self.assertEqual(alias["namespace"], "argo-workflows")
+        self.assertEqual(alias["namespace"], "argo")
+        self.assertIn("-n argo --create-namespace --wait", commands)
+        self.assertEqual((base / "workflow.yaml").read_text().count("pvc:argo/iacstack-kind-state/"), 2)
         self.assertIn("STACK_NS=iacstack-quickstart", commands)
         for action in ("plan", "status", "approve"):
             self.assertIn(f'kubectl iacstack {action} web-stack -n "$STACK_NS"', commands)
@@ -232,7 +234,8 @@ class ManualGuides(unittest.TestCase):
                     self.assertIn(f"VERSION={version}", setup + script)
                     self.assertIn('--version "${VERSION#v}"', script)
                 else:
-                    self.assertIn("--version " + version[1:] + " -n platform-system", script)
+                    namespace = "iacstack-system" if index == "getting-started/quickstart" else "platform-system"
+                    self.assertIn("--version " + version[1:] + " -n " + namespace, script)
                     self.assertIn("/docs/getting-started/install-cli", self.page(index))
                     self.assertIn("Verified", self.page(index))
                     self.assertIn("execution.closure}'=Confirmed", script)

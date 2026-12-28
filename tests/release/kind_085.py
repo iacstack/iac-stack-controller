@@ -154,10 +154,12 @@ def argo_examples(cluster, cli, images, legacy):
     account = yaml.safe_load((HELLO / 'quickstart-values.yaml').read_text())['nativeWorkflows'][0]['serviceAccountName']
     resources = list(yaml.safe_load_all((WEB / 'resources.yaml').read_text()))
     for obj in resources:
+        if obj['metadata'].get('namespace') == 'argo':
+            obj['metadata']['namespace'] = ARGO
         if obj['kind'] == 'ServiceAccount':
             obj['metadata']['name'] = account
         elif obj['kind'].endswith('Binding'):
-            obj['subjects'][0]['name'] = account
+            obj['subjects'][0].update(name=account, namespace=ARGO)
     k('apply', '-f', '-', data=yaml.safe_dump_all(resources))
     run(cli, 'contract', 'validate', WEB / 'workflow.yaml')
     for manifest, tool in [(WEB / 'workflow.yaml', 'terraform'), (HELLO / 'quickstart-manual.yaml', 'opentofu')]:
@@ -169,7 +171,12 @@ def argo_examples(cluster, cli, images, legacy):
                     obj['roleRef']['name'] += '-hello'
             elif obj['kind'] == 'WorkflowTemplate':
                 if tool == 'terraform':
+                    obj['metadata']['namespace'] = ARGO
                     obj['spec']['serviceAccountName'] = account
+                    for step in obj['spec']['templates']:
+                        if step['name'] in ('plan', 'apply'):
+                            args = step['container']['args']
+                            args[0] = args[0].replace('pvc:argo/', f'pvc:{ARGO}/')
                 containers = [t['container'] for t in obj['spec']['templates'] if 'container' in t]
                 require(len(containers) == 4, 'Missing runner step')
                 for c in containers:

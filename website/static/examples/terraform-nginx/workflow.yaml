@@ -2,7 +2,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
 metadata:
   name: terraform-manual
-  namespace: argo-workflows
+  namespace: argo
 spec:
   serviceAccountName: iacstack-runner
   entrypoint: pipeline
@@ -100,7 +100,7 @@ spec:
         read -r saved_uid volume_id < "$owner"
         [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
         state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo-workflows/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
+        binding="pvc:argo/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
         plan_args=()
         if [[ "$operation" == destroy ]]; then
           [[ -s "$state" ]]
@@ -363,7 +363,7 @@ spec:
         read -r saved_uid volume_id < "$owner"
         [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
         state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo-workflows/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
+        binding="pvc:argo/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
         plan_args=()
         if [[ "$operation" == destroy ]]; then
           [[ -s "$state" ]]

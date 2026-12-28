@@ -34,7 +34,7 @@ The lab runner can read stacks and create claims in every namespace. Workflow re
 ```bash
 helm install argo-workflows argo-workflows \
   --repo https://argoproj.github.io/argo-helm \
-  -n argo-workflows --create-namespace --wait
+  -n argo --create-namespace --wait
 ```
 
 {{< engine-part "end" >}}
@@ -57,14 +57,14 @@ kubectl -n tekton-pipelines wait --for=condition=Available --timeout=5m \
 
 {{< engine-part "argo" >}}
 
-The Helm flag `-n platform-system` selects where to install the controller. You can choose another namespace at installation. In v0.8.5, `-f` configures the `terraform-manual` alias to use the template and the `iacstack-runner` account in `argo-workflows`. Stacks from any namespace can use this alias. Wait for `STATUS: deployed`.
+The Helm flag `-n iacstack-system` selects where to install the controller. You can choose another namespace at installation. In v0.8.5, `-f` configures the `terraform-manual` alias to use the template and the `iacstack-runner` account in `argo`. Stacks from any namespace can use this alias. Wait for `STATUS: deployed`.
 
 {{< lab-file "terraform-nginx/values.yaml" >}}
 
 ```bash
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 -n platform-system --create-namespace --wait \
+  --version 0.8.5 -n iacstack-system --create-namespace --wait \
   -f "$LAB/values.yaml"
 ```
 

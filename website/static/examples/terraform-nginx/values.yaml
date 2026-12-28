@@ -5,7 +5,7 @@ controller:
 # Use one shared Argo alias so kubectl -n can select any stack namespace.
 workflows:
   - name: terraform-manual
-    namespace: argo-workflows
+    namespace: argo
     templateRef:
       name: terraform-manual
     serviceAccountName: iacstack-runner

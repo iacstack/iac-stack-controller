@@ -148,7 +148,7 @@ def ready(image):
             and p['status']['containerStatuses'][0]['ready'] for p in live), 'Unexpected running controller')
 
 
-def argo_examples(cluster, cli, images, legacy):
+def argo_examples(cluster, cli, images, legacy, version_tag=NEW):
     k('apply', '-f', WEB / 'resources.yaml')
     k('create', 'configmap', 'nginx-module', '-n', ARGO, '--from-file=' + str(WEB / 'main.tf'),
       '--from-file=' + str(WEB / 'index.html'))
@@ -165,7 +165,7 @@ def argo_examples(cluster, cli, images, legacy):
                 containers = [t['container'] for t in obj['spec']['templates'] if 'container' in t]
                 require(len(containers) == 4, 'Missing runner step')
                 for c in containers:
-                    require(c['image'] == f'ghcr.io/iacstack/iacstack-runner-{tool}:{NEW}', 'Wrong version')
+                    require(c['image'] == f'ghcr.io/iacstack/iacstack-runner-{tool}:{version_tag}', 'Wrong version')
                     c.update(image=images['runner-' + tool], imagePullPolicy='Never')
             else:
                 continue
@@ -238,13 +238,13 @@ def migrate(chart, current, previous):
     print('PASS upgrade, rollback and restoration with Terraform and OpenTofu', flush=True)
 
 
-def exercise(base, profile, prefix='iacstack'):
+def exercise(base, profile, prefix='iacstack', version_tag=NEW):
     cluster = 'release-085-' + uuid.uuid4().hex[:10]
     legacy = profile == 'upgrade'
     cli = base / 'kubectl-iacstack'
-    chart = base / 'iacstack-controller-0.8.5.tgz'
+    chart = base / f'iacstack-controller-{version_tag[1:]}.tgz'
     previous = base / 'iacstack-controller-0.8.0.tgz'
-    require(run(cli, 'version') == 'kubectl-iacstack ' + NEW, 'Incorrect packaged CLI')
+    require(run(cli, 'version') == 'kubectl-iacstack ' + version_tag, 'Incorrect packaged CLI')
     require(hashlib.sha256((base / 'argo.tgz').read_bytes()).hexdigest() ==
             'df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5', 'Argo chart changed')
     if legacy:
@@ -259,24 +259,24 @@ def exercise(base, profile, prefix='iacstack'):
                 '--kubeconfig', os.environ['KUBECONFIG'], '--wait', '3m')
             require(k('config', 'current-context') == 'kind-' + cluster, 'Incorrect context')
             loaded = {}
-            for version in ([OLD, NEW] if legacy else [NEW]):
+            for version in ([OLD, version_tag] if legacy else [version_tag]):
                 images = {t: f'{prefix}-{t}:{version}' for t in ('controller', 'runner-terraform', 'runner-opentofu')}
                 run('kind', 'load', 'docker-image', '--name', cluster, *images.values())
                 loaded[version] = images
             if profile == 'tekton':
-                tekton(base, chart, loaded[NEW])
+                tekton(base, chart, loaded[version_tag])
             else:
                 run('helm', 'install', 'argo-workflows', base / 'argo.tgz', '-n', ARGO, '--create-namespace',
                     '--set', 'controller.extraEnv[0].name=DEFAULT_REQUEUE_TIME',
                     '--set-string', 'controller.extraEnv[0].value=1s', '--wait', '--timeout', '5m')
-                images = loaded[OLD if legacy else NEW]
+                images = loaded[OLD if legacy else version_tag]
                 install(previous if legacy else chart, images['controller'], WEB / 'values.yaml')
                 require(len(crds()) == 7, 'Incorrect CRD count')
                 if not legacy:
                     schemas(chart, False)
-                argo_examples(cluster, cli, images, legacy)
+                argo_examples(cluster, cli, images, legacy, version_tag)
                 if legacy:
-                    migrate(chart, loaded[NEW], loaded[OLD])
+                    migrate(chart, loaded[version_tag], loaded[OLD])
         finally:
             run('kind', 'delete', 'cluster', '--name', cluster, '--kubeconfig', os.environ['KUBECONFIG'])
             require(cluster not in run('kind', 'get', 'clusters').split()

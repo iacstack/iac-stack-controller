@@ -7,7 +7,7 @@ weight: 5
 
 **[Publique uma página NGINX com Terraform no Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Revise o plano no Argo Workflows, aprove pela CLI e abra a página no navegador. Depois, altere o número de réplicas de duas para cinco e aprove a correção do drift. Para os tutoriais com `hello-stack`, use o [laboratório com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
 
-## Escolha um quickstart da v0.8.5
+## Escolha um quickstart da v0.8.6
 
 | Ambiente | Argo Workflows | Tekton Pipelines | O que você precisa |
 | --- | --- | --- | --- |

@@ -57,7 +57,7 @@ def control_path(name):
             name.startswith('var/lib/dpkg/status.d/') and not name.endswith('.md5sums'))
 
 
-def package_rows(text, notice, *, allow_missing_status=False):
+def package_rows(text, notice, *, allow_missing_status=False, arch="amd64"):
     rows = []
     for fields in controls(text):
         require('status' in fields or allow_missing_status, 'Missing installed package status')
@@ -67,7 +67,7 @@ def package_rows(text, notice, *, allow_missing_status=False):
         require(re.fullmatch('[a-z0-9][a-z0-9+.-]*', package) is not None, 'Invalid package name')
         require(re.fullmatch('[0-9][A-Za-z0-9.+:~_-]*', version) is not None, 'Invalid package version')
         architecture = fields.get('architecture')
-        require(architecture in {'all', 'amd64'}, 'Unexpected package architecture')
+        require(arch in {'amd64', 'arm64'} and architecture in {'all', arch}, 'Unexpected package architecture')
         source = re.fullmatch(r'([a-z0-9][a-z0-9+.-]*)(?:\s+\(([0-9][A-Za-z0-9.+:~_-]*)\))?',
                               fields.get('source', package))
         require(source is not None, 'Invalid package source identity')
@@ -144,7 +144,7 @@ class FlatExport:
     def digest(self, path):
         return self.hashes.get(self.resolve(path))
 
-    def packages(self):
+    def packages(self, *, arch="amd64"):
         result = []
         for name, content in sorted(self.data.items()):
             if name.startswith('var/lib/dpkg/status.d/') and name.endswith('.md5sums'):
@@ -152,7 +152,7 @@ class FlatExport:
             if control_path(name):
                 result.extend(package_rows(content.decode(),
                     lambda package: self.read('usr/share/doc/' + package + '/copyright'),
-                    allow_missing_status=name.startswith('var/lib/dpkg/status.d/')))
+                    arch=arch, allow_missing_status=name.startswith('var/lib/dpkg/status.d/')))
         require(result and len({x['package'] for x in result}) == len(result),
                 'Missing or duplicate installed package inventory')
         return sorted(result, key=lambda x: x['package'])

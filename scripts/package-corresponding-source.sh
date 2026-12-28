@@ -39,7 +39,7 @@ while IFS=$'\t' read -r module module_version; do
   cp "$source_zip" "$target"
   sha256sum "$target" >> corresponding-source-dependencies/SHA256SUMS
 done < _corresponding-source-legal/go-modules.tsv
-# Only this project's three published linux/amd64 images use this index.
+# Preserve historical indexes and select native source closure by exact release.
 # Original archives remain opaque; every copy is checked against public pins.
 if [[ "$name" == iac-stack-controller && -f licensing/upstream-source-index.json ]]; then
   upstream_args=(--index licensing/upstream-source-index.json --output corresponding-source-upstream)
@@ -52,7 +52,11 @@ if [[ "$name" == iac-stack-controller && -f licensing/upstream-source-index.json
     1) metadata_args+=(--offline);;
     *) echo 'IACSTACK_SOURCE_OFFLINE must be 0 or 1.' >&2; exit 1;;
   esac
-  python3 scripts/collect-upstream-sources.py "${upstream_args[@]}"
+  if [[ "$release_version" == v0.8.6 ]]; then
+    python3 -B scripts/collect-native-runner-sources.py --include-system "${upstream_args[@]:2}"
+  else
+    python3 scripts/collect-upstream-sources.py "${upstream_args[@]}"
+  fi
   python3 scripts/package-go-module-metadata.py collect --source "$PWD" \
     --output "$PWD/corresponding-source-module-metadata" "${metadata_args[@]}"
 fi
@@ -64,7 +68,7 @@ Use the Go version in SOURCE_TOOLCHAIN. From this source directory:
 Controller: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -mod=vendor -trimpath -ldflags='-s -w' -o manager ./cmd
 Controller CLI: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -mod=vendor -trimpath -ldflags='-s -w' -o iacstack ./cmd/iacstack
 Policy Gate (amd64 or arm64): VERSION=$(cat SOURCE_VERSION); CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -mod=vendor -trimpath -ldflags="-X main.version=$VERSION" -o iac-policy-gate ./cmd/iac-policy-gate
-Run the commands for this project only; see go.mod for its name. The repository includes build/install scripts. Full upstream module archives accompany the offline vendor directory. Preserve individual third-party notices; see THIRD_PARTY_NOTICES.md and _corresponding-source-legal/. Unmodified general-purpose tools and system libraries are not vendored here. Website/base-image source and distribution review remains artifact-specific. For Controller archives with licensing/upstream-source-index.json, corresponding-source-upstream/ contains verified original Terraform/OpenTofu sources, their module archives and the indexed Debian source descriptors/originals/patches. SOURCEINDEX.json identifies exact versions, public origins and hashes; retain each original's terms. This bounded linux/amd64 set is checked against the final three image targets before bundle export. It does not include optional Day2/Policy Gate extensions or claim all toolchain sources, future artifact applicability, legal approval or public availability. See licensing/upstream-source-delivery.md for source access and inventory updates.
+Run the commands for this project only; see go.mod for its name. The repository includes build/install scripts. Full upstream module archives accompany the offline vendor directory. Preserve individual third-party notices; see THIRD_PARTY_NOTICES.md and _corresponding-source-legal/. Unmodified general-purpose tools and system libraries are not vendored here. Website/base-image source and distribution review remains artifact-specific. For Controller archives with licensing/upstream-source-index.json, corresponding-source-upstream/ contains verified original Terraform/OpenTofu sources, their module archives and the indexed Debian source descriptors/originals/patches. SOURCEINDEX.json identifies exact versions, public origins and hashes; retain each original's terms. For v0.8.6, SOURCEINDEX.json covers all four images on Linux amd64 and arm64, including Python, pip and the Ansible dependency sources. Earlier indexes cover three Linux amd64 images. It does not include optional Day2/Policy Gate extensions or claim all toolchain sources, future artifact applicability, legal approval or public availability. See licensing/upstream-source-delivery.md for source access and inventory updates.
 NOTES
 if [[ -d corresponding-source-module-metadata ]]; then
   cat >> SOURCE_BUILD_NOTES <<'READONLY'

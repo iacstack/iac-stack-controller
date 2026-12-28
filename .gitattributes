@@ -1,3 +1,7 @@
 # Preserve upstream notice bytes, including original line endings/whitespace.
 licensing/engines/*-NOTICES.txt -text -whitespace linguist-generated=true
 licensing/engines/*.json linguist-generated=true
+licensing/native/*-NOTICES.txt -text -whitespace linguist-generated=true
+licensing/native/*.json linguist-generated=true
+LICENSES/terraform-1.17.3.txt -text -whitespace
+LICENSES/opentofu-1.13.13.txt -text -whitespace

@@ -4,9 +4,9 @@ description: Create a ServiceAccount on Kind with OpenTofu, manual approval and 
 weight: 15
 ---
 
-**v0.8.5 · Tekton Pipelines** Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
+**v0.8.6 · Tekton Pipelines** Create a ServiceAccount on Kind with OpenTofu, manual approval and local PVCs.
 
-Use one empty directory in Bash on Linux/WSL amd64 with kubectl, Helm 3+, curl, sed, jq, unzip and sha256sum. Stop on error. Have the platform’s **HTTPS kit URL, commit SHA and extended runner image digest** ready. The base runner lacks Python 3 and kubectl. This path runs without Argo.
+Use one empty directory in Bash on Linux/WSL amd64 or ARM64 with kubectl, Helm 3+, curl, sed, jq, unzip and sha256sum. Stop on error. Have the platform’s **HTTPS kit URL, commit SHA and extended runner image digest** ready. The base runner lacks Python 3 and kubectl. This path runs without Argo.
 
 {{< quickstart-section "/docs/getting-started/tekton-setup" "tekton-kit" "tekton-install" "Platform setup · prepare the kit and runner if needed" >}}
 
@@ -18,10 +18,15 @@ Start Docker. Stop if `tekton-lab` already exists. Use a separate kubeconfig for
 
 ```sh
 set -e
-curl -fsSL https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64 -o kind-linux-amd64
-printf '%s\n' '517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889  kind-linux-amd64' | sha256sum -c -
+case "$(uname -m)" in
+  x86_64) ARCH=amd64; SUM=517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889 ;;
+  aarch64|arm64) ARCH=arm64; SUM=7ea2de9d2d190022ed4a8a4e3ac0636c8a455e460b9a13ccf19f15d07f4f00eb ;;
+  *) exit 1 ;;
+esac
+curl -fsSL "https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-$ARCH" -o kind-linux
+printf '%s  kind-linux\n' "$SUM" | sha256sum -c -
 mkdir -p "$HOME/.local/bin"
-install -m 0755 kind-linux-amd64 "$HOME/.local/bin/kind"
+install -m 0755 kind-linux "$HOME/.local/bin/kind"
 export PATH="$HOME/.local/bin:$PATH"
 kind version
 ```
@@ -47,9 +52,9 @@ kubectl get storageclass standard
 PROFILE=pvc SC=standard
 ```
 
-Skip the installation if `kubectl iacstack version` already prints `kubectl-iacstack v0.8.5`.
+Skip the installation if `kubectl iacstack version` already prints `kubectl-iacstack v0.8.6`.
 
-{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Install the v0.8.5 plugin" >}}
+{{< quickstart-section "/docs/getting-started/install-cli" "plugin-download" "plugin-related" "Install the v0.8.6 plugin" >}}
 
 ## 2. Install Tekton and the controller
 

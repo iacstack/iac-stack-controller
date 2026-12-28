@@ -17,7 +17,7 @@ iacstack generate workflow --preset policy-gate --name reviewed
 
 | Option | Default and scope |
 |---|---|
-| `--engine`, `--tool` | argo or tekton, terraform 1.17.2 or opentofu 1.13.11. First in each pair is the default. |
+| `--engine`, `--tool` | argo or tekton, terraform 1.17.3 or opentofu 1.13.13. First in each pair is the default. |
 | `--preset` | manual-approval by default. direct-apply omits business review. policy-gate delegates routing. |
 | `--backend` | pvc with `--storage-class standard` describes existing storage. s3 needs `--region` and `--bucket`, with `--state-prefix iacstack` by default. |
 | `--name`, `--output` | TOOL-ENGINE-BACKEND-PRESET, maximum 55 DNS label characters. The directory defaults to this name. |

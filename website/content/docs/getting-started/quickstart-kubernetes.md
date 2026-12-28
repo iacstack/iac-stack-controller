@@ -4,13 +4,13 @@ description: Use OpenTofu and manual approval in an isolated test cluster you al
 weight: 9
 ---
 
-**v0.8.5 · Argo Workflows** Review one OpenTofu change. Approval creates the `hello-stack` ServiceAccount in `iacstack-quickstart`. Verify the message `Hello from Kind` on the account. Use sample data only, as Workflow readers can see the plan.
+**v0.8.6 · Argo Workflows** Review one OpenTofu change. Approval creates the `hello-stack` ServiceAccount in `iacstack-quickstart`. Verify the message `Hello from Kind` on the account. Use sample data only, as Workflow readers can see the plan.
 
 ## 1. Prepare your session
 
-Use Bash on Linux or WSL x86-64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, curl, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
+Use Bash on Linux or WSL x86-64 or ARM64 in an empty directory. Keep the same terminal open and stop on any error. Install kubectl, Helm 3+, curl, unzip and sha256sum first. You can skip Go, a repository checkout and the Argo CLI.
 
-Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Verify dynamic provisioning with the default StorageClass before starting. For a real EC2 security group, use the [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
+Use a dedicated, disposable test cluster and kubeconfig. You need Linux AMD64 or ARM64 nodes, permission to install CRDs, RBAC and charts, and access to GitHub, GHCR, Argo images and OpenTofu providers. Storage and nodes may incur charges. Verify dynamic provisioning with the default StorageClass before starting. For a real EC2 security group, use the [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
 set -eo pipefail
@@ -31,17 +31,19 @@ Confirm the expected context, Ready nodes and a default StorageClass for two 1 G
 
 ### Check the CLI
 
-If `kubectl iacstack version` already prints `kubectl-iacstack v0.8.5`, skip installation.
+If `kubectl iacstack version` already prints `kubectl-iacstack v0.8.6`, skip installation.
 
-{{< quickstart-extra "Install the v0.8.5 plugin" >}}
+{{< quickstart-extra "Install the v0.8.6 plugin" >}}
 
-Download both [release files](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) and verify the ZIP. Stop if the checksum differs.
+Download both [release files](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) and verify the ZIP. Stop if the checksum differs.
+
+On Linux ARM64 download `kubectl-iacstack-v0.8.6-linux-arm64.zip` and replace `linux-amd64` with `linux-arm64` in `ASSET`. Verify the checksum before installation.
 
 ```sh
 set -eo pipefail
 umask 077
-RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.5
-for file in kubectl-iacstack-v0.8.5-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
+RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.6
+for file in kubectl-iacstack-v0.8.6-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
   curl -fsSL "$RELEASE/$file" -o "$file"
 done
 ```
@@ -49,7 +51,7 @@ done
 ```bash
 set -eo pipefail
 umask 077
-VERSION=v0.8.5
+VERSION=v0.8.6
 ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
 sha256sum "$ASSET"
 grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
@@ -69,7 +71,7 @@ kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
 ```
 
-Expect one plugin and `kubectl-iacstack v0.8.5`. Resolve duplicate plugins before continuing.
+Expect one plugin and `kubectl-iacstack v0.8.6`. Resolve duplicate plugins before continuing.
 
 {{< /quickstart-extra >}}
 
@@ -78,19 +80,19 @@ Expect one plugin and `kubectl-iacstack v0.8.5`. Resolve duplicate plugins befor
 Argo Workflows runs the workflow in `argo-workflows`. Wait for Helm to report `deployed`.
 
 ```bash
-test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
+test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.6"
 test "$(kubectl config current-context)" = "$CTX"
 helm install argo-workflows argo-workflows \
   --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
   -n argo-workflows --create-namespace --wait --timeout 5m
 ```
 
-The [controller values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) watch stacks in `platform-system` and allow native templates in `argo-workflows` with the `iacstack-quickstart` runner account. Restrict template writes to trusted administrators.
+The [controller values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-values.yaml) watch stacks in `platform-system` and allow native templates in `argo-workflows` with the `iacstack-quickstart` runner account. Restrict template writes to trusted administrators.
 
 {{< lab-file "kind-lab/quickstart-values.yaml" >}}
 
 ```bash
-REF=v0.8.5
+REF=v0.8.6
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${REF#v}" -n platform-system --create-namespace \
@@ -101,7 +103,7 @@ Wait for `deployed` before continuing.
 
 ## 3. Inspect and register the workflow
 
-Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
+Review the [workflow and permissions](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-manual.yaml). This creates the runner account, scoped roles for workflow results, ServiceAccounts and execution claims, the persistent `iacstack-kind-state` volume and the `iacstack-kind-review` WorkflowTemplate. The saved plan uses a separate temporary volume.
 
 {{< lab-file "kind-lab/quickstart-manual.yaml" >}}
 
@@ -116,7 +118,7 @@ Expect the template name and `yes`.
 
 ## 4. Submit the stack intent
 
-`workflowRef.name` selects `iacstack-kind-review`. The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) pins the module revision and sets the message on the ServiceAccount.
+`workflowRef.name` selects `iacstack-kind-review`. The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-stack.yaml) pins the module revision and sets the message on the ServiceAccount.
 
 {{< lab-file "kind-lab/quickstart-stack.yaml" >}}
 

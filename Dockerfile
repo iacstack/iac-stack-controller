@@ -26,8 +26,8 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
     go build -mod=readonly -trimpath -ldflags="-s -w" -o /iacstack ./cmd/iacstack
 
-FROM hashicorp/terraform:1.17.2@sha256:6e9c1e647c31a960dc9b59e13272f9111d90010c10b717f77ffb324767660475 AS terraform
-FROM ghcr.io/opentofu/opentofu:1.13.11-minimal@sha256:e7cb7de7e0da44750e7023987ce7a9792c32965a538d21427dce33015fdb607e AS opentofu
+FROM hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f AS terraform
+FROM ghcr.io/opentofu/opentofu:1.13.13-minimal@sha256:2cacb6e552b6f985af5bd6f8b47f7ac23c4454c04c1d738f87f2477b7d9ee7dd AS opentofu
 FROM registry.k8s.io/kubectl:v1.35.0 AS kubectl
 FROM docker.io/amazon/aws-cli:2.27.41 AS awscli
 
@@ -49,13 +49,32 @@ ENTRYPOINT ["bash"]
 
 FROM runner-base AS runner-opentofu
 COPY --from=opentofu /usr/local/bin/tofu /usr/local/bin/tofu
-COPY LICENSES/opentofu-1.13.11.txt /usr/share/licenses/iacstack/LICENSES/opentofu-1.13.11.txt
-COPY licensing/engines/opentofu-1.13.11-linux-amd64-NOTICES.txt /usr/share/licenses/iacstack/engines/opentofu-NOTICES.txt
+COPY LICENSES/opentofu-1.13.13.txt /usr/share/licenses/iacstack/LICENSES/opentofu-1.13.13.txt
+COPY licensing/native/opentofu-NOTICES.txt /usr/share/licenses/iacstack/engines/opentofu-NOTICES.txt
 
 FROM runner-base AS runner-terraform
 COPY --from=terraform /bin/terraform /usr/local/bin/terraform
-COPY LICENSES/terraform-1.17.2.txt /usr/share/licenses/iacstack/LICENSES/terraform-1.17.2.txt
-COPY licensing/engines/terraform-1.17.2-linux-amd64-NOTICES.txt /usr/share/licenses/iacstack/engines/terraform-NOTICES.txt
+COPY LICENSES/terraform-1.17.3.txt /usr/share/licenses/iacstack/LICENSES/terraform-1.17.3.txt
+COPY licensing/native/terraform-NOTICES.txt /usr/share/licenses/iacstack/engines/terraform-NOTICES.txt
+
+# The project, inventory and transport dependencies belong to the caller.
+FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runner-ansible
+LABEL io.iacstack.project-license="Apache-2.0"
+COPY licensing/native/ansible.lock /usr/share/licenses/iacstack/ansible.lock
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends bash ca-certificates git jq \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 iacstack \
+    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack \
+    && python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r /usr/share/licenses/iacstack/ansible.lock \
+    && python -m pip check \
+    && python -m pip inspect > /usr/share/licenses/iacstack/python-inventory.json
+COPY --from=cli-build /iacstack /usr/local/bin/iacstack
+COPY --from=go-source /legal/ /usr/share/licenses/iacstack/
+ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+USER 10001:10001
+ENTRYPOINT ["bash"]
 
 # The Kind harness uses extra tools for Kubernetes and S3 fixtures.
 FROM runner-base AS e2e-tools

@@ -102,7 +102,7 @@ func parse(args []string, out io.Writer) (object, string, error) {
 		return invalid("unexpected argument, see --help")
 	}
 	tool, engine, preset, backend := v["tool"], v["engine"], v["preset"], v["backend"]
-	versions := map[string]string{"terraform": "1.17.2", "opentofu": "1.13.11"}
+	versions := map[string]string{"terraform": "1.17.3", "opentofu": "1.13.13"}
 	if versions[tool] == "" || !matches("argo|tekton", engine) || !matches("manual-approval|direct-apply|policy-gate", preset) || !matches("pvc|s3", backend) {
 		return invalid("invalid --engine, --tool, --preset or --backend, see --help")
 	}

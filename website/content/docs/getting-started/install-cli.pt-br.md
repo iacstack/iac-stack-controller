@@ -5,17 +5,19 @@ weight: 11
 ---
 
 
-Use uma pasta vazia no Linux ou WSL amd64. Se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.5`, pule a instalação. Tenha Bash, curl, kubectl, unzip e sha256sum instalados.
+Use uma pasta vazia no Linux ou WSL amd64 ou ARM64. Se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.6`, pule a instalação. Tenha Bash, curl, kubectl, unzip e sha256sum instalados.
 
 ## 1. Verifique o download {#plugin-download}
 
-Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) e confira o ZIP. Pare se o checksum divergir.
+Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) e confira o ZIP. Pare se o checksum divergir.
+
+No Linux ARM64, use `kubectl-iacstack-v0.8.6-linux-arm64.zip` no download e troque `linux-amd64` por `linux-arm64` em `ASSET`. Confira o checksum antes de instalar.
 
 ```sh
 set -eo pipefail
 umask 077
-RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.5
-for file in kubectl-iacstack-v0.8.5-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
+RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.6
+for file in kubectl-iacstack-v0.8.6-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
   curl -fsSL "$RELEASE/$file" -o "$file"
 done
 ```
@@ -23,7 +25,7 @@ done
 ```bash
 set -eo pipefail
 umask 077
-VERSION=v0.8.5
+VERSION=v0.8.6
 ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
 sha256sum "$ASSET"
 grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
@@ -45,7 +47,7 @@ kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
 ```
 
-Confira se há um só plugin e se a versão é `kubectl-iacstack v0.8.5`. Resolva duplicações antes de continuar.
+Confira se há um só plugin e se a versão é `kubectl-iacstack v0.8.6`. Resolva duplicações antes de continuar.
 
 ## Outras plataformas {#plugin-related}
 

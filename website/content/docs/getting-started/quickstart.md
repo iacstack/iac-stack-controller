@@ -1,14 +1,19 @@
 ---
 title: Quickstart Kind
 linkTitle: Kind
-description: Deploy NGINX with Terraform and Argo Workflows, review the plan and correct drift.
+description: Review and approve a plan on Kubernetes. Deploy NGINX with Argo and Terraform or create a ServiceAccount with Tekton and OpenTofu.
 weight: 10
 aliases:
   - /docs/getting-started/quickstart-kubernetes/
   - /docs/getting-started/quickstart-nginx/
 ---
 
-Choose **Argo Workflows** to deploy NGINX with Terraform and correct drift from five replicas to two. **Tekton Pipelines** uses the OpenTofu adoption kit to create a ServiceAccount. Use a disposable cluster and test data.
+In this lab, you install the IaC Stack Controller, declare what you want to create in an `IaCStack` and review the plan in your terminal. Once you approve it, the workflow applies the plan and you verify the result in Kubernetes.
+
+Choose one path in step 2.
+
+- **Argo Workflows + Terraform** — deploy NGINX, open the page and scale from two replicas to five. Then review and approve the drift correction back to two.
+- **Tekton Pipelines + OpenTofu** — create a ServiceAccount and check its message. Prepare the [Git kit and runner image]({{< relref "/docs/getting-started/adoption-kit" >}}) before starting this path.
 
 ## 1. Prepare the cluster {#plugin-download}
 
@@ -16,7 +21,7 @@ Choose **Argo Workflows** to deploy NGINX with Terraform and correct drift from 
 
 **Already have a Kubernetes test cluster?** Skip Kind creation and check the context and StorageClass below. Use an isolated cluster with dynamic volume provisioning, repository access and permission to install CRDs and RBAC. The Argo example uses the `argo` namespace.
 
-To create a local cluster, use Docker and Kind.
+For a local cluster, use Docker and the [latest stable Kind release](https://github.com/kubernetes-sigs/kind/releases/latest). Without `--image`, Kind uses the default image for your installed version. We tested **Kind v0.33.0 with Kubernetes v1.37.0**. The Tekton release in this guide requires Kubernetes 1.28 or later.
 
 ```bash
 kind create cluster --name iacstack-quickstart --wait 2m
@@ -33,7 +38,7 @@ Confirm the test cluster context (`kind-iacstack-quickstart` on Kind) and a Stor
 
 ## 2. Install the workflow engine {#step-2}
 
-Select an engine to update the remaining steps. If it’s already installed, skip to step 3.
+Select an engine to update the remaining steps. If already installed, check that it manages the lab namespaces and skip to step 3.
 
 {{< engine-tabs >}}
 
@@ -51,12 +56,12 @@ helm install argo-workflows argo-workflows \
 
 {{< engine-part "tekton" >}}
 
-For this preview, ask your platform team for the [kit and runner image]({{< relref "/docs/getting-started/adoption-kit" >}}) and a private POSIX StorageClass.
+Work in an empty directory. Confirm with your platform team that the runner can fetch both the [kit and module]({{< relref "/docs/getting-started/adoption-kit" >}}) commits over HTTPS. On Kind, use the `standard` StorageClass.
 
-Use the `CustomRun` approval gate and restrict access to review Secrets. Wait for the controller and webhook to become available.
+Tekton uses a `CustomRun` to wait for your decision. Restrict access to review Secrets.
 
 ```bash
-kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml
+kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.20.0/release.yaml
 kubectl -n tekton-pipelines wait --for=condition=Available --timeout=5m \
   deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook
 ```
@@ -135,7 +140,7 @@ curl -fsSL -o workflow.yaml https://raw.githubusercontent.com/iacstack/iac-stack
 
 Edit both files. Replace every occurrence of each placeholder.
 
-- In `access.yaml`, replace `STORAGE_CLASS` with the StorageClass name.
+- In `access.yaml`, replace `STORAGE_CLASS` with `standard`. For a different POSIX StorageClass, also update `storageClass` in `workflow.yaml` and in the approved kit scope.
 - In `workflow.yaml`, replace `KIT_HTTPS_URL` with the kit URL, `KIT_COMMIT` with its approved full SHA and `RUNNER_IMAGE_DIGEST` with the full image reference including its digest.
 
 Validate the contract and test the workflow locally. If both commands pass, create the access resources.
@@ -208,8 +213,8 @@ Wait for the approval request. The first command prints the run UID and plan ID.
 
 ```bash
 kubectl wait -f stack.yaml --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
-  -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}'
-kubectl iacstack plan hello-stack -n platform-system
+  -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
+  kubectl iacstack plan hello-stack -n platform-system
 ```
 
 For creation, expect `operation` to be `apply` and only `create: 1` in `actions`. Verify the `module` and `scripts` commits. The review summarizes actions, so check the target and inputs in `stack.yaml`.
@@ -313,7 +318,7 @@ Check for `Verified` and `Confirmed` on the same `WORKFLOW_UID`. If the outcome 
 kubectl -n iacstack-quickstart get serviceaccount hello-stack -o yaml
 ```
 
-Check that `metadata.annotations.message` matches `stack.yaml` and that `automountServiceAccountToken` is `false`.
+Check for `metadata.annotations.message: Hello from Tekton` and `automountServiceAccountToken: false`.
 
 {{< engine-part "end" >}}
 

@@ -59,6 +59,8 @@ No uso avulso, comece o Bash com `set -euo pipefail`.
 
 ## Instale o Tekton Pipelines {#tekton-install}
 
+Para o [Quickstart Kind]({{< relref "/docs/getting-started/tekton-kind" >}}), instale o Tekton v1.20.0 pelo passo 2 do guia e pule o bloco abaixo. O exemplo de EKS usa a v1.18.0.
+
 Use este bloco apenas em cluster de laboratório novo. Se já houver uma instalação compatível, siga direto para a verificação dos CRDs.
 
 ```sh

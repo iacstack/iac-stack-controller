@@ -1,14 +1,19 @@
 ---
 title: Quickstart Kind
 linkTitle: Kind
-description: Publique o NGINX com Terraform e Argo Workflows, revise o plano e corrija o drift.
+description: Revise e aprove um plano no Kubernetes. Publique o NGINX com Argo e Terraform ou crie uma ServiceAccount com Tekton e OpenTofu.
 weight: 10
 aliases:
   - /docs/getting-started/quickstart-kubernetes/
   - /docs/getting-started/quickstart-nginx/
 ---
 
-Escolha **Argo Workflows** para publicar o NGINX com Terraform e corrigir o drift de cinco para duas réplicas. A opção **Tekton Pipelines** usa o kit de adoção com OpenTofu e cria uma ServiceAccount. Use um cluster descartável e dados de teste.
+Neste laboratório, você vai instalar o IaC Stack Controller, declarar o que quer criar em uma `IaCStack` e revisar o plano no terminal. Depois da sua aprovação, o workflow aplica o plano e você confere o resultado no Kubernetes.
+
+Escolha um dos dois caminhos no passo 2.
+
+- **Argo Workflows + Terraform** — publique o NGINX, abra a página e aumente o número de réplicas de duas para cinco. Depois, revise e aprove a correção do drift para voltar a duas.
+- **Tekton Pipelines + OpenTofu** — crie uma ServiceAccount e confira a mensagem gravada nela. Para esse caminho, prepare antes o [kit Git e a imagem do runner]({{< relref "/docs/getting-started/adoption-kit" >}}).
 
 ## 1. Prepare o cluster {#plugin-download}
 
@@ -16,7 +21,7 @@ Escolha **Argo Workflows** para publicar o NGINX com Terraform e corrigir o drif
 
 **Já tem um cluster Kubernetes de teste?** Pule a criação do Kind e confira o contexto e a StorageClass abaixo. Use um cluster isolado com provisionamento dinâmico de volumes, acesso aos repositórios e permissão para instalar CRDs e RBAC. O exemplo Argo usa o namespace `argo`.
 
-Para criar um cluster local, use Docker e Kind.
+Para criar um cluster local, use Docker e a [versão estável mais recente do Kind](https://github.com/kubernetes-sigs/kind/releases/latest). Sem `--image`, o Kind usa a imagem padrão da versão instalada. Testamos com **Kind v0.33.0 e Kubernetes v1.37.0**. O Tekton deste guia exige Kubernetes 1.28 ou superior.
 
 ```bash
 kind create cluster --name iacstack-quickstart --wait 2m
@@ -33,7 +38,7 @@ Confirme o contexto do cluster de teste (`kind-iacstack-quickstart` no Kind) e u
 
 ## 2. Instale o motor de workflows {#step-2}
 
-Selecione um motor para atualizar os próximos passos. Se já estiver instalado, vá ao passo 3.
+Selecione um motor para atualizar os próximos passos. Se já estiver instalado, confirme que ele atende aos namespaces do laboratório e vá ao passo 3.
 
 {{< engine-tabs >}}
 
@@ -51,12 +56,12 @@ helm install argo-workflows argo-workflows \
 
 {{< engine-part "tekton" >}}
 
-Nesta prévia, peça à plataforma o [kit e a imagem do runner]({{< relref "/docs/getting-started/adoption-kit" >}}) e uma StorageClass POSIX privada.
+Use uma pasta vazia para os arquivos do laboratório. Confirme com a plataforma que o runner consegue baixar por HTTPS os dois commits do [kit e do módulo]({{< relref "/docs/getting-started/adoption-kit" >}}). No Kind, use a StorageClass `standard`.
 
-Use aprovação via `CustomRun` e restrinja o acesso aos Secrets de revisão. Aguarde o controller e o webhook ficarem disponíveis.
+O Tekton usa um `CustomRun` para aguardar sua decisão. Restrinja o acesso aos Secrets de revisão.
 
 ```bash
-kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml
+kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.20.0/release.yaml
 kubectl -n tekton-pipelines wait --for=condition=Available --timeout=5m \
   deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook
 ```
@@ -135,7 +140,7 @@ curl -fsSL -o workflow.yaml https://raw.githubusercontent.com/iacstack/iac-stack
 
 Edite os dois arquivos. Substitua todas as ocorrências de cada marcador.
 
-- Em `access.yaml`, troque `STORAGE_CLASS` pelo nome da StorageClass.
+- Em `access.yaml`, substitua `STORAGE_CLASS` por `standard`. Se usar outra StorageClass POSIX, ajuste também `storageClass` em `workflow.yaml` e no escopo aprovado do kit.
 - Em `workflow.yaml`, use `KIT_HTTPS_URL` para a URL do kit, `KIT_COMMIT` para o SHA completo aprovado e `RUNNER_IMAGE_DIGEST` para a imagem com digest.
 
 Valide o contrato e teste o workflow localmente. Se os dois comandos passarem, crie os recursos de acesso.
@@ -208,8 +213,8 @@ Aguarde o pedido de aprovação. O primeiro comando mostra o UID da execução e
 
 ```bash
 kubectl wait -f stack.yaml --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
-  -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}'
-kubectl iacstack plan hello-stack -n platform-system
+  -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
+  kubectl iacstack plan hello-stack -n platform-system
 ```
 
 Para criar, espere `operation` igual a `apply` e apenas `create: 1` em `actions`. Confira os commits de `module` e `scripts`. A revisão resume as ações, então confira o destino e os valores em `stack.yaml`.
@@ -313,7 +318,7 @@ Confirme `Verified` e `Confirmed` para o mesmo `WORKFLOW_UID`. Se o resultado fo
 kubectl -n iacstack-quickstart get serviceaccount hello-stack -o yaml
 ```
 
-Confira a mensagem de `stack.yaml` em `metadata.annotations.message` e o campo `automountServiceAccountToken: false`.
+Confira `metadata.annotations.message: Hello from Tekton` e `automountServiceAccountToken: false`.
 
 {{< engine-part "end" >}}
 

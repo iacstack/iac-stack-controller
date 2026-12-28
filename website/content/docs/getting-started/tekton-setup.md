@@ -59,6 +59,8 @@ When using this reference on its own, start Bash with `set -euo pipefail`.
 
 ## Install Tekton Pipelines {#tekton-install}
 
+For the [Kind Quickstart]({{< relref "/docs/getting-started/tekton-kind" >}}), install Tekton v1.20.0 in step 2 of the guide and skip the block below. The EKS example uses v1.18.0.
+
 Use this only on a fresh lab cluster. For an existing compatible installation, skip directly to the CRD checks.
 
 ```sh

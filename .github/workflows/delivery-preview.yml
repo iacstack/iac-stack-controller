@@ -33,3 +33,79 @@ jobs:
         env:
           REHEARSAL_OUTCOME: ${{ steps.rehearsal.outcome }}
         run: python3 -B tools/delivery/cycle.py preview-result
+  integration:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dev/delivery-cycle-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 160
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ["argo/terraform","argo/tofu","tekton/terraform","tekton/tofu","supplement/continuous","supplement/adoption-pvc","supplement/typed-inputs","supplement/argo-contracts"]
+    outputs:
+      argo_terraform: ${{ steps.real.outputs.argo_terraform }}
+      argo_tofu: ${{ steps.real.outputs.argo_tofu }}
+      tekton_terraform: ${{ steps.real.outputs.tekton_terraform }}
+      tekton_tofu: ${{ steps.real.outputs.tekton_tofu }}
+      supplement_continuous: ${{ steps.real.outputs.supplement_continuous }}
+      supplement_adoption_pvc: ${{ steps.real.outputs.supplement_adoption_pvc }}
+      supplement_typed_inputs: ${{ steps.real.outputs.supplement_typed_inputs }}
+      supplement_argo_contracts: ${{ steps.real.outputs.supplement_argo_contracts }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare disposable Kind worker
+        run: |
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          helm version --short
+          kubectl version --client
+          docker buildx version
+      - name: Run existing suite and check cleanup
+        id: real
+        env:
+          PRODUCT_SHA: ${{ github.event.pull_request.head.sha }}
+          GROUP: ${{ matrix.group }}
+        run: python3 -Bu tools/delivery/hosted.py run --group "$GROUP"
+  coverage:
+    if: ${{ always() && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dev/delivery-cycle-preview' }}
+    needs: integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - name: Require complete diagnostic evidence
+        if: ${{ always() }}
+        env:
+          PRODUCT_SHA: ${{ github.event.pull_request.head.sha }}
+          MATRIX_RESULT: ${{ needs.integration.result }}
+          RECEIPTS: ${{ toJSON(needs.integration.outputs) }}
+        run: python3 -B tools/delivery/hosted.py aggregate
+  archives:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'dev/delivery-cycle-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build once and consume disposable CLI and Helm archives
+        env:
+          PRODUCT_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 -Bu tools/delivery/archives.py --version v99.0.0-rc.1 --previous v98.0.0

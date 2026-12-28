@@ -9,12 +9,14 @@ ROOT = Path(__file__).resolve().parents[2]
 LAB = ROOT / "website/static/examples"
 
 
-def check(cli, chart, expected="v0.8.0"):
+def check(cli, chart, expected="v0.8.0", *, kind_only=False):
     version = subprocess.check_output([cli, "version"], text=True).strip()
     if version != "kubectl-iacstack " + expected:
         raise ValueError(version)
     for engine in ("argo", "tekton"):
         for environment, storage in (("kind", "standard"), ("kubernetes", "lab-class"), ("eks", None)):
+            if kind_only and environment != "kind":
+                continue
             backend, tool = ("pvc", "opentofu") if storage else ("s3", "terraform")
             options = (["--storage-class", storage] if storage else
                        ["--region", "us-east-1", "--bucket", "iacstack-example-state",

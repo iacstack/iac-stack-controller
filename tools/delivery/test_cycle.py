@@ -304,5 +304,31 @@ class Delivery(unittest.TestCase):
             pkg.rehearsal(plan, record, record, reports)
 
 
+class Hosted(unittest.TestCase):
+    def test_aggregate(self):
+        import hosted as h
+        import yaml
+        jobs = yaml.safe_load((c.ROOT / ".github/workflows/delivery-preview.yml").read_bytes())["jobs"]
+        groups = c.catalog()
+        self.assertEqual(set(jobs["integration"]["strategy"]["matrix"]["group"]), set(groups))
+        self.assertEqual(set(jobs["integration"]["outputs"]), set(map(h.key, groups)))
+        self.assertIn("always()", jobs["coverage"]["if"])
+        scope = dict(attempt="1", candidateTree="ab")
+        outputs = {h.key(g): json.dumps(dict(group=g, cases=cases, scope=scope, state="PASS",
+                                            code=0, clean=True, logSHA256="a"*64))
+                   for g, cases in groups.items()}
+        good = h.aggregate(scope, "success", outputs)
+        self.assertEqual((good["kind"], good["eks"], good["publication"]), ("PASS", "NOT_RUN", "DISABLED"))
+        for result in ["skipped", "cancelled", "failure"]:
+            self.assertEqual(h.aggregate(scope, result, outputs)["verdict"], "FAIL")
+        key = next(iter(outputs))
+        row = json.loads(outputs.pop(key))
+        self.assertEqual(h.aggregate(scope, "success", outputs)["kind"], "FAIL")
+        for change in [dict(clean=False), dict(state="skipped"), dict(code=1), dict(cases=[]),
+                       dict(scope=dict(scope, attempt="2")), dict(logSHA256=""), dict(group="other")]:
+            outputs[key] = json.dumps(dict(row, **change))
+            self.assertEqual(h.aggregate(scope, "success", outputs)["kind"], "FAIL")
+
+
 if __name__ == "__main__":
     unittest.main()

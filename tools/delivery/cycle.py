@@ -72,6 +72,8 @@ def command(group, cases, dest):
     if engine == "supplement":
         return py + ["tests/e2e/qualification.py", tool]
     if engine == "tekton":
+        if cases == catalog()[group]:
+            return py + ["tests/e2e/qualification.py", "tekton-" + tool]
         selected = [c for c in cases if c not in {"setup", "cleanup", "helm-uninstall"}]
         return py + ["tests/e2e/qualification.py", "tekton-" + tool, "--tekton-cases", " ".join(selected)]
     return py + ["tests/e2e/parity/suite.py", "regression", "--execution-engine", engine,
@@ -202,6 +204,16 @@ def queues():
     }
 
 
+def run_group(group, cases, folder):
+    log = folder / "output.log"
+    with log.open("xb") as stream:
+        proc = subprocess.run(command(group, cases, folder), cwd=ROOT,
+                              env=dict(os.environ, RUNNER_TEMP=str(folder)),
+                              stdout=stream, stderr=subprocess.STDOUT)
+    clean = empty()
+    return log, proc.returncode, clean
+
+
 def execute(slot, inputs, frozen, namespace, groups):
     need(not os.environ.get("CI") and __debug__ and not os.environ.get("PYTHONOPTIMIZE"),
          "Local isolated execution only")
@@ -213,16 +225,11 @@ def execute(slot, inputs, frozen, namespace, groups):
         need("BLOCKED" not in states.values(), "Inspect failed cleanup before retry")
         folder = slot / namespace / f"{count + 1:06d}"
         folder.mkdir(mode=0o700, parents=True)
-        log = folder / "output.log"
-        with log.open("xb") as stream:
-            proc = subprocess.run(command(group, cases, folder), cwd=ROOT,
-                                  env=dict(os.environ, RUNNER_TEMP=str(folder)),
-                                  stdout=stream, stderr=subprocess.STDOUT)
-        clean = empty()
+        log, code, clean = run_group(group, cases, folder)
         need(binding(slot, inputs) == frozen, "Candidate changed during execution")
         gate["write"](folder / "receipt.json", dict(previous=previous, namespace=namespace,
                       group=group, cases=cases, attempt=count + 1, logSHA256=sha(log),
-                      exitCode=proc.returncode, clean=clean))
+                      exitCode=code, clean=clean))
         need(clean, "Cleanup incomplete")
     return history(slot, frozen, namespace)[0]
 

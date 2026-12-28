@@ -165,3 +165,34 @@ Homologação congela uma candidata, verifica toda a matriz Kind e registra
 EKS como NOT_RUN quando não executado. Release submete os bytes aceitos
 à revisão G2 e verifica a publicação autorizada. O ensaio não publica nem
 habilita infraestrutura. A adoção depende da revisão G3.
+
+## Disposable integration comparison / Comparação descartável
+
+On the same-repository design branch only, eight separate GitHub-hosted
+workers run the complete versioned Kind suites via the same run_group
+adapter as local execution. The fixture job remains independent. The
+always-run coverage job checks exact group membership, checkout SHA/tree,
+catalog, workflow, run and attempt, exit, cleanup and matrix result.
+A rerun across attempts requires a fresh full matrix. Run cycle.py check
+locally for negative controls. Only bounded receipts travel as job outputs.
+Raw logs expire with the worker. Their fingerprints aid correlation only.
+PR code controls this evidence, so no protected consumer can reuse it for
+approval. Other branches skip integration and cannot claim complete coverage.
+
+A comparação roda em máquinas efêmeras do GitHub na branch de desenho.
+O resumo exige a matriz inteira na mesma tentativa, com limpeza comprovada.
+Os resultados do PR servem apenas para diagnóstico. EKS permanece NOT_RUN.
+
+The archives job uses synthetic versions only. From a clean Linux x64
+checkout with Go, Helm, PyYAML, PRODUCT_SHA set to HEAD's commit ID and
+RUNNER_TEMP plus GitHub run, attempt, workflow SHA and repository metadata,
+run `python3 -B tools/delivery/archives.py --version v99.0.0-rc.1 --previous v98.0.0`.
+The normal plugin producer verifies six archives, notices and provenance.
+The extracted Linux x64 CLI and packaged chart feed the offline Kind profiles
+of the existing Quickstart checker. Its default six profiles stay unchanged.
+No ZIP, chart or Krew manifest leaves the disposable filesystem. This does
+not cover installation, upgrade or rollback of a signed final bundle.
+
+O teste gera seis ZIPs e um chart temporários. Executa a CLI Linux x64
+extraída e valida os perfis Kind offline de Argo e Tekton. Instalação,
+upgrade e rollback dos bytes finais continuam pendentes de custódia aprovada.

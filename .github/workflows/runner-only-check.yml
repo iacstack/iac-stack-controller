@@ -1,0 +1,84 @@
+name: Runner-only compatibility preview
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/runner-only-check.yml'
+      - 'tests/runners/**'
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [runner-ansible, runner-terraform, runner-opentofu]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            trivy: 64bit
+            checksum: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            trivy: ARM64
+            checksum: ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Read pinned stable contract and example inputs
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 3234ab12ce710f58af09a306e59cb2697152bfac
+          path: baseline
+          persist-credentials: false
+          sparse-checkout: |
+            api
+            cmd
+            config/crd
+            internal
+            website/static/examples
+      - name: Read pinned Ansible template and profile as data only
+        if: matrix.target == 'runner-ansible'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: 9934f6ea4be319b7f1429dfb18400f6f482bcba7
+          path: reference-data
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /references/workflows/ansible/argo/workflow.yaml
+            /references/workflows/ansible/argo/contract-profile.json
+      - name: Check baseline contracts and license inputs
+        run: |
+          python3 -B tests/runners/test_verify.py
+          python3 -B tests/licensing/test_docker_legal_context.py
+          python3 -B tests/licensing/test_engine_licenses.py
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+      - name: Build and exercise only the selected native runner
+        id: build
+        run: bash tests/runners/check.sh
+      - name: Scan the local image and keep raw findings on the disposable host
+        if: ${{ !cancelled() && steps.build.outputs.loaded == 'true' }}
+        env:
+          PLATFORM: ${{ matrix.trivy }}
+          CHECKSUM: ${{ matrix.checksum }}
+        run: |
+          cd "$RUNNER_TEMP"
+          archive="trivy_0.76.2_Linux-$PLATFORM.tar.gz"
+          curl -fsSL --retry 3 "https://github.com/aquasecurity/trivy/releases/download/v0.76.2/$archive" -o "$archive"
+          printf '%s  %s\n' "$CHECKSUM" "$archive" | sha256sum --check -
+          tar -xzf "$archive" trivy
+          ./trivy image --image-src docker --scanners vuln --timeout 10m \
+            --format json --output scan.json "iacstack-$TARGET:runner-v0.1.0"
+          id=$(docker inspect --type image --format '{{.Id}}' "iacstack-$TARGET:runner-v0.1.0")
+          jq -e --arg id "$id" '.Metadata.ImageID == $id and (.Results | length > 0)' scan.json
+          jq -e '[.Results[]? | .Vulnerabilities[]? |
+            select(.Severity == "CRITICAL" or (.Severity == "HIGH" and (.FixedVersion // "") != ""))] |
+            length as $count | $count, ($count == 0)' scan.json

@@ -83,6 +83,24 @@ def configmap(name, namespace, data):
     }
 
 
+def scope_claim_role(role, stack, controller_claim):
+    # The legacy lab patches one stack. The controller-mediated lab creates
+    # claims in the fixture namespace. A create request has no resource name
+    # at RBAC evaluation time. Keep the source create rule exactly as written.
+    expected = {"iacstacks": ["get"]}
+    expected.update({"iacstackclaims": ["create"]} if controller_claim else {"iacstacks/status": ["patch"]})
+    for rule in role["rules"]:
+        resource, = rule["resources"]
+        require(rule["apiGroups"] == ["iacstack.io"] and resource in expected and
+                rule["verbs"] == expected.pop(resource), "Unexpected fixture claim permissions")
+        if resource == "iacstackclaims":
+            require("resourceNames" not in rule, "Create cannot be restricted by resourceNames")
+        else:
+            require(rule.get("resourceNames"), "Expected named fixture stacks")
+            rule["resourceNames"] = [stack]
+    require(not expected, "Missing fixture claim permissions")
+
+
 def reference_script():
     script = (PIPELINE / "pipeline.sh").read_text()
     resolver = (HERE / "resolve-local.sh").read_text().rstrip()
@@ -442,8 +460,7 @@ class Lab:
                 if obj["kind"] == "RoleBinding":
                     obj["roleRef"]["name"] = obj["metadata"]["name"]
                 else:
-                    for rule in obj["rules"]:
-                        rule["resourceNames"] = [names[1]]
+                    scope_claim_role(obj, names[1], alias["contract"].get("controllerClaim", False))
             self.apply(*claim_objects)
         self.apply(workflow)
         stack = yaml.safe_load((root / source / "stack.yaml").read_text())

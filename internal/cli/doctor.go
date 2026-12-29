@@ -111,22 +111,24 @@ func doctor(ctx context.Context, args []string, out, stderr io.Writer) int {
 	}, "Check deployment name and availability")
 	check(*target, "serviceaccount", *account, nil, "Check the runner identity in the engine namespace")
 	resource := "workflowtemplates.argoproj.io"
+	runCRD, runVersion := "workflows.argoproj.io", "v1alpha1"
+	action := "Check that Argo Workflows serves argoproj.io/v1alpha1"
 	if *engine == "tekton" {
 		resource = "pipelines.tekton.dev"
-	} else {
-		// A readable WorkflowTemplate alone does not establish that the adapter
-		// can submit a Workflow at its required API version.
-		check("", "customresourcedefinition", "workflows.argoproj.io", func(o map[string]any) bool {
-			versions, _, _ := unstructured.NestedSlice(o, "spec", "versions")
-			for _, v := range versions {
-				m, _ := v.(map[string]any)
-				if m["name"] == "v1alpha1" && m["served"] == true {
-					return true
-				}
-			}
-			return false
-		}, "Check that Argo Workflows serves argoproj.io/v1alpha1")
+		runCRD, runVersion = "pipelineruns.tekton.dev", "v1"
+		action = "Check that Tekton serves tekton.dev/v1 PipelineRun"
 	}
+	// Reading a template does not establish that the adapter's run API is served.
+	check("", "customresourcedefinition", runCRD, func(o map[string]any) bool {
+		versions, _, _ := unstructured.NestedSlice(o, "spec", "versions")
+		for _, v := range versions {
+			m, _ := v.(map[string]any)
+			if m["name"] == runVersion && m["served"] == true {
+				return true
+			}
+		}
+		return false
+	}, action)
 	check(*target, resource, *name, func(o map[string]any) bool {
 		spec, ok, _ := unstructured.NestedMap(o, "spec")
 		if !ok {

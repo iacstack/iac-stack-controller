@@ -1,0 +1,60 @@
+name: Hosted custody fixtures
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hosted-custody-check.yml'
+      - 'tools/delivery/custody.py'
+      - 'tools/delivery/reproducible.py'
+      - 'tests/release/test_custody.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    name: Isolated fixture / ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    outputs:
+      amd64: ${{ steps.receipt.outputs.amd64 }}
+      arm64: ${{ steps.receipt.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - id: receipt
+        env:
+          CPU: ${{ matrix.arch }}
+        run: |
+          python3 -B tests/release/test_custody.py measure "$CPU"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: custody-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/custody-fixture/receipt.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Check peer metadata before disposal
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CPU: ${{ matrix.arch }}
+        run: python3 -B tests/release/test_custody.py peer "$CPU"
+  compare:
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Verify both sanitized receipts and exercise failure paths
+        env:
+          AMD64: ${{ needs.native.outputs.amd64 }}
+          ARM64: ${{ needs.native.outputs.arm64 }}
+        run: |
+          python3 -B tests/release/test_custody.py compare
+          python3 -B tests/release/test_custody.py

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"regexp"
 	"strings"
 	"time"
@@ -56,9 +57,10 @@ type policyView struct {
 }
 
 type stackView struct {
-	nativeReference bool
-	Capabilities    *capabilityView `json:"capabilities,omitempty"`
-	Check           *checkReceipt   `json:"check,omitempty"`
+	created, reviewReason string
+	nativeReference       bool
+	Capabilities          *capabilityView `json:"capabilities,omitempty"`
+	Check                 *checkReceipt   `json:"check,omitempty"`
 	fleetRow
 	ObservedAt        time.Time       `json:"observedAt"`
 	RequestReadStatus string          `json:"requestReadStatus"`
@@ -92,6 +94,11 @@ var argoNodeSuffix = regexp.MustCompile(`^[0-9]{1,10}$`)
 func summarizeStatus(s fleetStack, now time.Time) stackView {
 	v := stackView{fleetRow: summarizeFleetStack(s, now), ObservedAt: now.UTC(), Last: s.Status.LastReconcileRequest}
 	x := s.Status.Execution
+	v.created = s.Metadata.CreationTimestamp
+	if s.projected != nil {
+		run, _, _ := unstructured.NestedMap(s.projected.Object, "status", "execution")
+		v.reviewReason, _ = execution.ReviewBinding(s.projected, run, now)["reason"].(string)
+	}
 	v.Capabilities, v.Check = s.Status.Capabilities, s.Status.Check
 	v.Execution.Sequence, v.Execution.Phase, v.Execution.Trigger = x.Sequence, x.Phase, x.Trigger
 	v.nativeReference = x.Integration.Registration != nil
@@ -201,7 +208,7 @@ func readStackStatus(ctx context.Context, opt operatorOptions, kube kubeCall, no
 		return stackView{}, "", errors.New("could not read IaCStack")
 	}
 	var s fleetStack
-	if json.Unmarshal(data, &s) != nil || s.Kind != "IaCStack" || s.APIVersion != "iacstack.io/v1alpha1" ||
+	if json.Unmarshal(data, &s) != nil || s.Kind != "IaCStack" || (s.APIVersion != "iacstack.io/v1alpha1" && s.APIVersion != "iacstack.io/v1beta1") ||
 		s.Metadata.Namespace != opt.namespace || s.Metadata.Name != opt.stack || !execution.ValidOpaque(s.Metadata.UID) {
 		return stackView{}, "", errors.New("unexpected IaCStack identity")
 	}
@@ -245,6 +252,12 @@ func runStackStatus(ctx context.Context, opt operatorOptions, kube kubeCall, out
 	if opt.output == "json" {
 		return json.NewEncoder(out).Encode(v)
 	}
+	if opt.action == "describe" {
+		return describeStatus(out, v)
+	}
+	if opt.interactive && !opt.legacy {
+		return compactStatus(out, v)
+	}
 	return printStackStatus(out, v)
 }
 
@@ -256,6 +269,11 @@ func printStackStatus(out io.Writer, v stackView) error {
 		}
 		fmt.Fprintf(&table, "%-20s %s\n", k, terminalCell(val))
 	}
+	statusFields(v, line)
+	_, err := io.WriteString(out, table.String())
+	return err
+}
+func statusFields(v stackView, line func(string, string)) {
 	line("STACK", v.Namespace+"/"+v.Name)
 	line("STATE", v.State)
 	line("EXECUTION", v.executionDisplay)
@@ -347,6 +365,4 @@ func printStackStatus(out io.Writer, v stackView) error {
 		line("POLICY_REASON", p.Reason)
 		line("POLICY_REPORT", p.ReportRef)
 	}
-	_, err := io.WriteString(out, table.String())
-	return err
 }

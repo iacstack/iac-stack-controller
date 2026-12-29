@@ -72,3 +72,8 @@ scripts/**
 **/.vscode
 **/.DS_Store
 **/Thumbs.db
+
+!scripts/reference/
+!scripts/reference/archives.json
+!scripts/reference/ansible-alt.lock
+!scripts/reference/runtime.py

@@ -120,6 +120,27 @@ func contractCommand(parent context.Context, args []string, out, stderr io.Write
 		return emit(2, "metadata.name", "MissingName")
 	}
 	switch obj.APIVersion + "/" + obj.Kind {
+	case "iacstack.io/v1alpha1/IaCStack", "iacstack.io/v1beta1/IaCStack":
+		if *profile != "" || *mode != "offline" || *scenario != "" {
+			return emit(2, "options", "InvalidOptions")
+		}
+		engine = "IaCStack"
+		if api.NormalizeSpec(obj.Spec) != nil {
+			return emit(2, "spec.workflowRef", "InvalidOrAmbiguousReference")
+		}
+		src, _ := obj.Spec["sourceRef"].(map[string]any)
+		path, _ := src["path"].(string)
+		repo, _ := src["repository"].(string)
+		if repo == "" || len(repo) > 512 || !api.ValidModulePath(path) {
+			return emit(2, "spec.sourceRef", "InvalidSource")
+		}
+		if value, present := obj.Spec["inputs"]; present {
+			inputs, ok := value.(map[string]any)
+			if !ok || api.ValidateInputs(inputs) != nil {
+				return emit(2, "spec.inputs", "InvalidInputs")
+			}
+		}
+		return emit(0, "spec", "SourceAndReferenceValid")
 	case "argoproj.io/v1alpha1/WorkflowTemplate":
 		engine = "argo"
 		var config argo.WorkflowConfig

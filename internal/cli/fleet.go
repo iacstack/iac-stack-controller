@@ -72,6 +72,7 @@ type fleetStack struct {
 	Kind, APIVersion string
 	Metadata         struct {
 		Name, Namespace, UID string
+		CreationTimestamp    string
 		Generation           int64
 	}
 	Status struct {

@@ -3,13 +3,13 @@
 FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS go-source
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
-COPY api ./api
-COPY cmd ./cmd
-COPY internal ./internal
-COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
-COPY LICENSES ./LICENSES
-COPY scripts/collect-licenses.sh ./scripts/collect-licenses.sh
+# Optional local CA bundle. Never copy host trust material into an image.
+RUN --mount=type=secret,id=build-ca \
+    if [ -f /run/secrets/build-ca ]; then export SSL_CERT_FILE=/run/secrets/build-ca; fi && go mod download
+# Copy only the selected inputs in one layer, also on rootless VFS builders.
+RUN --mount=type=bind,target=/context \
+    cp -R /context/api /context/cmd /context/internal /context/LICENSE /context/NOTICE /context/THIRD_PARTY_NOTICES.md /context/LICENSES . && \
+    mkdir -p scripts && cp /context/scripts/collect-licenses.sh scripts/
 RUN bash scripts/collect-licenses.sh /legal ./cmd ./cmd/iacstack
 
 FROM go-source AS controller-build
@@ -47,29 +47,43 @@ ENV TF_IN_AUTOMATION=true TF_INPUT=false HOME=/tmp
 USER 10001:10001
 ENTRYPOINT ["bash"]
 
-FROM runner-base AS runner-opentofu
+FROM runner-base AS fixture-opentofu
 COPY --from=opentofu /usr/local/bin/tofu /usr/local/bin/tofu
 COPY LICENSES/opentofu-1.13.13.txt /usr/share/licenses/iacstack/LICENSES/opentofu-1.13.13.txt
 COPY licensing/native/opentofu-NOTICES.txt /usr/share/licenses/iacstack/engines/opentofu-NOTICES.txt
 
-FROM runner-base AS runner-terraform
+FROM runner-base AS fixture-terraform
 COPY --from=terraform /bin/terraform /usr/local/bin/terraform
 COPY LICENSES/terraform-1.17.3.txt /usr/share/licenses/iacstack/LICENSES/terraform-1.17.3.txt
 COPY licensing/native/terraform-NOTICES.txt /usr/share/licenses/iacstack/engines/terraform-NOTICES.txt
 
+# Reference images install a verified toolchain into a fresh attempt volume.
+# Preinstalled engine stages above are used only by the legacy test harness.
+FROM runner-base AS runtime-base
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+COPY --chmod=0644 scripts/reference/runtime.py scripts/reference/archives.json /usr/share/iacstack/
+COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
+USER 10001:10001
+
+FROM runtime-base AS runner-opentofu
+ENV IACSTACK_TOOL=tofu
+
+FROM runtime-base AS runner-terraform
+ENV IACSTACK_TOOL=terraform
+
 # The project, inventory and transport dependencies belong to the caller.
 FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runner-ansible
 LABEL io.iacstack.project-license="Apache-2.0"
-COPY licensing/native/ansible.lock /usr/share/licenses/iacstack/ansible.lock
+COPY --chmod=0644 scripts/reference/runtime.py scripts/reference/ansible-alt.lock licensing/native/ansible.lock /usr/share/iacstack/
+COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
+ENV IACSTACK_TOOL=ansible
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends bash ca-certificates git jq \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 iacstack \
-    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack \
-    && python -m pip install --no-cache-dir --require-hashes --only-binary=:all: -r /usr/share/licenses/iacstack/ansible.lock \
-    && python -m pip check \
-    && python -m pip inspect > /usr/share/licenses/iacstack/python-inventory.json
+    && useradd --uid 10001 --gid 10001 --home-dir /tmp --no-create-home --no-log-init iacstack
 COPY --from=cli-build /iacstack /usr/local/bin/iacstack
 COPY --from=go-source /legal/ /usr/share/licenses/iacstack/
 ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
@@ -89,12 +103,12 @@ ENV AWS_EC2_METADATA_DISABLED=true
 USER 10001:10001
 
 FROM e2e-tools AS e2e-runner-opentofu
-COPY --from=runner-opentofu /usr/local/bin/tofu /usr/local/bin/tofu
-COPY --from=runner-opentofu /usr/share/licenses/iacstack/engines/ /usr/share/licenses/iacstack/engines/
+COPY --from=fixture-opentofu /usr/local/bin/tofu /usr/local/bin/tofu
+COPY --from=fixture-opentofu /usr/share/licenses/iacstack/engines/ /usr/share/licenses/iacstack/engines/
 
 FROM e2e-tools AS e2e-runner-terraform
-COPY --from=runner-terraform /usr/local/bin/terraform /usr/local/bin/terraform
-COPY --from=runner-terraform /usr/share/licenses/iacstack/engines/ /usr/share/licenses/iacstack/engines/
+COPY --from=fixture-terraform /usr/local/bin/terraform /usr/local/bin/terraform
+COPY --from=fixture-terraform /usr/share/licenses/iacstack/engines/ /usr/share/licenses/iacstack/engines/
 
 FROM gcr.io/distroless/static-debian13:nonroot AS controller
 LABEL io.iacstack.project-license="Apache-2.0"

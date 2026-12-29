@@ -313,6 +313,13 @@ class Lab:
             template = next(doc for doc in quickstart if doc["kind"] == "WorkflowTemplate")
             container = template["spec"]["templates"][0]["container"]
             container["image"] = self.quickstart_image
+            # Exercise the real reference runner even when Argo replaces ENTRYPOINT.
+            container["command"] = ["bash", "-ec"]
+            container["args"] = [
+                'dir=/tmp/attempt-tools; digest=$(iacstack execution prepare --dir "$dir"); '
+                'exec iacstack execution launch --dir "$dir" --digest "$digest" -- '
+                '/bin/bash /lab/scripts/validate-plan-apply.sh'
+            ]
             next(var for var in container["env"] if var["name"] == "IAC_ENGINE")["value"] = self.args.engine
             self.apply(*quickstart)
             integration = yaml.safe_load((QUICKSTART / "controller-config.yaml").read_text())

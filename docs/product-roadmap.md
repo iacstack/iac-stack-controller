@@ -26,6 +26,29 @@ IaC Stack is a contract-oriented Kubernetes controller for infrastructure provis
 - Keep existing public field names and types; refine descriptions, defaults, optionality, validation consistency and examples, not the overall model. Review `workflowRef`, typed JSON `inputs`, `outputs`, `inputRefs`, `executionData`, `dependsOn`, `allowedOverrides`, `reconciliation`, `lifecycle` and `suspend`. Preserve optional fields and existing defaults unless the design demonstrates a compatible, necessary correction.
 - Distinguish execution intent from runtime evidence: declared public outputs and native JSON input bindings preserve type and provenance. `executionData` is informational, not authorization, policy, input or a trigger. Keep the existing allowlists, bounds, freshness, same-namespace references, and explicit dependency edges. `checkOnOutputChange` is a read-only check when supported, not an implicit Apply. Preserve behavior of RunRequest, CheckRequest, RetryRequest and ReconcileRequest; no new operations.
 
+#### Optional `pipelineRef` alias (maintainer priority, 2026-12-28)
+
+The published [0.8.5 Tekton intention](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/tekton-lab/pvc-stack.yaml) uses:
+
+```yaml
+spec:
+  workflowRef:
+    name: tekton-hello
+```
+
+Offer `pipelineRef` as an optional equivalent spelling in the proposed API, for engineers who prefer Tekton terminology:
+
+```yaml
+spec:
+  pipelineRef:
+    name: tekton-hello
+```
+
+- Preserve `workflowRef` and the existing optional-default behavior. When either field is present, use the same object shape, name validation and authorized integration lookup. Neither spelling selects or forces an engine: both reference the same registered Argo/Tekton integration. Do not introduce a second registry, routing model or executor.
+- Accept **at most one** of `workflowRef` and `pipelineRef`. Reject simultaneous declarations clearly rather than silently prioritizing one (including conflicting or identical names). Omission of both remains valid only where existing default-workflow behavior makes it valid; continue requiring an explicit reference in native-only installations where section H requires it.
+- Normalize to one effective canonical workflow reference before validation, authorization, execution identity and intent/wire serialization. Preserve existing `workflowRef` API and execution contract for legacy workflows/clients. The Designer must choose a compatible alpha/beta representation, conversion/defaulting/storage and rollback strategy; no lossy pruning or silent execution target change. Be explicit whether the alias is accepted in both served versions or supported in beta with lossless canonical alpha conversion. If the chosen representation cannot preserve old behavior, revise the design before implementation.
+- Test current alpha/beta `workflowRef`, proposed `pipelineRef`, omitted/default, both-present rejection, invalid/missing/unauthorized references, Argo and Tekton resolution, equivalent effective intent and distinct actual generation/attempt identity. Changing spelling must not change the selected engine or effective target; never reuse approval across an actual generation or attempt change solely because two names normalize alike. Exercise upgrade, downgrade/rollback, legacy clients, CLI validation and generated intent examples. Backstage/MCP continue emitting the canonical field unless a separately qualified client chooses the alias. No new required user edits or API operations.
+
 Illustrative **proposed** beta intent (requires a compatible registered workflow; module names/inputs are illustrative, not a qualified runnable configuration):
 
 ```yaml

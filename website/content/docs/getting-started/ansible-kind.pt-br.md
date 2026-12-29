@@ -1,5 +1,6 @@
 ---
-title: "Quickstart Kind + Ansible"
+title: Quickstart Kind com Ansible
+linkTitle: Kind · Ansible
 description: "Configure a página do NGINX com Ansible, revise a mudança e corrija drift."
 weight: 11
 ---
@@ -59,7 +60,9 @@ curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/fd0e1
 
 ## 4. Instale o controller e o exemplo {#step-4}
 
-Use somente projetos confiáveis e dados públicos. O runner pode ler stacks e criar claims em qualquer namespace. A revisão fica no Workflow do Argo ou em um Secret imutável do Tekton. `values.yaml` registra o alias. `resources.yaml` cria RBAC, volume, Deployment e Service. `workflow.yaml` orquestra os [scripts da revisão fixada](https://github.com/iacstack/iac-stack-controller/tree/fd0e102696a45594bf64928359b0e491782e6b8e/scripts/ansible).
+Use somente projetos confiáveis e dados públicos. O runner pode ler stacks e criar claims em qualquer namespace. Quem pode ler o Workflow do Argo ou o Secret imutável usado pelo laboratório com Tekton tem acesso ao texto da revisão.
+
+`values.yaml` registra o alias. `resources.yaml` cria RBAC, volume, Deployment e Service. `workflow.yaml` orquestra os [scripts da revisão fixada](https://github.com/iacstack/iac-stack-controller/tree/fd0e102696a45594bf64928359b0e491782e6b8e/scripts/ansible).
 
 {{< engine-part "argo" >}}
 

@@ -1,2 +1,2 @@
 {{ $dest := .Site.GetPage (.Get 0) }}
-<a data-qs-redirect href="{{ $dest.RelPermalink }}{{ if ne (.Get 1) "argo" }}?engine=tekton{{ end }}">Quickstart · {{ if eq (.Get 1) "argo" }}Argo{{ else }}Tekton{{ end }}</a>
+<a data-qs-redirect href="{{ $dest.RelPermalink }}{{ if ne (.Get 1) "argo" }}?engine=tekton{{ end }}{{ with .Get 2 }}#{{ . }}{{ end }}">Quickstart · {{ if eq (.Get 1) "argo" }}Argo{{ else }}Tekton{{ end }}</a>

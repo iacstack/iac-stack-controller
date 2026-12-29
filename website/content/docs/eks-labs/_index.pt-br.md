@@ -470,4 +470,4 @@ O cluster original, os namespaces e as CRDs permanecem. Confira no EBS se há vo
 
 ## Outros caminhos {#how-to-read-the-lab-files}
 
-[Diagnóstico]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}) · [Direct]({{< relref "/docs/eks-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) · [Backend e artefatos em S3 privado]({{< relref "/docs/eks-labs/s3" >}})
+[Diagnóstico]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}) · [Aplicação direta]({{< relref "/docs/eks-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) · [Backend e artefatos em S3 privado]({{< relref "/docs/eks-labs/s3" >}})

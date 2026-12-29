@@ -1,15 +1,15 @@
 ---
 title: Primeiros passos
-linkTitle: Comece aqui
+no_list: true
 description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
 [Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e escolha onde executar o laboratório. No passo 2, selecione Argo Workflows ou Tekton Pipelines.
 
-- **[Kind ou cluster Kubernetes de teste]({{< relref "/docs/getting-started/quickstart" >}})** — publique o NGINX com Terraform usando Argo ou Tekton e corrija o drift.
-- **[EKS]({{< relref "/docs/eks-labs/s3" >}})** — crie um bucket S3 privado com Terraform em uma conta de teste com Pod Identity e S3. Há custos na AWS.
-- **[Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** — configure a página do NGINX e corrija uma edição manual.
+- **[Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}})** — publique o NGINX no Kind ou em um cluster Kubernetes de teste e corrija o drift.
+- **[EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}})** — use o EKS Pod Identity para criar um bucket S3 privado em uma conta de teste. Há custos na AWS.
+- **[Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** — configure a página do NGINX e corrija uma edição manual.
 
 Os runners dos exemplos são opcionais. [Use sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
 

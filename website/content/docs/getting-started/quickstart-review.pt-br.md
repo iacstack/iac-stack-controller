@@ -60,4 +60,4 @@ kubectl -n iacstack-quickstart auth can-i create iacstackclaims.iacstack.io \
   --as=system:serviceaccount:argo:iacstack-runner
 ```
 
-Mantenha os logs brutos privados. Para outros cenários, use laboratórios separados de [apply direto]({{< relref "/docs/kind-labs/direct-apply" >}}) ou [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}).
+Mantenha os logs brutos privados. Para outros cenários, use laboratórios separados de [aplicação direta]({{< relref "/docs/kind-labs/direct-apply" >}}) ou [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}).

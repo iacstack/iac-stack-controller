@@ -1,6 +1,6 @@
 ---
 title: Quickstart Kind
-linkTitle: Kind
+linkTitle: Kind · Terraform
 description: Deploy NGINX with Terraform, approve the plan and correct drift using Argo Workflows or Tekton Pipelines.
 weight: 10
 aliases:
@@ -43,7 +43,7 @@ Select an engine to update the remaining steps. If already installed, check the 
 
 {{< engine-part "argo" >}}
 
-The lab runner can read stacks and create claims in every namespace. Workflow readers can see the plan. Use trusted modules only.
+The lab runner can read stacks and create claims in every namespace. Anyone who can read the Argo Workflow can see the plan text. Use only trusted modules and sample data.
 
 ```bash
 helm install argo-workflows argo-workflows \
@@ -55,7 +55,7 @@ helm install argo-workflows argo-workflows \
 
 {{< engine-part "tekton" >}}
 
-The runner can read stacks and create claims in every namespace. Use Tekton v1.20.0 as shown. The controller checks the registered Pipeline digest. Tekton stores each plan in an immutable Secret in `tekton`. Restrict Secret access and use only trusted modules.
+The runner can read stacks and create claims in every namespace. Use Tekton v1.20.0 as shown. The controller checks the registered Pipeline digest. This lab stores the plan text in an immutable Secret in the `tekton` namespace. Anyone who can read that Secret can see the plan. Use only trusted modules and sample data.
 
 ```bash
 kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.20.0/release.yaml

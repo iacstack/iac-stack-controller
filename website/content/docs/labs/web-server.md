@@ -1,5 +1,6 @@
 ---
-title: "Lab: Web Server"
+title: Web server lab
+linkTitle: Web server
 description: "From VPC to verified HTML over SSM."
 weight: 31
 ---
@@ -236,4 +237,4 @@ kubectl -n "$NS" delete iacstack web-nginx
 kubectl -n "$NS" delete iacstack web-ec2
 kubectl -n "$NS" delete iacstack web-vpc
 ```
-[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Web server lab]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})

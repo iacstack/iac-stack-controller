@@ -88,7 +88,7 @@ kubectl iacstack logs web-stack -n iacstack-quickstart --sequence 2 --step plan 
 kubectl iacstack artifacts web-stack -n iacstack-quickstart --sequence 2
 ```
 
-`history` e `status --sequence` mostram evidência do motor, com a mesma estrutura JSON e `items` filtrado por sequência no segundo caso. `nativeState` descreve o Workflow ou a condição Succeeded da PipelineRun. A CLI não reconstrói Ready, aprovação ou estado da infraestrutura. `status` sem seletor mantém o JSON da stack atual. Os comandos de decisão e retry não aceitam `--sequence`.
+`history` e `status --sequence` mostram as evidências do motor no mesmo formato JSON. Com `--sequence`, o campo `items` contém apenas a execução selecionada. `nativeState` descreve o Workflow ou a condição Succeeded da PipelineRun. A CLI não reconstrói Ready, aprovação ou estado da infraestrutura. `status` sem seletor mantém o JSON da stack atual. Os comandos de decisão e retry não aceitam `--sequence`.
 
 É necessário poder ler a stack e listar Workflows ou PipelineRuns no namespace de execução registrado. A lista do Tekton pode incluir outras stacks antes da filtragem local. Restrinja o acesso ao namespace, pois esses recursos podem incluir parâmetros. A consulta confere o UID atual da stack, namespace, sequência, identidade e vínculo da execução. Uma colisão ou identidade inválida interrompe a consulta. A escrita no motor deve ser restrita a componentes confiáveis.
 

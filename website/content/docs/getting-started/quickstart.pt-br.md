@@ -1,6 +1,6 @@
 ---
 title: Quickstart Kind
-linkTitle: Kind
+linkTitle: Kind · Terraform
 description: Publique o NGINX com Terraform, aprove o plano e corrija o drift usando Argo Workflows ou Tekton Pipelines.
 weight: 10
 aliases:
@@ -43,7 +43,7 @@ Selecione um motor para atualizar os próximos passos. Se o motor já estiver in
 
 {{< engine-part "argo" >}}
 
-O runner do laboratório pode ler stacks e criar claims em todos os namespaces. Quem lê o Workflow pode ver o plano. Use apenas módulos confiáveis.
+O runner pode ler stacks e criar claims em todos os namespaces. Quem tem acesso de leitura ao Workflow do Argo pode ver o texto do plano. Use apenas módulos confiáveis e dados de exemplo.
 
 ```bash
 helm install argo-workflows argo-workflows \
@@ -55,7 +55,7 @@ helm install argo-workflows argo-workflows \
 
 {{< engine-part "tekton" >}}
 
-O runner pode ler stacks e criar claims em todos os namespaces. Use o Tekton v1.20.0 deste guia. O controller confere o hash da Pipeline registrada. O Tekton salva cada plano em um Secret imutável em `tekton`. Restrinja a leitura dos Secrets e use apenas módulos confiáveis.
+O runner pode ler stacks e criar claims em todos os namespaces. Use o Tekton v1.20.0 deste guia. O controller confere o hash da Pipeline registrada. Neste laboratório, o workflow salva o texto do plano em um Secret imutável no namespace `tekton`. Quem pode ler esse Secret também pode ver o plano. Use apenas módulos confiáveis e dados de exemplo.
 
 ```bash
 kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.20.0/release.yaml

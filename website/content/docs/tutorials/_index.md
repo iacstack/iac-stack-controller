@@ -28,7 +28,7 @@ Start with one task you already run. If you are new here, [run a local stack]({{
 
 ## Bring Ansible
 
-Follow [Run an Ansible playbook]({{< relref "/docs/tutorials/ansible" >}}) and use the [custom runner guide]({{< relref "/docs/tutorials/custom-runner" >}}) to bring your tools and follow the [execution contract]({{< relref "/docs/reference/execution-contract" >}}). A registered workflow can run your playbook. An end-to-end Ansible recipe for this release and EC2 configuration via SSM are planned, not covered by this guide.
+Use the [Kind Quickstart with Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}) to publish the NGINX home page with Argo or Tekton and repair a manual edit. To [run an existing playbook]({{< relref "/docs/tutorials/ansible" >}}), adapt the [runner]({{< relref "/docs/tutorials/custom-runner" >}}) to your tools and follow the [execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
 ## Bring shell scripts or a CLI
 

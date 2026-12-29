@@ -68,4 +68,4 @@ Reload both services and confirm three entries. **New Golden Path → Add offeri
 3. After observation, bind the operational reader to current UIDs, generations and integration hashes in scopes. In **Operations** open each stack, its execution and topology. Expect EC2 and NGINX to wait. The authorized operator reviews each artifact privately and approves the corresponding Plan ID separately. The squad keeps read access only.
 4. Match BUILD_ID to the final attempt. Follow the lab to check HTTP 200 and exact HTML over SSM, then clean up in reverse order.
 
-[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Web server lab]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})

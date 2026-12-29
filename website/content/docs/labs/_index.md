@@ -2,10 +2,11 @@
 title: Hands-on Labs
 description: Choose a local lab without a cloud account or run Terraform against AWS in EKS.
 weight: 10
+no_list: true
 aliases: ["/labs/"]
 ---
 
-[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Web server lab]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
 
 For your first run, choose one of the [Quickstarts]({{< relref "/docs/getting-started" >}}): Argo or Tekton with Kind/PVC or EKS/S3.
 
@@ -31,7 +32,7 @@ The Kind quickstart records decisions as `IaCStackApproval`. Only the separate n
 
 ## AWS labs on EKS
 
-To create a private S3 bucket with manual approval, choose [EKS with Argo]({{< relref "/docs/eks-labs/s3" >}}) or [EKS with Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) and follow through cleanup. Use a disposable account. AWS charges apply.
+To create a private S3 bucket with manual approval, follow the [EKS Quickstart]({{< relref "/docs/eks-labs/s3" >}}) through cleanup. Choose Argo or Tekton in step 2. Use a disposable account. AWS charges apply.
 
 ### Legacy exercises (not Quickstarts)
 

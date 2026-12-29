@@ -1,7 +1,8 @@
 (() => {
   const redirect = document.querySelector('[data-qs-redirect]');
   if (redirect) {
-    location.replace(redirect.href + location.hash);
+    if (location.hash) redirect.hash = location.hash;
+    location.replace(redirect.href);
     return;
   }
   const selector = document.querySelector('.qs-engine');
@@ -31,7 +32,8 @@
     'crie-o-cluster-kind': 'plugin-download', 'tekton-install': 'step-2',
     'tekton-pin': 'step-4', 'tekton-profile': 'step-3', 'eks-manifests': 'step-4',
     'step-6': 'review', 'tekton-approve': 'decision', 'step-7': 'verified',
-    'tekton-state': 'verified', 'tekton-drift-test': 'verified',
+    'tekton-state': document.getElementById('s3-state') ? 's3-state' : 'verified',
+    'tekton-drift-test': document.getElementById('drift-test') ? 'drift-test' : 'verified',
     'step-8': 'cleanup', 'tekton-kind-cleanup': 'cleanup'
   };
   for (let n = 2; n <= 8; n++) anchors['engine-' + n] = anchors['step-' + n] || 'step-' + n;
@@ -39,7 +41,9 @@
     const id = location.hash.slice(1);
     const target = /^(choose|plugin)-(linux|windows|darwin)-/.test(id)
       ? 'plugin-download' : Object.hasOwn(anchors, id) && anchors[id];
-    if (target) document.getElementById(target)?.scrollIntoView();
+    const section = document.getElementById(target || id);
+    if (section instanceof HTMLDetailsElement) section.open = true;
+    if (target || section instanceof HTMLDetailsElement) section?.scrollIntoView({ behavior: 'instant' });
   }
   window.addEventListener('hashchange', resolveBookmark);
   resolveBookmark();

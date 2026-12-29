@@ -1,5 +1,6 @@
 ---
-title: Install on Kubernetes
+title: Install on Kubernetes with Helm
+linkTitle: Install with Helm
 description: Let stacks name trusted templates in a fixed execution namespace. Keep existing workflow aliases.
 weight: 20
 ---

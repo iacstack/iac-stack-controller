@@ -1,19 +1,19 @@
 {{- /* Curated docs navigation. Use page lookups to retain localized URLs and aliases. */ -}}
 {{- $page := .context -}}
 {{- $pt := eq $page.Site.Language.Lang "pt-br" -}}
+{{- $headerSearch := $page.Site.Params.ui.sidebar_search_disable -}}
 {{- $groups := slice
   (dict "title" (cond $pt "Introdução" "Introduction") "items" (slice
     (dict "path" "/docs/what-is-iacstack" "label" (cond $pt "O que é IaC Stack" "What is IaC Stack"))
     (dict "path" "/docs/how-it-works" "label" (cond $pt "Como funciona" "How it works"))
     (dict "path" "/docs/architecture" "label" (cond $pt "Arquitetura" "Architecture"))
     (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Concepts"))))
-  (dict "title" (cond $pt "Primeiros passos" "Getting started") "items" (slice
-    (dict "path" "/docs/getting-started" "label" (cond $pt "Escolha seu Quickstart" "Choose a Quickstart"))
-    (dict "path" "/docs/getting-started/install-cli" "label" (cond $pt "Instale a CLI" "Install the CLI"))
-    (dict "path" "/docs/getting-started/quickstart" "label" "Kind · Terraform")
-    (dict "path" "/docs/eks-labs/s3" "label" "EKS · Terraform")
-    (dict "path" "/docs/getting-started/ansible-kind" "label" "Kind · Ansible")
-    (dict "path" "/docs/getting-started/helm" "label" (cond $pt "Instalação com Helm" "Install with Helm"))))
+  (dict "index" ($page.Site.GetPage "/docs/getting-started") "items" (slice
+    (dict "path" "/docs/getting-started/install-cli")
+    (dict "path" "/docs/getting-started/quickstart")
+    (dict "path" "/docs/eks-labs/s3")
+    (dict "path" "/docs/getting-started/ansible-kind")
+    (dict "path" "/docs/getting-started/helm")))
   (dict "title" (cond $pt "Construindo workflows" "Building workflows") "items" (slice
     (dict "path" "/docs/tutorials" "label" (cond $pt "Guias de integração" "Integration guides"))
     (dict "path" "/docs/tutorials/create-workflow" "label" (cond $pt "Crie seu workflow" "Create a workflow"))
@@ -34,7 +34,7 @@
     (dict "path" "/docs/labs" "label" (cond $pt "Catálogo de laboratórios" "Lab catalog"))
     (dict "path" "/docs/tutorials/ansible" "label" "Ansible")
     (dict "path" "/docs/labs/backstage" "label" "Backstage")
-    (dict "path" "/docs/labs/web-server" "label" "Web Server")))
+    (dict "path" "/docs/labs/web-server")))
   (dict "title" (cond $pt "Referências técnicas" "Technical reference") "items" (slice
     (dict "path" "/docs/reference" "label" (cond $pt "Índice" "Overview"))
     (dict "path" "/docs/reference/iacstack-api" "label" (cond $pt "API e CRDs" "API and CRDs"))
@@ -49,20 +49,24 @@
     (dict "path" "/docs/reference-architectures/platform" "label" (cond $pt "Engenharia de plataforma" "Platform engineering"))
     (dict "path" "/docs/reference-architectures/patterns" "label" (cond $pt "Casos de uso" "Use cases")))) -}}
 <div id="td-sidebar-menu" class="td-sidebar__inner">
-  <form class="td-sidebar__search d-flex align-items-center">
+  <form class="td-sidebar__search d-flex{{ if $headerSearch }} d-lg-none{{ end }} align-items-center">
     {{ partial "search-input.html" $page }}
     <button class="btn btn-link td-sidebar__toggle" type="button"
       data-bs-toggle="collapse" data-bs-target="#td-section-nav" aria-controls="td-section-nav"
       aria-expanded="false" aria-label="{{ cond $pt "Mostrar navegação" "Toggle section navigation" }}"></button>
   </form>
-  <nav id="td-section-nav" class="td-sidebar-nav collapse" aria-label="{{ cond $pt "Navegação da documentação" "Documentation navigation" }}">
+  <nav id="td-section-nav" class="td-sidebar-nav collapse{{ if $headerSearch }} td-sidebar-nav--search-disabled{{ end }}" aria-label="{{ cond $pt "Navegação da documentação" "Documentation navigation" }}">
     {{ if and $page.Site.Params.ui.sidebar_lang_menu (gt (len $page.Site.Home.Translations) 0) }}
     <div class="td-sidebar-nav__section nav-item d-block d-lg-none">{{ partial "navbar-lang-selector.html" $page }}</div>
     {{ end }}
     <ul class="td-sidebar-nav__section pe-md-3 ul-0">
       {{ range $groups }}
       <li class="td-sidebar-nav__section-title td-sidebar-nav__section mb-3">
-        <span class="fw-bold">{{ .title }}</span>
+        {{ with .index }}
+          <a class="fw-bold td-sidebar-link{{ if eq . $page }} active{{ end }}" href="{{ .RelPermalink }}"{{ if eq . $page }} aria-current="page"{{ end }}>{{ .LinkTitle }}</a>
+        {{ else }}
+          <span class="fw-bold">{{ .title }}</span>
+        {{ end }}
         <ul class="list-unstyled ps-2 mt-1">
           {{ range .items }}
             {{- $entry := . -}}
@@ -70,7 +74,7 @@
             {{- if not $target }}{{ errorf "Missing docs navigation target %s for %s" $entry.path $page.Site.Language.Lang }}{{ end -}}
             {{- with $target }}
               {{- $active := and (eq . $page) (not $entry.fragment) }}
-              <li><a href="{{ .RelPermalink }}{{ $entry.fragment | default "" }}" class="td-sidebar-link td-sidebar-link__page align-left{{ if $active }} active{{ end }}"{{ if $active }} aria-current="page"{{ end }}>{{ $entry.label }}</a></li>
+              <li><a href="{{ .RelPermalink }}{{ $entry.fragment | default "" }}" class="td-sidebar-link td-sidebar-link__page align-left{{ if $active }} active{{ end }}"{{ if $active }} aria-current="page"{{ end }}>{{ $entry.label | default .LinkTitle }}</a></li>
             {{- end }}
           {{ end }}
         </ul>

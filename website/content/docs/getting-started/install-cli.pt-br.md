@@ -1,5 +1,6 @@
 ---
 title: Instale o kubectl iacstack
+linkTitle: Instale a CLI
 description: Gere workflows para Argo ou Tekton e revise planos no terminal.
 weight: 11
 ---

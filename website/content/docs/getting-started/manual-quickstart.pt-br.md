@@ -1,10 +1,10 @@
 ---
-title: Quickstart com aprovação manual
+title: Comandos para aprovação manual
 weight: 8
 description: Revise um plano e aprove ou rejeite a mudança no Kubernetes.
 ---
 
-Escolha um dos guias de aprovação manual, organizados por motor e ambiente em [Primeiros passos]({{< relref "/docs/getting-started" >}}). Use o guia escolhido até a limpeza; os comandos abaixo são uma referência de operação.
+Use estes comandos para acompanhar uma stack existente. Para instalar o ambiente e criar a primeira stack, escolha um [Quickstart]({{< relref "/docs/getting-started" >}}) e siga o guia até a limpeza.
 
 Nos Quickstarts, o plugin lê a revisão pela API do Kubernetes. O Argo a inclui no Workflow e o Tekton usa um Secret imutável. Para um perfil com artefatos externos do Argo, configure acesso HTTPS privado.
 

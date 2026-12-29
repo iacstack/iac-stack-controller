@@ -250,6 +250,10 @@ class ManualGuides(unittest.TestCase):
         path = "eks-labs/s3"
         for lang in ("", ".pt-br"):
             source = self.page(path, lang)
+            legacy = self.page("getting-started/tekton-drift", lang)
+            self.assertIn('engine-legacy "/docs/eks-labs/s3" "tekton" "s3-state"', legacy)
+            self.assertIn('list: never', legacy)
+            self.assertNotIn('aws s3api', legacy)
             self.assertEqual(source.count("{{< engine-tabs >}}"), 1)
             self.assertLess(source.index("{#step-2}"), source.index("{{< engine-tabs >}}"))
             self.assertNotRegex(source, r"(?m)^(?:title|linkTitle):.*(?:PVC|S3)")
@@ -276,14 +280,22 @@ class ManualGuides(unittest.TestCase):
                     self.assertIn("ENGINE_NS=" + engine, script)
                     self.assertNotRegex(page, "KIT_COMMIT|RUNNER_IMAGE_DIGEST|IACSTACK_ARGO_|cloudformation")
                     optional = re.findall(r'{{< lab-example "(?!end).*? >}}(.*?){{< lab-example "end" >}}', page, re.S)
-                    self.assertEqual(len(optional), 3)
-                    for part, marker in zip(optional, ["aws iam create-role", "aws s3 mb", "queue-stack.yaml"]):
+                    markers = ["aws iam create-role", "aws s3 mb", "aws s3api head-object", "queue-stack.yaml"]
+                    self.assertEqual(len(optional), len(markers))
+                    for part, marker in zip(optional, markers):
                         self.assertIn(marker, part)
                         self.assertNotIn(marker, page.replace(part, ""))
                     self.assertIn("aws:policy/PowerUserAccess", optional[0])
                     self.assertIn("Status=Enabled", optional[1])
                     self.assertIn("put-bucket-encryption", optional[1])
                     self.assertIn("BlockPublicPolicy=true", optional[1])
+                    state = optional[2]
+                    self.assertIn(state, page.split("{#verified}")[1].split("{#cleanup}")[0])
+                    self.assertIn('kubectl get -f stack.yaml', state)
+                    self.assertIn('{"states/"}{.metadata.namespace}{"/"}{.metadata.name}{"/"}{.metadata.uid}{"/terraform.tfstate"}', state)
+                    self.assertIn('head-object --bucket "$STATE_BUCKET" --key "$STATE_KEY"', state)
+                    self.assertIn('--expected-bucket-owner "$ACCOUNT_ID"', state)
+                    self.assertNotIn('$EXAMPLE_BUCKET', state)
                     steps = ["aws eks describe-cluster",
                              "helm upgrade --install", "aws sts get-caller-identity", "aws s3api head-bucket", "/resources.yaml",
                              "aws eks create-pod-identity-association", "kubectl create -f stack.yaml",

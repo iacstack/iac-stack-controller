@@ -1,5 +1,6 @@
 ---
 title: Install kubectl iacstack
+linkTitle: Install the CLI
 description: Generate workflows for Argo or Tekton and review plans in your terminal.
 weight: 11
 ---

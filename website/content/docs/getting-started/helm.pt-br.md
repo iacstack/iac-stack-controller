@@ -1,5 +1,6 @@
 ---
-title: Instalação no Kubernetes
+title: Instalação no Kubernetes com Helm
+linkTitle: Instalação com Helm
 description: Configure a seleção de templates confiáveis por nome em um namespace fixo. Mantenha os aliases existentes.
 weight: 20
 ---

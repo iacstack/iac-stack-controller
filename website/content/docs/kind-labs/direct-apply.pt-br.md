@@ -1,5 +1,5 @@
 ---
-title: Apply direto no Kind
+title: Aplicação direta no Kind
 weight: 20
 ---
 
@@ -7,7 +7,7 @@ Para este exercício com OpenTofu, crie um Kind separado com `kind create cluste
 
 **v0.8.5.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
 
-Direct executa as mudanças planejadas **sem revisão humana**, inclusive a destruição. Use apenas se o workflow e todos os solicitantes autorizados puderem alterar o lab. Para exigir uma decisão humana, use o quickstart manual.
+O perfil de aplicação direta executa as mudanças planejadas **sem revisão humana**, inclusive a destruição. Use apenas se o workflow e todos os solicitantes autorizados puderem alterar o lab. Para exigir uma decisão humana, use o quickstart manual.
 
 O template faz o checkout e confere a revisão, o vínculo do state e o digest do plano salvo antes de confirmar a autorização de apply. Um plano normal sem alterações retorna `NoChanges`.
 

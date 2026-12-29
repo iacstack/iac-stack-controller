@@ -1,6 +1,6 @@
 {{- if eq (.Get 0) "end" -}}
 </details>
 {{- else -}}
-<details class="iac-policy-source">
+<details class="iac-policy-source"{{ with .Get 1 }} id="{{ . }}"{{ end }}>
   <summary>{{ .Get 0 }}</summary>
 {{- end -}}

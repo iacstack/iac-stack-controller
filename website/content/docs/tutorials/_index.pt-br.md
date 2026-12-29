@@ -21,18 +21,18 @@ Escolha uma tarefa que seu time já executa. Se estiver começando, [rode uma st
 
 [Avalie a adoção]({{< relref "/docs/tutorials/evaluating-adoption" >}}): custo operacional, escopo por cluster, recuperação e credenciais.
 
-## Traga Terraform ou OpenTofu
+## Use Terraform ou OpenTofu {#traga-terraform-ou-opentofu}
 
 - [Integre um workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}}). Mantenha seu módulo e backend. Conecte as entradas e os resultados ao contrato de execução.
 - [Migre do GitHub Actions]({{< relref "/docs/tutorials/migrate-github-actions" >}}) ou [monte uma pipeline com várias etapas]({{< relref "/docs/tutorials/build-pipeline" >}}) e [passe o plano entre pods]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
 
-## Traga Ansible
+## Execute playbooks Ansible {#traga-ansible}
 
-Siga [Execute um playbook Ansible]({{< relref "/docs/tutorials/ansible" >}}) e use o [guia de runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) para incluir suas ferramentas e siga o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}). Um workflow registrado pode rodar seu playbook. Uma receita ponta a ponta de Ansible para esta release e a configuração de EC2 via SSM estão no plano, não são cobertas por este guia.
+No [Quickstart Kind com Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}), publique a página do NGINX com Argo ou Tekton e corrija uma alteração manual. Para [usar um playbook existente]({{< relref "/docs/tutorials/ansible" >}}), adapte o [runner]({{< relref "/docs/tutorials/custom-runner" >}}) às suas ferramentas e siga o [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}).
 
-## Traga scripts shell ou uma CLI
+## Integre scripts de shell ou uma CLI {#traga-scripts-shell-ou-uma-cli}
 
-Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts" >}}). [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) para devolver resultados. Traga as ferramentas e permissões de que o job precisa. Os runners de referência de Terraform e OpenTofu não incluem a AWS CLI.
+Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts" >}}). [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) para devolver resultados. Forneça as ferramentas e permissões necessárias para a execução. Os runners de referência de Terraform e OpenTofu não incluem a AWS CLI.
 
 - [Agende ou solicite uma reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure checagens periódicas ou solicite execução pela API do Kubernetes.
 - [Execute Day 2 sob demanda]({{< relref "/docs/tutorials/ondemand-day2" >}}): cadastre uma vez, peça install/verify e consulte o resultado local.

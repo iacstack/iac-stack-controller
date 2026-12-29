@@ -31,7 +31,7 @@ As três stacks selecionam o mesmo alias. Siga `plan → observe → policy` no 
 
 **Siga o resultado até a stack.** O passo [authorize]({{< site-asset "examples/eks-lab/scripts/governed/authorize.sh" >}}) pode encerrar uma negativa com `iacstack result --outcome Blocked` ou solicitar autorização para o plano. No passo [apply]({{< site-asset "examples/eks-lab/scripts/governed/apply.sh" >}}), o runner obtém o claim, aplica o plano salvo e registra `Verified` após a verificação. O alias mapeia a saída `execution-result` para o resultado que o controller lê.
 
-![Três caminhos da política OPA: apply direto, aprovação ou bloqueio]({{< site-asset "diagrams/workflow-opa.pt-br.svg" >}})
+![A política do OPA permite a aplicação direta, exige aprovação ou bloqueia a mudança]({{< site-asset "diagrams/workflow-opa.pt-br.svg" >}})
 
 ## 2. Solicite a execução
 

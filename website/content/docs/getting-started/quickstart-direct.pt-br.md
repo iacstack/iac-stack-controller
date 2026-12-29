@@ -1,5 +1,5 @@
 ---
-title: Apply direto com Kind
+title: Aplicação direta com Kind
 description: Crie um ConfigMap sem aprovação para os exercícios anteriores de Kind.
 weight: 11
 ---

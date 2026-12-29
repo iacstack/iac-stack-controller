@@ -1,10 +1,10 @@
 ---
-title: Manual approval quickstart
+title: Manual approval commands
 weight: 8
 description: Review a plan and approve or reject it on Kubernetes.
 ---
 
-Choose one of the manual approval guides, grouped by engine and environment in [Getting Started]({{< relref "/docs/getting-started" >}}). Follow your chosen guide through cleanup; the commands below are an operational reference.
+Use these commands to review an existing stack. To set up your environment and create your first stack, choose a [Quickstart]({{< relref "/docs/getting-started" >}}) and follow it through cleanup.
 
 The Quickstarts read review text through the Kubernetes API. Argo embeds it in the Workflow and Tekton uses an immutable Secret. Configure private HTTPS access for profiles using external Argo artifacts.
 

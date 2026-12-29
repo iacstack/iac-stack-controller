@@ -1,5 +1,6 @@
 ---
-title: "Quickstart Kind + Ansible"
+title: Quickstart Kind with Ansible
+linkTitle: Kind · Ansible
 description: "Configure the NGINX home page with Ansible, review the change and repair drift."
 weight: 11
 ---
@@ -59,7 +60,9 @@ curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/fd0e1
 
 ## 4. Install the controller and the example {#step-4}
 
-Use only trusted projects and public data. The runner can read stacks and create claims across namespaces. Review text is visible in the Argo Workflow or an immutable Tekton Secret. `values.yaml` registers the alias. `resources.yaml` creates RBAC, the volume, Deployment and Service. `workflow.yaml` orchestrates the [pinned scripts](https://github.com/iacstack/iac-stack-controller/tree/fd0e102696a45594bf64928359b0e491782e6b8e/scripts/ansible).
+Use only trusted projects and public data. The runner can read stacks and create claims across namespaces. Anyone who can read the Argo Workflow or the immutable Secret used by the Tekton lab can see the review text.
+
+`values.yaml` registers the alias. `resources.yaml` creates RBAC, the volume, Deployment and Service. `workflow.yaml` orchestrates the [pinned scripts](https://github.com/iacstack/iac-stack-controller/tree/fd0e102696a45594bf64928359b0e491782e6b8e/scripts/ansible).
 
 {{< engine-part "argo" >}}
 

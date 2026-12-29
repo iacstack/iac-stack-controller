@@ -23,8 +23,12 @@ provider "aws" {
   allowed_account_ids = [var.account_id]
 }
 
+variable "bucket_name" {
+  type = string
+}
+
 resource "aws_s3_bucket" "example" {
-  bucket_prefix = "iacstack-example-"
+  bucket        = var.bucket_name
   force_destroy = false
 
   tags = {

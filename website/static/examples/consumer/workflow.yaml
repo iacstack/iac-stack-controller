@@ -6,7 +6,6 @@ metadata:
 rules:
   - apiGroups: [iacstack.io]
     resources: [iacstacks]
-    resourceNames: [consumer-auto, consumer-manual, consumer-deny]
     verbs: [get]
   - apiGroups: [iacstack.io]
     resources: [iacstackclaims]
@@ -90,6 +89,7 @@ spec:
         env:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
           - {name: WORKFLOW, value: '{{workflow.name}}'}
+          - {name: STACK_NAMESPACE, value: platform-system}
           - {name: IAC_ENGINE, value: tofu}
         volumeMounts:
           - name: lab-scripts
@@ -191,6 +191,7 @@ spec:
           - {name: INTENT, value: '{{workflow.parameters.intent}}'}
           - {name: WORKFLOW, value: '{{workflow.name}}'}
           - {name: IACSTACK_WORKFLOW_UID, value: '{{workflow.uid}}'}
+          - {name: STACK_NAMESPACE, value: platform-system}
           - {name: IAC_ENGINE, value: tofu}
           - {name: TOKEN, value: '{{inputs.parameters.token}}'}
         volumeMounts:

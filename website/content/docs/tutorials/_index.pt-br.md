@@ -8,10 +8,10 @@ aliases: ["/docs/tutorials/consumer-examples/", "/docs/tutorials/checkov-securit
 
 Escolha uma tarefa que seu time já executa. Se estiver começando, [rode uma stack local]({{< relref "/docs/getting-started/quickstart" >}}) ou [gere um workflow de Argo ou Tekton sem cluster]({{< relref "/docs/getting-started/generate" >}}).
 
-**Depois do quickstart com Kind e Argo**
+**Depois do Quickstart Kind**
 
-- [Detecte drift e decida se deve corrigi-lo]({{< relref "/docs/tutorials/manual-drift" >}}).
-- [Envie uma RunRequest individual e confira o resultado]({{< relref "/docs/tutorials/manual-run-request" >}}).
+- [Detecte drift e decida se deve corrigi-lo]({{< relref "/docs/getting-started/quickstart" >}}#verified).
+- [Envie uma RunRequest individual e confira o resultado]({{< relref "/docs/reference/run-requests" >}}).
 
 **[Explore os padrões de uso]({{< relref "/docs/tutorials/usage-patterns" >}}).** Escolha uma ideia para o seu cenário antes de ir para um passo a passo.
 
@@ -32,7 +32,7 @@ Siga [Execute um playbook Ansible]({{< relref "/docs/tutorials/ansible" >}}) e u
 
 ## Traga scripts shell ou uma CLI
 
-Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts" >}}). [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) para devolver resultados. Traga as ferramentas e permissões de que o job precisa; os runners oficiais de Terraform e OpenTofu não incluem a AWS CLI. Uma receita de Day 2 com AWS CLI e Bash está no plano.
+Siga [Execute scripts e CLIs de Day 2]({{< relref "/docs/tutorials/day2-scripts" >}}). [Crie um runner personalizado]({{< relref "/docs/tutorials/custom-runner" >}}) e use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}) para devolver resultados. Traga as ferramentas e permissões de que o job precisa. Os runners de referência de Terraform e OpenTofu não incluem a AWS CLI.
 
 - [Agende ou solicite uma reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure checagens periódicas ou solicite execução pela API do Kubernetes.
 - [Execute Day 2 sob demanda]({{< relref "/docs/tutorials/ondemand-day2" >}}): cadastre uma vez, peça install/verify e consulte o resultado local.

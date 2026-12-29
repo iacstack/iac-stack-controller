@@ -14,8 +14,8 @@ Check [plugin installation]({{< relref "/docs/reference/operator-cli" >}}#instal
 
 ```bash
 kubectl config current-context
-kubectl iacstack status hello-stack -n platform-system
-kubectl iacstack status hello-stack -n platform-system -o json
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl iacstack status web-stack -n iacstack-quickstart -o json
 ```
 
 Text mode shows fields such as `STACK`, `STATE`, `REASON` and, when available, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
@@ -28,12 +28,12 @@ If you see `ExecutionMissing`, confirm the previous Workflow and executor have s
 
 ## Inspect Tekton tasks {#tekton}
 
-For the PVC quickstart, use the stack namespace for the plugin and the execution namespace for native resources. In the S3 guide use `manual-approval-security-group` and `tekton-s3`.
+Use `web-stack` on Kind or `bucket-stack` on EKS. Both stacks live in `iacstack-quickstart`. Inspect engine objects in `tekton`.
 
 ```bash
-kubectl iacstack steps hello-stack -n platform-system --verbose
-kubectl -n tekton-pvc get pipelineruns,taskruns,customruns
-kubectl iacstack logs hello-stack -n platform-system --step plan
+kubectl iacstack steps web-stack -n iacstack-quickstart --verbose
+kubectl -n tekton get pipelineruns,taskruns,customruns
+kubectl iacstack logs web-stack -n iacstack-quickstart --step plan --container step-main
 ```
 
 Match the recorded UID to the PipelineRun. A waiting CustomRun has no Pod logs. Check the pending `plan` and permission to read the specific review Secret. For a stuck TaskRun, check the PVCs, image digest and kit commit. [Task roles]({{< relref "/docs/reference/tekton-roles" >}}) explain which results count.
@@ -41,8 +41,8 @@ Match the recorded UID to the PipelineRun. A waiting CustomRun has no Pod logs. 
 ## 1. Check the resource and its events
 
 ```bash
-STACK_NS=platform-system
-STACK=hello-stack
+STACK_NS=iacstack-quickstart
+STACK=web-stack
 
 kubectl config current-context
 kubectl get iacstacks -A -o wide
@@ -132,7 +132,7 @@ See [approval modes and their permissions]({{< relref "/docs/operations/approval
 The `IaCStack` is a Kubernetes API resource. Look for reconciliation decisions in the controller Deployment's logs and Terraform or OpenTofu execution in the pipeline Pods.
 
 ```bash
-CONTROLLER_NS=platform-system
+CONTROLLER_NS=iacstack-system
 
 kubectl -n "$CONTROLLER_NS" logs -l app=iacstack-controller \
   -c controller --prefix=true --since=30m

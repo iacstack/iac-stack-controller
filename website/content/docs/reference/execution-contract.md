@@ -12,8 +12,26 @@ Configure a static alias or an authorized namespace profile. The controller send
 | `intent` | Controller input with the stack operation, source, inputs and attempt identity. |
 | `execution-binding` | Effective source revision and binding identified by the workflow. |
 | `execution-progress` | Optional progress, waiting and drift observations. |
+| `approval-request` | Plan, expiry, artifact, required fields and preview for managed review. |
 | `authorization-request` | Token associated with the reviewed change when the integration uses authorization. |
 | `execution-result` | Functional outcome such as `NoChanges`, `Verified`, `Blocked` or `Cancelled`. |
+
+## Execution envelope {#envelope}
+
+These fields describe the JSON delivered by the engine. The examples pass the execution UID separately in `IACSTACK_WORKFLOW_UID`. The platform controls how the envelope reaches the runner and can use its own image or protocol implementation.
+
+| Fields | Purpose |
+| --- | --- |
+| `workflow`, `intentHash` | Attempt identity repeated in the signals. |
+| `pinnedReference`, `binding` | Previous revision and target binding when present. Check both before writing. |
+| `intent.namespace`, `stack`, `uid`, `generation`, `revisionAnnotation` | Stack identity at reservation. The remaining field names are also relative to `intent`. |
+| `operation`, `deleting` | Action `apply` or `destroy` and stack deletion indicator. |
+| `workflowRef`, `sourceRef` | Workflow selection, repository, path and version. |
+| `inputs`, `inputRefs`, `inputRefProvenance` | Effective values and provenance of upstream outputs. |
+| `outputs`, `executionData` | Public names selected for collection. |
+| `runRequest` | Frozen request binding on an individual operation. |
+
+Argo uses global parameters and a review suspension. Tekton delivers `signal` from the plan TaskRun, the decision through a CustomRun and `result` from the apply task. See [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}).
 
 ## Attempt inputs
 
@@ -60,6 +78,7 @@ Keep these files private and remove them after use. Never evaluate input as shel
 | --- | --- |
 | `executionBinding` | `execution-binding` |
 | `executionProgress` | `execution-progress` |
+| `approvalRequest` | `approval-request` |
 | `authorizationRequest` | `authorization-request` |
 | `executionResult` | `execution-result` |
 

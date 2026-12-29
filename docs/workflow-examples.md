@@ -1,10 +1,10 @@
 # Workflow examples
 
-One controller can coordinate multiple Argo WorkflowTemplates. Select a registered alias for each stack using `spec.workflowRef.name`. These labs include existing manifests with their own version and approval prerequisites. Start with the [Manual approval learning path](https://iacstack.io/docs/getting-started/manual-quickstart/). Direct and OPA remain available as alternative scenarios.
+One controller can coordinate Argo WorkflowTemplates and Tekton Pipelines. [Choose a reusable Terraform or Ansible profile](https://iacstack.io/docs/reference/workflows/). Runners are replaceable examples. The table below covers separate Argo exercises. Select a registered alias for each stack using `spec.workflowRef.name`. These labs include existing manifests with their own version and approval prerequisites. Start with the [Manual approval learning path](https://iacstack.io/docs/getting-started/manual-quickstart/). Direct and OPA remain available as alternative scenarios.
 
 | Scenario | What you'll see | Kind | EKS |
 | --- | --- | --- | --- |
-| Direct apply | Validate, plan, and apply without an approval or policy gate. | [Quickstart](https://iacstack.io/docs/getting-started/quickstart/) | [Direct apply](https://iacstack.io/docs/eks-labs/direct-apply/) |
+| Direct apply | Validate, plan, and apply without an approval or policy gate. | [Direct apply](https://iacstack.io/docs/kind-labs/direct-apply/) | [Direct apply](https://iacstack.io/docs/eks-labs/direct-apply/) |
 | Manual approval | Pause after plan so a reviewer can approve or reject. No OPA. | [Manual approval](https://iacstack.io/docs/kind-labs/#1-manual-approval) | [Manual approval](https://iacstack.io/docs/eks-labs/manual-approval/) |
 | OPA governance | Evaluate the plan against a Rego policy and act on the decision. | [OPA governance](https://iacstack.io/docs/kind-labs/#2-opa-governance) | [OPA governance](https://iacstack.io/docs/eks-labs/opa-governance/) |
 

@@ -38,7 +38,7 @@ Wait for the request phase Succeeded before checking installed. The submission r
 
 The workflow validates the fixed domain, enrollment and target UID, saves its non-sensitive action context, requests authorization for that context's digest, claims the matching attempt, and patches with UID/resourceVersion tests. Verify-uninstalled, invalid input, missing enrollment and stale context fail before mutation. Read-only/no-op success publishes NoChanges; an actual verified install publishes Verified. Request status does not establish whole-stack convergence.
 
-This learning example has no human approval step. A request is not business approval; teams that need it must add their governed review before authorization. The trusted runner's named status patch permission is not claim-only admission. No requester role is installed: maintainers submit requests, and delegated target authorization requires an explicit boundary. See `docs/run-request-api.md` and the secure-workflows guide.
+This learning example has no human approval step. A request is not business approval; teams that need it must add their governed review before authorization. The trusted runner reads local-day2 and creates IaCStackClaims in day2-operations. Argo checks out the external scripts as a Git input at a fixed commit. Allow access to the project repository. No requester role is installed: maintainers submit requests, and delegated target authorization requires an explicit boundary. See `docs/run-request-api.md` and the secure-workflows guide.
 
 Remove only these example namespaces after all attempts have finished, or use the dedicated lab cluster's normal teardown. Deleting the stack alone retains the ConfigMaps. Keep any request evidence needed by your retention policy.
 

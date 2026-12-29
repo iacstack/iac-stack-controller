@@ -6,11 +6,41 @@ weight: 20
 
 **v0.8.5.** Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
-For a first manual approval, follow one complete guide. This page explains its Helm settings.
+## Default installation
 
-[Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS]({{< relref "/docs/eks-labs/s3" >}})
+Helm installs the controller, its RBAC and seven CRDs. Install your chosen engine separately. If you followed a Quickstart, inspect the existing release instead of installing it again.
 
-## 1. Check the execution namespace
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.5 -n iacstack-system --create-namespace --wait
+```
+
+```bash
+helm get values iacstack-controller -n iacstack-system --all
+kubectl get pods -n iacstack-system
+```
+
+### Why do the Quickstarts use `-f`?
+
+The [published values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/charts/iacstack-controller/values.yaml) assume the Argo alias `iacstack`, a template of the same name and the `iacstack-executor` ServiceAccount in the stack namespace. The chart does not install the example automation.
+
+| Setting | Behavior in 0.8.5 |
+| --- | --- |
+| `-n iacstack-system` | Release namespace. An empty `controller.stackNamespace` falls back to this namespace and anchors leader election. |
+| `controller.watchAllNamespaces: true` | Observes stacks across namespaces. The runner still needs its own permissions. |
+| `replicaCount: 2`, `controller.workers: 4`, `controller.leaderElection: true` | Two replicas with leader election and four configured workers. |
+| `workflows` | List of aliases. A single entry is the implicit default. With several aliases, set `defaultWorkflow`. |
+| `nativeWorkflows: []` | Native lookup is off. Each native profile requires an exact `stackNamespace`. |
+
+The Quickstarts use `-f` to register `terraform-manual` or `ansible-manual` with managed approval, review digest and `ControllerClaimV1`. Argo uses `templateRef` in `argo`. Tekton uses `pipelineRef` with the admitted spec digest in `tekton`. Install `workflow.yaml` separately. Use `-n` on stack commands to choose their namespace.
+
+[Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})
+
+## Optional native profile with OpenTofu {#hello-stack}
+
+This independent lab supports the `hello-stack` tutorials. Start with **a separate empty cluster**. The profile limits observation to `platform-system` and execution to `argo-workflows`. Complete all three steps before creating the stack.
+
+### 1. Check the execution namespace
 
 This profile is for the OpenTofu labs with Argo. Use an isolated test cluster with a default StorageClass. Check the context before installing Argo in `argo-workflows`.
 
@@ -25,7 +55,7 @@ kubectl get pods -n argo-workflows
 kubectl get storageclass
 ```
 
-## 2. Set one profile for the stack namespace
+### 2. Set one profile for the stack namespace
 
 These [Kubernetes values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) allow stacks in `platform-system` to name a trusted WorkflowTemplate in `argo-workflows`. The profile fixes the runner identity. No alias or extra CRD is needed.
 
@@ -42,7 +72,7 @@ nativeWorkflows:
 
 The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) sets `spec.workflowRef.name` to `iacstack-kind-review`. The [EKS profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-native.yaml) uses a different runner for `iacstack-manual-aws-sg`. Keep each example in its own lab.
 
-## 3. Install once
+### 3. Install once
 
 Use a fresh cluster. The chart installs the controller, RBAC and seven CRDs. Wait for `deployed`.
 
@@ -55,7 +85,6 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
-## Optional OpenTofu example {#hello-stack}
 
 Only for tutorials that use `hello-stack`, register the template and create the stack.
 

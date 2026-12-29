@@ -1,0 +1,23 @@
+{{- $pt := eq .Site.Language.Lang "pt-br" -}}
+{{- range $name := slice "iacstack" "reconcile-request" "run-request" "approval" "claim" "retry-request" "check-request" -}}
+  {{- $file := printf "crd/%s.yaml" $name -}}
+  {{- $crd := (resources.Get $file).Content | transform.Unmarshal -}}
+  {{- $version := index $crd.spec.versions 0 -}}
+  {{- $schema := $version.schema.openAPIV3Schema.properties -}}
+  <details class="iac-policy-source" id="fields-{{ $name }}">
+    <summary><code>{{ $crd.spec.names.kind }}</code> · {{ $crd.spec.names.plural }}.{{ $crd.spec.group }}</summary>
+    <p><a href="https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/config/{{ $file }}">{{ if $pt }}Schema completo e validações{{ else }}Full schema and validations{{ end }}</a></p>
+    {{ range $part := slice "spec" "status" }}
+      {{ with index $schema $part }}
+      {{ partial "api-rules.html" . }}
+      <div class="table-responsive">
+        <table class="table table-sm">
+          <caption class="caption-top"><code>{{ $part }}</code> · {{ if eq $part "spec" }}{{ if $pt }}Entrada{{ else }}Input{{ end }}{{ else }}{{ if $pt }}Observação do controller{{ else }}Controller observations{{ end }}{{ end }}</caption>
+          <thead><tr><th>{{ if $pt }}Campo{{ else }}Field{{ end }}</th><th>{{ if $pt }}Tipo{{ else }}Type{{ end }}</th><th>{{ if $pt }}Obrigatório{{ else }}Required{{ end }}</th><th>{{ if $pt }}Valores e limites do schema{{ else }}Schema values and limits{{ end }}</th></tr></thead>
+          <tbody>{{ partial "api-fields.html" (dict "node" . "path" $part "pt" $pt) }}</tbody>
+        </table>
+      </div>
+      {{ end }}
+    {{ end }}
+  </details>
+{{- end -}}

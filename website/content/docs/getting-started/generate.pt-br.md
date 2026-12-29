@@ -41,4 +41,4 @@ Depois da revisão, registre apenas os arquivos de exemplo.
 git commit -m "Review native workflow examples" -- demo-argo demo-tekton
 ```
 
-A geração e os testes de contrato não criam recursos. Para executar de verdade, volte aos [Quickstarts]({{< relref "/docs/getting-started" >}}). Mantenha o template do guia Argo ou gere uma Pipeline com o kit do guia Tekton. Cada guia exige a identidade, o módulo, o backend e o perfil correspondentes. Não sincronize os exemplos gerados neste exercício com o cluster.
+Os [Quickstarts]({{< relref "/docs/getting-started" >}}) fornecem o WorkflowTemplate ou a Pipeline completos. Mantenha os arquivos gerados neste exercício fora do cluster. A validação offline não executa o runner nem verifica acesso ao destino.

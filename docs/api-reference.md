@@ -1,6 +1,6 @@
 # IaCStack API reference
 
-**v0.8.5.** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
+**v0.8.5.** The chart installs seven CRDs. [Browse all field tables generated from the schemas](https://iacstack.io/docs/reference/iacstack-api/#fields). Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
@@ -10,7 +10,7 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 | --- | --- |
 | `IaCStack` | Persistent intent, workflow reference and lifecycle. Read status for observations and conditions. |
 | `IaCStackReconcileRequest` | Ask a continuous stack to reconcile. The named slot coalesces advances of `spec.sequence` and binds to `spec.stackUID`. |
-| `IaCStackRunRequest` | Submit an individual immutable OnDemand operation with a pinned stack reference and validated `runtimeOverrides`. Inspect its own status. |
+| `IaCStackRunRequest` | Submit an immutable operation in Continuous or OnDemand with a pinned stack reference and validated `runtimeOverrides`. Inspect its own status. |
 | `IaCStackApproval` | Record a decision for the specific stack UID, execution UID, node and plan. Include `reviewDigest` when required by the integration. |
 | `IaCStackClaim` | A trusted runner requests a technical claim against a specific grant. Reserve this permission for the integration. |
 | `IaCStackRetryRequest` | Ask for a new attempt of an eligible failure. The immutable request preserves origin, snapshot, stack identity and failed execution. A terminal RunRequest stays closed. |
@@ -18,7 +18,7 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 
 ### Select a workflow
 
-In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/344e9faa0f79b52106ef1fda661d081b6de57a84/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline.
+The [Kind Quickstart](https://iacstack.io/docs/getting-started/quickstart/) uses the `terraform-manual` alias with an Argo WorkflowTemplate or a Tekton Pipeline. The stack namespace and execution namespace are separate.
 
 1. A matching static alias in `workflows` has precedence. Omitting `workflowRef` requires a static default.
 2. Otherwise, an explicit name uses the `nativeWorkflows` profile for the stack namespace. Native lookup is opt-in. There is no registry CRD or cross-namespace search.

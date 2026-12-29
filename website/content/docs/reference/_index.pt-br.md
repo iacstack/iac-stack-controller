@@ -3,7 +3,7 @@ title: Referência técnica
 weight: 25
 ---
 
-[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Lab: Web Server]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+Consulte os schemas e interfaces da versão 0.8.5.
 
 - [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 - [API da IaCStack (CRD)]({{< relref "/docs/reference/iacstack-api" >}}).
@@ -15,3 +15,5 @@ weight: 25
 
 - [Observabilidade: métricas, saúde e alertas]({{< relref "/docs/operations/observability" >}}).
 - [Checagens, retentativas e aprovação]({{< relref "/docs/reference/qualification-v060" >}}).
+
+- [Workflows de referência]({{< relref "/docs/reference/workflows" >}}).

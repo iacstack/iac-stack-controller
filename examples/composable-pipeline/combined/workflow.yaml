@@ -45,6 +45,8 @@ spec:
         path: approval-request.sh
       - key: authorize.sh
         path: authorize.sh
+      - key: check-message.sh
+        path: check-message.sh
       - key: checkov.py
         path: checkov.py
       - key: auth.sh
@@ -369,6 +371,8 @@ spec:
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
       - name: WORKFLOW
         value: '{{workflow.name}}'
       - name: TOKEN
@@ -491,11 +495,9 @@ spec:
     container:
       image: openpolicyagent/opa:1.11.0-static-debug
       command:
-      - /bin/sh
-      - -c
-      args:
-      - echo "OPA did not return an allowed decision for this changed plan" >&2; exit
-        1
+      - /opa
+      # No policy is loaded here. An undefined decision must fail this branch.
+      args: [eval, --fail, data.iacstack.invalid_decision]
   - name: checkov
     activeDeadlineSeconds: 180
     container:

@@ -2,13 +2,13 @@
 
 [Arquitetura](architecture.md) · [Instalação de desenvolvimento](getting-started.md)
 
-O contrato liga o controller, o adapter Argo e o WorkflowTemplate pela Kubernetes API. O adapter envia uma solicitação JSON e normaliza os parâmetros globais de saída. O Platform Team registra uma ou mais integrações autorizadas, com nomes de transporte, ServiceAccount, template e capacidade de autorização. Uma pipeline alternativa organiza seus steps livremente, sem tipos predefinidos, e cumpre as garantias do contrato configurado.
+O contrato liga o controller, o motor (Argo ou Tekton) e o workflow pela Kubernetes API. O adapter envia uma solicitação JSON e normaliza os parâmetros globais de saída. O Platform Team registra uma ou mais integrações autorizadas, com nomes de transporte, ServiceAccount, template e capacidade de autorização. Uma pipeline alternativa organiza seus steps livremente, sem tipos predefinidos, e cumpre as garantias do contrato configurado.
 
 A [CLI de execução](iacstack-execution-cli.md) é o cliente de referência nos runners de exemplo. Ela preserva este formato de transporte e o workflow mantém a governança e a lógica de infraestrutura.
 
-## Extensões em desenvolvimento
+## Motores e perfis da v0.8.5
 
-O contrato lançado continua sendo a referência para o Argo legado. Nesta branch, consulte [janelas e retry](design/rfc-005-change-windows.md), [Tekton e CustomRun](design/rfc-007-tekton-engine.md) e o [guia operacional](design/rfc-005-007-development.md). O transporte opcional de claim troca o patch direto pelo pedido imutável do runner. O controller é o único escritor de status nesse perfil. O runner precisa da CLI desta branch e de `IACSTACK_WORKFLOW_UID` com o UID nativo. O registro do alias e a política de acesso são administrados pela plataforma.
+Argo é o motor padrão. O Tekton requer um perfil explícito. Confira os [sinais do contrato](https://iacstack.io/pt-br/docs/reference/execution-contract/) e os [papéis das tarefas](https://iacstack.io/pt-br/docs/reference/tekton-roles/). Os RFCs registram o histórico de implementação.
 
 ### Capacidades observadas e retenção
 
@@ -161,7 +161,9 @@ O nome configurado deve corresponder ao `globalName` do WorkflowTemplate. `param
 
 ## Estados, autorização e claim
 
-Com `contract.authorization` ausente ou `true`, o controller registra `Pending` no agendamento e observa `Running`, `Waiting` e `AuthorizationRequested` pelo adapter. Confere identidade, intenção vigente, dependências, suspensão e cancelamento antes de gravar `status.execution.authorization`. O executor espera o token correspondente, verifica a intenção na API e registra somente o claim.
+Com `contract.authorization` ausente ou `true`, o controller registra `Pending` no agendamento e observa `Running`, `Waiting` e `AuthorizationRequested` pelo adapter. Confere identidade, intenção vigente, dependências, suspensão e cancelamento antes de gravar `status.execution.authorization`. No protocolo `ControllerClaimV1`, `status.execution.grant` registra o identificador da concessão e a expiração. A CLI verifica o token, a intenção e o UID da execução. Ela envia `spec.grantID` e `spec.workflowUID` na `IaCStackClaim` e confere o aceite em `status.claim` antes de liberar a alteração.
+
+Trecho mínimo de `status` com os campos comuns aos dois protocolos de claim.
 
 ```yaml
 status:
@@ -171,7 +173,7 @@ status:
     authorization: plan-version-42
 ```
 
-O executor usa JSON Patch com teste do `metadata.resourceVersion`. O controller também usa `resourceVersion` na atualização de status. Se o cancelamento vencer, a autorização é revogada antes de terminar o Workflow. Se o claim vencer, o controller registra `Applying` e acompanha o término daquela alteração antes de prosseguir com outra intenção. A política de admissão do Hub limita o executor a registrar o claim autorizado e vigente.
+Com `ControllerClaimV1`, o runner cria uma `IaCStackClaim` e aguarda a confirmação da concessão pelo controller. Somente `LegacyPatch` usa JSON Patch do executor com teste do `metadata.resourceVersion`. O controller também usa `resourceVersion` na atualização de status. Se o cancelamento vencer, a autorização é revogada antes de terminar o Workflow. Se o claim vencer, o controller registra `Applying` e acompanha o término daquela alteração antes de prosseguir com outra intenção. A política de admissão do Hub limita o executor a registrar o claim autorizado e vigente.
 
 Ao terminar, o adapter e o controller distinguem `Succeeded`, `Failed`, `Blocked` e `Cancelled`. O status do CR registra a condição da reconciliação, a resolução observada e o diagnóstico. A autorização de negócio, a verificação do plano e a política são implementadas pela pipeline confiável. A exclusividade por CR vale para toda a tentativa, com ou sem handshake, e independe do lock de state. Não é configurável. CRs independentes podem avançar em paralelo.
 

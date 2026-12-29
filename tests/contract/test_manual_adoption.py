@@ -11,6 +11,11 @@ from unittest.mock import patch
 
 import yaml
 
+if __package__:
+    from .profile_sources import profile_script, profile_sources
+else:
+    from profile_sources import profile_script, profile_sources
+
 
 ROOT = Path(__file__).resolve().parents[2] / "website/static/examples"
 SCRIPTS = ROOT.parents[2] / "scripts/terraform"
@@ -127,8 +132,9 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(approval["taskRef"]["kind"], "IaCStackApprovalGate")
         for task in (plan, apply):
             for step in task["taskSpec"]["steps"]:
-                if sys.platform != "win32":
-                    subprocess.run([step["command"][0], "-n"], input=step["args"][0], text=True, check=True)
+                if step["command"] != ["git"] and sys.platform != "win32":
+                    script = SCRIPTS.parent / step["args"][0].split("/scripts/")[1]
+                    subprocess.run([step["command"][0], "-n", str(script)], check=True)
         script = (SCRIPTS / "apply.sh").read_text()
         self.assertLess(script.index("iacstack authorization claim"), script.index("terraform apply"))
         def resources(path):
@@ -200,7 +206,7 @@ class ManualGuides(unittest.TestCase):
         self.assertNotIn("module.yaml", guide)
         raw = (base / "workflow.yaml").read_text()
         self.assertNotRegex(raw, r"web-stack|nginx|platform-system|configmap://|mountPath: /module")
-        self.assertEqual((SCRIPTS / "checkout.sh").read_text().count('fetch -q --depth 1 "$repo" "$ref"'), 1)
+        self.assertEqual((SCRIPTS.parent / "runner/checkout.sh").read_text().count('fetch -q --depth 1 "$repo" "$ref"'), 1)
         self.assertIn("check_revision", (SCRIPTS / "apply.sh").read_text())
         flow = yaml.safe_load(raw)
         self.assertEqual(alias["templateRef"]["name"], flow["metadata"]["name"])
@@ -381,7 +387,7 @@ class ManualGuides(unittest.TestCase):
         self.assertLess(commands.index(" --plan-id PLAN_ID"), commands.index("execution.closure}'=Confirmed"))
         stack = yaml.safe_load((ROOT / "kind-lab/quickstart-stack.yaml").read_text())
         source = stack["spec"]["sourceRef"]
-        flow = (ROOT / "kind-lab/quickstart-manual.yaml").read_text()
+        flow = profile_sources(ROOT / "kind-lab/quickstart-manual.yaml")
         self.assertEqual(stack["spec"]["workflowRef"]["name"], "iacstack-kind-review")
         self.assertRegex(source["version"], r"^[a-f0-9]{40}$")
         self.assertIn("revision=" + source["version"], flow)
@@ -410,7 +416,7 @@ class ManualGuides(unittest.TestCase):
 
     def test_checkout_and_shared_steps(self):
         refs = set()
-        for file in SCRIPTS.rglob("*.sh"):
+        for file in (p for d in ("terraform", "runner", "ansible") for p in (SCRIPTS.parent / d).rglob("*.sh")):
             if sys.platform != "win32":
                 shell = "sh" if file.name in ("opa.sh", "publish.sh") else "bash"
                 subprocess.run([shell, "-n", str(file)], check=True)
@@ -424,22 +430,26 @@ class ManualGuides(unittest.TestCase):
                 spec = yaml.safe_load(raw)["spec"]
                 if engine == "argo":
                     templates = {t["name"]: t for t in spec["templates"]}
-                    checkout, = templates["plan"]["initContainers"]
+                    init, fetch, checkout = templates["plan"]["initContainers"]
                     steps = [t["container"] for t in templates.values() if "container" in t]
                 else:
                     plan, _, apply = spec["tasks"]
-                    checkout, *steps = plan["taskSpec"]["steps"]
+                    init, fetch, checkout, *steps = plan["taskSpec"]["steps"]
                     steps.extend(apply["taskSpec"]["steps"])
                 self.assertEqual(checkout["name"], "checkout")
-                ref = next(e["value"] for e in checkout["env"] if e["name"] == "SCRIPTS_REF")
+                for step in (init, fetch, checkout):
+                    self.assertEqual(step["command"], ["git"])
+                self.assertEqual(init["args"][0], "init")
+                self.assertEqual(fetch["args"][2], "fetch")
+                ref = fetch["args"][-1]
                 self.assertRegex(ref, "^[a-f0-9]{40}$")
                 refs.add(ref)
-                self.assertIn('git checkout "$SCRIPTS_REF" -- scripts/terraform', checkout["args"][0])
+                self.assertEqual(checkout["args"][2:], ["checkout", ref, "--", "scripts/runner", "scripts/terraform"])
                 self.assertEqual(raw.count("value: " + backend + "\n"), 2)
                 for step in steps:
                     arg, = step["args"]
-                    self.assertRegex(arg, r"^/workspace/(work/)?tools/scripts/terraform/[\w/-]+\.sh$")
-                    self.assertTrue((SCRIPTS / arg.split("/scripts/terraform/")[1]).is_file())
+                    self.assertRegex(arg, r"^/workspace/(work/)?tools/scripts/(runner|terraform)/[\w/-]+\.sh$")
+                    self.assertTrue((SCRIPTS.parent / arg.split("/scripts/")[1]).is_file())
                 self.assertIn(engine + "/plan.sh", raw)
                 self.assertIn("/apply.sh", raw)
                 self.assertNotRegex(raw, r"terraform (plan|apply|validate)|iacstack (intent|authorization)")
@@ -491,6 +501,90 @@ class ManualGuides(unittest.TestCase):
         self.assertIn("aws eks delete-pod-identity-association", cleanup)
         self.assertNotIn("aws s3 rb", cleanup)
 
+    def test_ansible_kind_engine_equivalence(self):
+        folder = ROOT / "ansible-kind"
+        stack = yaml.safe_load((folder / "stack.yaml").read_text())
+        project = stack["spec"]["sourceRef"]
+        self.assertRegex(project["version"], r"^[0-9a-f]{40}$")
+        self.assertTrue((ROOT.parents[2] / project["path"] / "playbook.yml").is_file())
+        for engine in ("argo", "tekton"):
+            with self.subTest(engine=engine):
+                path = folder / engine
+                guide = "getting-started/ansible-kind"
+                commands = [KIND_GUIDE["blocks"](self.engine_page(self.page(guide, lang), engine))
+                            for lang in ("", ".pt-br")]
+                self.assertEqual(*commands)
+                script = "\n".join(commands[0])
+                if sys.platform != "win32":
+                    subprocess.run(["bash", "-n"], input=script, text=True, check=True)
+                for file in ("values.yaml", "resources.yaml", "workflow.yaml"):
+                    self.assertIn(f"ansible-kind/{engine}/{file}", script)
+                self.assertIn("kubectl iacstack plan " + stack["metadata"]["name"], script)
+                self.assertIn("kubectl iacstack approve " + stack["metadata"]["name"], script)
+                values = yaml.safe_load((path / "values.yaml").read_text())
+                alias, = values["workflows"]
+                self.assertEqual(alias["name"], stack["spec"]["workflowRef"]["name"])
+                self.assertEqual(alias["namespace"], engine)
+                self.assertTrue(alias["contract"]["controllerClaim"])
+                self.assertTrue(alias["contract"]["reviewDigest"])
+                resources = list(yaml.safe_load_all((path / "resources.yaml").read_text()))
+                binding, = [o for o in resources if o["kind"] == "ClusterRoleBinding"]
+                self.assertEqual(binding["metadata"]["name"], "iacstack-ansible-claim-" + engine)
+                self.assertEqual(binding["subjects"], [{"kind": "ServiceAccount", "name": alias["serviceAccountName"],
+                                                       "namespace": engine}])
+                workflow = yaml.safe_load((path / "workflow.yaml").read_text())
+                if engine == "tekton":
+                    self.assertEqual(alias["pipelineRef"]["sha256"], self.pipeline_digest(workflow))
+                    ref = alias["pipelineRef"]
+                    plan, _, apply = workflow["spec"]["tasks"]
+                    _, fetch, checkout, check, *_ = plan["taskSpec"]["steps"]
+                    update, = apply["taskSpec"]["steps"]
+                else:
+                    ref = alias["templateRef"]
+                    templates = {t["name"]: t for t in workflow["spec"]["templates"]}
+                    _, fetch, checkout = templates["plan"]["initContainers"]
+                    check, update = (templates[key]["container"] for key in ("plan", "apply"))
+                self.assertEqual(ref["name"], workflow["metadata"]["name"])
+                self.assertEqual(fetch["args"][-1], project["version"])
+                self.assertEqual(checkout["args"][2:], ["checkout", project["version"], "--",
+                                                       "scripts/runner", "scripts/ansible"])
+                for step, read_only in ((check, True), (update, False)):
+                    target, = [m for m in step["volumeMounts"] if m["mountPath"] == "/site"]
+                    self.assertEqual(target.get("readOnly", False), read_only)
+                    self.assertTrue((SCRIPTS.parent / step["args"][0].split("/scripts/")[1]).is_file())
+
+    def test_workflows_keep_shell_in_files(self):
+        def mappings(node):
+            if isinstance(node, dict):
+                yield node
+                for child in node.values():
+                    yield from mappings(child)
+            elif isinstance(node, list):
+                for child in node:
+                    yield from mappings(child)
+
+        for guide in DOCS.rglob("*.md"):
+            for block in re.findall(r"```ya?ml\n(.*?)\n```", guide.read_text(), re.S):
+                self.assertNotRegex(block, r"command:\s*\[(?:/bin/)?(?:ba)?sh,\s*-[a-zA-Z]*c", str(guide))
+                self.assertNotRegex(block, r"command:\s*\[(?:/bin/)?(?:ba)?sh\][\s\S]*?\n\s*source: \|", str(guide))
+
+        repo = ROOT.parents[2]
+        for root in (ROOT, repo / "examples", repo / "labs", repo / "references"):
+            for path in root.rglob("*.y*ml"):
+                for doc in yaml.safe_load_all(path.read_text()):
+                    if not isinstance(doc, dict) or doc.get("kind") not in {
+                            "Workflow", "WorkflowTemplate", "ClusterWorkflowTemplate",
+                            "Pipeline", "Task", "PipelineRun", "TaskRun"}:
+                        continue
+                    for node in mappings(doc):
+                        cmd = node.get("command")
+                        if isinstance(cmd, list) and any(Path(part).name in ("bash", "sh") for part in cmd):
+                            self.assertNotIn("source", node, str(path))
+                            for arg in cmd + node.get("args", []):
+                                self.assertNotRegex(arg, r"^-[a-zA-Z]*c", str(path))
+                        if isinstance(node.get("script"), str):
+                            self.assertRegex(node["script"], r"^#![^\n]*python", str(path))
+
     def test_legacy_eks_s3_assets(self):
         self.check_eks_flow("s3", "s3", "manual.yaml", "stack.yaml")
 
@@ -524,7 +618,7 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(role["rules"][0]["resourceNames"], [stack["metadata"]["name"]])
         self.assertEqual(role["rules"][1], {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]})
         self.assertEqual(results["rules"], [{"apiGroups": ["argoproj.io"], "resources": ["workflowtaskresults"], "verbs": ["create", "patch"]}])
-        flow = (folder / ("quickstart-" + template)).read_text(encoding="utf-8")
+        flow = profile_sources(folder / ("quickstart-" + template))
         if prefix == "s3":
             grants = yaml.safe_load((folder / "quickstart-s3.json").read_text())["Statement"]
             rules = {grant["Sid"]: grant for grant in grants}
@@ -622,14 +716,14 @@ class ManualAdoption(unittest.TestCase):
                 for stage in ("plan", "apply"):
                     runner = steps[stage]["container"]
                     self.assertIn({"name": backend["name"], "mountPath": "/state"}, runner["volumeMounts"])
-                    script = runner["args"][0]
+                    script = profile_script(steps[stage])
                     self.assertIn("revision=" + source["version"], script)
                     self.assertIn("module=" + source["path"], script)
                     self.assertIn(".intent.uid", script)
                     self.assertIn('"$saved_uid" == "$stack_uid"', script)
                     self.assertIn('state="$root/$stack_uid/terraform.tfstate"', script)
                     self.assertIn(f'{pvc}/platform-system/{stack["metadata"]["name"]}/$stack_uid/$volume_id', script)
-                self.assertIn('-backend-config="path=$state"', steps["plan"]["container"]["args"][0])
+                self.assertIn('-backend-config="path=$state"', profile_script(steps["plan"]))
 
     def test_alias_and_gate_share_the_managed_contract(self):
         for lab, values, name, template in (
@@ -664,7 +758,7 @@ class ManualAdoption(unittest.TestCase):
                 pipeline = templates[flow["spec"]["entrypoint"]]
                 change = next(s for group in pipeline["steps"] for s in group if s["name"] == "change")
                 self.assertEqual(change["when"], "{{steps.plan.outputs.parameters.plan-action}} == apply")
-                self.assertIn("iacstack result --outcome NoChanges", templates["plan"]["container"]["args"][0])
+                self.assertIn("iacstack result --outcome NoChanges", profile_script(templates["plan"]))
 
                 steps = [s for group in templates[change["template"]]["steps"] for s in group]
                 review, gate, authorize, apply = steps
@@ -680,7 +774,7 @@ class ManualAdoption(unittest.TestCase):
                 self.assertEqual(apply["arguments"]["parameters"], [
                     {"name": "token", "value": "{{inputs.parameters.token}}"}
                 ])
-                script = templates[apply["template"]]["container"]["args"][0]
+                script = profile_script(templates[apply["template"]])
                 claim = script.index('iacstack authorization claim --token "$TOKEN"')
                 self.assertRegex(script[:claim], r'\[\[ "\$\((plan_)?token\)" == "\$TOKEN" \]\]')
                 self.assertRegex(script[claim:], r" apply (?:-lock-timeout=\S+ )?-input=false")
@@ -697,7 +791,10 @@ class ManualAdoption(unittest.TestCase):
                     read, create = role["rules"]
                     self.assertEqual(read["resources"], ["iacstacks"])
                     self.assertEqual(read["verbs"], ["get"])
-                    self.assertTrue(read["resourceNames"])
+                    if relative == "consumer/workflow.yaml":
+                        self.assertNotIn("resourceNames", read)
+                    else:
+                        self.assertTrue(read["resourceNames"])
                     self.assertEqual(create, {
                         "apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]
                     })

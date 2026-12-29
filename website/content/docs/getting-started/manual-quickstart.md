@@ -6,7 +6,7 @@ description: Review a plan and approve or reject it on Kubernetes.
 
 Choose one of the manual approval guides, grouped by engine and environment in [Getting Started]({{< relref "/docs/getting-started" >}}). Follow your chosen guide through cleanup; the commands below are an operational reference.
 
-For Argo on EKS, confirm private HTTPS access to plan artifacts before creating the stack. For other profiles the plugin reads the review through the Kubernetes API.
+The Quickstarts read review text through the Kubernetes API. Argo embeds it in the Workflow and Tekton uses an immutable Secret. Configure private HTTPS access for profiles using external Argo artifacts.
 
 ## Follow and review
 
@@ -41,10 +41,10 @@ Include `--field KEY=VALUE` as required by the gate contract. If the execution o
 
 ## Verify and clean up
 
-After approval, wait for the result and verify the NGINX deployment, ServiceAccount or security group. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
+After approval, wait for the result and verify the NGINX page or S3 bucket. After rejection, confirm no mutation occurred. Approval is distinct from technical apply authorization.
 
 Use the [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) or [EKS]({{< relref "/docs/eks-labs/s3" >}}#cleanup) recipe cleanup. Retain does not automatically delete AWS resources.
 
 ## Next steps
 
-[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/manual-drift" >}}) · [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}).
+[Direct and OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [RunRequest]({{< relref "/docs/reference/run-requests" >}}).

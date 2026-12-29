@@ -101,7 +101,7 @@ A pausa nativa do Argo é o padrão. Para aprovar pelo Kubernetes, ative o modo 
 
 ### Insira uma checagem sua
 
-Por exemplo, copie estes **dois trechos** pro lab direto: o primeiro em `pipeline.steps` antes de Apply; o segundo junto dos templates, não dentro da lista de steps. Essa checagem usa a própria imagem do runner e lê a intenção via CLI.
+No laboratório `direct`, adicione o primeiro trecho em `pipeline.steps` antes do grupo Apply. Coloque o segundo em `spec.templates`. O volume `lab-scripts` já inclui `scripts/check-message.sh`. Esse arquivo usa a CLI para limitar a mensagem a 80 caracteres.
 
 ```yaml
 # In direct/workflow.yaml, under pipeline.steps, before the Apply group:
@@ -113,9 +113,10 @@ Por exemplo, copie estes **dois trechos** pro lab direto: o primeiro em `pipelin
 - name: check-message
   container:
     image: '{{workflow.parameters.runner-image}}'
-    command: [bash, -euc]
-    args:
-      - 'message="$(iacstack intent get inputs.message)"; test "${#message}" -le 80'
+    command: [bash]
+    args: [/lab/scripts/check-message.sh]
+    volumeMounts:
+      - {name: lab-scripts, mountPath: /lab/scripts, readOnly: true}
     env:
       - {name: INTENT, value: '{{workflow.parameters.intent}}'}
       - {name: WORKFLOW, value: '{{workflow.name}}'}

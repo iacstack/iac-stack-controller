@@ -10,7 +10,7 @@ O IaC Stack é um plano de controle para infraestrutura como código no Kubernet
 
 **[Publique uma página NGINX com Terraform no Kind]({{< relref "/docs/getting-started/quickstart" >}}).** Revise o plano no Argo Workflows, aprove pela CLI e abra a página no navegador. Depois, altere o número de réplicas de duas para cinco e aprove a correção do drift.
 
-[Prefere Tekton, um cluster existente ou EKS? Compare os quickstarts.]({{< relref "/docs/getting-started" >}})
+[Prefere Tekton, Ansible, um cluster existente ou EKS? Compare os quickstarts.]({{< relref "/docs/getting-started" >}})
 
 ## Reaproveite suas automações
 
@@ -23,7 +23,7 @@ O IaC Stack é um plano de controle para infraestrutura como código no Kubernet
 | Dúvida | Guia |
 | --- | --- |
 | Qual etapa falhou ou precisa de aprovação? | [Status, etapas e logs]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) · [CLI de operação]({{< relref "/docs/reference/operator-cli" >}}) |
-| O que mudou fora do workflow? | [Teste de drift no Kind]({{< relref "/docs/tutorials/manual-drift" >}}) · [Painel no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
+| O que mudou fora do workflow? | [Teste de drift no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [Painel no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
 | Quando uma correção periódica pode começar? | [Cron, intervalos e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) |
 | Como solicito uma única operação? | [RunRequest]({{< relref "/docs/reference/run-requests" >}}) · [Exemplo prático]({{< relref "/docs/tutorials/manual-run-request" >}}) |
 | Como um time pode pedir seu próprio ambiente? | [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) |

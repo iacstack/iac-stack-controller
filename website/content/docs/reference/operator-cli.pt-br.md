@@ -26,32 +26,51 @@ Confirme o contexto antes de usar o exemplo do Kind. Ajuste o nome e o namespace
 
 ```bash
 kubectl config current-context
-kubectl iacstack list -n platform-system
-kubectl iacstack status hello-stack -n platform-system
-kubectl iacstack steps hello-stack -n platform-system
-kubectl iacstack logs hello-stack -n platform-system --step plan
-kubectl iacstack artifacts hello-stack -n platform-system
+kubectl iacstack list -n iacstack-quickstart
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl iacstack steps web-stack -n iacstack-quickstart
+kubectl iacstack logs web-stack -n iacstack-quickstart --step plan --container main
+kubectl iacstack artifacts web-stack -n iacstack-quickstart
+```
+
+Nos Quickstarts, `--container main` seleciona o container principal do Argo e a CLI o traduz para `step-main` no Tekton. Para ver todos os nomes, use `steps --verbose`. Para o EKS, troque `web-stack` por `bucket-stack`. A descoberta usa o namespace do motor.
+
+```bash
+kubectl iacstack workflows list -n argo --engine argo
+```
+
+Com Tekton, execute o comando equivalente.
+
+```bash
+kubectl iacstack workflows list -n tekton --engine tekton
+kubectl iacstack logs web-stack -n iacstack-quickstart --step plan --container step-main
 ```
 
 ## Referência de comandos
 
+Use `-n NS` para escolher o namespace da stack ou do pedido. Em `workflows`, use o namespace do motor. Colchetes indicam opções. Substitua os nomes em maiúsculas pelos valores da sua execução.
+
 | Comando | Finalidade |
 | --- | --- |
-| list | Listar stacks; aceita -A, -l SELECTOR, --state STATE e -o json. |
-| workflows list / workflows describe NAME | Descobrir definições visíveis no namespace de execução com -n NS e --engine argo ou --engine tekton. |
-| history STACK | Listar execuções retidas para o UID atual com -o json opcional. |
-| status STACK | Consultar status; aceita -o json. |
-| steps STACK | Listar nós da execução atual. |
-| logs STACK | Consultar logs com --step STEP ou --node ID; --container NAME é opcional. |
-| artifacts STACK | Listar saídas; selecionar --step STEP ou --node ID e --artifact NAME. |
-| plan STACK | Recuperar o artefato exato da aprovação pendente. |
-| approve STACK | Aprovar com --plan-id ID e campos --field KEY=VALUE quando exigidos. |
-| reject STACK | Rejeitar com --plan-id ID e campos exigidos. |
-| run STACK --name REQUEST | Enviar um pedido. `--input KEY=VALUE` usa texto. `--input-json KEY=JSON` conserva o tipo na [v0.8.5]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
-| request REQUEST / requests | Consultar uma solicitação ou listar as visíveis. |
-| impact STACK | Listar possíveis impactos no namespace. |
-| check STACK --name REQUEST | Solicitar uma checagem sem apply para um alias compatível. |
-| retry STACK --execution-uid UID | Solicitar nova tentativa da execução elegível. |
+| `generate workflow` | [Gerar um workflow]({{< relref "/docs/getting-started/generate" >}}) |
+| `contract validate FILE` / `contract test FILE` | Verifique o contrato offline. Veja `--profile FILE`, `--case C09` e `--output json`. |
+| `list [-n NS \| -A] [-l SELECTOR] [--state STATE] [-o json]` | Resuma as stacks visíveis. |
+| `workflows list` | Liste definições com `-n NS` e `--engine argo` ou `--engine tekton`. |
+| `workflows describe NAME` | Inspecione a definição no namespace do motor. |
+| `history STACK [-o json]` | Liste as execuções retidas para o UID atual. |
+| `status STACK [--sequence N] [-o json]` | Consulte a tentativa atual ou anterior. |
+| `steps STACK [--verbose] [--sequence N]` | Identifique etapas e IDs observados. |
+| `logs STACK (--step STEP \| --node ID) [--container NAME] [--sequence N] [--raw]` | Leia logs de um Pod específico. No Tekton com múltiplos passos, selecione o container. |
+| `artifacts STACK [--sequence N] [--step STEP \| --node ID] [--artifact NAME]` | Liste saídas ou leia um artefato específico. |
+| `plan STACK` | Leia a prévia da aprovação pendente. |
+| `approve STACK --plan-id ID [--field KEY=VALUE]` | Aprove a revisão exata. Inclua os campos exigidos. |
+| `reject STACK --plan-id ID [--field KEY=VALUE]` | Recuse o plano identificado. |
+| `run STACK --name REQUEST [--input KEY=VALUE] [--input-json KEY=JSON] [-o json]` | Envie um pedido imutável. `--input` envia texto. `--input-json` preserva o [tipo]({{< relref "/docs/reference/run-requests#typed-replacements" >}}). |
+| `requests [--stack STACK] [--phase PHASE] [-n NS \| -A] [-o json]` | Filtre os pedidos visíveis. |
+| `request REQUEST [-o json]` | Leia o recibo pelo nome do pedido. |
+| `impact STACK` | Liste possíveis impactos no namespace. |
+| `check STACK --name REQUEST [-o json]` | Solicite uma checagem somente leitura para um alias compatível. |
+| `retry STACK [--execution-uid UID] [-o json]` | Solicite nova tentativa de uma falha elegível. Informe o UID para identificar a execução exata. |
 
 A descoberta mostra os WorkflowTemplates do Argo ou as Pipelines do Tekton visíveis pelo RBAC. O controller verifica separadamente se a definição pode ser executada.
 
@@ -62,11 +81,11 @@ Use `steps` para ver etapas observadas. `steps --verbose` mostra também nomes c
 Escolha um número listado por `history`. O exemplo usa a sequência 2 e a etapa `plan`.
 
 ```bash
-kubectl iacstack history hello-stack -n platform-system
-kubectl iacstack status hello-stack -n platform-system --sequence 2 -o json
-kubectl iacstack steps hello-stack -n platform-system --sequence 2 --verbose
-kubectl iacstack logs hello-stack -n platform-system --sequence 2 --step plan --raw
-kubectl iacstack artifacts hello-stack -n platform-system --sequence 2
+kubectl iacstack history web-stack -n iacstack-quickstart
+kubectl iacstack status web-stack -n iacstack-quickstart --sequence 2 -o json
+kubectl iacstack steps web-stack -n iacstack-quickstart --sequence 2 --verbose
+kubectl iacstack logs web-stack -n iacstack-quickstart --sequence 2 --step plan --container main --raw
+kubectl iacstack artifacts web-stack -n iacstack-quickstart --sequence 2
 ```
 
 `history` e `status --sequence` mostram evidência do motor, com a mesma estrutura JSON e `items` filtrado por sequência no segundo caso. `nativeState` descreve o Workflow ou a condição Succeeded da PipelineRun. A CLI não reconstrói Ready, aprovação ou estado da infraestrutura. `status` sem seletor mantém o JSON da stack atual. Os comandos de decisão e retry não aceitam `--sequence`.
@@ -75,12 +94,12 @@ kubectl iacstack artifacts hello-stack -n platform-system --sequence 2
 
 O histórico cobre somente o motor e namespace registrados atualmente. Mudanças de configuração incompatíveis, retenção, exclusão de pods e descarregamento dos nós do Argo podem impedir a consulta. Não há arquivo permanente. No Tekton, permita também ler as TaskRuns e CustomRuns vinculadas e o pod selecionado. O download da revisão requer leitura do Secret imutável específico. Um CustomRun de aprovação não tem logs de pod.
 
-`logs` usa `main` por padrão no Argo. No Tekton, `--step plan` e `--step apply` selecionam o papel mesmo se a tarefa tiver outro nome. Os nomes `plan`, `approval` e `apply` sempre selecionam papéis. Use `steps --verbose` para obter o UID da TaskRun em `NODE_ID`. Se houver vários passos, informe `--node ID --container step-NOME` com o nome de um contêiner dessa TaskRun. Os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidência mesmo com nomes de tarefas diferentes. Para uma TaskRun auxiliar, use `logs STACK --step preflight` com o nome real da tarefa. Para uma matriz, informe o nome completo da TaskRun obtido por `kubectl get taskruns` no namespace de execução. A consulta de logs auxiliares busca somente o filho selecionado. A CLI não infere falha de apply a partir de um auxiliar. Por padrão, `logs` omite linhas vazias e o rodapé exato de sucesso do executor Argo. `--raw` preserva os bytes retornados por kubectl. Proteja logs e artefatos.
+`logs` usa `main` por padrão no Argo. No Tekton, `--step plan --container main` e `--step apply` selecionam o papel mesmo se a tarefa tiver outro nome. Os nomes `plan`, `approval` e `apply` sempre selecionam papéis. Use `steps --verbose` para obter o UID da TaskRun em `NODE_ID`. Se houver vários passos, informe `--node ID --container step-NOME` com o nome de um contêiner dessa TaskRun. Os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidência mesmo com nomes de tarefas diferentes. Para uma TaskRun auxiliar, use `logs STACK --step preflight` com o nome real da tarefa. Para uma matriz, informe o nome completo da TaskRun obtido por `kubectl get taskruns` no namespace de execução. A consulta de logs auxiliares busca somente o filho selecionado. A CLI não infere falha de apply a partir de um auxiliar. Por padrão, `logs` omite linhas vazias e o rodapé exato de sucesso do executor Argo. `--raw` preserva os bytes retornados por kubectl. Proteja logs e artefatos.
 
 ## Revisão e permissões
 
 - `status` lê recursos do IaC Stack. `steps` e `artifacts` leem o Workflow no Argo. Para logs, permita também listar pods e ler `pods/log` no namespace da execução.
-- No [Kind]({{< relref "/docs/getting-started/quickstart" >}}#review) e no [EKS com PVC]({{< relref "/docs/eks-labs" >}}#review), `plan` lê o texto incluído no Workflow. Quem puder ler o Workflow verá o texto. Use dados de exemplo.
+- No Kind e no EKS, `plan` lê a revisão do Workflow no Argo ou do Secret imutável no Tekton. Proteja o acesso a ambos.
 - No [Quickstart EKS]({{< relref "/docs/eks-labs/s3" >}}#review), o S3 guarda o estado. A revisão vem do Workflow no Argo ou de um Secret imutável no Tekton.
 - Estes guias usam `IaCStackApproval`. O revisor precisa de permissão para criar a decisão. Confira a execução e o ID exato do plano antes de decidir. A CLI verifica o digest da prévia ao ler e aprovar o plano desses exemplos. Se a leitura falhar ou a identidade mudar, pare e refaça a revisão. A autorização técnica e o claim continuam obrigatórios antes da alteração.
 

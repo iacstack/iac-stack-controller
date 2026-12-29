@@ -23,7 +23,7 @@ IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect a
 | Question | Guide |
 | --- | --- |
 | Which step failed or needs approval? | [Status, steps and logs]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) · [Operator CLI]({{< relref "/docs/reference/operator-cli" >}}) |
-| What changed outside the workflow? | [Try drift in Kind]({{< relref "/docs/tutorials/manual-drift" >}}) · [Fleet dashboard]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
+| What changed outside the workflow? | [Try drift in Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [Fleet dashboard]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
 | When can a periodic repair start? | [Cron, intervals and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) |
 | Can I request one operation? | [RunRequest]({{< relref "/docs/reference/run-requests" >}}) · [Hands-on example]({{< relref "/docs/tutorials/manual-run-request" >}}) |
 | How can a team request its own environment? | [Self-service with Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) |

@@ -9,6 +9,11 @@ import unittest
 
 import yaml
 
+if __package__:
+    from .profile_sources import profile_script
+else:
+    from profile_sources import profile_script
+
 
 SITE = Path(__file__).resolve().parents[2] / "website"
 DOCS = SITE / "content/docs"
@@ -44,18 +49,18 @@ class NativeVariants(unittest.TestCase):
                     revision = stack["spec"]["sourceRef"]["version"]
                     self.assertRegex(revision, r"^[a-f0-9]{40}$")
                     for name in ("plan", "apply"):
-                        script = templates[name]["container"]["args"][0]
+                        script = profile_script(templates[name])
                         self.assertIn("revision=" + revision, script)
                         self.assertIn("module=" + stack["spec"]["sourceRef"]["path"], script)
                         self.assertIn('git -C /workspace/source rev-parse HEAD', script)
-                    apply = templates["apply"]["container"]["args"][0]
+                    apply = profile_script(templates["apply"])
                     self.assertLess(apply.index('[[ "$(plan_token)" == "$TOKEN" ]]'),
                                     apply.index("iacstack authorization claim"))
                     self.assertLess(apply.index("iacstack authorization claim"), apply.index(" apply -lock-timeout"))
                     for template in templates.values():
                         container = template.get("container", {})
-                        if container.get("command") == ["bash", "-c"] and sys.platform != "win32":
-                            subprocess.run(["bash", "-n"], input=container["args"][0], text=True, check=True)
+                        if container.get("command") == ["bash"]:
+                            profile_script(template)
                         for group in template.get("steps", []):
                             for step in group:
                                 target = templates[step["template"]]
@@ -63,7 +68,7 @@ class NativeVariants(unittest.TestCase):
                                             if "default" not in p}
                                 provided = {p["name"] for p in step.get("arguments", {}).get("parameters", [])}
                                 self.assertTrue(required <= provided, step)
-                    plan = templates["plan"]["container"]["args"][0]
+                    plan = profile_script(templates["plan"])
                     routes = {s["template"]: s.get("when") for group in templates["pipeline"]["steps"] for s in group}
                     if variant == "direct":
                         self.assertIn("iacstack authorization request", plan)
@@ -77,10 +82,10 @@ class NativeVariants(unittest.TestCase):
                         self.assertTrue(templates["policy"]["container"]["volumeMounts"][0]["readOnly"])
                         self.assertEqual(routes["apply"], "{{steps.policy.outputs.result}} == AutoApply")
                         self.assertEqual(routes["change"], "{{steps.policy.outputs.result}} == RequireApproval")
-                        route = templates["route"]["container"]["args"][0]
+                        route = profile_script(templates["route"])
                         self.assertIn("Deny) iacstack result --outcome Blocked --reason PolicyDenied", route)
                         self.assertIn('AutoApply) iacstack authorization request --token "$TOKEN"', route)
-                        self.assertIn("--review-file /workspace/review.txt", templates["announce"]["container"]["args"][0])
+                        self.assertIn("--review-file /workspace/review.txt", profile_script(templates["announce"]))
                         self.assertIn("== Approve", templates["change"]["steps"][-1][0]["when"])
 
     def test_variant_guides(self):
@@ -115,7 +120,7 @@ class NativeVariants(unittest.TestCase):
     @unittest.skipUnless(shutil.which("jq"), "jq needed to exercise the actual saved-plan projection")
     def test_policy_inputs(self):
         for env in ("kind", "eks"):
-            plan = load_lab(env, "opa")[3]["plan"]["container"]["args"][0]
+            plan = profile_script(load_lab(env, "opa")[3]["plan"])
             query = plan.split('--argjson code "$status" \'')[1].split("' > /workspace/policy-input")[0]
 
             def project(changes, expected, op="apply", code=2, veto="default", deletes=0):

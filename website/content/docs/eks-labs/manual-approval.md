@@ -57,6 +57,8 @@ The image below shows the full Plan Review rendered from the original HTML of an
 
 [![Example of the full Plan Review for the manual workflow]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
 
+*Historical security group lab capture. The PROD label is illustrative. Use a sandbox account.*
+
 ## 4. Reject the first plan
 
 Wait for **Manual-Approval** to pause. Before choosing a decision, query AWS from the shell you used for setup. Expect `[]`. If the group already exists, stop and check the account, VPC and previous lab runs.

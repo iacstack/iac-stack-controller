@@ -1,6 +1,6 @@
 # CLI de execução do IaCStack
 
-O binário `iacstack` implementa o lado do workflow no contrato de execução. A pipeline de referência usa a CLI nos runners de exemplo. Workflows próprios podem executar o mesmo binário e publicar os mesmos envelopes pelo Argo. A CLI recebe uma intenção de `iacstack.io/v1alpha1` com `intent.inputs`. Na v0.8.5, preserve os [valores JSON nativos](iacstack-execution-contract.md#inputs-json-da-tentativa) ao consumir `iacstack intent read`. [Contrato de execução](iacstack-execution-contract.md) · [Build dos runners de referência](../Dockerfile)
+O binário `iacstack` implementa o lado do workflow no contrato de execução. A pipeline de referência usa a CLI nos runners de exemplo. Workflows próprios podem executar o mesmo binário e publicar os mesmos envelopes pelo Argo ou pelo Tekton. A imagem e a CLI de referência são opcionais. [Parâmetros, limites e saídas da CLI de execução](https://iacstack.io/pt-br/docs/reference/execution-cli/). A CLI recebe uma intenção de `iacstack.io/v1alpha1` com `intent.inputs`. Na v0.8.5, preserve os [valores JSON nativos](iacstack-execution-contract.md#inputs-json-da-tentativa) ao consumir `iacstack intent read`. [Contrato de execução](iacstack-execution-contract.md) · [Build dos runners de referência](../Dockerfile)
 
 ## Comandos
 
@@ -10,8 +10,9 @@ O binário `iacstack` implementa o lado do workflow no contrato de execução. A
 | `iacstack intent get sourceRef.repository` | Lê um caminho relativo a `intent`. Strings saem como texto e os demais valores saem em JSON. |
 | `iacstack execution binding --reference REV --binding BINDING` | Grava `/tmp/resolved-source` com a revisão e o vínculo resolvidos pelo workflow. |
 | `iacstack execution progress --phase Waiting` | Grava `/tmp/execution-state`. Aceita `Running`, `Waiting` e a opção `--drift-detected`. |
+| `iacstack approval request --plan-id ID --artifact NAME [--ttl 24h] [--require FIELD] [--review-file FILE]` | Gera `iacstack-approval-request`. Use o UID da execução para vincular a prévia. |
 | `iacstack authorization request --token TOKEN` | Grava `authorization-request` para a mutação proposta. |
-| `iacstack authorization claim --token TOKEN` | Aguarda a autorização correspondente e registra o claim no status do CR. |
+| `iacstack authorization claim --token TOKEN` | Aguarda a autorização correspondente e confirma o claim no protocolo do perfil. |
 | `iacstack execution result --outcome Verified` | Grava `execution-result`. Aceita também `NoChanges`, `Blocked` e `Cancelled`. |
 
 A entrada vem de `INTENT`. Quando definidos, `--intent-file` substitui essa entrada e `WORKFLOW` confirma a identidade de transporte. Passe `--intent-file` e `--output-dir` antes do comando. Os arquivos de saída são gravados em `/tmp` por padrão, com troca atômica e permissão privada. Configure o Argo para publicar os arquivos pelos parâmetros globais correspondentes.
@@ -20,9 +21,9 @@ Use `--reason`, `--message` e `--detail CHAVE=VALOR` em `progress` e `result`. A
 
 ## Aprovação e claim
 
-Na pipeline de referência, a UI do Argo pede apenas `Approve` ou `Reject`, com `Reject` como padrão. A pipeline fornece o token derivado do plano salvo. Ela conclui o step de autorização para o Argo publicar `authorization-request`. Em um step posterior, verifica a integridade, o vínculo de destino e o plano aprovado, e só então tenta o claim.
+No gate nativo do Argo, a UI pede `Approve` ou `Reject`, com `Reject` como padrão. A pipeline fornece o token derivado do plano salvo. Ela conclui o step de autorização para o Argo publicar `authorization-request`. Em um step posterior, verifica a integridade, o vínculo de destino e o plano aprovado, e só então tenta o claim.
 
-O comando `claim` usa as credenciais do Pod para ler o CR e aplicar um JSON Patch a `status.claim`, com teste de `resourceVersion`. `--timeout` aceita um prazo positivo de até cinco minutos, com 30 segundos por padrão. O workflow só pode iniciar a mutação após um claim confirmado.
+Em `ControllerClaimV1`, o runner lê a stack e cria uma `IaCStackClaim` com o UID da execução. O controller confirma a concessão no status. Apenas `LegacyPatch` aplica JSON Patch no status. `--timeout` aceita um prazo positivo de até cinco minutos, com 30 segundos por padrão. O workflow só pode iniciar a mutação após um claim confirmado.
 
 | Código | Significado |
 | --- | --- |

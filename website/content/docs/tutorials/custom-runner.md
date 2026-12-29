@@ -1,12 +1,14 @@
 ---
 title: Build a custom runner image
-description: Extend the official runner or bring your own image with the execution CLI.
+description: Extend the reference runner or bring your own image with the execution CLI.
 weight: 70
 ---
 
-The controller image is not the runner. Argo starts a Pod for each execution step using the image declared in the template. The runner implements your IaC automation and uses the versioned `iacstack` CLI to communicate through the execution contract. The two official runners contain Bash, Git, jq, CA certificates, the CLI and their respective IaC engine. They run as UID/GID 10001 and use `/tmp` as HOME. They do not include AWS CLI or kubectl.
+**Choose your runner.** Teams can use their own image with providers, plugins, Ansible collections and internal certificates. The controller coordinates attempts. The engine and runner execute them. The requirement is compatibility with the selected [profile contract]({{< relref "/docs/reference/execution-contract" >}}).
 
-## Option A — Extend the official runner
+The reference images include Bash, Git, jq, CA certificates, the `iacstack` CLI and Terraform or OpenTofu. They run as UID/GID 10001 with `HOME=/tmp`. Only install kubectl or AWS CLI when the script needs them. See [Kind with Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}) for another custom image.
+
+## Option A — Extend the reference runner
 
 Create a Dockerfile in a new build directory (outside the downloaded quickstart files). For example, add curl to the OpenTofu runner. To extend Terraform, use the corresponding Terraform image instead.
 
@@ -23,7 +25,7 @@ Install your additional tools, scripts and certificates at build time, pin depen
 
 ## Option B — Start with your own base image
 
-The Dockerfile below does not use any project image, even as a build stage. It compiles the CLI from the default branch (`main`) and copies OpenTofu from its upstream distribution into a Debian base. Use a new build directory. If you already have a toolchain, keep it and add only the CLI.
+The Dockerfile below does not use any project image, even as a build stage. It compiles the CLI from tag `v0.8.5` and copies OpenTofu from its upstream distribution into a Debian base. Use a new build directory. If you already have a toolchain, keep it and add only the CLI.
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -31,7 +33,7 @@ FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS cli-build
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
-RUN git clone --depth 1 https://github.com/iacstack/iac-stack-controller.git .
+RUN git clone --depth 1 --branch v0.8.5 https://github.com/iacstack/iac-stack-controller.git .
 RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
     go build -mod=readonly -trimpath -o /iacstack ./cmd/iacstack
 
@@ -50,7 +52,7 @@ USER 10001:10001
 ENTRYPOINT ["bash"]
 ```
 
-The simplest way to connect a pipeline to the controller is the `iacstack` CLI. It reads intent and writes contract signals; your workflow exposes those files as Argo global output parameters. For a quicker build, copy the prebuilt `/usr/local/bin/iacstack` from an official runner at the same version in a separate Docker stage. The release does not publish a separate executable download on GitHub. Either way, provide a writable output directory (default `/tmp`) and the identity required for Kubernetes API calls if authorization is enabled. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}) for Kubernetes and provider credentials.
+The simplest way to connect a pipeline to the controller is the `iacstack` CLI. It reads intent and writes contract signals. Expose them as global parameters in Argo or task results in Tekton. For a quicker build, copy the prebuilt `/usr/local/bin/iacstack` from a reference runner at the same version in a separate Docker stage. The release does not publish a separate executable download on GitHub. Either way, provide a writable output directory (default `/tmp`) and the identity required for Kubernetes API calls if authorization is enabled. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}) for Kubernetes and provider credentials.
 
 ## Build, verify and publish
 
@@ -67,18 +69,8 @@ docker push "$IMAGE"
 
 Use immutable tags or digests for shared deployments. Scan your own image; the project's release security checks cover only the official artifacts. Ensure the Kubernetes nodes can pull the image, including imagePullSecrets on the WorkflowTemplate or its ServiceAccount where required.
 
-## Use the image in a workflow
+## Use your image in a workflow
 
-Complete [Create your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}) first. With the OpenTofu custom image, return to the quickstart directory and keep `IMAGE` and `APP_VERSION` set. Drain active attempts on the alias before updating its template.
+Copy the [workflow]({{< relref "/docs/tutorials/create-workflow" >}}) and change `image` on the steps that need your tools. Keep Git available during checkout. A custom OpenTofu runner needs scripts that invoke `tofu`. The Terraform example calls `terraform`. Verify tools and plugins before publishing.
 
-```bash
-sed "s|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|$IMAGE|" \
-  my-workflow.yaml > my-workflow-custom-image.yaml
-kubectl apply -f my-workflow-custom-image.yaml
-kubectl -n platform-system patch iacstack custom-stack --type merge \
-  -p '{"spec":{"inputs":{"message":"Hello from my runner"}}}'
-```
-
-Check the new Workflow and Pod image and verify the ConfigMap message. For a Terraform custom runner, set both `script.image` and the `IAC_ENGINE` environment value accordingly. A multi-step pipeline may use different images for policy, plan and apply; only steps publishing protocol signals or reading intent need the CLI.
-
-Read [the CLI reference]({{< relref "/docs/reference/execution-cli" >}}) for the contract and [Bring your own workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) for migrating an existing pipeline.
+On Argo, review containers and initContainers. On Tekton, update the Task steps and refresh the digest of the admitted Pipeline. Validate the copy before registering the profile. Preserve existing attempts and artifacts until migration finishes.

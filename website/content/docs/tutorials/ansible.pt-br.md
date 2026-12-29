@@ -4,6 +4,8 @@ description: Use um playbook e seu inventário num workflow do IaC Stack sem ree
 weight: 62
 ---
 
+[Experimente primeiro o Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}) com Argo ou Tekton. O roteiro abaixo trata de um projeto existente.
+
 O controller não executa Ansible. Use um WorkflowTemplate do Argo com um runner que traga o Ansible e as coleções do playbook. Registre o template como alias e selecione-o com `spec.workflowRef.name` na stack.
 
 1. **Escolha um alvo de teste que você administra.** Mantenha playbook e inventário no Git. O workflow resolve uma revisão revisada e um alvo explícito a partir dos inputs da stack. Não aceite inventários ou credenciais arbitrários nesses inputs.

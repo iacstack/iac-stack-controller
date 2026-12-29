@@ -12,6 +12,8 @@ Neste laboratório, você vai publicar o NGINX no Kubernetes com Terraform. No p
 
 Você vai revisar o plano no terminal, aprovar a criação de duas réplicas e abrir a página do NGINX. Depois, vai aumentar o número de réplicas para cinco e aprovar a correção do drift para voltar a duas.
 
+Os runners são exemplos. Você pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}), preservando o contrato do perfil.
+
 ## 1. Prepare o cluster {#plugin-download}
 
 [Instale o plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) se necessário. Use Bash com curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
@@ -96,7 +98,7 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
 
 ## 4. Registre o workflow {#step-4}
 
-O runner baixa os [scripts compartilhados](https://github.com/iacstack/iac-stack-controller/tree/b36c4ae7d813ea71ea43304c5cbcdda00814a433/scripts/terraform) uma vez por execução, em um commit fixo. Validação, plano, autorização e aplicação usam o mesmo volume. O módulo da intenção fica em outra pasta. O checkout inclui `opa.sh` para etapas opcionais com OPA.
+O runner baixa os [scripts compartilhados](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts) uma vez por execução, em um commit fixo. Validação, plano, autorização e aplicação usam o mesmo volume. O módulo da intenção fica em outra pasta. O checkout inclui `opa.sh` para etapas opcionais com OPA.
 
 {{< engine-part "argo" >}}
 
@@ -220,11 +222,11 @@ kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:
 
 {{< lab-example "end" >}}
 
-## 8. Exclua o cluster criado com Kind {#cleanup}
+## 8. Limpe o laboratório {#cleanup}
 
-**Se usou um cluster existente, pule este comando.** Os recursos e volumes do laboratório permanecem no cluster. Siga o procedimento de limpeza do seu ambiente.
+**Cluster existente**. Siga a [limpeza seletiva]({{< relref "/docs/getting-started/kind-cleanup" >}}). Preserve os componentes compartilhados.
 
-Este comando apaga o cluster de teste e todos os seus volumes de estado.
+**Kind criado no passo 1**. Este comando exclui o cluster e seus volumes.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-quickstart &&

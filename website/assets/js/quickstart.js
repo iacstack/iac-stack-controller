@@ -31,7 +31,7 @@
     'crie-o-cluster-kind': 'plugin-download', 'tekton-install': 'step-2',
     'tekton-pin': 'step-4', 'tekton-profile': 'step-3', 'eks-manifests': 'step-4',
     'step-6': 'review', 'tekton-approve': 'decision', 'step-7': 'verified',
-    'tekton-state': 'verified', 'tekton-drift-test': 'cleanup',
+    'tekton-state': 'verified', 'tekton-drift-test': 'verified',
     'step-8': 'cleanup', 'tekton-kind-cleanup': 'cleanup'
   };
   for (let n = 2; n <= 8; n++) anchors['engine-' + n] = anchors['step-' + n] || 'step-' + n;

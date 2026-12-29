@@ -57,6 +57,8 @@ A imagem abaixo mostra o Plan Review completo, renderizado a partir do HTML orig
 
 [![Exemplo do Plan Review completo do fluxo manual]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
 
+*Captura histórica do laboratório de Security Group. O rótulo PROD é ilustrativo. Use uma conta de teste.*
+
 ## 4. Rejeite o primeiro plano
 
 Aguarde a pausa em **Manual-Approval**. Antes de decidir, consulte a AWS no terminal usado no setup. O retorno esperado é `[]`. Se o grupo já existir, pare e confira a conta, a VPC e as execuções anteriores do lab.

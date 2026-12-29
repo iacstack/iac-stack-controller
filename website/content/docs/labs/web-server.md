@@ -10,7 +10,7 @@ Build a network, one managed instance and a page. Use the same graph in [Backsta
 
 - Use a dedicated sandbox with EKS, Controller and CLI 0.8.5, Argo Workflows 4.1.7, private TLS review access, isolated versioned S3 state keys with locking, private artifacts and separate workload identities. Check account, region, context and costs including compute, storage, public IPv4, NAT if used and traffic. Reserve cleanup time.
 - The operator supplies the approved AMI, instance profile, SSM agent and outbound connectivity, scoped runner identity, Session Manager plugin, private transfer bucket and pinned transport dependencies and role. Test SSM readiness after EC2 creation. No inbound HTTP or SSH is needed.
-- Reuse approved Argo templates, or install their reviewed bundle and register aliases in the Controller profile with manual approval, reviewDigest, authorization and claim. Require typed output collection for Terraform and an Ansible profile qualified for both apply and removal. The SG Quickstart template is specific to its own source.
+- Reuse approved Argo templates, or install their reviewed bundle and register aliases in the Controller profile with manual approval, reviewDigest, authorization and claim. Require typed output collection for Terraform and an Ansible profile qualified for both apply and removal. The NGINX and S3 Quickstarts do not include these lab profiles.
 
 ```bash
 set -euo pipefail
@@ -19,7 +19,7 @@ ARGO_NS=argo-workflows
 kubectl config current-context
 aws sts get-caller-identity --query Account
 kubectl -n "$ARGO_NS" get workflowtemplates
-kubectl iacstack workflows list -n "$NS" --engine argo
+kubectl iacstack workflows list -n "$ARGO_NS" --engine argo
 kubectl -n "$NS" get iacstacks
 ```
 

@@ -7,6 +7,17 @@ weight: 5
 
 O IaC Stack roda no Kubernetes e coordena os workflows registrados. Ele não precisa de credenciais de nuvem para reconciliar uma IaCStack. O workflow precisa da identidade e das permissões da infraestrutura que gerencia, independentemente de onde o cluster está hospedado.
 
+## Permissões dos Quickstarts {#quickstarts}
+
+| Camada | Acesso do runner |
+| --- | --- |
+| Contrato | `get` em `iacstacks` e `create` em `iacstackclaims`. O ClusterRoleBinding dedicado a cada motor permite escolher o namespace da stack. |
+| Argo | `create` e `patch` em `workflowtaskresults` no namespace `argo`. |
+| Tekton | `create` de Secrets de revisão em `tekton`. A leitura da revisão pertence ao revisor. |
+| Alvo | No Kind com Terraform, o Role de `iacstack-quickstart` cobre Deployments, ConfigMaps e Services e a leitura dos objetos auxiliares. No Kind com Ansible, o alvo é um PVC. No EKS, a role de Pod Identity controla o acesso ao S3 e aos demais recursos AWS. |
+
+Trocar a intenção reutiliza essas permissões. Para outro tipo de objeto ou namespace de destino, ajuste o Role e seu vínculo. Em produção, vincule o ClusterRole aos namespaces autorizados com RoleBindings e limite a criação de stacks, pods e workflows. Os perfis avançados de OPA e adoção podem proteger alvos nomeados.
+
 ## Um fluxo, duas fronteiras de permissão
 
 ```text
@@ -136,6 +147,6 @@ Consulte [configuração de repositório de artefatos do Argo](https://argo-work
 4. Confira que pedido, aprovação e revisão têm permissões distintas. Tente uma operação proibida com identidade de teste para validar a fronteira.
 5. Use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}) e o [guia de workflow]({{< relref "/docs/tutorials/create-workflow" >}}) adequados.
 
-## Homologação de permissões do laboratório EKS
+## Verifique o acesso do runner no EKS
 
-Valide a Pod Identity real do runner em sandbox contra o prefixo S3 do state, lockfile nativo do Terraform (`use_lockfile = true`, incluindo aquisição e liberação do lock), repositório de artefatos Argo e operações de Security Group EC2. Teste separadamente a identidade do revisor e confirme a negação de acesso a recursos não relacionados. Confira se a conta da AWS CLI corresponde ao contexto EKS antes de provisionar. Políticas gerenciadas FullAccess não substituem uma política de privilégio mínimo homologada. A homologação completa dessa política mínima no EKS permanece pendente.
+No [Quickstart EKS]({{< relref "/docs/eks-labs/s3" >}}), valide a associação de Pod Identity do namespace e da ServiceAccount do motor escolhido. Confira o prefixo de estado no S3, a aquisição e a liberação do lock do Terraform, o bucket privado de exemplo e, se escolhido, o acesso à fila SQS. A role opcional de Power User é ampla e serve apenas ao sandbox. O revisor usa sua identidade Kubernetes. Acesso a Security Groups e ao repositório externo de artefatos só faz parte dos laboratórios específicos que usam esses recursos.

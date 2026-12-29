@@ -10,8 +10,8 @@ Start with one task you already run. If you are new here, [run a local stack]({{
 
 **After the Kind + Argo quickstart**
 
-- [Detect drift and decide whether to correct it]({{< relref "/docs/tutorials/manual-drift" >}}).
-- [Submit an individual RunRequest and inspect the result]({{< relref "/docs/tutorials/manual-run-request" >}}).
+- [Detect drift and decide whether to correct it]({{< relref "/docs/getting-started/quickstart" >}}#verified).
+- [Submit an individual RunRequest and inspect the result]({{< relref "/docs/reference/run-requests" >}}).
 
 **[Explore usage patterns]({{< relref "/docs/tutorials/usage-patterns" >}}).** Find an architecture worth trying before choosing a step-by-step guide.
 
@@ -32,7 +32,7 @@ Follow [Run an Ansible playbook]({{< relref "/docs/tutorials/ansible" >}}) and u
 
 ## Bring shell scripts or a CLI
 
-Follow [Run Day-2 scripts and CLIs]({{< relref "/docs/tutorials/day2-scripts" >}}). [Build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}) and use the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) to return results. Bring the tools and permissions the job needs; the official Terraform and OpenTofu runners do not include the AWS CLI. An AWS CLI/Bash Day-2 recipe is planned.
+Follow [Run Day-2 scripts and CLIs]({{< relref "/docs/tutorials/day2-scripts" >}}). [Build a custom runner]({{< relref "/docs/tutorials/custom-runner" >}}) and use the [execution CLI reference]({{< relref "/docs/reference/execution-cli" >}}) to return results. Bring the tools and permissions the job needs. The Terraform and OpenTofu reference runners do not include the AWS CLI.
 
 - [Schedule or request reconciliation]({{< relref "/docs/tutorials/reconciliation-triggers" >}}): configure periodic checks or request execution using the Kubernetes API.
 - [Run Day 2 on demand]({{< relref "/docs/tutorials/ondemand-day2" >}}): register once, request install/verify, and inspect the local result.

@@ -16,9 +16,13 @@ metadata:
   name: iacstack-quickstart-results
   namespace: argo-workflows
 rules:
-  - apiGroups: [argoproj.io]
-    resources: [workflowtaskresults]
-    verbs: [create, patch]
+- apiGroups:
+  - argoproj.io
+  resources:
+  - workflowtaskresults
+  verbs:
+  - create
+  - patch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -26,7 +30,9 @@ metadata:
   name: iacstack-quickstart-results
   namespace: argo-workflows
 subjects:
-  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+- kind: ServiceAccount
+  name: iacstack-quickstart
+  namespace: argo-workflows
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -38,9 +44,16 @@ metadata:
   name: iacstack-quickstart
   namespace: iacstack-quickstart
 rules:
-  - apiGroups: [""]
-    resources: [serviceaccounts]
-    verbs: [create, get, patch, update, delete]
+- apiGroups:
+  - ''
+  resources:
+  - serviceaccounts
+  verbs:
+  - create
+  - get
+  - patch
+  - update
+  - delete
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -48,12 +61,13 @@ metadata:
   name: iacstack-quickstart
   namespace: iacstack-quickstart
 subjects:
-  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+- kind: ServiceAccount
+  name: iacstack-quickstart
+  namespace: argo-workflows
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: iacstack-quickstart
-
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -61,13 +75,20 @@ metadata:
   name: iacstack-quickstart-claim
   namespace: platform-system
 rules:
-  - apiGroups: [iacstack.io]
-    resources: [iacstacks]
-    resourceNames: [hello-stack]
-    verbs: [get]
-  - apiGroups: [iacstack.io]
-    resources: [iacstackclaims]
-    verbs: [create]
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstacks
+  resourceNames:
+  - hello-stack
+  verbs:
+  - get
+- apiGroups:
+  - iacstack.io
+  resources:
+  - iacstackclaims
+  verbs:
+  - create
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -75,20 +96,22 @@ metadata:
   name: iacstack-quickstart-claim
   namespace: platform-system
 subjects:
-  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+- kind: ServiceAccount
+  name: iacstack-quickstart
+  namespace: argo-workflows
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: iacstack-quickstart-claim
 ---
-# This claim belongs to the lab, never to an individual Workflow.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: iacstack-kind-state
   namespace: argo-workflows
 spec:
-  accessModes: [ReadWriteOnce]
+  accessModes:
+  - ReadWriteOnce
   resources:
     requests:
       storage: 1Gi
@@ -161,7 +184,6 @@ spec:
       image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -175,86 +197,7 @@ spec:
       - name: backend
         mountPath: /state
       args:
-      - |
-        set -euo pipefail
-        umask 077
-        intent=$(iacstack intent read)
-        repo=https://github.com/iacstack/iac-stack-controller.git
-        module=website/static/examples/kind-lab/pvc-module
-        revision=8066f4d95788f123340573ea6a6625a5b0f03921
-        stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
-        operation=$(jq -er '.intent.operation' <<< "$intent")
-        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
-          .intent.namespace == "platform-system" and .intent.stack == "hello-stack" and
-          (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
-          ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
-        intent_hash=$(jq -er '.intentHash' <<< "$intent")
-        message=$(jq -er '.intent.inputs.message | strings | select(test("^[A-Za-z0-9 ._-]{1,80}$"))' <<< "$intent")
-        export TF_VAR_stack_name=hello-stack TF_VAR_message="$message"
-        root=/state/platform-system/hello-stack
-        owner="$root/owner"
-        if [[ ! -e "$owner" ]]; then
-          [[ "$operation" == apply && -z "$(jq -r '.binding // empty' <<< "$intent")" ]]
-          mkdir -p "$root/$stack_uid"
-          (set -C; printf '%s %s\n' "$stack_uid" "$(cat /proc/sys/kernel/random/uuid)" > "$owner")
-        fi
-        read -r saved_uid volume_id < "$owner"
-        [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
-        state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo-workflows/iacstack-kind-state/platform-system/hello-stack/$stack_uid/$volume_id"
-        plan_args=()
-        if [[ "$operation" == destroy ]]; then
-          [[ -s "$state" ]]
-          plan_args+=(-destroy)
-        fi
-        previous=$(jq -r '.binding // empty' <<< "$intent")
-        [[ -z "$previous" || "$previous" == "$binding" ]]
-        plan_token() {
-          local digest
-          digest=$(sha256sum /workspace/change.plan)
-          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" tofu | sha256sum | cut -d ' ' -f1
-        }
-        git init -q /workspace/source
-        git -C /workspace/source sparse-checkout set "$module" website/static/examples/consumer/policies
-        git -C /workspace/source fetch -q --depth 1 "$repo" "$revision"
-        git -C /workspace/source checkout -q --detach FETCH_HEAD
-        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
-        iacstack resolve --reference "$revision" --binding "$binding"
-        cd "/workspace/source/$module"
-        tofu init -input=false -backend-config="path=$state"
-        tofu validate
-        status=0
-        tofu plan -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}" -out=/workspace/change.plan || status=$?
-        [[ "$status" == 0 || "$status" == 2 ]]
-        plan_token > /tmp/plan-token
-        # Keep identical bytes in the Argo parameter and the file used for the review digest.
-        text=$(tofu show -no-color /workspace/change.plan)
-        [[ -n "$text" && ${#text} -lt 12000 ]]
-        printf '%s' "$text" > /workspace/review.txt
-        restriction=$(jq -er '.intent.inputs | if has("policy") then .policy | select(. == "deny") else "default" end' <<< "$intent")
-        tofu show -json /workspace/change.plan |
-          jq -e --arg op "$operation" --arg veto "$restriction" --argjson code "$status" '
-            [.resource_changes[]? | select(.change.actions != ["read"] and .change.actions != ["no-op"])] as $changes |
-            $changes[0] as $r |
-            $r.change as $c |
-            {
-              operation: $op,
-              plan_exit: $code,
-              deletes: ([$changes[] | select(.change.actions | index("delete"))] | length),
-              mode: (
-                if $veto == "deny" then "deny"
-                elif $op == "destroy" then "manual"
-                elif $code == 0 and ($changes | length) == 0 then "manual"
-                elif ($changes | length) != 1 then "deny"
-                elif $r.address != "kubernetes_service_account_v1.example" or
-                     $c.after.metadata[0].name != "hello-stack" or
-                     $c.after.metadata[0].namespace != "iacstack-quickstart" or
-                     $c.after.automount_service_account_token != false then "deny"
-                elif $c.actions == ["create"] and $c.after.metadata[0].annotations.message == "Hello from Kind" then "auto"
-                else "manual" end
-              )
-            }' > /workspace/policy-input.json
+      - /opt/kit/scripts/profiles/kind-lab/pvc/opa-plan.sh
     outputs:
       parameters:
       - name: execution-binding
@@ -270,6 +213,13 @@ spec:
     metadata:
       annotations:
         workflows.argoproj.io/display-name: OpenTofu-Plan
+    inputs:
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
   - name: policy
     activeDeadlineSeconds: '60'
     container:
@@ -294,11 +244,16 @@ spec:
       parameters:
       - name: token
       - name: decision
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
     container:
       image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -311,19 +266,7 @@ spec:
       - name: DECISION
         value: '{{inputs.parameters.decision}}'
       args:
-      - |
-        set -euo pipefail
-        umask 077
-        : > /tmp/authorization-request
-        : > /tmp/execution-result
-        : > /tmp/execution-state
-        case "$DECISION" in
-          NoChanges) iacstack result --outcome NoChanges ;;
-          Deny) iacstack result --outcome Blocked --reason PolicyDenied ;;
-          RequireApproval) iacstack progress --phase Waiting --reason ManualApproval ;;
-          AutoApply) iacstack authorization request --token "$TOKEN" ;;
-          *) exit 1 ;;
-        esac
+      - /opt/kit/scripts/profiles/kind-lab/pvc/route.sh
     outputs:
       parameters:
       - name: authorization-request
@@ -400,11 +343,16 @@ spec:
     inputs:
       parameters:
       - name: token
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
     container:
       image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -415,9 +363,7 @@ spec:
       - name: TOKEN
         value: '{{inputs.parameters.token}}'
       args:
-      - |
-        set -euo pipefail
-        iacstack approval request --plan-id "$TOKEN" --artifact plan-review-text --ttl 1h --review-file /workspace/review.txt
+      - /opt/kit/scripts/profiles/kind-lab/pvc/announce.sh
       volumeMounts:
       - name: workspace
         mountPath: /workspace
@@ -450,11 +396,16 @@ spec:
       parameters:
       - name: token
       - name: approval
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
     container:
       image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -467,16 +418,7 @@ spec:
       - name: APPROVAL
         value: '{{inputs.parameters.approval}}'
       args:
-      - |
-        set -euo pipefail
-        umask 077
-        : > /tmp/authorization-request
-        : > /tmp/execution-result
-        if [[ "$APPROVAL" == Approve ]]; then
-          iacstack authorization request --token "$TOKEN"
-        else
-          iacstack result --outcome Blocked --reason ApprovalRejected
-        fi
+      - /opt/kit/scripts/profiles/kind-lab/pvc/authorize.sh
     outputs:
       parameters:
       - name: authorization-request
@@ -495,11 +437,16 @@ spec:
     inputs:
       parameters:
       - name: token
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
     container:
       image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -515,48 +462,7 @@ spec:
       - name: backend
         mountPath: /state
       args:
-      - |
-        set -euo pipefail
-        umask 077
-        intent=$(iacstack intent read)
-        repo=https://github.com/iacstack/iac-stack-controller.git
-        module=website/static/examples/kind-lab/pvc-module
-        revision=8066f4d95788f123340573ea6a6625a5b0f03921
-        stack_uid=$(jq -er '.intent.uid | select(test("^[a-f0-9-]{36}$"))' <<< "$intent")
-        operation=$(jq -er '.intent.operation' <<< "$intent")
-        jq -e --arg repo "$repo" --arg module "$module" --arg sha "$revision" '
-          .intent.namespace == "platform-system" and .intent.stack == "hello-stack" and
-          (.intent.operation == "apply" or .intent.operation == "destroy") and .intent.sourceRef.repository == $repo and
-          .intent.sourceRef.path == $module and .intent.sourceRef.version == $sha and
-          ((.pinnedReference // "") | . == "" or . == $sha)' <<< "$intent" >/dev/null
-        intent_hash=$(jq -er '.intentHash' <<< "$intent")
-        message=$(jq -er '.intent.inputs.message | strings | select(test("^[A-Za-z0-9 ._-]{1,80}$"))' <<< "$intent")
-        export TF_VAR_stack_name=hello-stack TF_VAR_message="$message"
-        root=/state/platform-system/hello-stack
-        owner="$root/owner"
-        read -r saved_uid volume_id < "$owner"
-        [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
-        state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo-workflows/iacstack-kind-state/platform-system/hello-stack/$stack_uid/$volume_id"
-        plan_args=()
-        if [[ "$operation" == destroy ]]; then
-          [[ -s "$state" ]]
-          plan_args+=(-destroy)
-        fi
-        previous=$(jq -r '.binding // empty' <<< "$intent")
-        [[ -z "$previous" || "$previous" == "$binding" ]]
-        plan_token() {
-          local digest
-          digest=$(sha256sum /workspace/change.plan)
-          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" tofu | sha256sum | cut -d ' ' -f1
-        }
-        cd "/workspace/source/$module"
-        [[ "$(git -C /workspace/source rev-parse HEAD)" == "$revision" ]]
-        [[ "$(plan_token)" == "$TOKEN" ]]
-        iacstack authorization claim --token "$TOKEN" --timeout 30s
-        tofu apply -lock-timeout=30s -input=false -no-color /workspace/change.plan
-        tofu plan -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}"
-        iacstack result --outcome Verified
+      - /opt/kit/scripts/profiles/kind-lab/pvc/apply.sh
     outputs:
       parameters:
       - name: execution-result

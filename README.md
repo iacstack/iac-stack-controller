@@ -25,26 +25,27 @@ Start with one workflow. Add approval rules, dashboards and self-service as your
 | Environment | Argo Workflows | Tekton Pipelines | Result |
 | --- | --- | --- | --- |
 | Kind or existing test cluster · PVC | [EN](https://iacstack.io/docs/getting-started/quickstart/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/quickstart/) | [EN](https://iacstack.io/docs/getting-started/tekton-kind/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-kind/) | NGINX with Terraform and replica drift |
+| Kind · Ansible | [EN](https://iacstack.io/docs/getting-started/ansible-kind/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/ansible-kind/) | [EN](https://iacstack.io/docs/getting-started/ansible-kind/?engine=tekton) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/ansible-kind/?engine=tekton) | Configure the NGINX home page and repair file drift |
 | EKS · S3 | [EN](https://iacstack.io/docs/eks-labs/s3/) · [PT-BR](https://iacstack.io/pt-br/docs/eks-labs/s3/) | [EN](https://iacstack.io/docs/getting-started/tekton-eks/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-eks/) | Private S3 bucket with Terraform |
 
 Argo Workflows is the default. Argo CD and Flux are optional ways to deliver the manifest. Tekton runs independently. The EKS lab uses Pod Identity and a private S3 state bucket. EKS uses a real AWS account and can incur charges.
 
 ## What needs my attention?
 
-In the OpenTofu ServiceAccount example on Kind with Argo, ask the stack where the run stopped.
+In the Terraform example on Kind, ask the stack where the run stopped.
 
 ```sh
-kubectl iacstack status hello-stack -n platform-system
+kubectl iacstack status web-stack -n iacstack-quickstart
 ```
 
 ```text
 STATE                approval
 ENGINE               argo
 APPROVAL             Pending
-NEXT_ACTION          kubectl iacstack plan hello-stack -n platform-system
+NEXT_ACTION          kubectl iacstack plan web-stack -n iacstack-quickstart
 ```
 
-This excerpt points to the plan. Review the single addition and approve its exact ID in the guide. Check `status` again for `ready` and `Verified`. Then [request another run](https://iacstack.io/docs/tutorials/manual-run-request/) without changing the manifest. With the same inputs and resource, expect `NoChanges`.
+Review the three additions and approve the exact plan ID. Verify the NGINX page, change the replica count and review the drift correction. [Use your own runner](https://iacstack.io/docs/tutorials/custom-runner/) to add tools or plugins while preserving the workflow contract.
 
 ## How it works
 

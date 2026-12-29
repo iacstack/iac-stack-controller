@@ -36,6 +36,11 @@ if [[ ! "$hugo_version" =~ ^hugo[[:space:]]v0\.160\.1([-+[:space:]]|$) || "$hugo
   exit 1
 fi
 
+# Keep Docsy source links on the same revision as the adoption preview.
+if [[ "$CF_PAGES_BRANCH" == docs/eks-s3-adoption-085 ]]; then
+  export HUGOxPARAMSxGITHUB_BRANCH="$CF_PAGES_BRANCH"
+fi
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 npm ci --ignore-scripts
 hugo --baseURL "$preview_url" --gc --minify --panicOnWarning --cleanDestinationDir "${args[@]}"

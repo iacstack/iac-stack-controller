@@ -56,11 +56,13 @@ spec:
         value: /workspace
       - name: BACKEND
         value: s3
+      - name: IAC_TOOL
+        value: terraform
       volumeMounts:
       - name: workspace
         mountPath: /workspace
       args:
-      - /workspace/tools/scripts/terraform/argo/plan.sh
+      - /workspace/tools/scripts/runner/argo/plan.sh
     outputs:
       parameters:
       - name: execution-binding
@@ -88,22 +90,45 @@ spec:
       annotations:
         workflows.argoproj.io/display-name: Terraform-Plan
     initContainers:
+    - name: git-init
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+      command:
+      - git
+      args:
+      - init
+      - -q
+      - /workspace/tools
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+    - name: git-fetch
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+      command:
+      - git
+      args:
+      - -C
+      - /workspace/tools
+      - fetch
+      - -q
+      - --depth
+      - '1'
+      - https://github.com/iacstack/iac-stack-controller.git
+      - 5123a9127b85f82a4cc05403095db8d275a4002f
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
     - name: checkout
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
-      - bash
-      - -ec
-      env:
-      - name: SCRIPTS_REF
-        value: b36c4ae7d813ea71ea43304c5cbcdda00814a433
-      - name: WORK_DIR
-        value: /workspace
+      - git
       args:
-      - |
-        git init -q "$WORK_DIR/tools"
-        cd "$WORK_DIR/tools"
-        git fetch -q --depth 1 https://github.com/iacstack/iac-stack-controller.git "$SCRIPTS_REF"
-        git checkout "$SCRIPTS_REF" -- scripts/terraform
+      - -C
+      - /workspace/tools
+      - checkout
+      - 5123a9127b85f82a4cc05403095db8d275a4002f
+      - --
+      - scripts/runner
+      - scripts/terraform
       volumeMounts:
       - name: workspace
         mountPath: /workspace
@@ -185,7 +210,7 @@ spec:
       - name: WORK_DIR
         value: /workspace
       args:
-      - /workspace/tools/scripts/terraform/argo/review.sh
+      - /workspace/tools/scripts/runner/argo/review.sh
       volumeMounts:
       - name: workspace
         mountPath: /workspace
@@ -234,7 +259,7 @@ spec:
       - name: APPROVAL
         value: '{{inputs.parameters.approval}}'
       args:
-      - /workspace/tools/scripts/terraform/authorization.sh
+      - /workspace/tools/scripts/runner/authorization.sh
       volumeMounts:
       - name: workspace
         mountPath: /workspace

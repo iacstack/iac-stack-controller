@@ -4,6 +4,8 @@ description: Build and execute a multi-step WorkflowTemplate.
 weight: 80
 ---
 
+For a reusable Git checkout on Argo or Tekton, follow [Create your own workflow]({{< relref "/docs/tutorials/create-workflow" >}}). This guide studies the advanced `governed-lab` profile with OpenTofu, OPA policy and scripts mounted by Kustomize.
+
 Begin with the working quickstart. The [WorkflowTemplate and RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implements the steps below. The snippets explain each part, not separate manifests to apply.
 
 ## 1. Declare the entrypoint and identity
@@ -22,7 +24,7 @@ spec:
       - name: intent
 ```
 
-The controller fills the intent. Configure the runner's Kubernetes task-result permissions; authorization adds get on IaCStack and patch on status for the claim. Configure target/backend access separately through the relevant provider identity. See [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}). The lab restricts this to three named stacks; production also needs claim-only admission enforcement.
+With `ControllerClaimV1`, allow `get` on `iacstacks` and `create` on `iacstackclaims` in the stack namespace. Grant Argo task result permissions in the execution namespace. Configure backend and target access separately. The older `LegacyPatch` protocol uses `patch` on `iacstacks/status`. [RBAC and identity]({{< relref "/docs/operations/rbac-identity" >}}).
 
 ## 2. Design stages
 | Step | Responsibility | Contract |
@@ -36,7 +38,7 @@ The controller fills the intent. Configure the runner's Kubernetes task-result p
 
 ## 3. Choose the image per step
 
-Use an official runner via script.image or container.image, or [your own runner]({{< relref "/docs/tutorials/custom-runner" >}}) with the CLI. Pass INTENT and WORKFLOW to CLI steps. OPA uses a separate image and mounted policy. Stage names and tooling are yours to define.
+Set `container.image` to [your own image]({{< relref "/docs/tutorials/custom-runner" >}}) or a reference runner. Mount scripts as files. Pass `INTENT` and `WORKFLOW` to the execution CLI and `IACSTACK_WORKFLOW_UID` to the claim step. The OPA step uses a separate image and reads the mounted policy.
 
 ## 4. Resolve and transport
 Validate repository/path and existing binding, honor pinnedReference, resolve an immutable commit, then publish the CLI output:

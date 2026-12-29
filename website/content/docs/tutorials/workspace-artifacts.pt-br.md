@@ -4,43 +4,24 @@ description: Transporte planos entre Pods isolados de workflow.
 weight: 90
 ---
 
-Um novo Pod Argo não herda arquivos nem ambiente do anterior. O controller transporta sinais pequenos, não planos, state ou workspaces.
+O checkout de um Pod só fica disponível em outro se o workflow compartilhar o armazenamento. Nos [exemplos de referência]({{< relref "/docs/tutorials/create-workflow" >}}), o runner baixa os scripts de plataforma uma vez por execução. A intenção aponta para o projeto em outra pasta.
 
-| Transporte | Uso |
-| --- | --- |
-| emptyDir | Containers do mesmo Pod apenas |
-| PVC por workflow | Steps sequenciais nos mesmos caminhos; exige storage dinâmico |
-| Repositório privado de artefatos Argo | Transporte entre Pods e evidências retidas; configure repository e identidade |
-| Storage externo existente | Workflow controla download, verificação e acesso |
+| Conteúdo | Argo Workflows | Tekton Pipelines |
+| --- | --- | --- |
+| Scripts e código do projeto | PVC temporário por Workflow | Workspace `work` em PVC por PipelineRun |
+| Plano binário do Terraform | `/workspace/change.plan` | `/workspace/work/change.plan` |
+| Texto para revisão | Artefato `plan-review-text` no Workflow | Secret imutável `review-<PipelineRun>` |
+| Sinais de execução | Parâmetros globais | Resultados das TaskRuns |
+| Aprovação | `suspend` | CustomRun do gate |
+| Estado Terraform | PVC no Kind ou S3 no EKS | PVC no Kind ou S3 no EKS |
+| Conteúdo do site Ansible | PVC `ansible-site` | PVC `ansible-site` |
 
-O [template de pipeline do exemplo]({{< site-asset "examples/consumer/workflow.yaml" >}}) usa PVC em /workspace e volumeClaimGC. State IaC continua no backend Kubernetes. Em ambientes que usam storage de objetos, configure um repositório privado de artefatos no Argo separado do backend de state IaC. Escolha um driver compatível com seu ambiente; evite compartilhamento de workspace gravável entre execuções independentes. Veja [RBAC e acesso a artefatos]({{< relref "/docs/operations/rbac-identity" >}}).
+Os adaptadores do laboratório limitam a prévia a menos de 12.000 caracteres no Argo e até 512 KiB no Tekton. Publique apenas o resumo necessário. O acesso de leitura ao Workflow ou Secret expõe o texto. Se o plano exceder o limite, reveja o tamanho do exemplo ou implemente uma prévia sanitizada vinculada à mudança completa. Não corte o plano silenciosamente.
 
-```yaml
-volumeClaimTemplates:
-  - metadata:
-      name: workspace
-    spec:
-      accessModes: [ReadWriteOnce]
-      resources:
-        requests:
-          storage: 1Gi
-```
+## Escolha o transporte
 
-Com repositório privado de artefatos suportado pelo Argo já configurado, declare output e input artifact correspondente:
+Use `emptyDir` para containers do mesmo Pod. Para Pods diferentes, compartilhe um PVC ou transporte os arquivos por um repositório de artefatos privado. Preserve a revisão, o plano aprovado e os arquivos de lock. Revalide o alvo antes de gravar. Uma aprovação do Ansible cobre o resumo do check e exige nova verificação. O exemplo Terraform aplica o binário salvo.
 
-```yaml
-# Plan template
-outputs:
-  artifacts:
-    - name: saved-plan
-      path: /workspace/change.plan
-# Subsequent steps task passes:
-# arguments.artifacts[0].name: saved-plan
-# arguments.artifacts[0].from: "{{steps.plan.outputs.artifacts.saved-plan}}"
-```
+O PVC temporário pode ser removido ao final da execução. Guarde o estado e seus backups separadamente. Defina a retenção dos Workflows e Secrets de revisão e confira os UIDs antes da remoção. O storage é responsabilidade do workflow e da plataforma.
 
-Template consumidor declara input artifact com mesmo nome e caminho desejado. O [fixture governado de desenvolvimento](https://github.com/iacstack/iac-stack-controller/tree/main/tests/e2e/fixtures/governed) demonstra transporte completo de workspace por artifacts.
-
-Preserve plano binário revisado, revisão, lock file de providers, binding, inputs e engine. Confira integridade de plano/workspace e revalide alvo/state antes de mutar. Não refaça plan e aplique silenciosamente após aprovação. Locking de backend continua necessário. Restrinja acesso, criptografe artifacts, limite chaves/retenção e limpe workspaces temporários. Planos podem conter dados sensíveis; não publique em status, parâmetros ou logs públicos. Controller não provisiona storage nem artifact repository.
-
-[Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}}) · [Referência da CLI]({{< relref "/docs/reference/execution-cli" >}})
+[CLI]({{< relref "/docs/reference/execution-cli" >}}) · [RBAC]({{< relref "/docs/operations/rbac-identity" >}})

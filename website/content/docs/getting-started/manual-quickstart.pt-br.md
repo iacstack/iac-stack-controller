@@ -6,7 +6,7 @@ description: Revise um plano e aprove ou rejeite a mudança no Kubernetes.
 
 Escolha um dos guias de aprovação manual, organizados por motor e ambiente em [Primeiros passos]({{< relref "/docs/getting-started" >}}). Use o guia escolhido até a limpeza; os comandos abaixo são uma referência de operação.
 
-No EKS com Argo, confira o acesso HTTPS privado ao plano antes de criar a stack. Nos demais perfis, o plugin lê a revisão pela API do Kubernetes.
+Nos Quickstarts, o plugin lê a revisão pela API do Kubernetes. O Argo a inclui no Workflow e o Tekton usa um Secret imutável. Para um perfil com artefatos externos do Argo, configure acesso HTTPS privado.
 
 ## Acompanhe e revise
 
@@ -41,10 +41,10 @@ Inclua `--field KEY=VALUE` conforme o contrato do gate. Se a execução ou plano
 
 ## Verifique e limpe
 
-Após aprovação, aguarde o resultado e confira o NGINX, a ServiceAccount ou o Security Group no alvo. Após rejeição, confirme que a mutação não ocorreu. Não confunda aprovação com autorização técnica de apply.
+Após aprovação, aguarde o resultado e confira a página do NGINX ou o bucket S3 no alvo. Após rejeição, confirme que a mutação não ocorreu. Não confunda aprovação com autorização técnica de apply.
 
 Use a limpeza para [Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup) ou [EKS]({{< relref "/docs/eks-labs/s3" >}}#cleanup). Retain não remove recursos AWS automaticamente.
 
 ## Próximos passos
 
-[Direct e OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/tutorials/manual-drift" >}}) · [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}).
+[Direct e OPA]({{< relref "/docs/labs" >}}) · [Drift]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [RunRequest]({{< relref "/docs/reference/run-requests" >}}).

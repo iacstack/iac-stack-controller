@@ -12,6 +12,8 @@ In this lab, you deploy NGINX on Kubernetes with Terraform. Choose **Argo Workfl
 
 Review the plan in your terminal, approve the creation of two replicas and open the NGINX page. Then scale to five replicas and approve the drift correction back to two.
 
+The runners are examples. [Use your own image and plugins]({{< relref "/docs/tutorials/custom-runner" >}}) while preserving the profile contract.
+
 ## 1. Prepare the cluster {#plugin-download}
 
 [Install the v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) if needed. Use Bash with curl, kubectl and Helm 3+. Stay in the same terminal and stop if a command fails.
@@ -96,7 +98,7 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
 
 ## 4. Register the workflow {#step-4}
 
-The runner checks out the [shared scripts](https://github.com/iacstack/iac-stack-controller/tree/b36c4ae7d813ea71ea43304c5cbcdda00814a433/scripts/terraform) once per run at a fixed commit. Validation, plan, authorization and apply share the same volume. The intent module has a separate directory.The checkout includes `opa.sh` for optional OPA steps.
+The runner checks out the [shared scripts](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts) once per run at a fixed commit. Validation, plan, authorization and apply share the same volume. The intent module has a separate directory. The checkout includes `opa.sh` for optional OPA steps.
 
 {{< engine-part "argo" >}}
 
@@ -220,11 +222,11 @@ kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:
 
 {{< lab-example "end" >}}
 
-## 8. Delete the cluster created with Kind {#cleanup}
+## 8. Clean up the lab {#cleanup}
 
-**If you used an existing cluster, skip this command.** Lab resources and volumes remain in the cluster. Follow your environment’s cleanup procedure.
+**Existing cluster**. Follow [selective cleanup]({{< relref "/docs/getting-started/kind-cleanup" >}}). Preserve shared components.
 
-This deletes the test cluster and all its state volumes.
+**Kind created in step 1**. This command deletes the cluster and its volumes.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-quickstart &&

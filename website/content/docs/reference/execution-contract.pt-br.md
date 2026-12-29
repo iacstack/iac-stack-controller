@@ -12,8 +12,26 @@ A plataforma configura um alias estático ou um perfil autorizado por namespace.
 | `intent` | Entrada enviada pelo controller com a operação, a fonte, os inputs e a identidade da tentativa. |
 | `execution-binding` | Revisão efetiva e vínculo com o alvo identificados pelo workflow. |
 | `execution-progress` | Progresso, espera e observação de drift quando disponíveis. |
+| `approval-request` | Plano, prazo, artefato, campos exigidos e prévia para aprovação gerenciada. |
 | `authorization-request` | Token associado à mudança revisada quando a integração usa autorização. |
 | `execution-result` | Resultado funcional, como `NoChanges`, `Verified`, `Blocked` ou `Cancelled`. |
+
+## Envelope da execução {#envelope}
+
+Os campos correspondem ao JSON entregue pelo motor. O UID da execução entra separadamente em `IACSTACK_WORKFLOW_UID` nos exemplos. A plataforma escolhe como disponibilizar o envelope e pode usar outra imagem ou outra implementação do protocolo.
+
+| Campos | Uso |
+| --- | --- |
+| `workflow`, `intentHash` | Identidade repetida nos sinais da tentativa. |
+| `pinnedReference`, `binding` | Revisão e vínculo anteriores quando presentes. Confira ambos antes de gravar. |
+| `intent.namespace`, `stack`, `uid`, `generation`, `revisionAnnotation` | Identidade da stack no momento da reserva. Os demais nomes desta tabela também são relativos a `intent`. |
+| `operation`, `deleting` | Ação `apply` ou `destroy` e indicação de exclusão da stack. |
+| `workflowRef`, `sourceRef` | Seleção de workflow, repositório, caminho e versão. |
+| `inputs`, `inputRefs`, `inputRefProvenance` | Valores efetivos e procedência de outputs usados como entrada. |
+| `outputs`, `executionData` | Nomes públicos selecionados para coleta. |
+| `runRequest` | Identidade congelada quando a tentativa atende a um pedido individual. |
+
+O Argo usa parâmetros globais e uma suspensão para a revisão. O Tekton entrega o sinal pelo resultado `signal` da TaskRun de plano, a decisão pela CustomRun e o resultado por `result` na tarefa de aplicação. Confira os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}).
 
 ## Inputs da tentativa
 
@@ -60,6 +78,7 @@ Mantenha os arquivos privados e remova-os após o uso. Nunca avalie inputs como 
 | --- | --- |
 | `executionBinding` | `execution-binding` |
 | `executionProgress` | `execution-progress` |
+| `approvalRequest` | `approval-request` |
 | `authorizationRequest` | `authorization-request` |
 | `executionResult` | `execution-result` |
 

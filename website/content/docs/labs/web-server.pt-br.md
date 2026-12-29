@@ -10,7 +10,7 @@ Crie uma rede, uma instância gerenciada e uma página. Use o mesmo desenho no [
 
 - Use sandbox dedicado com EKS, Controller e CLI 0.8.5, Argo Workflows 4.1.7, revisão privada com TLS, chaves de estado S3 isoladas com versionamento e lock, artefatos privados e identidades distintas por carga. Confira conta, região, contexto e custos de computação, armazenamento, IPv4 público, NAT se houver e tráfego. Reserve tempo para limpeza.
 - O operador fornece AMI aprovada, perfil da instância, agente SSM e conectividade de saída, identidade restrita do runner, plugin do Session Manager, bucket privado de transferência e dependências de transporte e role fixadas. Teste o SSM após criar a EC2. Não é preciso abrir HTTP ou SSH de entrada.
-- Reutilize templates Argo aprovados ou instale o pacote revisado e registre aliases no perfil do Controller com aprovação manual, reviewDigest, autorização e claim. Exija coleta de saídas tipadas no Terraform e perfil Ansible qualificado para aplicação e remoção. O template do Quickstart SG é específico para sua origem.
+- Reutilize templates Argo aprovados ou instale o pacote revisado e registre aliases no perfil do Controller com aprovação manual, reviewDigest, autorização e claim. Exija coleta de saídas tipadas no Terraform e perfil Ansible qualificado para aplicação e remoção. Os Quickstarts com NGINX e S3 não incluem os perfis deste laboratório.
 
 ```bash
 set -euo pipefail
@@ -19,7 +19,7 @@ ARGO_NS=argo-workflows
 kubectl config current-context
 aws sts get-caller-identity --query Account
 kubectl -n "$ARGO_NS" get workflowtemplates
-kubectl iacstack workflows list -n "$NS" --engine argo
+kubectl iacstack workflows list -n "$ARGO_NS" --engine argo
 kubectl -n "$NS" get iacstacks
 ```
 

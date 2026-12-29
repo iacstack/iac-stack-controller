@@ -19,9 +19,17 @@ Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atua
 | `IaCStackRetryRequest` | Pede nova tentativa de uma falha elegível. O pedido imutável preserva origem, snapshot, identidade da stack e execução anterior. O RunRequest terminal permanece encerrado. |
 | `IaCStackCheckRequest` | Fixa revisão e integração para uma checagem somente leitura. Consulte o recibo. Alvo desatualizado ou integração incompatível impedem a checagem, sem iniciar Apply. |
 
+## Campos dos sete CRDs {#fields}
+
+Abra o recurso para consultar caminhos, tipos, valores aceitos e limites. A tabela vem dos schemas da 0.8.5. **Obrigatório** vale dentro do objeto pai, quando presente. `[]` indica um elemento e `[key]` uma chave de mapa. Campos de `status` são observações. Expanda **CEL** para ver as regras de validação entre campos. Em JSON aberto, o controller e o workflow aplicam outras regras. Por exemplo, `spec.inputs` rejeita valores nulos.
+
+Declare a intenção em `IaCStack`. Para aprovar, retentar ou checar, prefira o plugin, que preenche as identidades da tentativa. Reserve `IaCStackClaim` ao runner. A API de execução entre o runner e o motor tem [outro formato]({{< relref "/docs/reference/execution-contract" >}}).
+
+{{< api-fields >}}
+
 ### Selecione um workflow
 
-No [exemplo manual](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` seleciona um WorkflowTemplate. O [perfil](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) associa o namespace da stack a um namespace de execução, motor e ServiceAccount do runner. Argo é o padrão. Um perfil Tekton resolve uma Pipeline.
+No [Quickstart Kind]({{< relref "/docs/getting-started/quickstart" >}}), `spec.workflowRef.name: terraform-manual` seleciona o alias registrado no Helm. Os valores do motor apontam para um WorkflowTemplate em `argo` ou uma Pipeline em `tekton`. A intenção permanece em `iacstack-quickstart`.
 
 1. Um alias estático correspondente em `workflows` tem precedência. Omitir `workflowRef` exige um padrão estático.
 2. Caso contrário, um nome explícito usa o perfil `nativeWorkflows` do namespace da stack. A busca nativa é opcional. Não há CRD de registro nem busca entre namespaces.
@@ -92,28 +100,13 @@ kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 
 ## Da primeira stack ao resultado
 
-No [exemplo do Helm]({{< relref "/docs/getting-started/helm" >}}#hello-stack), a stack `hello-stack` seleciona o template `iacstack-kind-review`. Consulte o resultado após a aprovação do plano e a verificação da mudança.
+Após a aprovação no Kind, confira a identidade, o resultado e o encerramento da tentativa.
 
 ```bash
-kubectl iacstack status hello-stack -n platform-system
-kubectl get iacstack hello-stack -n platform-system -o yaml
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart -o yaml
+kubectl explain iacstack.spec.reconciliation
 ```
-
-Na CLI, espere `STATE ready` e `REASON Verified`. O segundo comando mostra o recurso bruto do Kubernetes. Exemplo abreviado da seção `status` após a primeira execução:
-
-```yaml
-status:
-  observedGeneration: 1
-  execution:
-    workflowRef: iacstack-kind-review
-    phase: Succeeded
-  conditions:
-    - type: Ready
-      status: "True"
-      reason: Verified
-```
-
-Confira se `observedGeneration` acompanha `metadata.generation`. Em caso de falha, procure a condição verdadeira, como `Failed` com motivo `ExecutionFailed`. Quando presente, `driftPending: true` indica drift reportado e ainda não confirmado como reconciliado; campo ausente significa desconhecido, não “sem drift”. [Consultar status e interpretar falhas]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 
 ## Declarar a stack
 
@@ -133,7 +126,7 @@ spec:
     name: direct
   inputs:
     instance_type: t3.medium
-    instance_count: "3"
+    instance_count: 3
 ```
 
 ## Campos da spec
@@ -143,6 +136,10 @@ spec:
 | `sourceRef.repository`, `path` e `version` | Selecionar repositório, caminho e revisão. O workflow resolve e fixa a revisão efetiva. |
 | `workflowRef.name` | Selecionar um alias estático ou nome nativo no perfil permitido. Omitir o campo exige padrão estático. |
 | `inputs` | Objeto JSON com dados definidos pelo workflow. Omitido, resulta em `{}` no envelope. |
+| `inputRefs` | Mapeia uma chave de entrada para `stack` e `output` de uma dependência declarada. |
+| `outputs` | Nomes de saídas públicas que o workflow pode coletar na execução base. |
+| `executionData` | Nomes de variáveis públicas que o runner pode coletar como metadados. |
+| `allowedOverrides` | Restringe substituições de inputs por RunRequest. Use `enum` ou `pattern`. |
 | `dependsOn` | Declarar stacks pré-requisito no mesmo namespace. |
 | `suspend` | Pausar o agendamento de novas tentativas. |
 | `reconciliation` | Definir intervalo de drift e política de novas tentativas. |
@@ -189,6 +186,10 @@ spec:
 ```
 
 O workflow pode usar `entity`, `environment` e `region` para resolver configuração, alvo e backend. O controller encaminha os valores e o workflow define como validá-los e convertê-los.
+
+## Mapeamento dos inputs
+
+O controller entrega o objeto efetivo em `intent.inputs`. O workflow pode consultar uma configuração por ambiente ou passar as variáveis ao módulo. O exemplo Terraform com PVC grava o objeto em um arquivo JSON de variáveis. O exemplo S3 retira `state_bucket` antes de passá-lo ao módulo. O playbook do Kind recebe `inputs.message` como uma variável do Ansible.
 
 ## Inputs JSON nativos {#json-inputs}
 

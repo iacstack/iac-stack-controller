@@ -54,7 +54,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: iacstack-quickstart
+  name: iacstack-quickstart-argo
   namespace: iacstack-quickstart
 subjects:
   - {kind: ServiceAccount, name: iacstack-runner, namespace: argo}
@@ -79,7 +79,7 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: iacstack-quickstart-claim
+  name: iacstack-quickstart-claim-argo
 subjects:
   - {kind: ServiceAccount, name: iacstack-runner, namespace: argo}
 roleRef:

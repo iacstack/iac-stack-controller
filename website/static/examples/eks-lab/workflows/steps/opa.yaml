@@ -317,11 +317,8 @@ spec:
   - name: policy-denied
     container:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
-      command:
-      - bash
-      - -ec
-      args:
-      - 'printf ''\033[1;31mOPA: DENY — IaCStack Blocked / PolicyDenied. Apply ignorado.\033[0m\n'''
+      command: [printf]
+      args: ["%s\\n", "OPA: DENY — IaCStack Blocked / PolicyDenied. Apply ignorado."]
   - name: observe
     inputs:
       parameters:

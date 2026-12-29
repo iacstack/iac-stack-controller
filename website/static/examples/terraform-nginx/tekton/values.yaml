@@ -13,4 +13,4 @@ workflows:
     pipelineRef:
       name: terraform-manual
       # SHA-256 of the Pipeline spec admitted by Tekton v1.20.0.
-      sha256: "6f1534dc4f4b0988e2c4d71b1717675bd793788c7d175b9ba725b381cb8197d1"
+      sha256: "371ef108cacddc112f347822314b0cb4c9f88f433e73755afd496544cd89a079"

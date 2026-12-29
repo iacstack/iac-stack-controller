@@ -7,6 +7,17 @@ weight: 5
 
 IaC Stack runs on Kubernetes and coordinates registered workflows. It does not require cloud credentials to reconcile an IaCStack. The workflow needs the identity and permissions for the infrastructure it manages, regardless of where the cluster is hosted.
 
+## Quickstart permissions {#quickstarts}
+
+| Layer | Runner access |
+| --- | --- |
+| Contract | `get` on `iacstacks` and `create` on `iacstackclaims`. Each engine has a separate ClusterRoleBinding so teams can choose the stack namespace. |
+| Argo | `create` and `patch` on `workflowtaskresults` in `argo`. |
+| Tekton | `create` review Secrets in `tekton`. Grant access to read the review to the reviewer. |
+| Target | On Kind with Terraform, the Role in `iacstack-quickstart` covers Deployments, ConfigMaps, Services and reads of supporting objects. On Kind with Ansible, the target is a PVC. On EKS, Pod Identity controls S3 and other AWS access. |
+
+Changing intent reuses those permissions. Adjust the Role and its binding for another resource type or target namespace. In production, use RoleBindings to grant the ClusterRole in authorized namespaces and restrict creation of stacks, pods and workflows. Advanced OPA and adoption profiles may guard named targets.
+
 ## One flow, two permission boundaries
 
 ```text
@@ -136,6 +147,6 @@ See [Argo artifact repository configuration](https://argo-workflows.readthedocs.
 4. Check that request, approval and review permissions are distinct. Attempt a forbidden operation using a test identity to validate the boundary.
 5. Use the appropriate [installation guide]({{< relref "/docs/getting-started/helm" >}}) and [workflow guide]({{< relref "/docs/tutorials/create-workflow" >}}).
 
-## EKS lab permission qualification
+## Check EKS runner access
 
-Validate the actual runner Pod Identity in a sandbox against the intended S3 state prefix, native Terraform lockfile (`use_lockfile = true`, including lock acquisition and release), Argo artifact repository and EC2 security group operations. Test the authorized reviewer separately and confirm unrelated resources are denied. Check that the AWS CLI account matches the EKS context before provisioning. Broad managed FullAccess policies are not a substitute for a qualified least-privilege policy. The complete minimal-policy EKS qualification remains pending.
+In the [EKS Quickstart]({{< relref "/docs/eks-labs/s3" >}}), check the Pod Identity association for the selected engine namespace and ServiceAccount. Verify S3 state prefix access, Terraform lock acquisition and release, the private sample bucket and optional SQS queue permissions. The optional Power User role is broad and intended for a sandbox only. Reviewers use their Kubernetes identity. Security group and external artifact repository access apply only to labs using those resources.

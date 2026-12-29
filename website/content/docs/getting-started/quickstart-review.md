@@ -11,8 +11,12 @@ Use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) wit
 Complete the [plan review]({{< relref "/docs/getting-started/quickstart" >}}#review). Stop **before approval**. If you already approved, use a new lab to test rejection. Replace `PLAN_ID` with the reviewed plan ID and reject within one hour.
 
 ```bash
-set -e
-test "$(kubectl config current-context)" = kind-iacstack-quickstart
+kubectl config current-context
+```
+
+Stop if this is not the test context.
+
+```bash
 kubectl iacstack reject web-stack -n iacstack-quickstart --plan-id PLAN_ID
 ```
 
@@ -28,7 +32,7 @@ Both decisions create an `IaCStackApproval` for a specific plan. Approval still 
 
 ## Inspect a run {#diagnostics}
 
-Check the context first. Expect `kind-iacstack-quickstart`. List the stacks and review artifacts from the current execution.
+Check the context first. On Kind, expect `kind-iacstack-quickstart`. Otherwise confirm the selected test context. List the stacks and review artifacts from the current execution.
 
 ```bash
 kubectl config current-context
@@ -51,7 +55,7 @@ kubectl -n iacstack-quickstart describe iacstack web-stack
 **Claim failed** — check the runner identity and its permission to create claims. Expect `yes` from a lab administrator allowed to impersonate the runner.
 
 ```bash
-kubectl get clusterrolebinding iacstack-quickstart-claim
+kubectl get clusterrolebinding iacstack-quickstart-claim-argo
 kubectl -n iacstack-quickstart auth can-i create iacstackclaims.iacstack.io \
   --as=system:serviceaccount:argo:iacstack-runner
 ```

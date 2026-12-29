@@ -9,6 +9,9 @@ weight: 5
 
 - **[Kind or an existing Kubernetes test cluster]({{< relref "/docs/getting-started/quickstart" >}})** — deploy NGINX with Terraform using Argo or Tekton and correct drift.
 - **[EKS]({{< relref "/docs/eks-labs/s3" >}})** — create a private S3 bucket with Terraform in a sandbox account with Pod Identity and S3. AWS charges apply.
+- **[Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** — configure the NGINX page and repair a manual edit.
+
+The example runners are optional. [Bring your own image and plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 ## After your first lab
 

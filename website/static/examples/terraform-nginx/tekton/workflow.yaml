@@ -36,22 +36,51 @@ spec:
       - name: plan-id
         type: string
       steps:
+      - name: git-init
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+        command:
+        - git
+        args:
+        - init
+        - -q
+        - /workspace/work/tools
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+      - name: git-fetch
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+        command:
+        - git
+        args:
+        - -C
+        - /workspace/work/tools
+        - fetch
+        - -q
+        - --depth
+        - '1'
+        - https://github.com/iacstack/iac-stack-controller.git
+        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
       - name: checkout
         image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
         command:
-        - bash
-        - -ec
-        env:
-        - name: SCRIPTS_REF
-          value: b36c4ae7d813ea71ea43304c5cbcdda00814a433
-        - name: WORK_DIR
-          value: /workspace/work
+        - git
         args:
-        - |
-          git init -q "$WORK_DIR/tools"
-          cd "$WORK_DIR/tools"
-          git fetch -q --depth 1 https://github.com/iacstack/iac-stack-controller.git "$SCRIPTS_REF"
-          git checkout "$SCRIPTS_REF" -- scripts/terraform
+        - -C
+        - /workspace/work/tools
+        - checkout
+        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        - --
+        - scripts/runner
+        - scripts/terraform
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -73,6 +102,8 @@ spec:
           value: pvc
         - name: STATE_PVC
           value: tekton/iacstack-kind-state
+        - name: IAC_TOOL
+          value: terraform
         image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
         imagePullPolicy: IfNotPresent
         name: main
@@ -88,13 +119,13 @@ spec:
         - name: review
           mountPath: /review
         args:
-        - /workspace/work/tools/scripts/terraform/tekton/plan.sh
+        - /workspace/work/tools/scripts/runner/tekton/plan.sh
       - name: publish
         image: curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
         command:
         - sh
         args:
-        - /workspace/work/tools/scripts/terraform/tekton/publish.sh
+        - /workspace/work/tools/scripts/runner/tekton/publish.sh
         securityContext:
           runAsUser: 10001
           runAsNonRoot: true
@@ -110,7 +141,7 @@ spec:
         command:
         - bash
         args:
-        - /workspace/work/tools/scripts/terraform/tekton/signal.sh
+        - /workspace/work/tools/scripts/runner/tekton/signal.sh
         securityContext:
           runAsUser: 10001
           runAsNonRoot: true

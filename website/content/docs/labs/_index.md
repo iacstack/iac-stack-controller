@@ -23,11 +23,11 @@ For your first run, choose one of the [Quickstarts]({{< relref "/docs/getting-st
 | Observe drift and reconciliation | [Edit a ConfigMap outside the workflow]({{< relref "/docs/kind-labs" >}}#3-change-a-configmap-outside-the-workflow) and see it restored. |
 | Trigger another run | [Reconcile a ConfigMap on a schedule or through the Kubernetes API]({{< relref "/docs/kind-labs/reconciliation-triggers" >}}). A request does not bypass approval; this is not a native external event listener. |
 
-After verifying the ServiceAccount on Kind, try [drift]({{< relref "/docs/tutorials/manual-drift" >}}) or [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}) before cleanup. The ConfigMap exercises use the separate Direct setup.
+For NGINX, continue with [Kind drift]({{< relref "/docs/getting-started/quickstart" >}}#verified). The [OpenTofu drift]({{< relref "/docs/tutorials/manual-drift" >}}) and [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}) tutorials use a separate environment.
 
 The Kind quickstart records decisions as `IaCStackApproval`. Only the separate native approval exercise uses the Argo form. [Managed approval contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md)
 
-**Nginx and Ansible (separate preview):** the [independent Kind lab](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.md) configures Nginx with a ConfigMap. This is a separate development fixture. The ConfigMap drift recipe above uses Terraform or OpenTofu, not Ansible.
+**[Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** configures the page on the NGINX volume with manual approval and verification.
 
 ## AWS labs on EKS
 

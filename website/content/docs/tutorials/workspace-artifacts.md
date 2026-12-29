@@ -4,43 +4,24 @@ description: Transport plans between isolated workflow Pods.
 weight: 90
 ---
 
-A new Argo Pod does not inherit the previous Pod's files or environment. The controller transports small execution signals, not plans, state or workspaces.
+Sharing code between Pods requires explicit storage. In the [reference examples]({{< relref "/docs/tutorials/create-workflow" >}}), the runner fetches the platform scripts once per execution. The intent selects a project checked out into a separate directory.
 
-| Transport | Use |
-| --- | --- |
-| emptyDir | Containers in the same Pod only |
-| Per-workflow PVC | Sequential steps at identical paths; needs dynamic storage |
-| Private Argo artifact repository | Cross-Pod transport and retained evidence; configure repository and identity |
-| Existing external store | Workflow owns download, verification and access |
+| Content | Argo Workflows | Tekton Pipelines |
+| --- | --- | --- |
+| Scripts and project code | Temporary PVC per Workflow | Workspace `work` on a PVC per PipelineRun |
+| Terraform binary plan | `/workspace/change.plan` | `/workspace/work/change.plan` |
+| Review text | `plan-review-text` artifact in the Workflow | Immutable `review-<PipelineRun>` Secret |
+| Execution signals | Global parameters | TaskRun results |
+| Approval | `suspend` | Gate CustomRun |
+| Terraform state | PVC on Kind or S3 on EKS | PVC on Kind or S3 on EKS |
+| Ansible site content | `ansible-site` PVC | `ansible-site` PVC |
 
-The [example pipeline template]({{< site-asset "examples/consumer/workflow.yaml" >}}) uses a PVC mounted at /workspace and volumeClaimGC. The IaC state remains in the Kubernetes backend. For environments that use object storage, configure a private Argo artifact repository separately from the IaC state backend. Choose a driver compatible with your environment; avoid sharing a writable workspace across unrelated executions. See [RBAC and artifact access]({{< relref "/docs/operations/rbac-identity" >}}).
+The sample adapters limit the preview to fewer than 12,000 characters on Argo and at most 512 KiB on Tekton. Publish only the necessary summary. Workflow or Secret readers can see the text. For larger plans, reduce the example scope or implement a sanitized preview bound to the full change. Never silently truncate a plan.
 
-```yaml
-volumeClaimTemplates:
-  - metadata:
-      name: workspace
-    spec:
-      accessModes: [ReadWriteOnce]
-      resources:
-        requests:
-          storage: 1Gi
-```
+## Choose storage
 
-For an already configured private artifact repository supported by Argo, declare an output and matching input artifact:
+Use `emptyDir` within one Pod. Across Pods, share a PVC or transfer files through a private artifact repository. Preserve the revision, approved plan and lock files. Revalidate the target before writing. An Ansible approval covers the check summary and requires a fresh check. Terraform applies the saved binary plan.
 
-```yaml
-# Plan template
-outputs:
-  artifacts:
-    - name: saved-plan
-      path: /workspace/change.plan
-# Subsequent steps task passes:
-# arguments.artifacts[0].name: saved-plan
-# arguments.artifacts[0].from: "{{steps.plan.outputs.artifacts.saved-plan}}"
-```
+The temporary PVC can be removed after completion. Keep state and backups separate. Define retention for Workflows and review Secrets and verify UIDs before removal. The workflow and platform own storage.
 
-The consuming template declares an input artifact with the same name and desired destination path. The [governed development fixture](https://github.com/iacstack/iac-stack-controller/tree/main/tests/e2e/fixtures/governed) shows the full workspace transport via artifacts.
-
-Keep the exact reviewed binary plan, revision, provider lock file, backend binding, inputs and engine. Verify plan and workspace integrity and revalidate target/state before mutation. Never silently re-plan and apply after approval. Backend locking remains required. Restrict access, encrypt artifacts, scope keys and retention, and clean temporary workspaces. Plans may contain sensitive data; do not put them into status, parameters or public logs. The controller does not provision storage or artifact repositories.
-
-[Build a pipeline from scratch]({{< relref "/docs/tutorials/build-pipeline" >}}) · [Execution CLI reference]({{< relref "/docs/reference/execution-cli" >}})
+[CLI]({{< relref "/docs/reference/execution-cli" >}}) · [RBAC]({{< relref "/docs/operations/rbac-identity" >}})

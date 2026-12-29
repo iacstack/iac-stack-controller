@@ -6,11 +6,41 @@ weight: 20
 
 **v0.8.5.** Para atualizar uma instalação, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
-Para a primeira aprovação manual, siga um guia completo. Esta página explica os valores do Helm usados nesses guias.
+## Instalação padrão
 
-[Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS]({{< relref "/docs/eks-labs/s3" >}})
+O Helm instala o controller, seu RBAC e sete CRDs. Instale o motor escolhido separadamente. Se você já instalou pelo Quickstart, consulte os valores da release em vez de repetir a instalação.
 
-## 1. Confira o namespace de execução
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.5 -n iacstack-system --create-namespace --wait
+```
+
+```bash
+helm get values iacstack-controller -n iacstack-system --all
+kubectl get pods -n iacstack-system
+```
+
+### Por que o Quickstart usa `-f`?
+
+Os [valores publicados](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/charts/iacstack-controller/values.yaml) assumem o alias Argo `iacstack`, um template de mesmo nome e a ServiceAccount `iacstack-executor` no namespace da stack. O chart não cria a automação de exemplo.
+
+| Definição | Comportamento na 0.8.5 |
+| --- | --- |
+| `-n iacstack-system` | Namespace da release. `controller.stackNamespace` vazio assume esse namespace e ancora a eleição de líder. |
+| `controller.watchAllNamespaces: true` | Observa stacks em todos os namespaces. As permissões da identidade do runner continuam separadas. |
+| `replicaCount: 2`, `controller.workers: 4`, `controller.leaderElection: true` | Duas réplicas com eleição de líder e quatro workers configurados. |
+| `workflows` | Lista de aliases. Um único alias é o padrão implícito. Para vários aliases, defina `defaultWorkflow`. |
+| `nativeWorkflows: []` | Busca nativa desativada. Cada perfil nativo exige um `stackNamespace` exato. |
+
+Nos Quickstarts, o arquivo `-f` registra `terraform-manual` ou `ansible-manual` com aprovação gerenciada, digest e `ControllerClaimV1`. O Argo usa `templateRef` em `argo`. O Tekton usa `pipelineRef` com digest da especificação admitida em `tekton`. O manifesto `workflow.yaml` é instalado separadamente. Use `-n` no comando da stack para escolher seu namespace.
+
+[Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})
+
+## Perfil nativo opcional com OpenTofu {#hello-stack}
+
+Este é um laboratório independente para os tutoriais de `hello-stack`. Comece em **outro cluster vazio**. Este perfil limita a observação a `platform-system` e a execução a `argo-workflows`. Execute os três passos antes de criar a stack.
+
+### 1. Confira o namespace de execução
 
 Este perfil é para os laboratórios com OpenTofu e Argo. Use um cluster de teste isolado com StorageClass padrão. Confira o contexto antes de instalar o Argo em `argo-workflows`.
 
@@ -25,7 +55,7 @@ kubectl get pods -n argo-workflows
 kubectl get storageclass
 ```
 
-## 2. Defina um perfil para o namespace da stack
+### 2. Defina um perfil para o namespace da stack
 
 Estes [valores para Kubernetes](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
 
@@ -42,7 +72,7 @@ nativeWorkflows:
 
 A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
 
-## 3. Instale uma vez
+### 3. Instale uma vez
 
 Instale em um cluster novo. O chart instala o controller, o RBAC e sete CRDs. Aguarde `deployed`.
 
@@ -55,7 +85,6 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
-## Exemplo opcional com OpenTofu {#hello-stack}
 
 Somente para os tutoriais que usam `hello-stack`, registre o template e crie a stack.
 

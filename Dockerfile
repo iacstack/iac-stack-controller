@@ -64,7 +64,9 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --chmod=0644 scripts/reference/runtime.py scripts/reference/archives.json /usr/share/iacstack/
 COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
+RUN chmod 0755 /usr/share/iacstack
 USER 10001:10001
+RUN test -r /usr/share/iacstack/runtime.py && test -r /usr/share/iacstack/archives.json
 
 FROM runtime-base AS runner-opentofu
 ENV IACSTACK_TOOL=tofu
@@ -87,7 +89,9 @@ RUN apt-get update \
 COPY --from=cli-build /iacstack /usr/local/bin/iacstack
 COPY --from=go-source /legal/ /usr/share/licenses/iacstack/
 ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RUN chmod 0755 /usr/share/iacstack
 USER 10001:10001
+RUN test -r /usr/share/iacstack/runtime.py && test -r /usr/share/iacstack/ansible.lock && test -r /usr/share/iacstack/ansible-alt.lock
 ENTRYPOINT ["bash"]
 
 # The Kind harness uses extra tools for Kubernetes and S3 fixtures.

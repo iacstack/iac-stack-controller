@@ -63,6 +63,46 @@ def write_archive(folder, destination):
                     shutil.copyfileobj(src, dest)
 
 
+def compact_cli_notices(folder):
+    """Deduplicate byte-identical Go dependency LICENSE files, retaining an
+    attribution index. Never consolidate distinct text, NOTICE, source offers,
+    uncertain project history, or files belonging to a different artifact."""
+    legal = folder / "legal"
+    seen = {}
+    references = {}
+    for path in sorted((legal / "third-party").rglob("*")):
+        if path.is_symlink():
+            raise ValueError("Unexpected link in notice tree")
+        if not path.is_file() or path.name != "LICENSE" or path.parent == legal / "third-party/go":
+            continue
+        key = checksum(path)
+        name = path.relative_to(folder).as_posix()
+        if key in seen and (folder / seen[key]).read_bytes() == path.read_bytes():
+            references[name] = {"file": seen[key], "sha256": key}
+            path.unlink()  # disposable staging copy only
+        else:
+            seen[key] = name
+    if references:
+        (legal / "license-index.json").write_text(json.dumps(references, sort_keys=True, indent=2) + "\n")
+    return references
+
+
+def verify_index(archive, names):
+    index = "legal/license-index.json"
+    if index not in names:
+        return
+    refs = json.loads(archive.read(index))
+    if not isinstance(refs, dict) or not refs:
+        raise ValueError("Invalid CLI license index")
+    for old, ref in refs.items():
+        target = ref["file"]
+        if (old in names or target not in names or any(
+                not p.startswith("legal/third-party/") or ".." in PurePosixPath(p).parts
+                or not p.endswith("/LICENSE") for p in (old, target))
+                or hashlib.sha256(archive.read(target)).hexdigest() != ref["sha256"]):
+            raise ValueError("CLI license attribution differs")
+
+
 def package(candidate, bundle, scope, env):
     version = scope["version"]
     assets = bundle / "kubectl-plugin"
@@ -78,12 +118,15 @@ def package(candidate, bundle, scope, env):
                             "-o", str(binary), "./cmd/iacstack"], cwd=candidate, env=build_env, check=True)
             subprocess.run(["bash", "scripts/collect-licenses.sh", str(folder / "legal"), "./cmd/iacstack"],
                            cwd=candidate, env=build_env, check=True)
+            references = compact_cli_notices(folder)
             metadata = subprocess.check_output(["go", "version", "-m", str(binary)], cwd=candidate, env=build_env)
             # The first line contains the ephemeral host path.
             (folder / "go-build.txt").write_bytes(metadata.replace(os.fsencode(binary), binary.name.encode(), 1))
             provenance = dict(version=version, platform=target, source=scope["candidateSHA"],
                               tree=scope["candidateTree"], binarySHA256=checksum(binary),
                               run=env["GITHUB_RUN_ID"], attempt=env["GITHUB_RUN_ATTEMPT"])
+            if references:
+                provenance["licenseIndexSHA256"] = checksum(folder / "legal/license-index.json")
             (folder / "provenance.json").write_text(json.dumps(provenance, sort_keys=True) + "\n")
             write_archive(folder, assets / filename(version, target))
             verify_archive(assets / filename(version, target), scope, target,
@@ -118,6 +161,9 @@ def verify_archive(path, scope, target, run, attempt):
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         expected = dict(version=scope["version"], platform=target, source=scope["candidateSHA"],
                         tree=scope["candidateTree"], binarySHA256=digest, run=str(run), attempt=str(attempt))
+        verify_index(archive, names)
+        if "legal/license-index.json" in names:
+            expected["licenseIndexSHA256"] = hashlib.sha256(archive.read("legal/license-index.json")).hexdigest()
         if json.loads(archive.read("provenance.json")) != expected:
             raise ValueError("Plugin binary or producer provenance differs")
         info = archive.read("go-build.txt").decode().splitlines()

@@ -15,7 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 )
 
-func TestLocalDoctor(t *testing.T) {
+func localPlugin(t *testing.T) (string, func(string, int, ...string) []byte) {
+	t.Helper()
 	if os.Getenv("KUBEBUILDER_ASSETS") == "" {
 		t.Skip("requires local envtest assets and kubectl")
 	}
@@ -27,7 +28,7 @@ func TestLocalDoctor(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
+	t.Cleanup(cancel)
 	tmp := t.TempDir()
 	// Exercise the checkout, never a plugin from the host or another release.
 	build := exec.CommandContext(ctx, "go", "build", "-mod=readonly", "-o", filepath.Join(tmp, "kubectl-iacstack"), "./cmd/iacstack")
@@ -42,13 +43,13 @@ func TestLocalDoctor(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	defer func() {
+	t.Cleanup(func() {
 		if err := env.Stop(); err != nil {
 			t.Error(err)
 		} else {
 			t.Log("envtest stopped")
 		}
-	}()
+	})
 	if !strings.HasPrefix(cfg.Host, "https://127.0.0.1:") {
 		t.Fatal("local only")
 	}
@@ -73,6 +74,11 @@ func TestLocalDoctor(t *testing.T) {
 		}
 		return out
 	}
+	return root, k
+}
+
+func TestLocalDoctor(t *testing.T) {
+	root, k := localPlugin(t)
 	for _, n := range []string{"team", "tekton", "argo", "iacstack-system"} {
 		k("", 0, "create", "namespace", n)
 	}
@@ -124,5 +130,27 @@ func TestLocalDoctor(t *testing.T) {
 		// Keep a different served version available. The adapter requires its exact version.
 		k("", 0, "patch", "crd", name, "--type=json", "-p", `[{"op":"add","path":"/spec/versions/-","value":{"name":"v2","served":true,"storage":false,"schema":{"openAPIV3Schema":{"type":"object","x-kubernetes-preserve-unknown-fields":true}}}},{"op":"replace","path":"/spec/versions/0/served","value":false}]`)
 		check(tc.engine, name, 5, "FAIL", "IncompatibleOrNotReady")
+	}
+}
+
+// Discovery prefers beta even for stacks written by an alpha client.
+func TestRunPreferredVersion(t *testing.T) {
+	_, k := localPlugin(t)
+	for _, version := range []string{"v1alpha1", "v1beta1"} {
+		ns := "typed-" + version
+		k("", 0, "create", "namespace", ns)
+		k("apiVersion: iacstack.io/"+version+"\nkind: IaCStack\nmetadata: {name: typed}\nspec:\n  sourceRef: {repository: fixture}\n  reconciliation: {mode: OnDemand}\n  inputs: {replicas: 0}\n  allowedOverrides: {replicas: {enum: [2]}}\n", 0, "create", "-n", ns, "-f", "-")
+		if got := string(k("", 0, "get", "iacstacks.iacstack.io", "typed", "-n", ns, "-o", "jsonpath={.apiVersion}")); got != "iacstack.io/v1beta1" {
+			t.Fatalf("unexpected discovery: %q", got)
+		}
+		var uid string
+		for _, want := range []string{"Created", "Existing"} {
+			out := k("", 0, "iacstack", "run", "typed", "-n", ns, "--name", "event", "-o", "json", "--input-json", "replicas=2")
+			var row struct{ UID, Submission string }
+			if json.Unmarshal(out, &row) != nil || row.Submission != want || row.UID == "" || uid != "" && uid != row.UID {
+				t.Fatal("unexpected request identity or replay")
+			}
+			uid = row.UID
+		}
 	}
 }

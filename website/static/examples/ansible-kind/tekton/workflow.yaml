@@ -37,7 +37,7 @@ spec:
         type: string
       steps:
       - name: git-init
-        image: iacstack-ansible:0.8.5
+        image: iacstack-ansible-runner:0.8.5
         command:
         - git
         args:
@@ -52,7 +52,7 @@ spec:
           runAsNonRoot: true
         imagePullPolicy: IfNotPresent
       - name: git-fetch
-        image: iacstack-ansible:0.8.5
+        image: iacstack-ansible-runner:0.8.5
         command:
         - git
         args:
@@ -63,7 +63,7 @@ spec:
         - --depth
         - '1'
         - https://github.com/iacstack/iac-stack-controller.git
-        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        - fd0e102696a45594bf64928359b0e491782e6b8e
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -72,14 +72,14 @@ spec:
           runAsNonRoot: true
         imagePullPolicy: IfNotPresent
       - name: checkout
-        image: iacstack-ansible:0.8.5
+        image: iacstack-ansible-runner:0.8.5
         command:
         - git
         args:
         - -C
         - /workspace/work/tools
         - checkout
-        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        - fd0e102696a45594bf64928359b0e491782e6b8e
         - --
         - scripts/runner
         - scripts/ansible
@@ -105,7 +105,7 @@ spec:
           value: tekton/ansible-site
         - name: IAC_TOOL
           value: ansible
-        image: iacstack-ansible:0.8.5
+        image: iacstack-ansible-runner:0.8.5
         imagePullPolicy: IfNotPresent
         name: main
         securityContext:
@@ -139,7 +139,7 @@ spec:
         - name: review
           mountPath: /review
       - name: signal
-        image: iacstack-ansible:0.8.5
+        image: iacstack-ansible-runner:0.8.5
         command:
         - bash
         args:
@@ -228,7 +228,7 @@ spec:
           value: tekton/ansible-site
         - name: RESULT_PATH
           value: /tekton/results/result
-        image: iacstack-ansible:0.8.5
+        image: iacstack-ansible-runner:0.8.5
         imagePullPolicy: IfNotPresent
         name: main
         securityContext:

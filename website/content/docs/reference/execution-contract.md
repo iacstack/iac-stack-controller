@@ -65,9 +65,29 @@ tofu plan -var-file=inputs.tfvars.json
 
 For Ansible, use a trusted inventory and playbook that read `deployment.enabled` and `deployment.replicas`. Put validated values under one fixed key. Never accept arbitrary extra variables, connection settings or inventory paths from the request. Review check-mode behavior for every task before running.
 
-```bash
-jq -e '{deployment: .}' inputs.tfvars.json > vars.json
-ansible-playbook --check -i inventory.ini deploy.yml -e @vars.json
+This Python script fragment passes variables to the Ansible Runner API. In the [Kind example]({{< relref "/docs/reference/ansible-argo" >}}#events), the project uses the `inputs` key and a callback logs events for each phase.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import ansible_runner
+
+project = Path.cwd()
+with TemporaryDirectory() as private:
+    run = ansible_runner.run(
+        private_data_dir=private,
+        project_dir=str(project),
+        inventory=str(project / "inventory.ini"),
+        playbook="deploy.yml",
+        extravars={"deployment": json.loads((project / "inputs.tfvars.json").read_text())},
+        cmdline="--check",
+        quiet=True,
+        suppress_env_files=True,
+    )
+    if run.rc != 0 or run.status != "successful":
+        raise SystemExit(1)
 ```
 
 Keep these files private and remove them after use. Never evaluate input as shell code. Use the runner's authorized identity to retrieve secrets. The controller neither generates these files nor validates the tool's domain schema.

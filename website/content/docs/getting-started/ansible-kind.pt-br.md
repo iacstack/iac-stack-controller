@@ -47,17 +47,19 @@ kubectl create namespace tekton
 
 ## 3. Monte o runner de exemplo {#step-3}
 
-Este [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/5123a9127b85f82a4cc05403095db8d275a4002f/examples/ansible-nginx/Dockerfile) instala Ansible Core e copia a CLI de execução 0.8.5. Você pode usar [sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}). Para reproduzir este exemplo, carregue a imagem local no Kind.
+Este [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/Dockerfile) combina **Ansible Runner 2.4.3**, **Ansible Core 2.21.7** e a CLI de execução 0.8.5. Use o Docker com BuildKit. A imagem é local. Você também pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
+
+O playbook usa apenas módulos `ansible.builtin`. Se o projeto declarar [requisitos adicionais]({{< relref "/docs/reference/ansible-argo" >}}#requirements), a etapa de plano os instala logo após o checkout.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/5123a9127b85f82a4cc05403095db8d275a4002f/examples/ansible-nginx/Dockerfile -o Dockerfile.ansible &&
-  docker build -t iacstack-ansible:0.8.5 - < Dockerfile.ansible &&
-  kind load docker-image iacstack-ansible:0.8.5 --name iacstack-ansible
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/Dockerfile -o Dockerfile.ansible &&
+  docker build -t iacstack-ansible-runner:0.8.5 - < Dockerfile.ansible &&
+  kind load docker-image iacstack-ansible-runner:0.8.5 --name iacstack-ansible
 ```
 
 ## 4. Instale o controller e o exemplo {#step-4}
 
-Use somente projetos confiáveis e dados públicos. O runner pode ler stacks e criar claims em qualquer namespace. A revisão fica no Workflow do Argo ou em um Secret imutável do Tekton. `values.yaml` registra o alias. `resources.yaml` cria RBAC, volume, Deployment e Service. `workflow.yaml` orquestra os [scripts da revisão fixada](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts/ansible).
+Use somente projetos confiáveis e dados públicos. O runner pode ler stacks e criar claims em qualquer namespace. A revisão fica no Workflow do Argo ou em um Secret imutável do Tekton. `values.yaml` registra o alias. `resources.yaml` cria RBAC, volume, Deployment e Service. `workflow.yaml` orquestra os [scripts da revisão fixada](https://github.com/iacstack/iac-stack-controller/tree/fd0e102696a45594bf64928359b0e491782e6b8e/scripts/ansible).
 
 {{< engine-part "argo" >}}
 
@@ -99,7 +101,7 @@ kubectl rollout status deployment/ansible-web -n tekton --timeout=2m
 
 ## 5. Declare a página {#step-5}
 
-A intenção aponta para o [playbook](https://github.com/iacstack/iac-stack-controller/blob/5123a9127b85f82a4cc05403095db8d275a4002f/examples/ansible-nginx/playbook.yml) e fornece o texto em `spec.inputs.message`.
+A intenção aponta para o [playbook](https://github.com/iacstack/iac-stack-controller/blob/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/playbook.yml) e fornece o texto em `spec.inputs.message`.
 
 ```bash
 kubectl create -n iacstack-ansible -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/stack.yaml
@@ -131,6 +133,19 @@ O runner repete a checagem antes do claim e verifica a convergência após a esc
 kubectl wait -n iacstack-ansible iacstack/page-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m &&
   kubectl iacstack status page-stack -n iacstack-ansible
 ```
+
+{{< lab-example "Opcional · Consulte os eventos do Ansible Runner" >}}
+
+Use os comandos antes do próximo ciclo de drift. A saída inclui eventos de tarefas como `runner_on_ok`. Procure `finished` para conferir o status, o código de retorno e a duração de cada fase.
+
+```bash
+kubectl iacstack logs page-stack -n iacstack-ansible --step plan --container main
+kubectl iacstack logs page-stack -n iacstack-ansible --step apply --container main
+```
+
+O plano mostra `syntax` e `check`. Após a aprovação, veja `recheck`, `apply` e `verify`. A verificação deve terminar com êxito, sem novas alterações. Consulte [o que é registrado]({{< relref "/docs/reference/ansible-argo" >}}#events).
+
+{{< lab-example "end" >}}
 
 {{< engine-part "argo" >}}
 

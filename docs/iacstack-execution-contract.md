@@ -94,9 +94,29 @@ tofu plan -var-file=inputs.tfvars.json
 
 Para Ansible, use inventário e playbook de confiança que leiam `deployment.enabled` e `deployment.replicas`. Agrupe os valores validados sob uma chave fixa. Recuse variáveis extras arbitrárias, opções de conexão e caminhos de inventário fornecidos pelo pedido. Revise o comportamento de cada tarefa em modo de checagem antes de executar.
 
-```bash
-jq -e '{deployment: .}' inputs.tfvars.json > vars.json
-ansible-playbook --check -i inventory.ini deploy.yml -e @vars.json
+Este trecho de um script Python passa as variáveis à API do Ansible Runner. No [exemplo do Kind](../scripts/ansible/runner.py), o projeto usa a chave `inputs` e o callback registra os eventos de cada fase.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import ansible_runner
+
+project = Path.cwd()
+with TemporaryDirectory() as private:
+    run = ansible_runner.run(
+        private_data_dir=private,
+        project_dir=str(project),
+        inventory=str(project / "inventory.ini"),
+        playbook="deploy.yml",
+        extravars={"deployment": json.loads((project / "inputs.tfvars.json").read_text())},
+        cmdline="--check",
+        quiet=True,
+        suppress_env_files=True,
+    )
+    if run.rc != 0 or run.status != "successful":
+        raise SystemExit(1)
 ```
 
 Mantenha os arquivos privados e remova-os após o uso. Nunca avalie inputs como código de shell. Obtenha segredos com a identidade autorizada do runner. O controller delega ao workflow a criação desses arquivos e a validação do domínio da ferramenta.

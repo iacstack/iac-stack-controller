@@ -548,6 +548,13 @@ class ManualGuides(unittest.TestCase):
                 self.assertEqual(fetch["args"][-1], project["version"])
                 self.assertEqual(checkout["args"][2:], ["checkout", project["version"], "--",
                                                        "scripts/runner", "scripts/ansible"])
+                self.assertIn(project["version"] + "/examples/ansible-nginx/Dockerfile", script)
+                self.assertEqual(check["image"], update["image"])
+                self.assertIn("docker build -t " + check["image"] + " ", script)
+                self.assertIn("kind load docker-image " + check["image"] + " ", script)
+                for stage in ("plan", "apply"):
+                    self.assertIn("kubectl iacstack logs page-stack -n iacstack-ansible --step "
+                                  + stage + " --container main", script)
                 for step, read_only in ((check, True), (update, False)):
                     target, = [m for m in step["volumeMounts"] if m["mountPath"] == "/site"]
                     self.assertEqual(target.get("readOnly", False), read_only)

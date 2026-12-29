@@ -6,7 +6,7 @@ spec:
   sourceRef:
     repository: https://github.com/iacstack/iac-stack-controller.git
     path: examples/ansible-nginx
-    version: "5123a9127b85f82a4cc05403095db8d275a4002f"
+    version: "fd0e102696a45594bf64928359b0e491782e6b8e"
   workflowRef:
     name: ansible-manual
   inputs:

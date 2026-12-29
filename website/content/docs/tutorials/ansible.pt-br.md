@@ -6,18 +6,18 @@ weight: 62
 
 [Experimente primeiro o Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}) com Argo ou Tekton. O roteiro abaixo trata de um projeto existente.
 
-O controller não executa Ansible. Use um WorkflowTemplate do Argo com um runner que traga o Ansible e as coleções do playbook. Registre o template como alias e selecione-o com `spec.workflowRef.name` na stack.
+O modelo usa a API do Ansible Runner em um WorkflowTemplate do Argo ou em uma Pipeline do Tekton. A imagem pode incluir suas ferramentas, ou o projeto pode declarar [roles, coleções e dependências Python]({{< relref "/docs/reference/ansible-argo" >}}#requirements). Registre o perfil escolhido e selecione o alias com `spec.workflowRef.name`.
 
 1. **Escolha um alvo de teste que você administra.** Mantenha playbook e inventário no Git. O workflow resolve uma revisão revisada e um alvo explícito a partir dos inputs da stack. Não aceite inventários ou credenciais arbitrários nesses inputs.
 2. **Dê uma identidade própria ao runner.** Um playbook Kubernetes recebe só as permissões da ServiceAccount para o namespace alvo. Num playbook remoto, a identidade precisa das permissões do transporte e dos alvos configurados, separadas do controller.
-3. **Execute e verifique.** No WorkflowTemplate, rode o playbook e confirme o resultado esperado, como uma resposta HTTP do Nginx. Rode de novo para testar idempotência. O modo de checagem do Ansible não equivale a um plan do Terraform nem prova que não haverá mudanças.
+3. **Execute e verifique.** No workflow, rode o playbook e confirme o resultado esperado, como uma resposta HTTP do Nginx. Rode de novo para testar idempotência. O modo de checagem do Ansible não equivale a um plan do Terraform nem prova que não haverá mudanças.
 4. **Reporte o resultado.** Deixe claras a aprovação e a verificação. Devolva o resultado pelo contrato do IaC Stack; só o código de saída do Ansible não basta. Não reporte sucesso se a verificação falhar.
 
 Você pode separar provisionamento e configuração em stacks diferentes, ordenadas por dependência. Entregue o alvo exato por uma saída ou inventário confiável. Não deixe dois workflows escreverem no mesmo state.
 
-## Inputs tipados no laboratório local
+## Inputs no Quickstart
 
-Na v0.8.5, a projeção em `labs/ansible-kind` confere a origem e a revisão `LAB_REVISION` e grava um JSON privado para `ansible-playbook --extra-vars @arquivo`. Só admite `lab_heading` (até 40 caracteres ASCII, começando por letra ou número, com espaços e hífens permitidos) e `lab_show_title` (booleano, padrão `true`). Assim, `"007"` continua texto e `false` continua booleano. O workflow define inventário, conexão e credenciais. A validação local desses valores não comprova a execução no cluster.
+Em `examples/ansible-nginx`, o workflow passa os dados de `spec.inputs` ao Runner como um objeto aninhado em `inputs`. O playbook valida `inputs.message`. O perfil do laboratório seleciona `localhost` e o PVC do site. Ao adaptar seu projeto para outro alvo, mantenha inventário, conexão e credenciais sob controle da plataforma.
 
 ## Arquiteturas de referência {#reference-architectures}
 

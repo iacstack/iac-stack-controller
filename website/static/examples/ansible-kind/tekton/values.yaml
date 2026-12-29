@@ -13,4 +13,4 @@ workflows:
     pipelineRef:
       name: ansible-manual
       # SHA-256 of the Pipeline spec admitted by Tekton v1.20.0.
-      sha256: "dab2070675b1c8c9d227262323c557d955a79bc9997a1962b6bb7c8b23287325"
+      sha256: "33ab8d11f8a3a427ee0aa9ebcfd6dd94402b936fb45d109d9def6f83f12d2981"

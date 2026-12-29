@@ -261,6 +261,27 @@ The requested version and the resolved Git revision are distinct. Honor `pinnedR
 - Reject invalid identities and changes to the plan, revision or binding before mutation. Verify that approval, review digest, claim and rejection behavior remain compatible with v0.8.5.
 - **After v0.8.7 ships**, migrate the Kind and EKS Quickstarts on both engines to the qualified runner. Remove `context.sh` only after verifying equivalent checks, update both documentation languages and retain the working v0.8.5 examples for older runners.
 
+### J. Execution CLI and plan review on Argo and Tekton
+
+**v0.8.7 decision.** Keep the existing storage model. Move engine-specific review publication and result formatting into the `iacstack` execution CLI shipped in the runner. Extend the existing `iacstack approval request` and execution result paths compatibly. Keep `kubectl iacstack plan` as the operator's verified reader. The controller coordinates decisions without reading the private review payload.
+
+#### File sharing and review storage
+
+The [Kind and EKS Quickstart manifests](https://github.com/iacstack/iac-stack-controller/tree/ebf5c8f6cc2ea77e103e9c6ed98c99cc676c5b9a/website/static/examples) already share files between plan and apply on both engines. Preserve a dedicated working volume per execution for the pinned scripts, module checkout, working files and saved binary plan (`change.plan`). Apply must reuse the exact reviewed plan. Keep durable Terraform state separate, on the Kind state PVC or in the EKS S3 backend.
+
+| Engine | Internal files | Text shown to the reviewer | Workflow responsibilities |
+| --- | --- | --- | --- |
+| Argo Workflows | Workflow PVC mounted at `/workspace` | Workflow artifact `plan-review-text` | Declare mounts, output parameters, artifact and suspend step. |
+| Tekton Pipelines | PVC-backed `work` Workspace mounted at `/workspace/work` | Immutable Kubernetes Secret per run, limited to 512 KiB of review text | Bind the Workspace, declare Task Results for metadata and use the approval gate. |
+
+The immutable Secret is an IaC Stack integration choice. The execution CLI should prepare the Argo outputs or publish the Tekton Secret and return its UID, review digest and plan identity through the existing signal. Keep state, credentials and binary plans out of review artifacts and Task Results. Preserve the [review verification rules](managed-approval.md), scoped access and explicit approval before apply. Defer optional external review stores such as S3 or MinIO beyond v0.8.7.
+
+#### Acceptance and migration
+
+- Run the same tool scripts with both engines. Verify that separate plan and apply pods reuse the checkout and saved plan within a run and that retries have isolated workspaces. Verify `NoChanges` without a pending review, rejection without apply and approval followed by the existing authorization claim.
+- Confirm the operator can read and approve only the matching review. Test missing artifacts, a replaced Secret with the same name but a different UID, digest mismatches and a denied read. Stop before approval if verification fails.
+- After v0.8.7 ships, migrate both Quickstarts alongside section I. Retire redundant engine-specific plan, review, publish and signal scripts only after verifying equivalent behavior on Argo and Tekton.
+
 **Out of scope:** novel automation engines, new operations/CRDs, new policy packs, new commercial features, cross-namespace binding, implicit cascading Apply and unrelated refactors. Do not make all future 1.0 opportunities prerequisites for 0.8.7. Success is an understandable beta API with verified backward compatibility and no unintended change in infrastructure or governance.
 
 See the pinned [0.8.5 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/config/crd/iacstack.yaml), [API reference](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/content/docs/reference/iacstack-api.pt-br.md), [execution contract](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/iacstack-execution-contract.md), [output ADR](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/adr/0029-native-public-output-composition.md) and [release process](../RELEASE_PROCESS.md). All other product opportunities below remain unscheduled.

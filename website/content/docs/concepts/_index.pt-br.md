@@ -18,7 +18,7 @@ Com uma `IaCStack`, a intenção fica declarada na API do Kubernetes depois que 
 
 O controller coordena o ciclo de vida, incluindo dependências, novas tentativas, suspensão e exclusão. Terraform ou OpenTofu calculam e aplicam a mudança. A pipeline mantém a responsabilidade pelo destino e o backend continua responsável por guardar e proteger o state. [Como funciona]({{< relref "/docs/how-it-works" >}})
 
-## Traga sua automação existente
+## Reaproveite sua automação {#traga-sua-automação-existente}
 
 Se uma pipeline do GitHub Actions já gerencia sua infraestrutura, comece mapeando o que ela faz hoje. Por exemplo, uma esteira típica clona o repositório, escolhe um backend, faz plan, espera aprovação e aplica o plano. Os módulos, os scripts, a imagem do runner e a lógica de governança podem ser reaproveitados quando forem compatíveis com o novo ambiente.
 
@@ -28,7 +28,7 @@ Se uma pipeline do GitHub Actions já gerencia sua infraestrutura, comece mapean
 
 ![Antes e depois da adoção do workflow]({{< site-asset "diagrams/seamless-adoption.pt-br.svg" >}})
 
-[Traga seu próprio workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}})
+[Use um workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}})
 
 ## Onde o GitOps entra
 

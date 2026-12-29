@@ -13,7 +13,7 @@ Salve um plano binário; gere seu JSON completo com `terraform show -json` ou `t
 
 Vincule ao menos digests do binário/JSON, UID da stack, hash da intenção, Workflow UID, revisão imutável da fonte, motor/versão, identidade do backend/destino, lockfile do provider e políticas/contexto. Verifique o vínculo antes de pedir autorização técnica e novamente imediatamente antes do claim. Mantenha o locking do state. Nunca registre plano completo, state, credenciais ou URL assinada nos logs.
 
-Exit 0 do Gate significa avaliação concluída; Deny e RequireApproval continuam possíveis. Interprete a action estruturada, confira o digest do plano avaliado e rejeite relatórios ausentes/inválidos. Não deve existir fallback para apply direto.
+O código de saída 0 indica que o Gate concluiu a avaliação. A decisão ainda pode ser `Deny` ou `RequireApproval`. Leia a ação no relatório, confira o digest do plano avaliado e rejeite relatórios ausentes ou inválidos. Se a avaliação falhar, interrompa a execução sem aplicar o plano.
 
 ## Torne a revisão autoritativa e imutável
 

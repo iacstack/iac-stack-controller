@@ -1,0 +1,59 @@
+{{- $pt := eq .Page.Language.Lang "pt-br" -}}
+{{- $targets := slice "linux-amd64" "windows-amd64" "darwin-arm64" -}}
+{{- $names := dict "linux" "Linux" "windows" "Windows" "darwin" "macOS" -}}
+{{- $url := "https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.5/" -}}
+<div class="plugin-install" id="plugin-install">
+  <div class="plugin-choices" role="tablist" aria-label="{{ if $pt }}Sistema e arquitetura{{ else }}System and architecture{{ end }}">
+    {{ range $i, $target := $targets }}
+      {{ $parts := split $target "-" }}
+      <button class="qs-choice{{ if not $i }} active{{ end }}" type="button" role="tab"
+        id="choose-{{ $target }}" aria-selected="{{ eq $i 0 }}" aria-controls="plugin-{{ $target }}"
+        data-bs-toggle="tab" data-bs-target="#plugin-{{ $target }}">
+        {{ index $names (index $parts 0) }}
+        <span>{{ if eq $target "darwin-arm64" }}Apple Silicon{{ else }}AMD64{{ end }}</span>
+      </button>
+    {{ end }}
+  </div>
+  <div class="tab-content plugin-commands">
+    {{ range $i, $target := $targets }}
+      {{ $zip := printf "kubectl-iacstack-v0.8.5-%s.zip" $target }}
+      {{ $win := hasPrefix $target "windows" }}
+      {{ $lang := cond $win "powershell" "bash" }}
+      {{ $curl := cond $win "curl.exe" "curl" }}
+      <div class="tab-pane{{ if not $i }} show active{{ end }}" id="plugin-{{ $target }}" role="tabpanel" aria-labelledby="choose-{{ $target }}" tabindex="0">
+        {{ if $win }}
+          <p>{{ if $pt }}Use o PowerShell com permissão de escrita na pasta do <code>kubectl.exe</code> no PATH.{{ else }}Use PowerShell with write access to the folder containing <code>kubectl.exe</code> on PATH.{{ end }}</p>
+        {{ end }}
+        <p>{{ if $pt }}Baixe o ZIP.{{ else }}Download the ZIP.{{ end }}</p>
+        {{ highlight (printf "%s -fsSLO %s%s" $curl $url $zip) $lang "" }}
+        <p>{{ if $pt }}Verifique o checksum SHA-256.{{ else }}Verify the SHA-256 checksum.{{ end }}
+          {{ if $win }}
+            {{ if $pt }}Compare o hash com a linha do ZIP no <a href="{{ $url }}kubectl-iacstack-SHA256SUMS">arquivo da versão</a>.{{ else }}Compare the hash with the ZIP entry in the <a href="{{ $url }}kubectl-iacstack-SHA256SUMS">release checksums</a>.{{ end }}
+          {{ else }}
+            {{ if $pt }}Continue apenas se o resultado for <code>OK</code>.{{ else }}Continue only if the result is <code>OK</code>.{{ end }}
+          {{ end }}
+        </p>
+        {{ if $win }}
+          {{ highlight (printf "(Get-FileHash %s -Algorithm SHA256).Hash" $zip) $lang "" }}
+        {{ else }}
+          {{ $check := cond (hasPrefix $target "darwin") "shasum -a 256" "sha256sum" }}
+          {{ highlight (printf "curl -fsSL %skubectl-iacstack-SHA256SUMS |\n  grep -F '  %s' | %s -c -" $url $zip $check) $lang "" }}
+        {{ end }}
+        <p>{{ if $pt }}Extraia, instale e confira a versão.{{ else }}Extract, install and check the version.{{ end }}</p>
+        {{ if $win }}
+          {{ highlight (printf "Expand-Archive %s -DestinationPath .\nCopy-Item .\\kubectl-iacstack.exe -Destination (Split-Path (Get-Command kubectl.exe).Source)\nkubectl iacstack version" $zip) $lang "" }}
+        {{ else }}
+          {{ highlight (printf "unzip %s\nsudo install -m 0755 kubectl-iacstack /usr/local/bin/\nkubectl iacstack version" $zip) $lang "" }}
+        {{ end }}
+      </div>
+    {{ end }}
+  </div>
+  <p>{{ if $pt }}A saída esperada é{{ else }}Expected output is{{ end }} <code>kubectl-iacstack v0.8.5</code>.</p>
+  <p>{{ if $pt }}Para{{ else }}For{{ end }}
+    <a href="{{ $url }}kubectl-iacstack-v0.8.5-linux-arm64.zip">Linux ARM64</a>,
+    <a href="{{ $url }}kubectl-iacstack-v0.8.5-windows-arm64.zip">Windows ARM64</a>
+    {{ if $pt }}ou{{ else }}or{{ end }}
+    <a href="{{ $url }}kubectl-iacstack-v0.8.5-darwin-amd64.zip">macOS Intel</a>,
+    {{ if $pt }}use o nome do ZIP correspondente em todos os comandos.{{ else }}use the matching ZIP filename in every command.{{ end }}
+  </p>
+</div>

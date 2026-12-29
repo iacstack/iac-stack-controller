@@ -1,18 +1,18 @@
 ---
-title: Apply direto com Kind
+title: Aplicação direta com Kind
 description: Crie um ConfigMap sem aprovação para os exercícios anteriores de Kind.
 weight: 11
 ---
 
 Use um cluster separado para os exercícios de OPA, aprovação nativa e drift. Para começar com aprovação gerenciada, siga o [Quickstart com Kind]({{< relref "/docs/getting-started/quickstart" >}}).
 
-**Exemplo com Argo**. Os comandos usam o chart v0.8.6 e o runner correspondente. Para atualizar uma instalação, siga o [guia de instalação e migração]({{< relref "/docs/operations/helm-lifecycle" >}}). A escolha entre Terraform e OpenTofu define a ferramenta de IaC. O alias registrado define o motor de orquestração.
+**Exemplo com Argo**. Os comandos usam o chart v0.8.5 e o runner correspondente. Para atualizar uma instalação, siga o [guia de instalação e migração]({{< relref "/docs/operations/helm-lifecycle" >}}). A escolha entre Terraform e OpenTofu define a ferramenta de IaC. O alias registrado define o motor de orquestração.
 
 **Local · Sem AWS · Reserve 10–15 min com os pré-requisitos instalados.**
 
 Crie uma `IaCStack` no Kind. O Argo roda o workflow e cria um ConfigMap. Não precisa de AWS nem de build local.
 
-**Pré-requisitos:** Docker ou outro runtime Kind, Kind, kubectl, Helm 3+, curl e Bash. Use nós Linux/amd64 ou ARM64.
+**Pré-requisitos:** Docker ou outro runtime Kind, Kind, kubectl, Helm 3+, curl e Bash. Use nós Linux/amd64.
 
 ## 1. Prepare o cluster e instale
 
@@ -34,8 +34,8 @@ Instale o controller com o alias de exemplo:
 ```bash
 cd quickstart
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.8.6
-APP_VERSION=v0.8.6
+CHART_VERSION=0.8.5
+APP_VERSION=v0.8.5
 {{< quickstart-command "install" >}}
 ```
 

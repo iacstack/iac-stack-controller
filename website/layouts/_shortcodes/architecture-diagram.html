@@ -1,0 +1,20 @@
+{{- $pt := eq .Site.Language.Lang "pt-br" -}}
+{{- $file := cond $pt "diagrams/architecture.pt-br.svg" "diagrams/architecture.svg" -}}
+{{- $diagram := resources.Get $file -}}
+{{- if not $diagram }}{{ errorf "Missing architecture diagram %s" $file }}{{ end -}}
+<figure class="iac-architecture">
+  <a href="{{ $file | relURL }}" class="iac-architecture__preview">
+    <span class="iac-architecture__frame">{{ $diagram.Content | safeHTML }}</span>
+    <span>{{ if $pt }}Ampliar diagrama{{ else }}Enlarge diagram{{ end }}</span>
+  </a>
+  <dialog aria-labelledby="architecture-heading">
+    <form method="dialog">
+      <strong id="architecture-heading">{{ .Page.Title }}</strong>
+      <button type="button" data-zoom="out" aria-label="{{ if $pt }}Reduzir zoom{{ else }}Zoom out{{ end }}">−</button>
+      <button type="button" data-zoom="in" aria-label="{{ if $pt }}Aumentar zoom{{ else }}Zoom in{{ end }}">+</button>
+      <button type="submit" autofocus>{{ if $pt }}Fechar{{ else }}Close{{ end }}</button>
+    </form>
+    <div class="iac-architecture__canvas" tabindex="0" role="region" aria-label="{{ if $pt }}Diagrama ampliado. Role para explorar.{{ else }}Enlarged diagram. Scroll to explore.{{ end }}"></div>
+    <small>{{ if $pt }}Arraste para ver as laterais do diagrama.{{ else }}Swipe to see the sides of the diagram.{{ end }}</small>
+  </dialog>
+</figure>

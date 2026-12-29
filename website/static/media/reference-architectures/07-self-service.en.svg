@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1120" viewBox="0 0 1800 1120" role="img" aria-labelledby="title desc" lang="en">
   <title id="title">Self-service with Backstage</title>
-  <desc id="desc">The team journey from request to running service. Compatible with all three topologies. A Software Template opens the PR. The dedicated IaC Stack Backstage plugin is proposed in RFC-004.</desc>
+  <desc id="desc">The team journey from request to running service. Compatible with all three topologies. A Software Template opens the PR. The IaC Stack plugin shows executions in Backstage.</desc>
   <metadata>IaC Stack Controller artwork. Third-party tool marks from Simple Icons (CC0 1.0). See README.md alongside this diagram.</metadata>
   <defs>
     <marker id="2563EB" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
@@ -256,6 +256,6 @@
     <tspan x="1755" dy="0">iacstack.io  •  Conceptual model</tspan>
   </text>
   <text x="50" y="1110" font-family="Inter, sans-serif" font-size="18" font-weight="400" fill="#526C87" text-anchor="start">
-    <tspan x="50" dy="0">A Software Template opens the PR. The dedicated IaC Stack Backstage plugin is proposed in RFC-004.</tspan>
+    <tspan x="50" dy="0">A Software Template opens the PR. The IaC Stack plugin shows executions in Backstage.</tspan>
   </text>
 </svg>

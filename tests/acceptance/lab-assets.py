@@ -87,7 +87,10 @@ def check_aliases(values, workflows, stacks):
 def check_manual_decisions(workflow):
     # Exercise the published shell branch offline. The stub records CLI calls only.
     authorize = next(t for t in workflow["templates"] if t["name"] == "authorize")
-    script, = authorize["container"]["args"]
+    entry, = authorize["container"]["args"]
+    assert entry in {"/opt/kit/scripts/profiles/kind-lab/pvc/authorize.sh",
+                     "/opt/kit/scripts/profiles/eks-lab/s3/authorize.sh"}
+    script = (ROOT.parents[2] / entry.removeprefix("/opt/kit/")).read_text()
     code = 'iacstack() { echo "$*"; }\n' + script.replace("/tmp/", "./")
     with TemporaryDirectory() as work:
         for decision in ("Approve", "Reject", "", "unexpected"):

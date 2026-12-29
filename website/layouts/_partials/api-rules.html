@@ -1,0 +1,6 @@
+{{- with index . "x-kubernetes-validations" -}}
+  <details>
+    <summary>CEL</summary>
+    {{- range . }}<div><code>{{ .rule }}</code></div>{{ end }}
+  </details>
+{{- end -}}

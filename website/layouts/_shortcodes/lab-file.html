@@ -1,13 +1,18 @@
 {{- $file := .Get 0 -}}
-{{- if not (findRE "^(kind|eks|tekton)-lab/[a-z0-9-]+[.](yaml|json)$" $file) -}}
+{{- if and (in (slice "terraform-nginx/stack.yaml" "terraform-http-echo/stack.yaml") $file) (ne (partial "quickstart-ref.html" .) "main") -}}
+  {{- $file = printf "%s/stack-preview.yaml" (path.Dir $file) -}}
+{{- end -}}
+{{- if not (findRE "^((kind|eks|tekton)-lab|adoption|ansible-kind(/(argo|tekton))?|terraform-nginx(/tekton)?|terraform-http-echo|terraform-eks(/(argo|tekton))?)/[a-z0-9-]+[.](yaml|json)$" $file) -}}
   {{- errorf "Unsupported lab file %s" $file -}}
 {{- else -}}
   {{- $source := readFile (printf "static/examples/%s" $file) -}}
   {{- if not $source }}{{ errorf "Missing lab file %s" $file }}{{ end -}}
   {{- $pt := eq .Site.Language.Lang "pt-br" -}}
+  {{- $name := path.Base $file -}}
+  {{- if and (.Get 1) (ne (.Get 1) "open") }}{{ $name = .Get 1 }}{{ end -}}
   <details class="iac-policy-source"{{ if eq (.Get 1) "open" }} open{{ end }}>
-    <summary><code>{{ path.Base $file }}</code></summary>
-    <p><a href="{{ printf "examples/%s" $file | relURL }}" download>{{ if $pt }}Baixar esta cópia{{ else }}Download this copy{{ end }}</a></p>
+    <summary>{{ with .Get 2 }}{{ . }} · {{ end }}<code>{{ $name }}</code></summary>
+    <p><a href="{{ printf "examples/%s" $file | relURL }}" download="{{ $name }}">{{ if $pt }}Baixar esta cópia{{ else }}Download this copy{{ end }}</a></p>
     {{ highlight $source (strings.TrimPrefix "." (path.Ext $file)) "" }}
   </details>
 {{- end -}}

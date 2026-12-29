@@ -3,7 +3,7 @@
 {{- $path := .Get 0 -}}
 {{- $start := .Get 1 -}}
 {{- $stop := .Get 2 -}}
-{{- $allowed := slice "/docs/getting-started/install-cli" "/docs/eks-labs/s3-setup" "/docs/eks-labs/s3-cleanup" "/docs/getting-started/tekton-setup" "/docs/getting-started/tekton-review" "/docs/getting-started/tekton-drift" -}}
+{{- $allowed := slice "/docs/getting-started/install-cli" "/docs/eks-labs/s3-setup" "/docs/eks-labs/s3-cleanup" "/docs/getting-started/tekton-setup" "/docs/getting-started/tekton-review" -}}
 {{- if not (in $allowed $path) -}}{{- errorf "Unsupported Quickstart companion %s" $path -}}{{- end -}}
 {{- if or (not (findRE "^[a-z0-9-]+$" $start)) (and $stop (not (findRE "^[a-z0-9-]+$" $stop))) -}}{{- errorf "Invalid Quickstart section anchors %s / %s" $start $stop -}}{{- end -}}
 {{- with .Page.Site.GetPage $path -}}
@@ -21,12 +21,6 @@
     {{- $content = replaceRE "<(/?)h2([ >])" "<${1}h3${2}" $content -}}
     {{- $content = replaceRE "(<h3[^>]*>)[0-9]+[.] " "${1}" $content -}}
     {{- /* Navigation within an embedded lab should stay on the parent Quickstart. */ -}}
-    {{- with $parent.Site.GetPage "/docs/getting-started/tekton-review" -}}
-      {{- if eq $path "/docs/getting-started/tekton-drift" -}}
-        {{- $content = replace $content (printf "%s#review" .RelPermalink) "#review" -}}
-        {{- $content = replace $content (printf "%s#cleanup" .RelPermalink) "#cleanup" -}}
-      {{- end -}}
-    {{- end -}}
     {{- if eq $path "/docs/eks-labs/s3-setup" -}}
       {{- with $parent.Site.GetPage "/docs/eks-labs/s3-cleanup" -}}
         {{- $content = replace $content .RelPermalink "#cleanup" -}}

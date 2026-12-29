@@ -3,7 +3,9 @@ title: Decisões do OPA no Kind
 weight: 30
 ---
 
-**v0.8.6.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
+Para este exercício com OpenTofu, crie um Kind separado com `kind create cluster --name iacstack-manual --wait 2m`.
+
+**v0.8.5.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
 
 O runner baixa o módulo e a [política Rego](https://github.com/iacstack/iac-stack-controller/blob/8066f4d95788f123340573ea6a6625a5b0f03921/website/static/examples/consumer/policies/policy.rego) no mesmo commit. Ele classifica o plano salvo e entrega ao OPA apenas a operação, o código de saída, a contagem de exclusões e o modo de risco. O usuário pode acrescentar um veto (`policy: deny`). Ele não pode solicitar aprovação automática. Decisão desconhecida ou erro de avaliação interrompe o workflow.
 
@@ -11,14 +13,13 @@ O template faz o checkout e confere a revisão, o vínculo do state e o digest d
 
 ## 1. Prepare o lab
 
-Execute apenas os passos 1 e 2 do [quickstart Kind]({{< relref "/docs/getting-started/quickstart" >}}). Pare antes do pedido de ServiceAccount. Mantenha a sessão Bash aberta.
+Siga os passos 1 a 3 do [guia Helm]({{< relref "/docs/getting-started/helm" >}}).
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual
 NS=platform-system
 STACK=hello-stack
-test "$REF" = "$VERSION"
-kubectl apply -f "$LAB/opa-pvc.yaml"
+kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/opa-pvc.yaml
 kubectl -n argo-workflows get workflowtemplate iacstack-kind-opa-pvc
 ```
 
@@ -27,7 +28,7 @@ kubectl -n argo-workflows get workflowtemplate iacstack-kind-opa-pvc
 Espere que `workflowRef.name` selecione `iacstack-kind-opa-pvc` pelo nome exato. Pare se o template não existir ou houver erro de permissão.
 
 ```bash
-kubectl create -f "$LAB/opa-pvc-stack.yaml"
+kubectl create -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/opa-pvc-stack.yaml
 ```
 
 A criação isolada de `hello-stack` com montagem automática de token desativada e mensagem `Hello from Kind` segue o caminho `AutoApply`.
@@ -81,4 +82,4 @@ Após a aprovação, espere `Reviewed in Kind false`.
 
 ## Limpeza
 
-Após o encerramento da execução, [apague apenas este cluster Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup). Apagar apenas a stack preserva a ServiceAccount e o volume de state.
+Depois que a execução terminar, remova apenas este cluster descartável com `kind delete cluster --name iacstack-manual`.

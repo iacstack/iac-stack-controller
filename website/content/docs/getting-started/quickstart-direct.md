@@ -6,13 +6,13 @@ weight: 11
 
 Use a separate cluster for the OPA, native approval and drift exercises. For a first run with managed approval, use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}).
 
-**Argo walkthrough**. These commands use the v0.8.6 chart and matching runner. See [installation and migration]({{< relref "/docs/operations/helm-lifecycle" >}}) before enabling new controls. Choosing Terraform or OpenTofu selects the IaC tool. Selecting a registered alias determines the orchestration engine.
+**Argo walkthrough**. These commands use the v0.8.5 chart and matching runner. See [installation and migration]({{< relref "/docs/operations/helm-lifecycle" >}}) before enabling new controls. Choosing Terraform or OpenTofu selects the IaC tool. Selecting a registered alias determines the orchestration engine.
 
 **Local · No AWS · Set aside 10–15 min with prerequisites installed.**
 
 Create an `IaCStack` in Kind. Argo runs a workflow that creates a ConfigMap. No AWS account or local image build needed.
 
-**Prerequisites:** Docker or another Kind runtime, Kind, kubectl, Helm 3+, curl and Bash. Use Linux/amd64 or ARM64 nodes.
+**Prerequisites:** Docker or another Kind runtime, Kind, kubectl, Helm 3+, curl and Bash. Use Linux/amd64 nodes.
 
 ## 1. Prepare the cluster and install
 
@@ -34,8 +34,8 @@ Install the controller with the example alias:
 ```bash
 cd quickstart
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.8.6
-APP_VERSION=v0.8.6
+CHART_VERSION=0.8.5
+APP_VERSION=v0.8.5
 {{< quickstart-command "install" >}}
 ```
 

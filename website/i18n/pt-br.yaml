@@ -49,11 +49,11 @@ iac_home_when_title: "Quando o workflow deve rodar?"
 iac_home_when_intro: "Escolha como iniciar a operação. Cada execução continua sujeita às regras de aprovação e às permissões configuradas."
 iac_home_cadence: "Agendamentos e janelas de correção"
 iac_home_slogan: "Sua automação. Suas regras. Seu ritmo."
-iac_home_try: "Comece localmente com Kind. Revise uma mudança do OpenTofu, aprove o plano e confira a ServiceAccount criada. O teste dispensa conta na nuvem."
+iac_home_try: "Publique o NGINX com Terraform no Kind. Revise o plano e corrija o drift sem uma conta na nuvem."
 iac_home_try_argo: "Testar Argo Workflows"
 iac_home_try_tekton: "Testar Tekton Pipelines"
-iac_home_all_guides: "Comparar os seis quickstarts"
-iac_home_kit: "O laboratório Tekton exige um kit Git e um runner estendido."
+iac_home_all_guides: "Comparar os quickstarts"
+iac_home_kit: "Use o mesmo módulo com Argo ou Tekton."
 iac_case_approval: "Aprovar o plano revisado"
 iac_case_approval_desc: "Confira o plano do Terraform no terminal. Vincule a aprovação ao ID do plano para que o runner aplique a versão revisada."
 iac_case_opa: "Decidir com OPA"
@@ -99,7 +99,7 @@ iac_product_name: IaC Stack Controller
 iac_what: O que é o IaC Stack Controller?
 iac_start_kind: Teste localmente com Kind
 iac_start_eks: Explore os labs no EKS
-iac_eks_quickstart: "EKS e S3"
+iac_eks_quickstart: "EKS"
 iac_path_try: Rodar um laboratório
 iac_path_try_desc: "Escolha um cluster de testes existente, um novo Kind local ou uma sandbox EKS."
 iac_path_learn: Entender o produto

@@ -1,54 +1,73 @@
 {{- /* Curated docs navigation. Use page lookups to retain localized URLs and aliases. */ -}}
 {{- $page := .context -}}
 {{- $pt := eq $page.Site.Language.Lang "pt-br" -}}
+{{- $headerSearch := $page.Site.Params.ui.sidebar_search_disable -}}
 {{- $groups := slice
-  (dict "title" (cond $pt "Comece aqui" "Start here") "items" (slice
-    (dict "path" "/docs/getting-started" "label" (cond $pt "Escolha seu Quickstart" "Choose your Quickstart"))
-    (dict "path" "/docs/getting-started/install-cli" "label" (cond $pt "Instale o plugin" "Install the plugin"))
-    (dict "path" "/docs/what-is-iacstack" "label" (cond $pt "Visão geral" "Overview"))
+  (dict "title" (cond $pt "Introdução" "Introduction") "items" (slice
+    (dict "path" "/docs/what-is-iacstack" "label" (cond $pt "O que é IaC Stack" "What is IaC Stack"))
+    (dict "path" "/docs/how-it-works" "label" (cond $pt "Como funciona" "How it works"))
     (dict "path" "/docs/architecture" "label" (cond $pt "Arquitetura" "Architecture"))
-    (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Core concepts"))
-    (dict "path" "/docs/labs" "label" (cond $pt "Laboratórios" "Labs"))
-    (dict "path" "/docs/tutorials" "label" (cond $pt "Guias" "Guides"))))
-  (dict "title" (cond $pt "Quickstarts · Argo" "Quickstarts · Argo") "items" (slice
-    (dict "path" "/docs/getting-started/quickstart" "label" "1. Kind · PVC")
-    (dict "path" "/docs/getting-started/quickstart-kubernetes" "label" "2. Kubernetes · PVC")
-    (dict "path" "/docs/eks-labs/s3" "label" "3. EKS · S3")))
-  (dict "title" (cond $pt "Quickstarts · Tekton" "Quickstarts · Tekton") "items" (slice
-    (dict "path" "/docs/getting-started/tekton-kind" "label" "1. Kind · PVC")
-    (dict "path" "/docs/getting-started/tekton-kubernetes" "label" "2. Kubernetes · PVC")
-    (dict "path" "/docs/getting-started/tekton-eks" "label" "3. EKS · S3")
-    (dict "path" "/docs/getting-started/tekton-setup" "label" (cond $pt "Preparo da plataforma" "Platform setup"))))
+    (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Concepts"))))
+  (dict "index" ($page.Site.GetPage "/docs/getting-started") "items" (slice
+    (dict "path" "/docs/getting-started/install-cli")
+    (dict "path" "/docs/getting-started/quickstart")
+    (dict "path" "/docs/eks-labs/s3")
+    (dict "path" "/docs/getting-started/ansible-kind")
+    (dict "path" "/docs/getting-started/backstage-kind")
+    (dict "path" "/docs/getting-started/helm")))
+  (dict "title" (cond $pt "Construindo workflows" "Building workflows") "items" (slice
+    (dict "path" "/docs/tutorials" "label" (cond $pt "Guias de integração" "Integration guides"))
+    (dict "path" "/docs/tutorials/create-workflow" "label" (cond $pt "Crie seu workflow" "Create a workflow"))
+    (dict "path" "/docs/tutorials/bring-your-own" "label" (cond $pt "Use um workflow existente" "Bring your own workflow"))
+    (dict "path" "/docs/tutorials/custom-runner" "label" (cond $pt "Runner personalizado" "Custom runner"))
+    (dict "path" "/docs/tutorials/workspace-artifacts" "label" (cond $pt "Workspace e artefatos" "Workspace and artifacts"))
+    (dict "path" "/docs/tutorials/build-pipeline" "label" (cond $pt "Pipeline com OPA" "Pipeline with OPA"))))
+  (dict "title" (cond $pt "Operações" "Operations") "items" (slice
+    (dict "path" "/docs/operations" "label" (cond $pt "Visão geral" "Overview"))
+    (dict "path" "/docs/operations/approval" "label" (cond $pt "Aprovação e permissões" "Approval and permissions"))
+    (dict "path" "/docs/tutorials/reconciliation-triggers" "label" (cond $pt "Drift e agendamentos" "Drift and schedules"))
+    (dict "path" "/docs/reference/qualification-v060" "label" (cond $pt "Checagem e retentativa" "Checks and retry"))
+    (dict "path" "/docs/reference/run-requests" "label" "Run Requests")
+    (dict "path" "/docs/operations/observability" "label" (cond $pt "Observabilidade" "Observability"))
+    (dict "path" "/docs/operations/troubleshooting" "label" (cond $pt "Diagnóstico" "Troubleshooting"))
+    (dict "path" "/docs/operations/helm-lifecycle" "label" (cond $pt "Atualização e rollback" "Upgrade and rollback"))))
+  (dict "title" (cond $pt "Laboratórios avançados" "Advanced labs") "items" (slice
+    (dict "path" "/docs/labs" "label" (cond $pt "Catálogo de laboratórios" "Lab catalog"))
+    (dict "path" "/docs/tutorials/ansible" "label" "Ansible")
+    (dict "path" "/docs/labs/backstage" "label" "Backstage")
+    (dict "path" "/docs/labs/web-server")))
+  (dict "title" (cond $pt "Referências técnicas" "Technical reference") "items" (slice
+    (dict "path" "/docs/reference" "label" (cond $pt "Índice" "Overview"))
+    (dict "path" "/docs/reference/iacstack-api" "label" (cond $pt "API e CRDs" "API and CRDs"))
+    (dict "path" "/docs/reference/operator-cli" "label" (cond $pt "CLI do operador" "Operator CLI"))
+    (dict "path" "/docs/reference/execution-cli" "label" (cond $pt "CLI de execução" "Execution CLI"))
+    (dict "path" "/docs/reference/execution-contract" "label" (cond $pt "Contrato de execução" "Execution contract"))
+    (dict "path" "/docs/operations/rbac-identity" "label" (cond $pt "RBAC e identidade" "RBAC and identity"))
+    (dict "path" "/docs/reference/workflows" "label" (cond $pt "Workflows de referência" "Reference workflows"))
+    (dict "path" "/docs/operations/release-security" "label" (cond $pt "Segurança da release" "Release security"))))
   (dict "title" (cond $pt "Arquiteturas de referência" "Reference architectures") "items" (slice
     (dict "path" "/docs/reference-architectures" "label" (cond $pt "Visão geral" "Overview"))
     (dict "path" "/docs/reference-architectures/platform" "label" (cond $pt "Engenharia de plataforma" "Platform engineering"))
-    (dict "path" "/docs/reference-architectures/patterns" "label" (cond $pt "Casos de uso do IaC Stack" "IaC Stack use cases"))))
-  (dict "title" (cond $pt "Operação e CLI" "Operations and CLI") "items" (slice
-    (dict "path" "/docs/reference/operator-cli" "label" (cond $pt "Instalação e comandos" "Installation and commands"))
-    (dict "path" "/docs/operations/troubleshooting" "fragment" "#stack-status" "label" (cond $pt "Diagnóstico com a CLI" "Status CLI"))
-    (dict "path" "/docs/operations/troubleshooting" "label" (cond $pt "Solução de problemas" "Troubleshooting"))
-    (dict "path" "/docs/operations/approval" "label" (cond $pt "Aprovação e permissões" "Approval and permissions"))
-    (dict "path" "/docs/operations/helm-lifecycle" "label" (cond $pt "Atualização e rollback" "Upgrade and rollback"))))
-  (dict "title" (cond $pt "Referência técnica" "Technical reference") "items" (slice
-    (dict "path" "/docs/reference/iacstack-api" "label" "API / CRD")
-    (dict "path" "/docs/reference/execution-contract" "label" (cond $pt "Contrato de execução" "Execution contract"))
-    (dict "path" "/docs/getting-started/helm" "fragment" "#rbac-and-namespaces" "label" (cond $pt "RBAC e namespaces" "RBAC and namespaces"))
-    (dict "path" "/docs/operations/release-security" "label" (cond $pt "Segurança da release" "Release security")))) -}}
+    (dict "path" "/docs/reference-architectures/patterns" "label" (cond $pt "Casos de uso" "Use cases")))) -}}
 <div id="td-sidebar-menu" class="td-sidebar__inner">
-  <form class="td-sidebar__search d-flex align-items-center">
+  <form class="td-sidebar__search d-flex{{ if $headerSearch }} d-lg-none{{ end }} align-items-center">
     {{ partial "search-input.html" $page }}
     <button class="btn btn-link td-sidebar__toggle" type="button"
       data-bs-toggle="collapse" data-bs-target="#td-section-nav" aria-controls="td-section-nav"
       aria-expanded="false" aria-label="{{ cond $pt "Mostrar navegação" "Toggle section navigation" }}"></button>
   </form>
-  <nav id="td-section-nav" class="td-sidebar-nav collapse" aria-label="{{ cond $pt "Navegação da documentação" "Documentation navigation" }}">
+  <nav id="td-section-nav" class="td-sidebar-nav collapse{{ if $headerSearch }} td-sidebar-nav--search-disabled{{ end }}" aria-label="{{ cond $pt "Navegação da documentação" "Documentation navigation" }}">
     {{ if and $page.Site.Params.ui.sidebar_lang_menu (gt (len $page.Site.Home.Translations) 0) }}
     <div class="td-sidebar-nav__section nav-item d-block d-lg-none">{{ partial "navbar-lang-selector.html" $page }}</div>
     {{ end }}
     <ul class="td-sidebar-nav__section pe-md-3 ul-0">
       {{ range $groups }}
       <li class="td-sidebar-nav__section-title td-sidebar-nav__section mb-3">
-        <span class="fw-bold">{{ .title }}</span>
+        {{ with .index }}
+          <a class="fw-bold td-sidebar-link{{ if eq . $page }} active{{ end }}" href="{{ .RelPermalink }}"{{ if eq . $page }} aria-current="page"{{ end }}>{{ .LinkTitle }}</a>
+        {{ else }}
+          <span class="fw-bold">{{ .title }}</span>
+        {{ end }}
         <ul class="list-unstyled ps-2 mt-1">
           {{ range .items }}
             {{- $entry := . -}}
@@ -56,7 +75,7 @@
             {{- if not $target }}{{ errorf "Missing docs navigation target %s for %s" $entry.path $page.Site.Language.Lang }}{{ end -}}
             {{- with $target }}
               {{- $active := and (eq . $page) (not $entry.fragment) }}
-              <li><a href="{{ .RelPermalink }}{{ $entry.fragment | default "" }}" class="td-sidebar-link td-sidebar-link__page align-left{{ if $active }} active{{ end }}"{{ if $active }} aria-current="page"{{ end }}>{{ $entry.label }}</a></li>
+              <li><a href="{{ .RelPermalink }}{{ $entry.fragment | default "" }}" class="td-sidebar-link td-sidebar-link__page align-left{{ if $active }} active{{ end }}"{{ if $active }} aria-current="page"{{ end }}>{{ $entry.label | default .LinkTitle }}</a></li>
             {{- end }}
           {{ end }}
         </ul>

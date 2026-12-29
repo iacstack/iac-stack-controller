@@ -1,54 +1,18 @@
 ---
 title: Instale o kubectl iacstack
-description: Verifique e instale o plugin de operação para Kubernetes.
+linkTitle: Instale a CLI
+description: Gere workflows para Argo ou Tekton e revise planos no terminal.
 weight: 11
 ---
 
+O plugin `kubectl iacstack` gera workflows a partir de modelos de referência e valida o contrato do IaC Stack. Você pode acompanhar a execução, ler o plano e aprovar ou rejeitar mudanças sem conhecer a sintaxe do Argo ou do Tekton.
 
-Use uma pasta vazia no Linux ou WSL amd64 ou ARM64. Se `kubectl iacstack version` já mostra `kubectl-iacstack v0.8.6`, pule a instalação. Tenha Bash, curl, kubectl, unzip e sha256sum instalados.
+## Instalação da v0.8.5 {#plugin-download}
 
-## 1. Verifique o download {#plugin-download}
+Com o `kubectl` instalado, abra uma pasta vazia e selecione seu sistema. No WSL, escolha **Linux**.
 
-Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) e confira o ZIP. Pare se o checksum divergir.
+{{< plugin-install >}}
 
-No Linux ARM64, use `kubectl-iacstack-v0.8.6-linux-arm64.zip` no download e troque `linux-amd64` por `linux-arm64` em `ASSET`. Confira o checksum antes de instalar.
+## Próximos passos {#plugin-related}
 
-```sh
-set -eo pipefail
-umask 077
-RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.6
-for file in kubectl-iacstack-v0.8.6-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
-  curl -fsSL "$RELEASE/$file" -o "$file"
-done
-```
-
-```bash
-set -eo pipefail
-umask 077
-VERSION=v0.8.6
-ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
-sha256sum "$ASSET"
-grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
-```
-
-## 2. Instale e confira {#plugin-install}
-
-Extraia em uma pasta nova e confira a versão. Em outro terminal, exporte o mesmo PATH novamente.
-
-```bash
-BIN="$HOME/.local/opt/kubectl-iacstack/$VERSION"
-test ! -e "$BIN"
-mkdir -p "$BIN"
-unzip -q "$ASSET" -d "$BIN"
-chmod +x "$BIN/kubectl-iacstack"
-export PATH="$BIN:$PATH"
-kubectl plugin list
-kubectl iacstack version
-test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
-```
-
-Confira se há um só plugin e se a versão é `kubectl-iacstack v0.8.6`. Resolva duplicações antes de continuar.
-
-## Outras plataformas {#plugin-related}
-
-Continue em [Kubernetes existente]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}), [Kind]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs/s3" >}}). Para outras plataformas, consulte a [referência da CLI]({{< relref "/docs/reference/operator-cli" >}}#install).
+Escolha seu laboratório em [Kind ou Kubernetes existente]({{< relref "/docs/getting-started/quickstart" >}}) ou [EKS]({{< relref "/docs/eks-labs/s3" >}}). Para criar seu próprio modelo, veja como [gerar e validar um workflow]({{< relref "/docs/getting-started/generate" >}}).

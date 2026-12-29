@@ -4,9 +4,9 @@ description: Confira a revisão vinculada ao PipelineRun e destrua somente o alv
 weight: 19
 ---
 
-Continue no shell do Quickstart. Use este procedimento para cada novo plano de criação, reparo ou destruição.
+Para Kind e EKS, siga a revisão e a limpeza no próprio Quickstart. Os comandos abaixo usam perfis de kit em `platform-system`.
 
-[Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
+[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 
 ## Leia o plano {#review}
 

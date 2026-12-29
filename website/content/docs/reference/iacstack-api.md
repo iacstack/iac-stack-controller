@@ -19,9 +19,19 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 | `IaCStackRetryRequest` | Ask for a new attempt of an eligible failure. The immutable request preserves origin, snapshot, stack identity and failed execution. A terminal RunRequest stays closed. |
 | `IaCStackCheckRequest` | Pin a read-only check to a stack revision and integration. Read its receipt. Stale targets and unsupported integrations must not fall back to Apply. |
 
+## Fields of all seven CRDs {#fields}
+
+Expand a resource to inspect paths, types, allowed values and bounds from the 0.8.5 schemas. **Required** applies within the parent object when present. `[]` denotes an array element and `[key]` a map entry. Treat `status` as observed data. Open JSON is also subject to controller and workflow validation.
+
+Declare intent in `IaCStack`. Prefer the plugin for approvals, retries and checks so it fills in attempt identities. Reserve `IaCStackClaim` for the runner. The runner and engine communicate through a [separate execution contract]({{< relref "/docs/reference/execution-contract" >}}).
+
+Open **CEL** to inspect validation rules. The controller also rejects null values in `spec.inputs`.
+
+{{< api-fields >}}
+
 ### Select a workflow
 
-In the [manual example](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml), `spec.workflowRef.name: iacstack-kind-review` names a WorkflowTemplate. The [profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) maps the stack namespace to one execution namespace, engine and runner ServiceAccount. Argo is the default. A Tekton profile resolves a Pipeline.
+In the [Kind Quickstart]({{< relref "/docs/getting-started/quickstart" >}}), `spec.workflowRef.name: terraform-manual` selects a Helm alias. The engine values point to a WorkflowTemplate in `argo` or a Pipeline in `tekton`. The intent stays in `iacstack-quickstart`.
 
 1. A matching static alias in `workflows` has precedence. Omitting `workflowRef` requires a static default.
 2. Otherwise, an explicit name uses the `nativeWorkflows` profile for the stack namespace. Native lookup is opt-in. There is no registry CRD or cross-namespace search.
@@ -92,28 +102,13 @@ kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 
 ## From the first stack to its result
 
-The [Kubernetes guide]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) submits `hello-stack` using the `iacstack-kind-review` template. Inspect the result after the plan is approved and the change verified.
+After approval on Kind, inspect the identity, result and closure of the attempt.
 
 ```bash
-kubectl iacstack status hello-stack -n platform-system
-kubectl get iacstack hello-stack -n platform-system -o yaml
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart -o yaml
+kubectl explain iacstack.spec.reconciliation
 ```
-
-In the CLI, expect `STATE ready` and `REASON Verified`. The second command shows the raw Kubernetes resource. Abbreviated `status` after the first run:
-
-```yaml
-status:
-  observedGeneration: 1
-  execution:
-    workflowRef: iacstack-kind-review
-    phase: Succeeded
-  conditions:
-    - type: Ready
-      status: "True"
-      reason: Verified
-```
-
-Compare `observedGeneration` with `metadata.generation`. For failures, check the true condition, such as `Failed` with reason `ExecutionFailed`. When present, `driftPending: true` means drift was reported and reconciliation has not been confirmed; absence means unknown, not “no drift”. [Inspect status and diagnose failures]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 
 ## Direct module inputs
 
@@ -133,7 +128,7 @@ spec:
     name: direct
   inputs:
     instance_type: t3.medium
-    instance_count: "3"
+    instance_count: 3
 ```
 
 ## Higher-level intent
@@ -183,6 +178,10 @@ spec:
 | `sourceRef` | Identifies the existing IaC source, path, and revision. The workflow resolves and pins the effective revision. |
 | `workflowRef` | Selects a static alias or a native name within the approved profile. Omission requires a static default. |
 | `inputs` | A JSON object of workflow-defined data. Omission produces `{}` in the envelope. |
+| `inputRefs` | Maps an input key to the `stack` and `output` of a declared dependency. |
+| `outputs` | Public output names the workflow can collect on a base execution. |
+| `executionData` | Public environment names the runner can collect as metadata. |
+| `allowedOverrides` | Restricts RunRequest replacements. Supply `enum` or `pattern`. |
 | `dependsOn` | Declares prerequisite stacks in the same namespace. |
 | `suspend` | Controls whether new reconciliation attempts may be scheduled. |
 | `reconciliation` | Configures periodic drift checks and retry behavior. |
@@ -196,21 +195,7 @@ The `deletionPolicy` field uses `Retain` as the safe default and `Destroy` to re
 
 ## Input mapping
 
-The controller passes the declared inputs to the execution workflow. It does not interpret them as Terraform variables or enforce a specific infrastructure configuration model.
-
-For teams using centralized configuration, the workflow can use identifiers such as `entity` and `environment` to resolve the appropriate configuration files, backend, and target.
-
-For teams using traditional IaC inputs, a compatible workflow can instead map the supplied values directly to the module's variables.
-
-```yaml
-# Alternative inputs for a workflow that maps them to module variables.
-inputs:
-  instance_type: t3.medium
-  instance_count: "3"
-  enable_monitoring: "true"
-```
-
-The workflow is responsible for validation and any conversion to the types expected by the IaC tool.
+The workflow may look up configuration by environment or pass values to a module. The PVC Terraform example writes the effective inputs to a JSON variable file. The S3 example removes `state_bucket` before passing it to the module. The Kind playbook receives `inputs.message` as an Ansible variable.
 
 ## Native JSON inputs {#json-inputs}
 

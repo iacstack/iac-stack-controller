@@ -51,17 +51,13 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Read the Plan Review and OPA Decision
 
-The two screenshots below come from the same EKS lab run for the public-bucket case. Their plan fingerprints match.
+In the first case, inspect the private bucket plan and the `AutoApply` decision.
 
 Open the two HTML reports from the same attempt:
 
 1. **Terraform-Plan → Artifacts → plan-review**: Check the resource address, proposed action, and plan fingerprint. The HTML shows selected attributes. Open **Logs → main** on the same node for the complete diff.
 
-   [![Full S3 Plan Review example with metadata, change counts, and the plan's resources]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})
-
 2. **OPA-Governance-Review → Artifacts → policy-review**: Read the rule outcome and compare its fingerprint with Plan Review. The first HTML report shows what Terraform proposes; the second explains which route the OPA decision selects.
-
-   [![Full OPA Decision example with metadata, fingerprint, and the decision for the plan]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})
 
 ## 4. Verify creation of the private bucket
 
@@ -94,6 +90,12 @@ kubectl -n platform-system get iacstack opa-s3-public -w
    bash lab-aws.sh s3api head-bucket \
      --bucket "iacstack-opa-s3-public-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
    ```
+
+Both historical screenshots show the same blocked public plan. The `PROD` label belongs to the capture. Run this lab in a sandbox only.
+
+[![Full S3 Plan Review example with metadata, change counts, and the plan's resources]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})
+
+[![Full OPA Decision example with metadata, fingerprint, and the decision for the plan]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})
 
 ## 6. Review and verify creation of the VPC
 

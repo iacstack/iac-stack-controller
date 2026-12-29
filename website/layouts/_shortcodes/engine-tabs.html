@@ -1,0 +1,10 @@
+{{- $pt := eq .Site.Language.Lang "pt-br" -}}
+<fieldset class="qs-engine">
+  <legend class="visually-hidden">{{ if $pt }}Motor de workflows{{ else }}Workflow engine{{ end }}</legend>
+  {{ range $engine := slice "argo" "tekton" }}
+    <input class="btn-check" type="radio" id="engine-{{ $engine }}" name="qs-engine"
+           value="{{ $engine }}" {{ if eq $engine "argo" }}checked{{ end }}>
+    <label class="qs-choice" for="engine-{{ $engine }}">{{ if eq $engine "argo" }}Argo Workflows{{ else }}Tekton Pipelines{{ end }}</label>
+  {{ end }}
+</fieldset>
+<noscript>{{ if $pt }}Ative JavaScript para mudar de motor.{{ else }}Enable JavaScript to switch engines.{{ end }}</noscript>

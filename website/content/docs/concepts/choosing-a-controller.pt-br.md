@@ -26,4 +26,4 @@ Escolha o modelo adequado à sua plataforma. O IaC Stack Controller está em fas
 
 Referências: [Tofu Controller](https://flux-iac.github.io/tofu-controller/), [customização de runner](https://flux-iac.github.io/tofu-controller/use-tf-controller/provision-resources-with-customized-runner-pods/), [Burrito](https://docs.burrito.tf/latest/getting-started/), [customização de runner Burrito](https://docs.burrito.tf/v0.12.0/user-guide/override-runner/), [fluxo PR/MR Burrito](https://docs.burrito.tf/latest/guides/pr-mr-workflow/).
 
-[Traga seu próprio workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}})
+[Use um workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Platform Engineering]({{< relref "/docs/concepts/platform-engineering" >}})

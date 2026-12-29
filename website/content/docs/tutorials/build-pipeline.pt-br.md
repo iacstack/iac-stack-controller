@@ -4,7 +4,9 @@ description: Monte e execute um WorkflowTemplate multi-step.
 weight: 80
 ---
 
-Comece pelo quickstart funcional. O [WorkflowTemplate e RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implementa os steps abaixo. Os trechos explicam cada parte e não são manifests independentes.
+Para uma base reutilizável com checkout Git em Argo ou Tekton, siga [Crie seu próprio workflow]({{< relref "/docs/tutorials/create-workflow" >}}). Aqui vamos estudar o perfil avançado `governed-lab`, que usa OpenTofu, política OPA e scripts montados por Kustomize.
+
+O [WorkflowTemplate e RBAC]({{< site-asset "examples/consumer/workflow.yaml" >}}) implementa os steps abaixo. Os trechos explicam cada parte e não são manifests independentes.
 
 ## 1. Declare entrypoint e identidade
 
@@ -22,7 +24,7 @@ spec:
       - name: intent
 ```
 
-O controller preenche intent. Configure as permissões Kubernetes de task results do runner; autorização acrescenta get na IaCStack e patch no status para o claim. Configure acesso ao alvo/backend separadamente pela identidade do provedor apropriado. Veja [RBAC e identidade]({{< relref "/docs/operations/rbac-identity" >}}). Lab restringe a três stacks nomeadas; produção também exige admissão restrita ao claim.
+Com `ControllerClaimV1`, permita `get` em `iacstacks` e `create` em `iacstackclaims` no namespace da stack. A permissão de resultados do Argo fica no namespace de execução. Separe o acesso ao backend e ao alvo. O protocolo anterior `LegacyPatch` usa `patch` em `iacstacks/status`. [RBAC e identidade]({{< relref "/docs/operations/rbac-identity" >}}).
 
 ## 2. Desenhe etapas
 | Step | Responsabilidade | Contrato |
@@ -30,13 +32,13 @@ O controller preenche intent. Configure as permissões Kubernetes de task result
 | plan | Validar intenção, resolver Git e binding, init, validate, salvar plano | resolve e token |
 | policy | OPA avalia documento derivado do plan | Resultado Argo |
 | progress | Reportar necessidade de aprovação | execution-progress |
-| approval | Suspend opcional, Reject padrão | Output supplied Argo |
+| approval | Suspend opcional, Reject padrão | Parâmetro fornecido no Argo |
 | authorize | Decisão, pedido de token ou resultado terminal | authorization-request/result |
 | apply | Conferir token, claim, apply do plano salvo, verificar | claim e Verified |
 
 ## 3. Escolha imagem por step
 
-Use runner oficial via script.image ou container.image, ou [seu runner próprio]({{< relref "/docs/tutorials/custom-runner" >}}) com CLI. Passe INTENT e WORKFLOW aos steps da CLI. OPA usa imagem separada e política montada. Nomes de etapas e ferramentas são definidos por você.
+Escolha [sua imagem]({{< relref "/docs/tutorials/custom-runner" >}}) ou um runner de referência em `container.image`. Monte os scripts como arquivos. Passe `INTENT` e `WORKFLOW` para a CLI de execução e `IACSTACK_WORKFLOW_UID` para o claim. A etapa OPA usa uma imagem própria e lê a política montada.
 
 ## 4. Resolva e transporte
 Valide repositório/path e binding existente, respeite pinnedReference, resolva commit imutável e publique output da CLI:
@@ -50,16 +52,16 @@ outputs:
         path: /tmp/resolved-source
 ```
 
-Exemplo salva workspace e plano binário em PVC por workflow. Token vincula hash do plano, revisão, binding, hash de intent e engine. OPA lê documento pequeno de decisão, não state. Consulte [Área de trabalho e artefatos]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
+O exemplo salva o workspace e plano binário em PVC por workflow. O token vincula o hash do plano, a revisão, o binding, o hash da intenção e a ferramenta. OPA lê documento pequeno de decisão, não state. Consulte [Área de trabalho e artefatos]({{< relref "/docs/tutorials/workspace-artifacts" >}}).
 
-## 5. Aprovação não é autorização
+## 5. Separe a aprovação da autorização técnica
 
 ```bash
 iacstack authorization request --token "$TOKEN"
-# Complete request step and publish the global output.
-# In a separate apply step, verify saved plan and context:
+# Publique a saída global e conclua a etapa de solicitação.
+# Confira o plano salvo e o contexto na etapa de apply.
 iacstack authorization claim --token "$TOKEN" --timeout 30s
-# Apply the verified saved plan and verify the outcome.
+# Aplique o plano conferido e verifique o resultado.
 ```
 
 Use steps distintos de pedido e mutação. Apply sem mudanças reporta NoChanges; recusa reporta Blocked; falhas falham o step. Verified exige verificação real. Consulte [Referência da CLI]({{< relref "/docs/reference/execution-cli" >}}).

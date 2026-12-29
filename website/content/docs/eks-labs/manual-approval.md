@@ -4,7 +4,7 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-This optional tutorial uses the Argo form in a separate environment. To review text and decide with the CLI, use the [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
+This optional tutorial uses the Argo form in a separate environment. To review text and decide with the CLI, use the [EKS]({{< relref "/docs/eks-labs/s3" >}}).
 
 **AWS sandbox · EKS setup and Argo access required · Set aside 15–20 min for the exercise.**
 
@@ -56,6 +56,8 @@ In the graph, open **Terraform-Plan → Artifacts → plan-review** and check th
 The image below shows the full Plan Review rendered from the original HTML of an earlier EKS lab run. Use the steps in this guide for the current approval flow.
 
 [![Example of the full Plan Review for the manual workflow]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
+
+*Historical security group lab capture. The PROD label is illustrative. Use a sandbox account.*
 
 ## 4. Reject the first plan
 

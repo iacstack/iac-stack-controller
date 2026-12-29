@@ -1,0 +1,9 @@
+controller:
+  watchAllNamespaces: false
+  stackNamespace: platform-system
+workflows: []
+nativeWorkflows:
+- stackNamespace: platform-system
+  namespace: tekton-pvc
+  serviceAccountName: qs-pvc
+  engine: tekton

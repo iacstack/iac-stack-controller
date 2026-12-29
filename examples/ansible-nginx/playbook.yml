@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+- name: Configure the public page on the shared web volume
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    page: /site/index.html
+    body: "<h1>{{ inputs.message | e }}</h1>\n"
+  tasks:
+    - name: Validate public input
+      ansible.builtin.assert:
+        that:
+          - inputs.message is string
+          - inputs.message is match('^[A-Za-z0-9 .!-]{1,80}$')
+    - name: Read the current file identity
+      ansible.builtin.stat:
+        path: "{{ page }}"
+        checksum_algorithm: sha256
+      register: previous
+    - name: Manage the home page
+      ansible.builtin.copy:
+        content: "{{ body }}"
+        dest: "{{ page }}"
+        mode: '0644'
+      register: update
+    - name: Save only public evidence on the runner
+      ansible.builtin.copy:
+        content: "{{ evidence | to_json }}"
+        dest: /tmp/review.json
+        mode: '0600'
+      vars:
+        evidence:
+          changed: "{{ update.changed }}"
+          file: "{{ page }}"
+          before: "{{ previous.stat.checksum | default('absent') }}"
+          after: "{{ body }}"
+      check_mode: false
+      changed_when: false
+      when: ansible_check_mode

@@ -1,5 +1,7 @@
 # Composable pipeline labs (development)
 
+The four authorized profiles use ControllerClaimV1. The runner reads the named stacks and creates IaCStackClaims in the stack namespace. Keep this namespace dedicated to the exercise. The direct profile deliberately demonstrates execution without that handshake.
+
 Start with [direct/workflow.yaml](direct/workflow.yaml), then compare the
 [manual](manual/workflow.yaml), [OPA](opa/workflow.yaml),
 [Checkov](checkov/workflow.yaml), and [combined](combined/workflow.yaml) examples.

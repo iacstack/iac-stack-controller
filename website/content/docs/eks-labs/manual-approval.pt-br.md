@@ -4,13 +4,13 @@ weight: 20
 aliases: ["/docs/tutorials/manual-approval/"]
 ---
 
-Este tutorial opcional usa o formulário do Argo em um ambiente separado. Para revisar em texto e decidir pela CLI, siga o [EKS · S3]({{< relref "/docs/eks-labs/s3" >}}).
+Este tutorial opcional usa o formulário do Argo em um ambiente separado. Para revisar em texto e decidir pela CLI, siga o [EKS]({{< relref "/docs/eks-labs/s3" >}}).
 
 **AWS sandbox · Requer configuração EKS e acesso ao Argo · Reserve 15–20 min para o exercício.**
 
 ## O que você vai testar
 
-Crie um Security Group na VPC do laboratório. Você pode executar este cenário logo após o setup, sem executar o lab direto. Em relação ao apply direto, este cenário acrescenta o Plan Review em HTML e uma pausa no Argo para você decidir antes de criar o recurso. Não usa OPA.
+Crie um Security Group na VPC do laboratório. Após preparar o ambiente, revise o plano em HTML. O Argo aguarda sua decisão antes de criar o recurso. Este exercício dispensa o OPA e o laboratório de aplicação direta.
 
 ## 1. Confira o EKS e o workflow
 
@@ -56,6 +56,8 @@ No grafo, abra **Terraform-Plan → Artifacts → plan-review** e confirme a cri
 A imagem abaixo mostra o Plan Review completo, renderizado a partir do HTML original de uma execução anterior no EKS. Use as etapas deste guia para o fluxo de aprovação atual.
 
 [![Exemplo do Plan Review completo do fluxo manual]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})]({{< site-asset "images/tutorials/manual-sg-plan-full.png" >}})
+
+*Captura histórica do laboratório de Security Group. O rótulo PROD é ilustrativo. Use uma conta de teste.*
 
 ## 4. Rejeite o primeiro plano
 

@@ -1,0 +1,12 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: echo-stack
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: examples/terraform-http-echo
+  workflowRef:
+    name: terraform-manual
+  lifecycle:
+    deletionPolicy: Retain

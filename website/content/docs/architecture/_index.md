@@ -6,7 +6,7 @@ weight: 23
 
 An `IaCStack` declares intent in the Kubernetes API. Version 0.8.5 supports a static alias or a named definition in a platform-authorized profile. Argo Workflows is the default. Tekton Pipelines is a supported alternative selected explicitly.
 
-![Kubernetes intent, controller, Argo Workflows or Tekton Pipelines, runner and state backend]({{< site-asset "diagrams/architecture.svg" >}}?rev=3)
+{{< architecture-diagram >}}
 
 Follow the solid arrows from the stack to the runner. Choose one engine per execution. Dashed arrows trace the result back to the stack. Both adapters are part of the controller.
 

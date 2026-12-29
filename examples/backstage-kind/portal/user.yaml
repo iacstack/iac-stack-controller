@@ -1,0 +1,9 @@
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: squad
+spec:
+  profile:
+    displayName: Kind
+    email: squad@example.org
+  memberOf: []

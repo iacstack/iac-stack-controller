@@ -32,7 +32,7 @@ O Argo deve observar `day2-operations`. O Controller mantém os padrões de **du
 
 ## Permissões e confiança
 
-O runner só consulta/altera os ConfigMaps `local-a` e `local-b` em `day2-targets`. Ele lê apenas a stack `local-day2` e pode aplicar patch no status dela; a escrita de resultados Argo fica no namespace de operação. É código confiável de plataforma, não uma política que limite patch exclusivamente a claim. O claim real ainda valida tentativa, UID e autorização antes da mutação.
+O runner só pode consultar e alterar os ConfigMaps `local-a` e `local-b` em `day2-targets`. Ele lê `local-day2` e cria `iacstackclaims` em `day2-operations`. O Argo baixa os scripts do Git em uma revisão fixa. Permita acesso ao repositório.
 
 Nenhum Role genérico de solicitante é instalado. O mantenedor precisa de get na stack e create/get em pedidos; ler status do pedido não requer Argo. Antes de delegar criação, estabeleça autorização efetiva de alvo. [Contrato de API](https://github.com/iacstack/iac-stack-controller/blob/main/docs/run-request-api.md) (em inglês).
 

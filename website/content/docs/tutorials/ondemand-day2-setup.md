@@ -32,7 +32,7 @@ Argo must watch `day2-operations`. The Controller keeps the usual **two replicas
 
 ## Permissions and trust
 
-The runner can get/patch only ConfigMaps `local-a` and `local-b` in `day2-targets`. It reads only stack `local-day2` and can patch its status; Argo task-result writes stay in the operation namespace. This is trusted platform code, not a claim-only admission policy. The actual claim still validates attempt, UID and authorization before mutation.
+The runner can read and patch only the `local-a` and `local-b` ConfigMaps in `day2-targets`. It reads `local-day2` and creates `iacstackclaims` in `day2-operations`. Argo checks out the scripts from a fixed Git revision. Allow access to the repository.
 
 No generic requester role is installed. Maintainers need get on the stack and create/get on requests; reading request status does not require Argo. Establish effective target authorization before delegating creation. [API contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/run-request-api.md).
 

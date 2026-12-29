@@ -1,17 +1,17 @@
 ---
 title: Laboratório anterior no EKS com PVC
-linkTitle: Lab anterior · PVC
+linkTitle: Laboratórios no EKS
 description: Revise o plano no terminal e aprove a criação de um Security Group no EKS Auto Mode.
 weight: 12
 toc_hide: true
 hide_summary: true
 ---
 
-Este é um laboratório anterior, mantido para referência e links dos exercícios legados. O único Quickstart recomendado para EKS usa S3. Siga o [Quickstart EKS com S3]({{< relref "/docs/eks-labs/s3" >}}).
+Este é um laboratório anterior, mantido para referência e links dos exercícios legados. O único Quickstart recomendado para EKS usa S3. Siga o [Quickstart EKS]({{< relref "/docs/eks-labs/s3" >}}).
 
 Crie um Security Group em um EKS Auto Mode de sandbox, revise o plano do Terraform no terminal, aprove, confira o resultado no EC2 e remova o grupo. Use uma única sessão Bash e um diretório privado novo. Execute um bloco por vez. Pare em caso de erro.
 
-> **v0.8.6** Use os arquivos da mesma versão. Confirme a homologação no EKS antes de executar o laboratório. A política EC2 ainda precisa de teste real. Há custos na AWS. Use um cluster dedicado e uma conta descartável, sem outras cargas ou dados. Mantenha identificadores e logs em privado.
+> **v0.8.5** Use os arquivos da mesma versão. Confirme a homologação no EKS antes de executar o laboratório. A política EC2 ainda precisa de teste real. Há custos na AWS. Use um cluster dedicado e uma conta descartável, sem outras cargas ou dados. Mantenha identificadores e logs em privado.
 
 ## 1. Confira os acessos {#setup}
 
@@ -32,12 +32,12 @@ Compare contexto, nós, conta e ARN do operador com os do sandbox. A variável v
 
 ## 2. Instale o plugin pré-compilado {#plugin}
 
-O plugin adiciona `kubectl iacstack` à sua máquina e usa o acesso atual ao Kubernetes. Dispensa Go, clone e CLI do Argo. Salve `kubectl-iacstack-v0.8.6-linux-amd64.zip` e `kubectl-iacstack-SHA256SUMS` de [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) neste diretório. Pare se algum arquivo estiver ausente.
+O plugin adiciona `kubectl iacstack` à sua máquina e usa o acesso atual ao Kubernetes. Dispensa Go, clone e CLI do Argo. Salve `kubectl-iacstack-v0.8.5-linux-amd64.zip` e `kubectl-iacstack-SHA256SUMS` de [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) neste diretório. Pare se algum arquivo estiver ausente.
 
 ```bash
 set -eo pipefail
 umask 077
-VERSION=v0.8.6
+VERSION=v0.8.5
 ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
 sha256sum "$ASSET"
 grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
@@ -57,7 +57,7 @@ kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
 ```
 
-Espere um único `kubectl-iacstack` e a versão `v0.8.6`. Resolva duplicações antes de continuar.
+Espere um único `kubectl-iacstack` e a versão `v0.8.5`. Resolva duplicações antes de continuar.
 
 ## 3. Confira cluster, conta e VPC {#identity}
 
@@ -121,14 +121,14 @@ helm install argo-workflows argo-workflows \
 
 ## 6. Crie a identidade do runner {#runner}
 
-A ServiceAccount pode registrar os resultados das etapas. Só operadores confiáveis devem iniciar pods com essa identidade ou montar o volume de state. Confira cada arquivo baixado antes de aplicá-lo. Use `REF=v0.8.6` e pare se algum arquivo faltar ou divergir da cópia revisada. O runner baixa o código da infraestrutura em um commit imutável.
+A ServiceAccount pode registrar os resultados das etapas. Só operadores confiáveis devem iniciar pods com essa identidade ou montar o volume de state. Confira cada arquivo baixado antes de aplicá-lo. Use `REF=v0.8.5` e pare se algum arquivo faltar ou divergir da cópia revisada. O runner baixa o código da infraestrutura em um commit imutável.
 
-[quickstart-runner.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-runner.yaml)
+[quickstart-runner.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-runner.yaml)
 
 {{< lab-file "eks-lab/quickstart-runner.yaml" >}}
 
 ```bash
-REF=v0.8.6
+REF=v0.8.5
 LAB="https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/eks-lab"
 curl -fsSL "$LAB/quickstart-runner.yaml" -o runner.yaml
 cat runner.yaml
@@ -145,7 +145,7 @@ kubectl -n argo-workflows get serviceaccount "$SA"
 
 A política de confiança restringe o uso da role ao cluster, namespace e conta de serviço esperados com [tags de sessão do EKS](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html). Confira esses valores no JSON gerado.
 
-[quickstart-trust.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-trust.json)
+[quickstart-trust.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-trust.json)
 
 {{< lab-file "eks-lab/quickstart-trust.json" >}}
 
@@ -170,7 +170,7 @@ printf '%s\n' "$ROLE_ARN"
 
 Revise região, conta, VPC, ações e condições de tags. Preserve `Project=iacstack-lab` e `Purpose=aws-sg-validation` até a destruição. Pare diante de permissões imprevistas ou de `AccessDenied`. Confira a ação e as condições da negativa antes de mudar a política.
 
-[quickstart-ec2.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-ec2.json)
+[quickstart-ec2.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-ec2.json)
 
 {{< lab-file "eks-lab/quickstart-ec2.json" >}}
 
@@ -210,7 +210,7 @@ aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --associ
 
 O chart instala o controller e as CRDs. O perfil nativo resolve o nome exato do template do Argo no namespace configurado com o runner autorizado. Confira os valores primeiro.
 
-[quickstart-native.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-native.yaml)
+[quickstart-native.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-native.yaml)
 
 {{< lab-file "eks-lab/quickstart-native.yaml" >}}
 
@@ -231,7 +231,7 @@ kubectl -n platform-system get pods
 
 O runner precisa ler a stack indicada e criar pedidos de claim. Essas permissões não autorizam aprovação de plano nem edição do status da stack. Confira a Role e a RoleBinding.
 
-[quickstart-claim.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-claim.yaml)
+[quickstart-claim.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-claim.yaml)
 
 {{< lab-file "eks-lab/quickstart-claim.yaml" >}}
 
@@ -251,7 +251,7 @@ kubectl -n platform-system get rolebinding iacstack-sg-claim -o jsonpath='{.subj
 
 O template valida a origem, salva o plano, publica a revisão em texto e aguarda aprovação gerenciada. Antes do apply, confere o plano salvo e obtém o claim técnico. O PVC de state sobrevive a cada execução. Quem tem leitura de Workflow pode ver a revisão.
 
-[quickstart-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-pvc.yaml)
+[quickstart-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-pvc.yaml)
 
 {{< lab-file "eks-lab/quickstart-pvc.yaml" >}}
 
@@ -290,7 +290,7 @@ kubectl auth can-i get pods --subresource=log -n argo-workflows
 
 Esta é a IaCStack completa. `sourceRef` fixa o módulo raiz do Terraform e o commit. `workflowRef.name` seleciona o template instalado. `inputs.vpc_id` recebe sua VPC. `Retain` mantém o grupo se alguém apagar apenas a stack.
 
-[quickstart-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-pvc-stack.yaml)
+[quickstart-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-pvc-stack.yaml)
 
 {{< lab-file "eks-lab/quickstart-pvc-stack.yaml" "open" >}}
 
@@ -470,4 +470,4 @@ O cluster original, os namespaces e as CRDs permanecem. Confira no EBS se há vo
 
 ## Outros caminhos {#how-to-read-the-lab-files}
 
-[Diagnóstico]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}) · [Direct]({{< relref "/docs/eks-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) · [Backend e artefatos em S3 privado]({{< relref "/docs/eks-labs/s3" >}})
+[Diagnóstico]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}) · [Aplicação direta]({{< relref "/docs/eks-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/eks-labs/opa-governance" >}}) · [Backend e artefatos em S3 privado]({{< relref "/docs/eks-labs/s3" >}})

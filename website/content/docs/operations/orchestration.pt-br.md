@@ -14,4 +14,4 @@ Uma stack `OnDemand` elegível fica em `Idle` até receber um pedido. Comece com
 
 Uma stack `Continuous` pode provisionar já na criação. Escolha [intervalo ou cron]({{< relref "/docs/tutorials/reconciliation-triggers" >}}). Use [checagens somente leitura]({{< relref "/docs/tutorials/read-only-drift" >}}) para detectar divergências ou [janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) para limitar o início dos reparos periódicos. Mantenha um único responsável por escrever no alvo. Em caso de timeout, confira o recibo e o estado real antes de tentar novamente.
 
-[Testar drift no Kind]({{< relref "/docs/tutorials/manual-drift" >}}) · [Verificar correção com Tekton no EKS]({{< relref "/docs/getting-started/tekton-eks" >}}#verified) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}})
+[Testar drift no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [Verificar correção com Tekton no EKS]({{< relref "/docs/eks-labs/s3" >}}?engine=tekton#verified) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}})

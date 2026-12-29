@@ -1,23 +1,18 @@
 ---
 title: Primeiros passos
-linkTitle: Comece aqui
+no_list: true
 description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
-**[Publique uma página NGINX com Terraform no Kind]({{< relref "/docs/getting-started/quickstart-nginx" >}}).** Revise o plano no Argo Workflows, aprove pela CLI e abra a página no navegador. Depois, altere o número de réplicas de duas para cinco e aprove a correção do drift. Para os tutoriais com `hello-stack`, use o [laboratório com OpenTofu]({{< relref "/docs/getting-started/quickstart" >}}#opentofu).
+[Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e escolha onde executar o laboratório. No passo 2, selecione Argo Workflows ou Tekton Pipelines.
 
-## Escolha um quickstart da v0.8.6
+- **[Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}})** — publique o NGINX no Kind ou em um cluster Kubernetes de teste e corrija o drift.
+- **[EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}})** — use o EKS Pod Identity para criar um bucket S3 privado em uma conta de teste. Há custos na AWS.
+- **[Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** — configure a página do NGINX e corrija uma edição manual.
+- **[Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}})** — solicite NGINX ou HTTP Echo por um Golden Path com Terraform ou Ansible.
 
-| Ambiente | Argo Workflows | Tekton Pipelines | O que você precisa |
-| --- | --- | --- | --- |
-| Kind · PVC | [Argo · Kind]({{< relref "/docs/getting-started/quickstart" >}}) | [Tekton · Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) | Docker. O guia cria o cluster. |
-| Kubernetes · PVC | [Argo · Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) | [Tekton · Kubernetes]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) | Cluster isolado com provisionamento dinâmico de volumes |
-| EKS · S3 | [Argo · EKS]({{< relref "/docs/eks-labs/s3" >}}) | [Tekton · EKS]({{< relref "/docs/getting-started/tekton-eks" >}}) | Conta AWS de teste, Pod Identity e S3. Há custos. |
-
-Para **Argo Workflows**, use o template do guia escolhido. **Tekton Pipelines** funciona sem Argo e precisa de [kit e runner estendido]({{< relref "/docs/getting-started/tekton-setup" >}}). O Argo CD é opcional para [entrega via GitOps]({{< relref "/docs/tutorials/sync-from-git" >}}).
-
-Cada guia inclui acesso ao cluster, instalação da CLI e limpeza. Registre o workflow antes de criar a `IaCStack`. Acompanhe a execução com `status` e `steps`, leia o plano com `plan` e aprove só a mudança revisada. Ao ver `Verified`, confira a página do NGINX, a ServiceAccount ou o grupo de segurança na AWS, conforme o laboratório.
+Os runners dos exemplos são opcionais. [Use sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 ## Depois do primeiro laboratório
 

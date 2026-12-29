@@ -3,3 +3,13 @@
 
 {{- $policy := resources.Get "js/policy-gate-flow.js" | minify | fingerprint -}}
 <script defer src="{{ $policy.RelPermalink }}" integrity="{{ $policy.Data.Integrity }}"></script>
+
+{{ if or (.HasShortcode "engine-tabs") (.HasShortcode "engine-legacy") }}
+  {{ $qs := resources.Get "js/quickstart.js" | minify | fingerprint }}
+  <script defer src="{{ $qs.RelPermalink }}" integrity="{{ $qs.Data.Integrity }}"></script>
+{{ end }}
+
+{{ if .HasShortcode "architecture-diagram" }}
+  {{ $zoom := resources.Get "js/architecture-diagram.js" | minify | fingerprint }}
+  <script defer src="{{ $zoom.RelPermalink }}" integrity="{{ $zoom.Data.Integrity }}"></script>
+{{ end }}

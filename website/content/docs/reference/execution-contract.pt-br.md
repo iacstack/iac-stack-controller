@@ -12,8 +12,26 @@ A plataforma configura um alias estático ou um perfil autorizado por namespace.
 | `intent` | Entrada enviada pelo controller com a operação, a fonte, os inputs e a identidade da tentativa. |
 | `execution-binding` | Revisão efetiva e vínculo com o alvo identificados pelo workflow. |
 | `execution-progress` | Progresso, espera e observação de drift quando disponíveis. |
+| `approval-request` | Plano, prazo, artefato, campos exigidos e prévia para aprovação gerenciada. |
 | `authorization-request` | Token associado à mudança revisada quando a integração usa autorização. |
 | `execution-result` | Resultado funcional, como `NoChanges`, `Verified`, `Blocked` ou `Cancelled`. |
+
+## Envelope da execução {#envelope}
+
+Os campos correspondem ao JSON entregue pelo motor. O UID da execução entra separadamente em `IACSTACK_WORKFLOW_UID` nos exemplos. A plataforma escolhe como disponibilizar o envelope e pode usar outra imagem ou outra implementação do protocolo.
+
+| Campos | Uso |
+| --- | --- |
+| `workflow`, `intentHash` | Identidade repetida nos sinais da tentativa. |
+| `pinnedReference`, `binding` | Revisão e vínculo anteriores quando presentes. Confira ambos antes de gravar. |
+| `intent.namespace`, `stack`, `uid`, `generation`, `revisionAnnotation` | Identidade da stack no momento da reserva. Os demais nomes desta tabela também são relativos a `intent`. |
+| `operation`, `deleting` | Ação `apply` ou `destroy` e indicação de exclusão da stack. |
+| `workflowRef`, `sourceRef` | Seleção de workflow, repositório, caminho e versão. |
+| `inputs`, `inputRefs`, `inputRefProvenance` | Valores efetivos e procedência de outputs usados como entrada. |
+| `outputs`, `executionData` | Nomes públicos selecionados para coleta. |
+| `runRequest` | Identidade congelada quando a tentativa atende a um pedido individual. |
+
+O Argo usa parâmetros globais e uma suspensão para a revisão. O Tekton entrega o sinal pelo resultado `signal` da TaskRun de plano, a decisão pela CustomRun e o resultado por `result` na tarefa de aplicação. Confira os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}).
 
 ## Inputs da tentativa
 
@@ -47,9 +65,29 @@ tofu plan -var-file=inputs.tfvars.json
 
 Para Ansible, use inventário e playbook de confiança que leiam `deployment.enabled` e `deployment.replicas`. Agrupe os valores validados sob uma chave fixa. Recuse variáveis extras arbitrárias, opções de conexão e caminhos de inventário fornecidos pelo pedido. Revise o comportamento de cada tarefa em modo de checagem antes de executar.
 
-```bash
-jq -e '{deployment: .}' inputs.tfvars.json > vars.json
-ansible-playbook --check -i inventory.ini deploy.yml -e @vars.json
+Este trecho de um script Python passa as variáveis à API do Ansible Runner. No [exemplo do Kind]({{< relref "/docs/reference/ansible-argo" >}}#events), o projeto usa a chave `inputs` e o callback registra os eventos de cada fase.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import ansible_runner
+
+project = Path.cwd()
+with TemporaryDirectory() as private:
+    run = ansible_runner.run(
+        private_data_dir=private,
+        project_dir=str(project),
+        inventory=str(project / "inventory.ini"),
+        playbook="deploy.yml",
+        extravars={"deployment": json.loads((project / "inputs.tfvars.json").read_text())},
+        cmdline="--check",
+        quiet=True,
+        suppress_env_files=True,
+    )
+    if run.rc != 0 or run.status != "successful":
+        raise SystemExit(1)
 ```
 
 Mantenha os arquivos privados e remova-os após o uso. Nunca avalie inputs como código de shell. Obtenha segredos com a identidade autorizada do runner. O controller delega ao workflow a criação desses arquivos e a validação do domínio da ferramenta.
@@ -60,6 +98,7 @@ Mantenha os arquivos privados e remova-os após o uso. Nunca avalie inputs como 
 | --- | --- |
 | `executionBinding` | `execution-binding` |
 | `executionProgress` | `execution-progress` |
+| `approvalRequest` | `approval-request` |
 | `authorizationRequest` | `authorization-request` |
 | `executionResult` | `execution-result` |
 
@@ -69,13 +108,13 @@ Essas chaves pertencem a `workflows[].parameters.output`. Mapeie cada uma para o
 
 A aprovação humana ou por política decide se a mudança é aceitável. O controller confirma que a tentativa ainda corresponde à intenção vigente. O workflow solicita a autorização, aguarda o token correspondente e registra o claim imediatamente antes do apply. O token deve identificar a alteração exata revisada. O workflow confere a integridade do plano e o vínculo com o backend.
 
-Um alias de confiança pode usar `contract.authorization: false`. Nesse modo, o workflow omite o pedido de autorização e o claim, e o controller acompanha a tentativa ativa até seu término. Limite o apply direto a alvos compatíveis com esse modelo.
+Um alias de confiança pode usar `contract.authorization: false`. Nesse modo, o workflow omite o pedido de autorização e o claim, e o controller acompanha a tentativa ativa até seu término. Limite a aplicação direta a alvos compatíveis com esse modelo.
 
-## Use a CLI ou traga seu runner
+## Use a CLI de execução no seu runner {#use-a-cli-ou-traga-seu-runner}
 
 A CLI de execução implementa o protocolo do lado do workflow. Um runner próprio pode incluir o binário versionado `iacstack` para ler a intenção, reportar fonte e progresso, solicitar e confirmar autorização e publicar o resultado. O workflow também pode implementar diretamente o transporte. Mantenha planos completos, state e segredos fora do status e dos parâmetros do workflow.
 
-[Traga seu workflow]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Design da CLI e do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/execution-cli.md)
+[Use um workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}}) · [Design da CLI e do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/design/execution-cli.md)
 
 Para a sintaxe completa dos comandos, mapeamento de outputs, semântica dos resultados e códigos de falha do claim, use a [referência da CLI de execução]({{< relref "/docs/reference/execution-cli" >}}). Consulte a [especificação completa do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) para regras de identidade, envelopes e lifecycle.
 

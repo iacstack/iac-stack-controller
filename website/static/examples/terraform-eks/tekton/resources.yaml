@@ -1,0 +1,56 @@
+# Isolated Kubernetes test clusters only. Review text is visible to Secret readers. Use only sample data.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: iacstack-quickstart
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: iacstack-runner
+  namespace: tekton
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart-review
+  namespace: tekton
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart-review
+  namespace: tekton
+subjects:
+  - {kind: ServiceAccount, name: iacstack-runner, namespace: tekton}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-review
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: iacstack-quickstart-claim
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks]
+    verbs: [get]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackclaims]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: iacstack-quickstart-claim-tekton
+subjects:
+  - {kind: ServiceAccount, name: iacstack-runner, namespace: tekton}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: iacstack-quickstart-claim

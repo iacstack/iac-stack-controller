@@ -19,6 +19,7 @@ configMapGenerator:
   - scripts/apply.sh
   - scripts/approval-request.sh
   - scripts/authorize.sh
+  - scripts/check-message.sh
   - scripts/checkov.py
   - scripts/helpers/auth.sh
   - scripts/helpers/backend.sh

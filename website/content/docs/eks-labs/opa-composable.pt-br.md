@@ -31,7 +31,7 @@ As três stacks selecionam o mesmo alias. Siga `plan → observe → policy` no 
 
 **Siga o resultado até a stack.** O passo [authorize]({{< site-asset "examples/eks-lab/scripts/governed/authorize.sh" >}}) pode encerrar uma negativa com `iacstack result --outcome Blocked` ou solicitar autorização para o plano. No passo [apply]({{< site-asset "examples/eks-lab/scripts/governed/apply.sh" >}}), o runner obtém o claim, aplica o plano salvo e registra `Verified` após a verificação. O alias mapeia a saída `execution-result` para o resultado que o controller lê.
 
-![Três caminhos da política OPA: apply direto, aprovação ou bloqueio]({{< site-asset "diagrams/workflow-opa.pt-br.svg" >}})
+![A política do OPA permite a aplicação direta, exige aprovação ou bloqueia a mudança]({{< site-asset "diagrams/workflow-opa.pt-br.svg" >}})
 
 ## 2. Solicite a execução
 
@@ -51,17 +51,13 @@ kubectl -n argo-workflows get workflow "$WF"
 
 ## 3. Leia o Plan Review e a OPA Decision
 
-As duas capturas abaixo são da mesma execução do caso de bucket público no EKS. O fingerprint do plano é o mesmo nos dois relatórios.
+No primeiro caso, confira a proposta do bucket privado e a decisão `AutoApply`.
 
 Abra os dois relatórios HTML da mesma tentativa:
 
 1. **Terraform-Plan → Artifacts → plan-review**: confira a ação proposta, o endereço do recurso e o fingerprint do plano. O relatório mostra atributos selecionados. Para ver o diff inteiro, abra **Logs → main** do mesmo nó.
 
-   [![Exemplo completo do Plan Review de S3, com metadados, contagens e os recursos do plano]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})
-
 2. **OPA-Governance-Review → Artifacts → policy-review**: confira o resultado das regras e compare o fingerprint com o Plan Review. O primeiro HTML mostra o que o Terraform propõe. O segundo explica o caminho escolhido pelo OPA.
-
-   [![Exemplo completo da OPA Decision, com metadados, fingerprint e a decisão sobre o plano]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})
 
 ## 4. Confira a criação do bucket privado
 
@@ -94,6 +90,12 @@ kubectl -n platform-system get iacstack opa-s3-public -w
    bash lab-aws.sh s3api head-bucket \
      --bucket "iacstack-opa-s3-public-$(cat rendered/aws-account)-$(cat rendered/s3-suffix)"
    ```
+
+As duas capturas históricas mostram o mesmo plano público bloqueado. O rótulo `PROD` faz parte da captura. Execute o laboratório somente em sandbox.
+
+[![Exemplo completo do Plan Review de S3, com metadados, contagens e os recursos do plano]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})]({{< site-asset "images/tutorials/opa-plan-review-full.png" >}})
+
+[![Exemplo completo da OPA Decision, com metadados, fingerprint e a decisão sobre o plano]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})]({{< site-asset "images/tutorials/opa-policy-review-full.png" >}})
 
 ## 6. Revise e confirme a criação da VPC
 

@@ -6,7 +6,7 @@ weight: 23
 
 A `IaCStack` declara a intenção na API Kubernetes. A v0.8.5 aceita um alias estático ou uma definição selecionada pelo nome em um perfil autorizado pela plataforma. Argo Workflows é o padrão. Tekton Pipelines é uma alternativa suportada, selecionada explicitamente.
 
-![Intenção no Kubernetes, controller, Argo Workflows ou Tekton Pipelines, runner e backend de state]({{< site-asset "diagrams/architecture.pt-br.svg" >}}?rev=3)
+{{< architecture-diagram >}}
 
 Siga as setas contínuas da stack até o runner. Cada execução usa um motor. As setas tracejadas mostram o retorno do resultado para a stack. Os dois adaptadores fazem parte do controller.
 
@@ -18,7 +18,7 @@ O runner do exemplo usa Terraform ou OpenTofu. Outros workflows podem usar Ansib
 | --- | --- |
 | API do Kubernetes e `IaCStack` | Guardar a revisão desejada, os inputs JSON, a referência do workflow, a política de ciclo de vida e o status. GitOps pode entregar o manifesto. |
 | IaC Stack Controller | Avaliar dependências, suspensão, tentativas e agenda de drift. Coordenar a execução ativa, validar a autorização e registrar o status. |
-| Contrato de execução e adapter | Transportar a intenção e correlacionar fonte resolvida, vínculo, progresso, autorização e resultado com a tentativa correta. |
+| Adaptador do motor e contrato de execução | Transportar a intenção e correlacionar fonte resolvida, vínculo, progresso, autorização e resultado com a tentativa correta. |
 | Argo Workflows | Orquestrar o WorkflowTemplate selecionado, seus Pods, outputs e etapas de aprovação. |
 | Tekton Pipelines | Orquestrar a PipelineRun, as TaskRuns e o CustomRun da aprovação quando necessário. |
 | Workflow e runner | Resolver fonte, alvo, identidade e backend. Validar, planejar, aplicar governança, executar e verificar o resultado. |
@@ -34,7 +34,7 @@ A plataforma fixa o motor, o namespace de execução e a ServiceAccount no [perf
 
 ## Seleção do motor
 
-Na v0.8.5, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidências no grafo criado pela plataforma. No Argo, o adapter cria um Workflow a partir de um WorkflowTemplate. No Tekton, verifica a especificação aprovada da Pipeline e observa a PipelineRun e suas TaskRuns. Para revisão humana, uma CustomRun aguarda a mesma `IaCStackApproval` tratada pelo controller. A espera dispensa pod de runner. Um auxiliar de armazenamento pode permanecer ativo. Instalações só com Tekton dispensam Argo. O perfil misto precisa dos CRDs e das permissões dos dois motores.
+Na v0.8.5, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam evidências no grafo criado pela plataforma. No Argo, o adaptador do motor cria um Workflow a partir de um WorkflowTemplate. No Tekton, verifica a especificação aprovada da Pipeline e observa a PipelineRun e suas TaskRuns. Para revisão humana, uma CustomRun aguarda a mesma `IaCStackApproval` tratada pelo controller. A espera dispensa pod de runner. Um auxiliar de armazenamento pode permanecer ativo. Instalações só com Tekton dispensam Argo. O perfil misto precisa dos CRDs e das permissões dos dois motores.
 
 No modo contínuo, a stack pode monitorar drift por intervalo ou Cron. A janela vale apenas para o início da remediação periódica e seus retries. Integrações compatíveis continuam a detecção. Alterações declarativas, pedidos explícitos, OnDemand e Destroy mantêm a própria governança. Uma checagem de dependência pode diagnosticar diferenças sem iniciar Apply.
 
@@ -47,7 +47,7 @@ Identifique quem escreve nos recursos e na chave de backend. Registre a linhagem
 ## Da declaração ao apply com Argo
 
 1. O controller recebe uma mudança, um pedido de reconciliação ou um horário de drift. Ele resolve o nome do WorkflowTemplate pelo perfil autorizado ou alias.
-2. O adapter entrega a intenção ao Argo. O workflow informa qual revisão Git realmente usou e qual destino e state vai operar.
+2. O adaptador do motor entrega a intenção ao Argo. O workflow informa qual revisão Git realmente usou e qual destino e state vai operar.
 3. O workflow produz o plano e avalia política ou aprovação. Se a autorização técnica estiver habilitada, ele pede permissão ao controller e confirma que pode aplicar naquela tentativa, imediatamente antes do apply. Isso não substitui aprovação humana.
 4. O workflow verifica o resultado. O controller registra o desfecho e avalia o próximo evento do ciclo de vida.
 

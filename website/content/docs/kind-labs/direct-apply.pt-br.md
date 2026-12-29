@@ -1,24 +1,25 @@
 ---
-title: Apply direto no Kind
+title: Aplicação direta no Kind
 weight: 20
 ---
 
-**v0.8.6.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
+Para este exercício com OpenTofu, crie um Kind separado com `kind create cluster --name iacstack-manual --wait 2m`.
 
-Direct executa as mudanças planejadas **sem revisão humana**, inclusive a destruição. Use apenas se o workflow e todos os solicitantes autorizados puderem alterar o lab. Para exigir uma decisão humana, use o quickstart manual.
+**v0.8.5.** Comece em um lab novo e isolado. Os workflows usam o mesmo nome de stack e volume de state. Nunca troque o template de uma stack existente para fazer este exercício.
+
+O perfil de aplicação direta executa as mudanças planejadas **sem revisão humana**, inclusive a destruição. Use apenas se o workflow e todos os solicitantes autorizados puderem alterar o lab. Para exigir uma decisão humana, use o quickstart manual.
 
 O template faz o checkout e confere a revisão, o vínculo do state e o digest do plano salvo antes de confirmar a autorização de apply. Um plano normal sem alterações retorna `NoChanges`.
 
 ## 1. Prepare o lab
 
-Execute apenas os passos 1 e 2 do [quickstart Kind]({{< relref "/docs/getting-started/quickstart" >}}). Pare antes do pedido de ServiceAccount. Mantenha a sessão Bash aberta.
+Siga os passos 1 a 3 do [guia Helm]({{< relref "/docs/getting-started/helm" >}}).
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-manual
 NS=platform-system
 STACK=hello-stack
-test "$REF" = "$VERSION"
-kubectl apply -f "$LAB/direct-pvc.yaml"
+kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/direct-pvc.yaml
 kubectl -n argo-workflows get workflowtemplate iacstack-kind-direct-pvc
 ```
 
@@ -27,7 +28,7 @@ kubectl -n argo-workflows get workflowtemplate iacstack-kind-direct-pvc
 Espere que `workflowRef.name` selecione `iacstack-kind-direct-pvc` pelo nome exato. Pare se o template não existir ou houver erro de permissão.
 
 ```bash
-kubectl create -f "$LAB/direct-pvc-stack.yaml"
+kubectl create -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/kind-lab/direct-pvc-stack.yaml
 ```
 
 ```bash
@@ -42,4 +43,4 @@ Espere `Verified` e `Hello from Kind false`.
 
 ## Limpeza
 
-Após o encerramento da execução, [apague apenas este cluster Kind]({{< relref "/docs/getting-started/quickstart" >}}#cleanup). Apagar apenas a stack preserva a ServiceAccount e o volume de state.
+Depois que a execução terminar, remova apenas este cluster descartável com `kind delete cluster --name iacstack-manual`.

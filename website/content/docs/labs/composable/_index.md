@@ -101,7 +101,7 @@ Native Argo approval is the default. To submit decisions through Kubernetes, ena
 
 ### Insert your own check
 
-For example, insert these **two snippets** in the direct lab: the first in `pipeline.steps` before Apply; the second alongside the templates, not inside the steps list. The check uses the runner image and reads the intent through the CLI.
+In the `direct` lab, add the first snippet to `pipeline.steps` before the Apply group and the second to `spec.templates`. The `lab-scripts` volume already includes `scripts/check-message.sh`. That file uses the CLI to limit messages to 80 characters.
 
 ```yaml
 # In direct/workflow.yaml, under pipeline.steps, before the Apply group:
@@ -113,9 +113,10 @@ For example, insert these **two snippets** in the direct lab: the first in `pipe
 - name: check-message
   container:
     image: '{{workflow.parameters.runner-image}}'
-    command: [bash, -euc]
-    args:
-      - 'message="$(iacstack intent get inputs.message)"; test "${#message}" -le 80'
+    command: [bash]
+    args: [/lab/scripts/check-message.sh]
+    volumeMounts:
+      - {name: lab-scripts, mountPath: /lab/scripts, readOnly: true}
     env:
       - {name: INTENT, value: '{{workflow.parameters.intent}}'}
       - {name: WORKFLOW, value: '{{workflow.name}}'}

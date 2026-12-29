@@ -5,7 +5,7 @@ workflows:
   namespace: day2-operations
   templateRef: {name: local-day2}
   serviceAccountName: day2-runner
-  contract: {authorization: true}
+  contract: {authorization: true, controllerClaim: true}
   parameters:
     input: {intent: intent}
     output:

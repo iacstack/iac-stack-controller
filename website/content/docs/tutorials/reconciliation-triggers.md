@@ -102,7 +102,7 @@ Use the next sequence from your actual slot; multiple producers must coordinate 
 
 ## 4. Request one run {#run-once}
 
-Use an authorized `Continuous` or `OnDemand` stack with individual requests enabled. This example uses `hello-stack` from the [Argo Kind lab]({{< relref "/docs/getting-started/quickstart" >}}#verified). Run it after creation and before cleanup. It can start a real plan.
+Use an authorized `Continuous` or `OnDemand` stack with individual requests enabled. This example uses `hello-stack` from the [OpenTofu lab]({{< relref "/docs/getting-started/helm" >}}#hello-stack). Run it after creation and before cleanup. It can start a real plan.
 
 ```bash
 REQUEST="check-$(date -u +%Y%m%d%H%M%S)"

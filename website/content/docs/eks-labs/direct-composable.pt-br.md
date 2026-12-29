@@ -1,5 +1,5 @@
 ---
-title: Composição avançada — Direct
+title: Composição avançada — Aplicação direta
 weight: 51
 ---
 
@@ -70,4 +70,4 @@ spec:
 
 No passo `plan` do workflow direto, o runner lê `.intent.inputs.vpc_id`, confere se é a VPC permitida na sandbox e exporta `TF_VAR_vpc_id`. A raiz Terraform em `terraform/security-group/main.tf` passa `var.vpc_id` ao módulo. O controller encaminha os inputs; o workflow define como eles viram variáveis do Terraform.
 
-Para usar seu próprio módulo, aponte `sourceRef` para seu repositório, caminho e revisão e selecione um WorkflowTemplate que o aceite. Esse workflow pode mapear seus `spec.inputs` para variáveis do Terraform e usar seu runner, backend e permissões. O template do lab confere de propósito o repositório, o caminho e os nomes das stacks, então não basta trocar só o `sourceRef` nesse template. Veja [Traga sua própria pipeline]({{< relref "/docs/tutorials/bring-your-own" >}}) para adaptar o exemplo.
+Para usar seu próprio módulo, aponte `sourceRef` para seu repositório, caminho e revisão e selecione um WorkflowTemplate que o aceite. Esse workflow pode mapear seus `spec.inputs` para variáveis do Terraform e usar seu runner, backend e permissões. O template do lab confere de propósito o repositório, o caminho e os nomes das stacks, então não basta trocar só o `sourceRef` nesse template. Consulte [Use um workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}}) para adaptar o exemplo.

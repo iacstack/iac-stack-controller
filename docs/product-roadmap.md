@@ -301,6 +301,18 @@ The immutable Secret is an IaC Stack integration choice. The execution CLI shoul
 
 **Reference versus production runner:** runtime download and installation are intentional adoption conveniences. Document clearly that they can increase workflow startup/execution time and depend on the availability of approved artifact sources. For production workloads, recommend an organization-owned runner image with explicitly selected, preinstalled, tested dependencies and tool versions, pinned image digest, routine security maintenance, and the same IaC Stack execution contract; this is guidance, not a mandatory architecture. The reference runner remains available for flexible evaluations and other appropriate use cases.
 
+#### Documentation disclaimer (EN/PT-BR)
+
+Use the following visible notice in the relevant reference-runner and Quickstart documentation after v0.8.7 qualification; do not imply that this behavior is already available in v0.8.5.
+
+**EN**
+
+> **Reference runners:** These images are designed to simplify adoption and experimentation. Terraform, OpenTofu, Ansible Core and Ansible Runner are downloaded and installed at execution time, using the configured versions. This can increase workflow execution time and requires access to an approved distribution source or verified cache. For production environments, we recommend using a dedicated, versioned runner image with the required tools and dependencies already installed, tested and maintained by your platform team. IaC Stack supports both approaches through the same execution contract.
+
+**PT-BR**
+
+> **Runners de referência:** Estas imagens foram criadas para simplificar a adoção e a experimentação. Terraform, OpenTofu, Ansible Core e Ansible Runner são baixados e instalados em tempo de execução, conforme as versões configuradas. Isso pode aumentar o tempo de execução do workflow e exige acesso a uma fonte de distribuição aprovada ou cache verificado. Para ambientes produtivos, recomendamos utilizar uma imagem de runner dedicada e versionada, com as ferramentas e dependências necessárias já instaladas, testadas e mantidas pelo time de plataforma. O IaC Stack suporta as duas abordagens por meio do mesmo contrato de execução.
+
 **Acceptance:** demonstrate (a) inspect each new image to prove all four tool payloads are absent before runtime and execute with its pinned default installed by Prepare, (b) run two distinct verified tool versions using the same immutable reference image digest, (c) separate plan/apply (or Ansible check/apply) steps reusing the selected exact toolchain, (d) safe failure for unsupported/invalid versions and integrity mismatch, (e) no reuse of approval when the plan/toolchain identity changes, (f) isolated retries and compatibility with already-managed state/credentials, (g) exact version reporting and ARM64/AMD64 as supported, and (h) no regression of the legacy workflow or the default path. Cover Terraform, OpenTofu, Ansible Core and Ansible Runner with unit/fixture and applicable Kind tests. Update both reference guides and runner documentation with a one-variable example, runtime network prerequisites, safe pinned runtime defaults, optional verified cache/offline mirror and the existing custom image alternative. Keep the existing official delivery flow; no independent publication or automatic release.
 
 **Out of scope:** novel automation engines, new operations/CRDs, new policy packs, new commercial features, cross-namespace binding, implicit cascading Apply and unrelated refactors. Do not make all future 1.0 opportunities prerequisites for 0.8.7. Success is an understandable beta API with verified backward compatibility and no unintended change in infrastructure or governance.

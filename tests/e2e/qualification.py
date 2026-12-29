@@ -107,6 +107,52 @@ def required(profile, selected=()):
     return set(inventory("tekton", selected)) | {"setup", "cleanup"}
 
 
+def failure_detail(path, cases):
+    """Never copy free text from child commands to the public receipt."""
+    case, reason = "setup", "unclassified"
+    with path.open(errors="replace") as stream:
+        for raw in stream:
+            line = raw.rstrip()
+            match = MARKER.fullmatch(line)
+            if match and match[1] == "FAIL":
+                name = match[2]
+                if match[3] + "/" + name in cases:
+                    name = match[3] + "/" + name
+                check = match[6]
+                if name in cases:
+                    case = name
+                if check in {"scenario", "lab_removed", "ownership_unconfirmed", "isolated_kind"} or re.fullmatch(r"line_[0-9]{1,4}", check):
+                    reason = check
+                break
+            if line.startswith("FAIL "):
+                name = line[5:].partition(":")[0]
+                if name in cases:
+                    case = name
+                    reason = "scenario"
+                    break
+    return case, reason
+
+
+def safe_trace(path):
+    """Only a source location and a fixed error category, never a command or payload."""
+    location = "unknown"
+    with path.open(errors="replace") as stream:
+        for raw in stream:
+            line = raw.rstrip()
+            frame = re.fullmatch(r'  File "[^"]*/tests/e2e/(?:parity/)?(lab|run|suite|roles|ondemand_governance)\.py", line ([0-9]{1,4}), in .*', line)
+            if frame:
+                location = frame[1] + "_" + frame[2]
+            if line.startswith(("FAIL ", "AssertionError", "RuntimeError:", "subprocess.CalledProcessError:", "TimeoutError:")):
+                for token, label in (("helm upgrade", "helm-upgrade"), ("helm install", "helm-install"),
+                                     ("docker build", "docker-build"), ("kubectl", "kubectl"),
+                                     ("Tempo esgotado", "timeout"), ("timeout", "timeout"),
+                                     ("AssertionError", "assertion"), ("not found", "not-found")):
+                    if token in line:
+                        return location + "-" + label
+                return location + "-failure"
+    return location + "-unknown"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("profile", choices=PROFILES)
@@ -145,6 +191,11 @@ def main():
         if subprocess.check_output(["kind", "get", "clusters"], text=True).strip():
             raise SystemExit("Kind cleanup incomplete")
         if code or failed:
+            # The Tekton driver keeps a separate bounded reporter and private trace.
+            source = dest / "private.log"
+            if profile.startswith("tekton-"):
+                source = next(dest.glob("iacstack-rfc005-007-tekton-*/private.log"), source)
+            print("SOURCE " + safe_trace(source), flush=True)
             raise SystemExit(f"Failed {profile} with exit {code}. Review the last bounded assertion.")
         missing = required(profile, selected) - passed
         if missing:

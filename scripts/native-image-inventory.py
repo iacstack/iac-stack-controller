@@ -39,7 +39,16 @@ def inventory(target, config, arch):
             reader = FlatExport(stream, binaries)
         packages = reader.packages(arch=arch)
         expected = json.loads((root / "licensing/native/systems.json").read_bytes())
-        require(packages == expected["packages"][arch + "/" + target], "Installed Debian inventory differs")
+        baseline = expected["packages"][arch + "/" + target]
+        if packages != baseline:
+            # Only validated Debian package identities and copyright digests.
+            previous = {row["package"]: row for row in baseline}
+            for row in packages:
+                if previous.pop(row["package"], None) != row:
+                    print("Debian delta", arch, target, json.dumps(row, sort_keys=True), flush=True)
+            for name in sorted(previous):
+                print("Debian absent", arch, target, name, flush=True)
+        require(packages == baseline, "Installed Debian inventory differs")
         legal = verify["check_notices"](reader, root)
         hashes = {p: reader.digest(p) for p in binaries if reader.digest(p)}
         if target != "controller":

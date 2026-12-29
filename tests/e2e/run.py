@@ -383,6 +383,11 @@ class Lab:
             container = template.get("container", {})
             if container.get("envFrom"):
                 container["env"].append({"name": "IAC_ENGINE", "value": self.args.engine})
+            if template["name"] in ("validate", "plan", "apply"):
+                require(container["command"] == ["bash"] and
+                        container["image"] == "{{workflow.parameters.runner-image}}",
+                        "Unexpected reference step")
+                container["command"] = ["bash", "-ec", (HERE / "prepare-step.sh").read_text(), "--"]
         def publish(name, path, flag):
             plan = templates["plan"]
             next(v for v in plan["container"]["env"] if v["name"] == flag)["value"] = "true"

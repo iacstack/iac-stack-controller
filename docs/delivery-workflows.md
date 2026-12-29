@@ -4,7 +4,8 @@ Proposed operating model, pending activation review. Snapshot of the 21
 workflow files at main 658f2136561a7b5974690d771a7b8c04f843401a on
 2026-12-28. Each was registered active. Registration also includes paths
 outside main. Scope this comparison to files present on main. The new
-delivery-preview.yml is an additional PR diagnostic.
+delivery-preview.yml is an additional PR diagnostic. The custody fixture row
+was added after the snapshot for the G3 proposal.
 
 Run IDs below identify sampled [Actions runs](https://github.com/iacstack/iac-stack-controller/actions).
 Open each at `actions/runs/<id>` in this repository. Samples reflect the
@@ -16,6 +17,7 @@ no authority today. A dash means no standalone run was returned.
 
 | File | Class | Incoming events or callers | Sample |
 | --- | --- | --- | --- |
+| hosted-custody-check.yml | Proposed diagnostic | PR, inert native custody fixtures | 52631245563 |
 | validate.yml | Standard | PR, push, manual, container-images, release-candidate | 52332606463 |
 | iacstack-kind-e2e.yml | Standard / internal | Daily 05:00 UTC, manual, validate, container-images | 52308505170 |
 | image-build.yml | Internal | validate, container-images | — |

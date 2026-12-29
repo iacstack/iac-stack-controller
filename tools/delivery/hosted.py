@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import urllib.error
 
 import cycle as c
 import origin
@@ -105,6 +106,40 @@ def aggregate(expected, matrix, outputs):
     return dict(result, evidence="pr-diagnostic-only", scope=expected, matrix=matrix)
 
 
+def coverage():
+    # Keep group credits separate from admission. Only the final verdict gates CI.
+    phase = "checkout"
+    expected = {}
+    matrix = os.environ.get("MATRIX_RESULT", "invalid")
+    report = None
+    try:
+        expected = scope()
+        phase = "receipts"
+        outputs = json.loads(os.environ["RECEIPTS"])
+        c.need(isinstance(outputs, dict), "Invalid receipt map")
+        report = aggregate(expected, matrix, outputs)
+        phase = "dependencies"
+        report["archives"] = os.environ["ARCHIVES_RESULT"]
+        report["preflight"] = os.environ["PREFLIGHT_RESULT"]
+        if report["archives"] != "success" or report["preflight"] != "success":
+            report["verdict"] = "FAIL"
+        phase = "admission"
+        report["evidence"] = admission()
+    except (KeyError, TypeError, ValueError, OSError, subprocess.CalledProcessError) as error:
+        if report is None:
+            report = aggregate(expected, matrix, {})
+        # No exception text, URL, raw input, headers or child-process output.
+        reason = "invalid-input"
+        if isinstance(error, urllib.error.HTTPError):
+            reason = "github-http-" + str(error.code)
+        elif isinstance(error, OSError):
+            reason = "io-error"
+        elif isinstance(error, subprocess.CalledProcessError):
+            reason = "command-failed"
+        report.update(verdict="FAIL", evidence="unverified", failurePhase=phase, reason=reason)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["run", "aggregate", "preflight"])
@@ -116,16 +151,7 @@ def main():
         return
     if args.action == "run":
         return run(args.group)
-    try:
-        report = aggregate(scope(), os.environ["MATRIX_RESULT"], json.loads(os.environ["RECEIPTS"]))
-        report["evidence"] = admission()
-        report["archives"] = os.environ["ARCHIVES_RESULT"]
-        report["preflight"] = os.environ["PREFLIGHT_RESULT"]
-        if report["archives"] != "success" or report["preflight"] != "success":
-            report["verdict"] = "FAIL"
-    except (KeyError, TypeError, ValueError, OSError, subprocess.CalledProcessError):
-        report = aggregate({}, "invalid", {})
-    c.emit(report)
+    c.emit(coverage())
 
 
 if __name__ == "__main__":

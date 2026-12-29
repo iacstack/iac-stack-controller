@@ -157,6 +157,30 @@ class Custody(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Local payload changed"):
                 c["hold"](*args, lambda _: review)
 
+    def test_peer_appears_after_first_read(self):
+        import zipfile
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as z:
+            z.writestr("receipt.json", encode(self.parts["arm64"]))
+        raw = data.getvalue()
+        item = dict(name="custody-77-1-arm64", expired=False, workflow_run=dict(id=77),
+                    size_in_bytes=len(raw), digest="sha256:" + sha(raw), id=123)
+        first = dict(total_count=0, artifacts=[])
+        second = dict(total_count=1, artifacts=[item])
+        pages = iter([first, second])
+        requests = []
+
+        def get(endpoint):
+            requests.append(endpoint)
+            return next(pages)
+
+        with patch("time.sleep"):
+            result = c["peer_receipt"]("arm64", self.identity, 77, 1, get, lambda _: raw)
+        self.assertEqual(result, self.parts["arm64"])
+        self.assertEqual(len(set(requests)), 2)
+        with self.assertRaises(ValueError):
+            c["peer_receipt"]("arm64", self.identity, 77, 1, lambda _: second, lambda _: raw + b"x")
+
     def test_no_implicit_approval(self):
         packet = dict(self.frozen, manifestSHA256=H, bundleIndexSHA256=H)
         args = (self.root / "arm64", "arm64", self.parts, self.identity, packet)

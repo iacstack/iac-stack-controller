@@ -207,11 +207,20 @@ def peer_receipt(arch, identity, run, attempt, get, download, *, timeout=300):
     need(arch in CPUS and run == identity["run"] and attempt == identity["attempt"], "Wrong peer identity")
     name = f"custody-{run}-{attempt}-{arch}"
     end = time.monotonic() + timeout
+    previous = None
     while time.monotonic() < end:
-        result = get(f"actions/runs/{run}/artifacts?name={name}")
-        if result["total_count"]:
-            item, = result["artifacts"]
-            need(result["total_count"] == 1 and item["name"] == name and not item["expired"] and
+        # A name-filtered miss can remain cached after the peer finishes uploading.
+        # Fetch a fresh bounded run listing. Never accept a partial or ambiguous page.
+        result = get(f"actions/runs/{run}/artifacts?per_page=100&_={time.time_ns()}")
+        need(result["total_count"] == len(result["artifacts"]) <= 100, "Incomplete artifact list")
+        matches = [a for a in result["artifacts"] if a["name"] == name]
+        counts = (result["total_count"], len(matches))
+        if previous != counts:
+            print("Metadata artifacts", counts[0], "exact peer matches", counts[1], flush=True)
+            previous = counts
+        if matches:
+            item, = matches
+            need(not item["expired"] and
                  item["workflow_run"]["id"] == run and 0 < item["size_in_bytes"] <= 131072, "Wrong artifact")
             raw = download("actions/artifacts/" + gate["run_id"](item["id"]) + "/zip")
             need(len(raw) == item["size_in_bytes"] and item["digest"] == "sha256:" + digest(raw),

@@ -8,16 +8,17 @@ binding="pvc:$TARGET_PVC"
 jq -e '{inputs:(.intent.inputs // {})}' <<< "$intent" > /tmp/vars.json
 export ANSIBLE_CONFIG=/tmp/ansible.cfg
 printf "[defaults]\n" > "$ANSIBLE_CONFIG"
-play=(ansible-playbook -i localhost, -c local -e @/tmp/vars.json playbook.yml)
+run_ansible() {
+  python3 "$lib/runner.py" "$1" "$source_dir"
+}
 check_project() {
   check_revision
-  cd "$source_dir"
-  "${play[@]}" --syntax-check
-  "${play[@]}" --check
+  run_ansible "$1"
   jq -e 'type == "object" and (.changed | type == "boolean")' /tmp/review.json >/dev/null
   # Compare a deterministic, project-supplied summary. Never publish raw Ansible logs.
   jq -Sc . /tmp/review.json > /tmp/check.json
   digest=$(sha256sum /tmp/check.json)
-  token=$(printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" ansible |
+  token=$(printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" ansible \
+    "$(cat "$WORK_DIR/ansible-deps.sha256")" |
     sha256sum | cut -d ' ' -f1)
 }

@@ -26,7 +26,7 @@ O IaC Stack é um plano de controle para infraestrutura como código no Kubernet
 | O que mudou fora do workflow? | [Teste de drift no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [Painel no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
 | Quando uma correção periódica pode começar? | [Cron, intervalos e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) |
 | Como solicito uma única operação? | [RunRequest]({{< relref "/docs/reference/run-requests" >}}) · [Exemplo prático]({{< relref "/docs/tutorials/manual-run-request" >}}) |
-| Como um time pode pedir seu próprio ambiente? | [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) |
+| Como um time pode pedir seu próprio ambiente? | [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) · [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) |
 
 [Arquitetura]({{< relref "/docs/architecture" >}}) · [API e contrato]({{< relref "/docs/reference" >}}) · [Atualizações via Helm]({{< relref "/docs/operations/helm-lifecycle" >}})
 

@@ -17,6 +17,7 @@ For your first run, choose one of the [Quickstarts]({{< relref "/docs/getting-st
 | I want to… | Recipe |
 | --- | --- |
 | Run the first stack | [Review the Terraform plan for NGINX]({{< relref "/docs/getting-started/quickstart" >}}). |
+| Request infrastructure in the portal | [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) · Golden Paths |
 | Compare PVC workflows in a fresh cluster | [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). |
 | Skip manual review in the lab | [Direct apply with Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}). |
 | Review a plan in Argo | [Pause and approve or reject]({{< relref "/docs/kind-labs" >}}#1-manual-approval). This is native Argo approval. |

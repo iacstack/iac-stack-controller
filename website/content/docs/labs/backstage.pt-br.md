@@ -4,6 +4,8 @@ description: "Instale, configure, desenhe e consuma um Golden Path."
 weight: 32
 ---
 
+Para testar o portal localmente com Argo ou Tekton, comece pelo [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}).
+
 **Plugin 0.3.0 · Controller 0.8.5** Use um Backstage existente. O exercício no EKS usou host efêmero com Dex e PostgreSQL, sincronização manual e identidades separadas. Mantenha a autenticação corporativa e o banco da empresa.
 
 **Studio → Git → Catálogo de infraestrutura → Git → Sincronização → Argo**

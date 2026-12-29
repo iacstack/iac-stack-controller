@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dex
+  namespace: backstage
+data:
+  config.yaml: |
+    issuer: http://localhost:5556/dex
+    storage:
+      type: memory
+    web:
+      http: 127.0.0.1:5556
+    oauth2:
+      skipApprovalScreen: true
+    staticClients:
+      - id: backstage
+        name: Backstage
+        secretEnv: OIDC_SECRET
+        redirectURIs:
+          - http://localhost:7007/api/auth/oidc/handler/frame
+    enablePasswordDB: true
+    staticPasswords:
+      - email: squad@example.org
+        username: squad
+        userID: 589bde4b-5d4b-4db9-9795-d8952f3f9515
+        hashFromEnv: PASSWORD_HASH
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backstage
+  namespace: backstage
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backstage
+  template:
+    metadata:
+      labels:
+        app: backstage
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: dex
+          image: ghcr.io/dexidp/dex:v2.44.0
+          args: [dex, serve, /dex/config.yaml]
+          env:
+            - name: OIDC_SECRET
+              valueFrom:
+                secretKeyRef: {name: login, key: OIDC_SECRET}
+            - name: PASSWORD_HASH
+              valueFrom:
+                secretKeyRef: {name: login, key: PASSWORD_HASH}
+          volumeMounts:
+            - {name: dex, mountPath: /dex, readOnly: true}
+        - name: backstage
+          image: iacstack-kind-portal:0.3.0
+          imagePullPolicy: Never
+          env:
+            - name: OIDC_SECRET
+              valueFrom:
+                secretKeyRef: {name: login, key: OIDC_SECRET}
+            - name: SESSION_SECRET
+              valueFrom:
+                secretKeyRef: {name: login, key: SESSION_SECRET}
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef: {name: github, key: token, optional: true}
+          volumeMounts:
+            - {name: registry, mountPath: /config, readOnly: true}
+          readinessProbe:
+            exec:
+              command:
+                - node
+                - -e
+                - |
+                  Promise.all(['3000/', '5556/dex/.well-known/openid-configuration', '7007/.backstage/health/v1/readiness']
+                    .map(async path => { if (!(await fetch('http://127.0.0.1:' + path)).ok) process.exit(1); }))
+                    .catch(() => process.exit(1))
+            initialDelaySeconds: 5
+            timeoutSeconds: 4
+            periodSeconds: 10
+      volumes:
+        - name: registry
+          configMap: {name: registry}
+        - name: dex
+          configMap: {name: dex}

@@ -40,4 +40,4 @@ Backstage can submit manifests through Git or Kubernetes. The [Backstage plugin]
 
 ## Go deeper
 
-[GitOps delivery]({{< relref "/docs/tutorials/sync-from-git" >}}) · [Platform engineering concepts]({{< relref "/docs/concepts/platform-engineering" >}}) · [IaCStack API]({{< relref "/docs/reference/iacstack-api" >}}) · [Approval and permissions]({{< relref "/docs/operations/approval" >}}) · [Policy Gate documentation](https://policygate.iacstack.io/)
+[Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) · [GitOps delivery]({{< relref "/docs/tutorials/sync-from-git" >}}) · [Platform engineering concepts]({{< relref "/docs/concepts/platform-engineering" >}}) · [IaCStack API]({{< relref "/docs/reference/iacstack-api" >}}) · [Approval and permissions]({{< relref "/docs/operations/approval" >}}) · [Policy Gate documentation](https://policygate.iacstack.io/)

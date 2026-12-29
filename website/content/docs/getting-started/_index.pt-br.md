@@ -10,6 +10,7 @@ weight: 5
 - **[Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}})** — publique o NGINX no Kind ou em um cluster Kubernetes de teste e corrija o drift.
 - **[EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}})** — use o EKS Pod Identity para criar um bucket S3 privado em uma conta de teste. Há custos na AWS.
 - **[Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** — configure a página do NGINX e corrija uma edição manual.
+- **[Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}})** — solicite NGINX ou HTTP Echo por um Golden Path com Terraform ou Ansible.
 
 Os runners dos exemplos são opcionais. [Use sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
 

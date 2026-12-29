@@ -31,10 +31,10 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- if and (not $default) (eq (len .Values.workflows) 1) -}}
   {{- $default = (index .Values.workflows 0).name -}}
 {{- end -}}
-{{- if and (not (hasKey $names $default)) (or (gt (len $names) 0) (not .Values.nativeWorkflows) (ne $default "")) -}}
+{{- if and (not (hasKey $names $default)) (or (gt (len $names) 0) (not (include "iacstack.native" . | fromJsonArray)) (ne $default "")) -}}
   {{- fail "defaultWorkflow must name an integration in workflows" -}}
 {{- end -}}
-{{- with .Values.nativeWorkflows }}
+{{- with (include "iacstack.native" . | fromJsonArray) }}
 nativeWorkflows:
 {{- toYaml . | nindent 2 }}{{ "\n" }}
 {{- end -}}
@@ -62,4 +62,21 @@ workflows:
 {{- else -}}
 {{- printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) -}}
 {{- end -}}
+{{- end -}}
+
+{{/* Both ConfigMap and RBAC consume this exact profile list. */}}
+{{- define "iacstack.native" -}}
+{{- $profiles := .Values.nativeWorkflows -}}
+{{- if and (empty .Values.workflows) (empty $profiles) -}}
+  {{- if .Release.IsUpgrade -}}
+    {{- fail "Upgrade requires explicit workflows or nativeWorkflows matching the installed integration" -}}
+  {{- end -}}
+  {{- $profiles = list (dict "stackNamespace" "*" "namespace" .Values.argo.namespace "engine" "argo" "serviceAccountName" .Values.argo.serviceAccountName) -}}
+{{- end -}}
+{{- $seen := dict -}}
+{{- range $profiles -}}
+  {{- if hasKey $seen .stackNamespace -}}{{ fail "duplicate native stackNamespace" }}{{- end -}}
+  {{- $_ := set $seen .stackNamespace true -}}
+{{- end -}}
+{{- toJson $profiles -}}
 {{- end -}}

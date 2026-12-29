@@ -227,6 +227,40 @@ Keep technical authorization enabled, preserve controller claims and review dige
 - Test exact overrides, missing templates, duplicate profiles, restricted watches, explicit static aliases and Tekton. Preserve default alias selection, active attempts, state isolation and namespace profiles during upgrades and rollback. Include installations relying on implicit v0.8.5 defaults. Require an explicit migration before changing an existing execution target or identity. This feature leaves cross-namespace resource binding out of scope.
 - Update the chart reference and both Quickstart languages. Align the Argo install, runner resources, bindings, PVCs and templates with `argo` before removing the temporary `-f` line. Keep a documented override for labs using `argo-workflows`. Leave the published v0.8.5 procedure usable until the new chart is available.
 
+### I. Runner-provided execution context for Argo and Tekton
+
+**v0.8.7 goal.** A pipeline author can run a script that reads the stack name, source and operation directly from its environment. The runner prepares that environment for each step that receives the [execution intent](iacstack-execution-contract.md). No user-maintained `context.sh`, JSON parsing or shell exports from a previous container are required.
+
+#### Proposed environment
+
+| Variable | Value from the validated request |
+| --- | --- |
+| `IACSTACK_STACK` | `intent.stack` |
+| `IACSTACK_NAMESPACE` | `intent.namespace`, the namespace of the stack |
+| `IACSTACK_OPERATION` | `intent.operation` |
+| `IACSTACK_REPOSITORY` | `intent.sourceRef.repository` |
+| `IACSTACK_MODULE_PATH` | `intent.sourceRef.path` using the root convention in section A |
+| `IACSTACK_VERSION` | Requested `intent.sourceRef.version`, empty when omitted |
+| `IACSTACK_INTENT_HASH` | Validated request field `intentHash` |
+
+The requested version and the resolved Git revision are distinct. Honor `pinnedReference` on retries, drift checks and destroy. Keep typed inputs in the existing JSON contract. Expose only the documented fields, pass values as data without shell evaluation, and keep credentials and arbitrary inputs out of the automatic exports.
+
+#### Responsibilities
+
+| Owner | Responsibility |
+| --- | --- |
+| Controller | Deliver the intent, coordinate lifecycle and enforce the existing approval and claim contract. |
+| Runner and execution CLI | Decode and validate the intent and execution identity, populate the step environment, and provide shared operations to compute and verify the plan ID against the saved plan, revision, target binding and intent hash. Revalidate before claiming authorization. Environment variables alone cannot authorize apply. |
+| Backend scripts | Configure PVC or S3, isolate state and verify the effective target binding. |
+| Tool scripts | Run validation, plan, apply or destroy, and verify the result with Terraform or OpenTofu. |
+| Workflow | Order the steps, mount the shared workspace, select the backend and route policy, review and authorization decisions. |
+
+#### Acceptance and follow-up
+
+- Exercise separate plan and apply containers on Argo and Tekton, including workflows that override the image entrypoint. Verify identical context for one execution without sourcing a helper. Cover explicit and omitted versions, root and subdirectory paths, and pinned retries. Preserve `INTENT`, `iacstack intent read`, `iacstack intent get` and existing workflow identities.
+- Reject invalid identities and changes to the plan, revision or binding before mutation. Verify that approval, review digest, claim and rejection behavior remain compatible with v0.8.5.
+- **After v0.8.7 ships**, migrate the Kind and EKS Quickstarts on both engines to the qualified runner. Remove `context.sh` only after verifying equivalent checks, update both documentation languages and retain the working v0.8.5 examples for older runners.
+
 **Out of scope:** novel automation engines, new operations/CRDs, new policy packs, new commercial features, cross-namespace binding, implicit cascading Apply and unrelated refactors. Do not make all future 1.0 opportunities prerequisites for 0.8.7. Success is an understandable beta API with verified backward compatibility and no unintended change in infrastructure or governance.
 
 See the pinned [0.8.5 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/config/crd/iacstack.yaml), [API reference](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/content/docs/reference/iacstack-api.pt-br.md), [execution contract](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/iacstack-execution-contract.md), [output ADR](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/adr/0029-native-public-output-composition.md) and [release process](../RELEASE_PROCESS.md). All other product opportunities below remain unscheduled.

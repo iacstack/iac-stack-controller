@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	ex "github.com/iacstack/iac-stack-controller/internal/execution"
@@ -133,6 +134,12 @@ func contractCommand(parent context.Context, args []string, out, stderr io.Write
 		repo, _ := src["repository"].(string)
 		if repo == "" || len(repo) > 512 || !api.ValidModulePath(path) {
 			return emit(2, "spec.sourceRef", "InvalidSource")
+		}
+		if value, present := src["version"]; present {
+			version, ok := value.(string)
+			if !ok || version == "" || utf8.RuneCountInString(version) > 256 {
+				return emit(2, "spec.sourceRef.version", "InvalidSource")
+			}
 		}
 		if value, present := obj.Spec["inputs"]; present {
 			inputs, ok := value.(map[string]any)

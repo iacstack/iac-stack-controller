@@ -113,6 +113,19 @@ func doctor(ctx context.Context, args []string, out, stderr io.Writer) int {
 	resource := "workflowtemplates.argoproj.io"
 	if *engine == "tekton" {
 		resource = "pipelines.tekton.dev"
+	} else {
+		// A readable WorkflowTemplate alone does not establish that the adapter
+		// can submit a Workflow at its required API version.
+		check("", "customresourcedefinition", "workflows.argoproj.io", func(o map[string]any) bool {
+			versions, _, _ := unstructured.NestedSlice(o, "spec", "versions")
+			for _, v := range versions {
+				m, _ := v.(map[string]any)
+				if m["name"] == "v1alpha1" && m["served"] == true {
+					return true
+				}
+			}
+			return false
+		}, "Check that Argo Workflows serves argoproj.io/v1alpha1")
 	}
 	check(*target, resource, *name, func(o map[string]any) bool {
 		spec, ok, _ := unstructured.NestedMap(o, "spec")

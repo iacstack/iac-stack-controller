@@ -70,7 +70,7 @@ spec:
                       type: string
                       minLength: 1
                       maxLength: 253
-                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                      pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
                 pipelineRef:
                   type: object
                   description: Alias de workflowRef, mutuamente exclusivo.
@@ -80,7 +80,7 @@ spec:
                       type: string
                       minLength: 1
                       maxLength: 253
-                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                      pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
                 sourceRef:
                   type: object
                   description: Referência cujo acesso e revisão efetiva são resolvidos pelo executor.
@@ -561,7 +561,7 @@ spec:
                       type: string
                       minLength: 1
                       maxLength: 253
-                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                      pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
                 pipelineRef:
                   type: object
                   description: Alias de workflowRef, mutuamente exclusivo.
@@ -571,7 +571,7 @@ spec:
                       type: string
                       minLength: 1
                       maxLength: 253
-                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                      pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$'
                 sourceRef:
                   type: object
                   description: Referência cujo acesso e revisão efetiva são resolvidos pelo executor.

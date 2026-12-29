@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -83,6 +84,35 @@ func TestServedAPI(t *testing.T) {
 		t.Fatalf("installed %d CRDs", len(env.CRDs))
 	}
 	for i, version := range []string{"v1alpha1", "v1beta1"} {
+		for _, ref := range []string{"workflowRef", "pipelineRef"} {
+			for _, tc := range []struct {
+				name    string
+				version any
+				valid   bool
+			}{
+				{"a.b-c", nil, true}, {"a..b", "v1", false}, {"a.-b", "v1", false}, {"a-.b", "v1", false},
+				{"demo", "", false}, {"demo", "latest", true}, {"demo", strings.Repeat("é", 256), true}, {"demo", strings.Repeat("é", 257), false},
+			} {
+				src := map[string]any{"repository": "fixture"}
+				if tc.version != nil {
+					src["version"] = tc.version
+				}
+				item := &unstructured.Unstructured{Object: map[string]any{
+					"apiVersion": "iacstack.io/" + version, "kind": "IaCStack",
+					"metadata": map[string]any{"name": "validate", "namespace": "default"},
+					"spec":     map[string]any{ref: map[string]any{"name": tc.name}, "sourceRef": src},
+				}}
+				err := c.Create(ctx, item, client.DryRunAll)
+				if tc.valid && err != nil || !tc.valid && !apierrors.IsInvalid(err) {
+					t.Fatalf("%s/%s name=%q version=%v valid=%t: %v", version, ref, tc.name, tc.version, tc.valid, err)
+				}
+				if tc.version == nil {
+					if v, _, _ := unstructured.NestedString(item.Object, "spec", "sourceRef", "version"); v != "latest" {
+						t.Fatal("missing default version")
+					}
+				}
+			}
+		}
 		other := []string{"v1beta1", "v1alpha1"}[i]
 		spec := map[string]any{"pipelineRef": map[string]any{"name": "demo"}, "sourceRef": map[string]any{"repository": "fixture"}}
 		o := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "iacstack.io/" + version, "kind": "IaCStack", "metadata": map[string]any{"name": "demo-" + version, "namespace": "default"}, "spec": spec}}

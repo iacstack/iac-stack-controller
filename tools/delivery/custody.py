@@ -20,9 +20,9 @@ CPUS, IMAGES = oci["ARCHES"], oci["TARGETS"]
 SOURCE = ("candidateSHA", "candidateTree")
 BINDING = {*SOURCE, "version", "previousVersion", "run", "attempt", "controlPlaneSHA",
            "scopeSHA256", "qualificationSHA256", "documentationSHA256"}
-COMMON = {"chartSHA256", "linuxArchiveSHA256", "scanSHA256", "acceptanceSHA256",
+COMMON = {"chartSHA256", "scanSHA256", "acceptanceSHA256",
           "inventorySHA256", "localIndexSHA256"}
-PRIMARY = {"sourceSHA256", "sourceOCI", "chartOCI", "upstreamSHA256", "cliAssets"}
+PRIMARY = {"sourceSHA256", "sourceOCI", "chartOCI", "upstreamSHA256"}
 
 
 def checksum(value, prefix=""):
@@ -60,11 +60,29 @@ def descriptor(row, arch):
     checksum(annotations["vnd.docker.reference.digest"], "sha256:")
 
 
+def owned(plan, arch):
+    """The Linux ARM64 ZIP is produced and accepted on ARM64, never reconstructed on x64."""
+    return [t for t in plan["clients"] if (t == "linux/arm64") == (arch == "arm64")]
+
+
+def metadata(hashes, identity):
+    cli = gate["plugin"]
+    plan = binding(identity)
+    expected = {cli["filename"](plan["version"], t) for t in plan["clients"]}
+    need(set(hashes) == expected, "Incomplete client set")
+    for value in hashes.values():
+        checksum(value)
+    scope = dict(version=plan["version"], cliPlatforms=plan["clients"])
+    manifest = cli["manifest_bytes"](scope, hashes)
+    checksums = cli["checksum_list"]({**hashes, cli["KREW"]: digest(manifest)})
+    return {cli["KREW"]: manifest, cli["CHECKSUMS"]: checksums}
+
+
 def validate(receipt, arch, identity):
     plan = binding(identity)
     primary = PRIMARY if arch == "amd64" else set()
     need(arch in CPUS and receipt["arch"] == arch and receipt["identity"] == identity and
-         set(receipt) == {"arch", "identity", "descriptors"} | COMMON | primary,
+         set(receipt) == {"arch", "identity", "descriptors", "cliAssets"} | COMMON | primary,
          "Mixed attempt, platform or unapproved metadata")
     for key in COMMON:
         checksum(receipt[key])
@@ -74,13 +92,12 @@ def validate(receipt, arch, identity):
         for row in entries:
             descriptor(row, arch)
     if primary:
-        for key in PRIMARY - {"cliAssets"}:
+        for key in PRIMARY:
             checksum(receipt[key], "sha256:" if key.endswith("OCI") else "")
-        cli = gate["plugin"]
-        expected = {cli["filename"](plan["version"], target) for target in plan["clients"]}
-        need(set(receipt["cliAssets"]) == expected | {cli["CHECKSUMS"], cli["KREW"]}, "Incomplete CLI assets")
-        for value in receipt["cliAssets"].values():
-            checksum(value)
+    expected = {gate["plugin"]["filename"](plan["version"], t) for t in owned(plan, arch)}
+    need(set(receipt["cliAssets"]) == expected, "Wrong CLI producer set")
+    for value in receipt["cliAssets"].values():
+        checksum(value)
     need(len(encode(receipt)) <= 65536, "Oversize receipt")
 
 
@@ -115,26 +132,28 @@ def measure(folder, arch, identity):
     report = read(local / "acceptance.json")
     required = {case for case in plan["acceptance"] if
                 case.startswith(("quickstart/" + arch + "/", "native/" + arch + "/")) or
-                (arch == "amd64" and case.startswith(("install/", "upgrade-rollback/", "cli/")))}
+                case in {"cli/" + t for t in owned(plan, arch)} or
+                (arch == "amd64" and case.startswith(("install/", "upgrade-rollback/")))}
     need(report["identity"] == identity and set(report["cases"]) == required, "Wrong acceptance coverage")
     for row in report["cases"].values():
         need(row["status"] == "PASS" and row["cleanupComplete"] is True, "Failed or incomplete case")
         checksum(row["reportSHA256"])
         need(gate["sha"](local / "reports" / row["reportSHA256"]) == row["reportSHA256"], "Changed report")
     cli = gate["plugin"]
-    platform = "linux/" + arch
-    archive = local / "kubectl-plugin" / cli["filename"](plan["version"], platform)
     scope = dict(version=plan["version"], cliPlatforms=plan["clients"], **{k: identity[k] for k in SOURCE})
-    cli["verify_archive"](archive, scope, platform, identity["run"], identity["attempt"])
+    folder = local / "kubectl-plugin"
+    assets = {}
+    for target in owned(plan, arch):
+        path = folder / cli["filename"](plan["version"], target)
+        cli["verify_archive"](path, scope, target, identity["run"], identity["attempt"])
+        assets[path.name] = cli["checksum"](path)
+    need(set(assets) == {path.name for path in folder.iterdir()}, "Unreviewed local CLI asset")
     result = dict(identity=identity, arch=arch, descriptors=descriptors,
                   localIndexSHA256=before,
                   inventorySHA256=digest(encode(inventories)), chartSHA256=gate["sha"](chart),
-                  linuxArchiveSHA256=gate["sha"](archive), scanSHA256=gate["sha"](local / "scan.json"),
+                  cliAssets=assets, scanSHA256=gate["sha"](local / "scan.json"),
                   acceptanceSHA256=gate["sha"](local / "acceptance.json"))
     if arch == "amd64":
-        for target in plan["clients"]:
-            cli["verify_archive"](local / "kubectl-plugin" / cli["filename"](plan["version"], target),
-                                  scope, target, identity["run"], identity["attempt"])
         src = source["check"](local, local / "source-manifest.json")
         need(src["source_sha"] == identity["candidateSHA"] and src["source_tree"] == identity["candidateTree"]
              and src["version"] == plan["version"], "Wrong source")
@@ -146,7 +165,7 @@ def measure(folder, arch, identity):
         need(layer["mediaType"] == "application/vnd.cncf.helm.chart.content.v1.tar+gzip" and
              layer["digest"] == "sha256:" + result["chartSHA256"] and
              gate["sha"](layout / result["chartSHA256"]) == result["chartSHA256"], "Wrong chart layer")
-        result.update(cliAssets=cli["asset_hashes"](local, scope), sourceOCI=src["source_oci_digest"],
+        result.update(sourceOCI=src["source_oci_digest"],
                       sourceSHA256=gate["sha"](local / src["source_archive"]), chartOCI=chart_root["digest"],
                       upstreamSHA256=gate["sha"](local / "upstream.json"))
         need(result["sourceSHA256"] == src["source_archive_sha256"], "Source archive changed")
@@ -162,14 +181,14 @@ def join(parts, identity):
     for arch in CPUS:
         part = parts[arch]
         validate(part, arch, identity)
-        archive = gate["plugin"]["filename"](identity["version"], "linux/" + arch)
-        need(part["chartSHA256"] == first["chartSHA256"] and
-             part["linuxArchiveSHA256"] == first["cliAssets"][archive], "Different chart or Linux archive")
+        need(part["chartSHA256"] == first["chartSHA256"], "Different chart bytes")
+    hashes = {k: v for part in parts.values() for k, v in part["cliAssets"].items()}
+    hashes.update({k: digest(v) for k, v in metadata(hashes, identity).items()})
     indexes = {"chart": first["chartOCI"]}
     for name in IMAGES:
         raw = oci["combine"]({arch: parts[arch]["descriptors"][name] for arch in CPUS})
         indexes[name] = "sha256:" + digest(raw)
-    return dict(identity, digests=indexes, chartSHA256=first["chartSHA256"],
+    return dict(identity, cliAssets=hashes, digests=indexes, chartSHA256=first["chartSHA256"],
                 nativeReceipts={a: digest(encode(parts[a])) for a in CPUS},
                 **{key: first[key] for key in PRIMARY})
 

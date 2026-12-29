@@ -43,19 +43,9 @@ class Custody(unittest.TestCase):
         self.addCleanup(f.doCleanups)
         if live:
             f.run_id, f.attempt = os.environ["GITHUB_RUN_ID"], os.environ["GITHUB_RUN_ATTEMPT"]
-        f.fixture()
-        plugin = f.plugin
-        folder = f.bundle / "kubectl-plugin"
-        hashes = {}
-        for path in folder.glob("*.zip"):
-            raw = f.folder / path.name
-            path.rename(raw)
-            repro["plugin"](raw, path)
-            hashes[path.name] = plugin["checksum"](path)
-        manifest = folder / plugin["KREW"]
-        manifest.write_bytes(plugin["manifest_bytes"](f.scope, hashes))
-        hashes[manifest.name] = plugin["checksum"](manifest)
-        (folder / plugin["CHECKSUMS"]).write_bytes(plugin["checksum_list"](hashes))
+        if live:
+            f.scope["cliPlatforms"] = c["owned"]({"clients": f.scope["cliPlatforms"]}, cpus[0])
+        self.assets = f.fixture()
         self.root = f.folder
         self.identity = dict(candidateSHA="a"*40, candidateTree="b"*40, version=V, previousVersion="v0.8.5",
                              controlPlaneSHA="c"*40, run=77, attempt=1, scopeSHA256=H,
@@ -72,8 +62,11 @@ class Custody(unittest.TestCase):
             local.mkdir(mode=0o700)
             chart = local / "iacstack-controller-1.2.3.tgz"
             repro["chart"](self.root / chart.name, chart)
+            (local / "kubectl-plugin").mkdir()
+            for target in c["owned"](plan, arch):
+                name = f.plugin["filename"](V, target)
+                shutil.copyfile(f.bundle / "kubectl-plugin" / name, local / "kubectl-plugin" / name)
             if arch == "amd64":
-                shutil.copytree(f.bundle / "kubectl-plugin", local / "kubectl-plugin")
                 with tarfile.open(local / "test_source.tar.gz", "w:gz") as archive:
                     for key, value in (("SOURCE_VERSION", V), ("SOURCE_REVISION", "a"*40)):
                         item = tarfile.TarInfo("source/" + key)
@@ -87,10 +80,6 @@ class Custody(unittest.TestCase):
                 layer["mediaType"] = "application/vnd.cncf.helm.chart.content.v1.tar+gzip"
                 desc = blob(layout, encode(dict(layers=[layer])))
                 (local / "chart/index.json").write_bytes(encode(dict(manifests=[desc])))
-            else:
-                (local / "kubectl-plugin").mkdir()
-                path = next((f.bundle / "kubectl-plugin").glob("*linux-arm64.zip"))
-                shutil.copyfile(path, local / "kubectl-plugin" / path.name)
             for name in c["IMAGES"]:
                 layout = local / name
                 with patch.dict(make_layout.__globals__, SHA="a"*40):
@@ -113,7 +102,8 @@ class Custody(unittest.TestCase):
             cases = {}
             for case in plan["acceptance"]:
                 if (case.startswith(("quickstart/" + arch + "/", "native/" + arch + "/")) or
-                        (arch == "amd64" and case.startswith(("install/", "upgrade-rollback/", "cli/")))):
+                        case in {"cli/" + t for t in c["owned"](plan, arch)} or
+                        (arch == "amd64" and case.startswith(("install/", "upgrade-rollback/")))):
                     key = sha(case.encode())
                     (local / "reports" / key).write_text(case)
                     cases[case] = dict(reportSHA256=key, status="PASS", cleanupComplete=True)
@@ -128,6 +118,9 @@ class Custody(unittest.TestCase):
             self.assertEqual(index["manifests"][0]["digest"], self.frozen["digests"][target])
         self.assertNotIn(str(self.root), str(self.frozen))
         self.assertEqual(len(self.frozen["cliAssets"]), 8)
+        self.assertEqual(self.frozen["cliAssets"], self.assets)
+        self.assertEqual(len(self.parts["amd64"]["cliAssets"]), 5)
+        self.assertEqual(len(self.parts["arm64"]["cliAssets"]), 1)
 
     def test_reject_missing_and_mixed_evidence(self):
         for change in [lambda p: p.pop("arm64"), lambda p: p["arm64"]["identity"].update(attempt=2),

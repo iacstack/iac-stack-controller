@@ -12,10 +12,12 @@ branch rules or invoke the private release workflow.
    applicable documentation and all required checks. Bind their hashes to the
    workflow run and attempt. Never import release decisions from a PR.
 2. Keep each native output on its own fresh disk. Disable cache and workspace
-   export. Generate the chart and Linux archive independently on each CPU,
-   normalizing timestamps before verification. Compare both copies by digest.
-   The AMD64 producer retains all six operator ZIPs, checksums, Krew manifest,
-   chart OCI layout and corresponding source. Each producer retains the four
+   export. Generate the chart independently on each CPU, normalize tar and gzip
+   timestamps before verification, and compare both copies by digest. Give each
+   ZIP one owner. ARM64 retains the Linux ARM64 archive and AMD64 retains the
+   other five ZIPs, chart OCI layout and corresponding source. Preserve all
+   toolchain notices. Derive the exact Krew and checksum bytes from the six
+   verified archive hashes using the standard CLI packager. Each producer retains the four
    original native layouts, installed inventories, acceptance and scan files.
 3. Run the ordinary artifact, licensing, upstream, security, cleanup and
    documented install, rollback and CLI checks. The custody module consumes

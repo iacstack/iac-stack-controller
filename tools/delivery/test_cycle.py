@@ -34,6 +34,10 @@ class Delivery(unittest.TestCase):
             self.assertEqual(c.profiles.safe_trace(log), "run_341-helm-upgrade")
             log.write_text("SCENARIO run_1123\nFAIL managed-approval: Tempo esgotado: secret_data\n")
             self.assertEqual(c.profiles.safe_trace(log), "run_1123-timeout")
+            log.write_text("Managed test diagnostics: compose-manual secret_data\n"
+                           "node private apply Failed private\nmain Toolchain preparation private\n"
+                           "FAIL managed-approval: private\n")
+            self.assertEqual(c.profiles.safe_trace(log), "manual-apply-toolchain")
             log.write_text("FAIL quickstart: secret_data\nFAIL another: timeout\n")
             self.assertEqual(c.profiles.failure_detail(log, ["quickstart"]), ("quickstart", "scenario"))
 

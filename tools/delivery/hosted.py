@@ -48,6 +48,8 @@ def diagnostic(group, cases, log, code, clean, source):
         with log.open(errors="replace") as stream:
             for line in stream:
                 match = re.fullmatch(r"SOURCE ((?:(?:lab|run|suite|roles|ondemand_governance)_[0-9]{1,4}|unknown)-(?:helm-upgrade|helm-install|docker-build|kubectl|timeout|assertion|not-found|failure|unknown))", line.strip())
+                if not match:
+                    match = re.fullmatch(r"SOURCE (" + c.profiles.DETAIL + ")", line.strip())
                 if match:
                     trace = match[1]
                     break

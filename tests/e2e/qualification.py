@@ -133,19 +133,43 @@ def failure_detail(path, cases):
     return case, reason
 
 
+# Only fixture names and stage labels, never actual resource identifiers or log values.
+DETAIL = (r"(?:manual|direct|checkov|combined|opa|native|expire|unknown)-"
+          r"(?:plan|apply|validate|approval|authorize|checkov|opa|unknown)-"
+          r"(?:toolchain|command|claim|provider|permission|artifact|image|download|timeout|unknown)")
+
+
 def safe_trace(path):
     """Only a source location and a fixed error category, never a command or payload."""
     location = "unknown"
+    recipe = stage = cause = "unknown"
     with path.open(errors="replace") as stream:
         for raw in stream:
             line = raw.rstrip()
             frame = re.fullmatch(r'  File "[^"]*/tests/e2e/(?:parity/)?(lab|run|suite|roles|ondemand_governance)\.py", line ([0-9]{1,4}), in .*', line)
+            start = re.match(r"Managed test diagnostics: compose-(manual|direct|checkov|combined|opa|native|expire) ", line)
+            if start:
+                recipe = start[1]
+            if recipe != "unknown":
+                node = re.match(r"node [^ ]+ (plan|apply|validate|approval|authorize|checkov|opa) (?:Failed|Error) ", line)
+                if node and stage == "unknown":
+                    stage = node[1]
+                if cause == "unknown":
+                    for key, value in (("Toolchain preparation", "toolchain"), ("command not found", "command"),
+                                       ("claim", "claim"), ("provider", "provider"), ("forbidden", "permission"),
+                                       ("permission denied", "permission"), ("failed to load artifacts", "artifact"),
+                                       ("ImagePull", "image"), ("download", "download"), ("timeout", "timeout")):
+                        if key in line:
+                            cause = value
+                            break
             site = re.fullmatch(r"SCENARIO (run_[0-9]{1,4})", line)
             if site:
                 location = site[1]
             if frame:
                 location = frame[1] + "_" + frame[2]
             if line.startswith(("FAIL ", "AssertionError", "RuntimeError:", "subprocess.CalledProcessError:", "TimeoutError:")):
+                if recipe != "unknown":
+                    return "-".join((recipe, stage, cause))
                 for token, label in (("helm upgrade", "helm-upgrade"), ("helm install", "helm-install"),
                                      ("docker build", "docker-build"), ("kubectl", "kubectl"),
                                      ("Tempo esgotado", "timeout"), ("timeout", "timeout"),

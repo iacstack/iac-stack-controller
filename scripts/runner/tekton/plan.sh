@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
-lib=$(cd "$(dirname "$0")/.." && pwd)
+case "$IAC_TOOL" in
+  terraform|ansible) lib=$(cd "$(dirname "$0")/../../$IAC_TOOL" && pwd) ;;
+  *) echo "Unknown review adapter" >&2; exit 1 ;;
+esac
 source "$lib/plan.sh"
 decision=RequireApproval
 if [[ "$status" == 0 && "$operation" == apply ]]; then
   decision=NoChanges
   token=none
 else
-  terraform show -no-color "$WORK_DIR/change.plan" > /review/plan
+  review_text > /review/plan
   [[ -s /review/plan && $(wc -c < /review/plan) -le 524288 ]]
   iacstack approval request --plan-id "$token" --artifact plan --ttl 1h --review-file /review/plan
   cp /tmp/iacstack-approval-request /review/approval

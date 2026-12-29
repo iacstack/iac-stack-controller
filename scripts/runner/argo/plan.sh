@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 set -euo pipefail
-lib=$(cd "$(dirname "$0")/.." && pwd)
+case "$IAC_TOOL" in
+  terraform|ansible) lib=$(cd "$(dirname "$0")/../../$IAC_TOOL" && pwd) ;;
+  *) echo "Unknown review adapter" >&2; exit 1 ;;
+esac
 source "$lib/plan.sh"
-iacstack resolve --reference "$revision" --binding "$binding"
+iacstack execution binding --reference "$revision" --binding "$binding"
 : > /tmp/execution-state
 : > /tmp/execution-result
 echo "$token" > /tmp/plan-token
 # Keep identical bytes in the Argo parameter and the file used for the review digest.
-text=$(terraform show -no-color "$WORK_DIR/change.plan")
+text=$(review_text)
 [[ -n "$text" && ${#text} -lt 12000 ]]
 printf '%s' "$text" > "$WORK_DIR/review.txt"
 if [[ "$status" == 0 && "$operation" == apply ]]; then
   echo none > /tmp/plan-action
-  iacstack result --outcome NoChanges
+  iacstack execution result --outcome NoChanges
 else
   echo apply > /tmp/plan-action
-  iacstack progress --phase Waiting --reason ManualApproval
+  iacstack execution progress --phase Waiting --reason ManualApproval
 fi

@@ -16,3 +16,7 @@ if [[ "$operation" == destroy ]]; then
   [[ -s "$state" ]]
 fi
 init_args=("-backend-config=path=$state")
+
+# The volume name comes from the deployment. Every intent input belongs to the module.
+jq -e '.intent.inputs // {} | objects' <<< "$intent" > /tmp/inputs.json
+plan_args+=(-var-file=/tmp/inputs.json)

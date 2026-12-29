@@ -69,9 +69,13 @@ USER 10001:10001
 RUN test -r /usr/share/iacstack/runtime.py && test -r /usr/share/iacstack/archives.json
 
 FROM runtime-base AS runner-opentofu
+COPY --chmod=0644 LICENSES/opentofu-1.13.13.txt /usr/share/licenses/iacstack/LICENSES/opentofu-1.13.13.txt
+COPY --chmod=0644 licensing/native/opentofu-NOTICES.txt /usr/share/licenses/iacstack/engines/opentofu-NOTICES.txt
 ENV IACSTACK_TOOL=tofu
 
 FROM runtime-base AS runner-terraform
+COPY --chmod=0644 LICENSES/terraform-1.17.3.txt /usr/share/licenses/iacstack/LICENSES/terraform-1.17.3.txt
+COPY --chmod=0644 licensing/native/terraform-NOTICES.txt /usr/share/licenses/iacstack/engines/terraform-NOTICES.txt
 ENV IACSTACK_TOOL=terraform
 
 # The project, inventory and transport dependencies belong to the caller.

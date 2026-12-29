@@ -36,7 +36,18 @@ def inventory(target, config, arch):
                            preexec_fn=verify["limited_export"])
             stream.seek(0)
             binaries = ["usr/local/bin/" + name for name in ("terraform", "tofu", "iacstack")]
-            reader = FlatExport(stream, binaries)
+            inputs = {}
+            if target != "controller":
+                inputs["runtime.py"] = root / "scripts/reference/runtime.py"
+                if target == "runner-ansible":
+                    inputs["ansible.lock"] = root / "licensing/native/ansible.lock"
+                    inputs["ansible-alt.lock"] = root / "scripts/reference/ansible-alt.lock"
+                else:
+                    inputs["archives.json"] = root / "scripts/reference/archives.json"
+            reader = FlatExport(stream, binaries + ["usr/share/iacstack/" + name for name in inputs])
+        for name, path in inputs.items():
+            require(reader.digest("usr/share/iacstack/" + name) == hashlib.sha256(path.read_bytes()).hexdigest(),
+                    "Runtime input mismatch: " + name)
         packages = reader.packages(arch=arch)
         expected = json.loads((root / "licensing/native/systems.json").read_bytes())
         baseline = expected["packages"][arch + "/" + target]
@@ -57,7 +68,8 @@ def inventory(target, config, arch):
             engine = target.removeprefix("runner-")
             observed = json.loads((root / "licensing/native/observed-images.json").read_bytes())
             row, = [r for r in observed["engines"] if r["engine"] == engine and r["verifiedPlatform"] == "linux/" + arch]
-            require(hashes.get(binaries[int(engine == "opentofu")]) == row["binarySHA256"], "Engine hash differs")
+            # Engine hashes are checked on the prepared payload before running the offline lifecycle.
+            require(not any(p in reader.types for p in binaries[:2]), "Unexpected preinstalled engine")
             notice = reader.read("usr/share/licenses/iacstack/engines/" + engine + "-NOTICES.txt")
             require(notice and hashlib.sha256(notice).hexdigest() == row["noticeBundleSHA256"], "Notice hash differs")
         return dict(binaries=hashes, target=target, platform="linux/" + arch, config=config,

@@ -37,30 +37,38 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
     docker run --rm --network none --read-only "$image" --help
     continue
   fi
-  docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,mode=1777 \
-    -v "$PWD/tests/release/runner_086.sh:/smoke.sh:ro" "$image" -euc '
-      test "$(id -u)" = 10001
-      test -w "$HOME"
-      test -s /etc/ssl/certs/ca-certificates.crt
-      iacstack --help
-      git --version
-      jq --version
-      case "$1" in
-        runner-opentofu) ! command -v terraform || exit 1 ;;
-        runner-terraform) ! command -v tofu || exit 1 ;;
-      esac
-      bash /smoke.sh "$1"
-    ' bash "$target"
+  # Stage pinned inputs separately. The smoke and all executions stay offline.
+  cache=$(mktemp -d "$RUNNER_TEMP/runtime.XXXXXXXX")
+  mkdir "$cache/mirror"
+  mounts=()
   if [[ "$target" == runner-ansible ]]; then
-    docker run --rm --network none --read-only --entrypoint python \
-      -v "$PWD/tests/release/ansible_inventory.py:/verify.py:ro" \
-      -v "$PWD/licensing/native/python.json:/inventory.json:ro" "$image" /verify.py /inventory.json
+    docker run --rm --read-only --tmpfs /tmp:rw,mode=1777 --user "$(id -u):$(id -g)" \
+      -v "$cache/mirror:/mirror" --entrypoint python "$image" -I -m pip --isolated \
+      --disable-pip-version-check download --no-cache-dir --only-binary=:all: --require-hashes \
+      -r /usr/share/iacstack/ansible.lock --dest /mirror
+    mounts=(-v "$PWD/tests/release/ansible_inventory.py:/verify.py:ro"
+            -v "$PWD/licensing/native/python.json:/inventory.json:ro")
   else
     engine=${target#runner-}
+    case "$engine" in
+      terraform) tool=terraform version=1.17.3 base=https://releases.hashicorp.com/terraform/1.17.3 ;;
+      opentofu) tool=tofu version=1.13.13 base=https://github.com/opentofu/opentofu/releases/download/v1.13.13 ;;
+      *) exit 1 ;;
+    esac
+    archive="${tool}_${version}_linux_${ARCH}.zip"
+    curl --proto '=https' --proto-redir '=https' --retry 3 -fsSL "$base/$archive" -o "$cache/mirror/$archive"
+    jq -er --arg t "$tool" --arg v "$version" --arg arch "$ARCH" '.[$t][$v][$arch]' \
+      scripts/reference/archives.json | awk -v file="$cache/mirror/$archive" '{print $1 "  " file}' | sha256sum -c -
     jq -er --arg engine "$engine" --arg platform "linux/$ARCH" '
-      .engines[] | select(.engine == $engine and .verifiedPlatform == $platform) |
-      "\(.binarySHA256)  /usr/local/bin/" + (if $engine == "terraform" then "terraform" else "tofu" end) +
+      [.engines[] | select(.engine == $engine and .verifiedPlatform == $platform)] |
+      if length != 1 then error("Expected one native engine") else .[0] end |
+      "\(.binarySHA256)  /tmp/attempt/payload/bin/" + (if $engine == "terraform" then "terraform" else "tofu" end) +
       "\n\(.noticeBundleSHA256)  /usr/share/licenses/iacstack/engines/\($engine)-NOTICES.txt"
-    ' licensing/native/observed-images.json | docker run --rm --network none --read-only -i "$image" -c 'sha256sum -c -'
+    ' licensing/native/observed-images.json > "$cache/expected"
+    mounts=(-v "$cache/expected:/expected:ro")
   fi
+  docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,mode=1777 \
+    -e IACSTACK_OFFLINE_MIRROR=/mirror -v "$cache/mirror:/mirror:ro" "${mounts[@]}" \
+    -v "$PWD/tests/release/runner_086.sh:/smoke.sh:ro" \
+    -v "$PWD/tests/release/runtime_smoke.sh:/runtime-smoke.sh:ro" "$image" /runtime-smoke.sh "$target"
 done

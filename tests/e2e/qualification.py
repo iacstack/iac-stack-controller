@@ -136,7 +136,7 @@ def failure_detail(path, cases):
 # Only fixture names and stage labels, never actual resource identifiers or log values.
 DETAIL = (r"(?:manual|direct|checkov|combined|opa|native|expire|unknown)-"
           r"(?:plan|apply|validate|approval|authorize|checkov|opa|unknown)-"
-          r"(?:toolchain|command|claim|provider|permission|artifact|image|download|timeout|unknown)")
+          r"(?:toolchain|command|claim-api|claim-timeout|claim-rejected|provider|permission|artifact|image|download|timeout|unknown)")
 
 
 def safe_trace(path):
@@ -156,7 +156,9 @@ def safe_trace(path):
                     stage = node[1]
                 if cause == "unknown":
                     for key, value in (("Toolchain preparation", "toolchain"), ("command not found", "command"),
-                                       ("claim", "claim"), ("provider", "provider"), ("forbidden", "permission"),
+                                       ("confirmar o claim na API", "claim-api"),
+                                       ("prazo para obter o claim", "claim-timeout"),
+                                       ("claim rejeitado", "claim-rejected"), ("provider", "provider"), ("forbidden", "permission"),
                                        ("permission denied", "permission"), ("failed to load artifacts", "artifact"),
                                        ("ImagePull", "image"), ("download", "download"), ("timeout", "timeout")):
                         if key in line:

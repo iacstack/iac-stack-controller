@@ -38,6 +38,10 @@ class Delivery(unittest.TestCase):
                            "node private apply Failed private\nmain Toolchain preparation private\n"
                            "FAIL managed-approval: private\n")
             self.assertEqual(c.profiles.safe_trace(log), "manual-apply-toolchain")
+            log.write_text("Managed test diagnostics: compose-manual private\n"
+                           "node private apply Failed private\nmain claim rejeitado private\n"
+                           "FAIL managed-approval: private\n")
+            self.assertEqual(c.profiles.safe_trace(log), "manual-apply-claim-rejected")
             log.write_text("FAIL quickstart: secret_data\nFAIL another: timeout\n")
             self.assertEqual(c.profiles.failure_detail(log, ["quickstart"]), ("quickstart", "scenario"))
 

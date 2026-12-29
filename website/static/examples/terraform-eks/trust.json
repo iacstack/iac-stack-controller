@@ -1,0 +1,22 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": {
+        "Service": "pods.eks.amazonaws.com"
+      },
+      "Action": [
+        "sts:AssumeRole",
+        "sts:TagSession"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/eks-cluster-arn": "CLUSTER_ARN",
+          "aws:RequestTag/kubernetes-namespace": "ENGINE_NS",
+          "aws:RequestTag/kubernetes-service-account": "iacstack-runner"
+        }
+      }
+    }
+  ]
+}

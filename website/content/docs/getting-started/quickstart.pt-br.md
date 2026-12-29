@@ -188,7 +188,7 @@ Confira `5/5`. [Repita o passo 6](#review) para aguardar o próximo `DriftCheck`
 
 Quer testar outro recurso no mesmo cluster? Crie uma nova intenção apontando para outro módulo Terraform.
 
-{{< kind-example "Exemplo: crie um serviço com o HTTP Echo da HashiCorp" >}}
+{{< lab-example "Exemplo: crie um serviço com o HTTP Echo da HashiCorp" >}}
 
 Compare esta intenção com a do passo 5. Dê à nova stack o nome `echo-stack` em `metadata.name` e aponte `spec.sourceRef.path` para `examples/terraform-http-echo`. Mantenha o workflow `terraform-manual` e as mesmas permissões.
 
@@ -216,7 +216,7 @@ kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status
 kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:80/proxy/
 ```
 
-{{< kind-example "end" >}}
+{{< lab-example "end" >}}
 
 ## 8. Exclua o cluster criado com Kind {#cleanup}
 

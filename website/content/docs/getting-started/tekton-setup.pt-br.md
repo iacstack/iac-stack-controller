@@ -4,7 +4,7 @@ description: Prepare os pré-requisitos de um Quickstart com aprovação manual.
 weight: 18
 ---
 
-O [Quickstart Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) usa o runner Terraform publicado e a Pipeline pronta. O kit abaixo é para workflows personalizados e laboratórios que exigem um runner estendido.
+Os Quickstarts de Kind e EKS já incluem a Pipeline e usam o runner Terraform publicado. O kit abaixo é para workflows personalizados.
 
 [Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 
@@ -59,7 +59,7 @@ No uso avulso, comece o Bash com `set -euo pipefail`.
 
 ## Instale o Tekton Pipelines {#tekton-install}
 
-Para o [Quickstart Kind]({{< relref "/docs/getting-started/tekton-kind" >}}), instale o Tekton v1.20.0 pelo passo 2 do guia e pule o bloco abaixo. O exemplo de EKS usa a v1.18.0.
+Para Kind e EKS, siga a instalação do Tekton v1.20.0 no passo 2 do respectivo Quickstart. O bloco a seguir é exclusivo do kit.
 
 Use este bloco apenas em cluster de laboratório novo. Se já houver uma instalação compatível, siga direto para a verificação dos CRDs.
 

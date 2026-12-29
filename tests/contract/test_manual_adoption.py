@@ -121,21 +121,8 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(alias["name"], yaml.safe_load((base / "stack.yaml").read_text())["spec"]["workflowRef"]["name"])
         pipeline = yaml.safe_load((folder / "workflow.yaml").read_text())
         self.assertEqual(pipeline["metadata"], {"name": alias["pipelineRef"]["name"], "namespace": alias["namespace"]})
-        # Tekton v1.20.0 admission normalizes the gate timeout and adds empty defaults.
+        self.assertEqual(self.pipeline_digest(pipeline), alias["pipelineRef"]["sha256"])
         plan, approval, apply = pipeline["spec"]["tasks"]
-        self.assertEqual(approval["timeout"], "2h")
-        approval["timeout"] = "2h0m0s"
-        for task in (plan, apply):
-            inline = task["taskSpec"]
-            inline.setdefault("metadata", {})
-            inline.setdefault("spec", None)
-            for step in inline["steps"]:
-                step.setdefault("computeResources", {})
-        # Match Go encoding/json for the admitted Pipeline, including HTML escapes.
-        spec = json.dumps(pipeline["spec"], sort_keys=True, separators=(",", ":"))
-        for character in "<>&":
-            spec = spec.replace(character, f"\\u{ord(character):04x}")
-        self.assertEqual(hashlib.sha256(spec.encode()).hexdigest(), alias["pipelineRef"]["sha256"])
         self.assertEqual(approval["taskRef"]["kind"], "IaCStackApprovalGate")
         for task in (plan, apply):
             for step in task["taskSpec"]["steps"]:
@@ -235,6 +222,23 @@ class ManualGuides(unittest.TestCase):
             {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]},
         ])
 
+    def pipeline_digest(self, pipeline):
+        # Tekton v1.20.0 admission normalizes the gate timeout and adds empty defaults.
+        plan, approval, apply = pipeline["spec"]["tasks"]
+        self.assertEqual(approval["timeout"], "2h")
+        approval["timeout"] = "2h0m0s"
+        for task in (plan, apply):
+            inline = task["taskSpec"]
+            inline.setdefault("metadata", {})
+            inline.setdefault("spec", None)
+            for step in inline["steps"]:
+                step.setdefault("computeResources", {})
+        # Match Go encoding/json for the admitted Pipeline, including HTML escapes.
+        spec = json.dumps(pipeline["spec"], sort_keys=True, separators=(",", ":"))
+        for character in "<>&":
+            spec = spec.replace(character, f"\\u{ord(character):04x}")
+        return hashlib.sha256(spec.encode()).hexdigest()
+
     def test_eks_quickstart_engine_choices(self):
         path = "eks-labs/s3"
         for lang in ("", ".pt-br"):
@@ -248,21 +252,35 @@ class ManualGuides(unittest.TestCase):
                     script = "".join(KIND_GUIDE["blocks"](page))
                     self.assertNotIn("engine-part", page)
                     self.assertNotRegex(script, r"\$(?:REF|LAB|PLAN_ID|WORKFLOW_UID|STACK_UID)\b|\bjq\b")
-                    self.assertEqual(script.count("helm install iacstack-controller"), 1)
+                    self.assertEqual(script.count("helm upgrade --install iacstack-controller"), 1)
                     self.assertEqual(script.count("helm install argo-workflows"), int(engine == "argo"))
                     self.assertEqual(script.count("tektoncd/pipeline/"), int(engine == "tekton"))
                     self.assertNotIn("workflow.serviceAccount.create", script)
                     self.assertNotIn("--version 2.0.20", script)
                     self.assertIn(" --plan-id PLAN_ID", script)
                     prefix = "/{{% quickstart-ref %}}/website/static/examples/"
-                    files = re.findall(r'\{\{< lab-file "([^"]+)" "([^"]+)"', page)
-                    self.assertEqual({dest for _, dest in files}, {"workflow.yaml", "stack.yaml", "access.yaml"})
-                    for filename, dest in files:
+                    files = re.findall(r'lab-file "([^"]+)"', page)
+                    expected = {f"terraform-eks/{engine}/{f}.yaml" for f in ("values","resources","workflow")}
+                    expected.update("terraform-eks/" + f for f in ("trust.json","stack.yaml","bucket-stack.yaml"))
+                    self.assertEqual(set(files), expected)
+                    for filename in files:
                         self.assertTrue((ROOT / filename).is_file())
                         self.assertIn(prefix + filename, script)
-                        self.assertNotEqual(dest, "open")
-                    steps = ["contract validate workflow.yaml", "contract test workflow.yaml",
-                             "create -f access.yaml", "create -f workflow.yaml"]
+                    self.assertIn("ENGINE_NS=" + engine, script)
+                    self.assertNotRegex(page, "KIT_COMMIT|RUNNER_IMAGE_DIGEST|IACSTACK_ARGO_|cloudformation")
+                    optional = re.findall(r'{{< lab-example "(?!end).*? >}}(.*?){{< lab-example "end" >}}', page, re.S)
+                    self.assertEqual(len(optional), 3)
+                    for part, marker in zip(optional, ["aws iam create-role", "aws s3 mb", "bucket-stack.yaml"]):
+                        self.assertIn(marker, part)
+                        self.assertNotIn(marker, page.replace(part, ""))
+                    self.assertIn("aws:policy/PowerUserAccess", optional[0])
+                    self.assertIn("Status=Enabled", optional[1])
+                    self.assertIn("put-bucket-encryption", optional[1])
+                    self.assertIn("BlockPublicPolicy=true", optional[1])
+                    steps = ["aws sts get-caller-identity", "aws eks describe-cluster",
+                             "helm upgrade --install", "aws s3api head-bucket", "/resources.yaml",
+                             "aws eks create-pod-identity-association", "kubectl create -f stack.yaml",
+                             "kubectl iacstack approve sg-stack", "aws ec2 create-tags", '"destroy":true', "=Destroyed"]
                     indices = [script.index(step) for step in steps]
                     self.assertEqual(indices, sorted(indices))
                     if sys.platform != "win32":
@@ -298,7 +316,7 @@ class ManualGuides(unittest.TestCase):
                     self.assertIn(f"VERSION={version}", setup + script)
                     self.assertIn('--version "${VERSION#v}"', script)
                 else:
-                    namespace = "iacstack-system" if index == "getting-started/quickstart" else "platform-system"
+                    namespace = "iacstack-system"
                     self.assertIn("--version " + version[1:] + " -n " + namespace, script)
                     self.assertIn("/docs/getting-started/install-cli", self.page(index))
                     self.assertIn("Verified", self.page(index))
@@ -313,7 +331,7 @@ class ManualGuides(unittest.TestCase):
                     review = [create, ".approval.pending}'=true",
                               ".approval.workflowUID", ".approval.planID"]
                     completion = "execution.closure}"
-                install_cmd = "helm upgrade --install" if index == "getting-started/quickstart" else "helm install"
+                install_cmd = "helm install" if index == "eks-labs/_index" else "helm upgrade --install"
                 ordered = [install_cmd + " iacstack-controller", *review, "kubectl iacstack plan ",
                            "kubectl iacstack approve ", completion]
                 positions = [script.index(step) for step in ordered]
@@ -321,7 +339,7 @@ class ManualGuides(unittest.TestCase):
                 self.assertGreater(script.rindex("kubectl iacstack status "), positions[-1])
                 for cmd, page in (("approve", index), ("reject", reject)):
                     decisions = [b for b in KIND_GUIDE["blocks"](self.engine_page(self.page(page))) if f"kubectl iacstack {cmd} " in b]
-                    self.assertEqual(len(decisions), 2 if page in ("eks-labs/_index", "getting-started/quickstart") else 1)
+                    self.assertEqual(len(decisions), 2 if cmd == "approve" else 1)
                     for decision in decisions:
                         if index == "eks-labs/_index":
                             self.assertIn('--plan-id "$PLAN_ID"', decision)
@@ -390,6 +408,50 @@ class ManualGuides(unittest.TestCase):
         self.assertNotIn("finalizers", commands)
 
     def test_eks_s3_alias_and_identity(self):
+        folder = ROOT / "terraform-eks"
+        trust, = json.loads((folder / "trust.json").read_text())["Statement"]
+        self.assertEqual(trust["Principal"], {"Service": "pods.eks.amazonaws.com"})
+        self.assertEqual(set(trust["Action"]), {"sts:AssumeRole", "sts:TagSession"})
+        self.assertEqual(trust["Condition"]["StringEquals"], {
+            "aws:RequestTag/eks-cluster-arn": "CLUSTER_ARN",
+            "aws:RequestTag/kubernetes-namespace": "ENGINE_NS",
+            "aws:RequestTag/kubernetes-service-account": "iacstack-runner"})
+        for name in ("stack", "bucket-stack"):
+            stack = yaml.safe_load((folder / (name + ".yaml")).read_text())
+            self.assertEqual(stack["metadata"]["namespace"], "iacstack-quickstart")
+            self.assertEqual(stack["spec"]["workflowRef"]["name"], "terraform-s3")
+            src = stack["spec"]["sourceRef"]
+            self.assertRegex(src["version"], "^[0-9a-f]{40}$")
+            module = ROOT.parents[2] / src["path"]
+            self.assertIn('backend "s3"', (module / "main.tf").read_text())
+            self.assertTrue((module / ".terraform.lock.hcl").is_file())
+        for engine in ("argo", "tekton"):
+            path = folder / engine
+            values = yaml.safe_load((path / "values.yaml").read_text())
+            self.assertIs(values["controller"]["watchAllNamespaces"], True)
+            alias, = values["workflows"]
+            self.assertEqual((alias["name"], alias["namespace"], alias["serviceAccountName"]),
+                             ("terraform-s3", engine, "iacstack-runner"))
+            objects = list(yaml.safe_load_all((path / "resources.yaml").read_text()))
+            role, = [r for r in objects if r["kind"] == "ClusterRole"]
+            self.assertEqual(role["rules"], [
+                {"apiGroups": ["iacstack.io"], "resources": ["iacstacks"], "verbs": ["get"]},
+                {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]}])
+            text = (path / "workflow.yaml").read_text()
+            workflow = yaml.safe_load(text)
+            if engine == "tekton":
+                self.assertEqual(alias["pipelineRef"]["sha256"], self.pipeline_digest(workflow))
+            for marker in ("AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
+                           "states/$namespace/$stack/$stack_uid/terraform.tfstate", "use_lockfile=true",
+                           "encrypt=true", "allowed_account_ids", "del(.state_bucket)", "terraform validate"):
+                self.assertIn(marker, text)
+            self.assertLess(text.index("iacstack authorization claim"), text.index("terraform apply"))
+            self.assertNotRegex(text, "sg-stack|bucket-stack|vpc_id|AWS_SECRET_ACCESS_KEY")
+        cleanup = self.page("eks-labs/s3-cleanup")
+        self.assertIn("aws eks delete-pod-identity-association", cleanup)
+        self.assertNotIn("aws s3 rb", cleanup)
+
+    def test_legacy_eks_s3_assets(self):
         self.check_eks_flow("s3", "s3", "manual.yaml", "stack.yaml")
 
     def test_eks_pvc_alias_and_identity(self):
@@ -423,47 +485,7 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(role["rules"][1], {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]})
         self.assertEqual(results["rules"], [{"apiGroups": ["argoproj.io"], "resources": ["workflowtaskresults"], "verbs": ["create", "patch"]}])
         flow = (folder / ("quickstart-" + template)).read_text(encoding="utf-8")
-        ref, = re.findall(r"^REF=(.+)$", commands, re.M)
-        self.assertEqual(ref, "v" + yaml.safe_load(
-            (ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"])
-        self.assertIn("$REF/website/static/examples/eks-lab", commands)
-        assets = [profile, "runner.yaml", "trust.json", "claim.yaml", request, template]
         if prefix == "s3":
-            assets.extend(("reader.json", "s3.json", "ec2.json"))
-        else:
-            assets.append("ec2.json")
-        for suffix in assets:
-            if prefix != "s3" or suffix not in (profile, "claim.yaml"):
-                self.assertIn("$LAB/quickstart-" + suffix, commands)
-            else:
-                self.assertIn("adoption/argo-s3-values.yaml", commands)
-                self.assertIn("adoption/argo-s3-access.yaml", commands)
-                self.assertIn("adoption/argo-s3.yaml", commands)
-                self.assertIn("adoption/s3-intent.yaml", commands)
-            self.assertTrue((folder / ("quickstart-" + suffix)).is_file())
-        for linked in re.findall(r"/blob/([^ )]+?)/website/static/examples/eks-lab/quickstart-", "\n".join(pages)):
-            self.assertEqual(linked, ref)
-        if prefix == "s3":
-            version = ref
-            self.assertIn("--version " + ref[1:] + " -n platform-system", commands)
-        else:
-            version, = set(re.findall(r"^VERSION=(v\d+\.\d+\.\d+)$", commands, re.M))
-        self.assertIn("iacstack-runner-terraform:" + version, flow)
-        for val in stack["spec"]["sourceRef"].values():
-            self.assertIn(val, flow)
-        for marker in ("LAB_ACCOUNT_ID", "LAB_REGION", "LAB_VPC_ID"):
-            self.assertIn("s/" + marker + "/", commands)
-        self.assertIn('export AWS_PAGER=""', commands)
-        first_mutation = "aws s3 mb" if prefix == "s3" else "helm install argo-workflows"
-        self.assertLess(commands.index("aws sts get-caller-identity"), commands.index(first_mutation))
-        self.assertLess(commands.index("aws eks describe-cluster"), commands.index(first_mutation))
-        self.assertLess(commands.index("aws eks describe-pod-identity-association"), commands.index("workflow.yaml"))
-        self.assertIn("aws eks delete-pod-identity-association", commands)
-        if prefix == "s3":
-            self.assertNotRegex(commands, r"FullAccess|aws iam (attach|detach)-role-policy")
-            for policy in ("lab-ec2", "lab-s3"):
-                for action in ("put", "get", "delete"):
-                    self.assertIn(f'aws iam {action}-role-policy --role-name "$ROLE_NAME" --policy-name {policy}', commands)
             grants = yaml.safe_load((folder / "quickstart-s3.json").read_text())["Statement"]
             rules = {grant["Sid"]: grant for grant in grants}
             bucket = "arn:aws:s3:::LAB_STATE_BUCKET"
@@ -488,35 +510,53 @@ class ManualGuides(unittest.TestCase):
             self.assertIn('key=states/$stack/terraform.tfstate', flow)
             self.assertIn('-backend-config=use_lockfile=true', flow)
             self.assertNotIn("artifactGC:", flow)
-            digest = hashlib.sha256(flow.encode()).hexdigest()
-            self.assertIn(f"'{digest}  quickstart-{template}' | sha256sum -c -", commands)
-            self.assertIn("s/LAB_STATE_BUCKET/", commands)
-            self.assertIn("IACSTACK_ARGO_TOKEN", pages[1])
-            self.assertIn("IACSTACK_ARGO_URL", pages[1])
-        else:
-            self.assertNotRegex(commands, r"aws s3|FullAccess|LAB_STATE_BUCKET|IACSTACK_ARGO_")
-            self.assertIn("aws iam put-role-policy", commands)
-            self.assertIn("aws iam delete-role-policy", commands)
-            policy = yaml.safe_load((folder / "quickstart-ec2.json").read_text())
-            statements = {st["Sid"]: st for st in policy["Statement"]}
-            for st in policy["Statement"]:
-                actions = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
-                for action in actions:
-                    self.assertNotIn("*", action)
-                    if action == "sts:GetCallerIdentity" or action.startswith("ec2:Describe"):
-                        continue
-                    self.assertTrue(action.startswith("ec2:"))
-                    self.assertTrue(st["Resource"].startswith("arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:"))
-            self.assertTrue(statements["SelectLabVpc"]["Resource"].endswith("vpc/LAB_VPC_ID"))
-            self.assertEqual(statements["TagOnlyAsPartOfCreation"]["Condition"]["StringEquals"]["ec2:CreateAction"], "CreateSecurityGroup")
-            conditions = statements["ManageLabGroups"]["Condition"]
-            self.assertEqual(conditions["ArnEquals"]["ec2:Vpc"], statements["SelectLabVpc"]["Resource"])
-            for key, value in {"Project": "iacstack-lab", "Purpose": "aws-sg-validation"}.items():
-                self.assertEqual(conditions["StringEquals"]["ec2:ResourceTag/" + key], value)
-                self.assertEqual(statements["RequireLabTagsAtCreation"]["Condition"]["StringEquals"]["aws:RequestTag/" + key], value)
-            self.assertIn("--set server.enabled=false", commands)
-            self.assertLess(commands.index('"destroy":true'), commands.index("Destroyed:Verified:Confirmed"))
-            self.check_volume_cleanup(commands, "iacstack-manual-sg-state")
+            return
+        ref, = re.findall(r"^REF=(.+)$", commands, re.M)
+        self.assertEqual(ref, "v" + yaml.safe_load(
+            (ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"])
+        self.assertIn("$REF/website/static/examples/eks-lab", commands)
+        assets = [profile, "runner.yaml", "trust.json", "claim.yaml", request, template]
+        assets.append("ec2.json")
+        for suffix in assets:
+            self.assertIn("$LAB/quickstart-" + suffix, commands)
+            self.assertTrue((folder / ("quickstart-" + suffix)).is_file())
+        for linked in re.findall(r"/blob/([^ )]+?)/website/static/examples/eks-lab/quickstart-", "\n".join(pages)):
+            self.assertEqual(linked, ref)
+        version, = set(re.findall(r"^VERSION=(v\d+\.\d+\.\d+)$", commands, re.M))
+        self.assertIn("iacstack-runner-terraform:" + version, flow)
+        for val in stack["spec"]["sourceRef"].values():
+            self.assertIn(val, flow)
+        for marker in ("LAB_ACCOUNT_ID", "LAB_REGION", "LAB_VPC_ID"):
+            self.assertIn("s/" + marker + "/", commands)
+        self.assertIn('export AWS_PAGER=""', commands)
+        first_mutation = "helm install argo-workflows"
+        self.assertLess(commands.index("aws sts get-caller-identity"), commands.index(first_mutation))
+        self.assertLess(commands.index("aws eks describe-cluster"), commands.index(first_mutation))
+        self.assertLess(commands.index("aws eks describe-pod-identity-association"), commands.index("workflow.yaml"))
+        self.assertIn("aws eks delete-pod-identity-association", commands)
+        self.assertNotRegex(commands, r"aws s3|FullAccess|LAB_STATE_BUCKET|IACSTACK_ARGO_")
+        self.assertIn("aws iam put-role-policy", commands)
+        self.assertIn("aws iam delete-role-policy", commands)
+        policy = yaml.safe_load((folder / "quickstart-ec2.json").read_text())
+        statements = {st["Sid"]: st for st in policy["Statement"]}
+        for st in policy["Statement"]:
+            actions = st["Action"] if isinstance(st["Action"], list) else [st["Action"]]
+            for action in actions:
+                self.assertNotIn("*", action)
+                if action == "sts:GetCallerIdentity" or action.startswith("ec2:Describe"):
+                    continue
+                self.assertTrue(action.startswith("ec2:"))
+                self.assertTrue(st["Resource"].startswith("arn:aws:ec2:LAB_REGION:LAB_ACCOUNT_ID:"))
+        self.assertTrue(statements["SelectLabVpc"]["Resource"].endswith("vpc/LAB_VPC_ID"))
+        self.assertEqual(statements["TagOnlyAsPartOfCreation"]["Condition"]["StringEquals"]["ec2:CreateAction"], "CreateSecurityGroup")
+        conditions = statements["ManageLabGroups"]["Condition"]
+        self.assertEqual(conditions["ArnEquals"]["ec2:Vpc"], statements["SelectLabVpc"]["Resource"])
+        for key, value in {"Project": "iacstack-lab", "Purpose": "aws-sg-validation"}.items():
+            self.assertEqual(conditions["StringEquals"]["ec2:ResourceTag/" + key], value)
+            self.assertEqual(statements["RequireLabTagsAtCreation"]["Condition"]["StringEquals"]["aws:RequestTag/" + key], value)
+        self.assertIn("--set server.enabled=false", commands)
+        self.assertLess(commands.index('"destroy":true'), commands.index("Destroyed:Verified:Confirmed"))
+        self.check_volume_cleanup(commands, "iacstack-manual-sg-state")
 
 
 class ManualAdoption(unittest.TestCase):

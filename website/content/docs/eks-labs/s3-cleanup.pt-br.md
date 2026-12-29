@@ -1,104 +1,87 @@
 ---
-title: Lab avançado com S3 – Limpe o laboratório manual do EKS
-description: Destrua apenas o grupo do lab, revogue permissões e remova as instalações exclusivas.
+title: EKS · Limpeza do laboratório
 weight: 33
 ---
 
-## Confira o ambiente antes de limpar {#eks-cleanup-preflight}
-
-Volte à identidade do operador e ao terminal inicial. Use somente os IDs anotados no [preparo]({{< relref "/docs/eks-labs/s3-setup" >}}). Pare se houver divergência, execução ativa ou resultado incerto.
+No mesmo terminal, confira a conta, o cluster, a região e os UIDs antes de destruir recursos. Se houver execução ativa ou resultado incerto, pare e preserve o estado.
 
 ```bash
-set -eo pipefail
-aws s3api head-bucket --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID"
-test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
-test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
-kubectl iacstack status manual-approval-security-group -n platform-system
+kubectl config current-context
+aws sts get-caller-identity --query Account --output text
+kubectl get iacstacks -n iacstack-quickstart
 ```
 
-## 1. Destrua o grupo se foi criado {#eks-destroy}
+## Bucket opcional {#bucket}
 
-Pule este passo se rejeitou a criação. Caso contrário, confira ID e VPC do grupo e solicite a destruição. Com `Retain`, excluir a stack primeiro deixa o grupo na AWS.
+Só execute se criou a `bucket-stack`. Confira se o bucket `iacstack-example-…` desse plano está vazio e é diferente de `STATE_BUCKET`.
 
 ```bash
-unset WORKFLOW_UID PLAN_ID
-kubectl patch iacstack manual-approval-security-group -n platform-system --type merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
-kubectl -n platform-system wait iacstack/manual-approval-security-group --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=10m
+kubectl patch -f bucket-stack.yaml --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
 ```
 
-[Revise e aprove o novo plano]({{< relref "/docs/eks-labs/s3" >}}#review) apenas se ele remover o grupo exato. Volte aqui após aprovar. Aguarde `Destroyed`.
-
-## 2. Confirme o encerramento e a ausência {#eks-verify-cleanup}
-
-Como operador, exija destruição confirmada ou criação rejeitada e zero grupos com o nome do lab. Preserve state e permissões para investigação se uma verificação falhar.
-
 ```bash
-kubectl iacstack status manual-approval-security-group -n platform-system
-kubectl get iacstack manual-approval-security-group -n platform-system -o json | jq -e '
-  .status | .execution.closure == "Confirmed" and
-  (.execution.result == "Destroyed" or (.execution.intent.operation == "apply" and .result.reason == "ApprovalRejected"))'
-test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \
-  "Name=group-name,Values=iacstack-lab-manual-sg" --query 'length(SecurityGroups)' --output text)" = 0
+kubectl wait -f bucket-stack.yaml --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+  -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
+  kubectl iacstack plan bucket-stack -n iacstack-quickstart
 ```
 
-Antes de revogar acessos, confirme que não há lock ativo. Se houver, preserve os recursos e investigue a operação.
+Aprove apenas a remoção do bucket de exemplo e do bloqueio público, com `0 to add, 0 to change, 2 to destroy`. Use o novo ID.
 
 ```bash
-test "$(aws s3api list-objects-v2 --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
-  --prefix "states/manual-approval-security-group/terraform.tfstate.tflock" --query KeyCount --output text)" = 0
+kubectl iacstack approve bucket-stack -n iacstack-quickstart --plan-id PLAN_ID
 ```
 
-## 3. Remova a stack e as permissões do runner {#eks-revoke-runner}
+```bash
+kubectl wait -f bucket-stack.yaml --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m &&
+  kubectl iacstack status bucket-stack -n iacstack-quickstart
+```
 
-Confira a propriedade antes de cada exclusão. Se o preparo parou antes do fim, remova apenas o que criou.
+Confira `Verified` e `Confirmed` antes de excluir a intenção.
 
 ```bash
-unset IACSTACK_ARGO_TOKEN
-test "$(kubectl -n platform-system get iacstack manual-approval-security-group -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
+kubectl delete -f bucket-stack.yaml
+```
+
+## Security Group e associação {#eks-revoke-runner}
+
+Complete o [passo 8]({{< relref "/docs/eks-labs/s3" >}}#cleanup) antes de excluir a intenção. Se rejeitou a criação, verifique que o grupo não existe.
+
+```bash
 kubectl delete -f stack.yaml
-kubectl delete -f workflow.yaml
-kubectl delete -f "$LAB/quickstart-claim.yaml"
 ```
 
-### Somente para plataforma dedicada {#platform-only}
-
-Pare aqui se a plataforma já estava pronta. Remova somente instalações e roles que você criou.
-
-Exclua a associação do runner e apenas as duas políticas inline criadas aqui. Pare se houver outras permissões.
+Se não houver mais stacks dependentes, confira o ID criado no passo 4. Só remova a associação se foi criada por você neste laboratório.
 
 ```bash
-test "$(aws iam get-role --role-name "$ROLE_NAME" --query Role.Arn --output text)" = "$ROLE_ARN"
-test "$(aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
-  --association-id "$ASSOC_ID" --query association.roleArn --output text)" = "$ROLE_ARN"
+aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
+  --association-id "$ASSOC_ID" --query 'association.[associationId,namespace,serviceAccount,roleArn]'
+```
+
+```bash
 aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID"
-kubectl delete -f "$LAB/quickstart-runner.yaml"
-aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2
-aws iam delete-role-policy --role-name "$ROLE_NAME" --policy-name lab-s3
-test "$(aws iam list-role-policies --role-name "$ROLE_NAME" --query 'length(PolicyNames)' --output text)" = 0
-test "$(aws iam list-attached-role-policies --role-name "$ROLE_NAME" --query 'length(AttachedPolicies)' --output text)" = 0
+```
+
+## Instalação exclusiva do laboratório {#platform-only}
+
+Se o controller e os manifests são exclusivos deste teste, remova-os depois de preservar as evidências. Confira antes se o namespace `iacstack-quickstart` e as permissões não são compartilhados.
+
+```bash
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-eks/$ENGINE_NS/workflow.yaml
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-eks/$ENGINE_NS/resources.yaml
+helm uninstall iacstack-controller -n iacstack-system
+```
+
+Preserve instalações compartilhadas, o bucket de estado e a role fornecida. Para recursos dedicados, remova também os históricos, Secrets de revisão, PVCs e o motor após conferir seus proprietários. Guarde versões do estado pelo prazo definido pela equipe. Não apague locks ativos.
+
+{{< lab-example "Opcional · Remover a role criada no passo 4" >}}
+
+Use apenas para a role temporária criada pelo exemplo. Confira o ARN e confirme que nenhuma outra associação usa a role.
+
+```bash
+[[ "$ROLE_NAME" == iacstack-lab-"$ENGINE_NS"-* &&
+   "$ROLE_ARN" == "arn:aws:iam::$ACCOUNT_ID:role/$ROLE_NAME" ]] &&
+aws iam detach-role-policy --role-name "$ROLE_NAME" --policy-arn arn:aws:iam::aws:policy/PowerUserAccess &&
 aws iam delete-role --role-name "$ROLE_NAME"
 ```
 
-## 4. Revogue a leitura e desinstale {#eks-revoke-reader}
-
-Confira a identidade de leitura exclusiva antes de excluí-la.
-
-```bash
-test "$(aws iam get-role --role-name "$READER_ROLE" --query Role.Arn --output text)" = "$READER_ARN"
-test "$(aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
-  --association-id "$READER_ID" --query association.roleArn --output text)" = "$READER_ARN"
-aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$READER_ID"
-aws iam delete-role-policy --role-name "$READER_ROLE" --policy-name lab-review
-aws iam delete-role --role-name "$READER_ROLE"
-```
-
-Desinstale apenas as releases do lab. Confirme que os dois IDs de associação desapareceram.
-
-```bash
-helm uninstall iacstack-controller -n platform-system
-helm uninstall argo-workflows -n argo-workflows
-aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" --query 'associations[].associationId'
-aws s3api list-object-versions --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" --query 'length(Versions || `[]`)'
-```
-
-O cluster original, os CRDs e o bucket versionado permanecem. Os custos continuam. Quando a retenção permitir, cancele uploads multipart incompletos e remova versões e marcadores de exclusão **apenas deste bucket do lab** no console S3, exclua o bucket vazio e confirme a ausência. Siga o processo da plataforma para o cluster.
+{{< lab-example "end" >}}

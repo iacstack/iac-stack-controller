@@ -2,7 +2,7 @@
 {{- if and (in (slice "terraform-nginx/stack.yaml" "terraform-http-echo/stack.yaml") $file) (ne (partial "quickstart-ref.html" .) "main") -}}
   {{- $file = printf "%s/stack-preview.yaml" (path.Dir $file) -}}
 {{- end -}}
-{{- if not (findRE "^((kind|eks|tekton)-lab|adoption|terraform-nginx(/tekton)?|terraform-http-echo)/[a-z0-9-]+[.](yaml|json)$" $file) -}}
+{{- if not (findRE "^((kind|eks|tekton)-lab|adoption|terraform-nginx(/tekton)?|terraform-http-echo|terraform-eks(/(argo|tekton))?)/[a-z0-9-]+[.](yaml|json)$" $file) -}}
   {{- errorf "Unsupported lab file %s" $file -}}
 {{- else -}}
   {{- $source := readFile (printf "static/examples/%s" $file) -}}

@@ -4,7 +4,7 @@ description: Prepare an approved workflow/v1 kit, runner and state before the qu
 weight: 21
 ---
 
-Use this **preview** for EKS or Tekton only. The v0.8.5 Controller and plugin are unchanged. The platform prepares one protected kit per target before registration. No extended image is published here.
+This preview is for custom workflows. The Kind and EKS quickstarts already use the published runner.
 
 1. Use the [reviewed file layout](https://github.com/iacstack/iac-stack-controller/tree/dc56cd72a34bcd82127c4e69eccd380755f8ddbd/references/adoption). Copy the [v0.8.5 scripts](https://github.com/iacstack/iac-stack-controller/tree/v0.8.5/examples/orchestration/v1) unchanged. Add the preview’s `guard/runner.py`. Its only job is to verify the approved scope and call the standard runner. Plan includes checkout, init and validate. Apply requires an exclusive Controller claim and verifies convergence.
 2. In `workflow/platform.json`, map `public-roots` to `https://github.com/iacstack/iac-stack-controller.git` with only `references/adoption/security-group` allowed. Pin the SHA in the intent. For PVC instead, use the [hello root with a provider lock]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-kit) at an earlier approved module commit, under the `quickstart` alias. Pin that commit as `MODULE_COMMIT` before committing the kit. The source and kit commits are distinct.

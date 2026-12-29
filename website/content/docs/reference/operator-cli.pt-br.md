@@ -81,7 +81,7 @@ O histórico cobre somente o motor e namespace registrados atualmente. Mudanças
 
 - `status` lê recursos do IaC Stack. `steps` e `artifacts` leem o Workflow no Argo. Para logs, permita também listar pods e ler `pods/log` no namespace da execução.
 - No [Kind]({{< relref "/docs/getting-started/quickstart" >}}#review) e no [EKS com PVC]({{< relref "/docs/eks-labs" >}}#review), `plan` lê o texto incluído no Workflow. Quem puder ler o Workflow verá o texto. Use dados de exemplo.
-- No [laboratório avançado com S3]({{< relref "/docs/eks-labs/s3" >}}#review), o plano é externo. Para baixar o artefato e aprovar, configure `IACSTACK_ARGO_URL` com HTTPS confiável e `IACSTACK_ARGO_TOKEN` com um token de curta duração. A listagem de artefatos não faz download.
+- No [Quickstart EKS]({{< relref "/docs/eks-labs/s3" >}}#review), o S3 guarda o estado. A revisão vem do Workflow no Argo ou de um Secret imutável no Tekton.
 - Estes guias usam `IaCStackApproval`. O revisor precisa de permissão para criar a decisão. Confira a execução e o ID exato do plano antes de decidir. A CLI verifica o digest da prévia ao ler e aprovar o plano desses exemplos. Se a leitura falhar ou a identidade mudar, pare e refaça a revisão. A autorização técnica e o claim continuam obrigatórios antes da alteração.
 
 Veja [aprovação]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) e [diagnóstico]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).

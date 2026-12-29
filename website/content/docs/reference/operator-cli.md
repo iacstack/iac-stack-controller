@@ -81,7 +81,7 @@ History covers only the currently recorded engine and namespace. Incompatible bi
 
 - `status` reads IaC Stack resources. On Argo, `steps` and `artifacts` read the Workflow. Logs also require permission to list pods and read `pods/log` in the execution namespace.
 - On [Kind]({{< relref "/docs/getting-started/quickstart" >}}#review) and [EKS with a PVC]({{< relref "/docs/eks-labs" >}}#review), `plan` reads text embedded in the Workflow. Anyone who can read the Workflow can see that text. Use sample data.
-- In [the advanced S3 lab]({{< relref "/docs/eks-labs/s3" >}}#review), the plan is external. For download and approval, set `IACSTACK_ARGO_URL` to the trusted HTTPS endpoint and `IACSTACK_ARGO_TOKEN` to a short-lived token. Listing artifacts does not download their contents.
+- In the [EKS Quickstart]({{< relref "/docs/eks-labs/s3" >}}#review), S3 stores state. Review text comes from the Argo Workflow or an immutable Tekton Secret.
 - These guides use `IaCStackApproval`. The reviewer needs permission to create a decision. Check the execution and exact plan ID before deciding. The plugin verifies the preview digest when reading and approving these plans. If retrieval fails or identity changes, stop and repeat the review. Technical authorization and claim are still required before mutation.
 
 See [approval]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) and [troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).

@@ -7,7 +7,7 @@ Choose your workflow engine and backend from the [Quickstarts](https://iacstack.
 - **Kind or existing test cluster · PVC:** Deploy NGINX with Terraform using [Argo](https://iacstack.io/docs/getting-started/quickstart/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-kind/).
 - **EKS · S3:** [Argo](https://iacstack.io/docs/eks-labs/s3/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-eks/). Create one AWS security group without rules with Terraform. AWS charges apply.
 
-Confirm the Kubernetes context, namespace, runner identity and backend before creating an intent. Argo uses a reviewed template. The Tekton EKS lab requires the [platform kit and extended runner](https://iacstack.io/docs/getting-started/tekton-setup/). Validate the generated Pipeline offline, review the rendered file and register it in the execution namespace.
+Confirm the Kubernetes context, namespace, runner identity and backend before creating an intent. The EKS lab uses Pod Identity and a private S3 state bucket with either engine. Both quickstarts use the published Terraform runner.
 
 Read the plan for the current workflow UID. Approve or reject its exact plan ID. Verify the resource through its API and follow the guide through cleanup. With `Retain`, deleting the stack alone leaves the managed resource in place.
 

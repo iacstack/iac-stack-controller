@@ -188,7 +188,7 @@ Check for `5/5`. [Repeat step 6](#review) to wait for the next `DriftCheck`. The
 
 Want to try another resource on the same cluster? Create a new intent that points to a different Terraform module.
 
-{{< kind-example "Example: create a service with HashiCorp HTTP Echo" >}}
+{{< lab-example "Example: create a service with HashiCorp HTTP Echo" >}}
 
 Compare this intent with step 5. Set `metadata.name` to `echo-stack` and `spec.sourceRef.path` to `examples/terraform-http-echo`. Keep the same `terraform-manual` workflow and permissions.
 
@@ -216,7 +216,7 @@ kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status
 kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:80/proxy/
 ```
 
-{{< kind-example "end" >}}
+{{< lab-example "end" >}}
 
 ## 8. Delete the cluster created with Kind {#cleanup}
 

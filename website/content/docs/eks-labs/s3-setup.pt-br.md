@@ -1,219 +1,46 @@
 ---
-title: Lab avançado com S3 – Prepare o sandbox EKS
-description: Configure backend privado, identidade do workflow e acesso à revisão do quickstart manual.
+title: EKS · Pré-requisitos de acesso e armazenamento
 weight: 31
 ---
 
-**v0.8.5.** Comece após a [verificação do plugin]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta nova no Linux ou WSL com Bash, AWS CLI v2, kubectl, Helm 3+, curl, sed, jq e sha256sum.
+Use este guia com o [Quickstart EKS]({{< relref "/docs/eks-labs/s3" >}}). Mantenha a mesma sessão Bash. O operador precisa instalar o chart e os CRDs, consultar o cluster e o bucket e ter `eks:CreatePodIdentityAssociation` e `iam:PassRole` para associar a role. Só o exemplo opcional de criação exige gerenciar a role.
 
-> Use uma conta descartável e um cluster EKS Auto Mode exclusivo. Há custos de AWS. Isole o bucket e limite o uso da ServiceAccount. [Confira as permissões de EC2 e S3]({{< relref "/docs/eks-labs/s3-troubleshooting" >}}#least-privilege).
+## EKS Pod Identity {#eks-identity}
 
-Exija EKS Pod Identity com tags de sessão, nós Linux amd64, acesso a GitHub, GHCR, Terraform Registry e AWS, e namespaces livres. Combine com a plataforma um acesso HTTPS privado confiável ao Argo Server e um token temporário de revisão. O Helm sozinho não fornece esse acesso. O operador precisa instalar recursos no cluster e gerenciar roles IAM, PassRole, S3 e associações do EKS.
-
-## 1. Confirme a identidade antes de criar recursos {#eks-identity}
-
-Comece com kubectl conectado e AWS CLI configurada para a sandbox e `AWS_REGION`. Reserve namespaces livres para o lab. Guarde os identificadores para a [limpeza]({{< relref "/docs/eks-labs/s3-cleanup" >}}).
+Use EKS Auto Mode ou instale o [Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) nos nós Linux. Confirme acesso a GitHub, GHCR, registros de imagens e provedores, STS, EC2 e S3. Na verificação abaixo, o nome do motor vem do passo 2.
 
 ```bash
-set -eo pipefail
-umask 077
-export AWS_PAGER=""
-read -rp 'EKS cluster: ' EKS_CLUSTER
-AWS_ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
-ARN="arn:aws:eks:$AWS_REGION:$AWS_ACCOUNT_ID:cluster/$EKS_CLUSTER"
-ENDPOINT=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.endpoint --output text)
-test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
-LAB_VPC_ID=$(aws eks describe-cluster --name "$EKS_CLUSTER" --query cluster.resourcesVpcConfig.vpcId --output text)
+aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" \
+  --namespace "$ENGINE_NS" --service-account iacstack-runner \
+  --query 'associations[].associationId'
 ```
 
-## 2. Crie um bucket privado com versionamento {#eks-bucket}
-
-O Terraform grava state e lock em `states/`. O Argo grava artefatos privados em `artifacts/`. Espere `Enabled`.
+Se encontrar uma associação, substitua `EXISTING_ID` e confira a role. Se divergir, pare. Preserve associações preexistentes.
 
 ```bash
-LAB_ID=$(date +%s)
-IACSTACK_BUCKET="iacstack-lab-$AWS_ACCOUNT_ID-$LAB_ID"
-aws s3 mb "s3://$IACSTACK_BUCKET" --region "$AWS_REGION"
-aws s3api put-public-access-block --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
-  --public-access-block-configuration 'BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true'
-aws s3api put-bucket-versioning --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
-  --versioning-configuration Status=Enabled
-aws s3api get-bucket-versioning --region "$AWS_REGION" --bucket "$IACSTACK_BUCKET" \
-  --expected-bucket-owner "$AWS_ACCOUNT_ID" --query Status --output text
+aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
+  --association-id EXISTING_ID --query 'association.[namespace,serviceAccount,roleArn,disableSessionTags]'
 ```
 
-Confira proprietário, bloqueio de acesso público e criptografia padrão. Espere os quatro controles ativados e `AES256` (SSE-S3). Pare se o bucket exigir KMS.
+## Role do runner {#eks-runner-role}
+
+A [relação de confiança](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html) usa `sts:AssumeRole` e `sts:TagSession` com as tags do ARN do cluster, namespace e ServiceAccount. O [JSON do passo 4]({{< relref "/docs/eks-labs/s3" >}}#step-4) é um modelo. Não substitua a confiança de uma role compartilhada.
+
+- **Estado** — permita listar o bucket e ler e gravar o estado em `states/`. Permita criar, ler e excluir o lock `.tflock`. Para SSE-KMS, confira também a política da chave e as permissões de criptografia, descriptografia e geração de chave de dados.
+- **Security Group** — permita consultar a VPC, grupos, regras e tags, criar e excluir grupos, gerenciar tags e remover a regra de saída padrão.
+- **Outros módulos** — ajuste as permissões para os recursos desejados. `PowerUserAccess` é amplo e não garante operações do IAM como `iam:PassRole` para uma EC2 com instance profile. SCPs, limites e políticas dos recursos continuam valendo.
+
+## Bucket de estado {#eks-bucket}
+
+Use a mesma região do cluster. Na consulta de localização, `None` significa `us-east-1`. Confirme `Enabled`, quatro valores `true` e criptografia. Não altere um bucket compartilhado para executar o laboratório.
 
 ```bash
-aws s3api get-public-access-block --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID"
-aws s3api get-bucket-encryption --bucket "$IACSTACK_BUCKET" --expected-bucket-owner "$AWS_ACCOUNT_ID" \
-  --query 'ServerSideEncryptionConfiguration.Rules[].ApplyServerSideEncryptionByDefault.SSEAlgorithm'
+aws s3api get-bucket-location --bucket "$STATE_BUCKET" --expected-bucket-owner "$ACCOUNT_ID"
+aws s3api get-bucket-versioning --bucket "$STATE_BUCKET" --query Status
+aws s3api get-public-access-block --bucket "$STATE_BUCKET"
+aws s3api get-bucket-encryption --bucket "$STATE_BUCKET"
 ```
 
-## 3. Instale Argo e a conta do runner {#eks-argo}
+## Volume de trabalho {#eks-manifests}
 
-Instale o Argo Workflows com autenticação do cliente. Mantenha o Argo Server interno.
-
-```bash
-helm install argo-workflows argo-workflows \
-  --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
-  --namespace argo-workflows --create-namespace \
-  --set server.secure=true --set 'server.authModes[0]=client' --wait --timeout 5m
-```
-
-[Confira os manifestos](https://github.com/iacstack/iac-stack-controller/tree/v0.8.5/website/static/examples/eks-lab). A conta do runner pode criar e atualizar resultados das etapas.
-
-```bash
-REF=v0.8.5
-LAB="https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/eks-lab"
-kubectl create -f "$LAB/quickstart-runner.yaml"
-kubectl -n argo-workflows get serviceaccount iacstack-aws-sg
-```
-
-## 4. Crie a role temporária do runner {#eks-runner-role}
-
-Revise as [condições das tags de sessão](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html). Confira o cluster, namespace e a conta do runner.
-
-```bash
-curl -fsSL "$LAB/quickstart-trust.json" -o trust-template.json
-sed -e "s|LAB_CLUSTER_ARN|$ARN|" -e "s/LAB_CLUSTER_NAME/$EKS_CLUSTER/" \
-  -e "s/LAB_SERVICE_ACCOUNT/iacstack-aws-sg/" trust-template.json > trust.json
-cat trust.json
-```
-
-Crie a role e confira o ARN.
-
-```bash
-ROLE_NAME="iacstack-lab-sg-$LAB_ID"
-ROLE_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$ROLE_NAME" \
-  --assume-role-policy-document file://trust.json --query Role.Arn --output text)
-printf '%s\n' "$ROLE_ARN"
-[[ "$ROLE_ARN" == "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$ROLE_NAME" ]] || exit 1
-```
-
-Confira as duas políticas inline antes de conceder acesso. A [política EC2](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-ec2.json) limita mudanças à VPC do lab e aos grupos com tags `Project=iacstack-lab` e `Purpose=aws-sg-validation`. Preserve as duas tags. Confira a conta, a região e a VPC.
-
-```bash
-curl -fsSL "$LAB/quickstart-ec2.json" -o ec2-template.json
-sed -e "s/LAB_ACCOUNT_ID/$AWS_ACCOUNT_ID/g" -e "s/LAB_REGION/$AWS_REGION/g" \
-  -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" ec2-template.json > ec2.json
-cat ec2.json
-```
-
-A [política S3](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-s3.json) permite acesso ao estado do workspace padrão, ao lock e a quatro caminhos de artefatos neste bucket exclusivo. Só o lock pode ser excluído pelo runner. Confira os nomes do bucket e dos objetos.
-
-```bash
-curl -fsSL "$LAB/quickstart-s3.json" -o s3-template.json
-sed "s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" s3-template.json > s3.json
-cat s3.json
-```
-
-Conceda apenas essas duas políticas à nova role. Compare os documentos retornados com os arquivos locais. A lista de políticas gerenciadas anexadas deve estar vazia.
-
-```bash
-aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --policy-document file://ec2.json
-aws iam put-role-policy --role-name "$ROLE_NAME" --policy-name lab-s3 --policy-document file://s3.json
-aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name lab-ec2 --query PolicyDocument
-aws iam get-role-policy --role-name "$ROLE_NAME" --policy-name lab-s3 --query PolicyDocument
-aws iam list-attached-role-policies --role-name "$ROLE_NAME" --query 'AttachedPolicies[].PolicyArn'
-```
-
-Associe a role ao runner e anote o ID da associação.
-
-```bash
-ASSOC_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
-  --cluster-name "$EKS_CLUSTER" --namespace argo-workflows --service-account iacstack-aws-sg \
-  --role-arn "$ROLE_ARN" --query association.associationId --output text)
-printf '%s %s %s\n' "$ROLE_ARN" "$ASSOC_ID" "$IACSTACK_BUCKET"
-```
-
-Confira conta de serviço, role e tags de sessão ativas.
-
-```bash
-aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$ASSOC_ID" \
-  --query 'association.[namespace,serviceAccount,roleArn,disableSessionTags]'
-```
-
-## 5. Permita que o Argo Server leia a revisão {#eks-reader-role}
-
-Use uma role separada que leia só `artifacts/aws-sg/*/review.txt`. Preserve a privacidade do plano salvo e do state. Confira as duas políticas antes de prosseguir.
-
-```bash
-SERVER_SA=$(kubectl -n argo-workflows get deployment argo-workflows-server -o jsonpath='{.spec.template.spec.serviceAccountName}')
-[[ -n "$SERVER_SA" && "$SERVER_SA" != default && "$SERVER_SA" != iacstack-aws-sg ]] || exit 1
-READER_ROLE="iacstack-lab-review-$LAB_ID"
-sed -e "s|LAB_CLUSTER_ARN|$ARN|" -e "s/LAB_CLUSTER_NAME/$EKS_CLUSTER/" \
-  -e "s/LAB_SERVICE_ACCOUNT/$SERVER_SA/" trust-template.json > reader-trust.json
-curl -fsSL "$LAB/quickstart-reader.json" | sed "s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" > reader.json
-cat reader-trust.json reader.json
-```
-
-Crie a role de leitura e conceda a política de revisão.
-
-```bash
-READER_ARN=$(aws iam create-role --region "$AWS_REGION" --role-name "$READER_ROLE" \
-  --assume-role-policy-document file://reader-trust.json --query Role.Arn --output text)
-test "$READER_ARN" = "arn:aws:iam::${AWS_ACCOUNT_ID}:role/$READER_ROLE"
-aws iam put-role-policy --region "$AWS_REGION" --role-name "$READER_ROLE" \
-  --policy-name lab-review --policy-document file://reader.json
-```
-
-Associe a role de leitura e confirme a identidade do servidor.
-
-```bash
-READER_ID=$(aws eks create-pod-identity-association --region "$AWS_REGION" \
-  --cluster-name "$EKS_CLUSTER" --namespace argo-workflows --service-account "$SERVER_SA" \
-  --role-arn "$READER_ARN" --query association.associationId --output text)
-printf '%s %s\n' "$READER_ARN" "$READER_ID"
-```
-
-```bash
-aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --association-id "$READER_ID" \
-  --query 'association.[namespace,serviceAccount,roleArn,disableSessionTags]'
-```
-
-Reinicie somente esse servidor dedicado para ativar o Pod Identity.
-
-```bash
-kubectl -n argo-workflows rollout restart deployment/argo-workflows-server
-kubectl -n argo-workflows rollout status deployment/argo-workflows-server --timeout=5m
-```
-
-Antes de usar o endpoint privado, confira se o novo pod do servidor recebeu as duas variáveis de Pod Identity. Mesmo após um rollout bem-sucedido, `review.txt` pode ficar inacessível.
-
-```bash
-kubectl -n argo-workflows get pods -o json |
-  jq -e --arg sa "$SERVER_SA" '[.items[] | select(.spec.serviceAccountName==$sa and .metadata.deletionTimestamp==null)] |
-    length>0 and all(.[]; [.spec.containers[].env[]?.name] | contains(["AWS_CONTAINER_CREDENTIALS_FULL_URI","AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE"]))'
-```
-
-## 6. Prepare dois manifestos locais {#eks-manifests}
-
-Confira o checksum do template antes de preencher os dados do lab. O runner baixa a [configuração Terraform](https://github.com/iacstack/iac-stack-controller/blob/cf03c988831ea640e7a9899b109e499ba6b5aa9a/website/static/examples/eks-lab/terraform/security-group/main.tf) da revisão fixada.
-
-```bash
-curl -fsSL "$LAB/quickstart-manual.yaml" -o quickstart-manual.yaml
-echo '4137d26bc74bd88c31ab473ecaea983896d7dc318fb51938fd49ca7e940746c6  quickstart-manual.yaml' | sha256sum -c -
-sed -e "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g" -e "s/LAB_STATE_BUCKET/$IACSTACK_BUCKET/g" \
-  -e "s/LAB_REGION/$AWS_REGION/g" -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" quickstart-manual.yaml > workflow.yaml
-curl -fsSL "$LAB/quickstart-stack.yaml" | sed "s/LAB_VPC_ID/$LAB_VPC_ID/" > stack.yaml
-kubectl apply --dry-run=server -f workflow.yaml
-cat stack.yaml
-```
-
-Confira a VPC e o alias `manual-aws-sg`. Mantenha os arquivos privados e continue neste terminal.
-
-## Permissões do revisor {#reviewer}
-
-Após instalar o controller, rode estas verificações como revisor. Exija `yes` em todas. Volte à identidade do operador antes de enviar a stack.
-
-```bash
-kubectl auth can-i get iacstacks.iacstack.io -n platform-system
-kubectl auth can-i watch iacstacks.iacstack.io -n platform-system
-kubectl auth can-i list iacstacks.iacstack.io -n platform-system
-kubectl auth can-i create iacstackapprovals.iacstack.io -n platform-system
-kubectl auth can-i get workflows.argoproj.io -n argo-workflows
-kubectl auth can-i list pods -n argo-workflows
-kubectl auth can-i get pods -n argo-workflows
-kubectl auth can-i get pods --subresource=log -n argo-workflows
-```
+Use uma StorageClass padrão privada, com provisionamento dinâmico de volumes ReadWriteOnce. Confira o CSI e o agendamento na mesma zona. O runner precisa escrever como UID/GID 10001. Para Tekton com EBS, valide `fsGroup: 10001` no pod template da plataforma se o volume não permitir escrita. O volume por execução guarda checkout, provider e plano. O estado durável fica no [backend S3](https://developer.hashicorp.com/terraform/language/backend/s3).

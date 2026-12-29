@@ -1,0 +1,346 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: terraform-s3
+  namespace: tekton
+spec:
+  params:
+  - name: intent
+    type: string
+  tasks:
+  - name: plan
+    params:
+    - name: iacstack-contract-role
+      value: v1.plan
+    - name: intent
+      value: $(params.intent)
+    - name: uid
+      value: $(context.pipelineRun.uid)
+    - name: workflow
+      value: $(context.pipelineRun.name)
+    taskSpec:
+      params:
+      - name: iacstack-contract-role
+        type: string
+      - name: intent
+        type: string
+      - name: uid
+        type: string
+      - name: workflow
+        type: string
+      results:
+      - name: signal
+        type: string
+      - name: decision
+        type: string
+      - name: plan-id
+        type: string
+      steps:
+      - command:
+        - bash
+        - -c
+        env:
+        - name: INTENT
+          value: $(params.intent)
+        - name: WORKFLOW
+          value: $(params.workflow)
+        - name: IACSTACK_WORKFLOW_UID
+          value: $(params.uid)
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+        imagePullPolicy: IfNotPresent
+        name: main
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - name: review
+          mountPath: /review
+        args:
+        - |
+          set -euo pipefail
+          umask 077
+          intent=$(iacstack intent read)
+          namespace=$(jq -er '.intent.namespace' <<< "$intent")
+          stack=$(jq -er '.intent.stack' <<< "$intent")
+          stack_uid=$(jq -er '.intent.uid' <<< "$intent")
+          module=$(jq -er '.intent.sourceRef.path' <<< "$intent")
+          operation=$(jq -er '.intent.operation' <<< "$intent")
+          intent_hash=$(jq -er '.intentHash' <<< "$intent")
+          [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
+          [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
+          repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
+          version=$(jq -er '.intent.sourceRef.version' <<< "$intent")
+          pinned=$(jq -r '.pinnedReference // ""' <<< "$intent")
+          [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ ]]
+          [[ "$version" =~ ^[0-9a-f]{40}$ ]]
+          [[ -z "$pinned" || "$pinned" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
+          source_dir="/workspace/work/source/$module"
+          # Fetch once. The approval and apply use this exact checkout on the PipelineRun PVC.
+          git init -q /workspace/work/source
+          git -C /workspace/work/source sparse-checkout set -- "$module"
+          # A retry or drift check may already be bound to an immutable commit.
+          ref="${pinned:-$version}"
+          GIT_TERMINAL_PROMPT=0 git -C /workspace/work/source fetch -q --depth 1 "$repo" "$ref"
+          git -C /workspace/work/source checkout -q --detach FETCH_HEAD
+          revision=$(git -C /workspace/work/source rev-parse HEAD)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$version" == "$revision" ]]
+          [[ -z "$pinned" || "$pinned" == "$revision" ]]
+          [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
+          git -C /workspace/work/source diff --quiet HEAD -- "$module"
+          # Use only Pod Identity. The role is associated with the execution ServiceAccount.
+          test -n "${AWS_CONTAINER_CREDENTIALS_FULL_URI:-}"
+          test -s "${AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE:-/dev/null}"
+          export AWS_EC2_METADATA_DISABLED=true
+          bucket=$(jq -er '.intent.inputs.state_bucket' <<< "$intent")
+          account=$(jq -er '.intent.inputs.account_id' <<< "$intent")
+          region=$(jq -er '.intent.inputs.region' <<< "$intent")
+          [[ "$bucket" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
+          [[ "$account" =~ ^[0-9]{12}$ && "$region" =~ ^[a-z][a-z]-[a-z0-9-]+-[0-9]+$ && "$region" == "${AWS_REGION:-$region}" ]]
+          key="states/$namespace/$stack/$stack_uid/terraform.tfstate"
+          binding="s3://$bucket/$key"
+          plan_args=()
+          if [[ "$operation" == destroy ]]; then
+            plan_args+=(-destroy)
+          fi
+          previous=$(jq -r '.binding // empty' <<< "$intent")
+          [[ -z "$previous" || "$previous" == "$binding" ]]
+          plan_token() {
+            local digest
+            digest=$(sha256sum /workspace/work/change.plan)
+            printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
+          }
+          cd "$source_dir"
+          jq -e '.intent.inputs | del(.state_bucket)' <<< "$intent" > /tmp/inputs.json
+          terraform init -no-color -input=false -lockfile=readonly \
+            -backend-config="bucket=$bucket" -backend-config="key=$key" \
+            -backend-config="region=$region" -backend-config="allowed_account_ids=[\"$account\"]" \
+            -backend-config=encrypt=true -backend-config=use_lockfile=true
+          if [[ -n "$previous" || "$operation" == destroy ]]; then
+            terraform state pull > /tmp/state.json
+            test -s /tmp/state.json
+          fi
+          terraform validate -no-color
+          status=0
+          terraform plan -var-file=/tmp/inputs.json -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}" -out=/workspace/work/change.plan || status=$?
+          [[ "$status" == 0 || "$status" == 2 ]]
+          decision=RequireApproval
+          token=$(plan_token)
+          if [[ "$status" == 0 && "$operation" == apply ]]; then
+            decision=NoChanges
+            token=none
+          else
+            terraform show -no-color /workspace/work/change.plan > /review/plan
+            [[ -s /review/plan && $(wc -c < /review/plan) -le 524288 ]]
+            iacstack approval request --plan-id "$token" --artifact plan --ttl 1h --review-file /review/plan
+            cp /tmp/iacstack-approval-request /review/approval
+            jq -n --arg name "review-$WORKFLOW" --arg uid "$IACSTACK_WORKFLOW_UID" \
+              --arg id "$token" --rawfile plan /review/plan \
+              '{apiVersion:"v1",kind:"Secret",immutable:true,metadata:{name:$name,annotations:{
+                "iacstack.io/run-uid":$uid,"iacstack.io/plan-id":$id}},data:{plan:($plan|@base64)}}' > /review/secret
+          fi
+          jq -cn --arg workflow "$WORKFLOW" --arg uid "$IACSTACK_WORKFLOW_UID" \
+            --arg intentHash "$intent_hash" --arg reference "$revision" --arg binding "$binding" \
+            --arg decision "$decision" '{workflow:$workflow,uid:$uid,intentHash:$intentHash,
+              reference:$reference,binding:$binding,decision:$decision}' > /review/signal
+          printf %s "$decision" > /tekton/results/decision
+          printf %s "$token" > /tekton/results/plan-id
+      - name: publish
+        image: curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
+        command:
+        - sh
+        - -c
+        args:
+        - |
+          set -eu
+          test -f /review/secret || exit 0
+          umask 077
+          sa=/var/run/secrets/kubernetes.io/serviceaccount
+          printf 'Authorization: Bearer %s\n' "$(cat "$sa/token")" |
+            curl -fsS --cacert "$sa/ca.crt" -H @- -H 'Content-Type: application/json' \
+              --data-binary @/review/secret -o /review/receipt \
+              "https://kubernetes.default.svc/api/v1/namespaces/$(cat "$sa/namespace")/secrets"
+        securityContext:
+          runAsUser: 10001
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: review
+          mountPath: /review
+      - name: signal
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+        command:
+        - bash
+        - -c
+        args:
+        - |
+          set -euo pipefail
+          if [[ -f /review/approval ]]; then
+            digest=$(sha256sum /review/plan)
+            jq -ce --arg digest "${digest%% *}" --slurpfile receipt /review/receipt \
+              --slurpfile approval /review/approval \
+              '. + {planID:$approval[0].planID,approval:$approval[0],secretUID:$receipt[0].metadata.uid,
+                reviewDigest:$digest}' /review/signal > /tekton/results/signal
+          else
+            cp /review/signal /tekton/results/signal
+          fi
+        securityContext:
+          runAsUser: 10001
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: review
+          mountPath: /review
+      volumes:
+      - name: review
+        emptyDir: {}
+      workspaces:
+      - name: work
+    workspaces:
+    - name: work
+      workspace: work
+  - name: approval
+    params:
+    - name: iacstack-contract-role
+      value: v1.approval
+    - name: plan-id
+      value: $(tasks.plan.results.plan-id)
+    taskRef:
+      apiVersion: iacstack.io/v1alpha1
+      kind: IaCStackApprovalGate
+    timeout: 2h
+    when:
+    - input: $(tasks.plan.results.decision)
+      operator: in
+      values:
+      - RequireApproval
+  - name: apply
+    params:
+    - name: iacstack-contract-role
+      value: v1.apply
+    - name: intent
+      value: $(params.intent)
+    - name: uid
+      value: $(context.pipelineRun.uid)
+    - name: workflow
+      value: $(context.pipelineRun.name)
+    - name: plan-id
+      value: $(tasks.plan.results.plan-id)
+    runAfter:
+    - approval
+    taskSpec:
+      params:
+      - name: iacstack-contract-role
+        type: string
+      - name: intent
+        type: string
+      - name: uid
+        type: string
+      - name: workflow
+        type: string
+      - name: plan-id
+        type: string
+      results:
+      - name: result
+        type: string
+      steps:
+      - command:
+        - bash
+        - -c
+        env:
+        - name: INTENT
+          value: $(params.intent)
+        - name: WORKFLOW
+          value: $(params.workflow)
+        - name: IACSTACK_WORKFLOW_UID
+          value: $(params.uid)
+        - name: TOKEN
+          value: $(params.plan-id)
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+        imagePullPolicy: IfNotPresent
+        name: main
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        args:
+        - |
+          set -euo pipefail
+          umask 077
+          intent=$(iacstack intent read)
+          namespace=$(jq -er '.intent.namespace' <<< "$intent")
+          stack=$(jq -er '.intent.stack' <<< "$intent")
+          stack_uid=$(jq -er '.intent.uid' <<< "$intent")
+          module=$(jq -er '.intent.sourceRef.path' <<< "$intent")
+          operation=$(jq -er '.intent.operation' <<< "$intent")
+          intent_hash=$(jq -er '.intentHash' <<< "$intent")
+          [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
+          [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
+          repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
+          version=$(jq -er '.intent.sourceRef.version' <<< "$intent")
+          pinned=$(jq -r '.pinnedReference // ""' <<< "$intent")
+          [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ ]]
+          [[ "$version" =~ ^[0-9a-f]{40}$ ]]
+          [[ -z "$pinned" || "$pinned" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
+          source_dir="/workspace/work/source/$module"
+          revision=$(git -C /workspace/work/source rev-parse HEAD)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$version" == "$revision" ]]
+          [[ -z "$pinned" || "$pinned" == "$revision" ]]
+          [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
+          git -C /workspace/work/source diff --quiet HEAD -- "$module"
+          # Use only Pod Identity. The role is associated with the execution ServiceAccount.
+          test -n "${AWS_CONTAINER_CREDENTIALS_FULL_URI:-}"
+          test -s "${AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE:-/dev/null}"
+          export AWS_EC2_METADATA_DISABLED=true
+          bucket=$(jq -er '.intent.inputs.state_bucket' <<< "$intent")
+          account=$(jq -er '.intent.inputs.account_id' <<< "$intent")
+          region=$(jq -er '.intent.inputs.region' <<< "$intent")
+          [[ "$bucket" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]]
+          [[ "$account" =~ ^[0-9]{12}$ && "$region" =~ ^[a-z][a-z]-[a-z0-9-]+-[0-9]+$ && "$region" == "${AWS_REGION:-$region}" ]]
+          key="states/$namespace/$stack/$stack_uid/terraform.tfstate"
+          binding="s3://$bucket/$key"
+          plan_args=()
+          if [[ "$operation" == destroy ]]; then
+            plan_args+=(-destroy)
+          fi
+          previous=$(jq -r '.binding // empty' <<< "$intent")
+          [[ -z "$previous" || "$previous" == "$binding" ]]
+          plan_token() {
+            local digest
+            digest=$(sha256sum /workspace/work/change.plan)
+            printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
+          }
+          cd "$source_dir"
+          [[ "$(plan_token)" == "$TOKEN" ]]
+          iacstack authorization claim --token "$TOKEN" --timeout 30s
+          jq -e '.intent.inputs | del(.state_bucket)' <<< "$intent" > /tmp/inputs.json
+          terraform apply -lock-timeout=30s -input=false -no-color /workspace/work/change.plan
+          terraform plan -var-file=/tmp/inputs.json -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}"
+          iacstack result --outcome Verified
+          cp /tmp/execution-result /tekton/results/result
+      workspaces:
+      - name: work
+    when:
+    - input: $(tasks.plan.results.decision)
+      operator: in
+      values:
+      - RequireApproval
+    workspaces:
+    - name: work
+      workspace: work
+  workspaces:
+  - name: work

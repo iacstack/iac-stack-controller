@@ -1,0 +1,18 @@
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStack
+metadata:
+  name: bucket-stack
+  namespace: iacstack-quickstart
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: examples/terraform-aws-bucket
+    version: "79d0e7a5bf151c959a86c0eb3af55662a1e585f1"
+  workflowRef:
+    name: terraform-s3
+  inputs:
+    account_id: "ACCOUNT_ID"
+    region: "AWS_REGION"
+    state_bucket: "STATE_BUCKET"
+  lifecycle:
+    deletionPolicy: Retain

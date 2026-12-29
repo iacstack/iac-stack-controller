@@ -1,0 +1,168 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: ansible-reference
+spec:
+  entrypoint: run
+  serviceAccountName: iacstack-runner
+  activeDeadlineSeconds: 1800
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+  arguments:
+    parameters:
+      - name: intent
+  # A separate private work volume is created for each Workflow, not each Stack.
+  volumeClaimTemplates:
+    - metadata:
+        name: work
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 2Gi
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumes:
+    - name: reference
+      configMap:
+        name: ansible-reference-kit
+  templates:
+    - name: run
+      steps:
+        - - name: prepare
+            template: prepare
+        - - name: check
+            template: check
+        - - name: authorization
+            template: authorization
+        - - name: apply
+            template: apply
+
+    - name: prepare
+      outputs:
+        parameters:
+          - name: execution-binding
+            globalName: execution-binding
+            valueFrom:
+              path: /tmp/resolved-source
+      container:
+        # The operator replaces this deliberately non-published image in the overlay.
+        image: localhost/ansible-reference-runner:configure-me
+        imagePullPolicy: IfNotPresent
+        command: [python, /reference/runner.py]
+        args: [prepare]
+        env:
+          - name: INTENT
+            value: "{{workflow.parameters.intent}}"
+          - name: WORKFLOW
+            value: "{{workflow.name}}"
+          - name: IACSTACK_WORKFLOW_UID
+            value: "{{workflow.uid}}"
+          - name: PYTHONDONTWRITEBYTECODE
+            value: "1"
+        volumeMounts:
+          - name: reference
+            mountPath: /reference
+            readOnly: true
+          - name: work
+            mountPath: /work
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+
+    - name: check
+      container:
+        # The operator replaces this deliberately non-published image in the overlay.
+        image: localhost/ansible-reference-runner:configure-me
+        imagePullPolicy: IfNotPresent
+        command: [python, /reference/runner.py]
+        args: [check]
+        env:
+          - name: INTENT
+            value: "{{workflow.parameters.intent}}"
+          - name: WORKFLOW
+            value: "{{workflow.name}}"
+          - name: IACSTACK_WORKFLOW_UID
+            value: "{{workflow.uid}}"
+          - name: PYTHONDONTWRITEBYTECODE
+            value: "1"
+        volumeMounts:
+          - name: reference
+            mountPath: /reference
+            readOnly: true
+          - name: work
+            mountPath: /work
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+
+    - name: authorization
+      outputs:
+        parameters:
+          - name: authorization-request
+            globalName: authorization-request
+            valueFrom:
+              path: /tmp/authorization-request
+      container:
+        # The operator replaces this deliberately non-published image in the overlay.
+        image: localhost/ansible-reference-runner:configure-me
+        imagePullPolicy: IfNotPresent
+        command: [python, /reference/runner.py]
+        args: [authorization]
+        env:
+          - name: INTENT
+            value: "{{workflow.parameters.intent}}"
+          - name: WORKFLOW
+            value: "{{workflow.name}}"
+          - name: IACSTACK_WORKFLOW_UID
+            value: "{{workflow.uid}}"
+          - name: PYTHONDONTWRITEBYTECODE
+            value: "1"
+        volumeMounts:
+          - name: reference
+            mountPath: /reference
+            readOnly: true
+          - name: work
+            mountPath: /work
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+
+    - name: apply
+      outputs:
+        parameters:
+          - name: execution-result
+            globalName: execution-result
+            valueFrom:
+              path: /tmp/execution-result
+      container:
+        # The operator replaces this deliberately non-published image in the overlay.
+        image: localhost/ansible-reference-runner:configure-me
+        imagePullPolicy: IfNotPresent
+        command: [python, /reference/runner.py]
+        args: [apply]
+        env:
+          - name: INTENT
+            value: "{{workflow.parameters.intent}}"
+          - name: WORKFLOW
+            value: "{{workflow.name}}"
+          - name: IACSTACK_WORKFLOW_UID
+            value: "{{workflow.uid}}"
+          - name: PYTHONDONTWRITEBYTECODE
+            value: "1"
+        volumeMounts:
+          - name: reference
+            mountPath: /reference
+            readOnly: true
+          - name: work
+            mountPath: /work
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]

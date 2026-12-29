@@ -1,0 +1,19 @@
+{
+  "contract": {
+    "authorization": true,
+    "controllerClaim": true
+  },
+  "namespaceMode": "stack",
+  "templateRef": {
+    "name": "ansible-reference"
+  },
+  "serviceAccountName": "iacstack-runner",
+  "parameters": {
+    "input": {"intent": "intent"},
+    "output": {
+      "executionBinding": "execution-binding",
+      "authorizationRequest": "authorization-request",
+      "executionResult": "execution-result"
+    }
+  }
+}

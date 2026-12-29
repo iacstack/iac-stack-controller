@@ -61,6 +61,8 @@ COPY licensing/native/terraform-NOTICES.txt /usr/share/licenses/iacstack/engines
 # Preinstalled engine stages above are used only by the legacy test harness.
 FROM runner-base AS runtime-base
 USER root
+# Create searchable notice directories before COPY --chmod=0644 writes files.
+RUN install -d -m 0755 /usr/share/licenses/iacstack/engines /usr/share/licenses/iacstack/LICENSES
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --chmod=0644 scripts/reference/runtime.py scripts/reference/archives.json /usr/share/iacstack/
 COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
@@ -71,11 +73,13 @@ RUN test -r /usr/share/iacstack/runtime.py && test -r /usr/share/iacstack/archiv
 FROM runtime-base AS runner-opentofu
 COPY --chmod=0644 LICENSES/opentofu-1.13.13.txt /usr/share/licenses/iacstack/LICENSES/opentofu-1.13.13.txt
 COPY --chmod=0644 licensing/native/opentofu-NOTICES.txt /usr/share/licenses/iacstack/engines/opentofu-NOTICES.txt
+RUN test -r /usr/share/licenses/iacstack/engines/opentofu-NOTICES.txt
 ENV IACSTACK_TOOL=tofu
 
 FROM runtime-base AS runner-terraform
 COPY --chmod=0644 LICENSES/terraform-1.17.3.txt /usr/share/licenses/iacstack/LICENSES/terraform-1.17.3.txt
 COPY --chmod=0644 licensing/native/terraform-NOTICES.txt /usr/share/licenses/iacstack/engines/terraform-NOTICES.txt
+RUN test -r /usr/share/licenses/iacstack/engines/terraform-NOTICES.txt
 ENV IACSTACK_TOOL=terraform
 
 # The project, inventory and transport dependencies belong to the caller.
@@ -93,8 +97,10 @@ RUN apt-get update \
 COPY --from=cli-build /iacstack /usr/local/bin/iacstack
 COPY --from=go-source /legal/ /usr/share/licenses/iacstack/
 ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-RUN chmod 0755 /usr/share/iacstack
+RUN chmod 0755 /usr/share/iacstack /usr/share/licenses/iacstack/LICENSES \
+    && chmod 0644 /usr/share/licenses/iacstack/LICENSES/lockfile-0.12.2.txt
 USER 10001:10001
+RUN test -r /usr/share/licenses/iacstack/LICENSES/lockfile-0.12.2.txt
 RUN test -r /usr/share/iacstack/runtime.py && test -r /usr/share/iacstack/ansible.lock && test -r /usr/share/iacstack/ansible-alt.lock
 ENTRYPOINT ["bash"]
 

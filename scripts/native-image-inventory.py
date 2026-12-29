@@ -19,7 +19,7 @@ docker, state = verify["docker"], verify["container_state"]
 
 
 def inventory(target, config, arch):
-    image = "iacstack-" + target + ":v0.8.6"
+    image = "iacstack-" + target + ":" + os.environ["VERSION"]
     info, = json.loads(docker("image", "inspect", image))
     require(info["Id"] == config and info["Architecture"] == arch and info["Os"] == "linux",
             "Native image identity mismatch")
@@ -80,9 +80,18 @@ def inventory(target, config, arch):
 
 
 if __name__ == "__main__":
-    name, digest = sys.argv[1:]
+    name, digest, *evidence = sys.argv[1:]
     require(name in ("controller", "runner-terraform", "runner-opentofu", "runner-ansible"), "Unknown image")
     data = inventory(name, digest, os.environ["ARCH"])
+    if name in ("runner-terraform", "runner-opentofu"):
+        observed, = evidence
+        tool = "terraform" if name == "runner-terraform" else "tofu"
+        value, path = Path(observed).read_text().split()
+        require(verify["HEX"].fullmatch(value) and path == "/tmp/attempt/payload/bin/" + tool,
+                "Missing verified runtime executable")
+        data["runtimeBinarySHA256"] = value
+    else:
+        require(not evidence, "Unexpected runtime evidence")
     path = Path(os.environ["RUNNER_TEMP"]) / (name + "-inventory.json")
     raw = json.dumps(data, sort_keys=True, indent=2).encode()
     with path.open("xb") as out:

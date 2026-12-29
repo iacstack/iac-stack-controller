@@ -350,7 +350,7 @@ class SourcePackager(unittest.TestCase):
             (repo/'scripts').mkdir(parents=True)
             (repo/'licensing').mkdir()
             cache.mkdir()
-            for name in ('package-corresponding-source.sh', 'check-source-inputs.py', 'collect-upstream-sources.py'):
+            for name in ('package-corresponding-source.sh', 'release_profile.py', 'check-source-inputs.py', 'collect-upstream-sources.py'):
                 shutil.copyfile(ROOT/'scripts'/name, repo/'scripts'/name)
             (repo/'go.mod').write_text('module example.invalid/iac-stack-controller\n\ngo 1.26.12\n')
             (repo/'go.sum').write_text('')

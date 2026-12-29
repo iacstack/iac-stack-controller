@@ -2,7 +2,8 @@
 set -euo pipefail
 
 images=(controller runner-opentofu runner-terraform)
-if [[ "${VERSION:-}" == v0.8.6 ]]; then
+profile=$(python3 -B "$(dirname "${BASH_SOURCE[0]}")/../../scripts/release_profile.py" "$VERSION")
+if [[ "$profile" == native ]]; then
   images+=(runner-ansible)
 fi
 targets=("${images[@]}" chart)
@@ -66,13 +67,13 @@ layout_digest() {
 
 check_bundle() {
   local d name digest
-  jq -e --arg version "$VERSION" '
+  jq -e --arg version "$VERSION" --arg profile "$profile" '
     .version == $version and
     (.source_sha | test("^[a-f0-9]{40}$")) and
     (.source_tree | test("^[a-f0-9]{40}$")) and
     (.chart_archive_sha256 | test("^[a-f0-9]{64}$")) and
     (.digests | keys == (["chart","controller","runner-opentofu","runner-terraform"] +
-      (if $version == "v0.8.6" then ["runner-ansible"] else [] end) | sort))' "$BUNDLE/manifest.json" >/dev/null
+      (if $profile == "native" then ["runner-ansible"] else [] end) | sort))' "$BUNDLE/manifest.json" >/dev/null
   [[ "$(hash "$BUNDLE/iacstack-controller-${VERSION#v}.tgz")" == \
     "$(jq -er .chart_archive_sha256 "$BUNDLE/manifest.json")" ]] || die 'Chart archive hash does not match.'
   for name in "${targets[@]}"; do
@@ -82,6 +83,9 @@ check_bundle() {
     [[ "$(hash "$d/blobs/sha256/${digest#sha256:}")" == "${digest#sha256:}" ]] ||
       die "OCI manifest bytes do not match: $name"
   done
+  if [[ "$profile" == native ]]; then
+    bash "$(dirname "${BASH_SOURCE[0]}")/check-native-chart.sh" "$BUNDLE/iacstack-controller-${VERSION#v}.tgz" "$VERSION"
+  fi
   # The .tgz given to the tester must be the exact layer that will be copied.
   digest="$(layout_digest "$BUNDLE/chart")"
   jq -e --arg digest "sha256:$(hash "$BUNDLE/iacstack-controller-${VERSION#v}.tgz")" '
@@ -90,7 +94,7 @@ check_bundle() {
   if [[ -f licensing/release-review.json ]] || jq -e 'has("source_archive")' "$BUNDLE/manifest.json" >/dev/null; then
     python3 "$source_helper" check --bundle "$BUNDLE" --manifest "$BUNDLE/manifest.json" >/dev/null
   fi
-  if [[ "$VERSION" == v0.8.6 && "${1:-}" != assembling ]]; then
+  if [[ "$profile" == native && "${1:-}" != assembling ]]; then
     jq -e 'has("upstream_sources")' "$BUNDLE/manifest.json" >/dev/null || die 'Missing native source receipt'
   fi
   if jq -e 'has("upstream_sources")' "$BUNDLE/manifest.json" >/dev/null; then
@@ -112,7 +116,7 @@ package_bundle() (
   source_archive=$(bash scripts/package-corresponding-source.sh "$BUNDLE" "$VERSION" | tail -n 1)
   python3 "$source_helper" create --bundle "$BUNDLE" --archive "$(basename "$source_archive")" \
     --revision "$product_sha" --tree "$(git rev-parse 'HEAD^{tree}')" --version "$VERSION" >/dev/null
-  if [[ "$VERSION" == v0.8.6 ]]; then
+  if [[ "$profile" == native ]]; then
     [[ -n "${IACSTACK_PRODUCT_SHA:-}" && -n "${IACSTACK_NATIVE:-}" ]] || die 'Private native producers required'
     GITHUB_SHA="$product_sha" python3 -B .github/ci/native-oci.py assemble "$IACSTACK_NATIVE" "$BUNDLE"
     for arch in amd64 arm64; do
@@ -191,7 +195,7 @@ load_bundle() (
     oras cp --from-oci-layout --to-plain-http "$BUNDLE/$target@$digest" "$ref"
     [[ "$(oras manifest fetch --plain-http --descriptor "$ref" | jq -er .digest)" == "$digest" ]] ||
       die "Local registry digest mismatch: $target"
-    if [[ "$VERSION" == v0.8.6 ]]; then
+    if [[ "$profile" == native ]]; then
       case "$(uname -m):${ARCH:-}" in
         x86_64:amd64|aarch64:arm64) ;;
         *) die 'Native host required' ;;
@@ -282,6 +286,6 @@ case "${1:-}" in
   package) package_bundle ;;
   check) check_version; check_bundle ;;
   load-local) load_bundle ;;
-  promote) [[ "$VERSION" != v0.8.6 ]] || die 'Use the protected release cycle'; promote_bundle ;;
+  promote) [[ "$profile" != native ]] || die 'Use the protected release cycle'; promote_bundle ;;
   *) die 'Usage: release-bundle.sh verify-kind|package|check|load-local|promote' ;;
 esac

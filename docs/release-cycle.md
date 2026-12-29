@@ -83,9 +83,11 @@ Recover from a failed scan, acceptance or transport by retaining the private dir
 | Public docs | After verified Latest, check the bilingual preview and merge the documentation PR. Dispatch `gh workflow run documentation.yml --ref main -f publish=true`. Verify the homepage, installation, migration, engine requirements, API, license and language links at the official domain. |
 
 
-## Controller v0.8.6 native distribution
+## Controller native distribution from v0.8.6
 
-Use the ordinary private workflow above. The v0.8.5 hosted dispatcher remains bound to its own release. Review the workflow changes under G3. Record G1 on protected main in `licensing/release-scopes/v0.8.6.json` with the selected SHA and tree, previous version `v0.8.5`, `platforms` in order `linux/amd64`, `linux/arm64`, all six CLI platforms and explicit unchanged-provider cloud exclusion. Keep the required Kind Argo and Tekton cases for Terraform and OpenTofu, four packaged installs and both Argo upgrades and rollbacks from the published AMD64 baseline. Pull request previews do not approve scope or delivery.
+Use the ordinary private workflow above. The v0.8.5 hosted dispatcher remains bound to its own release. Review the workflow changes under G3. Record G1 on protected main in `licensing/release-scopes/<version>.json` with the selected SHA and tree, previous version `v0.8.5`, `platforms` in order `linux/amd64`, `linux/arm64`, all six CLI platforms and explicit unchanged-provider cloud exclusion. Keep the required Kind Argo and Tekton cases for Terraform and OpenTofu, four packaged installs and both Argo upgrades and rollbacks from the published AMD64 baseline. Pull request previews do not approve scope or delivery.
+
+For v0.8.7 use the published v0.8.5 baseline. The suspended v0.8.6 is not an intermediate upgrade. The release input controls all image labels, CLI names, source pairing and both Helm package version flags. Verify the actual package with `bash .github/ci/check-native-chart.sh iacstack-controller-0.8.7.tgz v0.8.7` and compare the tag with the verified controller index. Record the prepared Terraform and OpenTofu binary hashes separately from installed files.
 
 Provision restricted X64 and ARM64 Linux workers with separate disposable Docker daemons and the same approved private volume. Both need Buildx, skopeo, ORAS, Helm, kubectl, Kind, jq, Go and Python 3.12 with PyYAML. Place the reviewed Argo chart under `tools/argo-workflows-2.0.20.tgz` on the volume. The harness checks its hash. Preserve the pinned Trivy archive and [corresponding source inputs](../licensing/native/README.md).
 

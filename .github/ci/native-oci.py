@@ -13,7 +13,7 @@ def need(value, message):
         raise ValueError(message)
 
 
-def inspect(folder, arch, *, revision=None, joined=False, expected=None):
+def inspect(folder, arch, *, version=None, revision=None, joined=False, expected=None):
     def blob(desc, parse=True):
         digest = desc["digest"]
         need(re.fullmatch(r"sha256:[0-9a-f]{64}", digest), "Invalid digest")
@@ -44,7 +44,7 @@ def inspect(folder, arch, *, revision=None, joined=False, expected=None):
     need(config["os"] == "linux" and config["architecture"] == arch, "Wrong config platform")
     labels = config["config"]["Labels"]
     need(labels["org.opencontainers.image.revision"] == (revision or os.environ["GITHUB_SHA"])
-         and labels["org.opencontainers.image.version"] == "v0.8.6", "Image identity mismatch")
+         and labels["org.opencontainers.image.version"] == (version or os.environ["VERSION"]), "Image identity mismatch")
     for layer in runtime["layers"]:
         blob(layer, False)
     proofs = set()

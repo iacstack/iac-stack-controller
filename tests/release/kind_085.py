@@ -154,7 +154,9 @@ def argo_examples(cluster, cli, images, legacy, version_tag=NEW, runtime=False):
     k('create', 'configmap', 'nginx-module', '-n', ARGO, '--from-file=' + str(WEB / 'main.tf'),
       '--from-file=' + str(WEB / 'index.html'))
     k('patch', 'configmap', 'nginx-module', '-n', ARGO, '--type=merge', '-p', '{"immutable":true}')
-    manifests = EXAMPLES / version_tag
+    # Runtime tests use frozen migration inputs and load only the selected local images.
+    fixture_tag = 'v0.8.6' if runtime else version_tag
+    manifests = EXAMPLES / fixture_tag
     run(cli, 'contract', 'validate', manifests / 'workflow.yaml')
     for manifest, tool in [(manifests / 'workflow.yaml', 'terraform'), (manifests / 'quickstart-manual.yaml', 'opentofu')]:
         for obj in yaml.safe_load_all(manifest.read_text()):
@@ -167,7 +169,7 @@ def argo_examples(cluster, cli, images, legacy, version_tag=NEW, runtime=False):
                 containers = [t['container'] for t in obj['spec']['templates'] if 'container' in t]
                 require(len(containers) == 4, 'Missing runner step')
                 for c in containers:
-                    require(c['image'] == f'ghcr.io/iacstack/iacstack-runner-{tool}:{version_tag}', 'Wrong version')
+                    require(c['image'] == f'ghcr.io/iacstack/iacstack-runner-{tool}:{fixture_tag}', 'Wrong version')
                     c.update(image=images['runner-' + tool], imagePullPolicy='Never')
                     if runtime:
                         require(c['command'] == ['bash', '-c'], 'Unexpected native script')

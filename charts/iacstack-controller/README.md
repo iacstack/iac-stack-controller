@@ -2,7 +2,7 @@
 
 <img src="../../website/static/brand/logo.svg" alt="IaC Stack Controller" width="300" />
 
-**v0.8.6 preview.** Wait for a qualified release before installing its OCI chart and matching Linux amd64 or arm64 images. The chart installs the controller, immutable configuration, controller ServiceAccount and RBAC, ClusterIP metrics Service and seven CRDs. Install the execution engine, trusted templates, runner identity, state and artifact storage separately.
+**v0.8.7 candidate.** The packaged chart receives its version and appVersion at build time. Rendering the source directory directly retains the older metadata. Wait for a qualified release before installing its OCI chart and matching Linux amd64 or arm64 images. The chart installs the controller, immutable configuration, controller ServiceAccount and RBAC, ClusterIP metrics Service and seven CRDs. Install the execution engine, trusted templates, runner identity, state and artifact storage separately.
 
 ## Preview the manual approval configuration
 
@@ -31,7 +31,7 @@ Rendering leaves the cluster unchanged. After installing the qualified chart, co
 
 ## Resolve a workflow name
 
-A static alias in `workflows` always takes precedence. A failed static lookup or unavailable alias blocks the attempt. Never fall through to a same-name native definition. Check collisions before removing an alias. If the stack omits `workflowRef`, a static default is required. The shipped defaults use the `iacstack` alias with `namespaceMode: stack` and `iacstack-executor` in the stack namespace. Use an explicit `namespace` for fixed placement.
+A static alias in `workflows` always takes precedence. A failed static lookup or unavailable alias blocks the attempt. Never fall through to a same-name native definition. Check collisions before removing an alias. Supply either `workflowRef` or its alias `pipelineRef`. Omitting both requires a static default. A fresh installation with empty lists creates a native Argo profile in `argo` for the external account `iacstack-runner`. On upgrade, supply reviewed values explicitly. The historical alias `iacstack` and account `iacstack-executor` apply only when configured. Use an explicit `namespace` for fixed placement.
 
 With `nativeWorkflows`, a name outside the static catalog resolves to a WorkflowTemplate (Argo) or Pipeline (Tekton, experimental) in the configured namespace. Set `workflows: []` for native-only operation and supply names explicitly. The controller watches native definitions and checks the live object and runner identity at reservation. Adding a compatible definition needs no Helm change. Reserve writes for trusted maintainers. Use external admission to constrain names, sources, inputs and images. Protect runner permissions and require the execution contract for approval, review integrity and technical claims.
 

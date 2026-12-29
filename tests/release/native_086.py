@@ -11,7 +11,7 @@ from pathlib import Path
 from quickstarts_080 import check
 
 ROOT = Path(__file__).resolve().parents[2]
-VERSION = "v0.8.6"
+VERSION = os.environ["VERSION"]
 cli = runpy.run_path(str(ROOT / ".github/ci/release-cli.py"))
 
 
@@ -30,8 +30,10 @@ def prepare(base, arch):
     binary.chmod(0o700)
     chart = ROOT / "charts/iacstack-controller"
     subprocess.run(["helm", "lint", chart, "--strict"], check=True)
-    subprocess.run(["helm", "package", chart, "-d", base], check=True)
-    check(binary, base / "iacstack-controller-0.8.6.tgz", VERSION)
+    subprocess.run(["helm", "package", chart, "--version", VERSION[1:], "--app-version", VERSION, "-d", base], check=True)
+    archive = base / f"iacstack-controller-{VERSION[1:]}.tgz"
+    subprocess.run(["bash", ROOT / ".github/ci/check-native-chart.sh", archive, VERSION], check=True)
+    check(binary, archive, VERSION)
 
 
 if __name__ == "__main__":
@@ -42,7 +44,7 @@ if __name__ == "__main__":
     if sys.argv[1] == "prepare":
         prepare(folder, target)
     elif sys.argv[1] == "offline":
-        check(folder / "kubectl-iacstack", folder / "iacstack-controller-0.8.6.tgz", VERSION)
+        check(folder / "kubectl-iacstack", folder / f"iacstack-controller-{VERSION[1:]}.tgz", VERSION)
     elif sys.argv[1] == "kind":
         from kind_085 import exercise
         exercise(folder, "argo", version_tag=VERSION, runtime=True)

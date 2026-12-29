@@ -24,6 +24,10 @@ class ProducerTests(unittest.TestCase):
         def api(path):
             return run if path == "actions/runs/11" else jobs
         with patch.dict(cycle.g, read=lambda _: producer, gh=api):
+            with self.assertRaisesRegex(ValueError, "Missing successful native producer"):
+                cycle.verify_producer(ROOT, "v1.2.3")
+            jobs["jobs"].extend(dict(name="Private release / native / " + arch, conclusion="success")
+                                for arch in ("amd64", "arm64"))
             cycle.verify_producer(ROOT, "v1.2.3")
             jobs["jobs"][0]["conclusion"] = "skipped"
             with self.assertRaises(ValueError):

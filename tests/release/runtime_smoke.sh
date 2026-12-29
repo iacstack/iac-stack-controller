@@ -26,6 +26,7 @@ if [[ "$1" == runner-ansible ]]; then
 else
   test "$(command -v "$IACSTACK_TOOL")" = "$root/payload/bin/$IACSTACK_TOOL"
   sha256sum -c /expected
+  sha256sum "$root/payload/bin/$IACSTACK_TOOL"
   case "$1" in
     runner-opentofu) ! command -v terraform || exit 1 ;;
     runner-terraform) ! command -v tofu || exit 1 ;;

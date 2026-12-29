@@ -28,6 +28,7 @@ jobs:
       contents: read
     outputs:
       candidate: ${{ steps.select.outputs.candidate }}
+      profile: ${{ steps.select.outputs.profile }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,6 +41,8 @@ jobs:
           test "$ENABLED" = true || { echo "Configure approved private storage and restricted runner group first"; exit 1; }
           [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           candidate=$(jq -er --arg version "$VERSION" 'select(.status=="approved" and .gate=="G1" and .version==$version) | .candidateSHA | select(test("^[0-9a-f]{40}$"))' "licensing/release-scopes/$VERSION.json")
+          profile=$(python3 -B scripts/release_profile.py "$VERSION")
+          echo "profile=$profile" >> "$GITHUB_OUTPUT"
           echo "candidate=$candidate" >> "$GITHUB_OUTPUT"
   native:
     name: Private release / native / ${{ matrix.cpu.arch }}
@@ -50,7 +53,7 @@ jobs:
           - {arch: amd64, label: X64}
           - {arch: arm64, label: ARM64}
     needs: select
-    if: inputs.phase == 'stage' && inputs.version == 'v0.8.6'
+    if: inputs.phase == 'stage' && needs.select.outputs.profile == 'native'
     environment: controller-release
     runs-on:
       group: controller-private-release
@@ -86,12 +89,12 @@ jobs:
     needs: [select, native]
     if: >-
       always() && !cancelled() && needs.select.result == 'success' && inputs.phase != 'promote' &&
-      ((inputs.version == 'v0.8.6' && inputs.phase == 'stage' && needs.native.result == 'success') ||
-       ((inputs.version != 'v0.8.6' || inputs.phase != 'stage') && needs.native.result == 'skipped'))
+      ((needs.select.outputs.profile == 'native' && inputs.phase == 'stage' && needs.native.result == 'success') ||
+       ((needs.select.outputs.profile == 'legacy' || inputs.phase != 'stage') && needs.native.result == 'skipped'))
     strategy:
       fail-fast: false
       matrix:
-        arch: ${{ fromJSON(inputs.version == 'v0.8.6' && inputs.phase == 'prepare-acceptance' && '["amd64","arm64"]' || '["amd64"]') }}
+        arch: ${{ fromJSON(needs.select.outputs.profile == 'native' && inputs.phase == 'prepare-acceptance' && '["amd64","arm64"]' || '["amd64"]') }}
     environment: controller-release
     runs-on:
       group: controller-private-release
@@ -167,7 +170,7 @@ jobs:
           export HELM_REGISTRY_CONFIG="$RUNNER_TEMP/anonymous-helm.json"
           mkdir "$DOCKER_CONFIG"
           printf '{"auths":{}}\n' > "$HELM_REGISTRY_CONFIG"
-          if [[ "$VERSION" == v0.8.6 ]]; then
+          if [[ "${{ needs.select.outputs.profile }}" == native ]]; then
             python3 -B control/.github/ci/verify-native-pulls.py "$root" "$receipt"
           else
             for target in controller runner-opentofu runner-terraform; do

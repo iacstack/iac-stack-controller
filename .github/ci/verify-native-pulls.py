@@ -12,7 +12,8 @@ oci = runpy.run_path(str(Path(__file__).with_name("native-oci.py")))
 need = oci["need"]
 root = Path(sys.argv[1])
 receipt = json.loads(Path(sys.argv[2]).read_bytes())
-need(receipt["version"] == os.environ["VERSION"] == "v0.8.6", "Wrong release")
+native = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/release_profile.py"))["native"]
+need(receipt["version"] == os.environ["VERSION"] and native(receipt["version"]), "Wrong release")
 need(set(receipt["digests"]) == set(oci["TARGETS"]) | {"chart"}, "Incomplete promotion")
 with tempfile.TemporaryDirectory() as directory:
     home = Path(directory)

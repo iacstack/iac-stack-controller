@@ -9,14 +9,21 @@ esac
 if [[ "${1:-build}" == build ]]; then
   docker buildx create --use
 fi
+record_inventory() {
+  python3 -B scripts/native-image-inventory.py "$target" "$config" "$@"
+  if [[ "$mode" == accept ]]; then
+    cmp "$RUNNER_TEMP/$target-inventory.json" "$BUNDLE/native/$ARCH/$target-inventory.json"
+  fi
+}
+mode=${1:-build}
 for target in controller runner-terraform runner-opentofu runner-ansible; do
   layout="$RUNNER_TEMP/$target"
-  image="iacstack-$target:v0.8.6"
+  image="iacstack-$target:$VERSION"
   if [[ "${1:-build}" == build ]]; then
   docker buildx build --pull --platform "linux/$ARCH" --target "$target" --tag "ghcr.io/iacstack/$image" \
     --label "org.opencontainers.image.revision=$GITHUB_SHA" \
     --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-    --label "org.opencontainers.image.version=v0.8.6" \
+    --label "org.opencontainers.image.version=$VERSION" \
     --provenance=mode=min --sbom=true --output "type=oci,dest=$layout,tar=false" .
   else
     layout="$BUNDLE/$target"
@@ -29,18 +36,16 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
   test "$(docker image inspect --format '{{.Architecture}}' "$image")" = "$ARCH"
   test "$(docker image inspect --format '{{.Config.User}}' "$image")" = 10001:10001
   docker image inspect --format '{{.Size}}' "$image"
-  python3 -B scripts/native-image-inventory.py "$target" "$config"
-  if [[ "${1:-build}" == accept ]]; then
-    cmp "$RUNNER_TEMP/$target-inventory.json" "$BUNDLE/native/$ARCH/$target-inventory.json"
-  fi
   if [[ "$target" == controller ]]; then
     docker run --rm --network none --read-only "$image" --help
+    record_inventory
     continue
   fi
   # Stage pinned inputs separately. The smoke and all executions stay offline.
   cache=$(mktemp -d "$RUNNER_TEMP/runtime.XXXXXXXX")
   mkdir "$cache/mirror"
   mounts=()
+  evidence=()
   if [[ "$target" == runner-ansible ]]; then
     docker run --rm --read-only --tmpfs /tmp:rw,mode=1777 --user "$(id -u):$(id -g)" \
       -v "$cache/mirror:/mirror" --entrypoint python "$image" -I -m pip --isolated \
@@ -66,9 +71,14 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
       "\n\(.noticeBundleSHA256)  /usr/share/licenses/iacstack/engines/\($engine)-NOTICES.txt"
     ' licensing/native/observed-images.json > "$cache/expected"
     mounts=(-v "$cache/expected:/expected:ro")
+    evidence=("$cache/observed")
   fi
   docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,mode=1777 \
     -e IACSTACK_OFFLINE_MIRROR=/mirror -v "$cache/mirror:/mirror:ro" "${mounts[@]}" \
     -v "$PWD/tests/release/runner_086.sh:/smoke.sh:ro" \
-    -v "$PWD/tests/release/runtime_smoke.sh:/runtime-smoke.sh:ro" "$image" /runtime-smoke.sh "$target"
+    -v "$PWD/tests/release/runtime_smoke.sh:/runtime-smoke.sh:ro" "$image" /runtime-smoke.sh "$target" | tee "$cache/smoke.log"
+  if [[ "$target" != runner-ansible ]]; then
+    grep -E '^[a-f0-9]{64}  /tmp/attempt/payload/bin/(terraform|tofu)$' "$cache/smoke.log" > "$cache/observed"
+  fi
+  record_inventory "${evidence[@]}"
 done

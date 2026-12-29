@@ -16,7 +16,7 @@ spec.loader.exec_module(g)
 S = {"candidateSHA": "a"*40, "candidateTree": "b"*40}
 H = "c"*64
 D = {t: "sha256:" + "d"*64 for t in g.TARGETS}
-V = "v3.2.1"
+V = "v0.7.1"
 
 
 class CapturedJobLogs(unittest.TestCase):
@@ -41,7 +41,7 @@ def fixture():
     a = [dict(id=f"{m}-{t}-install", engine=m, tool=t, mode="install")
          for m in ("argo", "tekton") for t in ("terraform", "tofu")]
     a += [dict(id=f"argo-{t}-upgrade", engine="argo", tool=t, mode="upgrade-rollback") for t in ("terraform","tofu")]
-    scope = dict(S, schema=1, status="approved", gate="G1", version=V, previousVersion="v3.2.0",
+    scope = dict(S, schema=1, status="approved", gate="G1", version=V, previousVersion="v0.7.0",
                  distributionModel="free-self-hosted-no-linked-paid-service-support", qualification=q, acceptance=a)
     manifest = dict(version=V, source_sha=S["candidateSHA"], source_tree=S["candidateTree"], digests=D,
                     chart_archive_sha256=H, source_archive_sha256=H, source_oci_digest="sha256:"+H,
@@ -81,10 +81,10 @@ class ReleaseGate(unittest.TestCase):
     def test_native_accept_receipt_survives_temporary_plugin_cleanup(self):
         for arch in g.CPUS:
             with self.subTest(arch=arch), tempfile.TemporaryDirectory() as root:
-                folder = Path(root) / g.NATIVE / S["candidateSHA"]
-                args = SimpleNamespace(private=folder, candidate=ROOT)
+                folder = Path(root) / "v0.8.7" / S["candidateSHA"]
+                args = SimpleNamespace(private=folder, candidate=ROOT, version="v0.8.7")
                 platform = "linux/" + arch
-                path = folder / "bundle/kubectl-plugin" / g.plugin["filename"](g.NATIVE, platform)
+                path = folder / "bundle/kubectl-plugin" / g.plugin["filename"]("v0.8.7", platform)
                 path.parent.mkdir(parents=True)
                 payload = b"fixture-" + arch.encode()
                 with zipfile.ZipFile(path, "w") as archive:
@@ -169,12 +169,12 @@ class ReleaseGate(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base=Path(tmp)
             (base/"reports").mkdir()
-            cli,chart=base/"acceptance-cli/iacstack",base/"bundle/iacstack-controller-1.2.3.tgz"
+            cli,chart=base/"acceptance-cli/iacstack",base/"bundle/iacstack-controller-0.7.3.tgz"
             cli.parent.mkdir()
             chart.parent.mkdir(exist_ok=True)
             cli.write_bytes(b"binary")
             chart.write_bytes(b"archive")
-            manifest=dict(version="v1.2.3",chart_archive_sha256=g.sha(chart),digests=D)
+            manifest=dict(version="v0.7.3",chart_archive_sha256=g.sha(chart),digests=D)
             observed={f"kind{n}.iacstack.io":f"uid-{n}" for n in range(7)}
             inventory=dict(crdNames=sorted(observed),previousCRDNames=sorted(observed))
             inp=dict(S,**inventory,cli="/producer/cli",chart="/producer/chart",chartSHA256=g.sha(chart),cliSHA256=g.sha(cli),
@@ -244,22 +244,22 @@ class ReleaseGate(unittest.TestCase):
             changed=commit("controller.go", "different")
             with self.assertRaises(ValueError): check(changed)
 
-    def test_086_requires_native_scope_and_four_images(self):
+    def test_087_requires_native_scope_and_four_images(self):
         scope, manifest, *_ = fixture()
-        scope.update(version=g.NATIVE, previousVersion="v0.8.5",
+        scope.update(version="v0.8.7", previousVersion="v0.8.5",
                      platforms=["linux/amd64", "linux/arm64"], cliPlatforms=sorted(g.plugin["SUPPORTED"]),
                      cloudScope=dict(decision="out-of-scope", providerInputsChanged=False, reason="Distribution only"),
                      qualification=[case for case in scope["qualification"] if case["environment"] == "Kind"])
-        g.scope_check(scope, g.NATIVE, S)
+        g.scope_check(scope, "v0.8.7", S)
         for change in (dict(platforms=["linux/amd64"]), dict(previousVersion="v0.8.0"),
                        dict(cliPlatforms=["linux/amd64"]), dict(cloudScope={})):
             with self.assertRaises(ValueError):
-                g.scope_check(dict(scope, **change), g.NATIVE, S)
-        manifest.update(version=g.NATIVE)
+                g.scope_check(dict(scope, **change), "v0.8.7", S)
+        manifest.update(version="v0.8.7")
         with self.assertRaises(ValueError):
-            g.manifest_check(manifest, g.NATIVE, S)
+            g.manifest_check(manifest, "v0.8.7", S)
         manifest["digests"] = dict(manifest["digests"], **{"runner-ansible": "sha256:" + H})
-        g.manifest_check(manifest, g.NATIVE, S)
+        g.manifest_check(manifest, "v0.8.7", S)
 
     def test_generic_next_version(self):
         scope, manifest, report, accept, security, docs, packet, review = fixture()

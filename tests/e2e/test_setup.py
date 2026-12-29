@@ -17,6 +17,27 @@ SPEC.loader.exec_module(entry)
 
 
 class SetupPrerequisites(unittest.TestCase):
+    def test_claim_roles_preserve_create_and_scope_stack_access(self):
+        def rule(resource, verb, named=True):
+            item = dict(apiGroups=["iacstack.io"], resources=[resource], verbs=[verb])
+            if named:
+                item["resourceNames"] = ["compose-manual", "compose-opa"]
+            return item
+
+        for mediated in (True, False):
+            create = rule("iacstackclaims", "create", False)
+            second = create if mediated else rule("iacstacks/status", "patch")
+            role = dict(rules=[rule("iacstacks", "get"), second])
+            entry.scope_claim_role(role, "compose-expire", mediated)
+            self.assertEqual(role["rules"][0]["resourceNames"], ["compose-expire"])
+            if mediated:
+                self.assertEqual(second, rule("iacstackclaims", "create", False))
+            else:
+                self.assertEqual(second["resourceNames"], ["compose-expire"])
+        for invalid in (rule("iacstackclaims", "create"), rule("iacstackclaims", "patch", False)):
+            with self.assertRaises(AssertionError):
+                entry.scope_claim_role(dict(rules=[rule("iacstacks", "get"), invalid]), "compose-opa", True)
+
     def test_individual_claim_uses_native_workflow_uid(self):
         workflow = entry.independent_template("iacstack-claim", True, "runner", "terraform")
         mutate = next(t for t in workflow["spec"]["templates"] if t["name"] == "mutate")

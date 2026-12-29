@@ -137,7 +137,7 @@ func (r *Reconciler) dispatch(ctx context.Context, o *unstructured.Unstructured,
 			return nil
 		}
 		d, err := Intent(target)
-		alias, eng, lookup := r.resolveStackEngine(ctx, str(obj(obj(target.Object["spec"])["workflowRef"])["name"]), target.GetNamespace())
+		alias, eng, lookup := r.resolveStackEngine(ctx, stackReference(target), target.GetNamespace())
 		caps := M{"alias": alias, "integrationHash": intentDigest(nil), "intentHash": intentDigest(d)}
 		if err == nil && lookup == nil {
 			caps = r.capabilities(alias, eng, d, target)

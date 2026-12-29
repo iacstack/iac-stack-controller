@@ -14,6 +14,37 @@ import package as pkg
 
 
 class Delivery(unittest.TestCase):
+    def test_diagnostic_is_bounded(self):
+        import hosted
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "output.log"
+            summary = Path(tmp) / "summary"
+            log.write_text("FAIL case=setup engine=tekton binary=tofu child=none check=line_84\n"
+                           "FAIL case=cleanup engine=tekton binary=tofu child=none check=secret_data\n"
+                           "SOURCE lab_123-assertion\nSOURCE secret_data\n")
+            with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)):
+                hosted.diagnostic("tekton/tofu", ["setup", "cleanup"], log, 1, True,
+                                  dict(candidateSHA="a"*40, candidateTree="b"*40))
+            report = summary.read_text()
+            self.assertIn("lab_123-assertion", report)
+            self.assertIn("line_84", report)
+            self.assertNotIn("secret_data", report)
+            log.write_text('  File "/private/tests/e2e/run.py", line 341, in setup\n'
+                           'RuntimeError: helm upgrade secret_data\n')
+            self.assertEqual(c.profiles.safe_trace(log), "run_341-helm-upgrade")
+            log.write_text("SCENARIO run_1123\nFAIL managed-approval: Tempo esgotado: secret_data\n")
+            self.assertEqual(c.profiles.safe_trace(log), "run_1123-timeout")
+            log.write_text("Managed test diagnostics: compose-manual secret_data\n"
+                           "node private apply Failed private\nmain Toolchain preparation private\n"
+                           "FAIL managed-approval: private\n")
+            self.assertEqual(c.profiles.safe_trace(log), "manual-apply-toolchain")
+            log.write_text("Managed test diagnostics: compose-manual private\n"
+                           "node private apply Failed private\nmain claim rejeitado private\n"
+                           "FAIL managed-approval: private\n")
+            self.assertEqual(c.profiles.safe_trace(log), "manual-apply-claim-rejected")
+            log.write_text("FAIL quickstart: secret_data\nFAIL another: timeout\n")
+            self.assertEqual(c.profiles.failure_detail(log, ["quickstart"]), ("quickstart", "scenario"))
+
     def setUp(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)

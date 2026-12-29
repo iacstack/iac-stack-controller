@@ -118,7 +118,7 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []Eng
 	if len(r.Native) > 0 {
 		const refIndex = "iacstack.workflowRef"
 		if err := m.GetFieldIndexer().IndexField(ctx, stackObject(), refIndex, func(o client.Object) []string {
-			name := str(obj(obj(o.(*unstructured.Unstructured).Object["spec"])["workflowRef"])["name"])
+			name := stackReference(o.(*unstructured.Unstructured))
 			if name == "" {
 				return nil
 			}
@@ -143,11 +143,22 @@ func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []Eng
 						continue
 					}
 					list := stackList()
-					if err := m.GetCache().List(ctx, list, client.InNamespace(ns), client.MatchingFields{refIndex: template.GetName()}); err != nil {
+					scope := ns
+					if ns == "*" {
+						scope = ""
+						if !r.WatchAllNamespaces {
+							scope = r.StackNamespace
+						}
+					}
+					if err := m.GetCache().List(ctx, list, client.InNamespace(scope), client.MatchingFields{refIndex: template.GetName()}); err != nil {
 						log.FromContext(ctx).Error(err, "native reference index")
 						continue
 					}
 					for i := range list.Items {
+						effective, ok := r.nativeProfile(list.Items[i].GetNamespace())
+						if !ok || effective.StackNamespace != ns {
+							continue
+						}
 						targets = append(targets, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(&list.Items[i])})
 					}
 				}

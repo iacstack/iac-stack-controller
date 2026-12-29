@@ -46,7 +46,7 @@ func (p NativeProfile) integration(name, digest string) NamedWorkflow {
 func (c Config) validateNative() error {
 	seen := map[string]bool{}
 	for _, p := range c.NativeWorkflows {
-		if seen[p.StackNamespace] || validName("stackNamespace", p.StackNamespace, true) != nil || (!c.Controller.WatchAllNamespaces && p.StackNamespace != c.Controller.StackNamespace) || (p.Engine == "tekton" && p.Parameters != (argo.Parameters{})) {
+		if seen[p.StackNamespace] || (p.StackNamespace != "*" && (validName("stackNamespace", p.StackNamespace, true) != nil || (!c.Controller.WatchAllNamespaces && p.StackNamespace != c.Controller.StackNamespace))) || (p.Engine == "tekton" && p.Parameters != (argo.Parameters{})) {
 			return fmt.Errorf("invalid or ambiguous native workflow scope %q", p.StackNamespace)
 		}
 		seen[p.StackNamespace] = true
@@ -69,7 +69,7 @@ func (p NativeProfile) Object() *unstructured.Unstructured {
 func (r *Reconciler) checkProfile(alias string, engine ex.Engine) (CheckProfile, bool) {
 	if engine != nil {
 		if ns := str(obj(engine.Snapshot()["registration"])["stackNamespace"]); ns != "" {
-			p := r.Native[ns]
+			p, _ := r.nativeProfile(ns)
 			if p.Check == nil {
 				return CheckProfile{}, false
 			}
@@ -94,7 +94,7 @@ func (r *Reconciler) accountUID(ctx context.Context, p NativeProfile) (string, e
 // Read one approved native object. Never combine a cached template body and a
 // live UID. Reject an unsynchronized or stale watch before reserving new work.
 func (r *Reconciler) nativeEngine(ctx context.Context, name, ns string) (ex.Engine, error) {
-	p, ok := r.Native[ns]
+	p, ok := r.nativeProfile(ns)
 	if !ok || r.NativeCache == nil || validName("workflowRef.name", name, false) != nil {
 		return nil, fmt.Errorf("native reference unavailable")
 	}
@@ -144,7 +144,7 @@ func (r *Reconciler) boundEngine(w NamedWorkflow, binding, spec M) ex.Engine {
 // replacement. Reconstruct mappings from installation policy and compare the
 // complete snapshot, including the approved ServiceAccount UID, after restart.
 func (r *Reconciler) RestoreNative(ctx context.Context, name, ns string, saved M) (ex.Engine, error) {
-	p, ok := r.Native[ns]
+	p, ok := r.nativeProfile(ns)
 	b := obj(saved["registration"])
 	if !ok || b["stackNamespace"] != ns || str(b["templateUID"]) == "" || len(str(b["digest"])) != 64 {
 		return nil, fmt.Errorf("no native binding")
@@ -159,4 +159,20 @@ func (r *Reconciler) RestoreNative(ctx context.Context, name, ns string, saved M
 		return nil, fmt.Errorf("native binding changed")
 	}
 	return adapter, nil
+}
+
+// A wildcard selects a profile only in the absence of an exact one. A failed
+// exact lookup must never authorize a second namespace or service account.
+func (r *Reconciler) nativeProfile(ns string) (NativeProfile, bool) {
+	if !r.WatchAllNamespaces && r.StackNamespace != "" && ns != r.StackNamespace {
+		return NativeProfile{}, false
+	}
+	if p, ok := r.Native[ns]; ok && ns != "*" {
+		return p, true
+	}
+	if ns == "" || ns == "*" || (!r.WatchAllNamespaces && ns != r.StackNamespace) {
+		return NativeProfile{}, false
+	}
+	p, ok := r.Native["*"]
+	return p, ok
 }

@@ -2,13 +2,21 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "argo": {
+      "type": "object", "additionalProperties": false,
+      "required": ["namespace","serviceAccountName"],
+      "properties": {
+        "namespace": {"$ref":"#/definitions/namespace"},
+        "serviceAccountName": {"type":"string","minLength":1,"maxLength":253,"pattern":"^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"}
+      }
+    },
     "nativeWorkflows": {
       "type": "array", "maxItems": 64,
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["stackNamespace", "namespace", "serviceAccountName"],
         "properties": {
-          "stackNamespace": {"$ref":"#/definitions/namespace"},
+          "stackNamespace": {"anyOf":[{"const":"*"},{"$ref":"#/definitions/namespace"}]},
           "namespace": {"$ref":"#/definitions/namespace"},
           "engine": {"enum":["argo","tekton"]},
           "serviceAccountName": {"type":"string","minLength":1},

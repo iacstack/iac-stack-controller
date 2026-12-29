@@ -81,7 +81,20 @@ def runner_template(cluster):
     template, count = re.subn(r"ghcr.io/iacstack/iacstack-runner-opentofu:[\w.-]+",
                               "adoption-runner:" + cluster, template)
     require(count > 0 and "ghcr.io/iacstack/iacstack-runner" not in template)
-    return template
+    docs = list(yaml.safe_load_all(template))
+    workflow, = [doc for doc in docs if doc and doc["kind"] == "WorkflowTemplate"]
+    prepared = set()
+    for step in workflow["spec"]["templates"]:
+        if step["name"] in ("plan", "apply"):
+            container = step["container"]
+            require(container["image"] == "adoption-runner:" + cluster)
+            require(container["command"] in (["bash"], ["bash", "-c"]))
+            # Preserve both the inline and the file-backed version of this fixture.
+            container["command"] = ["bash", "-ec", (HERE.parent / "prepare-step.sh").read_text(),
+                                    "--", *container["command"][1:]]
+            prepared.add(step["name"])
+    require(prepared == {"plan", "apply"})
+    return yaml.safe_dump_all(docs, sort_keys=False)
 
 
 def fixture(cluster, image, account_uid):

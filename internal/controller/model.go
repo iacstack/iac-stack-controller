@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
-	"io/fs"
+
 	"regexp"
 	"time"
 
@@ -56,11 +56,17 @@ func stackList() *unstructured.UnstructuredList {
 }
 func specOf(o *unstructured.Unstructured) (api.StackSpec, error) {
 	var s api.StackSpec
-	err := runtime.DefaultUnstructuredConverter.FromUnstructured(obj(o.Object["spec"]), &s)
+	spec, _, err := unstructured.NestedMap(o.Object, "spec")
+	if err != nil {
+		return s, err
+	}
+	if err = api.NormalizeSpec(spec); err != nil {
+		return s, err
+	}
+	err = runtime.DefaultUnstructuredConverter.FromUnstructured(spec, &s)
 	return s, err
 }
 
-var pathPattern = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_./-]*$`)
 var durationPattern = regexp.MustCompile("^([0-9]+[smh])+$")
 
 func duration(v string) (time.Duration, error) {
@@ -115,7 +121,7 @@ func Intent(o *unstructured.Unstructured) (M, error) {
 		}
 	}
 	if op != execengine.Retain && (s.SourceRef.Repository == "" ||
-		len(s.SourceRef.Path) > 512 || !pathPattern.MatchString(s.SourceRef.Path) || !fs.ValidPath(s.SourceRef.Path)) {
+		!api.ValidModulePath(s.SourceRef.Path)) {
 		return nil, fmt.Errorf("fonte ou caminho inválido")
 	}
 	s.SourceRef.Version = fallback(s.SourceRef.Version, "latest")
@@ -307,4 +313,16 @@ func dependencyReason(all []unstructured.Unstructured, o *unstructured.Unstructu
 		}
 	}
 	return ""
+}
+
+// Invalid references must not be interpreted as a request for a default.
+func stackReference(o *unstructured.Unstructured) string {
+	s, err := specOf(o)
+	if err != nil {
+		return "!"
+	}
+	if s.WorkflowRef == nil {
+		return ""
+	}
+	return s.WorkflowRef.Name
 }

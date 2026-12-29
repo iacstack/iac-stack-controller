@@ -149,7 +149,7 @@ def ready(image):
             and p['status']['containerStatuses'][0]['ready'] for p in live), 'Unexpected running controller')
 
 
-def argo_examples(cluster, cli, images, legacy, version_tag=NEW):
+def argo_examples(cluster, cli, images, legacy, version_tag=NEW, runtime=False):
     k('apply', '-f', WEB / 'resources.yaml')
     k('create', 'configmap', 'nginx-module', '-n', ARGO, '--from-file=' + str(WEB / 'main.tf'),
       '--from-file=' + str(WEB / 'index.html'))
@@ -169,6 +169,10 @@ def argo_examples(cluster, cli, images, legacy, version_tag=NEW):
                 for c in containers:
                     require(c['image'] == f'ghcr.io/iacstack/iacstack-runner-{tool}:{version_tag}', 'Wrong version')
                     c.update(image=images['runner-' + tool], imagePullPolicy='Never')
+                    if runtime:
+                        require(c['command'] == ['bash', '-c'], 'Unexpected native script')
+                        wrapper = (ROOT / 'tests/e2e/prepare-step.sh').read_text()
+                        c['command'] = ['bash', '-ec', wrapper, '--', '-c']
             else:
                 continue
             k('create', '-f', '-', data=json.dumps(obj))
@@ -240,7 +244,7 @@ def migrate(chart, current, previous):
     print('PASS upgrade, rollback and restoration with Terraform and OpenTofu', flush=True)
 
 
-def exercise(base, profile, prefix='iacstack', version_tag=NEW):
+def exercise(base, profile, prefix='iacstack', version_tag=NEW, runtime=False):
     cluster = 'release-085-' + uuid.uuid4().hex[:10]
     legacy = profile == 'upgrade'
     cli = base / 'kubectl-iacstack'
@@ -276,7 +280,7 @@ def exercise(base, profile, prefix='iacstack', version_tag=NEW):
                 require(len(crds()) == 7, 'Incorrect CRD count')
                 if not legacy:
                     schemas(chart, False)
-                argo_examples(cluster, cli, images, legacy, version_tag)
+                argo_examples(cluster, cli, images, legacy, version_tag, runtime=runtime)
                 if legacy:
                     migrate(chart, loaded[version_tag], loaded[OLD])
         finally:

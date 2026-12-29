@@ -145,7 +145,7 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 			return done(err)
 		}
 		upRun := obj(obj(parent.Object["status"])["execution"])
-		upAlias, upEngine, e := r.resolveStackEngine(ctx, str(obj(obj(parent.Object["spec"])["workflowRef"])["name"]), k.Namespace)
+		upAlias, upEngine, e := r.resolveStackEngine(ctx, stackReference(parent), k.Namespace)
 		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, sourceEvent(parent)) {
 			return reject("StaleSource")
 		}

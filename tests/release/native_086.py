@@ -45,6 +45,6 @@ if __name__ == "__main__":
         check(folder / "kubectl-iacstack", folder / "iacstack-controller-0.8.6.tgz", VERSION)
     elif sys.argv[1] == "kind":
         from kind_085 import exercise
-        exercise(folder, "argo", version_tag=VERSION)
+        exercise(folder, "argo", version_tag=VERSION, runtime=True)
     else:
         raise ValueError("Unknown test")

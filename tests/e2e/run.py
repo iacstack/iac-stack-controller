@@ -83,6 +83,24 @@ def configmap(name, namespace, data):
     }
 
 
+def scope_claim_role(role, stack, controller_claim):
+    # The legacy lab patches one stack. The controller-mediated lab creates
+    # claims in the fixture namespace. A create request has no resource name
+    # at RBAC evaluation time. Keep the source create rule exactly as written.
+    expected = {"iacstacks": ["get"]}
+    expected.update({"iacstackclaims": ["create"]} if controller_claim else {"iacstacks/status": ["patch"]})
+    for rule in role["rules"]:
+        resource, = rule["resources"]
+        require(rule["apiGroups"] == ["iacstack.io"] and resource in expected and
+                rule["verbs"] == expected.pop(resource), "Unexpected fixture claim permissions")
+        if resource == "iacstackclaims":
+            require("resourceNames" not in rule, "Create cannot be restricted by resourceNames")
+        else:
+            require(rule.get("resourceNames"), "Expected named fixture stacks")
+            rule["resourceNames"] = [stack]
+    require(not expected, "Missing fixture claim permissions")
+
+
 def reference_script():
     script = (PIPELINE / "pipeline.sh").read_text()
     resolver = (HERE / "resolve-local.sh").read_text().rstrip()
@@ -313,6 +331,13 @@ class Lab:
             template = next(doc for doc in quickstart if doc["kind"] == "WorkflowTemplate")
             container = template["spec"]["templates"][0]["container"]
             container["image"] = self.quickstart_image
+            # Exercise the real reference runner even when Argo replaces ENTRYPOINT.
+            container["command"] = ["bash", "-ec"]
+            container["args"] = [
+                'dir=/tmp/attempt-tools; digest=$(iacstack execution prepare --dir "$dir"); '
+                'exec iacstack execution launch --dir "$dir" --digest "$digest" -- '
+                '/bin/bash /lab/scripts/validate-plan-apply.sh'
+            ]
             next(var for var in container["env"] if var["name"] == "IAC_ENGINE")["value"] = self.args.engine
             self.apply(*quickstart)
             integration = yaml.safe_load((QUICKSTART / "controller-config.yaml").read_text())
@@ -376,6 +401,11 @@ class Lab:
             container = template.get("container", {})
             if container.get("envFrom"):
                 container["env"].append({"name": "IAC_ENGINE", "value": self.args.engine})
+            if template["name"] in ("validate", "plan", "apply"):
+                require(container["command"] == ["bash"] and
+                        container["image"] == "{{workflow.parameters.runner-image}}",
+                        "Unexpected reference step")
+                container["command"] = ["bash", "-ec", (HERE / "prepare-step.sh").read_text(), "--"]
         def publish(name, path, flag):
             plan = templates["plan"]
             next(v for v in plan["container"]["env"] if v["name"] == flag)["value"] = "true"
@@ -430,8 +460,7 @@ class Lab:
                 if obj["kind"] == "RoleBinding":
                     obj["roleRef"]["name"] = obj["metadata"]["name"]
                 else:
-                    for rule in obj["rules"]:
-                        rule["resourceNames"] = [names[1]]
+                    scope_claim_role(obj, names[1], alias["contract"].get("controllerClaim", False))
             self.apply(*claim_objects)
         self.apply(workflow)
         stack = yaml.safe_load((root / source / "stack.yaml").read_text())
@@ -1761,6 +1790,16 @@ def main():
                 SCENARIOS[name](lab)
                 print(f"PASS {name}", flush=True)
             except (AssertionError, RuntimeError, KeyError, StopIteration, subprocess.TimeoutExpired) as error:
+                # Emit the last scenario call site before a shared wait/command helper.
+                frame = error.__traceback__
+                site = frame.tb_lineno
+                while frame:
+                    if frame.tb_frame.f_code.co_filename == __file__ and frame.tb_frame.f_code.co_name not in {
+                        "main", "wait", "command", "require", "kubectl", "cli", "helm"
+                    }:
+                        site = frame.tb_lineno
+                    frame = frame.tb_next
+                print(f"SCENARIO run_{site}", file=sys.stderr, flush=True)
                 print(f"FAIL {name}: {error}", file=sys.stderr, flush=True)
                 failed.append(name)
         if lab.quickstart_image and (not args.scenario or "quickstart" in args.scenario) and not failed and not args.keep_cluster:

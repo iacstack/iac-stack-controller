@@ -1,4 +1,4 @@
-{{- range .Values.nativeWorkflows }}
+{{- range (include "iacstack.native" . | fromJsonArray) }}
 {{- $role := printf "%s-native-%s" $.Release.Name (sha256sum .stackNamespace | trunc 12) }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1

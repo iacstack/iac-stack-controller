@@ -37,8 +37,10 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   contract validate|test FILE           check a native workflow offline by default
   workflows list|describe              inspect visible native templates and pipelines
   history [-o json]                     list retained executions of this stack UID
-  status [-o json] [--sequence N]                      show stack and derived request status
-  plan                                  fetch the pending approval's exact review artifact
+  describe STACK -n NAMESPACE          inspect the current execution and review
+  doctor -n NS --workflow NAME [--engine argo|tekton] [--engine-namespace NS] [--account NAME] [-o json]
+  status [--legacy] [-o json] [--sequence N]                      show stack and derived request status
+  plan [--raw]                          fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
   check --name REQUEST [-o json]        request one pinned read-only check
   impact                                list possible downstream impacts in this namespace
@@ -57,7 +59,7 @@ External Argo artifacts require IACSTACK_ARGO_URL (trusted HTTPS) and IACSTACK_A
 
 type operatorOptions struct {
 	sequence                                                          int64
-	verbose, raw, explicitContainer                                   bool
+	interactive, legacy, verbose, raw, explicitContainer              bool
 	checkName                                                         string
 	executionUID                                                      string
 	action, stack, namespace, step, node, artifact, container, output string
@@ -83,8 +85,15 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 	for len(args) > 0 {
 		key, value, inline := strings.Cut(args[0], "=")
 		args = args[1:]
+		if key == "--legacy" {
+			if inline || opt.legacy || opt.action != "status" {
+				return opt, invalid
+			}
+			opt.legacy = true
+			continue
+		}
 		if key == "--verbose" || key == "--raw" {
-			if inline || seen[key] || (key == "--verbose" && opt.action != "steps") || (key == "--raw" && opt.action != "logs") {
+			if inline || seen[key] || (key == "--verbose" && opt.action != "steps") || (key == "--raw" && opt.action != "logs" && opt.action != "plan") {
 				return opt, invalid
 			}
 			seen[key] = true
@@ -148,7 +157,7 @@ func parseOperatorOptions(args []string) (opt operatorOptions, err error) {
 		return opt, invalid
 	}
 	switch opt.action {
-	case "history", "check", "status", "impact", "retry", "plan", "steps":
+	case "describe", "history", "check", "status", "impact", "retry", "plan", "steps":
 		if opt.action == "check" && opt.checkName == "" {
 			return opt, invalid
 		}
@@ -238,6 +247,9 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 		fmt.Fprint(out, operatorUsage)
 		return 0
 	}
+	if args[0] == "doctor" {
+		return doctor(ctx, args[1:], out, stderr)
+	}
 	individualRequestCommand := args[0] == "run" || args[0] == "requests" || args[0] == "request"
 	kube := func(ctx context.Context, input io.Reader, output io.Writer, args ...string) error {
 		cmd := exec.CommandContext(ctx, "kubectl", args...)
@@ -306,6 +318,11 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 		fmt.Fprintln(stderr, "iacstack:", err)
 		return exitInvalid
 	}
+	if file, ok := out.(*os.File); ok {
+		if info, e := file.Stat(); e == nil {
+			opt.interactive = info.Mode()&os.ModeCharDevice != 0
+		}
+	}
 	fetch := func(ctx context.Context, path string, out io.Writer) error {
 		transport, err := operatorArtifactTransport(getenv("CURL_CA_BUNDLE"))
 		if err != nil {
@@ -342,7 +359,7 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 			return errors.New("invalid current context namespace")
 		}
 	}
-	if opt.action == "status" && opt.sequence == 0 {
+	if (opt.action == "status" || opt.action == "describe") && opt.sequence == 0 {
 		return runStackStatus(ctx, opt, kube, out, time.Now())
 	}
 	raw, err := captureKube(ctx, kube, "-n", opt.namespace, "get", "iacstacks.iacstack.io", opt.stack, "-o", "json")
@@ -350,7 +367,7 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 		return errors.New("could not read IaCStack")
 	}
 	var stack operatorStack
-	if json.Unmarshal(raw, &stack) != nil || stack.Kind != "IaCStack" || stack.APIVersion != "iacstack.io/v1alpha1" ||
+	if json.Unmarshal(raw, &stack) != nil || stack.Kind != "IaCStack" || (stack.APIVersion != "iacstack.io/v1alpha1" && stack.APIVersion != "iacstack.io/v1beta1") ||
 		stack.Metadata.Namespace != opt.namespace || stack.Metadata.Name != opt.stack || !execution.ValidOpaque(stack.Metadata.UID) {
 		return errors.New("unexpected IaCStack identity")
 	}
@@ -362,6 +379,16 @@ func runOperator(ctx context.Context, opt operatorOptions, kube kubeCall, fetch 
 	}
 	if opt.action == "impact" {
 		return impact(ctx, opt, stack.Metadata.UID, kube, out)
+	}
+	if opt.interactive && opt.action == "plan" && !opt.raw {
+		var plan bytes.Buffer
+		if err := operateAttempt(ctx, opt, kube, fetch, &plan, stack, raw); err != nil {
+			return err
+		}
+		if _, err := out.Write(plan.Bytes()); err != nil {
+			return err
+		}
+		return planHints(ctx, opt, kube, out, stack, plan.Bytes())
 	}
 	return operateAttempt(ctx, opt, kube, fetch, out, stack, raw)
 }

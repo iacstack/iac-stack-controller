@@ -41,6 +41,27 @@ def scope():
                 catalog=c.digest(c.encode(c.catalog())), platform="ubuntu-24.04/X64", kind="v0.30.0")
 
 
+def diagnostic(group, cases, log, code, clean, source):
+    case, reason = c.profiles.failure_detail(log, cases)
+    trace = c.profiles.safe_trace(log)
+    if not group.startswith("argo/"):
+        with log.open(errors="replace") as stream:
+            for line in stream:
+                match = re.fullmatch(r"SOURCE ((?:(?:lab|run|suite|roles|ondemand_governance)_[0-9]{1,4}|unknown)-(?:helm-upgrade|helm-install|docker-build|kubectl|timeout|assertion|not-found|failure|unknown))", line.strip())
+                if not match:
+                    match = re.fullmatch(r"SOURCE (" + c.profiles.DETAIL + ")", line.strip())
+                if match:
+                    trace = match[1]
+                    break
+    row = dict(group=group, case=case, reason=reason, trace=trace, exit=code,
+               cleanup=clean, sha=source["candidateSHA"], tree=source["candidateTree"])
+    message = "Kind first failure " + json.dumps(row, sort_keys=True)
+    print(message, flush=True)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print(message, file=summary)
+
+
 def run(group):
     before = scope()
     c.need(__debug__ and not os.getenv("PYTHONOPTIMIZE") and os.environ["RUNNER_ARCH"] == "X64"
@@ -59,6 +80,8 @@ def run(group):
         print(c.encode(record).decode(), flush=True)
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write(key(group) + "=" + c.encode(record).decode())
+        if state != "PASS":
+            diagnostic(group, cases, log, code, clean, before)
         c.need(state == "PASS", "Group failed or cleanup incomplete")
 
 

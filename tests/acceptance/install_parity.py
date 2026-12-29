@@ -69,7 +69,9 @@ class InstallParityTest(unittest.TestCase):
         restricted = documents("kubectl", "kustomize", "config")
         self.assertEqual(crd_specs(helm), crd_specs(restricted))
         grants = bound_rules(helm)
+        argo = ("RoleBinding", "argo", "ServiceAccount", "", "platform-system", "iacstack-controller")
         self.assertEqual(set(grants), {
+            argo,
             ("ClusterRoleBinding", "", "ServiceAccount", "", "platform-system", "iacstack-controller"),
             ("RoleBinding", "platform-system", "ServiceAccount", "", "platform-system", "iacstack-controller"),
         })
@@ -87,11 +89,22 @@ class InstallParityTest(unittest.TestCase):
             (("iacstack.io",), ("iacstacks",), ("get", "list", "patch", "update", "watch")),
             (("iacstack.io",), ("iacstacks/status",), ("update",)),
             (("",), ("events",), ("create", "patch")),
-            (("argoproj.io",), ("workflows",), ("create", "get", "list", "patch", "watch")),
         })
-        restricted_rules = [dict(rule) for identity, rules in grants.items()
-                             if identity[0] == "RoleBinding" for rule in rules]
-        self.assertEqual([rule["resources"] for rule in restricted_rules], [("leases",)])
+        self.assertTrue(all(set(rule) == {"apiGroups", "resources", "verbs"} for rule in cluster_rules))
+        # ADR 0031 scopes runs, templates and the named account to Argo.
+        def rule(group, resource, verbs, **extra):
+            return tuple(sorted(dict(apiGroups=(group,), resources=(resource,),
+                                     verbs=tuple(sorted(verbs.split())), **extra).items()))
+
+        self.assertEqual(grants[argo], {
+            rule("argoproj.io", "workflows", "create get list patch watch"),
+            rule("argoproj.io", "workflowtemplates", "get list watch"),
+            rule("", "serviceaccounts", "get", resourceNames=("iacstack-runner",)),
+        })
+        election = ("RoleBinding", "platform-system", "ServiceAccount", "", "platform-system", "iacstack-controller")
+        self.assertEqual(grants[election], {
+            rule("coordination.k8s.io", "leases", "get list watch create update patch"),
+        })
 
 
     def test_native_permissions_follow_installed_engines(self):

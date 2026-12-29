@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"k8s.io/apimachinery/pkg/util/validation"
 	strictjson "sigs.k8s.io/json"
@@ -240,11 +241,17 @@ type individualRequestView struct {
 	FinishedAt         string                     `json:"finishedAt,omitempty"`
 }
 
+// Discovery can return either served representation. Keep new requests on
+// the existing wire version so older clusters remain supported.
+func servedRequestVersion(v string) bool {
+	return v == api.GroupVersion.String() || v == beta.GroupVersion.String()
+}
+
 func readRunRequest(raw []byte, strictSpec bool) (runRequestDocument, api.RunRequestSpec, error) {
 	var o runRequestDocument
 	var spec api.RunRequestSpec
 	invalid := errors.New("unexpected individual-request identity or structure")
-	if json.Unmarshal(raw, &o) != nil || o.APIVersion != api.GroupVersion.String() || o.Kind != "IaCStackRunRequest" ||
+	if json.Unmarshal(raw, &o) != nil || !servedRequestVersion(o.APIVersion) || o.Kind != "IaCStackRunRequest" ||
 		len(validation.IsDNS1123Subdomain(o.Metadata.Name)) != 0 || len(validation.IsDNS1123Label(o.Metadata.Namespace)) != 0 ||
 		!execution.ValidOpaque(o.Metadata.UID) || o.Metadata.Generation < 1 {
 		return o, spec, invalid
@@ -429,7 +436,7 @@ func submitIndividualRequest(ctx context.Context, opt runRequestOptions, kube ku
 			Annotations                             map[string]string
 		}
 	}
-	if json.Unmarshal(raw, &stack) != nil || stack.APIVersion != api.GroupVersion.String() || stack.Kind != "IaCStack" ||
+	if json.Unmarshal(raw, &stack) != nil || !servedRequestVersion(stack.APIVersion) || stack.Kind != "IaCStack" ||
 		stack.Metadata.Name != opt.target || stack.Metadata.Namespace != opt.namespace || !execution.ValidOpaque(stack.Metadata.UID) ||
 		stack.Metadata.Generation < 1 || stack.Metadata.DeletionTimestamp != "" {
 		return errors.New("unexpected or deleting IaCStack identity")

@@ -17,6 +17,9 @@ func DefinitionDigest(stack *unstructured.Unstructured) string {
 		return ""
 	}
 	// executionData only changes collection on a future normally scheduled attempt.
+	if api.NormalizeSpec(spec) != nil {
+		return ""
+	}
 	delete(spec, "executionData")
 	if rec, ok := spec["reconciliation"].(map[string]any); ok {
 		for _, key := range []string{"driftCheckInterval", "driftCheckSchedule", "driftCheckMode", "retryPolicy"} {

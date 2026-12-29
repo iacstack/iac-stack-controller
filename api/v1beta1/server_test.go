@@ -1,0 +1,114 @@
+package v1beta1_test
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/envtest"
+)
+
+// TestServedAPI starts a disposable API server and etcd, never an existing cluster.
+func TestServedAPI(t *testing.T) {
+	if os.Getenv("KUBEBUILDER_ASSETS") == "" {
+		t.Skip("requires local envtest assets")
+	}
+	local := false
+	env := &envtest.Environment{UseExistingCluster: &local, CRDDirectoryPaths: []string{filepath.Join("..", "..", "config", "crd")}, ErrorIfCRDPathMissing: true}
+	cfg, err := env.Start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := env.Stop(); err != nil {
+			t.Error(err)
+		}
+	}()
+	c, err := client.New(cfg, client.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	h := strings.Repeat("a", 64)
+	ref := map[string]any{"name": "stack", "uid": "uid", "generation": int64(1), "revisionAnnotation": ""}
+	specs := map[string]map[string]any{
+		"IaCStack":                 {"workflowRef": map[string]any{"name": "workflow"}, "sourceRef": map[string]any{"repository": "repo", "path": "."}, "inputs": map[string]any{"x": []any{true, int64(3)}}},
+		"IaCStackReconcileRequest": {"stackUID": "uid", "sequence": int64(1)},
+		"IaCStackRunRequest":       {"stackRef": ref},
+		"IaCStackCheckRequest":     {"stackRef": ref, "operation": "Check", "intentHash": h, "alias": "native", "integrationHash": h},
+		"IaCStackClaim":            {"stackRef": ref, "workflow": "work", "workflowUID": "wf", "intentHash": h, "authorization": "allowed", "grantID": h},
+		"IaCStackApproval":         {"stack": "stack", "stackUID": "uid", "workflowUID": "wf", "nodeID": "node", "planID": h, "decision": "Reject"},
+		"IaCStackRetryRequest":     {"stackRef": ref, "workflow": "work", "workflowUID": "wf", "intentHash": h, "sequence": int64(1), "attempt": int64(1), "origin": "Manual", "snapshotHash": h, "runRequestUID": ""},
+	}
+	versions := []string{"v1alpha1", "v1beta1"}
+	for _, crd := range env.CRDs {
+		kind := crd.Spec.Names.Kind
+		if len(crd.Spec.Versions) != 2 || !crd.Spec.Versions[0].Storage || crd.Spec.Versions[1].Storage || !reflect.DeepEqual(crd.Spec.Versions[0].Schema, crd.Spec.Versions[1].Schema) {
+			t.Fatal(kind, "storage or schema mismatch")
+		}
+		for _, version := range versions {
+			created := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "iacstack.io/" + version, "kind": kind, "metadata": map[string]any{"name": "case-" + version, "namespace": "default"}, "spec": specs[kind]}}
+			if e := c.Create(ctx, created); e != nil {
+				t.Fatal(kind, e)
+			}
+			for _, readVersion := range versions {
+				t.Run(kind+"/"+version+"/"+readVersion, func(t *testing.T) {
+					live := new(unstructured.Unstructured)
+					live.SetGroupVersionKind(schema.GroupVersionKind{Group: "iacstack.io", Kind: kind, Version: readVersion})
+					if err := c.Get(ctx, client.ObjectKeyFromObject(created), live); err != nil {
+						t.Fatal(err)
+					}
+					if err := c.Update(ctx, live); err != nil {
+						t.Fatal(err)
+					}
+					if live.GetUID() != created.GetUID() || live.GetGeneration() != created.GetGeneration() || !reflect.DeepEqual(live.Object["spec"], created.Object["spec"]) {
+						t.Fatal("lossy conversion")
+					}
+				})
+			}
+			o := new(unstructured.UnstructuredList)
+			o.SetGroupVersionKind(schema.GroupVersionKind{Group: "iacstack.io", Version: version, Kind: crd.Spec.Names.Kind + "List"})
+			if err := c.List(ctx, o); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(env.CRDs) != 7 {
+		t.Fatalf("installed %d CRDs", len(env.CRDs))
+	}
+	for i, version := range []string{"v1alpha1", "v1beta1"} {
+		other := []string{"v1beta1", "v1alpha1"}[i]
+		spec := map[string]any{"pipelineRef": map[string]any{"name": "demo"}, "sourceRef": map[string]any{"repository": "fixture"}}
+		o := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "iacstack.io/" + version, "kind": "IaCStack", "metadata": map[string]any{"name": "demo-" + version, "namespace": "default"}, "spec": spec}}
+		if err := c.Create(ctx, o); err != nil {
+			t.Fatal(err)
+		}
+		read := o.DeepCopy()
+		read.SetAPIVersion("iacstack.io/" + other)
+		if err := c.Get(ctx, client.ObjectKeyFromObject(o), read); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Update(ctx, read); err != nil {
+			t.Fatal(err)
+		}
+		if read.GetUID() != o.GetUID() || read.GetGeneration() != o.GetGeneration() {
+			t.Fatal("identity changed")
+		}
+		name, _, _ := unstructured.NestedString(read.Object, "spec", "pipelineRef", "name")
+		if name != "demo" {
+			t.Fatal("alias lost")
+		}
+		if err := unstructured.SetNestedField(read.Object, "demo", "spec", "workflowRef", "name"); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Update(ctx, read); err == nil {
+			t.Fatal("ambiguous references admitted")
+		}
+	}
+}

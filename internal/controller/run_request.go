@@ -642,7 +642,7 @@ func (rr *RunRequestReconciler) Reconcile(ctx context.Context, key ctrl.Request)
 	if reason != "" {
 		return done(r.rejectRequest(ctx, request, "Rejected", reason, detail))
 	}
-	workflowRef := str(obj(obj(stack.Object["spec"])["workflowRef"])["name"])
+	workflowRef := stackReference(stack)
 	_, engine, engineErr := r.resolveStackEngine(ctx, workflowRef, stack.GetNamespace())
 	if engineErr != nil {
 		return done(r.rejectRequest(ctx, request, "Rejected", "UnknownWorkflow"))

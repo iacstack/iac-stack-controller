@@ -35,7 +35,8 @@ type Reconciler struct {
 // reconciler: concurrent stacks may use different integrations.
 // resolveStackEngine pins an optional namespace-aware integration before taking its snapshot.
 func (r *Reconciler) resolveStackEngine(ctx context.Context, name, namespace string) (string, execengine.Engine, error) {
-	if _, static := r.Engines[name]; !static && name != "" && r.Native[namespace].Namespace != "" {
+	profile, native := r.nativeProfile(namespace)
+	if _, static := r.Engines[name]; !static && name != "" && native && profile.Namespace != "" {
 		engine, err := r.nativeEngine(ctx, name, namespace)
 		return name, engine, err
 	}

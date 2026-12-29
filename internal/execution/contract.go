@@ -50,6 +50,26 @@ func DecodeOutput(raw string, into any) bool {
 
 func DecodeRequest(raw []byte, workflow string) (Request, error) {
 	var req Request
+	// A manifest importer may submit the alias. Strictly decode the whole
+	// document before changing a copy. Never repair a mismatched identity.
+	if len(raw) <= MaxRequestBytes && utf8.Valid(raw) {
+		var wire Data
+		if !decodeStrict(raw, &wire) {
+			return Request{}, errors.New("invalid request")
+		}
+		intent, _ := wire["intent"].(Data)
+		_, alias := intent["pipelineRef"]
+		if alias {
+			if api.NormalizeSpec(intent) != nil || AttemptIdentity(intent, 1).IntentHash != wire["intentHash"] {
+				return Request{}, errors.New("ambiguous or unbound pipelineRef")
+			}
+			var err error
+			raw, err = json.Marshal(wire)
+			if err != nil {
+				return Request{}, err
+			}
+		}
+	}
 	if len(raw) > MaxRequestBytes || !utf8.Valid(raw) || !decodeStrict(raw, &req) {
 		return Request{}, errors.New("intenção JSON inválida ou acima do limite")
 	}

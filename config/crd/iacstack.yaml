@@ -56,6 +56,8 @@ spec:
               description: Contrato declarativo de uma stack reconciliada por um executor.
               required: [sourceRef]
               x-kubernetes-validations:
+                - rule: "!(has(self.workflowRef) && has(self.pipelineRef))"
+                  message: "workflowRef and pipelineRef are mutually exclusive"
                 - rule: "!has(self.reconciliation) || !has(self.reconciliation.mode) || self.reconciliation.mode != 'OnDemand' || !has(self.lifecycle) || ((!has(self.lifecycle.destroy) || !self.lifecycle.destroy) && (!has(self.lifecycle.deletionPolicy) || self.lifecycle.deletionPolicy != 'Destroy'))"
                   message: OnDemand only supports Retain and does not permit destroy.
               properties:
@@ -69,10 +71,20 @@ spec:
                       minLength: 1
                       maxLength: 253
                       pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                pipelineRef:
+                  type: object
+                  description: Alias de workflowRef, mutuamente exclusivo.
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 253
+                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
                 sourceRef:
                   type: object
                   description: Referência cujo acesso e revisão efetiva são resolvidos pelo executor.
-                  required: [repository, path]
+                  required: [repository]
                   properties:
                     repository:
                       type: string
@@ -83,10 +95,501 @@ spec:
                       type: string
                       minLength: 1
                       maxLength: 512
-                      pattern: '^[a-zA-Z0-9][a-zA-Z0-9_./-]*$'
-                      description: Caminho da stack validado contra a raiz permitida da fonte, sem traversal.
+                      pattern: '^([.]|[a-zA-Z0-9][a-zA-Z0-9_./-]*)$'
+                      description: Omitir ou usar ponto para selecionar a raiz do repositório.
                       x-kubernetes-validations:
-                        - rule: "!self.matches('(^|/)[.]{1,2}(/|$)|//|/$')"
+                        - rule: "self == '.' || !self.matches('(^|/)[.]{1,2}(/|$)|//|/$')"
+                          message: "sourceRef.path não permite segmentos vazios, . ou .."
+                    version:
+                      type: string
+                      minLength: 1
+                      maxLength: 256
+                      default: latest
+                      description: Versão/tag/ref da stack. Ausente/latest só é permitido depois de resolver e fixar revisão imutável para o Workflow.
+                inputs:
+                  type: object
+                  nullable: true
+                  description: Opaque JSON values bound to intent identity. No secrets or nulls.
+                  maxProperties: 32
+                  additionalProperties:
+                    x-kubernetes-preserve-unknown-fields: true
+                    nullable: true
+                    maxLength: 256
+                inputRefs:
+                  type: object
+                  maxProperties: 32
+                  additionalProperties:
+                    type: object
+                    required: [stack, output]
+                    properties:
+                      stack:
+                        type: string
+                        maxLength: 253
+                      output:
+                        type: string
+                        pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,127}$'
+                  description: Optional same-namespace reference to explicitly published dependency outputs; requires ControllerClaimV1.
+                executionData:
+                  type: array
+                  maxItems: 32
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z_][A-Za-z0-9_]{0,127}$'
+                  description: Explicit public execution metadata variable names; only collected when explicitly requested by the workflow.
+                outputs:
+                  type: array
+                  maxItems: 32
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,127}$'
+                  description: Explicit public output names to publish after confirmed successful base execution.
+                allowedOverrides:
+                  type: object
+                  description: Opt-in constraints for named inputs; absence denies every override. Matching values do not authorize their target.
+                  maxProperties: 32
+                  x-kubernetes-validations:
+                    - rule: "self.all(k, size(k) >= 1 && size(k) <= 64 && k.matches('^[A-Za-z][A-Za-z0-9_]*$'))"
+                      message: Override names must be ASCII identifiers of 1 to 64 characters.
+                  additionalProperties:
+                    type: object
+                    anyOf:
+                      - required: [enum]
+                      - required: [pattern]
+                    properties:
+                      enum:
+                        type: array
+                        minItems: 1
+                        maxItems: 16
+                        x-kubernetes-list-type: atomic
+                        items:
+                          x-kubernetes-preserve-unknown-fields: true
+                          nullable: true
+                          maxLength: 256
+                          pattern: '^[^\x00-\x1F\x7F]*$'
+                      pattern:
+                        type: string
+                        minLength: 1
+                        maxLength: 128
+                        description: RE2 expression matched against the entire override value by the controller.
+                      maxLength:
+                        type: integer
+                        minimum: 1
+                        maximum: 256
+                dependsOn:
+                  type: array
+                  description: Dependências de IaCStacks do mesmo namespace, a validar pelo controller.
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [name]
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      name:
+                        type: string
+                        minLength: 1
+                      checkOnOutputChange:
+                        type: boolean
+                        description: Request a read-only check after verified output changes on this edge.
+                suspend:
+                  type: boolean
+                  default: false
+                  description: Interrompe novas reconciliações e checagens; preserva apply em andamento e Workflows ativos sem handshake de autorização.
+                reconciliation:
+                  type: object
+                  x-kubernetes-validations:
+                    - rule: "!(has(self.driftCheckInterval) && has(self.driftCheckSchedule))"
+                      message: Configure either driftCheckInterval or driftCheckSchedule, not both.
+                    - rule: "!has(self.mode) || self.mode != 'OnDemand' || (!has(self.driftCheckInterval) && !has(self.driftCheckSchedule) && !has(self.driftCheckMode))"
+                      message: OnDemand does not permit periodic drift schedules.
+                  properties:
+                    mode:
+                      type: string
+                      enum: [Continuous, OnDemand]
+                      default: Continuous
+                      description: Continuous preserves GitOps reconciliation; OnDemand waits for an eligible explicit request.
+                    driftCheckInterval:
+                      type: string
+                      pattern: '^([0-9]+(s|m|h))+$'
+                      description: Intervalo de verificação de drift, não de apply automático.
+                    driftCheckMode:
+                      type: string
+                      enum: [Reconcile, ReadOnly]
+                      description: Periodic checks use normal governance by default. ReadOnly requires an isolated check profile and never starts remediation.
+                    driftCheckSchedule:
+                      type: object
+                      required: [cron, timeZone]
+                      description: Kubernetes-style cron for drift checks. Mutually exclusive with driftCheckInterval.
+                      properties:
+                        cron:
+                          type: string
+                          minLength: 9
+                          maxLength: 128
+                        timeZone:
+                          type: string
+                          minLength: 1
+                          maxLength: 128
+                    retryPolicy:
+                      type: object
+                      properties:
+                        strategy:
+                          type: string
+                          enum: [None, Fixed, ExponentialBackoff]
+                          default: ExponentialBackoff
+                        interval:
+                          type: string
+                          pattern: '^([0-9]+(s|m|h))+$'
+                        maxInterval:
+                          type: string
+                          pattern: '^([0-9]+(s|m|h))+$'
+                        maxRetries:
+                          description: Número de tentativas automáticas adicionais após falha; ausente ou zero desabilita retries.
+                          type: integer
+                          minimum: 0
+                lifecycle:
+                  type: object
+                  default: {}
+                  properties:
+                    destroy:
+                      type: boolean
+                      default: false
+                      description: Solicita destroy explícito; os controles de governança pertencem à pipeline selecionada.
+                    deletionPolicy:
+                      type: string
+                      enum: [Retain, Destroy]
+                      default: Retain
+                      description: Retém a infraestrutura por padrão ou solicita teardown governado na exclusão do CR.
+            status:
+              type: object
+              properties:
+                capabilities:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputs:
+                  type: object
+                  maxProperties: 32
+                  additionalProperties:
+                    x-kubernetes-preserve-unknown-fields: true
+                    nullable: true
+                executionData:
+                  type: object
+                  maxProperties: 32
+                  additionalProperties:
+                    x-kubernetes-preserve-unknown-fields: true
+                    nullable: true
+                lastEffectiveIntent:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: Prior successful base input reference snapshot for governed destroy.
+                executionDataPublication:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputPublication:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputEvidence:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                check:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                observedGeneration:
+                  type: integer
+                  format: int64
+                  minimum: 0
+                driftObservation:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  description: Optional target-bound observation. Unknown breaks continuous coverage.
+                execution:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  properties:
+                    reviewBinding:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      description: Optional review observation. Never an authorization.
+                    baseIntent:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      description: Exact base definition captured separately from effective per-request inputs.
+                    runRequest:
+                      type: object
+                      required: [name, uid, baseIntentHash, overridesHash]
+                      properties:
+                        name:
+                          type: string
+                          maxLength: 253
+                        uid:
+                          type: string
+                          maxLength: 128
+                        baseIntentHash:
+                          type: string
+                          pattern: '^[a-f0-9]{64}$'
+                        overridesHash:
+                          type: string
+                          pattern: '^[a-f0-9]{64}$'
+                    workflow:
+                      type: string
+                    workflowUID:
+                      type: string
+                      description: UID do objeto de execução observado e validado; ausente antes da observação ou em tentativas antigas.
+                    workflowRef:
+                      type: string
+                      description: Alias da integração selecionada para a tentativa.
+                    closure:
+                      type: string
+                      enum: [Active, Confirmed, Unknown]
+                    observationEndedAt:
+                      type: string
+                      format: date-time
+                    nextAllowedWindow:
+                      type: string
+                      format: date-time
+                      pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'
+                      description: Next provable UTC opening while periodic drift remediation is deferred.
+                    retryEligible:
+                      type: boolean
+                      description: Last controller observation, absent when unknown. Never an authorization.
+                    retryBlockedReason:
+                      type: string
+                      maxLength: 96
+                    nextRetryAt:
+                      type: string
+                      format: date-time
+                    scheduledAt:
+                      type: string
+                      format: date-time
+                    scheduledFor:
+                      description: Due time of the periodic drift check that reserved this execution.
+                      type: string
+                      format: date-time
+                    triggerSchedule:
+                      description: Scheduling mode for a periodic drift check.
+                      type: string
+                      enum: [Cron, Interval]
+                    launchAttempted:
+                      type: boolean
+                      description: Registro de submissão antes da criação de Workflow sem autorização.
+                    phase:
+                      type: string
+                      enum: [Pending, Running, Waiting, AuthorizationRequested, Applying, Succeeded, Failed, Blocked, Cancelled]
+                    intentHash:
+                      type: string
+                    authorization:
+                      type: string
+                    cancelling:
+                      type: boolean
+                    intent:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                      properties:
+                        uid:
+                          type: string
+                        generation:
+                          type: integer
+                          format: int64
+                        revisionAnnotation:
+                          type: string
+                        deleting:
+                          type: boolean
+                claim:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                  required: [workflow, intentHash, authorization]
+                  properties:
+                    workflow:
+                      type: string
+                      maxLength: 253
+                    intentHash:
+                      type: string
+                      pattern: '^[a-f0-9]{64}$'
+                    authorization:
+                      type: string
+                      maxLength: 256
+                result:
+                  type: object
+                  properties:
+                    outcome:
+                      type: string
+                      enum: [NoChanges, Verified, Blocked, Cancelled]
+                    reason:
+                      type: string
+                      maxLength: 96
+                    message:
+                      type: string
+                      maxLength: 512
+                    details:
+                      type: object
+                      maxProperties: 12
+                      additionalProperties:
+                        type: string
+                        maxLength: 160
+                deletionIntent:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                driftPending:
+                  type: boolean
+                  description: Drift reportado e ainda não confirmado como reconciliado; ausente quando desconhecido.
+                lastSuccessTime:
+                  type: string
+                  format: date-time
+                lastDriftTime:
+                  type: string
+                  format: date-time
+                lastReconcileRequest:
+                  type: object
+                  description: Most recent on-demand request accepted together with the corresponding attempt.
+                  required: [uid, sequence, workflow, acceptedAt]
+                  properties:
+                    uid:
+                      type: string
+                    sequence:
+                      type: integer
+                      format: int64
+                      minimum: 1
+                    workflow:
+                      type: string
+                    acceptedAt:
+                      type: string
+                      format: date-time
+                lastCheckTime:
+                  type: string
+                  format: date-time
+                lastScheduledCheckTime:
+                  type: string
+                  format: date-time
+                  description: Completion or refusal time of the last scheduled read-only check. Used for cadence only.
+                resolvedSource:
+                  type: object
+                  description: Revisão imutável e vínculo do destino confirmados pelo executor.
+                  required: [reference, binding]
+                  properties:
+                    reference:
+                      type: string
+                      maxLength: 256
+                    binding:
+                      type: string
+                      maxLength: 256
+                conditions:
+                  type: array
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [type]
+                  items:
+                    type: object
+                    required: [type, status, lastTransitionTime, reason, message]
+                    properties:
+                      type:
+                        type: string
+                        minLength: 1
+                        maxLength: 316
+                        pattern: '^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$'
+                      status:
+                        type: string
+                        enum: ["True", "False", "Unknown"]
+                      observedGeneration:
+                        type: integer
+                        format: int64
+                        minimum: 0
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                      reason:
+                        type: string
+                        minLength: 1
+                        maxLength: 1024
+                        pattern: '^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$'
+                      message:
+                        type: string
+                        maxLength: 32768
+    - name: v1beta1
+      served: true
+      storage: false
+      additionalPrinterColumns:
+        - name: Status
+          type: string
+          jsonPath: '.status.conditions[?(@.status=="True")].type'
+        - name: Phase
+          type: string
+          jsonPath: .status.execution.phase
+        - name: Drift
+          type: boolean
+          jsonPath: .status.driftPending
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+        - name: Reason
+          type: string
+          jsonPath: '.status.conditions[?(@.status=="True")].reason'
+          priority: 1
+        - name: Workflow
+          type: string
+          jsonPath: .status.execution.workflow
+          priority: 1
+        - name: Workflow Namespace
+          type: string
+          jsonPath: .status.execution.integration.namespace
+          priority: 1
+        - name: Execution Generation
+          type: integer
+          jsonPath: .status.execution.intent.generation
+          priority: 1
+      subresources:
+        status: {}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              description: Contrato declarativo de uma stack reconciliada por um executor.
+              required: [sourceRef]
+              x-kubernetes-validations:
+                - rule: "!(has(self.workflowRef) && has(self.pipelineRef))"
+                  message: "workflowRef and pipelineRef are mutually exclusive"
+                - rule: "!has(self.reconciliation) || !has(self.reconciliation.mode) || self.reconciliation.mode != 'OnDemand' || !has(self.lifecycle) || ((!has(self.lifecycle.destroy) || !self.lifecycle.destroy) && (!has(self.lifecycle.deletionPolicy) || self.lifecycle.deletionPolicy != 'Destroy'))"
+                  message: OnDemand only supports Retain and does not permit destroy.
+              properties:
+                workflowRef:
+                  type: object
+                  description: Nome da integração autorizada pelo Platform Team; ausente utiliza a integração padrão.
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 253
+                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                pipelineRef:
+                  type: object
+                  description: Alias de workflowRef, mutuamente exclusivo.
+                  required: [name]
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 253
+                      pattern: '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$'
+                sourceRef:
+                  type: object
+                  description: Referência cujo acesso e revisão efetiva são resolvidos pelo executor.
+                  required: [repository]
+                  properties:
+                    repository:
+                      type: string
+                      minLength: 1
+                      maxLength: 512
+                      description: Identificador do repositório interpretado pelo executor.
+                    path:
+                      type: string
+                      minLength: 1
+                      maxLength: 512
+                      pattern: '^([.]|[a-zA-Z0-9][a-zA-Z0-9_./-]*)$'
+                      description: Omitir ou usar ponto para selecionar a raiz do repositório.
+                      x-kubernetes-validations:
+                        - rule: "self == '.' || !self.matches('(^|/)[.]{1,2}(/|$)|//|/$')"
                           message: "sourceRef.path não permite segmentos vazios, . ou .."
                     version:
                       type: string

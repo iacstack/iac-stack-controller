@@ -140,6 +140,9 @@ def safe_trace(path):
         for raw in stream:
             line = raw.rstrip()
             frame = re.fullmatch(r'  File "[^"]*/tests/e2e/(?:parity/)?(lab|run|suite|roles|ondemand_governance)\.py", line ([0-9]{1,4}), in .*', line)
+            site = re.fullmatch(r"SCENARIO (run_[0-9]{1,4})", line)
+            if site:
+                location = site[1]
             if frame:
                 location = frame[1] + "_" + frame[2]
             if line.startswith(("FAIL ", "AssertionError", "RuntimeError:", "subprocess.CalledProcessError:", "TimeoutError:")):

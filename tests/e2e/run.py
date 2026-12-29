@@ -1773,6 +1773,16 @@ def main():
                 SCENARIOS[name](lab)
                 print(f"PASS {name}", flush=True)
             except (AssertionError, RuntimeError, KeyError, StopIteration, subprocess.TimeoutExpired) as error:
+                # Emit the last scenario call site before a shared wait/command helper.
+                frame = error.__traceback__
+                site = frame.tb_lineno
+                while frame:
+                    if frame.tb_frame.f_code.co_filename == __file__ and frame.tb_frame.f_code.co_name not in {
+                        "main", "wait", "command", "require", "kubectl", "cli", "helm"
+                    }:
+                        site = frame.tb_lineno
+                    frame = frame.tb_next
+                print(f"SCENARIO run_{site}", file=sys.stderr, flush=True)
                 print(f"FAIL {name}: {error}", file=sys.stderr, flush=True)
                 failed.append(name)
         if lab.quickstart_image and (not args.scenario or "quickstart" in args.scenario) and not failed and not args.keep_cluster:

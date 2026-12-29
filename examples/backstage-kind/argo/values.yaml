@@ -1,0 +1,42 @@
+controller:
+  watchAllNamespaces: true
+
+# The chart needs an explicit default when it registers multiple aliases.
+defaultWorkflow: terraform-manual
+workflows:
+  - name: terraform-manual
+    namespace: argo
+    templateRef:
+      name: terraform-manual
+    serviceAccountName: iacstack-runner
+    contract:
+      authorization: true
+      controllerClaim: true
+      reviewDigest: true
+    parameters:
+      input:
+        intent: intent
+      output:
+        executionProgress: execution-progress
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: execution-binding
+        approvalRequest: approval-request
+  - name: ansible-manual
+    namespace: argo
+    templateRef:
+      name: ansible-manual
+    serviceAccountName: ansible-runner
+    contract:
+      authorization: true
+      controllerClaim: true
+      reviewDigest: true
+    parameters:
+      input:
+        intent: intent
+      output:
+        executionProgress: execution-progress
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: execution-binding
+        approvalRequest: approval-request

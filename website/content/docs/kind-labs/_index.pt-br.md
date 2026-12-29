@@ -7,29 +7,29 @@ toc_hide: true
 hide_summary: true
 ---
 
-Para a ServiceAccount com PVC, escolha [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) ou [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). Cada um precisa de um cluster novo. Os exercícios com ConfigMap abaixo usam outra configuração.
+Para a ServiceAccount com PVC, escolha [Aplicação direta]({{< relref "/docs/kind-labs/direct-apply" >}}) ou [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). Cada um precisa de um cluster novo. Os exercícios com ConfigMap abaixo usam outra configuração.
 
-**Local · Sem AWS · Apply direto com Kind concluído · Reserve 10–15 min por exercício.**
+**Local · Sem AWS · Aplicação direta com Kind concluída · Reserve 10–15 min por exercício.**
 
 [Todos os laboratórios]({{< relref "/docs/labs" >}})
 
 
-Faça estes exercícios no cluster descartável do [Apply direto com Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}), onde o primeiro apply direto cria o ConfigMap `hello-stack`. Os recursos e o state ficam no Kubernetes. Não precisa de conta AWS, credenciais, bucket S3 nem EKS.
+Faça estes exercícios no cluster descartável do laboratório de [aplicação direta com Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}), onde a primeira execução cria o ConfigMap `hello-stack`. Os recursos e o state ficam no Kubernetes. Não precisa de conta AWS, credenciais, bucket S3 nem EKS.
 
 | Exercício | O que você vai observar |
 | --- | --- |
-| [Apply direto]({{< relref "/docs/getting-started/quickstart-direct" >}}) | O runner valida, planeja e cria um ConfigMap sem aprovação. |
+| [Aplicação direta]({{< relref "/docs/getting-started/quickstart-direct" >}}) | O runner valida, planeja e cria um ConfigMap sem aprovação. |
 | [Aprovação manual](#1-aprovação-manual) | Uma pessoa revisa o plano salvo e decide se aplica. O OPA não participa. |
 | [Governança com OPA](#2-governança-com-opa) | Rego permite um ConfigMap planejado e bloqueia outro. |
 | [Drift](#3-altere-um-configmap-fora-do-workflow) | A próxima verificação periódica corrige uma alteração feita fora do fluxo. |
 
-**Primeira vez aqui?** Comece pelo [Quickstart do Kind com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Os exercícios abaixo usam outro cluster e a aprovação nativa do Argo. Use o chart e o runner da v0.8.6. Não instale esses values sobre o quickstart gerenciado.
+**Primeira vez aqui?** Comece pelo [Quickstart do Kind com aprovação gerenciada]({{< relref "/docs/getting-started/quickstart" >}}). Os exercícios abaixo usam outro cluster e a aprovação nativa do Argo. Use o chart e o runner da v0.8.5. Não instale esses values sobre o quickstart gerenciado.
 
 ## Prepare os exemplos de workflow
 
 Tenha o Git instalado para baixar os exemplos da branch padrão (`main`).
 
-Para os exercícios de aprovação e OPA, fique no diretório `quickstart` da instalação e mantenha o contexto `kind-iacstack-quickstart`. Você precisa de `jq` pra consultar o status do Argo e de uma StorageClass padrão pra provisionar o PVC de trabalho. Aguarde o fim do apply direto antes de atualizar o chart. O exercício de drift usa só o workflow direto e não depende dessa preparação.
+Para os exercícios de aprovação e OPA, fique no diretório `quickstart` da instalação e mantenha o contexto `kind-iacstack-quickstart`. Você precisa de `jq` para consultar o status do Argo e de uma StorageClass padrão para provisionar o PVC de trabalho. Aguarde o fim da aplicação direta antes de atualizar o chart. O exercício de drift usa só o workflow direto e não depende dessa preparação.
 
 ```bash
 test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
@@ -38,7 +38,7 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart || {
 }
 kubectl get storageclass
 CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.8.6
+CHART_VERSION=0.8.5
 {{< lab-assets "consumer" >}}
 {{< lab-assets "kind-lab" >}}
 kubectl apply -k consumer
@@ -72,7 +72,7 @@ NODE_ID=$(kubectl -n argo-workflows get workflow "$WORKFLOW" -o json |
 printf '%s\n' "$WORKFLOW" "$NODE_ID"
 ```
 
-Na [interface do Argo]({{< relref "/docs/operations/argo-ui" >}}), abra o Workflow e leia os logs do nó `plan`. Com o servidor padrão do quickstart, também dá pra abrir os logs no terminal:
+Na [interface do Argo]({{< relref "/docs/operations/argo-ui" >}}), abra o Workflow e leia os logs do nó `plan`. Com o servidor padrão do quickstart, também dá para abrir os logs no terminal:
 
 ```bash
 kubectl -n argo-workflows exec deployment/argo-workflows-server -- \
@@ -102,7 +102,7 @@ Se aprovar, o plano salvo é aplicado e o valor fica `Hello from manual`. Se rej
 
 ## 2. Governança com OPA
 
-Os manifests [auto.yaml]({{< site-asset "examples/consumer/auto.yaml" >}}) e [deny.yaml]({{< site-asset "examples/consumer/deny.yaml" >}}) selecionam `governed-lab`. O nó `policy` avalia o `policy.rego` do exemplo com o resumo do plano. Os inputs de `policy_mode` são diferentes pra demonstrar dois resultados. Não é uma política de produção.
+Os manifests [auto.yaml]({{< site-asset "examples/consumer/auto.yaml" >}}) e [deny.yaml]({{< site-asset "examples/consumer/deny.yaml" >}}) selecionam `governed-lab`. O nó `policy` avalia o `policy.rego` do exemplo com o resumo do plano. Os inputs de `policy_mode` são diferentes para demonstrar dois resultados. Não é uma política de produção.
 
 ```bash
 kubectl apply -f consumer/auto.yaml -f consumer/deny.yaml
@@ -123,7 +123,7 @@ O primeiro comando imprime `Hello from auto`. O segundo não imprime nada. O ter
 
 ## 3. Altere um ConfigMap fora do workflow
 
-Use o ConfigMap `hello-stack` do apply direto. Ative um intervalo curto de reconciliação e aguarde até a stack ficar pronta antes de alterar o ConfigMap. Não mude a mensagem na intenção da stack.
+Use o ConfigMap `hello-stack` da aplicação direta. Ative um intervalo curto de reconciliação e aguarde até a stack ficar pronta antes de alterar o ConfigMap. Não mude a mensagem na intenção da stack.
 
 ```bash
 kubectl -n platform-system patch iacstack hello-stack --type=merge \

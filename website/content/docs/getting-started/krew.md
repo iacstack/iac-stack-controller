@@ -4,7 +4,7 @@ description: Verify the manifest and archive before installing, updating or roll
 weight: 14
 ---
 
-**v0.8.6.** Download `iacstack.yaml` from [this release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6). There is no approved submission to the Krew index. The [direct ZIP setup]({{< relref "/docs/getting-started/install-cli" >}}) remains the main path.
+**v0.8.5.** Download `iacstack.yaml` from [this release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5). There is no approved submission to the Krew index. The [direct ZIP setup]({{< relref "/docs/getting-started/install-cli" >}}) remains the main path.
 
 ## 1. Check the environment
 
@@ -20,17 +20,17 @@ For other platforms check both the [Krew client targets](https://github.com/kube
 
 ## 2. Verify both files
 
-Download the following files from the **same** [GitHub Release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6). This example targets v0.8.6. Stop if the release or any file is missing.
+Download the following files from the **same** [GitHub Release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5). This example targets v0.8.5. Stop if the release or any file is missing.
 
 - `iacstack.yaml`
-- `kubectl-iacstack-v0.8.6-linux-amd64.zip`
+- `kubectl-iacstack-v0.8.5-linux-amd64.zip`
 - `kubectl-iacstack-SHA256SUMS`
 
 Check the checksum list itself against the digest in the release notes. Then verify the exact manifest and ZIP.
 
 ```bash
 set -e
-VERSION=v0.8.6
+VERSION=v0.8.5
 ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
 sha256sum kubectl-iacstack-SHA256SUMS
 ```
@@ -53,7 +53,7 @@ kubectl iacstack version
 kubectl iacstack --help
 ```
 
-Expect one active plugin and `kubectl-iacstack v0.8.6`. Check your context and permissions before following the [operator guide]({{< relref "/docs/reference/operator-cli" >}}).
+Expect one active plugin and `kubectl-iacstack v0.8.5`. Check your context and permissions before following the [operator guide]({{< relref "/docs/reference/operator-cli" >}}).
 
 ## 4. Update or roll back
 

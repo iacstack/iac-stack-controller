@@ -1,132 +1,48 @@
 ---
-title: Create your own workflow
-description: Connect an Argo WorkflowTemplate to an IaCStack.
+title: "Create your own workflow"
+description: "Argo Workflows · Tekton Pipelines"
 weight: 65
 ---
 
-This advanced example uses a static alias to select an Argo WorkflowTemplate. See [How it works]({{< relref "/docs/how-it-works" >}}) and the alternative [namespace profile]({{< relref "/docs/getting-started/helm" >}}) in v0.8.5.
+Start with a copy of the [Kind example]({{< relref "/docs/getting-started/quickstart" >}}). Choose your project, runner, plugins and step order. Keep the inputs, results and authorization guarantees implemented by your workflow consistent with its profile.
 
-## 1. Clone a working WorkflowTemplate
+## 1. Download a reference in an empty directory
 
-This example requires an isolated cluster with the controller, Argo Workflows and the legacy Direct example from `website/static/examples/quickstart` already installed. The Manual quickstart uses a different template. Keep its example directory and chart variables. Confirm the selected context and adapt names/namespaces if your installation differs. Save a copy of the installed template without changing the original:
+Choose your engine. This exercise runs locally.
 
-```bash
-kubectl -n argo-workflows get workflowtemplate iacstack-quickstart-direct -o yaml > my-workflow.yaml
-```
+{{< engine-tabs >}}
 
-Open `my-workflow.yaml` in your editor. Under `metadata`, keep only `name: my-direct` and `namespace: argo-workflows`. Remove `status` if present. Keep the complete `spec`, including the runner you installed, the ServiceAccount and the script. The excerpt below is a reading aid, not a replacement for the file.
-
-```yaml
-apiVersion: argoproj.io/v1alpha1
-kind: WorkflowTemplate
-metadata:
-  name: my-direct
-  namespace: argo-workflows
-spec:
-  entrypoint: direct
-  serviceAccountName: iacstack-quickstart
-  arguments:
-    parameters:
-      - name: intent
-  templates:
-    - name: direct
-      volumes:
-        - name: lab-scripts
-          configMap:
-            name: iacstack-lab-direct-script
-      container:
-        image: ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
-        command: [bash]
-        args: ["/lab/scripts/validate-plan-apply.sh"]
-        env:
-          - {name: INTENT, value: "{{workflow.parameters.intent}}"}
-          - {name: WORKFLOW, value: "{{workflow.name}}"}
-          - {name: IAC_ENGINE, value: tofu}
-        volumeMounts:
-          - {name: lab-scripts, mountPath: /lab/scripts, readOnly: true}
-      outputs:
-        parameters:
-          - name: execution-binding
-            globalName: execution-binding
-            valueFrom: {path: /tmp/resolved-source, default: ""}
-          - name: execution-result
-            globalName: execution-result
-            valueFrom: {path: /tmp/execution-result, default: ""}
-```
-
-**Your choices:** template and step names, order, runner image and commands. **Keep the contract:** accept the mapped `intent` parameter. The runner uses `iacstack intent read`, then publishes the mapped `execution-binding` and `execution-result` outputs. If you rename those parameters, change both the workflow and its alias mapping. See the [execution contract]({{< relref "/docs/reference/execution-contract" >}}) before enabling authorization or replacing the runner implementation.
-
-Validate the YAML against the cluster. If validation passes, apply it and check the template name:
+{{< engine-part "argo" >}}
 
 ```bash
-kubectl apply --dry-run=server -f my-workflow.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/values.yaml -o values.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/resources.yaml -o resources.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/workflow.yaml -o workflow.yaml
 ```
+
+{{< engine-part "end" >}}
+
+{{< engine-part "tekton" >}}
 
 ```bash
-kubectl apply -f my-workflow.yaml
-kubectl -n argo-workflows get workflowtemplate my-direct
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/values.yaml -o values.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/resources.yaml -o resources.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/workflow.yaml -o workflow.yaml
 ```
 
-## 2. Register the alias
+{{< engine-part "end" >}}
 
-Run `helm get values iacstack-controller -n platform-system -o yaml > custom-values.yaml`. Append the item below to the existing `workflows` list; keep the other aliases. Apply when no workflow attempts are active.
+## 2. Customize the implementation
 
-```yaml
-  - name: my-direct
-    namespace: argo-workflows
-    templateRef: {name: my-direct}
-    serviceAccountName: iacstack-quickstart
-    contract: {authorization: false}
-    parameters:
-      input: {intent: intent}
-      output: {executionBinding: execution-binding, executionResult: execution-result}
-```
+1. **`resources.yaml`**. Separate claim creation, engine results and target access. The Kind target Role covers NGINX and Echo objects. Add the necessary verbs for additional resource types.
+2. **`workflow.yaml`**. Pick a new name and keep the platform checkout at a fixed revision outside the module directory. Store validation, plan, policy and apply commands in versioned files. The YAML defines order, volumes, images and step interfaces.
+3. **`values.yaml`**. Register a new alias. Point `templateRef.name` or `pipelineRef.name` to the published definition. On Tekton refresh the admitted spec SHA-256 after any change. Preserve other aliases on the installation.
+
+## 3. Validate the contract
 
 ```bash
-helm upgrade iacstack-controller "$CHART" --version "$CHART_VERSION" \
-  -n platform-system -f custom-values.yaml --wait
+kubectl iacstack contract validate workflow.yaml
+kubectl iacstack contract test workflow.yaml --mode offline
 ```
 
-Authorization is disabled only for this isolated, direct-apply example. Keep the ServiceAccount scoped to the lab.
-
-## 3. Use the alias from an IaCStack
-
-Save the following as `custom-stack.yaml` for a separate ConfigMap and state. In the manifest, `spec.workflowRef.name` selects `my-direct`, `sourceRef` still identifies the IaC module, and `spec.inputs.message` carries the new value.
-
-```yaml
-apiVersion: iacstack.io/v1alpha1
-kind: IaCStack
-metadata:
-  name: custom-stack
-  namespace: platform-system
-spec:
-  sourceRef:
-    repository: https://github.com/iacstack/iac-stack-controller.git
-    path: website/static/examples/quickstart/module
-    version: main
-  workflowRef:
-    name: my-direct
-  inputs:
-    message: Hello from custom workflow
-  lifecycle:
-    deletionPolicy: Retain
-```
-
-```bash
-kubectl apply -f custom-stack.yaml
-kubectl -n platform-system get iacstack custom-stack -w
-```
-
-**Inspect the result the workflow returned.** First read the run name from the stack:
-
-```bash
-WORKFLOW=$(kubectl -n platform-system get iacstack custom-stack -o jsonpath='{.status.execution.workflow}')
-```
-
-Then inspect the Argo outputs. The controller reads `execution-result` and updates the stack status.
-
-```bash
-kubectl -n argo-workflows get workflow "$WORKFLOW" -o jsonpath='{.status.outputs.parameters}'
-```
-
-After reconciliation, confirm the ConfigMap: `kubectl -n iacstack-quickstart get configmap custom-stack -o jsonpath='{.data.message}'`. Expect `Hello from custom workflow`. Keep `my-workflow.yaml` if you want to [try your own runner]({{< relref "/docs/tutorials/custom-runner" >}}) next.
+On an isolated cluster, follow the [Quickstart installation order]({{< relref "/docs/getting-started/quickstart" >}}#step-3) with the reviewed files. Choose the new alias in `spec.workflowRef.name` on a test stack. Check identity, revision, approval, result and cleanup. Offline testing does not run the image.

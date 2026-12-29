@@ -1,0 +1,31 @@
+{{- $pt := .pt -}}
+{{- $node := .node -}}
+{{- $fields := $node.properties | default dict -}}
+{{- with $node.items }}{{ $fields = dict "[]" . }}{{ end -}}
+{{- with $node.additionalProperties }}{{ if reflect.IsMap . }}{{ $fields = dict "[key]" . }}{{ end }}{{ end -}}
+{{- range $name, $field := $fields }}
+  {{- $path := printf "%s.%s" $.path $name -}}
+  {{- $item := hasPrefix $name "[" -}}
+  {{- if $item }}{{ $path = printf "%s%s" $.path $name }}{{ end -}}
+  <tr>
+    <td><code>{{ $path }}</code></td>
+    <td><code>{{ $field.type | default "JSON" }}</code>{{ with $field.format }} ({{ . }}){{ end }}</td>
+    <td>{{ if $item }}—{{ else if in ($node.required | default slice) $name }}{{ if $pt }}Sim{{ else }}Yes{{ end }}{{ else }}{{ if $pt }}Não{{ else }}No{{ end }}{{ end }}</td>
+    <td>
+      {{- with $field.enum }}<div><code>{{ delimit . ", " }}</code></div>{{ end }}
+      {{- if isset $field "default" }}<div>{{ if $pt }}Padrão{{ else }}Default{{ end }} <code>{{ $field.default | jsonify }}</code></div>{{ end }}
+      {{- range $key := slice "minimum" "maximum" "minLength" "maxLength" "minItems" "maxItems" "maxProperties" "uniqueItems" }}
+        {{- if isset $field $key }}<div>{{ $key }} <code>{{ index $field $key }}</code></div>{{ end }}
+      {{- end }}
+      {{- with $field.anyOf }}
+        <div>{{ if $pt }}Exige ao menos uma alternativa{{ else }}Requires at least one of{{ end }}
+        {{- range . }}{{ with .required }} <code>{{ delimit . ", " }}</code>{{ end }}{{ end }}</div>
+      {{- end }}
+      {{- with index $field "x-kubernetes-list-type" }}<div>{{ if $pt }}Lista{{ else }}List{{ end }} <code>{{ . }}</code></div>{{ end }}
+      {{- with $field.pattern }}<details><summary>Regex</summary><code>{{ . }}</code></details>{{ end }}
+      {{- if index $field "x-kubernetes-preserve-unknown-fields" }}{{ if $pt }}JSON aberto{{ else }}Open JSON{{ end }}{{ end }}
+      {{- partial "api-rules.html" $field }}
+    </td>
+  </tr>
+  {{ partial "api-fields.html" (dict "node" $field "path" $path "pt" $pt) }}
+{{- end }}

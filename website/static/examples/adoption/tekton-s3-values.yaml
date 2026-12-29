@@ -1,0 +1,9 @@
+controller:
+  watchAllNamespaces: false
+  stackNamespace: platform-system
+workflows: []
+nativeWorkflows:
+- stackNamespace: platform-system
+  namespace: tekton-s3
+  serviceAccountName: qs-s3
+  engine: tekton

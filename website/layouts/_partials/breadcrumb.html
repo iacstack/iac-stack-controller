@@ -1,0 +1,18 @@
+{{- /* Keep the published URL when a guide belongs to a different navigation section. */ -}}
+{{- $parent := .Parent -}}
+{{- with .Params.breadcrumbParent -}}
+  {{- $parent = $.Site.GetPage . -}}
+  {{- if not $parent }}{{ errorf "Missing breadcrumb parent %s for %s" . $.RelPermalink }}{{ end -}}
+{{- end -}}
+<nav class="td-breadcrumbs{{ if or (not $parent) $parent.IsHome }} td-breadcrumbs__single{{ end }}" aria-label="{{ if eq .Site.Language.Lang "pt-br" }}Caminho da página{{ else }}Breadcrumb{{ end }}">
+  <ol class="breadcrumb">
+    {{ with $parent }}
+      {{ range .Ancestors.Reverse | append . }}
+        {{ if not .IsHome }}
+          <li class="breadcrumb-item"><a href="{{ .RelPermalink }}">{{ .LinkTitle }}</a></li>
+        {{ end }}
+      {{ end }}
+    {{ end }}
+    <li class="breadcrumb-item active" aria-current="page">{{ .LinkTitle }}</li>
+  </ol>
+</nav>

@@ -40,4 +40,4 @@ O Backstage pode enviar manifestos por Git ou Kubernetes. O [plugin do Backstage
 
 ## Aprofunde-se
 
-[Entrega GitOps]({{< relref "/docs/tutorials/sync-from-git" >}}) · [Conceitos de engenharia de plataforma]({{< relref "/docs/concepts/platform-engineering" >}}) · [API IaCStack]({{< relref "/docs/reference/iacstack-api" >}}) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}}) · [Documentação do Policy Gate](https://policygate.iacstack.io/pt/)
+[Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) · [Entrega GitOps]({{< relref "/docs/tutorials/sync-from-git" >}}) · [Conceitos de engenharia de plataforma]({{< relref "/docs/concepts/platform-engineering" >}}) · [API IaCStack]({{< relref "/docs/reference/iacstack-api" >}}) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}}) · [Documentação do Policy Gate](https://policygate.iacstack.io/pt/)

@@ -1,0 +1,45 @@
+app:
+  title: IaC Stack Kind
+  baseUrl: http://localhost:3000
+backend:
+  baseUrl: http://localhost:7007
+  listen:
+    host: 127.0.0.1
+    port: 7007
+  cors:
+    origin: http://localhost:3000
+    credentials: true
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+  database:
+    client: better-sqlite3
+    connection: ':memory:'
+auth:
+  session:
+    secret: ${SESSION_SECRET}
+  environment: development
+  providers:
+    oidc:
+      development:
+        metadataUrl: http://localhost:5556/dex/.well-known/openid-configuration
+        clientId: backstage
+        clientSecret: ${OIDC_SECRET}
+        signIn:
+          resolvers:
+            - resolver: emailMatchingUserEntityProfileEmail
+permission:
+  enabled: true
+integrations:
+  github:
+    - host: github.com
+      token: ${GITHUB_TOKEN}
+catalog:
+  readonly: true
+  locations:
+    - type: file
+      target: ./user.yaml
+      rules:
+        - allow: [User]
+    - type: file
+      target: ./golden.yaml
+      rules:
+        - allow: [Template]

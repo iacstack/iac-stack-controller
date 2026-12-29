@@ -39,6 +39,8 @@ spec:
         path: approval-request.sh
       - key: authorize.sh
         path: authorize.sh
+      - key: check-message.sh
+        path: check-message.sh
       - key: checkov.py
         path: checkov.py
       - key: auth.sh

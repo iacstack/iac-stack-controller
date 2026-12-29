@@ -1,10 +1,10 @@
 ---
 title: Generate and review a workflow
-description: Test the v0.8.6 plugin without a cluster.
+description: Test the v0.8.5 plugin without a cluster.
 weight: 9
 ---
 
-Install the [v0.8.6 plugin]({{< relref "/docs/getting-started/install-cli" >}}) and open an empty directory inside a working Git repository. These examples run locally. The first uses a PVC with OpenTofu. The second uses a placeholder bucket for Terraform state.
+Install the [v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) and open an empty directory inside a working Git repository. These examples run locally. The first uses a PVC with OpenTofu. The second uses a placeholder bucket for Terraform state.
 
 ## Argo Workflows
 
@@ -41,4 +41,4 @@ After review, commit only the example directories.
 git commit -m "Review native workflow examples" -- demo-argo demo-tekton
 ```
 
-Generation and contract tests create no infrastructure. Return to the [Quickstarts]({{< relref "/docs/getting-started" >}}) for a live run. Use the guide’s Argo template or generate a Pipeline with the Tekton kit. Each guide requires its matching identity, module, backend and profile. Keep these offline examples outside cluster sync.
+The [Quickstarts]({{< relref "/docs/getting-started" >}}) provide complete WorkflowTemplate or Pipeline files. Keep generated exercise files out of the cluster. Offline validation does not run the image or check target access.

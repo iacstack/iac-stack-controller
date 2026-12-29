@@ -1,38 +1,21 @@
 ---
-title: Advanced S3 lab – Troubleshoot the manual EKS lab
-description: Locate failed steps and check claim access, plan integrity and identity.
+title: EKS · Troubleshooting
 weight: 34
 ---
 
-Start with the current execution. Check the `STEP` column before using logs. Select `--node` with the exact `NODE_ID` if names repeat. Keep all output private.
+Check the context, stack status and pods for the engine selected in the [EKS Quickstart]({{< relref "/docs/eks-labs/s3" >}}).
 
 ```bash
-kubectl iacstack list -n "$NS"
-kubectl iacstack status "$STACK" -n "$NS"
-kubectl iacstack steps "$STACK" -n "$NS"
-kubectl iacstack artifacts "$STACK" -n "$NS"
-kubectl iacstack logs "$STACK" -n "$NS" --step plan
+kubectl config current-context
+kubectl iacstack status bucket-stack -n iacstack-quickstart
+kubectl iacstack steps bucket-stack -n iacstack-quickstart
+kubectl get pods,pvc -n "$ENGINE_NS"
 ```
 
-## Troubleshooting
+## Access and execution {#least-privilege}
 
-| Symptom | What to check |
-|---|---|
-| `ExecutionFailed` | Use `steps` and `logs --step` on the failed execution. Check the first pod error. |
-| `AccessDenied` | Identify the action, role and key. Check `terraform.tfstate`, `terraform.tfstate.tflock` with `use_lockfile=true`, artifacts and group tags separately. |
-| `plan` returns 401, 403 or TLS errors | Check token expiry, RBAC, certificate and server access to `review.txt`. |
-| `managedApproval: false` or `approval gate does not match the recorded Workflow` | Check the alias and template. Stop if the execution uses the legacy gate. Do not patch the Argo node manually. |
-| Claim failed | Verify the `iacstack-sg-claim` RoleBinding in `platform-system`. It must refer to `argo-workflows/iacstack-aws-sg`. |
-| Invalid intent | Match runner, plugin and chart to the same approved release. Check `intent.runRequest` support. |
-
-For a private CA, set `CURL_CA_BUNDLE` to the trusted certificate file. Never disable TLS verification. Only the dedicated Argo Server role should retrieve `review.txt` for reviewers. Avoid exposing the plan through Workflow status or logs. If a digest fails, stop and repeat [review]({{< relref "/docs/eks-labs/s3" >}}#review) only after resolving the mismatch.
-
-## Permission boundaries and qualification {#least-privilege}
-
-The [runner policy](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-s3.json) assumes a new, private SSE-S3 bucket, one stack and the default Terraform workspace. Sharing this role exposes every execution of this lab. Restrict who can submit Workflows and use the service account.
-
-- [Terraform](https://developer.hashicorp.com/terraform/language/backend/s3) reads and writes `states/manual-approval-security-group/terraform.tfstate`. Only its `.tflock` permits deletion. Never remove an active lock by hand.
-- [Argo](https://argo-workflows.readthedocs.io/en/latest/configure-artifact-repository/) uses a fixed region and no artifact garbage collection. The runner reads and writes `validated-source.tgz`, `workspace.tgz`, `plan.txt` and `review.txt` under `artifacts/aws-sg/<workflow UID>/`. The server role reads only reviews.
-- [S3 listing](https://docs.aws.amazon.com/AmazonS3/latest/userguide/amazon-s3-policy-keys.html) is prefix-restricted. A [403 on HeadObject](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html) can mask a missing object. Check the exact key and role before changing any policy. A different encryption policy requires separate review of the key and permissions.
-
-**Pending real EKS validation.** With the exact runner identity, exercise initial state creation, concurrent lock contention and release, artifact access through the CLI, approval, rejection, a second plan and verified destroy. Confirm denied access outside the permitted prefixes, VPC and tag conditions. Test forbidden operations against separate disposable fixtures. Never probe production state. Keep sanitized evidence of the action, role and result. Stop on any unexplained denial.
+- **Missing credentials** — check the agent, session tags and [association]({{< relref "/docs/eks-labs/s3-setup" >}}#eks-identity). Pod Identity injects `AWS_CONTAINER_CREDENTIALS_FULL_URI` and `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE` into new pods. Keep their values private.
+- **AccessDenied** — check the role, bucket policy, KMS key and account. The runner must read state and manage the lock.
+- **Pending or unwritable PVC** — check the default StorageClass, CSI and write access for UID 10001.
+- **Missing plan** — check access to the Workflow in `argo` or review Secret in `tekton`. Verify the admitted Pipeline digest for Tekton v1.20.0.
+- **Uncertain apply** — preserve volumes, state and versions. Check the actual resource before retrying.

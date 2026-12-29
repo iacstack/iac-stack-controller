@@ -117,7 +117,7 @@ spec:
         - name: IACSTACK_WORKFLOW_UID
           value: $(params.uid)
         - name: RECIPE
-          value: '{"backend":{"bucket":"iacstack-example-state","kind":"s3","prefix":"states/tekton-qs","region":"us-east-1"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-sg","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.3","workClaim":"tekton-sg-work"}'
+          value: '{"backend":{"bucket":"iacstack-example-state","kind":"s3","prefix":"states/tekton-qs","region":"us-east-1"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-sg","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"tekton-sg-work"}'
         image: ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
         imagePullPolicy: IfNotPresent
         name: main
@@ -260,7 +260,7 @@ spec:
         - name: PLAN_ID
           value: $(params.plan-id)
         - name: RECIPE
-          value: '{"backend":{"bucket":"iacstack-example-state","kind":"s3","prefix":"states/tekton-qs","region":"us-east-1"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-sg","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.3","workClaim":"tekton-sg-work"}'
+          value: '{"backend":{"bucket":"iacstack-example-state","kind":"s3","prefix":"states/tekton-qs","region":"us-east-1"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-sg","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"tekton-sg-work"}'
         image: ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
         imagePullPolicy: IfNotPresent
         name: main

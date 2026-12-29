@@ -1,0 +1,6 @@
+{{- $ref := partial "quickstart-ref.html" . -}}
+{{- if eq (.Get 0) "kind-stack" -}}
+  {{- if eq $ref "main" }}stack.yaml{{ else }}stack-preview.yaml{{ end -}}
+{{- else -}}
+  {{- $ref -}}
+{{- end -}}

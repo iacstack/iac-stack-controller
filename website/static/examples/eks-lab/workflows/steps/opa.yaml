@@ -12,7 +12,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.6
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
       env:
@@ -135,7 +135,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.6
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
       env:
@@ -211,7 +211,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.6
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
       env:
@@ -277,7 +277,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.6
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
       env:
@@ -316,12 +316,9 @@ spec:
       workflows.argoproj.io/display-name: Terraform-Apply
   - name: policy-denied
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.6
-      command:
-      - bash
-      - -ec
-      args:
-      - 'printf ''\033[1;31mOPA: DENY — IaCStack Blocked / PolicyDenied. Apply ignorado.\033[0m\n'''
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+      command: [printf]
+      args: ["%s\\n", "OPA: DENY — IaCStack Blocked / PolicyDenied. Apply ignorado."]
   - name: observe
     inputs:
       parameters:
@@ -370,7 +367,7 @@ spec:
       configMap:
         name: iacstack-lab-opa-scripts
     container:
-      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.6
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
       volumeMounts:

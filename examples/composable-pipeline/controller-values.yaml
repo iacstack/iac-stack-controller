@@ -23,6 +23,7 @@ workflows:
   serviceAccountName: iacstack-quickstart
   contract:
     authorization: true
+    controllerClaim: true
   parameters:
     input:
       intent: intent
@@ -39,6 +40,7 @@ workflows:
   serviceAccountName: iacstack-quickstart
   contract:
     authorization: true
+    controllerClaim: true
   parameters:
     input:
       intent: intent
@@ -55,6 +57,7 @@ workflows:
   serviceAccountName: iacstack-quickstart
   contract:
     authorization: true
+    controllerClaim: true
   parameters:
     input:
       intent: intent
@@ -69,6 +72,7 @@ workflows:
   serviceAccountName: iacstack-quickstart
   contract:
     authorization: true
+    controllerClaim: true
   parameters:
     input:
       intent: intent

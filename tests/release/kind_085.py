@@ -15,7 +15,8 @@ import uuid
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-EXAMPLES = ROOT / 'website/static/examples'
+# Frozen migration inputs. Public examples now fetch a Git source instead of the ConfigMap.
+EXAMPLES = Path(__file__).resolve().parent / 'fixtures/argo-migration'
 WEB = EXAMPLES / 'terraform-nginx'
 HELLO = EXAMPLES / 'kind-lab'
 TYPED = ROOT / 'examples/typed-inputs'
@@ -153,8 +154,9 @@ def argo_examples(cluster, cli, images, legacy, version_tag=NEW, runtime=False):
     k('create', 'configmap', 'nginx-module', '-n', ARGO, '--from-file=' + str(WEB / 'main.tf'),
       '--from-file=' + str(WEB / 'index.html'))
     k('patch', 'configmap', 'nginx-module', '-n', ARGO, '--type=merge', '-p', '{"immutable":true}')
-    run(cli, 'contract', 'validate', WEB / 'workflow.yaml')
-    for manifest, tool in [(WEB / 'workflow.yaml', 'terraform'), (HELLO / 'quickstart-manual.yaml', 'opentofu')]:
+    manifests = EXAMPLES / version_tag
+    run(cli, 'contract', 'validate', manifests / 'workflow.yaml')
+    for manifest, tool in [(manifests / 'workflow.yaml', 'terraform'), (manifests / 'quickstart-manual.yaml', 'opentofu')]:
         for obj in yaml.safe_load_all(manifest.read_text()):
             # Co-locate the two examples without replacing either Role or its binding.
             if obj['kind'] in ('Role', 'RoleBinding'):

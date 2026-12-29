@@ -3,6 +3,8 @@ title: Referência técnica
 weight: 25
 ---
 
+Consulte os schemas e interfaces da versão 0.8.5.
+
 - [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 - [API da IaCStack (CRD)]({{< relref "/docs/reference/iacstack-api" >}}).
 - [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) e [CLI do runner]({{< relref "/docs/reference/execution-cli" >}}).
@@ -13,3 +15,5 @@ weight: 25
 
 - [Observabilidade: métricas, saúde e alertas]({{< relref "/docs/operations/observability" >}}).
 - [Checagens, retentativas e aprovação]({{< relref "/docs/reference/qualification-v060" >}}).
+
+- [Workflows de referência]({{< relref "/docs/reference/workflows" >}}).

@@ -2,10 +2,13 @@
 title: Hands-on Labs
 description: Choose a local lab without a cloud account or run Terraform against AWS in EKS.
 weight: 10
+no_list: true
 aliases: ["/labs/"]
 ---
 
-For your first run, choose one of the [six Quickstarts]({{< relref "/docs/getting-started" >}}): Argo or Tekton with Kind/PVC, Kubernetes/PVC or EKS/S3.
+[EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Web server lab]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
+
+For your first run, choose one of the [Quickstarts]({{< relref "/docs/getting-started" >}}): Argo or Tekton with Kind/PVC or EKS/S3.
 
 ## Local labs with Kind
 
@@ -13,7 +16,8 @@ For your first run, choose one of the [six Quickstarts]({{< relref "/docs/gettin
 
 | I want to… | Recipe |
 | --- | --- |
-| Run the first stack | [Approve or reject the OpenTofu plan]({{< relref "/docs/getting-started/quickstart" >}}). |
+| Run the first stack | [Review the Terraform plan for NGINX]({{< relref "/docs/getting-started/quickstart" >}}). |
+| Request infrastructure in the portal | [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) · Golden Paths |
 | Compare PVC workflows in a fresh cluster | [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). |
 | Skip manual review in the lab | [Direct apply with Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}). |
 | Review a plan in Argo | [Pause and approve or reject]({{< relref "/docs/kind-labs" >}}#1-manual-approval). This is native Argo approval. |
@@ -21,15 +25,15 @@ For your first run, choose one of the [six Quickstarts]({{< relref "/docs/gettin
 | Observe drift and reconciliation | [Edit a ConfigMap outside the workflow]({{< relref "/docs/kind-labs" >}}#3-change-a-configmap-outside-the-workflow) and see it restored. |
 | Trigger another run | [Reconcile a ConfigMap on a schedule or through the Kubernetes API]({{< relref "/docs/kind-labs/reconciliation-triggers" >}}). A request does not bypass approval; this is not a native external event listener. |
 
-After verifying the ServiceAccount on Kind, try [drift]({{< relref "/docs/tutorials/manual-drift" >}}) or [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}) before cleanup. The ConfigMap exercises use the separate Direct setup.
+For NGINX, continue with [Kind drift]({{< relref "/docs/getting-started/quickstart" >}}#verified). The [OpenTofu drift]({{< relref "/docs/tutorials/manual-drift" >}}) and [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}) tutorials use a separate environment.
 
 The Kind quickstart records decisions as `IaCStackApproval`. Only the separate native approval exercise uses the Argo form. [Managed approval contract](https://github.com/iacstack/iac-stack-controller/blob/main/docs/managed-approval.md)
 
-**Nginx and Ansible (separate preview):** the [independent Kind lab](https://github.com/iacstack/iac-stack-controller/blob/main/labs/ansible-kind/README.md) configures Nginx with a ConfigMap. This is a separate development fixture. The ConfigMap drift recipe above uses Terraform or OpenTofu, not Ansible.
+**[Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** configures the page on the NGINX volume with manual approval and verification.
 
 ## AWS labs on EKS
 
-To create a security group with manual approval, choose [EKS · S3 with Argo]({{< relref "/docs/eks-labs/s3" >}}) or [EKS · S3 with Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) and follow through cleanup. Use a disposable account. AWS charges apply.
+To create a private S3 bucket with manual approval, follow the [EKS Quickstart]({{< relref "/docs/eks-labs/s3" >}}) through cleanup. Choose Argo or Tekton in step 2. Use a disposable account. AWS charges apply.
 
 ### Legacy exercises (not Quickstarts)
 

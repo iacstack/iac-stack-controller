@@ -52,7 +52,7 @@ Os novos sinais `iacstack_stack_state`, `iacstack_policy_decision` e `iacstack_a
 Para inspecionar uma réplica localmente, encaminhe as portas do Deployment.
 
 ```bash
-kubectl -n platform-system port-forward deployment/iacstack-controller 18080:8080 18081:8081
+kubectl -n iacstack-system port-forward deployment/iacstack-controller 18080:8080 18081:8081
 ```
 
 Em outro terminal:

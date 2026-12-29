@@ -1,0 +1,16 @@
+---
+title: Platform setup for the preview kit
+description: Prepare an approved workflow/v1 kit, runner and state before the quickstart.
+weight: 21
+---
+
+This preview is for custom workflows. The Kind and EKS quickstarts already use the published runner.
+
+1. Use the [reviewed file layout](https://github.com/iacstack/iac-stack-controller/tree/dc56cd72a34bcd82127c4e69eccd380755f8ddbd/references/adoption). Copy the [v0.8.5 scripts](https://github.com/iacstack/iac-stack-controller/tree/v0.8.5/examples/orchestration/v1) unchanged. Add the preview’s `guard/runner.py`. Its only job is to verify the approved scope and call the standard runner. Plan includes checkout, init and validate. Apply requires an exclusive Controller claim and verifies convergence.
+2. In `workflow/platform.json`, map `public-roots` to `https://github.com/iacstack/iac-stack-controller.git` with only `references/adoption/security-group` allowed. Pin the SHA in the intent. For PVC instead, use the [hello root with a provider lock]({{< relref "/docs/getting-started/tekton-setup" >}}#tekton-kit) at an earlier approved module commit, under the `quickstart` alias. Pin that commit as `MODULE_COMMIT` before committing the kit. The source and kit commits are distinct.
+3. Create `approved.json` per the layout. Match the approved inputs exactly, including types, target account and VPC. Review before pinning the kit SHA. Use HTTPS Git without redirects. Restrict workflow authors and protect the approved revisions.
+4. Package the original [checkout.py](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/internal/cli/generator/checkout.py) read-only at `/opt/iacstack/checkout.py` in the approved non-root runner. Require Python 3.11+, Git, CA certificates, kubectl, iacstack 0.8.5 and Terraform 1.17.2 or OpenTofu 1.13.11. Supply the full image reference with an immutable digest. Ensure private writable /tmp, Linux AMD64, compatible volume permissions and scheduling. Require a new POSIX work PVC with exclusive access. Keep the state PVC across attempts.
+5. For EKS use a new same-account private bucket with encryption and versioning. Scope the selected runner to its prefix (`states/argo-qs/` or `states/tekton-qs/`), including listing, state reads/writes and native lock creation/deletion. The key beneath that prefix is the SHA-256 of the compact JSON array of namespace and stack UID followed by `/terraform.tfstate`. Never delete a live lock. Restrict EC2 to the sandbox region, VPC and approved tags. Existing alias policies and state paths are incompatible.
+6. For Argo also allow writing private reviews at `reviews/<workflow UID>/review.txt`. Give Argo Server a distinct read identity. After association and rollout check Pod Identity injection on the actual pods, including both credential URI and token file variables, without printing values. Use private trusted TLS and temporary reviewer credentials. For Tekton allow immutable review Secret creation and authorized reads only. Restrict approval resources, volume access and manual resume. Never retry an uncertain claim.
+
+Preserve evidence before retiring dedicated accounts, roles, associations, review objects or volumes. Do not remove shared resources.

@@ -155,6 +155,21 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 .td-navbar__search { width: 15.5rem; }
 .iac-mobile-search { grid-column: 1 / -1; }
 
+.td-content > .table-responsive {
+  @extend .td-max-width-on-larger-screens;
+}
+.td-content .table-responsive {
+  margin-bottom: 1rem;
+
+  // Docsy sets display: block on the table itself. Only the wrapper scrolls.
+  > table:not(.td-initial) {
+    display: table;
+    width: 100%;
+    margin-bottom: 0;
+    overflow: visible;
+  }
+}
+
 @media (max-width: 767.98px) {
   .iac-shell { width: calc(100% - 2rem); }
   .iac-mobile-search { order: -1; }
@@ -572,9 +587,20 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   .iac-zoom form { font-size: .85rem; }
 }
 
-/* Documentation inherits the homepage palette without changing Docsy's
- * navigation, article layouts or Markdown. Keep print output on its default
- * light background. Existing diagrams remain on a light readable surface. */
+.iac-architecture {
+  max-width: 57.5rem;
+  margin: 1.5rem 0;
+
+  svg { display: block; width: 100%; height: auto; }
+  &__frame { display: block; aspect-ratio: 920 / 704; margin-bottom: .5rem; }
+  &__preview { display: block; cursor: zoom-in; text-align: center; }
+}
+
+@media print {
+  .iac-architecture__preview > span:last-child { display: none; }
+}
+
+/* Use the documentation palette on screen and the original colors in print. */
 @media screen {
   :is(body.td-section, body.td-page) {
     --doc-bg: #081322;
@@ -663,6 +689,69 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   }
   :is(.td-section, .td-page) .td-content :is(h2,h3) { letter-spacing: -.025em; }
   :is(.td-section, .td-page) .td-content .lead { color: var(--doc-muted); }
+  .td-content details[id] { scroll-margin-top: 6rem; }
+  .iac-architecture {
+    --flow: #92caff;
+    --result: #70e2c9;
+
+    // Reuse the diagram shared with the repository in both languages.
+    svg > rect { fill: var(--doc-side); stroke: var(--doc-line); }
+    g rect, circle { fill: #152f49; stroke: #477095; }
+    rect[fill="#18395E"] { fill: #164577; stroke: var(--flow); }
+    rect[fill="#E9F5EF"] { fill: #0f3938; stroke: #408778; }
+    text { fill: var(--doc-text); }
+    text:not([font-weight]) { fill: #c8dcf0; }
+    text[letter-spacing], text[fill="#355F8D"] { fill: var(--flow); }
+    text[fill="#23665A"] { fill: var(--result); }
+    g path { stroke: #477095; }
+    path[marker-end] { stroke: var(--flow); }
+    path[stroke-dasharray] { stroke: var(--result); }
+    #forward path { fill: var(--flow); }
+    #return path { fill: var(--result); }
+
+    dialog {
+      width: 70rem;
+      max-width: 96vw;
+      max-height: 94dvh;
+      padding: 0;
+      border: 1px solid var(--doc-line);
+      border-radius: .85rem;
+      background: var(--doc-side);
+      color: var(--doc-text);
+      overflow: hidden;
+    }
+    dialog[open] { display: flex; flex-direction: column; }
+    dialog::backdrop { background: rgba(2, 9, 19, .86); }
+    form {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .5rem .75rem;
+      background: var(--doc-panel);
+      strong { margin-inline-end: auto; }
+    }
+    button {
+      min-width: 2.5rem;
+      min-height: 2.5rem;
+      padding: .35rem .6rem;
+      border-radius: .4rem;
+      border: 1px solid var(--doc-link);
+      color: var(--doc-link);
+      background: transparent;
+    }
+    button:hover { background: var(--doc-highlight); }
+    button:disabled { opacity: .5; }
+    button[data-zoom] { font-size: 1.25rem; line-height: 1; }
+    small { padding: .45rem; text-align: center; color: var(--doc-muted); }
+    @media (pointer: fine) { small { display: none; } }
+    &__canvas {
+      overflow: auto;
+      overscroll-behavior: contain;
+      &:focus-visible { outline: 2px solid var(--doc-link); outline-offset: -3px; }
+      svg { min-width: 100%; width: var(--zoom, 100%); }
+    }
+  }
+  body:has(.iac-architecture dialog[open]) { overflow: hidden; }
   :is(.td-section, .td-page) .td-content :is(hr,.panel-line) { border-color: var(--doc-line); }
   :is(.td-section, .td-page) .section-index .entry {
     border-color: var(--doc-line);
@@ -709,6 +798,7 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
     border-color: var(--doc-line);
     background: transparent;
   }
+  :is(.td-section, .td-page) .td-content table td code { overflow-wrap: normal; }
   :is(.td-section, .td-page) .td-content thead th { background: #19334d; }
   :is(.td-section, .td-page) .td-content tbody tr:nth-child(even) { background: #0e2034; }
   :is(.td-section, .td-page) .td-content .alert {
@@ -870,3 +960,78 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 .iac-policy-flow :is(h3,p,strong,span) { color:inherit; }
 .iac-policy-flow__caption { color:#465d74 !important; }
 .td-content .iac-policy-flow__panel h3 { color:#17304e !important; }
+
+// Match the width of the controls, text and copyable commands in both themes.
+.td-content > .plugin-install,
+.td-content:has(.qs-engine) {
+  max-width: 48rem;
+  margin-inline-end: 1rem;
+  @media (max-width: 767px) { margin-inline-end: 0; }
+}
+
+.td-content .plugin-install,
+.td-content:has(.qs-engine) {
+  .plugin-choices, .qs-engine {
+    display: grid;
+    gap: .5rem;
+    margin-bottom: 1.25rem;
+  }
+  .plugin-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .qs-engine { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qs-choice {
+    display: grid;
+    place-content: center;
+    text-align: center;
+    gap: .125rem;
+    min-height: 3rem;
+    padding: .6rem .15rem;
+    border: 1px solid var(--iac-blue);
+    border-radius: .5rem;
+    background: var(--doc-panel, #f5f9ff);
+    color: var(--iac-blue);
+    font-size: .95rem;
+    font-weight: 650;
+    line-height: 1.3;
+    cursor: pointer;
+    span { font-size: .78rem; font-weight: 400; }
+    &:hover { box-shadow: inset 0 0 0 1px currentColor; }
+  }
+  .qs-choice.active, input:checked + .qs-choice {
+    background: #155da4;
+    border-color: #155da4;
+    color: white;
+    box-shadow: inset 0 -3px 0 #82cbff;
+  }
+  .qs-choice:focus-visible, input:focus-visible + .qs-choice {
+    outline: 3px solid var(--iac-blue);
+    outline-offset: 3px;
+  }
+  .highlight, pre, > p, > ul { max-width: 100%; }
+  pre { padding-right: 2.25rem; }
+  pre code, pre code span { white-space: pre-wrap; overflow-wrap: anywhere; }
+  details.iac-policy-source {
+    margin: .65rem 0;
+    border-color: var(--iac-border);
+    summary { overflow-wrap: anywhere; }
+    &[open] .highlight { max-height: 28rem; overflow: auto; }
+  }
+  @media (max-width: 420px) {
+    .plugin-choices { gap: .35rem; }
+    .qs-choice { font-size: .86rem; }
+    .qs-choice span { font-size: .72rem; }
+  }
+}
+
+.td-content .plugin-install {
+  .tab-content, .tab-pane {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .tab-pane > p { margin-bottom: .4rem; }
+  .tab-pane .highlight { margin-bottom: 1.25rem; }
+}
+
+.td-content [data-qs-engine][hidden] { display: none !important; }

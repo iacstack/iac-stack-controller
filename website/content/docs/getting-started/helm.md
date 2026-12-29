@@ -1,29 +1,64 @@
 ---
-title: Install on Kubernetes
+title: Install on Kubernetes with Helm
+linkTitle: Install with Helm
 description: Let stacks name trusted templates in a fixed execution namespace. Keep existing workflow aliases.
 weight: 20
 ---
 
-**v0.8.6.** Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
+**v0.8.5.** Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
-For a first manual approval, follow one complete guide. This page explains its Helm settings.
+## Default installation
 
-[Existing Kubernetes]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}) · [Kind from scratch]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS · S3]({{< relref "/docs/eks-labs/s3" >}})
-
-## 1. Check the execution namespace
-
-For the commands below, use the same terminal after step 1 and the Argo installation in step 2 of the [Kubernetes quickstart]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}). Require the original isolated cluster, healthy Argo Pods and a default StorageClass.
+Helm installs the controller, its RBAC and seven CRDs. Install your chosen engine separately. If you followed a Quickstart, inspect the existing release instead of installing it again.
 
 ```bash
-test "$(kubectl config current-context)" = "$CTX"
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.5 -n iacstack-system --create-namespace --wait
+```
+
+```bash
+helm get values iacstack-controller -n iacstack-system --all
+kubectl get pods -n iacstack-system
+```
+
+### Why do the Quickstarts use `-f`?
+
+The [published values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/charts/iacstack-controller/values.yaml) assume the Argo alias `iacstack`, a template of the same name and the `iacstack-executor` ServiceAccount in the stack namespace. The chart does not install the example automation.
+
+| Setting | Behavior in 0.8.5 |
+| --- | --- |
+| `-n iacstack-system` | Release namespace. An empty `controller.stackNamespace` falls back to this namespace and anchors leader election. |
+| `controller.watchAllNamespaces: true` | Observes stacks across namespaces. The runner still needs its own permissions. |
+| `replicaCount: 2`, `controller.workers: 4`, `controller.leaderElection: true` | Two replicas with leader election and four configured workers. |
+| `workflows` | List of aliases. A single entry is the implicit default. With several aliases, set `defaultWorkflow`. |
+| `nativeWorkflows: []` | Native lookup is off. Each native profile requires an exact `stackNamespace`. |
+
+The Quickstarts use `-f` to register `terraform-manual` or `ansible-manual` with managed approval, review digest and `ControllerClaimV1`. Argo uses `templateRef` in `argo`. Tekton uses `pipelineRef` with the admitted spec digest in `tekton`. Install `workflow.yaml` separately. Use `-n` on stack commands to choose their namespace.
+
+[Kind]({{< relref "/docs/getting-started/quickstart" >}}) · [EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Kind + Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})
+
+## Optional native profile with OpenTofu {#hello-stack}
+
+This independent lab supports the `hello-stack` tutorials. Start with **a separate empty cluster**. The profile limits observation to `platform-system` and execution to `argo-workflows`. Complete all three steps before creating the stack.
+
+### 1. Check the execution namespace
+
+This profile is for the OpenTofu labs with Argo. Use an isolated test cluster with a default StorageClass. Check the context before installing Argo in `argo-workflows`.
+
+```bash
+kubectl config current-context
+```
+
+```bash
+helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm -n argo-workflows --create-namespace --wait
 kubectl get crd workflows.argoproj.io workflowtemplates.argoproj.io
 kubectl get pods -n argo-workflows
 kubectl get storageclass
 ```
 
-## 2. Set one profile for the stack namespace
+### 2. Set one profile for the stack namespace
 
-These [Kubernetes and Kind values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-values.yaml) allow stacks in `platform-system` to name a trusted WorkflowTemplate in `argo-workflows`. The profile fixes the runner identity. No alias or extra CRD is needed.
+These [Kubernetes values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) allow stacks in `platform-system` to name a trusted WorkflowTemplate in `argo-workflows`. The profile fixes the runner identity. No alias or extra CRD is needed.
 
 ```yaml
 controller:
@@ -36,22 +71,30 @@ nativeWorkflows:
     serviceAccountName: iacstack-quickstart
 ```
 
-The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-stack.yaml) sets `spec.workflowRef.name` to `iacstack-kind-review`. The [EKS profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/eks-lab/quickstart-native.yaml) uses a different runner for `iacstack-manual-aws-sg`. Keep each example in its own lab.
+The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) sets `spec.workflowRef.name` to `iacstack-kind-review`. The [EKS profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-native.yaml) uses a different runner for `iacstack-manual-aws-sg`. Keep each example in its own lab.
 
-## 3. Install once
+### 3. Install once
 
-Skip this block if you already installed the controller in the quickstart. On a fresh cluster the chart installs the controller, its RBAC and seven CRDs. Wait for `deployed`.
+Use a fresh cluster. The chart installs the controller, RBAC and seven CRDs. Wait for `deployed`.
 
 ```bash
-VERSION=v0.8.6
-REF=v0.8.6
+VERSION=v0.8.5
+REF=v0.8.5
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${VERSION#v}" -n platform-system --create-namespace \
   -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
 ```
 
-Continue at step 3 of the [Kubernetes guide]({{< relref "/docs/getting-started/quickstart-kubernetes" >}}). It installs the template, runner permissions and storage, submits the stack and guides you through reviewing and approving the plan.
+
+Only for tutorials that use `hello-stack`, register the template and create the stack.
+
+```bash
+kubectl create -f "$LAB/quickstart-manual.yaml"
+kubectl create -f "$LAB/quickstart-stack.yaml"
+```
+
+Follow the [manual review]({{< relref "/docs/getting-started/manual-quickstart" >}}) for `hello-stack` in `platform-system`. Verify creation of the `hello-stack` ServiceAccount in `iacstack-quickstart` and wait for `Verified` and `Confirmed`.
 
 ## RBAC and namespaces {#rbac-and-namespaces}
 
@@ -64,15 +107,3 @@ Argo is the default. A profile with `engine: tekton` selects a namespaced Pipeli
 Native lookup is opt-in. The chart still defaults to a static `iacstack` alias, `namespaceMode: stack` and `controller.watchAllNamespaces: true`. A static alias in `workflows` wins on a name collision. An omitted `workflowRef` uses the static default. With only native profiles, supply an explicit name. Use the full values file on upgrade. Helm replaces lists, including when using `--reuse-values`.
 
 An unavailable static alias blocks the attempt. There is no same-name fallback to another profile or engine. Check collisions before removing aliases. Publish only in protected namespaces and review [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}) before permitting helpers or external references.
-
-## Runner selection for 0.8.6
-
-The candidate targets Linux amd64 and arm64. The chart installs the Controller. Your workflow selects a runner from `ghcr.io/iacstack/` with the matching tag or a reviewed OCI index digest.
-
-| Image | Included tool |
-| --- | --- |
-| `iacstack-runner-terraform` | Terraform 1.17.3 |
-| `iacstack-runner-opentofu` | OpenTofu 1.13.13 |
-| `iacstack-runner-ansible` | Ansible Runner 2.4.3, ansible-core 2.21.7, Python 3.12.16 |
-
-Each runner includes the IaC Stack CLI. The Ansible image starts Bash as UID 10001. Supply a writable workspace, a trusted Git repository, a pinned revision and a project path. Choose the playbook, inventory and connection plugins in that project. Install reviewed collections from `requirements.yml` with `ansible-galaxy collection install` and Python dependencies in an isolated writable environment at runtime. Provide transport tools and credentials separately. No domain playbook, external collection or additional Controller adapter is included. Localhost testing does not establish remote transport support.

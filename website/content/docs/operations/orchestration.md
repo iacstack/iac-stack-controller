@@ -14,4 +14,4 @@ An eligible `OnDemand` stack stays `Idle` until you submit a request. Start with
 
 A `Continuous` stack can provision on creation. Choose an [interval or cron schedule]({{< relref "/docs/tutorials/reconciliation-triggers" >}}). Use [read-only checks]({{< relref "/docs/tutorials/read-only-drift" >}}) for detection or [remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) to limit when periodic repairs can start. Keep a single writer for the target. After a timeout inspect the receipt and actual state before retrying.
 
-[Try drift in Kind]({{< relref "/docs/tutorials/manual-drift" >}}) · [Verify a Tekton repair in EKS]({{< relref "/docs/getting-started/tekton-eks" >}}#verified) · [Approval and permissions]({{< relref "/docs/operations/approval" >}})
+[Try drift in Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [Verify a Tekton repair in EKS]({{< relref "/docs/eks-labs/s3" >}}?engine=tekton#verified) · [Approval and permissions]({{< relref "/docs/operations/approval" >}})

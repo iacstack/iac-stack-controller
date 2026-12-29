@@ -1,216 +1,234 @@
 ---
-title: Quickstart Argo · Kind com PVC
-description: Escolha o Quickstart com Terraform e NGINX para testar drift ou use o exemplo de ServiceAccount com OpenTofu.
+title: Quickstart Kind
+linkTitle: Kind · Terraform
+description: Publique o NGINX com Terraform, aprove o plano e corrija o drift usando Argo Workflows ou Tekton Pipelines.
 weight: 10
+aliases:
+  - /docs/getting-started/quickstart-kubernetes/
+  - /docs/getting-started/quickstart-nginx/
 ---
 
-**[Comece com Terraform e NGINX →]({{< relref "/docs/getting-started/quickstart-nginx" >}})** Publique uma página com duas réplicas, escale para cinco e aprove a correção do drift no IaC Stack. O guia inclui os dois planos e os logs dos dois applies.
+Neste laboratório, você vai publicar o NGINX no Kubernetes com Terraform. No passo 2, escolha **Argo Workflows** ou **Tekton Pipelines**. Os dois motores usam a mesma `IaCStack` e o mesmo módulo.
 
-## ServiceAccount com OpenTofu {#opentofu}
+Você vai revisar o plano no terminal, aprovar a criação de duas réplicas e abrir a página do NGINX. Depois, vai aumentar o número de réplicas para cinco e aprovar a correção do drift para voltar a duas.
 
-**v0.8.6 · Argo Workflows** Revise uma mudança do OpenTofu. A aprovação cria a ServiceAccount `hello-stack` em `iacstack-quickstart`. Confira a mensagem `Hello from Kind` na conta. Use dados de exemplo, pois quem lê o Workflow vê o plano.
+Os runners são exemplos. Você pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}), preservando o contrato do perfil.
 
-## 1. Prepare o terminal
+## 1. Prepare o cluster {#plugin-download}
 
-Abra o Bash no Linux ou WSL x86-64 ou ARM64 em uma pasta vazia. Mantenha o mesmo terminal aberto e pare se ocorrer um erro. Tenha kubectl, Helm 3+, curl, unzip e sha256sum instalados. O laboratório dispensa Go, clone do repositório e CLI do Argo.
+[Instale o plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) se necessário. Use Bash com curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
 
-Inicie o Docker. Use containers Linux AMD64 ou ARM64 com acesso a GitHub, GHCR, imagens do Argo e provedores do OpenTofu. Este laboratório dispensa conta AWS. Reserve um kubeconfig separado para manter os comandos fora do seu cluster habitual.
+**Já tem um cluster Kubernetes de teste?** Pule a criação do Kind e confira o contexto e a StorageClass abaixo. Use um cluster isolado com provisionamento dinâmico de volumes, acesso aos repositórios e permissão para instalar CRDs e RBAC. Reserve o namespace `argo` ou `tekton` para a execução.
 
-{{< quickstart-extra "Instale o Kind se necessário" >}}
-
-```sh
-set -e
-case "$(uname -m)" in
-  x86_64) ARCH=amd64; SUM=517ab7fc89ddeed5fa65abf71530d90648d9638ef0c4cde22c2c11f8097b8889 ;;
-  aarch64|arm64) ARCH=arm64; SUM=7ea2de9d2d190022ed4a8a4e3ac0636c8a455e460b9a13ccf19f15d07f4f00eb ;;
-  *) exit 1 ;;
-esac
-curl -fsSL "https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-$ARCH" -o kind-linux
-printf '%s  kind-linux\n' "$SUM" | sha256sum -c -
-mkdir -p "$HOME/.local/bin"
-install -m 0755 kind-linux "$HOME/.local/bin/kind"
-export PATH="$HOME/.local/bin:$PATH"
-kind version
-```
-
-{{< /quickstart-extra >}}
+Para criar um cluster local, use Docker e a [versão estável mais recente do Kind](https://github.com/kubernetes-sigs/kind/releases/latest). Sem `--image`, o Kind usa a imagem padrão da versão instalada. Testamos com **Kind v0.33.0 e Kubernetes v1.37.0**. O Tekton deste guia exige Kubernetes 1.28 ou superior.
 
 ```bash
-set -e
-kind get clusters
-export KUBECONFIG="$PWD/kind-manual.yaml"
-test ! -e "$KUBECONFIG"
+kind create cluster --name iacstack-quickstart --wait 2m
 ```
 
-Pare se `iacstack-manual` já existir ou se o arquivo kubeconfig já estiver em uso.
-
-### Confira a CLI
-
-Se o plugin v0.8.6 já estiver no PATH, execute `VERSION=v0.8.6` e pule a instalação abaixo.
-
-{{< quickstart-extra "Instale o plugin v0.8.6" >}}
-
-Baixe os dois [arquivos da release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) e confira o ZIP. Pare se o checksum divergir.
-
-No Linux ARM64, use `kubectl-iacstack-v0.8.6-linux-arm64.zip` no download e troque `linux-amd64` por `linux-arm64` em `ASSET`. Confira o checksum antes de instalar.
-
-```sh
-set -eo pipefail
-umask 077
-RELEASE=https://github.com/iacstack/iac-stack-controller/releases/download/v0.8.6
-for file in kubectl-iacstack-v0.8.6-linux-amd64.zip kubectl-iacstack-SHA256SUMS; do
-  curl -fsSL "$RELEASE/$file" -o "$file"
-done
-```
+Nos dois casos, confira o cluster antes de instalar os componentes.
 
 ```bash
-set -eo pipefail
-umask 077
-VERSION=v0.8.6
-ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
-sha256sum "$ASSET"
-grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
-```
-
-Extraia em uma pasta nova e confira a versão. Em outro terminal, exporte o mesmo PATH novamente.
-
-```bash
-BIN="$HOME/.local/opt/kubectl-iacstack/$VERSION"
-test ! -e "$BIN"
-mkdir -p "$BIN"
-unzip -q "$ASSET" -d "$BIN"
-chmod +x "$BIN/kubectl-iacstack"
-export PATH="$BIN:$PATH"
-kubectl plugin list
-kubectl iacstack version
-test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
-```
-
-Confira se há um só plugin e se a versão é `kubectl-iacstack v0.8.6`. Resolva duplicações antes de continuar.
-
-{{< /quickstart-extra >}}
-
-### Crie o cluster Kind
-
-```bash
-kind create cluster --name iacstack-manual --kubeconfig "$KUBECONFIG" --wait 2m
 kubectl config current-context
-test "$(kubectl config current-context)" = kind-iacstack-manual
 kubectl get storageclass
 ```
 
-Confirme o contexto `kind-iacstack-manual` e uma StorageClass padrão para dois volumes de 1 Gi. Pare se o contexto for outro ou se faltar a classe.
+Confirme o contexto do cluster de teste (`kind-iacstack-quickstart` no Kind) e uma StorageClass marcada como `(default)`.
 
-## 2. Instale o Argo Workflows e o controller
+## 2. Instale o motor de workflows {#step-2}
 
-O Argo Workflows executa o workflow em `argo-workflows`. Aguarde o Helm indicar `deployed`.
+Selecione um motor para atualizar os próximos passos. Se o motor já estiver instalado, confirme a versão e crie o namespace de execução apenas se faltar.
+
+{{< engine-tabs >}}
+
+{{< engine-part "argo" >}}
+
+O runner pode ler stacks e criar claims em todos os namespaces. Quem tem acesso de leitura ao Workflow do Argo pode ver o texto do plano. Use apenas módulos confiáveis e dados de exemplo.
 
 ```bash
-test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.6"
-test "$(kubectl config current-context)" = kind-iacstack-manual
 helm install argo-workflows argo-workflows \
-  --repo https://argoproj.github.io/argo-helm --version 2.0.20 \
-  -n argo-workflows --create-namespace --wait --timeout 5m
+  --repo https://argoproj.github.io/argo-helm \
+  -n argo --create-namespace --wait
 ```
 
-Os [valores do controller](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-values.yaml) limitam as stacks a `platform-system` e permitem templates nativos em `argo-workflows` com a conta `iacstack-quickstart`. Restrinja a escrita de templates a administradores de confiança.
+{{< engine-part "end" >}}
 
-{{< lab-file "kind-lab/quickstart-values.yaml" >}}
+{{< engine-part "tekton" >}}
+
+O runner pode ler stacks e criar claims em todos os namespaces. Use o Tekton v1.20.0 deste guia. O controller confere o hash da Pipeline registrada. Neste laboratório, o workflow salva o texto do plano em um Secret imutável no namespace `tekton`. Quem pode ler esse Secret também pode ver o plano. Use apenas módulos confiáveis e dados de exemplo.
 
 ```bash
-REF=v0.8.6
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
-helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version "${VERSION#v}" -n platform-system --create-namespace \
-  -f "$LAB/quickstart-values.yaml" --wait --timeout 5m
+kubectl apply -f https://github.com/tektoncd/pipeline/releases/download/v1.20.0/release.yaml
+kubectl -n tekton-pipelines wait --for=condition=Available --timeout=5m \
+  deployment/tekton-pipelines-controller deployment/tekton-pipelines-webhook
+kubectl create namespace tekton
 ```
 
-Aguarde `deployed` antes de avançar.
+{{< engine-part "end" >}}
 
-## 3. Inspecione e registre o workflow
+## 3. Instale o IaC Stack Controller {#step-3}
 
-Confira o [workflow e as permissões](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-manual.yaml). O manifesto cria a conta do runner, permissões específicas para resultados, ServiceAccounts e claims de execução, o volume persistente `iacstack-kind-state` e o WorkflowTemplate `iacstack-kind-review`. O plano salvo usa outro volume temporário.
+{{< engine-part "argo" >}}
 
-{{< lab-file "kind-lab/quickstart-manual.yaml" >}}
+O `-n iacstack-system` escolhe onde instalar o controller. Você pode usar outro namespace na instalação. Na v0.8.5, o `-f` configura o alias `terraform-manual` para usar o template e a conta `iacstack-runner` em `argo`. Esse alias atende stacks de qualquer namespace. Aguarde `STATUS: deployed`.
+
+{{< lab-file "terraform-nginx/values.yaml" >}}
 
 ```bash
-test "$(kubectl config current-context)" = kind-iacstack-manual
-kubectl apply -f "$LAB/quickstart-manual.yaml"
-kubectl -n argo-workflows get workflowtemplate iacstack-kind-review
-kubectl -n platform-system auth can-i create iacstackapprovals.iacstack.io
+helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.5 -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/values.yaml
 ```
 
-Espere o nome do template e `yes`.
+{{< engine-part "end" >}}
 
-## 4. Envie a intenção da stack
+{{< engine-part "tekton" >}}
 
-O campo `workflowRef.name` seleciona `iacstack-kind-review`. A [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/website/static/examples/kind-lab/quickstart-stack.yaml) fixa a revisão do módulo e define a mensagem da ServiceAccount.
+O `-n iacstack-system` escolhe onde instalar o controller. Você pode usar outro namespace na instalação. Na v0.8.5, o `-f` configura o alias `terraform-manual` para usar a Pipeline e a conta `iacstack-runner` em `tekton`. Esse alias atende stacks de qualquer namespace. Aguarde `STATUS: deployed`.
 
-{{< lab-file "kind-lab/quickstart-stack.yaml" >}}
+{{< lab-file "terraform-nginx/tekton/values.yaml" >}}
 
 ```bash
-kubectl create -f "$LAB/quickstart-stack.yaml"
-kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.approvalState}'=Pending --timeout=5m
-kubectl iacstack status hello-stack -n platform-system
+helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.5 -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/values.yaml
 ```
 
-Confira se o plano está em `Pending` antes da revisão.
+{{< engine-part "end" >}}
 
-{{< quickstart-extra "Acompanhe as etapas e consulte os logs do plano" >}}
+## 4. Registre o workflow {#step-4}
+
+O runner baixa os [scripts compartilhados](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts) uma vez por execução, em um commit fixo. Validação, plano, autorização e aplicação usam o mesmo volume. O módulo da intenção fica em outra pasta. O checkout inclui `opa.sh` para etapas opcionais com OPA.
+
+{{< engine-part "argo" >}}
+
+- `resources.yaml` cria a ServiceAccount do runner, o RBAC, o namespace de destino e o PVC de estado. As permissões para alterar Deployments, Services e ConfigMaps ficam em `iacstack-quickstart`.
+- `workflow.yaml` define o plano do Terraform, a aprovação manual e a aplicação do plano salvo.
+
+{{< lab-file "terraform-nginx/resources.yaml" >}}
+{{< lab-file "terraform-nginx/workflow.yaml" >}}
 
 ```bash
-kubectl iacstack steps hello-stack -n platform-system
-kubectl iacstack logs hello-stack -n platform-system --step plan
+kubectl apply \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/resources.yaml \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/workflow.yaml
 ```
 
-{{< /quickstart-extra >}}
+{{< engine-part "end" >}}
 
-## 5. Revise e aprove o plano {#review}
+{{< engine-part "tekton" >}}
 
-Guarde o UID do workflow e o ID do plano atual. O plugin verifica o digest da revisão pelo Kubernetes. Você dispensa credenciais do Argo Server.
+- `resources.yaml` cria a ServiceAccount do runner, o RBAC, o namespace de destino e o PVC de estado. As permissões para alterar Deployments, Services e ConfigMaps ficam em `iacstack-quickstart`.
+- `workflow.yaml` define a Pipeline com o plano do Terraform, a aprovação manual e a aplicação do plano salvo.
+
+{{< lab-file "terraform-nginx/tekton/resources.yaml" >}}
+{{< lab-file "terraform-nginx/tekton/workflow.yaml" >}}
 
 ```bash
-WORKFLOW_UID=$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}')
-PLAN_ID=$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.planID}')
-kubectl iacstack plan hello-stack -n platform-system
+kubectl apply \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/resources.yaml \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/workflow.yaml
 ```
 
-Para criar a conta, espere `1 to add, 0 to change, 0 to destroy`. Confira o nome `hello-stack`, namespace `iacstack-quickstart`, mensagem `Hello from Kind` e `automount_service_account_token = false`.
+{{< engine-part "end" >}}
 
-### Decida uma única vez {#decision}
+## 5. Envie a intenção {#step-5}
 
-Para recusar, pare aqui e use os [comandos de rejeição]({{< relref "/docs/getting-started/quickstart-review" >}}) no lugar do bloco abaixo.
+A intenção `web-stack` aponta para o [módulo Terraform no Git](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-nginx). A pasta contém `main.tf` e `index.html`. Sem `sourceRef.version`, o runner resolve a branch `main` no primeiro plano. Na prévia, o manifesto fixa um commit de homologação. O apply usa o mesmo código do plano aprovado. A stack verifica o drift a cada dois minutos.
 
-**Aprove somente a mudança revisada**, em até uma hora. As verificações abaixo interrompem o fluxo se mudar o contexto, a execução ou o plano. Nesse caso, refaça a revisão.
+{{< lab-file "terraform-nginx/stack.yaml" >}}
+
+Crie a IaCStack `web-stack` no namespace `iacstack-quickstart`, criado no passo 4.
 
 ```bash
-test "$(kubectl config current-context)" = kind-iacstack-manual
-test -n "$WORKFLOW_UID"
-test -n "$PLAN_ID"
-test "$WORKFLOW_UID:$PLAN_ID" = "$(kubectl get iacstack hello-stack -n platform-system -o jsonpath='{.status.execution.approval.workflowUID}:{.status.execution.approval.planID}')"
-kubectl iacstack approve hello-stack -n platform-system --plan-id "$PLAN_ID"
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/{{% quickstart-ref "kind-stack" %}}
 ```
 
-Espere a criação de uma `IaCStackApproval`. O controller ainda precisa autorizar a operação e o runner precisa confirmar o claim antes de aplicar o plano salvo.
+## 6. Revise e aprove o plano {#review}
 
-## 6. Verifique o recurso {#verified}
-
-Espere `Verified` e `Hello from Kind false`. Se os valores divergirem, confira o plano e as etapas. Mantenha os logs privados.
+Guarde o UID da execução e o ID do plano que aparecem antes da revisão.
 
 ```bash
-kubectl -n platform-system wait iacstack/hello-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
-kubectl iacstack status hello-stack -n platform-system
-kubectl -n iacstack-quickstart get serviceaccount hello-stack -o jsonpath='{.metadata.annotations.message}{" "}{.automountServiceAccountToken}{"\n"}'
+kubectl wait -n iacstack-quickstart iacstack/web-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+  -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
+  kubectl iacstack plan web-stack -n iacstack-quickstart
 ```
 
-Precisa de ajuda? [Confira a execução e as permissões]({{< relref "/docs/getting-started/quickstart-review" >}}#diagnostics).
+Na criação, confira `nginx:1.28-alpine`, duas réplicas e `3 to add, 0 to change, 0 to destroy`. O Terraform cria um Deployment, um Service e o ConfigMap `iacstack-page` que fornece o HTML ao NGINX em `iacstack-quickstart`.
 
-## 7. Drift opcional e limpeza {#cleanup}
+### Aprove o plano revisado {#decision}
 
-Antes da exclusão, você pode testar [drift]({{< relref "/docs/tutorials/manual-drift" >}}) ou [RunRequest]({{< relref "/docs/tutorials/manual-run-request" >}}). Exclua apenas este cluster descartável. O volume de estado será perdido. Confirme que saiu da lista.
+Substitua `PLAN_ID` pelo ID revisado. Se o plano divergir, [rejeite ou investigue]({{< relref "/docs/getting-started/quickstart-review" >}}).
 
 ```bash
-test "$(kubectl config current-context)" = kind-iacstack-manual
-kind delete cluster --name iacstack-manual --kubeconfig "$KUBECONFIG"
-kind get clusters
+kubectl iacstack approve web-stack -n iacstack-quickstart --plan-id PLAN_ID
+```
+
+## 7. Confira o resultado {#verified}
+
+```bash
+kubectl wait -n iacstack-quickstart iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl get deployment iacstack-demo -n iacstack-quickstart
+```
+
+Confira o mesmo UID, `Verified`, `InSync` e `2/2`. Abra [a página local](http://127.0.0.1:18082) enquanto o comando abaixo estiver ativo. Confira “Managed by Terraform” e encerre com Ctrl+C.
+
+```bash
+kubectl port-forward -n iacstack-quickstart svc/iacstack-demo 18082:80 --address 127.0.0.1
+```
+
+**Provoque e corrija o drift**
+
+Altere o Deployment diretamente. O Terraform continua declarando duas réplicas.
+
+```bash
+kubectl scale deployment iacstack-demo --replicas=5 -n iacstack-quickstart
+kubectl rollout status deployment/iacstack-demo -n iacstack-quickstart
+kubectl get deployment iacstack-demo -n iacstack-quickstart
+```
+
+Confira `5/5`. [Repita o passo 6](#review) para aguardar o próximo `DriftCheck`. O intervalo começa no fim da execução anterior. Aprove com o **novo ID** somente se o plano reduzir as réplicas de cinco para duas com `0 to add, 1 to change, 0 to destroy`. [Repita a verificação](#verified) e confirme `2/2`.
+
+Quer testar outro recurso no mesmo cluster? Crie uma nova intenção apontando para outro módulo Terraform.
+
+{{< lab-example "Exemplo: crie um serviço com o HTTP Echo da HashiCorp" >}}
+
+Compare esta intenção com a do passo 5. Dê à nova stack o nome `echo-stack` em `metadata.name` e aponte `spec.sourceRef.path` para `examples/terraform-http-echo`. Mantenha o workflow `terraform-manual` e as mesmas permissões.
+
+O [módulo do laboratório](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-http-echo) cria um Deployment e um Service para o [HTTP Echo da HashiCorp](https://github.com/hashicorp/http-echo). Ele roda no Kind sem AWS e deixa o NGINX em execução. A intenção abaixo já traz as alterações.
+
+{{< lab-file "terraform-http-echo/stack.yaml" "open" >}}
+
+```bash
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-http-echo/{{% quickstart-ref "kind-stack" %}}
+kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+  -o jsonpath='{"PLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
+  kubectl iacstack plan echo-stack -n iacstack-quickstart
+```
+
+Aprove somente se o plano criar um Deployment e um Service chamados `iacstack-echo` e mostrar `2 to add, 0 to change, 0 to destroy`. Substitua `PLAN_ID` pelo ID que acabou de revisar para a `echo-stack`.
+
+```bash
+kubectl iacstack approve echo-stack -n iacstack-quickstart --plan-id PLAN_ID
+```
+
+Aguarde a confirmação e consulte o Service. A resposta esperada é `Hello from Kind`.
+
+```bash
+kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
+kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:80/proxy/
+```
+
+{{< lab-example "end" >}}
+
+## 8. Limpe o laboratório {#cleanup}
+
+**Cluster existente**. Siga a [limpeza seletiva]({{< relref "/docs/getting-started/kind-cleanup" >}}). Preserve os componentes compartilhados.
+
+**Kind criado no passo 1**. Este comando exclui o cluster e seus volumes.
+
+```bash
+test "$(kubectl config current-context)" = kind-iacstack-quickstart &&
+  kind delete cluster --name iacstack-quickstart
 ```

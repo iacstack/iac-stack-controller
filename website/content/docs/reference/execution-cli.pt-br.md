@@ -1,12 +1,16 @@
 ---
 title: Referência da CLI de execução
-description: Comandos, transporte de outputs no Argo, semântica de resultados e autorização.
+description: Intenção, revisão, autorização e publicação dos resultados no Argo e no Tekton.
 weight: 25
 ---
 
-**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.5, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
+A CLI `iacstack` é uma implementação de referência para o runner. Você pode criar a própria imagem, instalar plugins e usar outra implementação que respeite o [contrato]({{< relref "/docs/reference/execution-contract" >}}). Quem opera a stack usa [`kubectl iacstack`]({{< relref "/docs/reference/operator-cli" >}}).
 
-A CLI `iacstack` roda dentro dos Pods de workflow. É o cliente de referência do contrato de execução, não substitui kubectl, Terraform, OpenTofu nem sua pipeline. Use o binário incluído no runner da release ou copie para [sua própria imagem]({{< relref "/docs/tutorials/custom-runner" >}}).
+Passe os parâmetros globais antes do comando. O diretório de saída deve ser gravável e privado.
+
+```text
+iacstack [--intent-file FILE] [--output-dir DIR] COMMAND
+```
 
 ## 1. Receba a intenção
 
@@ -18,6 +22,8 @@ env:
     value: "{{workflow.parameters.intent}}"
   - name: WORKFLOW
     value: "{{workflow.name}}"
+  - name: IACSTACK_WORKFLOW_UID
+    value: "{{workflow.uid}}"
 ```
 
 A v0.8.5 preserva tipos em `intent.inputs`. Leia os [exemplos de arquivos JSON para Terraform, OpenTofu e Ansible]({{< relref "/docs/reference/execution-contract#json-files" >}}).
@@ -32,9 +38,13 @@ A CLI valida o envelope, incluindo a identidade do workflow/intenção. `WORKFLO
 | `intent get PATH` | Valor relativo a `intent`; strings em texto, demais valores em JSON |
 | `execution binding --reference REV --binding BINDING` | `/tmp/resolved-source` |
 | `execution progress --phase Running\|Waiting [--drift-detected]` | `/tmp/execution-state` |
-| `authorization request --token TOKEN` | `authorization-request` |
-| `authorization claim --token TOKEN [--timeout 30s]` | Claim atômico no status da IaCStack pela API Kubernetes |
-| `execution result --outcome Verified\|NoChanges\|Blocked\|Cancelled` | `execution-result` |
+| `approval request --plan-id ID --artifact NAME [--ttl 24h] [--require FIELD] [--review-file FILE]` | `/tmp/iacstack-approval-request` |
+| `approval plan-path` | Lê a stack JSON em stdin e identifica o plano |
+| `approval decide --plan-id ID --decision Approve\|Reject [--field KEY=VALUE]` | Gera a decisão a partir da stack recebida em stdin |
+| `authorization request --token TOKEN` | `/tmp/authorization-request` |
+| `authorization claim --token TOKEN [--timeout 30s]` | Solicita o claim e aguarda confirmação |
+| `execution result --outcome Verified\|NoChanges\|Blocked\|Cancelled` | `/tmp/execution-result` |
+| `report plan [--output FILE]` | Lê o plano JSON em stdin e gera HTML em stdout ou no arquivo escolhido. Proteja os dados do plano. |
 
 Os comandos ilustram o protocolo; posicione-os nos steps adequados da pipeline em vez de reportar sucesso incondicionalmente:
 
@@ -55,9 +65,28 @@ iacstack execution result --outcome NoChanges
 
 Progress e result aceitam `--reason CODE`, `--message TEXT` e `--detail KEY=VALUE` repetível. Mantenha diagnósticos curtos e não sensíveis. Não registre a intenção completa em logs nem copie planos, credenciais ou state para outputs. Envelopes têm limite de 4 KiB.
 
+### Parâmetros de revisão e resultado
+
+- `--plan-id` identifica a mudança revisada com 64 caracteres hexadecimais minúsculos. `--artifact` recebe o nome do artefato. O ID da mudança e o digest da prévia são distintos.
+- `--ttl` aceita de 1 segundo a 15 dias. Repita `--require` para até seis campos de decisão únicos. Use nomes DNS válidos e reserve `approval` para o motor.
+- `--review-file` vincula os bytes do texto ao `IACSTACK_WORKFLOW_UID`. O arquivo deve ter de 1 byte a 512 KiB. O exemplo Argo aplica um limite adicional de menos de 12.000 caracteres. Restrinja a prévia a dados públicos.
+- `execution progress` e `execution result` aceitam `--reason CODE`, `--message TEXT` e `--detail KEY=VALUE` repetível com chaves únicas.
+- `execution result` aceita `--collect-outputs` (JSON do Terraform ou OpenTofu em stdin) ou `--output-values-file FILE` (seleção pública em JSON). A publicação requer outputs declarados e apply da base com `Verified` ou `NoChanges`. `--outputs-sha256 HEX` registra evidência de um apply `Verified` com UID.
+- `--outputs-sha256 HEX` registra evidência de saídas de um `apply` com `Verified`. Exige SHA-256 válido e `IACSTACK_WORKFLOW_UID`. Para publicar os valores em si, use as opções de coleta.
+- `--collect-execution-data` coleta as variáveis públicas declaradas. Combine com `--execution-data-json` para interpretar todas como JSON. Falha de coleta pode produzir `Unavailable`. Confira o recibo separadamente.
+
+No script de revisão do Argo, `TOKEN` e `WORK_DIR` vêm do workflow. A CLI grava o envelope. A tarefa publica o arquivo pelo mapeamento de aprovação.
+
+```bash
+iacstack approval request --plan-id "$TOKEN" --artifact plan-review-text \
+  --ttl 1h --review-file "$WORK_DIR/review.txt"
+```
+
+Para revisar e decidir, use `kubectl iacstack plan` e `approve` ou `reject`. O utilitário `approval decide` sozinho não verifica os bytes da prévia exigida para aprovar. O nome de arquivo `iacstack-approval-request` é mapeado pelo exemplo Argo para o parâmetro global `approval-request`.
+
 ## 3. Publique outputs no Argo
 
-Criar um arquivo no Pod não basta: o template deve expô-lo com parâmetro global correspondente. O workflow direto declara os outputs abaixo no nível do template (irmão de script):
+Para publicar os arquivos do Pod, declare os parâmetros globais em `outputs` no mesmo nível de `container`. Cada etapa expõe apenas as saídas que produz.
 
 ```yaml
 outputs:
@@ -82,11 +111,13 @@ Use `executionBinding`, `executionProgress`, `authorizationRequest` e `execution
 
 A aprovação humana ou por política decide se uma mudança é aceitável. A autorização do controller verifica a identidade e a intenção vigentes. São controles distintos.
 
-O alias deve usar este mapeamento:
+Nos Quickstarts com Argo, use o trecho abaixo dentro do alias em `workflows`. `controllerClaim` seleciona `ControllerClaimV1` e `reviewDigest` vincula a aprovação aos bytes da prévia.
 
 ```yaml
 contract:
   authorization: true
+  controllerClaim: true
+  reviewDigest: true
 parameters:
   input:
     intent: intent
@@ -95,6 +126,7 @@ parameters:
     executionProgress: execution-progress
     authorizationRequest: authorization-request
     executionResult: execution-result
+    approvalRequest: approval-request
 ```
 
 Depois de resolução, plan e política/aprovação, derive um token do plano revisado e contexto exatos (incluindo binding do backend). Execute em um step dedicado ao pedido:
@@ -125,7 +157,7 @@ iacstack authorization claim --token "$TOKEN" --timeout 30s
 
 Com `ControllerClaimV1`, conceda ao runner confiável `get` na IaCStack de destino e `create` em `iacstackclaims` no namespace da stack. O controller grava o claim em status. O runner espera a confirmação do UID e da concessão antes de modificar o alvo. O modo anterior `LegacyPatch` requer `patch` de status estritamente restrito à identidade e ao claim permitidos, com controle de admissão. Mantenha as permissões do motor, da infraestrutura e do backend separadas. Não dê escrita em status a clientes operacionais.
 
-O claim usa credenciais da API Kubernetes e teste atômico de resourceVersion. O timeout padrão é 30s, positivo e limitado a cinco minutos. Códigos de saída:
+O timeout do claim aceita um valor positivo até cinco minutos. O padrão é 30 segundos.
 
 | Código | Significado |
 | --- | --- |
@@ -137,6 +169,14 @@ O claim usa credenciais da API Kubernetes e teste atômico de resourceVersion. O
 
 Nunca faça apply se o claim retornar código diferente de zero. Claim não é aprovação humana nem lock de infraestrutura. Para `contract.authorization: false`, omita os dois comandos de autorização e o mapeamento de seu output; o controller não identifica atomicamente o início do apply e aguarda o término da tentativa ativa.
 
+### Como o Tekton entrega os mesmos dados
+
+Os [exemplos Tekton]({{< relref "/docs/reference/tekton-roles" >}}) usam `pipelineRef` com o digest da Pipeline admitida. A Task de plano recebe `intent`, `workflow` e `uid` como parâmetros. Os [scripts do runner](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts/runner/tekton) fazem a entrega.
+
+1. `plan.sh` grava `decision` e `plan-id`. Em caso de mudança, gera a revisão e o pedido de aprovação.
+2. `publish.sh` cria o Secret imutável da revisão quando necessário. `signal.sh` publica o resultado `signal` com a identidade, a resolução, a decisão e as referências da revisão, se houver.
+3. A CustomRun aguarda a decisão quando há aprovação. A etapa de alteração confere os dados, solicita o claim e só então altera o alvo. O script copia `execution-result` para o caminho do resultado `result`. O workspace guarda os arquivos internos da tentativa.
+
 ## 5. Escolha o resultado terminal
 
 | Outcome | Quando usar |
@@ -146,11 +186,11 @@ Nunca faça apply se o claim retornar código diferente de zero. Claim não é a
 | Blocked | Recusa funcional, inclusive alvo inválido ou rejeição de política antes da mutação |
 | Cancelled | Cancelamento deliberado sem iniciar mutação |
 
-NoChanges e Verified exigem Argo Succeeded nativo. Falha nativa sem resultado funcional é falha operacional; sucesso nativo sem resultado válido bloqueia reconciliação. Publique a resolução da fonte antes de progresso, autorização ou sucesso. Blocked pode ser publicado antes da resolução em caso de recusa de input. Para destroy, use Verified após verificar ausência, não NoChanges.
+Para `NoChanges` e `Verified`, o motor precisa confirmar o sucesso da execução. Falha nativa sem resultado funcional é falha operacional; sucesso nativo sem resultado válido bloqueia reconciliação. Publique a resolução da fonte antes de progresso, autorização ou sucesso. Blocked pode ser publicado antes da resolução em caso de recusa de input. Para destroy, use Verified após verificar ausência, não NoChanges.
 
 O workflow é responsável por Git, identidade e locking do backend, política, credenciais, integridade do plano, apply e verificação. O controller é responsável por agendamento, exclusividade de tentativa, reconciliação e estado do contrato.
 
-[Especificação completa do transporte](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-contract.md) · [Guia de implementação da CLI](https://github.com/iacstack/iac-stack-controller/blob/main/docs/iacstack-execution-cli.md) · [Crie um workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Adote uma pipeline existente]({{< relref "/docs/tutorials/bring-your-own" >}})
+[Especificação completa do transporte](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/docs/iacstack-execution-contract.md) · [Guia de implementação da CLI](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/docs/iacstack-execution-cli.md) · [Crie um workflow]({{< relref "/docs/tutorials/create-workflow" >}}) · [Adote uma pipeline existente]({{< relref "/docs/tutorials/bring-your-own" >}})
 
 ## UID de pedido individual
 

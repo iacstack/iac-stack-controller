@@ -1,5 +1,5 @@
 ---
-title: Traga uma rotina Shell ou CLI
+title: Integre scripts de shell ou uma CLI
 description: Transforme um script operacional em um workflow repetível e fácil de diagnosticar.
 weight: 64
 ---

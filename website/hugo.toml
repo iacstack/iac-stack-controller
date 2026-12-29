@@ -63,7 +63,7 @@ github_subdir = 'website'
 navbar_logo = false # Explicit brand mark is provided by project CSS.
 sidebar_menu_compact = true
 breadcrumb_disable = false
-sidebar_search_disable = false
+sidebar_search_disable = true
 sidebar_menu_foldable = true
 navbar_theme = 'dark'
 
@@ -73,6 +73,11 @@ proxy = "https://proxy.golang.org,direct"
 [[module.imports]]
 path = 'github.com/google/docsy'
 
+# Read the shipped schemas while rendering the API reference.
+[[module.mounts]]
+source = '../config/crd'
+target = 'assets/crd'
+
 [[module.mounts]]
 source = 'static'
 target = 'static'
@@ -80,6 +85,11 @@ target = 'static'
 [[module.mounts]]
 source = '../docs/diagrams'
 target = 'static/diagrams'
+
+# Inline the same architecture SVG for the themed, expandable docs view.
+[[module.mounts]]
+source = '../docs/diagrams'
+target = 'assets/diagrams'
 
 [[module.mounts]]
 source = '../examples/observability'

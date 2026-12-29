@@ -1,0 +1,155 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  annotations:
+    iacstack.io/recipe: workflow/v1
+    iacstack.io/runner-service-account: qs-s3
+  name: terraform-s3
+  namespace: tekton-s3
+spec:
+  params:
+  - name: intent
+    type: string
+  tasks:
+  - name: plan
+    params:
+    - name: iacstack-contract-role
+      value: v1.plan
+    - name: intent
+      value: $(params.intent)
+    - name: uid
+      value: $(context.pipelineRun.uid)
+    - name: workflow
+      value: $(context.pipelineRun.name)
+    taskSpec:
+      params:
+      - name: iacstack-contract-role
+        type: string
+      - name: intent
+        type: string
+      - name: uid
+        type: string
+      - name: workflow
+        type: string
+      results:
+      - name: signal
+        type: string
+      - name: decision
+        type: string
+      - name: plan-id
+        type: string
+      steps:
+      - command:
+        - python3
+        - -I
+        - -B
+        - /opt/iacstack/checkout.py
+        - plan
+        env:
+        - name: INTENT
+          value: $(params.intent)
+        - name: WORKFLOW
+          value: $(params.workflow)
+        - name: IACSTACK_WORKFLOW_UID
+          value: $(params.uid)
+        - name: RECIPE
+          value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/tekton-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+        image: RUNNER_IMAGE_DIGEST
+        imagePullPolicy: IfNotPresent
+        name: main
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /work
+          name: work
+      volumes:
+      - name: work
+        persistentVolumeClaim:
+          claimName: terraform-s3-work
+  - name: approval
+    params:
+    - name: iacstack-contract-role
+      value: v1.approval
+    - name: plan-id
+      value: $(tasks.plan.results.plan-id)
+    taskRef:
+      apiVersion: iacstack.io/v1alpha1
+      kind: IaCStackApprovalGate
+    timeout: 2h
+    when:
+    - input: $(tasks.plan.results.decision)
+      operator: in
+      values:
+      - RequireApproval
+  - name: apply
+    params:
+    - name: iacstack-contract-role
+      value: v1.apply
+    - name: intent
+      value: $(params.intent)
+    - name: uid
+      value: $(context.pipelineRun.uid)
+    - name: workflow
+      value: $(context.pipelineRun.name)
+    - name: plan-id
+      value: $(tasks.plan.results.plan-id)
+    runAfter:
+    - approval
+    taskSpec:
+      params:
+      - name: iacstack-contract-role
+        type: string
+      - name: intent
+        type: string
+      - name: uid
+        type: string
+      - name: workflow
+        type: string
+      - name: plan-id
+        type: string
+      results:
+      - name: result
+        type: string
+      steps:
+      - command:
+        - python3
+        - -I
+        - -B
+        - /opt/iacstack/checkout.py
+        - apply
+        env:
+        - name: INTENT
+          value: $(params.intent)
+        - name: WORKFLOW
+          value: $(params.workflow)
+        - name: IACSTACK_WORKFLOW_UID
+          value: $(params.uid)
+        - name: PLAN_ID
+          value: $(params.plan-id)
+        - name: RECIPE
+          value: '{"backend":{"bucket":"STATE_BUCKET","kind":"s3","prefix":"states/tekton-qs","region":"AWS_REGION"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"terraform-s3","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"RUNNER_IMAGE_DIGEST","scripts":{"path":"guard","repository":"KIT_HTTPS_URL","revision":"KIT_COMMIT"},"serviceAccount":"qs-s3","tool":"terraform","toolVersion":"1.17.2","workClaim":"terraform-s3-work"}'
+        image: RUNNER_IMAGE_DIGEST
+        imagePullPolicy: IfNotPresent
+        name: main
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /work
+          name: work
+      volumes:
+      - name: work
+        persistentVolumeClaim:
+          claimName: terraform-s3-work
+    when:
+    - input: $(tasks.plan.results.decision)
+      operator: in
+      values:
+      - RequireApproval

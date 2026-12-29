@@ -39,6 +39,8 @@ spec:
         path: approval-request.sh
       - key: authorize.sh
         path: authorize.sh
+      - key: check-message.sh
+        path: check-message.sh
       - key: checkov.py
         path: checkov.py
       - key: auth.sh
@@ -265,6 +267,8 @@ spec:
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
       - name: WORKFLOW
         value: '{{workflow.name}}'
       - name: TOKEN

@@ -4,7 +4,7 @@ description: Transporte pipeline de plan/apply preservando state.
 weight: 85
 ---
 
-YAML GitHub Actions não é importado diretamente. Preserve infraestrutura, módulos, state e scripts reutilizáveis; adapte orquestração e identidade.
+Ao migrar, preserve a infraestrutura, os módulos, o state e os scripts reutilizáveis. Adapte a orquestração e a identidade ao motor escolhido. O exemplo abaixo usa Argo.
 
 ## Antes e depois
 
@@ -31,29 +31,27 @@ jobs:
 | Role OIDC | Workload identity do cluster |
 | exit do job | Status Argo mais resultado funcional |
 
-### Coloque o script de plan no runner
+### Execute o script do repositório
 
-Neste trecho, `command: [bash]` escolhe o interpretador. `source` é o trecho Bash que o Argo passa a esse interpretador: ele chama o `plan.sh` que você já usa na sua pipeline.
+Extraia os comandos de plano do job para `plan.sh`. Faça checkout de uma revisão confiável da automação no workspace e monte esse diretório em `/opt/automation`. O trecho abaixo representa o container da etapa de plano no Argo. Use a imagem de referência ou [uma imagem própria]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 ```yaml
-script:
+container:
   image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
   command: [bash]
+  args: [/opt/automation/plan.sh]
   env:
     - {name: INTENT, value: "{{workflow.parameters.intent}}"}
     - {name: WORKFLOW, value: "{{workflow.name}}"}
+    - {name: IACSTACK_WORKFLOW_UID, value: "{{workflow.uid}}"}
   volumeMounts:
     - {name: automation, mountPath: /opt/automation, readOnly: true}
-  source: |
-    set -euo pipefail
-    exec bash /opt/automation/plan.sh
+    - {name: workspace, mountPath: /workspace}
 ```
 
-A imagem define as ferramentas disponíveis, como Terraform e a CLI `iacstack`. O trecho pressupõe um volume `automation` no WorkflowTemplate, por exemplo, um ConfigMap com a chave `plan.sh`. O mount disponibiliza esse arquivo em `/opt/automation/plan.sh`. Se o script já estiver nesse caminho dentro da sua imagem, use essa imagem e remova o mount.
+O volume `automation` contém a lógica da pipeline. `spec.sourceRef` escolhe o módulo Terraform. Valide essa origem, resolva o commit e guarde o plano em `/workspace`. A etapa de apply precisa do [mesmo plano salvo]({{< relref "/docs/tutorials/workspace-artifacts" >}}), do mesmo destino e de autorização. Use `Verified` somente depois de aplicar a mudança e conferir o resultado.
 
-O `spec.sourceRef` da IaCStack aponta para **outro local**: repositório, caminho e versão do código Terraform. O `plan.sh` lê essa intenção com a CLI `iacstack`, prepara o código e roda o plan. Mudar `sourceRef` não muda de onde o pod carrega `plan.sh`.
-
-São trechos, não workflows completos executáveis. Para pipeline completa concreta, use [Construa uma pipeline do zero]({{< relref "/docs/tutorials/build-pipeline" >}}) e manifesto para download. Adapte fonte, backend, inputs e identidade. Preserve plano salvo com [workspace e artifacts]({{< relref "/docs/tutorials/workspace-artifacts" >}}); integre CLI usando [runners personalizados]({{< relref "/docs/tutorials/custom-runner" >}}). Revisão plan-only não pode reportar Verified para mudanças não aplicadas.
+Veja [workflows completos em Argo e Tekton]({{< relref "/docs/reference/workflows" >}}) com checkout, RBAC e scripts separados.
 
 ## Transição
 Teste em state isolado. Registre IDs de recursos, faça backup, confira chave de backend, identidade e versões engine/providers. Interrompa escritores anteriores, revise primeiro plan real sem mutação e investigue diferenças inesperadas. Só então habilite apply governado. Rollback exige drenar tentativas e parar novo escritor antes de restaurar antigo.

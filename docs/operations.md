@@ -1,10 +1,10 @@
 # IaC Stack Controller
 
-O controller Go reconcilia solicitações `IaCStack` por meio de um adapter Argo. O [schema do CRD](../config/crd/iacstack.yaml) define `sourceRef.repository/path/version`, a referência opcional `workflowRef.name`, o contexto e os controles de dependência, suspensão, reconciliação e lifecycle.
+O controller Go reconcilia solicitações `IaCStack` por meio do Argo Workflows ou do Tekton Pipelines. O [schema do CRD](../config/crd/iacstack.yaml) define `sourceRef.repository/path/version`, a referência opcional `workflowRef.name`, o contexto e os controles de dependência, suspensão, reconciliação e lifecycle.
 
 ## Runtime
 
-- Observa IaCStacks e Workflows, indexa as dependências do namespace e usa fila com rate limiting. As dependências precisam estar prontas para a intenção atual. Ciclos bloqueiam a execução.
+- Observa IaCStacks e as execuções dos motores configurados, indexa as dependências do namespace e usa fila com rate limiting. As dependências precisam estar prontas para a intenção atual. Ciclos bloqueiam a execução.
 - Usa quatro workers por padrão e Leader Election por Lease com duas réplicas.
 - Persiste a intenção e o nome determinístico antes de criar o Workflow. Mantém no máximo uma tentativa ativa por CR, sem parâmetro para desabilitar essa exclusividade. CRs independentes podem avançar em paralelo. Agenda drift e retry por stack com `RequeueAfter`.
 - Usa leitura direta da API para a stack, o Workflow e as dependências antes da autorização. Atualiza o status com `resourceVersion` para concorrer com o claim do executor.
@@ -14,7 +14,7 @@ O controller Go reconcilia solicitações `IaCStack` por meio de um adapter Argo
 
 O [controller-config.yaml](../config/controller/controller-config.yaml) é mantido pelo Platform Team. A lista `workflows` registra uma ou mais integrações autorizadas, cada uma com alias único, namespace, WorkflowTemplate, ServiceAccount e nomes do transporte. Com uma integração, o default pode ser implícito; com mais de uma, `defaultWorkflow` é obrigatório. A instalação anterior com `workflow` singular também é aceita, mas não junto de `workflows`.
 
-O CR pode selecionar uma integração por `spec.workflowRef.name`. Sem esse campo, usa o default. O alias precisa existir na configuração; não é acesso arbitrário a um WorkflowTemplate. A configuração base registra a integração `iacstack` com autorização habilitada. Para adicionar uma integração, registre um WorkflowTemplate compatível, configure sua identidade e acrescente uma entrada na lista. Não há tipos fixos de pipeline nem seleção automática por ferramenta ou módulo.
+A stack seleciona a integração por `spec.workflowRef.name`. Um alias estático tem precedência. Na falta de alias correspondente, um perfil opcional em `nativeWorkflows` pode resolver um nome explícito no namespace de execução autorizado para aquela origem. A omissão do nome requer um padrão estático. Abaixo há um exemplo de configuração explícita do Argo. Veja também os [perfis dos Quickstarts](https://iacstack.io/pt-br/docs/reference/workflows/).
 
 ```yaml
 # Exemplo ilustrativo: estes templates da plataforma publicam os globalName abaixo.
@@ -84,9 +84,9 @@ A CI também executa envtest com API Kubernetes e etcd. A suíte em Kind valida 
 O controller utiliza Zap com JSON e nível `info` por padrão. Para diagnóstico temporário, altere `--zap-log-level=debug` no Deployment e restaure `info` após a investigação. Os logs incluem identificadores da stack e do Workflow quando disponíveis. Eventos Kubernetes associam a condição e a fase ao CR, sem copiar payloads. Filtre por `workflow` ou `intentHash` para correlacionar ciclos de reconciliação. No nível debug, o adapter informa a categoria e o nome do output inválido, sem registrar seu conteúdo.
 
 ```bash
-kubectl logs -n platform-system -l app=iacstack-controller --all-containers=true --prefix=true --since=30m
-kubectl get iacstack <stack> -n platform-system -o jsonpath='{.status.execution.workflow}'
-kubectl get iacstack <stack> -n platform-system -o json | jq '.status'
+kubectl logs -n iacstack-system -l app=iacstack-controller --all-containers=true --prefix=true --since=30m
+kubectl get iacstack web-stack -n iacstack-quickstart -o jsonpath='{.status.execution.workflow}'
+kubectl get iacstack web-stack -n iacstack-quickstart -o json | jq '.status'
 ```
 
 Inspecione também os steps e logs do Workflow correspondente no Argo. Antes de compartilhar diagnósticos, sanitize manifests, status e logs (credenciais, tokens, variáveis, identificadores privados e planos). Informe a revisão Git, versões de Kubernetes/Argo, passos de reprodução e resultado esperado/observado.
@@ -111,8 +111,8 @@ O controller expõe logs JSON em stdout, Events na API Kubernetes e métricas no
 Os gauges de recursos são derivados do cache Kubernetes no scrape; as séries individuais usam `namespace` e `stack`. Um gauge ausente não equivale a zero. `resource_health_available` sinaliza sucesso de leitura, não garante que o cache esteja perfeitamente atualizado. A geração observada não comprova prontidão nem sincronização da anotação GitOps. Use condição, fase, revisão e logs em conjunto. Em instalações com múltiplas réplicas, deduplicar os gauges por namespace/stack e dimensão (não somar réplicas); usar apenas amostras de caches disponíveis. Os contadores são locais ao processo e reiniciam com ele; não são um histórico de auditoria exatamente uma vez. As métricas não incluem tokens, payloads, hashes ou nomes individuais de Workflow como labels. Logs e Events não copiam mensagens livres do executor. O status persiste `status.execution.scheduledAt`, `status.lastSuccessTime` e `status.driftPending` sem alterar o contrato do executor. `driftPending` é ativado por drift reportado e limpo por resultado `Ready`; após `Destroyed` o campo é removido. Não confundir falta de sinal com infraestrutura sem drift. Erros internos que não persistem status devem ser acompanhados pelos logs e métricas nativas de reconciliação. Registros antigos podem não possuir esses campos até novas transições.
 
 ```bash
-kubectl -n platform-system describe iacstack simulator-network
-kubectl -n platform-system port-forward deployment/iacstack-controller 18080:8080
+kubectl -n iacstack-quickstart describe iacstack web-stack
+kubectl -n iacstack-system port-forward deployment/iacstack-controller 18080:8080
 # Em outro terminal:
 curl -fsS http://localhost:18080/metrics | grep '^iacstack_'
 ```

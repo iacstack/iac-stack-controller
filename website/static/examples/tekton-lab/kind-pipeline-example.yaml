@@ -117,7 +117,7 @@ spec:
         - name: IACSTACK_WORKFLOW_UID
           value: $(params.uid)
         - name: RECIPE
-          value: '{"backend":{"claim":"tekton-hello-state","kind":"pvc","storageClass":"standard"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-hello","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-pvc","tool":"opentofu","toolVersion":"1.13.13","workClaim":"tekton-hello-work"}'
+          value: '{"backend":{"claim":"tekton-hello-state","kind":"pvc","storageClass":"standard"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-hello","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-pvc","tool":"opentofu","toolVersion":"1.13.11","workClaim":"tekton-hello-work"}'
         image: ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
         imagePullPolicy: IfNotPresent
         name: main
@@ -265,7 +265,7 @@ spec:
         - name: PLAN_ID
           value: $(params.plan-id)
         - name: RECIPE
-          value: '{"backend":{"claim":"tekton-hello-state","kind":"pvc","storageClass":"standard"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-hello","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-pvc","tool":"opentofu","toolVersion":"1.13.13","workClaim":"tekton-hello-work"}'
+          value: '{"backend":{"claim":"tekton-hello-state","kind":"pvc","storageClass":"standard"},"contract":"iacstack.io/v1alpha1","engine":"tekton","name":"tekton-hello","preset":"manual-approval","recipe":"workflow/v1","runnerImage":"ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","scripts":{"path":"workflow","repository":"https://github.com/example/quickstart.git","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},"serviceAccount":"qs-pvc","tool":"opentofu","toolVersion":"1.13.11","workClaim":"tekton-hello-work"}'
         image: ghcr.io/example/runner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
         imagePullPolicy: IfNotPresent
         name: main

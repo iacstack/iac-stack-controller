@@ -4,18 +4,20 @@ description: Bring a playbook and its inventory into an IaC Stack workflow witho
 weight: 62
 ---
 
-The controller does not run Ansible itself. Use an Argo WorkflowTemplate with a runner that packages Ansible and the collections your playbook needs. Register the template as an alias, then select it with `spec.workflowRef.name` in the stack.
+[Try Kind + Ansible first]({{< relref "/docs/getting-started/ansible-kind" >}}) with Argo or Tekton. This guide covers an existing project.
+
+The template uses the Ansible Runner API inside an Argo WorkflowTemplate or Tekton Pipeline. Package your tools in the image or declare [roles, collections and Python dependencies]({{< relref "/docs/reference/ansible-argo" >}}#requirements) in the project. Register the selected profile and choose its alias with `spec.workflowRef.name`.
 
 1. **Choose an owned test target.** Keep the playbook and inventory in Git. Have the workflow resolve a reviewed revision and an explicit target from the stack inputs; do not accept arbitrary inventories or credentials from those inputs.
 2. **Give the runner its own identity.** A Kubernetes playbook gets only the ServiceAccount permissions for the target namespace. A remote playbook needs credentials for its configured transport and targets, separate from the controller.
-3. **Run and verify.** In the WorkflowTemplate, run the playbook, then verify the expected configuration (for example, an HTTP response from Nginx). A second run is a useful idempotence check. Ansible check mode is not a Terraform plan; don't use it as proof that Apply cannot change anything.
+3. **Run and verify.** In the workflow, run the playbook, then verify the expected configuration (for example, an HTTP response from Nginx). A second run is a useful idempotence check. Ansible check mode is not a Terraform plan; don't use it as proof that Apply cannot change anything.
 4. **Report the outcome.** Keep approval and verification explicit. Report the execution result using the IaC Stack contract; an Ansible exit code by itself is not the controller's result. A failed verification must not report success.
 
 You can keep provisioning and configuration as separate stacks. A dependency can order them; provide the configuration workflow with the exact target through a trusted output or inventory. Do not point both workflows at the same state writer.
 
-## Typed inputs in the local lab
+## Quickstart inputs
 
-In v0.8.5, the projection in `labs/ansible-kind` checks the source and `LAB_REVISION`, then writes a private JSON file for `ansible-playbook --extra-vars @file`. It accepts only `lab_heading` (up to 40 ASCII letters, digits, spaces or hyphens, starting with a letter or digit) and `lab_show_title` (boolean, default `true`). This keeps `"007"` a string and `false` a boolean. The workflow controls inventory, connection and credentials. Local validation of these values does not establish cluster execution.
+In `examples/ansible-nginx` the workflow passes `spec.inputs` to Runner under the nested `inputs` object. The playbook validates `inputs.message`. The lab profile selects `localhost` and the site PVC. Keep inventory, connection and credentials under platform control when adapting your project to another target.
 
 ## Reference architectures {#reference-architectures}
 

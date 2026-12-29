@@ -12,8 +12,26 @@ Configure a static alias or an authorized namespace profile. The controller send
 | `intent` | Controller input with the stack operation, source, inputs and attempt identity. |
 | `execution-binding` | Effective source revision and binding identified by the workflow. |
 | `execution-progress` | Optional progress, waiting and drift observations. |
+| `approval-request` | Plan, expiry, artifact, required fields and preview for managed review. |
 | `authorization-request` | Token associated with the reviewed change when the integration uses authorization. |
 | `execution-result` | Functional outcome such as `NoChanges`, `Verified`, `Blocked` or `Cancelled`. |
+
+## Execution envelope {#envelope}
+
+These fields describe the JSON delivered by the engine. The examples pass the execution UID separately in `IACSTACK_WORKFLOW_UID`. The platform controls how the envelope reaches the runner and can use its own image or protocol implementation.
+
+| Fields | Purpose |
+| --- | --- |
+| `workflow`, `intentHash` | Attempt identity repeated in the signals. |
+| `pinnedReference`, `binding` | Previous revision and target binding when present. Check both before writing. |
+| `intent.namespace`, `stack`, `uid`, `generation`, `revisionAnnotation` | Stack identity at reservation. The remaining field names are also relative to `intent`. |
+| `operation`, `deleting` | Action `apply` or `destroy` and stack deletion indicator. |
+| `workflowRef`, `sourceRef` | Workflow selection, repository, path and version. |
+| `inputs`, `inputRefs`, `inputRefProvenance` | Effective values and provenance of upstream outputs. |
+| `outputs`, `executionData` | Public names selected for collection. |
+| `runRequest` | Frozen request binding on an individual operation. |
+
+Argo uses global parameters and a review suspension. Tekton delivers `signal` from the plan TaskRun, the decision through a CustomRun and `result` from the apply task. See [Tekton roles]({{< relref "/docs/reference/tekton-roles" >}}).
 
 ## Attempt inputs
 
@@ -47,9 +65,29 @@ tofu plan -var-file=inputs.tfvars.json
 
 For Ansible, use a trusted inventory and playbook that read `deployment.enabled` and `deployment.replicas`. Put validated values under one fixed key. Never accept arbitrary extra variables, connection settings or inventory paths from the request. Review check-mode behavior for every task before running.
 
-```bash
-jq -e '{deployment: .}' inputs.tfvars.json > vars.json
-ansible-playbook --check -i inventory.ini deploy.yml -e @vars.json
+This Python script fragment passes variables to the Ansible Runner API. In the [Kind example]({{< relref "/docs/reference/ansible-argo" >}}#events), the project uses the `inputs` key and a callback logs events for each phase.
+
+```python
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import ansible_runner
+
+project = Path.cwd()
+with TemporaryDirectory() as private:
+    run = ansible_runner.run(
+        private_data_dir=private,
+        project_dir=str(project),
+        inventory=str(project / "inventory.ini"),
+        playbook="deploy.yml",
+        extravars={"deployment": json.loads((project / "inputs.tfvars.json").read_text())},
+        cmdline="--check",
+        quiet=True,
+        suppress_env_files=True,
+    )
+    if run.rc != 0 or run.status != "successful":
+        raise SystemExit(1)
 ```
 
 Keep these files private and remove them after use. Never evaluate input as shell code. Use the runner's authorized identity to retrieve secrets. The controller neither generates these files nor validates the tool's domain schema.
@@ -60,6 +98,7 @@ Keep these files private and remove them after use. Never evaluate input as shel
 | --- | --- |
 | `executionBinding` | `execution-binding` |
 | `executionProgress` | `execution-progress` |
+| `approvalRequest` | `approval-request` |
 | `authorizationRequest` | `authorization-request` |
 | `executionResult` | `execution-result` |
 

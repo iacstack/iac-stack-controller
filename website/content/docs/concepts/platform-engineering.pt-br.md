@@ -22,4 +22,4 @@ O time de plataforma oferece uma capability de compute. O desenvolvedor escolhe 
 
 Exponha apenas aliases e inputs aprovados. Use RBAC e políticas de admissão para limitar namespaces, fontes, workflows e inputs. Use workload identity, isolamento entre tenants e acesso restrito a artifacts. Não permita que usuários do portal alterem WorkflowTemplates confiáveis ou escrevam status do controller. Propriedade do state e exclusão devem ser explícitas.
 
-[Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) · [Traga seu próprio workflow]({{< relref "/docs/tutorials/bring-your-own" >}})
+[Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) · [Use um workflow existente]({{< relref "/docs/tutorials/bring-your-own" >}})

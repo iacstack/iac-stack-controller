@@ -9,7 +9,9 @@ operation="$(jq -er '.intent.operation' <<<"$intent")"
 intent_hash="$(jq -er '.intentHash' <<<"$intent")"
 [[ "$repository" == https://github.com/iacstack/iac-stack-controller.git ]]
 [[ "$module" == website/static/examples/quickstart/module ]]
-[[ "$stack" =~ ^consumer-(auto|manual|deny)$ ]]
+# One isolated lab namespace. Keep each state key distinct.
+[[ "$stack" =~ ^[a-z0-9][-a-z0-9.]{0,61}[a-z0-9]$ || "$stack" =~ ^[a-z0-9]$ ]]
+[[ "$(jq -er '.intent.namespace' <<<"$intent")" == "$STACK_NAMESPACE" ]]
 [[ "$operation" == apply || "$operation" == destroy ]]
 [[ "$IAC_ENGINE" == tofu || "$IAC_ENGINE" == terraform ]]
 binding="kind:iacstack-quickstart/$stack"

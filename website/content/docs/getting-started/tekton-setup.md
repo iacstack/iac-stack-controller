@@ -4,9 +4,9 @@ description: Prepare one manual approval Quickstart.
 weight: 18
 ---
 
-**v0.8.6** Start with the quickstart for your cluster. Each guide includes the steps below. Prepare the kit once if your platform does not already provide one.
+The Kind and EKS quickstarts include a Pipeline and use the published Terraform runner. The kit below is for custom workflows.
 
-[Kind / PVC]({{< relref "/docs/getting-started/tekton-kind" >}}) · [Kubernetes / StorageClass]({{< relref "/docs/getting-started/tekton-kubernetes" >}}) · [EKS / S3]({{< relref "/docs/getting-started/tekton-eks" >}})
+[Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 
 ## What the platform provides {#tekton-before}
 
@@ -14,7 +14,7 @@ Use an isolated cluster. A Tekton-only cluster needs no Argo components. Keep th
 
 ## Prerequisites {#tekton-prereqs}
 
-Use the [v0.8.6 plugin]({{< relref "/docs/getting-started/install-cli" >}}) and a Linux/amd64 runner with Git, Python 3, kubectl, `iacstack` and OpenTofu 1.13.13 (PVC) or Terraform 1.17.3 (S3). The published base images lack Python and kubectl. Allow non-root writes and POSIX locks on the PVCs. The lab uses group `10001`. Check volume placement and restrict who can create Pods or read plan Secrets.
+Use the [v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) and a Linux/amd64 runner with Git, Python 3, kubectl, `iacstack` and OpenTofu 1.13.11 (PVC) or Terraform 1.17.2 (S3). The published base images lack Python and kubectl. Allow non-root writes and POSIX locks on the PVCs. The lab uses group `10001`. Check volume placement and restrict who can create Pods or read plan Secrets.
 
 ## Prepare a kit and runner once {#tekton-kit}
 
@@ -23,7 +23,7 @@ For a new kit, in a **separate terminal** start in an empty directory with Git, 
 ```bash
 set -euo pipefail
 read -rp 'Kit Git URL (HTTPS): ' KIT_URL
-git clone --depth 1 --branch v0.8.6 https://github.com/iacstack/iac-stack-controller.git controller
+git clone --depth 1 --branch v0.8.5 https://github.com/iacstack/iac-stack-controller.git controller
 SRC="$PWD/controller"
 LAB="$SRC/website/static/examples/tekton-lab"
 git clone "$KIT_URL" kit
@@ -53,14 +53,17 @@ cd ..
 
 Review only the staged files in `kit`. Publish them through your platform's Git process. Exclude state, plans, credentials and `.terraform`. Use the full published commit for both scripts and module. The `quickstart` key in `workflow/platform.json` maps the intent to `hello` (PVC) or `sg` (S3).
 
-For a lab runner, select `e2e-runner-opentofu` or `e2e-runner-terraform` in the [release Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.6/Dockerfile). Build from `controller` using the platform’s image process. These targets are outside the published distribution. Confirm nodes can pull the approved digest. Return to the quickstart with the repository URL, commit and image reference.
+For a lab runner, select `e2e-runner-opentofu` or `e2e-runner-terraform` in the [release Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/Dockerfile). Build from `controller` using the platform’s image process. These targets are outside the published distribution. Confirm nodes can pull the approved digest. Return to the quickstart with the repository URL, commit and image reference.
+
+When using this reference on its own, start Bash with `set -euo pipefail`.
 
 ## Install Tekton Pipelines {#tekton-install}
+
+For Kind and EKS, install Tekton v1.20.0 in step 2 of the corresponding Quickstart. The following block is only for the kit.
 
 Use this only on a fresh lab cluster. For an existing compatible installation, skip directly to the CRD checks.
 
 ```sh
-set -e
 curl -fsSL https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o tekton-release-v1.18.0.yaml
 printf '%s\n' '029c8400e42d0fcd4fc669140d382af1f1d8ae86202b710d6197ae22bd48be5f  tekton-release-v1.18.0.yaml' | sha256sum -c -
 kubectl apply -f tekton-release-v1.18.0.yaml
@@ -72,9 +75,8 @@ kubectl -n tekton-pipelines wait --for=condition=Available deployment/tekton-pip
 Keep the same shell. Use the three platform values. The HTTPS repository contains the `workflow` scripts and approved module. Use a 40-character commit and an image ending in `@sha256:…`.
 
 ```bash
-set -euo pipefail
 test "$(kubectl config current-context)" = "$CTX"
-test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.6"
+test "$(kubectl iacstack version)" = "kubectl-iacstack v0.8.5"
 kubectl get crd pipelines.tekton.dev pipelineruns.tekton.dev taskruns.tekton.dev customruns.tekton.dev
 read -rp 'Kit Git URL (HTTPS): ' KIT_URL
 read -rp 'Kit commit: ' KIT_SHA
@@ -83,16 +85,16 @@ read -rp 'Runner image (repo@sha256:...): ' RUNNER_IMAGE
 [[ "$KIT_SHA" =~ ^[a-f0-9]{40}$ ]]
 [[ "$RUNNER_IMAGE" =~ @sha256:[a-f0-9]{64}$ ]]
 SESSION=$(mktemp -d)
-LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.6/website/static/examples/tekton-lab
+LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.8.5/website/static/examples/tekton-lab
 curl -fsSL "$LAB/$PROFILE-stack.yaml" -o "$SESSION/intent.yaml"
 ```
 
 ## Install the controller profile {#tekton-profile}
 
-For a fresh lab only. Confirm the namespaces belong exclusively to this test. The [release digest](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.6) pins the controller. Check the runner account, permissions and StorageClass before creating resources.
+For a fresh lab only. Confirm the namespaces belong exclusively to this test. The [release digest](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) pins the controller. Check the runner account, permissions and StorageClass before creating resources.
 
 ```bash
-read -rp 'Controller v0.8.6 digest (sha256:...): ' CTRL_DIGEST
+read -rp 'Controller v0.8.5 digest (sha256:...): ' CTRL_DIGEST
 [[ "$CTRL_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
 curl -fsSL "$LAB/$PROFILE-values.yaml" -o "$SESSION/values.yaml"
 curl -fsSL "$LAB/$PROFILE-prereqs.yaml" | sed "s/LAB_STORAGE_CLASS/$SC/g" > "$SESSION/prereqs.yaml"
@@ -106,7 +108,7 @@ test "$(kubectl config current-context)" = "$CTX"
 if [[ "$PROFILE" == pvc ]]; then kubectl create namespace iacstack-quickstart; fi
 kubectl create namespace "tekton-$PROFILE"
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.6 -n platform-system --create-namespace \
+  --version 0.8.5 -n platform-system --create-namespace \
   -f "$SESSION/values.yaml" --set-string image.digest="$CTRL_DIGEST" --wait --timeout 5m
 kubectl create -f "$SESSION/prereqs.yaml"
 ```

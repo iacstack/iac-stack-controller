@@ -59,7 +59,7 @@ kubectl apply -f stack.yaml
 kubectl iacstack status local-day2 -n day2-operations
 ```
 
-**Resultado: Idle.** Nenhuma operação foi executada. O `sourceRef` local identifica a receita; o workflow o valida sem afirmar que busca Git.
+**Resultado: Idle.** Nenhuma operação foi executada. O `sourceRef` identifica a receita local. O checkout Git separado fornece os scripts de execução.
 
 ## Instale e depois confira
 

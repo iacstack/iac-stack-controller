@@ -6,7 +6,7 @@
 
 ## Preview the manual approval configuration
 
-Follow the [Kubernetes guide](../../website/content/docs/getting-started/quickstart-kubernetes.md) for a fresh isolated cluster. After the preflight and Argo installation, these [manual values](../../website/static/examples/kind-lab/quickstart-values.yaml) restrict observation to `platform-system` and allow one native profile. Skip this step if the guide already installed the controller.
+Follow the [Helm profile for OpenTofu](../../website/content/docs/getting-started/helm.md) for a fresh isolated cluster. After the preflight and Argo installation, these [manual values](../../website/static/examples/kind-lab/quickstart-values.yaml) restrict observation to `platform-system` and allow one native profile. Skip this step if the guide already installed the controller.
 
 ```bash
 # Preview from the repository root while the package awaits qualification.

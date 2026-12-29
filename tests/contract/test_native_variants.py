@@ -10,9 +10,9 @@ import unittest
 import yaml
 
 if __package__:
-    from .profile_sources import profile_script
+    from .profile_sources import PUBLISHED, profile_script
 else:
-    from profile_sources import profile_script
+    from profile_sources import PUBLISHED, profile_script
 
 
 SITE = Path(__file__).resolve().parents[2] / "website"
@@ -97,8 +97,7 @@ class NativeVariants(unittest.TestCase):
                         return "\n".join(re.findall(r"```bash\n(.*?)```", text, re.S))
                     commands = script("")
                     self.assertEqual(commands, script(".pt-br"))
-                    version = "v" + yaml.safe_load(
-                        (SITE.parent / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
+                    version = PUBLISHED
                     self.assertNotRegex(commands, r"(?m)^(REF|LAB)=")
                     if env == "eks":
                         setup = (DOCS / "eks-labs/_index.md").read_text(encoding="utf-8")

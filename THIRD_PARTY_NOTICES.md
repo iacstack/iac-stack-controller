@@ -7,11 +7,12 @@ The Apache-2.0 choice covers IaC Stack Controller's own material in this source 
 | Linked Go packages | Exact versions in go.mod/go.sum and licensing/go-modules.json; preserve root AND nested legal files and module-relative notices. The inventory is evidence, not a blanket license conclusion. |
 | Go runtime/standard library | Preserve the actual toolchain LICENSE/PATENTS. |
 | Hugo Docsy and frontend assets | Upstream theme and component-specific Bootstrap, jQuery, Font Awesome/fonts and npm terms; review assets actually served. |
-| Terraform CLI 1.17.2, separate runner executable | BUSL-1.1 with its exact Additional Use Grant, preserved in LICENSES/terraform-1.17.2.txt. Business/use and redistribution review remains specific to this executable. It is not relicensed Apache or OSI-open-source. |
-| OpenTofu CLI 1.13.11, separate runner executable | MPL-2.0, preserved in LICENSES/opentofu-1.13.11.txt; retain notices and satisfy its source-availability terms. |
+| Terraform CLI 1.17.3, separate runner executable | BUSL-1.1 with its exact Additional Use Grant, preserved in LICENSES/terraform-1.17.3.txt. Business/use and redistribution review remains specific to this executable. It is not relicensed Apache or OSI-open-source. |
+| OpenTofu CLI 1.13.13, separate runner executable | MPL-2.0, preserved in LICENSES/opentofu-1.13.13.txt; retain notices and satisfy its source-availability terms. |
+| Ansible Runner 2.4.3 and ansible-core 2.21.7 | Apache-2.0 and GPL-3.0-or-later respectively. Preserve installed Python distribution metadata, licenses, and corresponding sources. Review Python and transitive dependencies separately. |
 | robfig/cron v3.0.1 | MIT, preserved in LICENSES/robfig-cron-v3.0.1.txt. |
 | Distroless, Debian and installed packages | Preserve component-specific notices and satisfy applicable source/distribution obligations for the actual platform and package versions. |
-| Qualified Policy Gate ZIP / historical Gate executable | Immutable historical source snapshot and separately licensed executable. These are not included in the three official product image targets. A future opt-in download or redistribution needs its own permission review. |
+| Qualified Policy Gate ZIP / historical Gate executable | Immutable historical source snapshot and separately licensed executable. These are not included in the four official product image targets. A future opt-in download or redistribution needs its own permission review. |
 
 The runner invokes separate engine executables; it does not statically link Terraform or OpenTofu into the Controller's Go program. This composition fact does not decide business-specific BUSL conditions or the terms of a combined offering. Do not label the entire runner image Apache-2.0. The io.iacstack.project-license annotation describes only the project-authored payload.
 

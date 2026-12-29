@@ -19,7 +19,7 @@ class Local(unittest.TestCase):
         self.assertNotIn("role_arn",a)
 
     def test_offline_plan(self):
-        for tool,version in (("terraform","1.17.2"),("opentofu","1.13.11")):
+        for tool,version in (("terraform","1.17.3"),("opentofu","1.13.13")):
             with self.subTest(tool=tool),tempfile.TemporaryDirectory() as folder:
                 root=Path(folder)
                 base=root/"checkout"

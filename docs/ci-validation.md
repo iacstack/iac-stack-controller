@@ -2,6 +2,8 @@
 
 The project preserves the existing test coverage while avoiding the full Kubernetes matrix on every contribution. See [CONTRIBUTING](../CONTRIBUTING.md), [test commands](../tests/README.md) and [release process](../RELEASE_PROCESS.md).
 
+See the [proposed delivery process](delivery-preview.md) and [branch lifecycle review](branch-lifecycle.md) for the migration plan.
+
 ## Workflows and triggers
 
 | Workflow | Trigger | Purpose |

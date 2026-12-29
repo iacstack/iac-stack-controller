@@ -1,7 +1,7 @@
-{{- /* Only the adoption preview branch contains the v0.8.5 examples before merge. */ -}}
+{{- /* Pin preview downloads to the reviewed examples independently of branch retention. */ -}}
 {{- $host := (urls.Parse .Site.BaseURL).Hostname -}}
 {{- if or hugo.IsServer (in (slice "localhost" "127.0.0.1") $host) (strings.HasSuffix $host ".iac-stack-controller.pages.dev") -}}
-  {{- "docs/eks-s3-adoption-085" -}}
+  {{- "aaad8460ffe41312754c6c74a8c723a0f6228265" -}}
 {{- else -}}
   {{- "main" -}}
 {{- end -}}

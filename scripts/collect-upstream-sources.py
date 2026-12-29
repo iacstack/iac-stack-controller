@@ -43,7 +43,7 @@ def path_parts(value):
     return parts
 
 
-def public_url(value, *, redirect=False, origin=None):
+def public_url(value, *, redirect=False, origin=None, native=False):
     require(isinstance(value, str) and len(value) <= 8192
             and not any(ord(x) < 32 or ord(x) == 127 for x in value), 'Invalid public URL')
     parsed = urllib.parse.urlsplit(value)
@@ -52,7 +52,10 @@ def public_url(value, *, redirect=False, origin=None):
     host = (parsed.hostname or '').lower()
     cdn = (redirect and origin == 'proxy.golang.org' and host == 'storage.googleapis.com'
            and parsed.path.startswith('/proxy-golang-org-prod/'))
-    require(host in HOSTS or cdn, 'Public source host is not allowlisted')
+    python_source = native and (
+        (host == 'files.pythonhosted.org' and parsed.path.startswith('/packages/'))
+        or (host == 'www.python.org' and parsed.path == '/ftp/python/3.12.16/Python-3.12.16.tar.xz'))
+    require(host in HOSTS or cdn or python_source, 'Public source host is not allowlisted')
     require(not parsed.query or cdn, 'Unexpected public source query')
     return value
 
@@ -72,13 +75,13 @@ def regular(path):
     return info
 
 
-def load_index(path):
+def load_index(path, *, native=False):
     info = regular(path)
     require(info.st_size <= MAX_INDEX, 'Oversized source index')
     raw = Path(path).read_bytes()
     value = json.loads(raw)
-    require(value.get('schema') == 1 and value.get('project') == 'iac-stack-controller'
-            and value.get('platform') == 'linux/amd64', 'Unsupported source index')
+    require(value.get('schema') == (2 if native else 1) and value.get('project') == 'iac-stack-controller'
+            and value.get('platform') == ('linux/amd64,linux/arm64' if native else 'linux/amd64'), 'Unsupported source index')
     files = value.get('files')
     require(isinstance(files, list) and 0 < len(files) <= MAX_FILES, 'Invalid source file list')
     paths, total = set(), 0
@@ -92,10 +95,10 @@ def load_index(path):
         require(isinstance(row.get('sha256'), str)
                 and re.fullmatch('[a-f0-9]{64}', row['sha256']) is not None, 'Invalid SHA256')
         require(type(row.get('bytes')) is int and 0 < row['bytes'] <= MAX_FILE, 'Invalid source size')
-        public_url(row.get('url'))
+        public_url(row.get('url'), native=native)
         require(isinstance(row.get('targets'), list) and row['targets']
                 and all(isinstance(x, str) for x in row['targets'])
-                and set(row['targets']) <= TARGETS and len(set(row['targets'])) == len(row['targets']),
+                and set(row['targets']) <= (TARGETS | {'runner-ansible'} if native else TARGETS) and len(set(row['targets'])) == len(row['targets']),
                 'Invalid component target scope')
         total += row['bytes']
     require(total <= MAX_TOTAL, 'Source payload exceeds total byte budget')
@@ -142,8 +145,8 @@ def verify_file(path, row):
     require(digest.hexdigest() == row['sha256'], 'Cached source SHA256 differs from index')
 
 
-def collect(index, output, cache=None, fetch=False, opener=None):
-    value, raw = load_index(index)
+def collect(index, output, cache=None, fetch=False, opener=None, *, native=False):
+    value, raw = load_index(index, native=native)
     output = Path(output).absolute()
     no_links(output)
     require(not output.exists(), 'Refusing an existing source output')
@@ -173,7 +176,7 @@ def collect(index, output, cache=None, fetch=False, opener=None):
                     copy_checked(source, target, row, guard)
                 return
             require(fetch, 'Source not in verified cache; explicit --fetch is required')
-            request = urllib.request.Request(public_url(row['url']), headers={
+            request = urllib.request.Request(public_url(row['url'], native=native), headers={
                 'User-Agent': 'IaCStackUpstreamSources/1', 'Accept-Encoding': 'identity'})
             request.source_origin = urllib.parse.urlsplit(row['url']).hostname
             try:

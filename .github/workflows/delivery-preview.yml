@@ -1,0 +1,112 @@
+name: Controller source qualification
+on:
+  pull_request:
+    branches: [main, test/release-homologation]
+  push:
+    branches: [test/release-homologation]
+concurrency:
+  group: ${{ github.event_name == 'push' && 'delivery-homologation' || format('delivery-diagnostic-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  preview:
+    if: github.event_name == 'push' || github.base_ref == 'test/release-homologation' || github.head_ref == 'test/release-homologation' || github.head_ref == 'dev/delivery-cycle-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Install test dependency
+        run: python3 -m pip install PyYAML==6.0.3
+      - name: Check event and protected admission
+        run: python3 -B tools/delivery/hosted.py preflight
+      - name: Replay local delivery checks without credentials or publication
+        id: rehearsal
+        run: python3 -B tools/delivery/cycle.py check
+      - name: Record the offline rehearsal outcome even on failure
+        if: ${{ always() }}
+        env:
+          REHEARSAL_OUTCOME: ${{ steps.rehearsal.outcome }}
+        run: python3 -B tools/delivery/cycle.py preview-result
+  integration:
+    needs: preview
+    if: needs.preview.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 160
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ["argo/terraform","argo/tofu","tekton/terraform","tekton/tofu","supplement/continuous","supplement/adoption-pvc","supplement/typed-inputs","supplement/argo-contracts"]
+    outputs:
+      argo_terraform: ${{ steps.real.outputs.argo_terraform }}
+      argo_tofu: ${{ steps.real.outputs.argo_tofu }}
+      tekton_terraform: ${{ steps.real.outputs.tekton_terraform }}
+      tekton_tofu: ${{ steps.real.outputs.tekton_tofu }}
+      supplement_continuous: ${{ steps.real.outputs.supplement_continuous }}
+      supplement_adoption_pvc: ${{ steps.real.outputs.supplement_adoption_pvc }}
+      supplement_typed_inputs: ${{ steps.real.outputs.supplement_typed_inputs }}
+      supplement_argo_contracts: ${{ steps.real.outputs.supplement_argo_contracts }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare disposable Kind worker
+        run: |
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          helm version --short
+          kubectl version --client
+          docker buildx version
+      - name: Run existing suite and check cleanup
+        id: real
+        env:
+          PRODUCT_SHA: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
+          GROUP: ${{ matrix.group }}
+        run: python3 -Bu tools/delivery/hosted.py run --group "$GROUP"
+  coverage:
+    if: ${{ always() && (github.event_name == 'push' || github.base_ref == 'test/release-homologation' || github.head_ref == 'test/release-homologation' || github.head_ref == 'dev/delivery-cycle-preview') }}
+    needs: [preview, integration, archives]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - name: Require complete Kind group evidence and archive checks
+        if: ${{ always() }}
+        env:
+          PRODUCT_SHA: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
+          PREFLIGHT_RESULT: ${{ needs.preview.result }}
+          ARCHIVES_RESULT: ${{ needs.archives.result }}
+          MATRIX_RESULT: ${{ needs.integration.result }}
+          RECEIPTS: ${{ toJSON(needs.integration.outputs) }}
+        run: python3 -B tools/delivery/hosted.py aggregate
+  archives:
+    needs: preview
+    if: needs.preview.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build once and consume disposable CLI and Helm archives
+        env:
+          PRODUCT_SHA: ${{ github.head_ref == 'dev/delivery-cycle-preview' && github.base_ref == 'main' && github.event.pull_request.head.sha || github.sha }}
+        run: python3 -Bu tools/delivery/archives.py --version v99.0.0-rc.1 --previous v98.0.0

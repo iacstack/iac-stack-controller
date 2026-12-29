@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "gate": "G1",
+  "status": "approved",
+  "version": "v0.8.6",
+  "previousVersion": "v0.8.5",
+  "candidateSHA": "c5e48a768f55a64cdc44f4775fbd637d85eb740e",
+  "candidateTree": "ecb45a24954994d91d7d40ff0a1ead5368adf0ef",
+  "approval": {
+    "maintainer": "David",
+    "approvedAt": "2026-12-28T08:35:26-03:00",
+    "productPR": 176,
+    "decision": "Integrate the selected candidate and prepare private staging. Distribution requires a separate G2 decision on the final packet."
+  },
+  "distributionModel": "free-self-hosted-no-linked-paid-service-support",
+  "platforms": [
+    "linux/amd64",
+    "linux/arm64"
+  ],
+  "images": [
+    "controller",
+    "runner-terraform",
+    "runner-opentofu",
+    "runner-ansible"
+  ],
+  "cliPlatforms": [
+    "darwin/amd64",
+    "darwin/arm64",
+    "linux/amd64",
+    "linux/arm64",
+    "windows/amd64",
+    "windows/arm64"
+  ],
+  "cloudScope": {
+    "decision": "out-of-scope",
+    "reason": "Distribution and runner updates only. No provider input, AWS/EKS support, Controller behavior or execution contract changes. Qualification is limited to Kind and local runner checks.",
+    "providerInputsChanged": false
+  },
+  "qualification": [
+    {
+      "id": "kind-argo-terraform",
+      "environment": "Kind",
+      "engine": "argo",
+      "tool": "terraform",
+      "branch": "test/controller-086-kind",
+      "event": "workflow_dispatch",
+      "jobName": "Kind / argo-contracts"
+    },
+    {
+      "id": "kind-argo-tofu",
+      "environment": "Kind",
+      "engine": "argo",
+      "tool": "tofu",
+      "branch": "test/controller-086-kind",
+      "event": "workflow_dispatch",
+      "jobName": "Kind / adoption-pvc"
+    },
+    {
+      "id": "kind-tekton-terraform",
+      "environment": "Kind",
+      "engine": "tekton",
+      "tool": "terraform",
+      "branch": "test/controller-086-kind",
+      "event": "workflow_dispatch",
+      "jobName": "Kind / tekton-terraform"
+    },
+    {
+      "id": "kind-tekton-tofu",
+      "environment": "Kind",
+      "engine": "tekton",
+      "tool": "tofu",
+      "branch": "test/controller-086-kind",
+      "event": "workflow_dispatch",
+      "jobName": "Kind / tekton-tofu"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "argo-terraform-install",
+      "engine": "argo",
+      "tool": "terraform",
+      "mode": "install"
+    },
+    {
+      "id": "argo-tofu-install",
+      "engine": "argo",
+      "tool": "tofu",
+      "mode": "install"
+    },
+    {
+      "id": "tekton-terraform-install",
+      "engine": "tekton",
+      "tool": "terraform",
+      "mode": "install"
+    },
+    {
+      "id": "tekton-tofu-install",
+      "engine": "tekton",
+      "tool": "tofu",
+      "mode": "install"
+    },
+    {
+      "id": "argo-terraform-upgrade-rollback",
+      "engine": "argo",
+      "tool": "terraform",
+      "mode": "upgrade-rollback"
+    },
+    {
+      "id": "argo-tofu-upgrade-rollback",
+      "engine": "argo",
+      "tool": "tofu",
+      "mode": "upgrade-rollback"
+    }
+  ],
+  "nativeAcceptance": {
+    "ansible": "Run the temporary localhost fixture, confirm idempotence and remove the resource on each Linux CPU.",
+    "upgradeBaseline": "linux/amd64"
+  },
+  "securityTargets": [
+    "controller"
+  ]
+}

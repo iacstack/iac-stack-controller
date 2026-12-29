@@ -33,3 +33,7 @@ def profile_sources(path):
                 if step.get("container", {}).get("command") == ["bash"]:
                     text += "\n" + profile_script(step)
     return text
+
+
+# The public guides target the published tag independently of the development chart.
+PUBLISHED = "v0.8.5"

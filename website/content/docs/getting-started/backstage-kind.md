@@ -22,8 +22,12 @@ Use Linux/amd64, Bash, Docker with BuildKit, a recent Kind, kubectl, Helm 3+, Gi
 Use a disposable cluster and sample data. Runners can read stacks and create claims across namespaces. Anyone with access to Argo Workflows or Tekton review Secrets can read the plan.
 
 ```bash
-git clone --depth 1 --branch {{% quickstart-ref %}} https://github.com/iacstack/iac-stack-controller.git iacstack-kind-lab
+mkdir iacstack-kind-lab
 cd iacstack-kind-lab
+git init
+git remote add origin https://github.com/iacstack/iac-stack-controller.git
+git fetch --depth 1 origin {{% quickstart-ref %}}
+git checkout --detach FETCH_HEAD
 kind create cluster --name iacstack-backstage --wait 2m
 kubectl config current-context
 ```

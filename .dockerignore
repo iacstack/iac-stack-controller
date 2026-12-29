@@ -19,6 +19,11 @@ licensing/**
 licensing/engines/**
 !licensing/engines/opentofu-1.13.11-linux-amd64-NOTICES.txt
 !licensing/engines/terraform-1.17.2-linux-amd64-NOTICES.txt
+!licensing/native/
+licensing/native/**
+!licensing/native/ansible.lock
+!licensing/native/opentofu-NOTICES.txt
+!licensing/native/terraform-NOTICES.txt
 !scripts/
 scripts/**
 !scripts/collect-licenses.sh

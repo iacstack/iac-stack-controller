@@ -12,9 +12,9 @@ from unittest.mock import patch
 import yaml
 
 if __package__:
-    from .profile_sources import profile_script, profile_sources
+    from .profile_sources import PUBLISHED, profile_script, profile_sources
 else:
-    from profile_sources import profile_script, profile_sources
+    from profile_sources import PUBLISHED, profile_script, profile_sources
 
 
 ROOT = Path(__file__).resolve().parents[2] / "website/static/examples"
@@ -307,7 +307,7 @@ class ManualGuides(unittest.TestCase):
                                        text=True, check=True)
 
     def test_linux_install_and_review_order(self):
-        version = "v" + yaml.safe_load((ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
+        version = PUBLISHED
         install = (DOCS.parents[1] / "layouts/_shortcodes/plugin-install.html").read_text()
         self.assertIn("releases/download/" + version + "/", install)
         self.assertIn("kubectl-iacstack-" + version + "-%s.zip", install)
@@ -373,7 +373,7 @@ class ManualGuides(unittest.TestCase):
     def test_kind_pins_and_exclusive_decisions(self):
         commands = "".join(KIND_GUIDE["blocks"](self.engine_page(self.page("getting-started/quickstart"))))
         self.assertNotRegex(commands, r"\baws |IACSTACK_ARGO_|sed ")
-        version = "v" + yaml.safe_load((ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"]
+        version = PUBLISHED
         pages = self.historical_blocks()
         KIND_GUIDE["require_release_guide"](pages, "v0.8.5")
         for other in ("dev/adoption-dx", "main", "v0.6.0"):
@@ -665,8 +665,7 @@ class ManualGuides(unittest.TestCase):
             self.assertNotIn("artifactGC:", flow)
             return
         ref, = re.findall(r"^REF=(.+)$", commands, re.M)
-        self.assertEqual(ref, "v" + yaml.safe_load(
-            (ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml").read_text())["version"])
+        self.assertEqual(ref, PUBLISHED)
         self.assertIn("$REF/website/static/examples/eks-lab", commands)
         assets = [profile, "runner.yaml", "trust.json", "claim.yaml", request, template]
         assets.append("ec2.json")
@@ -821,9 +820,11 @@ class ManualAdoption(unittest.TestCase):
                     role = roles[binding["roleRef"]["name"]]
                     self.assertEqual(role["metadata"]["namespace"], binding["metadata"]["namespace"])
 
-    def test_current_runner_examples_match_chart_version(self):
-        chart = ROOT.parents[2] / "charts/iacstack-controller/Chart.yaml"
-        version = str(yaml.safe_load(chart.read_text())["appVersion"]).lstrip("v")
+    def test_public_runners_match_published_installation(self):
+        version = PUBLISHED.removeprefix("v")
+        for lang in ("", ".pt-br"):
+            page = ROOT.parents[1] / f"content/docs/getting-started/install-cli{lang}.md"
+            self.assertIn(PUBLISHED + " {#plugin-download}", page.read_text())
         for path in ROOT.rglob("*.yaml"):
             for tag in re.findall(r"ghcr.io/iacstack/iacstack-runner-(?:terraform|opentofu):v([^\s]+)", path.read_text(encoding="utf-8")):
                 self.assertEqual(tag, version, str(path))

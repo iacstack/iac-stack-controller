@@ -22,8 +22,12 @@ Use Linux/amd64, Bash, Docker com BuildKit, Kind recente, kubectl, Helm 3+, Git,
 Use um cluster descartável e dados de exemplo. Os runners podem ler stacks e criar claims em todos os namespaces. Quem tem acesso aos Workflows do Argo ou aos Secrets de revisão do Tekton pode ler o plano.
 
 ```bash
-git clone --depth 1 --branch {{% quickstart-ref %}} https://github.com/iacstack/iac-stack-controller.git iacstack-kind-lab
+mkdir iacstack-kind-lab
 cd iacstack-kind-lab
+git init
+git remote add origin https://github.com/iacstack/iac-stack-controller.git
+git fetch --depth 1 origin {{% quickstart-ref %}}
+git checkout --detach FETCH_HEAD
 kind create cluster --name iacstack-backstage --wait 2m
 kubectl config current-context
 ```

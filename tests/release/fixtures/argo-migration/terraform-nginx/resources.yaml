@@ -1,0 +1,103 @@
+# Isolated Kubernetes test clusters only. Review text is visible to Workflow readers. Use only sample data.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: iacstack-quickstart
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: iacstack-quickstart
+  namespace: argo-workflows
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart-results
+  namespace: argo-workflows
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [workflowtaskresults]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart-results
+  namespace: argo-workflows
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-results
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart
+  namespace: iacstack-quickstart
+rules:
+  - apiGroups: [""]
+    resources: [configmaps, services]
+    verbs: [create, get, patch, update, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [create, get, patch, update, delete]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart
+  namespace: iacstack-quickstart
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: iacstack-quickstart-claim
+  namespace: platform-system
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks]
+    resourceNames: [web-stack]
+    verbs: [get]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackclaims]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: iacstack-quickstart-claim
+  namespace: platform-system
+subjects:
+  - {kind: ServiceAccount, name: iacstack-quickstart, namespace: argo-workflows}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: iacstack-quickstart-claim
+---
+# This claim belongs to the lab, never to an individual Workflow.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: iacstack-kind-state
+  namespace: argo-workflows
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi

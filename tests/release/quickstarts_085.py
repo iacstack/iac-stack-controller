@@ -12,13 +12,14 @@ from quickstarts_080 import LAB, check
 def nginx(cli, chart):
     folder = LAB / "terraform-nginx"
     source = yaml.safe_load((folder / "stack-preview.yaml").read_text())["spec"]["sourceRef"]
-    scripts = LAB.parents[2] / "scripts/terraform"
+    scripts = LAB.parents[2] / "scripts"
     template = (folder / "workflow.yaml").read_text()
     if (not re.fullmatch("[a-f0-9]{40}", source["version"])
             or source["path"] != "examples/terraform-nginx"
-            or "check_revision" not in (scripts / "checkout.sh").read_text()
-            or "check_revision" not in (scripts / "apply.sh").read_text()
-            or template.count("image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5") != 5):
+            or "check_revision" not in (scripts / "runner/checkout.sh").read_text()
+            or "check_revision" not in (scripts / "terraform/apply.sh").read_text()
+            or re.findall(r"(?m)^ +image: (.+)$", template) != [
+                "ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5"] * 7):
         raise ValueError("Check the pinned Git module, both revision checks and the checkout and runner images")
     eks = LAB / "terraform-eks"
     for profile, path in (("Kind Argo", folder), ("Kind Tekton", folder / "tekton"),

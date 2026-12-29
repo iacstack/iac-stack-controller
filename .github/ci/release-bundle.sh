@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-targets=(controller runner-opentofu runner-terraform chart)
+images=(controller runner-opentofu runner-terraform)
+if [[ "${VERSION:-}" == v0.8.6 ]]; then
+  images+=(runner-ansible)
+fi
+targets=("${images[@]}" chart)
 branch='test/release-homologation'
 number='(0|[1-9][0-9]*)'
 hex='^[a-f0-9]{40}$'
@@ -67,7 +71,8 @@ check_bundle() {
     (.source_sha | test("^[a-f0-9]{40}$")) and
     (.source_tree | test("^[a-f0-9]{40}$")) and
     (.chart_archive_sha256 | test("^[a-f0-9]{64}$")) and
-    (.digests | keys == ["chart","controller","runner-opentofu","runner-terraform"])' "$BUNDLE/manifest.json" >/dev/null
+    (.digests | keys == (["chart","controller","runner-opentofu","runner-terraform"] +
+      (if $version == "v0.8.6" then ["runner-ansible"] else [] end) | sort))' "$BUNDLE/manifest.json" >/dev/null
   [[ "$(hash "$BUNDLE/iacstack-controller-${VERSION#v}.tgz")" == \
     "$(jq -er .chart_archive_sha256 "$BUNDLE/manifest.json")" ]] || die 'Chart archive hash does not match.'
   for name in "${targets[@]}"; do
@@ -84,6 +89,9 @@ check_bundle() {
       "$BUNDLE/chart/blobs/sha256/${digest#sha256:}" >/dev/null
   if [[ -f licensing/release-review.json ]] || jq -e 'has("source_archive")' "$BUNDLE/manifest.json" >/dev/null; then
     python3 "$source_helper" check --bundle "$BUNDLE" --manifest "$BUNDLE/manifest.json" >/dev/null
+  fi
+  if [[ "$VERSION" == v0.8.6 && "${1:-}" != assembling ]]; then
+    jq -e 'has("upstream_sources")' "$BUNDLE/manifest.json" >/dev/null || die 'Missing native source receipt'
   fi
   if jq -e 'has("upstream_sources")' "$BUNDLE/manifest.json" >/dev/null; then
     python3 "$upstream_helper" check-record --bundle "$BUNDLE" >/dev/null
@@ -104,14 +112,26 @@ package_bundle() (
   source_archive=$(bash scripts/package-corresponding-source.sh "$BUNDLE" "$VERSION" | tail -n 1)
   python3 "$source_helper" create --bundle "$BUNDLE" --archive "$(basename "$source_archive")" \
     --revision "$product_sha" --tree "$(git rev-parse 'HEAD^{tree}')" --version "$VERSION" >/dev/null
+  if [[ "$VERSION" == v0.8.6 ]]; then
+    [[ -n "${IACSTACK_PRODUCT_SHA:-}" && -n "${IACSTACK_NATIVE:-}" ]] || die 'Private native producers required'
+    GITHUB_SHA="$product_sha" python3 -B .github/ci/native-oci.py assemble "$IACSTACK_NATIVE" "$BUNDLE"
+    for arch in amd64 arm64; do
+      mkdir -p "$BUNDLE/native/$arch"
+      for target in "${images[@]}"; do
+        cp "$IACSTACK_NATIVE/$arch/$target-inventory.json" "$BUNDLE/native/$arch/"
+      done
+      cp "$IACSTACK_NATIVE/$arch/producer.json" "$BUNDLE/native/$arch/"
+    done
+  else
   docker buildx create --use
-  for target in controller runner-opentofu runner-terraform; do
+  for target in "${images[@]}"; do
     docker buildx build --platform linux/amd64 --target "$target" \
       --output "type=oci,dest=$BUNDLE/$target,tar=false" --sbom=true --provenance=mode=min \
       --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
       --label "org.opencontainers.image.revision=$product_sha" \
       --label "org.opencontainers.image.version=$VERSION" .
   done
+  fi
   registry="$(docker run --rm -d -p 127.0.0.1::5000 registry:2)"
   trap 'docker rm -f --volumes "$registry" >/dev/null 2>&1 || true' EXIT
   port="$(docker port "$registry" 5000/tcp | cut -d: -f2)"
@@ -140,7 +160,7 @@ package_bundle() (
     jq --arg control "$GITHUB_WORKFLOW_SHA" '. + {control_plane_sha:$control}' "$BUNDLE/manifest.json" > "$BUNDLE/manifest.control.tmp"
     mv "$BUNDLE/manifest.control.tmp" "$BUNDLE/manifest.json"
   fi
-  check_bundle
+  check_bundle assembling
   if [[ -f licensing/upstream-source-index.json ]]; then
     # Before the workflow can upload this bundle, inspect its actual images and
     # source copies. No product image is started; no public registry is written.
@@ -165,14 +185,22 @@ load_bundle() (
     curl -fsS --max-time 2 "http://127.0.0.1:$port/v2/" >/dev/null 2>&1 && break
     sleep 1
   done
-  for target in controller runner-opentofu runner-terraform; do
+  for target in "${images[@]}"; do
     digest="$(layout_digest "$BUNDLE/$target")"
     ref="127.0.0.1:$port/iacstack-$target:$VERSION"
     oras cp --from-oci-layout --to-plain-http "$BUNDLE/$target@$digest" "$ref"
     [[ "$(oras manifest fetch --plain-http --descriptor "$ref" | jq -er .digest)" == "$digest" ]] ||
       die "Local registry digest mismatch: $target"
-    docker pull --platform linux/amd64 "$ref"
-    docker tag "$ref" "iacstack-$target:$VERSION"
+    if [[ "$VERSION" == v0.8.6 ]]; then
+      case "$(uname -m):${ARCH:-}" in
+        x86_64:amd64|aarch64:arm64) ;;
+        *) die 'Native host required' ;;
+      esac
+      skopeo --override-arch "$ARCH" copy "oci:$BUNDLE/$target" "docker-daemon:iacstack-$target:$VERSION"
+    else
+      docker pull --platform linux/amd64 "$ref"
+      docker tag "$ref" "iacstack-$target:$VERSION"
+    fi
   done
 )
 
@@ -254,6 +282,6 @@ case "${1:-}" in
   package) package_bundle ;;
   check) check_version; check_bundle ;;
   load-local) load_bundle ;;
-  promote) promote_bundle ;;
+  promote) [[ "$VERSION" != v0.8.6 ]] || die 'Use the protected release cycle'; promote_bundle ;;
   *) die 'Usage: release-bundle.sh verify-kind|package|check|load-local|promote' ;;
 esac

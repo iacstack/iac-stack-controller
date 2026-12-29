@@ -4,7 +4,7 @@ description: Confirme que a rejeição impede o apply e investigue uma execuçã
 weight: 12
 ---
 
-Use o [quickstart do Kind]({{< relref "/docs/getting-started/quickstart" >}}) com Argo Workflows. Os comandos abaixo usam a stack `web-stack` no namespace `iacstack-quickstart`.
+Use o [quickstart do Kind]({{< relref "/docs/getting-started/quickstart" >}}) com Argo Workflows ou Tekton Pipelines. Os comandos abaixo usam a stack `web-stack` no namespace `iacstack-quickstart`.
 
 ## Rejeite uma mudança pendente
 
@@ -38,7 +38,7 @@ kubectl iacstack steps web-stack -n iacstack-quickstart
 kubectl iacstack artifacts web-stack -n iacstack-quickstart
 ```
 
-**Plano ausente ou ID diferente** — volte à [revisão]({{< relref "/docs/getting-started/quickstart" >}}#review) e leia o plano atual. Nunca reutilize uma decisão anterior. No Kind o texto está no Workflow. Você dispensa login no Argo.
+**Plano ausente ou ID diferente** — volte à [revisão]({{< relref "/docs/getting-started/quickstart" >}}#review) e leia o plano atual. Nunca reutilize uma decisão anterior. O Argo salva o plano no Workflow e o Tekton em um Secret. Nos comandos de diagnóstico abaixo, troque `argo` por `tekton` se escolheu esse motor, inclusive na identidade da ServiceAccount.
 
 **Pod pendente** — confira a StorageClass padrão. Espere um PVC persistente de 1 Gi chamado `iacstack-kind-state` e um temporário de 1 Gi para o workflow ativo. Preserve o volume de estado enquanto existir o recurso.
 

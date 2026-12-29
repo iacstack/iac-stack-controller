@@ -4,7 +4,7 @@ description: Confirm that rejection prevents apply and inspect a stalled run.
 weight: 12
 ---
 
-Use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) with Argo Workflows. The commands below use `web-stack` in the `iacstack-quickstart` namespace.
+Use the [Kind quickstart]({{< relref "/docs/getting-started/quickstart" >}}) with Argo Workflows or Tekton Pipelines. The commands below use `web-stack` in the `iacstack-quickstart` namespace.
 
 ## Reject a pending change
 
@@ -38,7 +38,7 @@ kubectl iacstack steps web-stack -n iacstack-quickstart
 kubectl iacstack artifacts web-stack -n iacstack-quickstart
 ```
 
-**Missing plan or different ID** — return to [review]({{< relref "/docs/getting-started/quickstart" >}}#review) and read the current plan. Never reuse a previous decision. In Kind the review text is in the Workflow. No Argo login is required.
+**Missing plan or different ID** — return to [review]({{< relref "/docs/getting-started/quickstart" >}}#review) and read the current plan. Never reuse a previous decision. Argo stores the plan in the Workflow and Tekton in a Secret. For Tekton, replace `argo` with `tekton` in the diagnostics below, including the ServiceAccount identity.
 
 **Pending pod** — check the default StorageClass. Expect a persistent 1 Gi claim named `iacstack-kind-state` and a temporary 1 Gi claim for the active workflow. Keep the state volume while the resource exists.
 

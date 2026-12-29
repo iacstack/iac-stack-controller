@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Check all generator profiles and the reviewed Terraform/NGINX template."""
+"""Check all generator profiles and both Terraform/NGINX workflows."""
 import re
 import yaml
 from pathlib import Path
@@ -18,10 +18,13 @@ def nginx(cli, chart):
             or template.count('revision=$(git -C /workspace/source rev-parse HEAD)') != 2
             or template.count("image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5") != 4):
         raise ValueError("Check the pinned Git module, both revision checks and all four runner images")
-    subprocess.run(["helm", "template", "iacstack-controller", chart, "-n", "platform-system",
-                    "-f", folder / "values.yaml"], stdout=subprocess.DEVNULL, check=True)
-    subprocess.run([cli, "contract", "validate", folder / "workflow.yaml"], check=True)
-    print("PASS offline Argo NGINX with Terraform")
+    for engine, path in (("Argo", folder), ("Tekton", folder / "tekton")):
+        subprocess.run(["helm", "template", "iacstack-controller", chart, "-n", "iacstack-system",
+                        "-f", path / "values.yaml"], stdout=subprocess.DEVNULL, check=True)
+        subprocess.run([cli, "contract", "validate", path / "workflow.yaml"], check=True)
+        if engine == "Tekton":
+            subprocess.run([cli, "contract", "test", path / "workflow.yaml"], check=True)
+        print(f"PASS offline {engine} NGINX with Terraform")
 
 
 if __name__ == "__main__":

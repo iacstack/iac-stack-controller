@@ -4,7 +4,7 @@ description: Verify the review bound to the PipelineRun and destroy only the lab
 weight: 19
 ---
 
-Keep the Quickstart shell open. Repeat this procedure for every creation, repair or destruction plan.
+For NGINX on Kind, follow the review and cleanup in the Quickstart itself. The commands below use kit profiles in `platform-system`.
 
 [Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 

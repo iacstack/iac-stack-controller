@@ -4,7 +4,7 @@ description: Prepare os pré-requisitos de um Quickstart com aprovação manual.
 weight: 18
 ---
 
-**v0.8.5** Escolha o guia do seu cluster. Cada um já inclui as etapas abaixo. Prepare o kit uma vez se a plataforma ainda não fornecer um.
+O [Quickstart Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) usa o runner Terraform publicado e a Pipeline pronta. O kit abaixo é para workflows personalizados e laboratórios que exigem um runner estendido.
 
 [Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 

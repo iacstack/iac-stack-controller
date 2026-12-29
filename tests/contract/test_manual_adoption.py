@@ -91,25 +91,67 @@ class ManualGuides(unittest.TestCase):
             page = self.page("getting-started/quickstart", lang)
             self.assertEqual(page.count("{{< engine-tabs >}}"), 1)
             self.assertLess(page.index("{#step-2}"), page.index("{{< engine-tabs >}}"))
-            for engine, stack, other in (("argo", "web-stack", "hello-stack"), ("tekton", "hello-stack", "web-stack")):
+            for engine in ("argo", "tekton"):
                 selected = self.engine_page(page, engine)
                 self.assertNotIn("engine-part", selected)
                 commands = "".join(KIND_GUIDE["blocks"](selected))
-                self.assertNotIn(other, commands)
+                self.assertNotRegex(selected, "hello-stack|KIT_COMMIT|MODULE_COMMIT|RUNNER_IMAGE_DIGEST|platform-system")
                 self.assertEqual(commands.count("helm install argo-workflows"), int(engine == "argo"))
                 self.assertEqual(commands.count("tektoncd/pipeline/"), int(engine == "tekton"))
-                self.assertEqual(commands.count("kubectl iacstack approve "), 2 if engine == "argo" else 1)
-                self.assertEqual("echo-stack" in selected, engine == "argo")
-                ns = 'iacstack-quickstart' if engine == "argo" else "platform-system"
-                self.assertIn(f"kubectl iacstack approve {stack} -n {ns} --plan-id PLAN_ID", commands)
+                directory = "terraform-nginx/" + ("tekton/" if engine == "tekton" else "")
+                for file in ("values.yaml", "resources.yaml", "workflow.yaml"):
+                    self.assertIn("/examples/" + directory + file, commands)
+                    self.assertIn(f'lab-file "{directory}{file}"', selected)
+                self.assertEqual(commands.count("kubectl iacstack approve "), 2)
+                for stack in ("web-stack", "echo-stack"):
+                    self.assertIn(f"kubectl iacstack approve {stack} -n iacstack-quickstart --plan-id PLAN_ID", commands)
                 self.assertLess(commands.index(".approval.planID"), commands.index("kubectl iacstack plan "))
                 self.assertLess(commands.index("--plan-id PLAN_ID"), commands.index("execution.closure}"))
-                if engine == "tekton":
-                    for filename in ("tekton-pvc-values", "tekton-pvc-access", "tekton-pvc", "pvc-intent"):
-                        self.assertIn(f"/adoption/{filename}.yaml", commands)
-                    self.assertLess(commands.index("contract test workflow.yaml"), commands.index("create -f workflow.yaml"))
                 if sys.platform != "win32":
                     subprocess.run(["bash", "-n"], input=commands, text=True, check=True)
+            self.assertNotIn("engine-part", page.split("{#step-5}")[1])
+
+    def test_kind_tekton_terraform(self):
+        base = ROOT / "terraform-nginx"
+        folder = base / "tekton"
+        values = yaml.safe_load((folder / "values.yaml").read_text())
+        self.assertIs(values["controller"]["watchAllNamespaces"], True)
+        alias, = values["workflows"]
+        self.assertEqual(alias["engine"], "tekton")
+        self.assertEqual(alias["name"], yaml.safe_load((base / "stack.yaml").read_text())["spec"]["workflowRef"]["name"])
+        pipeline = yaml.safe_load((folder / "workflow.yaml").read_text())
+        self.assertEqual(pipeline["metadata"], {"name": alias["pipelineRef"]["name"], "namespace": alias["namespace"]})
+        # Tekton v1.20.0 admission normalizes the gate timeout and adds empty defaults.
+        plan, approval, apply = pipeline["spec"]["tasks"]
+        self.assertEqual(approval["timeout"], "2h")
+        approval["timeout"] = "2h0m0s"
+        for task in (plan, apply):
+            inline = task["taskSpec"]
+            inline.setdefault("metadata", {})
+            inline.setdefault("spec", None)
+            for step in inline["steps"]:
+                step.setdefault("computeResources", {})
+        # Match Go encoding/json for the admitted Pipeline, including HTML escapes.
+        spec = json.dumps(pipeline["spec"], sort_keys=True, separators=(",", ":"))
+        for character in "<>&":
+            spec = spec.replace(character, f"\\u{ord(character):04x}")
+        self.assertEqual(hashlib.sha256(spec.encode()).hexdigest(), alias["pipelineRef"]["sha256"])
+        self.assertEqual(approval["taskRef"]["kind"], "IaCStackApprovalGate")
+        for task in (plan, apply):
+            for step in task["taskSpec"]["steps"]:
+                if sys.platform != "win32":
+                    subprocess.run([step["command"][0], "-n"], input=step["args"][0], text=True, check=True)
+        script = apply["taskSpec"]["steps"][0]["args"][0]
+        self.assertLess(script.index("iacstack authorization claim"), script.index("terraform apply"))
+        def resources(path):
+            return {(obj["kind"], obj["metadata"]["name"]): obj
+                    for obj in yaml.safe_load_all((path / "resources.yaml").read_text())}
+        argo, tekton = resources(base), resources(folder)
+        for key in (("Role", "iacstack-quickstart"), ("ClusterRole", "iacstack-quickstart-claim")):
+            self.assertEqual(argo[key], tekton[key])
+        self.assertIn(("ServiceAccount", alias["serviceAccountName"]), tekton)
+        self.assertEqual(tekton["Role", "iacstack-quickstart-review"]["rules"],
+                         [{"apiGroups": [""], "resources": ["secrets"], "verbs": ["create"]}])
 
     def test_kind_echo_stack(self):
         base = ROOT / "terraform-http-echo"

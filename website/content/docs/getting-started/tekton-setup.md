@@ -4,7 +4,7 @@ description: Prepare one manual approval Quickstart.
 weight: 18
 ---
 
-**v0.8.5** Start with the quickstart for your cluster. Each guide includes the steps below. Prepare the kit once if your platform does not already provide one.
+The [Kind Quickstart]({{< relref "/docs/getting-started/tekton-kind" >}}) uses the published Terraform runner and a ready-to-use Pipeline. The kit below is for custom workflows and labs that require an extended runner.
 
 [Kind]({{< relref "/docs/getting-started/tekton-kind" >}}) · [EKS]({{< relref "/docs/getting-started/tekton-eks" >}})
 

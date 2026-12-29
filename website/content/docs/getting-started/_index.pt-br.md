@@ -7,7 +7,7 @@ weight: 5
 
 [Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e escolha onde executar o laboratório. No passo 2, selecione Argo Workflows ou Tekton Pipelines.
 
-- **[Kind ou cluster Kubernetes de teste]({{< relref "/docs/getting-started/quickstart" >}})** — publique o NGINX com Terraform no Argo ou crie uma ServiceAccount com OpenTofu no Tekton.
+- **[Kind ou cluster Kubernetes de teste]({{< relref "/docs/getting-started/quickstart" >}})** — publique o NGINX com Terraform usando Argo ou Tekton e corrija o drift.
 - **[EKS]({{< relref "/docs/eks-labs/s3" >}})** — crie um Security Group com Terraform em uma conta de teste com Pod Identity e S3. Há custos na AWS.
 
 ## Depois do primeiro laboratório

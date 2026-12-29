@@ -38,3 +38,8 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0028 · Generate native workflows from versioned, customizable recipes](0028-generate-native-workflows.md) · Accepted
 
 - [ADR 0029 · Explicit native output composition and execution metadata](0029-native-public-output-composition.md) · Accepted for development
+
+- [ADR 0030 · API aditiva e identidade canônica](0030-compatible-beta-api.md) · Accepted for development
+- [ADR 0031 · Perfil nativo inicial e upgrade conservador](0031-native-argo-install.md) · Accepted for development
+- [ADR 0032 · Preparação verificável e revisão por tentativa](0032-runtime-toolchain-review.md) · Accepted for development
+- [ADR 0033 · CLI observável e distribuição por artefato](0033-operator-and-cli-distribution.md) · Accepted for development

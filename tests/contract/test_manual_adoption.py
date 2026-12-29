@@ -13,6 +13,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[2] / "website/static/examples"
+SCRIPTS = ROOT.parents[2] / "scripts/terraform"
 DOCS = ROOT.parents[1] / "content/docs"
 KIND_GUIDE = runpy.run_path(str(Path(__file__).resolve().parents[1] / "acceptance/manual_kind.py"))
 
@@ -128,7 +129,7 @@ class ManualGuides(unittest.TestCase):
             for step in task["taskSpec"]["steps"]:
                 if sys.platform != "win32":
                     subprocess.run([step["command"][0], "-n"], input=step["args"][0], text=True, check=True)
-        script = apply["taskSpec"]["steps"][0]["args"][0]
+        script = (SCRIPTS / "apply.sh").read_text()
         self.assertLess(script.index("iacstack authorization claim"), script.index("terraform apply"))
         def resources(path):
             return {(obj["kind"], obj["metadata"]["name"]): obj
@@ -178,7 +179,7 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(alias["serviceAccountName"], "iacstack-runner")
         self.assertEqual(alias["namespace"], "argo")
         self.assertIn("-n argo --create-namespace --wait", commands)
-        self.assertEqual((base / "workflow.yaml").read_text().count("pvc:argo/iacstack-kind-state/"), 2)
+        self.assertEqual((base / "workflow.yaml").read_text().count("value: argo/iacstack-kind-state"), 2)
         for lang in ("", ".pt-br"):
             for page in ("quickstart", "quickstart-review"):
                 self.assertNotIn("STACK_NS", self.page("getting-started/" + page, lang))
@@ -199,8 +200,8 @@ class ManualGuides(unittest.TestCase):
         self.assertNotIn("module.yaml", guide)
         raw = (base / "workflow.yaml").read_text()
         self.assertNotRegex(raw, r"web-stack|nginx|platform-system|configmap://|mountPath: /module")
-        self.assertEqual(raw.count('fetch -q --depth 1 "$repo" "$ref"'), 1)
-        self.assertEqual(raw.count('revision=$(git -C /workspace/source rev-parse HEAD)'), 2)
+        self.assertEqual((SCRIPTS / "checkout.sh").read_text().count('fetch -q --depth 1 "$repo" "$ref"'), 1)
+        self.assertIn("check_revision", (SCRIPTS / "apply.sh").read_text())
         flow = yaml.safe_load(raw)
         self.assertEqual(alias["templateRef"]["name"], flow["metadata"]["name"])
         self.assertEqual(alias["namespace"], flow["metadata"]["namespace"])
@@ -261,7 +262,7 @@ class ManualGuides(unittest.TestCase):
                     prefix = "/{{% quickstart-ref %}}/website/static/examples/"
                     files = re.findall(r'lab-file "([^"]+)"', page)
                     expected = {f"terraform-eks/{engine}/{f}.yaml" for f in ("values","resources","workflow")}
-                    expected.update("terraform-eks/" + f for f in ("trust.json","stack.yaml","bucket-stack.yaml"))
+                    expected.update("terraform-eks/" + f for f in ("trust.json","stack.yaml","queue-stack.yaml"))
                     self.assertEqual(set(files), expected)
                     for filename in files:
                         self.assertTrue((ROOT / filename).is_file())
@@ -270,17 +271,17 @@ class ManualGuides(unittest.TestCase):
                     self.assertNotRegex(page, "KIT_COMMIT|RUNNER_IMAGE_DIGEST|IACSTACK_ARGO_|cloudformation")
                     optional = re.findall(r'{{< lab-example "(?!end).*? >}}(.*?){{< lab-example "end" >}}', page, re.S)
                     self.assertEqual(len(optional), 3)
-                    for part, marker in zip(optional, ["aws iam create-role", "aws s3 mb", "bucket-stack.yaml"]):
+                    for part, marker in zip(optional, ["aws iam create-role", "aws s3 mb", "queue-stack.yaml"]):
                         self.assertIn(marker, part)
                         self.assertNotIn(marker, page.replace(part, ""))
                     self.assertIn("aws:policy/PowerUserAccess", optional[0])
                     self.assertIn("Status=Enabled", optional[1])
                     self.assertIn("put-bucket-encryption", optional[1])
                     self.assertIn("BlockPublicPolicy=true", optional[1])
-                    steps = ["aws sts get-caller-identity", "aws eks describe-cluster",
-                             "helm upgrade --install", "aws s3api head-bucket", "/resources.yaml",
+                    steps = ["aws eks describe-cluster",
+                             "helm upgrade --install", "aws sts get-caller-identity", "aws s3api head-bucket", "/resources.yaml",
                              "aws eks create-pod-identity-association", "kubectl create -f stack.yaml",
-                             "kubectl iacstack approve sg-stack", "aws ec2 create-tags", '"destroy":true', "=Destroyed"]
+                             "kubectl iacstack approve bucket-stack", "aws s3api put-bucket-tagging", '"destroy":true', "=Destroyed"]
                     indices = [script.index(step) for step in steps]
                     self.assertEqual(indices, sorted(indices))
                     if sys.platform != "win32":
@@ -407,6 +408,43 @@ class ManualGuides(unittest.TestCase):
         self.assertLess(commands.index(release), commands.index("delete pvc " + claim))
         self.assertNotIn("finalizers", commands)
 
+    def test_checkout_and_shared_steps(self):
+        refs = set()
+        for file in SCRIPTS.rglob("*.sh"):
+            if sys.platform != "win32":
+                shell = "sh" if file.name in ("opa.sh", "publish.sh") else "bash"
+                subprocess.run([shell, "-n", str(file)], check=True)
+            self.assertNotRegex(file.read_text(), "web-stack|bucket-stack|queue-stack|iacstack-quickstart|terraform-manual")
+        for folder, backend in (("terraform-nginx", "pvc"), ("terraform-eks", "s3")):
+            for engine in ("argo", "tekton"):
+                path = ROOT / folder
+                if backend == "s3" or engine == "tekton":
+                    path /= engine
+                raw = (path / "workflow.yaml").read_text()
+                spec = yaml.safe_load(raw)["spec"]
+                if engine == "argo":
+                    templates = {t["name"]: t for t in spec["templates"]}
+                    checkout, = templates["plan"]["initContainers"]
+                    steps = [t["container"] for t in templates.values() if "container" in t]
+                else:
+                    plan, _, apply = spec["tasks"]
+                    checkout, *steps = plan["taskSpec"]["steps"]
+                    steps.extend(apply["taskSpec"]["steps"])
+                self.assertEqual(checkout["name"], "checkout")
+                ref = next(e["value"] for e in checkout["env"] if e["name"] == "SCRIPTS_REF")
+                self.assertRegex(ref, "^[a-f0-9]{40}$")
+                refs.add(ref)
+                self.assertIn('git checkout "$SCRIPTS_REF" -- scripts/terraform', checkout["args"][0])
+                self.assertEqual(raw.count("value: " + backend + "\n"), 2)
+                for step in steps:
+                    arg, = step["args"]
+                    self.assertRegex(arg, r"^/workspace/(work/)?tools/scripts/terraform/[\w/-]+\.sh$")
+                    self.assertTrue((SCRIPTS / arg.split("/scripts/terraform/")[1]).is_file())
+                self.assertIn(engine + "/plan.sh", raw)
+                self.assertIn("/apply.sh", raw)
+                self.assertNotRegex(raw, r"terraform (plan|apply|validate)|iacstack (intent|authorization)")
+        self.assertEqual(len(refs), 1)
+
     def test_eks_s3_alias_and_identity(self):
         folder = ROOT / "terraform-eks"
         trust, = json.loads((folder / "trust.json").read_text())["Statement"]
@@ -416,10 +454,10 @@ class ManualGuides(unittest.TestCase):
             "aws:RequestTag/eks-cluster-arn": "CLUSTER_ARN",
             "aws:RequestTag/kubernetes-namespace": "ENGINE_NS",
             "aws:RequestTag/kubernetes-service-account": "iacstack-runner"})
-        for name in ("stack", "bucket-stack"):
+        for name in ("stack", "queue-stack"):
             stack = yaml.safe_load((folder / (name + ".yaml")).read_text())
             self.assertEqual(stack["metadata"]["namespace"], "iacstack-quickstart")
-            self.assertEqual(stack["spec"]["workflowRef"]["name"], "terraform-s3")
+            self.assertEqual(stack["spec"]["workflowRef"]["name"], "terraform-manual")
             src = stack["spec"]["sourceRef"]
             self.assertRegex(src["version"], "^[0-9a-f]{40}$")
             module = ROOT.parents[2] / src["path"]
@@ -431,7 +469,7 @@ class ManualGuides(unittest.TestCase):
             self.assertIs(values["controller"]["watchAllNamespaces"], True)
             alias, = values["workflows"]
             self.assertEqual((alias["name"], alias["namespace"], alias["serviceAccountName"]),
-                             ("terraform-s3", engine, "iacstack-runner"))
+                             ("terraform-manual", engine, "iacstack-runner"))
             objects = list(yaml.safe_load_all((path / "resources.yaml").read_text()))
             role, = [r for r in objects if r["kind"] == "ClusterRole"]
             self.assertEqual(role["rules"], [
@@ -441,6 +479,8 @@ class ManualGuides(unittest.TestCase):
             workflow = yaml.safe_load(text)
             if engine == "tekton":
                 self.assertEqual(alias["pipelineRef"]["sha256"], self.pipeline_digest(workflow))
+            text += (SCRIPTS / "backend/s3.sh").read_text() + (SCRIPTS / "validate.sh").read_text()
+            text += (SCRIPTS / "apply.sh").read_text()
             for marker in ("AWS_CONTAINER_CREDENTIALS_FULL_URI", "AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE",
                            "states/$namespace/$stack/$stack_uid/terraform.tfstate", "use_lockfile=true",
                            "encrypt=true", "allowed_account_ids", "del(.state_bucket)", "terraform validate"):

@@ -2,7 +2,7 @@ controller:
   watchAllNamespaces: true
 
 workflows:
-  - name: terraform-s3
+  - name: terraform-manual
     engine: tekton
     namespace: tekton
     serviceAccountName: iacstack-runner
@@ -11,6 +11,6 @@ workflows:
       controllerClaim: true
       reviewDigest: true
     pipelineRef:
-      name: terraform-s3
+      name: terraform-manual
       # SHA-256 of the Pipeline spec admitted by Tekton v1.20.0.
-      sha256: "5185c91bb7ff7e0e931bffc5b64fb6fdaba95461ff5089daf70f9db966617d1a"
+      sha256: "4fe6b126f7ce7581729dc75aee5b7dedb7af0aa5a4aad6e53ba23c4dc2f26566"

@@ -4,10 +4,10 @@ controller:
 # v0.8.5 requires an exact stackNamespace for native lookup.
 # Use one shared Argo alias so kubectl -n can select any stack namespace.
 workflows:
-  - name: terraform-s3
+  - name: terraform-manual
     namespace: argo
     templateRef:
-      name: terraform-s3
+      name: terraform-manual
     serviceAccountName: iacstack-runner
     contract:
       authorization: true

@@ -96,6 +96,8 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
 
 ## 4. Registre o workflow {#step-4}
 
+O runner baixa os [scripts compartilhados](https://github.com/iacstack/iac-stack-controller/tree/b36c4ae7d813ea71ea43304c5cbcdda00814a433/scripts/terraform) uma vez por execução, em um commit fixo. Validação, plano, autorização e aplicação usam o mesmo volume. O módulo da intenção fica em outra pasta. O checkout inclui `opa.sh` para etapas opcionais com OPA.
+
 {{< engine-part "argo" >}}
 
 - `resources.yaml` cria a ServiceAccount do runner, o RBAC, o namespace de destino e o PVC de estado. As permissões para alterar Deployments, Services e ConfigMaps ficam em `iacstack-quickstart`.

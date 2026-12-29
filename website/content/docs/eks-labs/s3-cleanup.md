@@ -11,40 +11,40 @@ aws sts get-caller-identity --query Account --output text
 kubectl get iacstacks -n iacstack-quickstart
 ```
 
-## Optional bucket {#bucket}
+## Optional queue {#queue}
 
-Only run this if you created `bucket-stack`. Check that its `iacstack-example-…` bucket is empty and distinct from `STATE_BUCKET`.
+Run only if you created `queue-stack`. Verify the UID and check that the test queue is empty.
 
 ```bash
-kubectl patch -f bucket-stack.yaml --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
+kubectl patch -f queue-stack.yaml --type=merge -p '{"spec":{"lifecycle":{"destroy":true}}}'
 ```
 
 ```bash
-kubectl wait -f bucket-stack.yaml --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+kubectl wait -f queue-stack.yaml --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
   -o jsonpath='{"WORKFLOW_UID="}{.status.execution.approval.workflowUID}{"\nPLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
-  kubectl iacstack plan bucket-stack -n iacstack-quickstart
+  kubectl iacstack plan queue-stack -n iacstack-quickstart
 ```
 
-Approve only removal of the example bucket and its public access block with `0 to add, 0 to change, 2 to destroy`. Use the new ID.
+Approve only removal of the example queue with the new ID. Expect `0 to add, 0 to change, 1 to destroy`.
 
 ```bash
-kubectl iacstack approve bucket-stack -n iacstack-quickstart --plan-id PLAN_ID
+kubectl iacstack approve queue-stack -n iacstack-quickstart --plan-id PLAN_ID
 ```
 
 ```bash
-kubectl wait -f bucket-stack.yaml --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m &&
-  kubectl iacstack status bucket-stack -n iacstack-quickstart
+kubectl wait -f queue-stack.yaml --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m &&
+  kubectl iacstack status queue-stack -n iacstack-quickstart
 ```
 
 Confirm `Verified` and `Confirmed` before deleting the intent.
 
 ```bash
-kubectl delete -f bucket-stack.yaml
+kubectl delete -f queue-stack.yaml
 ```
 
-## Security group and association {#eks-revoke-runner}
+## Example bucket and association {#eks-revoke-runner}
 
-Complete [step 8]({{< relref "/docs/eks-labs/s3" >}}#cleanup) before deleting the intent. If you rejected creation, verify the group does not exist.
+Complete [step 8]({{< relref "/docs/eks-labs/s3" >}}#cleanup) before deleting the intent. If you rejected creation, verify the example bucket does not exist.
 
 ```bash
 kubectl delete -f stack.yaml

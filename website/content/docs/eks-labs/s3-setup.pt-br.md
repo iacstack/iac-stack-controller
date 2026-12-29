@@ -7,7 +7,7 @@ Use este guia com o [Quickstart EKS]({{< relref "/docs/eks-labs/s3" >}}). Manten
 
 ## EKS Pod Identity {#eks-identity}
 
-Use EKS Auto Mode ou instale o [Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) nos nós Linux. Confirme acesso a GitHub, GHCR, registros de imagens e provedores, STS, EC2 e S3. Na verificação abaixo, o nome do motor vem do passo 2.
+Use EKS Auto Mode ou instale o [Pod Identity Agent](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-agent-setup.html) nos nós Linux. Confirme acesso a GitHub, GHCR, registros de imagens e provedores, STS, S3 e, opcionalmente, SQS. Na verificação abaixo, o nome do motor vem do passo 2.
 
 ```bash
 aws eks list-pod-identity-associations --cluster-name "$EKS_CLUSTER" \
@@ -27,7 +27,7 @@ aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" \
 A [relação de confiança](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-role.html) usa `sts:AssumeRole` e `sts:TagSession` com as tags do ARN do cluster, namespace e ServiceAccount. O [JSON do passo 4]({{< relref "/docs/eks-labs/s3" >}}#step-4) é um modelo. Não substitua a confiança de uma role compartilhada.
 
 - **Estado** — permita listar o bucket e ler e gravar o estado em `states/`. Permita criar, ler e excluir o lock `.tflock`. Para SSE-KMS, confira também a política da chave e as permissões de criptografia, descriptografia e geração de chave de dados.
-- **Security Group** — permita consultar a VPC, grupos, regras e tags, criar e excluir grupos, gerenciar tags e remover a regra de saída padrão.
+- **Recursos** — permita criar, consultar e excluir o bucket de exemplo, gerenciar tags e o bloqueio de acesso público. Para o exemplo opcional, permita gerenciar filas SQS e tags. O operador precisa consultar o bucket e alterar as tags para testar o drift.
 - **Outros módulos** — ajuste as permissões para os recursos desejados. `PowerUserAccess` é amplo e não garante operações do IAM como `iam:PassRole` para uma EC2 com instance profile. SCPs, limites e políticas dos recursos continuam valendo.
 
 ## Bucket de estado {#eks-bucket}
@@ -35,7 +35,7 @@ A [relação de confiança](https://docs.aws.amazon.com/eks/latest/userguide/pod
 Use a mesma região do cluster. Na consulta de localização, `None` significa `us-east-1`. Confirme `Enabled`, quatro valores `true` e criptografia. Não altere um bucket compartilhado para executar o laboratório.
 
 ```bash
-aws s3api get-bucket-location --bucket "$STATE_BUCKET" --expected-bucket-owner "$ACCOUNT_ID"
+aws s3api get-bucket-location --bucket "$STATE_BUCKET" --expected-bucket-owner "$(aws sts get-caller-identity --query Account --output text)"
 aws s3api get-bucket-versioning --bucket "$STATE_BUCKET" --query Status
 aws s3api get-public-access-block --bucket "$STATE_BUCKET"
 aws s3api get-bucket-encryption --bucket "$STATE_BUCKET"

@@ -1,20 +1,20 @@
 apiVersion: iacstack.io/v1alpha1
 kind: IaCStack
 metadata:
-  name: sg-stack
+  name: bucket-stack
   namespace: iacstack-quickstart
 spec:
   sourceRef:
     repository: https://github.com/iacstack/iac-stack-controller.git
-    path: examples/terraform-aws-sg
-    version: "6bf6c6c299a892d33de4b9d95f0427a8e542ff08"
+    path: examples/terraform-aws-bucket
+    version: "b36c4ae7d813ea71ea43304c5cbcdda00814a433"
   workflowRef:
-    name: terraform-s3
+    name: terraform-manual
   inputs:
     account_id: "ACCOUNT_ID"
     region: "AWS_REGION"
-    vpc_id: "VPC_ID"
     state_bucket: "STATE_BUCKET"
+    bucket_name: "EXAMPLE_BUCKET"
   reconciliation:
     driftCheckInterval: 2m
   lifecycle:

@@ -1,15 +1,15 @@
 apiVersion: iacstack.io/v1alpha1
 kind: IaCStack
 metadata:
-  name: bucket-stack
+  name: queue-stack
   namespace: iacstack-quickstart
 spec:
   sourceRef:
     repository: https://github.com/iacstack/iac-stack-controller.git
-    path: examples/terraform-aws-bucket
-    version: "79d0e7a5bf151c959a86c0eb3af55662a1e585f1"
+    path: examples/terraform-aws-queue
+    version: "b36c4ae7d813ea71ea43304c5cbcdda00814a433"
   workflowRef:
-    name: terraform-s3
+    name: terraform-manual
   inputs:
     account_id: "ACCOUNT_ID"
     region: "AWS_REGION"

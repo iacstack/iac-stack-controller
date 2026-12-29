@@ -18,7 +18,6 @@ spec:
   - name: backend
     persistentVolumeClaim:
       claimName: iacstack-kind-state
-  # Only the private saved plan and working tree expire with the Workflow.
   volumeClaimGC:
     strategy: OnWorkflowCompletion
   volumeClaimTemplates:
@@ -50,7 +49,6 @@ spec:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -58,93 +56,19 @@ spec:
         value: '{{workflow.name}}'
       - name: IACSTACK_WORKFLOW_UID
         value: '{{workflow.uid}}'
+      - name: WORK_DIR
+        value: /workspace
+      - name: BACKEND
+        value: pvc
+      - name: STATE_PVC
+        value: argo/iacstack-kind-state
       volumeMounts:
       - name: workspace
         mountPath: /workspace
       - name: backend
         mountPath: /state
       args:
-      - |
-        set -euo pipefail
-        umask 077
-        intent=$(iacstack intent read)
-        namespace=$(jq -er '.intent.namespace' <<< "$intent")
-        stack=$(jq -er '.intent.stack' <<< "$intent")
-        stack_uid=$(jq -er '.intent.uid' <<< "$intent")
-        module=$(jq -er '.intent.sourceRef.path' <<< "$intent")
-        operation=$(jq -er '.intent.operation' <<< "$intent")
-        intent_hash=$(jq -er '.intentHash' <<< "$intent")
-        [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
-        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
-        repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
-        version=$(jq -er '.intent.sourceRef.version // "latest"' <<< "$intent")
-        pinned=$(jq -r '.pinnedReference // ""' <<< "$intent")
-        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ ]]
-        [[ "$version" == latest || "$version" =~ ^[0-9a-f]{40}$ ]]
-        [[ -z "$pinned" || "$pinned" =~ ^[0-9a-f]{40}$ ]]
-        [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
-        source_dir="/workspace/source/$module"
-        # Fetch once. The approval and apply use this exact checkout on the workflow PVC.
-        git init -q /workspace/source
-        git -C /workspace/source sparse-checkout set -- "$module"
-        # A retry or drift check may already be bound to an immutable commit.
-        ref="${pinned:-$version}"
-        if [[ "$ref" == latest ]]; then
-          [[ "$operation" == apply ]]
-          ref=refs/heads/main
-        fi
-        GIT_TERMINAL_PROMPT=0 git -C /workspace/source fetch -q --depth 1 "$repo" "$ref"
-        git -C /workspace/source checkout -q --detach FETCH_HEAD
-        revision=$(git -C /workspace/source rev-parse HEAD)
-        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
-        [[ "$version" == latest || "$version" == "$revision" ]]
-        [[ -z "$pinned" || "$pinned" == "$revision" ]]
-        [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
-        git -C /workspace/source diff --quiet HEAD -- "$module"
-        root="/state/$namespace/$stack"
-        owner="$root/owner"
-        if [[ ! -e "$owner" ]]; then
-          [[ "$operation" == apply && -z "$(jq -r '.binding // empty' <<< "$intent")" ]]
-          mkdir -p "$root/$stack_uid"
-          (set -C; printf '%s %s\n' "$stack_uid" "$(cat /proc/sys/kernel/random/uuid)" > "$owner")
-        fi
-        read -r saved_uid volume_id < "$owner"
-        [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
-        state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
-        plan_args=()
-        if [[ "$operation" == destroy ]]; then
-          [[ -s "$state" ]]
-          plan_args+=(-destroy)
-        fi
-        previous=$(jq -r '.binding // empty' <<< "$intent")
-        [[ -z "$previous" || "$previous" == "$binding" ]]
-        plan_token() {
-          local digest
-          digest=$(sha256sum /workspace/change.plan)
-          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
-        }
-        iacstack resolve --reference "$revision" --binding "$binding"
-        cd "$source_dir"
-        terraform init -no-color -input=false -backend-config="path=$state"
-        terraform validate -no-color
-        status=0
-        terraform plan -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}" -out=/workspace/change.plan || status=$?
-        [[ "$status" == 0 || "$status" == 2 ]]
-        : > /tmp/execution-state
-        : > /tmp/execution-result
-        plan_token > /tmp/plan-token
-        # Keep identical bytes in the Argo parameter and the file used for the review digest.
-        text=$(terraform show -no-color /workspace/change.plan)
-        [[ -n "$text" && ${#text} -lt 12000 ]]
-        printf '%s' "$text" > /workspace/review.txt
-        if [[ "$status" == 0 && "$operation" == apply ]]; then
-          echo none > /tmp/plan-action
-          iacstack result --outcome NoChanges
-        else
-          echo apply > /tmp/plan-action
-          iacstack progress --phase Waiting --reason ManualApproval
-        fi
+      - /workspace/tools/scripts/terraform/argo/plan.sh
     outputs:
       parameters:
       - name: execution-binding
@@ -171,6 +95,26 @@ spec:
     metadata:
       annotations:
         workflows.argoproj.io/display-name: Terraform-Plan
+    initContainers:
+    - name: checkout
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+      command:
+      - bash
+      - -ec
+      env:
+      - name: SCRIPTS_REF
+        value: b36c4ae7d813ea71ea43304c5cbcdda00814a433
+      - name: WORK_DIR
+        value: /workspace
+      args:
+      - |
+        git init -q "$WORK_DIR/tools"
+        cd "$WORK_DIR/tools"
+        git fetch -q --depth 1 https://github.com/iacstack/iac-stack-controller.git "$SCRIPTS_REF"
+        git checkout "$SCRIPTS_REF" -- scripts/terraform
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
   - name: change
     inputs:
       parameters:
@@ -237,7 +181,6 @@ spec:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -247,10 +190,10 @@ spec:
         value: '{{workflow.uid}}'
       - name: TOKEN
         value: '{{inputs.parameters.token}}'
+      - name: WORK_DIR
+        value: /workspace
       args:
-      - |
-        set -euo pipefail
-        iacstack approval request --plan-id "$TOKEN" --artifact plan-review-text --ttl 1h --review-file /workspace/review.txt
+      - /workspace/tools/scripts/terraform/argo/review.sh
       volumeMounts:
       - name: workspace
         mountPath: /workspace
@@ -287,7 +230,6 @@ spec:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -300,16 +242,11 @@ spec:
       - name: APPROVAL
         value: '{{inputs.parameters.approval}}'
       args:
-      - |
-        set -euo pipefail
-        umask 077
-        : > /tmp/authorization-request
-        : > /tmp/execution-result
-        if [[ "$APPROVAL" == Approve ]]; then
-          iacstack authorization request --token "$TOKEN"
-        else
-          iacstack result --outcome Blocked --reason ApprovalRejected
-        fi
+      - /workspace/tools/scripts/terraform/authorization.sh
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+        readOnly: true
     outputs:
       parameters:
       - name: authorization-request
@@ -332,7 +269,6 @@ spec:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
       command:
       - bash
-      - -c
       env:
       - name: INTENT
         value: '{{workflow.parameters.intent}}'
@@ -342,62 +278,19 @@ spec:
         value: '{{workflow.uid}}'
       - name: TOKEN
         value: '{{inputs.parameters.token}}'
+      - name: WORK_DIR
+        value: /workspace
+      - name: BACKEND
+        value: pvc
+      - name: STATE_PVC
+        value: argo/iacstack-kind-state
       volumeMounts:
       - name: workspace
         mountPath: /workspace
       - name: backend
         mountPath: /state
       args:
-      - |
-        set -euo pipefail
-        umask 077
-        intent=$(iacstack intent read)
-        namespace=$(jq -er '.intent.namespace' <<< "$intent")
-        stack=$(jq -er '.intent.stack' <<< "$intent")
-        stack_uid=$(jq -er '.intent.uid' <<< "$intent")
-        module=$(jq -er '.intent.sourceRef.path' <<< "$intent")
-        operation=$(jq -er '.intent.operation' <<< "$intent")
-        intent_hash=$(jq -er '.intentHash' <<< "$intent")
-        [[ "$namespace" =~ ^[a-z0-9][-a-z0-9]*$ && "$stack" =~ ^[a-z0-9][-a-z0-9.]*$ ]]
-        [[ "$stack_uid" =~ ^[a-f0-9-]{36}$ && "$operation" =~ ^(apply|destroy)$ ]]
-        repo=$(jq -er '.intent.sourceRef.repository' <<< "$intent")
-        version=$(jq -er '.intent.sourceRef.version // "latest"' <<< "$intent")
-        pinned=$(jq -r '.pinnedReference // ""' <<< "$intent")
-        [[ "$repo" =~ ^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9_./-]+$ ]]
-        [[ "$version" == latest || "$version" =~ ^[0-9a-f]{40}$ ]]
-        [[ -z "$pinned" || "$pinned" =~ ^[0-9a-f]{40}$ ]]
-        [[ "$module" =~ ^[a-zA-Z0-9_][-a-zA-Z0-9_.]*(/[a-zA-Z0-9_][-a-zA-Z0-9_.]*)*$ ]]
-        source_dir="/workspace/source/$module"
-        revision=$(git -C /workspace/source rev-parse HEAD)
-        [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
-        [[ "$version" == latest || "$version" == "$revision" ]]
-        [[ -z "$pinned" || "$pinned" == "$revision" ]]
-        [[ "$(realpath -e "$source_dir")" == "$source_dir" ]]
-        git -C /workspace/source diff --quiet HEAD -- "$module"
-        root="/state/$namespace/$stack"
-        owner="$root/owner"
-        read -r saved_uid volume_id < "$owner"
-        [[ "$saved_uid" == "$stack_uid" && "$volume_id" =~ ^[a-f0-9-]{36}$ ]]
-        state="$root/$stack_uid/terraform.tfstate"
-        binding="pvc:argo/iacstack-kind-state/$namespace/$stack/$stack_uid/$volume_id"
-        plan_args=()
-        if [[ "$operation" == destroy ]]; then
-          [[ -s "$state" ]]
-          plan_args+=(-destroy)
-        fi
-        previous=$(jq -r '.binding // empty' <<< "$intent")
-        [[ -z "$previous" || "$previous" == "$binding" ]]
-        plan_token() {
-          local digest
-          digest=$(sha256sum /workspace/change.plan)
-          printf '%s\n' "${digest%% *}" "$revision" "$binding" "$intent_hash" terraform | sha256sum | cut -d ' ' -f1
-        }
-        cd "$source_dir"
-        [[ "$(plan_token)" == "$TOKEN" ]]
-        iacstack authorization claim --token "$TOKEN" --timeout 30s
-        terraform apply -lock-timeout=30s -input=false -no-color /workspace/change.plan
-        terraform plan -input=false -lock-timeout=30s -no-color -detailed-exitcode "${plan_args[@]}"
-        iacstack result --outcome Verified
+      - /workspace/tools/scripts/terraform/apply.sh
     outputs:
       parameters:
       - name: execution-result

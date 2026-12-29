@@ -25,7 +25,7 @@ Start with one workflow. Add approval rules, dashboards and self-service as your
 | Environment | Argo Workflows | Tekton Pipelines | Result |
 | --- | --- | --- | --- |
 | Kind or existing test cluster · PVC | [EN](https://iacstack.io/docs/getting-started/quickstart/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/quickstart/) | [EN](https://iacstack.io/docs/getting-started/tekton-kind/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-kind/) | NGINX with Terraform and replica drift |
-| EKS · S3 | [EN](https://iacstack.io/docs/eks-labs/s3/) · [PT-BR](https://iacstack.io/pt-br/docs/eks-labs/s3/) | [EN](https://iacstack.io/docs/getting-started/tekton-eks/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-eks/) | Terraform security group in AWS |
+| EKS · S3 | [EN](https://iacstack.io/docs/eks-labs/s3/) · [PT-BR](https://iacstack.io/pt-br/docs/eks-labs/s3/) | [EN](https://iacstack.io/docs/getting-started/tekton-eks/) · [PT-BR](https://iacstack.io/pt-br/docs/getting-started/tekton-eks/) | Private S3 bucket with Terraform |
 
 Argo Workflows is the default. Argo CD and Flux are optional ways to deliver the manifest. Tekton runs independently. The EKS lab uses Pod Identity and a private S3 state bucket. EKS uses a real AWS account and can incur charges.
 

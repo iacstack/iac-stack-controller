@@ -5,7 +5,7 @@ Install the [kubectl plugin](https://iacstack.io/docs/getting-started/install-cl
 Choose your workflow engine and backend from the [Quickstarts](https://iacstack.io/docs/getting-started/). Argo Workflows is the default; Tekton Pipelines is supported and requires explicit configuration.
 
 - **Kind or existing test cluster · PVC:** Deploy NGINX with Terraform using [Argo](https://iacstack.io/docs/getting-started/quickstart/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-kind/).
-- **EKS · S3:** [Argo](https://iacstack.io/docs/eks-labs/s3/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-eks/). Create one AWS security group without rules with Terraform. AWS charges apply.
+- **EKS · S3:** [Argo](https://iacstack.io/docs/eks-labs/s3/) or [Tekton](https://iacstack.io/docs/getting-started/tekton-eks/). Create a private S3 bucket with Terraform. AWS charges apply.
 
 Confirm the Kubernetes context, namespace, runner identity and backend before creating an intent. The EKS lab uses Pod Identity and a private S3 state bucket with either engine. Both quickstarts use the published Terraform runner.
 

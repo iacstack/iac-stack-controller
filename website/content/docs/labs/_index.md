@@ -31,7 +31,7 @@ The Kind quickstart records decisions as `IaCStackApproval`. Only the separate n
 
 ## AWS labs on EKS
 
-To create a security group with manual approval, choose [EKS with Argo]({{< relref "/docs/eks-labs/s3" >}}) or [EKS with Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) and follow through cleanup. Use a disposable account. AWS charges apply.
+To create a private S3 bucket with manual approval, choose [EKS with Argo]({{< relref "/docs/eks-labs/s3" >}}) or [EKS with Tekton]({{< relref "/docs/getting-started/tekton-eks" >}}) and follow through cleanup. Use a disposable account. AWS charges apply.
 
 ### Legacy exercises (not Quickstarts)
 

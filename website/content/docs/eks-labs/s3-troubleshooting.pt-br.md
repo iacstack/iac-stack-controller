@@ -7,8 +7,8 @@ Confira o contexto, o estado da stack e os pods do motor escolhido no [Quickstar
 
 ```bash
 kubectl config current-context
-kubectl iacstack status sg-stack -n iacstack-quickstart
-kubectl iacstack steps sg-stack -n iacstack-quickstart
+kubectl iacstack status bucket-stack -n iacstack-quickstart
+kubectl iacstack steps bucket-stack -n iacstack-quickstart
 kubectl get pods,pvc -n "$ENGINE_NS"
 ```
 

@@ -1,0 +1,142 @@
+name: Hosted Controller promotion
+run-name: Promote ${{ inputs.packet }}
+on:
+  workflow_dispatch:
+    inputs:
+      packet:
+        required: true
+        type: string
+        description: Exact reviewed packet SHA-256
+      version:
+        required: true
+        type: choice
+        options: [v0.8.7]
+      phase:
+        required: true
+        type: choice
+        options: [linux, windows, darwin]
+permissions: {}
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'publish-release' || format('hosted-check-{0}', github.run_id) }}
+  cancel-in-progress: false
+env:
+  PACKET: ${{ inputs.packet }}
+  DELIVERY_PHASE: ${{ inputs.phase || 'linux' }}
+  VERSION: ${{ inputs.version || 'v0.8.7' }}
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  verify:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'iacstack/iac-stack-controller'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+    outputs:
+      identity: ${{ steps.verify.outputs.identity }}
+      candidate: ${{ steps.verify.outputs.candidate }}
+      legal: ${{ steps.verify.outputs.legal }}
+      prior: ${{ steps.verify.outputs.prior }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/delivery/distribution.py verify
+  source:
+    name: Publish approved source
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase == 'linux'
+    runs-on: ubuntu-24.04
+    environment: controller-release
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+      packages: write
+    env:
+      IDENTITY: ${{ needs.verify.outputs.identity }}
+      LEGAL: ${{ needs.verify.outputs.legal }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verify.outputs.candidate }}
+      - run: bash .github/ci/hosted-080-tools.sh
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go install filippo.io/age/cmd/age@v1.2.1
+      - run: python3 -B tools/delivery/distribution.py source
+        env:
+          CUSTODY_IDENTITY: ${{ secrets.CONTROLLER_CUSTODY_IDENTITY }}
+          GH_TOKEN: ${{ github.token }}
+  publish:
+    needs: [verify, source]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase == 'linux'
+    environment: controller-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: write
+      deployments: read
+      packages: write
+    env:
+      IDENTITY: ${{ needs.verify.outputs.identity }}
+      LEGAL: ${{ needs.verify.outputs.legal }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verify.outputs.candidate }}
+      - run: |
+          bash .github/ci/hosted-080-tools.sh
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go install filippo.io/age/cmd/age@v1.2.1
+      - run: python3 -B tools/delivery/distribution.py publish
+        env:
+          CUSTODY_IDENTITY: ${{ secrets.CONTROLLER_CUSTODY_IDENTITY }}
+          GH_TOKEN: ${{ github.token }}
+
+  append:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.phase == 'windows' || inputs.phase == 'darwin')
+    environment: controller-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      actions: read
+      deployments: read
+      contents: write
+    env:
+      IDENTITY: ${{ needs.verify.outputs.identity }}
+      LEGAL: ${{ needs.verify.outputs.legal }}
+      PRIOR: ${{ needs.verify.outputs.prior }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verify.outputs.candidate }}
+      - run: bash .github/ci/hosted-080-tools.sh
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go install filippo.io/age/cmd/age@v1.2.1
+      - run: python3 -B tools/delivery/distribution.py append
+        env:
+          CUSTODY_IDENTITY: ${{ secrets.CONTROLLER_CUSTODY_IDENTITY }}
+          GH_TOKEN: ${{ github.token }}

@@ -17,7 +17,8 @@ no authority today. A dash means no standalone run was returned.
 
 | File | Class | Incoming events or callers | Sample |
 | --- | --- | --- | --- |
-| hosted-distribution.yml | Proposed distribution | PR read-only checks, protected main dispatch after review | - |
+| hosted-distribution.yml | Encrypted build | PR read-only checks, protected main dispatch | - |
+| hosted-promotion.yml | Reviewed promotion | Protected main dispatch with exact G2 digest | - |
 | hosted-custody-check.yml | Proposed diagnostic | PR, inert native custody fixtures | 52631245563 |
 | validate.yml | Standard | PR, push, manual, container-images, release-candidate | 52332606463 |
 | iacstack-kind-e2e.yml | Standard / internal | Daily 05:00 UTC, manual, validate, container-images | 52308505170 |
@@ -113,31 +114,25 @@ No PR artifact is eligible for distribution.
 3. Verify the controller-release environment is restricted to protected main.
    Check repository release immutability before authorizing Linux. Appending
    assets to an immutable release is unsupported. Keep all protections in place.
+   Configure [encrypted custody](hosted-native-custody.md) first.
    Dispatch **Hosted Controller distribution** on main for v0.8.7, phase
-   `linux`. This phase publishes the two Linux ZIPs, chart, source and four
-   dual-architecture images after Linux G2. Include the phased availability
-   and manifest filenames in the reviewed release notes.
-   Each native disk retains its own bytes. Linux workers run package-specific
-   acceptance including the v0.8.5 upgrade and rollback on AMD64. Only
-   bounded receipt metadata and the review packet leave the workers before G2.
-4. Within 90 minutes of packet creation, review the packet, payload evidence,
-   security, notices, corresponding source and release notes. If satisfied,
-   add only `licensing/artifact-reviews/v0.8.7-<packetSHA256>.json` through
+   `linux`. It finishes after both native producers complete their checks
+   and the review packet and encrypted transports are stored for seven days.
+4. Before the first expiry, review the packet, payload evidence, security,
+   notices, corresponding source and phased availability in the release notes.
+   Add only `licensing/artifact-reviews/v0.8.7-<packetSHA256>.json` through
    protected review. Include the exact packet under packet, the releaseNotes
    with tag and full candidate SHA, and all release-gate.py review_check
-   fields. bundleIndexSHA256 here identifies the ordered transport hashes.
-   If verification is incomplete, let the workers expire. A new dispatch
-   needs fresh packet review. No approval or release record is supplied here.
-   Each phase has its own run, first attempt, pair of native producers and
-   separate G2. Never borrow an archive or receipt from another run.
-5. After G2 all producers rehash. The source job verifies public anonymous
-   access before binary export. Publication rechecks the assembled bundle,
-   chart render, OCI indexes, both architectures, CLI downloads and Latest.
-   A failure after a public write requires inspection of existing objects
-   before recovery. Never overwrite a published version or reuse another run.
+   fields. Each phase requires its own successful build and G2.
+5. Dispatch **Hosted Controller promotion** on main with the same phase,
+   version and exact packet SHA-256. Promotion verifies the original build,
+   all restored inventories and G2. It publishes and checks corresponding
+   source anonymously before publishing the Linux ZIPs, chart and four
+   dual-architecture images. Check Latest and anonymous downloads.
+   After a partial write inspect existing objects before any recovery.
 
 6. Once Linux is Latest and anonymously verified, dispatch `windows` on
-   protected main. After that run succeeds dispatch `darwin`. Each adds
+   protected main. After Windows promotion succeeds repeat both steps for `darwin`. Each adds
    exactly two native ZIPs and two distinct metadata files to the same
    release after its own review. No rebuild of Linux, registry write, tag
    change or removal of previous assets is part of these jobs. Every previous

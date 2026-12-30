@@ -1,60 +1,78 @@
-# Proposed hosted native custody
+# Seven-day hosted custody for v0.8.7
 
-This G3 change implements the custody protocol and exercises it on public
-GitHub-hosted Linux AMD64 and ARM64 runners using inert test data. The check
-has read-only permissions. It cannot create a release, grant G2, change
-branch rules or invoke the private release workflow.
+The protected build ends after it uploads encrypted transports and the
+canonical review packet. It has no write permission for contents or packages.
+A separate promotion starts only after a protected G2 review. It uses the
+original producer identity, even though its own run and control commit differ.
+The earlier live-disk protocol cannot recover payloads after a timeout.
 
-## Sequence
+## Administrator setup
 
-1. On protected main, a trusted coordinator must first verify G1, the frozen
-   product and control revisions, previous release, source qualification,
-   applicable documentation and all required checks. Bind their hashes to the
-   workflow run and attempt. Never import release decisions from a PR.
-2. Keep each native output on its own fresh disk. Disable cache and workspace
-   export. Generate the chart independently on each CPU, normalize tar and gzip
-   timestamps before verification, and compare both copies by digest. Give each
-   ZIP one owner. ARM64 retains the Linux ARM64 archive and AMD64 retains the
-   other five ZIPs, chart OCI layout and corresponding source. Preserve all
-   toolchain notices. Derive the exact Krew and checksum bytes from the six
-   verified archive hashes using the standard CLI packager. Each producer retains the four
-   original native layouts, installed inventories, acceptance and scan files.
-3. Run the ordinary artifact, licensing, upstream, security, cleanup and
-   documented install, rollback and CLI checks. The custody module consumes
-   their results. It cannot replace these checks. Require every report by
-   digest. Inspect both provenance and SBOM and the actual default chart image.
-4. Upload only the bounded allowlisted receipt as receipt.json. Its immutable
-   name includes run, attempt and CPU. Each producer reads the peer receipt
-   through the Actions API while its own disk remains live. Both compute the
-   same canonical OCI indexes from verified descriptors. No layers, binaries,
-   archives, raw scanner output, logs or private paths cross that boundary.
-5. The full review packet must include both receipts, the ordinary reviewed
-   manifest and bundle index, legal inputs and the distribution decision.
-   Each producer waits at most 90 minutes for the exact protected G2 record.
-   Check the record again after measuring the local files. A missing peer,
-   changed attempt, incomplete evidence, stale decision, changed bytes or
-   timeout ends the attempt. Never reuse approval for another run.
-6. Both checks must pass before export. Transfer corresponding source first,
-   test anonymous retrieval, then transport only the approved binaries.
-   Revalidate the ordinary complete bundle, indexes and CLI checksums after
-   transport. Preserve the anonymous consumer and Latest checks.
+Configure the existing main-only `controller-release` environment once.
+Use a dedicated age X25519 key, never an SSH identity. Only its public recipient
+is available to the build. The private identity is an environment secret used
+only in the final promotion steps. Keep the environment restricted to the
+single protected branch. Do not rotate either value while a packet is pending.
 
-## Review boundary
+An authorized administrator can run this in Bash with age-keygen and GitHub CLI
+on a trusted workstation. The script stops if either name already exists.
+It does not print the private key or put it in arguments or files. If only
+one write succeeds, stop and resolve the configuration before building.
 
-The PR workflow tests steps 2–4 with synthetic files and exercises step 5
-locally with test decisions. Its dispatch surface is limited to pull requests.
-The workflow never accepts a production decision. Activation requires review of
-the trusted coordinator, the binding of the complete release packet to the
-two disk inventories, and the source-first promotion path. The existing
-Controller release workflow stays unchanged. If the live producer or retention
-window is lost, the bytes are lost. A new build needs a new packet.
+```bash
+(
+  set +x
+  set -euo pipefail
+  repo=iacstack/iac-stack-controller
+  env=controller-release
+  before=$(gh secret list --repo "$repo" --env "$env" --json name --jq '.[].name')
+  vars=$(gh variable list --repo "$repo" --env "$env" --json name --jq '.[].name')
+  if grep -qx CONTROLLER_CUSTODY_IDENTITY <<<"$before" ||
+     grep -qx CONTROLLER_CUSTODY_RECIPIENT <<<"$vars"; then
+    echo "Existing custody configuration requires inspection" >&2
+    exit 1
+  fi
+  identity=$(age-keygen | grep '^AGE-SECRET-KEY-')
+  recipient=$(printf '%s\n' "$identity" | age-keygen -y)
+  printf '%s' "$identity" | gh secret set CONTROLLER_CUSTODY_IDENTITY --repo "$repo" --env "$env"
+  unset identity
+  gh variable set CONTROLLER_CUSTODY_RECIPIENT --repo "$repo" --env "$env" --body "$recipient"
+)
+```
 
-## Hosted coordinator amendment
+## Evidence and recovery
 
-The separate [distribution proposal](delivery-workflows.md#hosted-distribution-review-for-v087)
-keeps both Linux workers and adds four ephemeral native CLI workers.
-In that workflow each of the six systems owns only its own ZIP and tests
-the exact plugin locally. All six remeasure before transfer. The fixture
-workflow above remains an isolated two-disk test. The public dispatch
-requires the existing deployment policy for controller-release, with a
-single branch rule for protected main. A missing environment blocks selection.
+1. **Hosted Controller distribution** runs selection on protected main.
+   Each native host builds and accepts one CLI archive. Linux also runs
+   the chart, image, upstream, security and packaged acceptance checks.
+   Encrypt only the allowlisted transport files with age v1.2.1. Recheck
+   the producer measurements. Never upload the stage or unencrypted archives.
+2. The review job runs after both native jobs succeed. It binds the original
+   run and attempt, scope, candidate, receipts, legal inputs and plaintext
+   inventories to the encrypted file digests, Actions artifact IDs, sizes,
+   expiration times and ZIP digests. Retrieve `receipt.json` in
+   `review-<run>-1`. Verify SHA-256 against the summary. Review the actual
+   payload evidence, notices and all existing G2 requirements.
+3. Only the G2 record may change protected main. Use the full packet and
+   exact digest. Allow enough time before the first artifact expiry for
+   review, the checks on the PR, and promotion. No runner waits for a person.
+4. Dispatch **Hosted Controller promotion** with the phase, version and
+   exact packet digest. It requires a successful original build and first
+   attempt. It replays source qualification and reconstructs the packet.
+   It checks the reviewed envelope and rehashes restored files before writing.
+   For Linux the corresponding source must pass anonymous verification
+   before binary publication. Subsequent phases must prove the earlier
+   promotions and match the public assets. Never replace an existing asset.
+5. If the key or any artifact is lost or expired, stop. New bytes or a new
+   producer require a new packet and G2. On partial publication inspect the
+   public state before a reviewed recovery. Never retry writes blindly.
+
+## Operação em português
+
+O build encerra após guardar os arquivos cifrados e os recibos por até sete
+dias. A chave privada fica no ambiente protegido. Não a envie por mensagem.
+Revise o pacote e registre o G2 exato em uma PR protegida. Depois execute
+a promoção na main com a fase, a versão e o SHA-256 do pacote. A aprovação
+vale apenas para aquele build. Se os arquivos expirarem, interrompa a
+promoção. Linux vem primeiro, seguido por Windows e macOS, sem substituir
+os arquivos já publicados.

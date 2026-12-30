@@ -52,7 +52,11 @@ if [[ "$name" == iac-stack-controller && -f licensing/upstream-source-index.json
     1) metadata_args+=(--offline);;
     *) echo 'IACSTACK_SOURCE_OFFLINE must be 0 or 1.' >&2; exit 1;;
   esac
-  if [[ "$release_version" == v0.8.6 ]]; then
+  profile=legacy
+  if [[ "$release_version" != dev ]]; then
+    profile=$(python3 -B scripts/release_profile.py "$release_version")
+  fi
+  if [[ "$profile" == native ]]; then
     python3 -B scripts/collect-native-runner-sources.py --include-system "${upstream_args[@]:2}"
   else
     python3 scripts/collect-upstream-sources.py "${upstream_args[@]}"

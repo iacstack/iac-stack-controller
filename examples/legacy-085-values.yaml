@@ -1,0 +1,19 @@
+# Upgrade only if this matches the installed 0.8.5 configuration.
+defaultWorkflow: ""
+workflows:
+  - name: iacstack
+    namespaceMode: stack
+    templateRef:
+      name: iacstack
+    serviceAccountName: iacstack-executor
+    contract:
+      authorization: true
+    parameters:
+      input:
+        intent: intent
+      output:
+        # Argo labels match the bundled runtime template; the registry keys identify their roles.
+        executionProgress: execution-state
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: resolved-source

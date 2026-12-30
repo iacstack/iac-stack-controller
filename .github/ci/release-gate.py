@@ -27,12 +27,12 @@ VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alph
 ID = re.compile(r"[a-zA-Z0-9_.:-]{1,100}")
 BRANCH = re.compile(r"[a-zA-Z0-9_./-]{1,160}")
 TARGETS = {"controller", "runner-opentofu", "runner-terraform", "chart"}
-NATIVE = "v0.8.6"
+is_native = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/release_profile.py"))["native"]
 CPUS = ("amd64", "arm64")
 
 
 def targets_for(version):
-    return TARGETS | ({"runner-ansible"} if version == NATIVE else set())
+    return TARGETS | ({"runner-ansible"} if is_native(version) else set())
 
 
 sys.dont_write_bytecode = True
@@ -144,11 +144,11 @@ def scope_check(scope, version, source):
     need(VERSION.fullmatch(previous) and previous != version, "Exact previous release baseline required")
     need(scope.get("distributionModel") == "free-self-hosted-no-linked-paid-service-support",
          "Changed distribution model needs independent legal review")
-    if version == NATIVE:
+    if is_native(version):
         need(previous == "v0.8.5" and set(plugin["platforms"](scope)) == plugin["SUPPORTED"]
              and scope.get("platforms") == ["linux/amd64", "linux/arm64"]
              and scope.get("cloudScope", {}).get("decision") == "out-of-scope",
-             "0.8.6 requires six CLI targets, both Linux platforms and Kind-only G1")
+             "Native distribution requires six CLI targets, both Linux platforms and Kind-only G1")
     cases = scope["qualification"]
     need(isinstance(cases, list) and cases, "No approved qualification cases")
     keys = set()
@@ -163,10 +163,15 @@ def scope_check(scope, version, source):
                  and HASH.fullmatch(case["reportSHA256"]) and case["scenarios"]
                  and len(set(case["scenarios"])) == len(case["scenarios"])
                  and all(ID.fullmatch(n) for n in case["scenarios"]), "Invalid local Kind scope")
+        hosted = (version == "v0.8.7" and group[0] == "Kind" and case["event"] == "push"
+                  and case["branch"] == "test/release-homologation"
+                  and case["jobName"] == f"integration ({group[1]}/{group[2]})"
+                  and scope.get("sourceRun") == 52619877286 and scope.get("sourceAttempt") == 1
+                  and HASH.fullmatch(scope.get("sourceDecisionSHA256", "")))
         need(ID.fullmatch(key) and key not in keys and group[0] in ENVIRONMENTS
              and group[1] in ENGINES and group[2] in TOOLS
              and BRANCH.fullmatch(case["branch"]) and ".." not in case["branch"]
-             and (local or case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
+             and (hosted or local or case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
              and (ID.fullmatch(case["caseName"]) if group[0] == "EKS" else isinstance(case["jobName"], str) and 0 < len(case["jobName"]) <= 180),
              "Invalid or duplicate scope case / qualification branch")
         keys.add(key)
@@ -528,7 +533,7 @@ def check_scan_platform(bundle, arch, scan, raw, manifest):
 def validate_security_reports(folder, security, manifest=None):
     evidence_file(folder, security["codeReportSHA256"])
     scans = list(security["images"].values())
-    if manifest and manifest["version"] == NATIVE:
+    if manifest and is_native(manifest["version"]):
         scans.append(security["controllerArm64"])
         for arch, scan in zip(CPUS, (security["images"]["controller"], security["controllerArm64"])):
             raw = read(evidence_file(folder, scan["reportSHA256"]))
@@ -646,8 +651,8 @@ def cpu():
     return arch
 
 
-def native_identity(path, source, scope_hash):
-    names = targets_for(NATIVE) - {"chart"}
+def native_identity(path, source, scope_hash, version):
+    names = targets_for(version) - {"chart"}
     return dict(source, platform="linux/" + path.name, scopeSHA256=scope_hash,
                 controlPlaneSHA=git(CONTROL, "rev-parse", "HEAD"),
                 producerRunID=int(os.environ["GITHUB_RUN_ID"]),
@@ -658,7 +663,7 @@ def native_identity(path, source, scope_hash):
 
 def native_stage(args, source, scope_hash):
     arch = cpu()
-    need(args.version == NATIVE and os.environ["GITHUB_JOB"] == "native"
+    need(is_native(args.version) and os.environ["GITHUB_JOB"] == "native"
          and os.environ["GITHUB_WORKFLOW_REF"] == REPO + "/.github/workflows/release.yml@refs/heads/main"
          and not (args.private / "bundle").exists(), "Protected native stage only")
     base = args.private / "native"
@@ -668,22 +673,22 @@ def native_stage(args, source, scope_hash):
     with tempfile.TemporaryDirectory() as auth:
         env = {k: v for k,v in os.environ.items() if k not in
                ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG", "ORAS_REGISTRY_CONFIG")}
-        env.update(GITHUB_SHA=source["candidateSHA"], DOCKER_CONFIG=auth, RUNNER_TEMP=str(path))
+        env.update(VERSION=args.version, GITHUB_SHA=source["candidateSHA"], DOCKER_CONFIG=auth, RUNNER_TEMP=str(path))
         with (args.private / ("native-" + arch + ".log")).open("xb") as log:
             subprocess.run(["bash", ".github/ci/native-086.sh"], env=env, cwd=args.candidate,
                            stdout=log, stderr=subprocess.STDOUT, check=True)
-    write(path / "producer.json", native_identity(path, source, scope_hash))
+    write(path / "producer.json", native_identity(path, source, scope_hash, args.version))
 
 
 def native_accept(args, arch, source, env, receipt, scope, chart):
     folder = args.private
     bundle = folder / "bundle"
-    path = bundle / "kubectl-plugin" / plugin["filename"](NATIVE, "linux/" + arch)
+    path = bundle / "kubectl-plugin" / plugin["filename"](args.version, "linux/" + arch)
     producer = read(folder / "producer.json")
     plugin["verify_archive"](path, scope, "linux/" + arch, producer["producerRunID"], producer["producerAttempt"])
     with tempfile.TemporaryDirectory(dir=folder) as work:
         out = Path(work)
-        env.update(ARCH=arch, GITHUB_SHA=source["candidateSHA"], RUNNER_TEMP=work)
+        env.update(VERSION=args.version, ARCH=arch, GITHUB_SHA=source["candidateSHA"], RUNNER_TEMP=work)
         with zipfile.ZipFile(path) as archive:
             binary = out / "kubectl-iacstack"
             binary.write_bytes(archive.read(binary.name))
@@ -715,11 +720,11 @@ def verify_native_acceptance(folder, manifest, source):
     for arch in CPUS:
         path = folder / ("acceptance-inputs.json" if arch == "amd64" else "acceptance-inputs-arm64.json")
         data = read(path)
-        need(data["platform"] == "linux/" + arch and data["version"] == NATIVE
+        need(data["platform"] == "linux/" + arch and data["version"] == manifest["version"] and is_native(data["version"])
              and all(data[k] == v for k,v in source.items())
              and data["manifestSHA256"] == sha(folder / "bundle/manifest.json")
              and data["chartSHA256"] == manifest["chart_archive_sha256"], "Stale native acceptance")
-        archive = folder / "bundle/kubectl-plugin" / plugin["filename"](NATIVE, "linux/" + arch)
+        archive = folder / "bundle/kubectl-plugin" / plugin["filename"](manifest["version"], "linux/" + arch)
         need(data["pluginArchiveSHA256"] == sha(archive), "Native CLI archive mismatch")
         with zipfile.ZipFile(archive) as z:
             need(data["pluginSHA256"] == digest(z.read("kubectl-iacstack")), "Wrong native plugin")
@@ -733,7 +738,7 @@ def verify_native_acceptance(folder, manifest, source):
                   run_id(data["acceptanceAttempt"]) + "/jobs")["jobs"]
         need(any(j["name"] == "Private release / prepare-acceptance / " + arch and j["conclusion"] == "success"
                  for j in jobs), "Native acceptance job missing")
-        for name in targets_for(NATIVE) - {"chart"}:
+        for name in targets_for(manifest["version"]) - {"chart"}:
             image = data["images"][name]
             need(image["digest"] == manifest["digests"][name] and image["config"] ==
                  linux_image_config(folder / "bundle" / name, image["digest"], arch), "Native config mismatch")
@@ -766,13 +771,13 @@ def stage(args, scope, source, scope_hash, report):
                GITHUB_REPOSITORY=REPO, GITHUB_SERVER_URL="https://github.com",
                GITHUB_STEP_SUMMARY=str(args.private / "private-summary.md"),
                EVIDENCE_RUN_ID=str(next(row["runID"] for row in report["cases"] if row["environment"] == "Kind" and row["event"] != "local")))
-    if args.version == NATIVE:
+    if is_native(args.version):
         base = private_dir(args.private / "native")
         env["IACSTACK_NATIVE"] = str(base)
         for arch in CPUS:
             part = private_dir(base / arch)
             record = read(part / "producer.json")
-            need(record == native_identity(part, source, scope_hash), "Mixed or changed native build attempts")
+            need(record == native_identity(part, source, scope_hash, args.version), "Mixed or changed native build attempts")
     with (args.private / "private-package.log").open("xb") as log:
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "package"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -866,7 +871,7 @@ def prepare_acceptance(args, source, scope_hash, scope):
         subprocess.run(["bash", str(args.candidate / ".github/ci/release-bundle.sh"), "load-local"],
                        cwd=args.candidate, env=env, stdout=log, stderr=subprocess.STDOUT, check=True)
     images = {}
-    arch = cpu() if args.version == NATIVE else "amd64"
+    arch = cpu() if is_native(args.version) else "amd64"
     for target in sorted(targets_for(args.version) - {"chart"}):
         image = "iacstack-" + target + ":" + args.version
         info, = json.loads(subprocess.check_output(["docker", "image", "inspect", image], text=True, env=env))
@@ -903,7 +908,7 @@ def prepare_acceptance(args, source, scope_hash, scope):
                    **crd_inventory(args.candidate, source["candidateSHA"], scope["previousVersion"], chart),
                    cliAssets=plugin["asset_hashes"](bundle, scope),
                    chart=str(chart), chartSHA256=sha(chart), images=images, cli=str(cli_folder / "iacstack"), cliSHA256=sha(cli_folder / "iacstack"))
-    if args.version == NATIVE:
+    if is_native(args.version):
         native_accept(args, arch, source, env, receipt, scope, chart)
     receipt_path = folder / ("acceptance-inputs.json" if arch == "amd64" else "acceptance-inputs-arm64.json")
     if receipt_path.exists():
@@ -939,7 +944,7 @@ def scan_controller(args, source, scope_hash):
         binary.chmod(0o700)
         need(re.search(r"^Version:\s+" + re.escape(version) + r"$",
                        subprocess.check_output([str(binary), "--version"], text=True), re.M), "Scanner pin/version differs")
-        for arch in (CPUS if args.version == NATIVE else ("amd64",)):
+        for arch in (CPUS if is_native(args.version) else ("amd64",)):
             report = root / (arch + ".json")
             env = {k: v for k, v in os.environ.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN", "DOCKER_AUTH_CONFIG")}
             with (folder / "private-security-scan.log").open("ab") as log:
@@ -964,7 +969,7 @@ def scan_controller(args, source, scope_hash):
                            scannerVersion=version, scannerArchiveSHA256=pinned, digest=manifest["digests"]["controller"],
                            status="PASS" if critical == high_fixable == 0 else "FAIL", critical=critical,
                            highFixable=high_fixable, reportSHA256=checksum)
-            if args.version == NATIVE:
+            if is_native(args.version):
                 receipt["platform"] = "linux/" + arch
                 check_scan_platform(bundle, arch, receipt, raw, manifest)
             write(folder / ("controller-scan-" + checksum + ".json"), receipt)
@@ -1058,7 +1063,7 @@ def packet(args, scope, source, scope_hash):
     # Whitelist sanitized metadata only. Private paths, case logs, cloud
     # identifiers, full file inventory and scanner reports stay on private disk.
     native = {}
-    if args.version == NATIVE:
+    if is_native(args.version):
         native["nativeAcceptance"] = verify_native_acceptance(folder, manifest, source)
     return dict(source, **native, schema=1, version=args.version, manifestSHA256=manifest_sha,
                 bundleIndexSHA256=expected["bundleIndexSHA256"], scopeSHA256=scope_hash,

@@ -31,9 +31,13 @@ const usage = `Uso: iacstack [--intent-file ARQUIVO] [--output-dir DIRETÓRIO] C
   report plan [--output plan.html]  (lê o JSON do plano em stdin)
   intent read
   intent get CAMPO
+  execution prepare --dir DIR [--tool terraform|tofu|ansible]
+  execution launch --dir DIR --digest SHA -- PROGRAM [ARG...]
+  execution plan-id --dir DIR --digest SHA --reference REV --binding TARGET --plan FILE --review FILE [--expect ID]
   execution binding --reference REV --binding VÍNCULO
   execution progress --phase Running|Waiting [--drift-detected] [diagnóstico]
   approval request --plan-id ID --artifact NAME [--ttl 24h] [--require FIELD]
+  approval request --artifact plan --plan-id ID --review-file FILE --tekton-namespace NS --reference REV --binding TARGET
   approval plan-path  (reads stack JSON from stdin)
   approval decide --plan-id ID --decision Approve|Reject [--field KEY=VALUE]  (reads stack JSON from stdin)
   authorization request --token TOKEN
@@ -119,6 +123,16 @@ func runWithLookupEnv(ctx context.Context, args []string, getenv func(string) st
 			return fail(exitInvalid, "subcomando obrigatório. Use --help")
 		}
 		switch args[0] {
+		case "prepare", "launch", "plan-id":
+			raw, err := readIntent(*intentFile, getenv)
+			if err != nil {
+				return fail(exitInvalid, "missing intent")
+			}
+			req, err := execution.DecodeRequest(raw, getenv("WORKFLOW"))
+			if err != nil {
+				return fail(exitInvalid, "invalid execution request")
+			}
+			return runtimeStep(ctx, args, req, getenv, stdout, stderr)
 		case "binding":
 			command = "resolve"
 		case "progress", "result":
@@ -158,7 +172,7 @@ func runWithLookupEnv(ctx context.Context, args []string, getenv func(string) st
 	var reference, binding, phase, outcome, token, reason, message string
 	var drift bool
 	var timeout time.Duration
-	var artifact, planID, reviewFile string
+	var artifact, planID, reviewFile, tektonNamespace string
 	requiredFields := fieldsList{}
 	diagnosticDetails := details{}
 	switch command {
@@ -170,6 +184,9 @@ func runWithLookupEnv(ctx context.Context, args []string, getenv func(string) st
 		flags.StringVar(&phase, "phase", "", "")
 		flags.BoolVar(&drift, "drift-detected", false, "")
 	case "approval request":
+		flags.StringVar(&tektonNamespace, "tekton-namespace", "", "")
+		flags.StringVar(&reference, "reference", "", "")
+		flags.StringVar(&binding, "binding", "", "")
 		flags.StringVar(&reviewFile, "review-file", "", "")
 		flags.StringVar(&planID, "plan-id", "", "")
 		flags.StringVar(&artifact, "artifact", "", "")
@@ -252,6 +269,7 @@ func runWithLookupEnv(ctx context.Context, args []string, getenv func(string) st
 		}
 		request := execution.ApprovalRequest{Identity: req.Identity, PlanID: planID, Artifact: artifact,
 			ExpiresAt: time.Now().UTC().Add(timeout).Truncate(time.Second), Required: requiredFields}
+		var reviewData []byte
 		if reviewFile != "" {
 			f, err := os.Open(reviewFile)
 			if err != nil {
@@ -262,10 +280,26 @@ func runWithLookupEnv(ctx context.Context, args []string, getenv func(string) st
 			if err != nil {
 				return fail(exitInvalid, "review file unavailable")
 			}
+			reviewData = data
 			request.Preview = &execution.Preview{Digest: fmt.Sprintf("%x", sha256.Sum256(data)), Size: int64(len(data)), MediaType: "text/plain", WorkflowUID: getenv("IACSTACK_WORKFLOW_UID")}
 		}
 		if !request.Valid(req.Identity) {
 			return fail(exitInvalid, "invalid approval request")
+		}
+		if tektonNamespace != "" {
+			signal, e := publishReview(ctx, req, execution.Resolution{Reference: reference, Binding: binding}, request, tektonNamespace, reviewData, createReview)
+			if e != nil {
+				return fail(exitOperational, "could not publish immutable review")
+			}
+			for key, value := range map[string]string{"decision": "RequireApproval", "plan-id": planID, "signal": string(signal)} {
+				if writeOutput(*outputDir, key, []byte(value)) != nil {
+					return fail(exitOperational, "failed to write Tekton results")
+				}
+			}
+			return 0
+		}
+		if reference != "" || binding != "" {
+			return fail(exitInvalid, "unexpected resolution")
 		}
 		output, envelope = execution.ApprovalParameter, request
 	case "authorization request":
@@ -389,6 +423,9 @@ func readIntent(path string, getenv func(string) string) ([]byte, error) {
 }
 
 func intentField(intent execution.Intent, path string) (string, error) {
+	if path == "pipelineRef" || strings.HasPrefix(path, "pipelineRef.") {
+		path = "workflowRef" + strings.TrimPrefix(path, "pipelineRef")
+	}
 	raw, err := json.Marshal(intent)
 	if err != nil {
 		return "", errors.New("estrutura de intenção inválida")

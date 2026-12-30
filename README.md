@@ -82,3 +82,7 @@ Review the three additions and approve the exact plan ID. Verify the NGINX page,
 [Contributing](CONTRIBUTING.md) · [Development quickstart](docs/development-quickstart.md) · [Changelog](CHANGELOG.md) · [Release process](RELEASE_PROCESS.md) · [Governance](GOVERNANCE.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
 Project-authored source in this revision is licensed under [Apache-2.0](LICENSE). Earlier Apache-2.0 and AGPL-3.0-only grants remain unchanged. This does not relabel old releases or third-party content. See [licensing scope and source distribution](docs/licensing.md). Bundled engines and dependencies retain their own licenses. The Terraform runner includes BUSL-1.1 Terraform. See [third-party notices](THIRD_PARTY_NOTICES.md). IaC Stack Controller is an independent open-source project.
+
+### 0.8.7 development · qualification pending
+
+[Beta migration and CLI](docs/beta-087-en.md) · [Migração e CLI](docs/beta-087-pt-br.md) · [RFC 012](docs/design/rfc-012-api-beta.md)

@@ -17,3 +17,5 @@ Restrict template publishers, native run creators, Pod execution and access to s
 Compare cache and live definition, authorize the current revision and freeze definition and runner identities. Restore the attempt binding on restart. Template replacement may require convergence of new work. Removal blocks new starts, including destroy, until a compatible binding exists. It never initiates teardown or moves state. Audit collisions and drain before removing aliases. Restore compatible static bindings before reverting.
 
 Test missing, stale and replaced objects, collisions with an invalid static binding, cross-namespace denial, substituted ServiceAccount, edits during approval and recovery. See [RFC 009](../design/rfc-009-execution-identity-and-native-inputs.md) and [RFC 007](../design/rfc-007-tekton-engine.md).
+
+[ADR 0031](0031-native-argo-install.md) partially supersedes exact-only scope selection for new installations. Static precedence and the single effective trust boundary still apply.

@@ -20,6 +20,28 @@
       ],
       "sourcePackage": "readline",
       "sourceVersion": "8.2-6"
+    },
+    {
+      "directory": "debian/python3-defaults/3.13.5-1",
+      "id": "debian:python3-defaults@3.13.5-1",
+      "sourceFiles": [
+        "debian/python3-defaults/3.13.5-1/python3-defaults_3.13.5-1.dsc",
+        "debian/python3-defaults/3.13.5-1/python3-defaults_3.13.5-1.tar.gz"
+      ],
+      "sourcePackage": "python3-defaults",
+      "sourceVersion": "3.13.5-1"
+    },
+    {
+      "directory": "debian/python3.13/3.13.5-2+deb13u5",
+      "id": "debian:python3.13@3.13.5-2+deb13u5",
+      "sourceFiles": [
+        "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5-2+deb13u5.debian.tar.xz",
+        "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5-2+deb13u5.dsc",
+        "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5.orig.tar.xz",
+        "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5.orig.tar.xz.asc"
+      ],
+      "sourcePackage": "python3.13",
+      "sourceVersion": "3.13.5-2+deb13u5"
     }
   ],
   "evidence": {
@@ -28,7 +50,17 @@
       "amd64": 161438438186,
       "arm64": 161438438200
     },
-    "run": 52205938276
+    "run": 52205938276,
+    "runtimeBaseDelta": {
+      "commit": "d8234b35e96c3fd6631d4358b4917661ca9de7d2",
+      "jobs": {
+        "amd64": 162557053445,
+        "arm64": 162557053412
+      },
+      "run": 52540542144,
+      "sharedStage": "runtime-base",
+      "target": "runner-terraform"
+    }
   },
   "files": [
     {
@@ -65,6 +97,48 @@
       "path": "debian/readline/8.2-6/readline_8.2-6.debian.tar.xz",
       "sha256": "d1cf806644dbce298cf929f1cc9b3af5a50cd7db97b6f69db280c1eb2f544376",
       "url": "https://deb.debian.org/debian/pool/main/r/readline/readline_8.2-6.debian.tar.xz"
+    },
+    {
+      "bytes": 2346,
+      "kind": "debian-source-file",
+      "path": "debian/python3-defaults/3.13.5-1/python3-defaults_3.13.5-1.dsc",
+      "sha256": "206e2f527ca126e46f007b3dd668ae9d35a03c7653bee137a03161df33063d2c",
+      "url": "https://deb.debian.org/debian/pool/main/p/python3-defaults/python3-defaults_3.13.5-1.dsc"
+    },
+    {
+      "bytes": 146839,
+      "kind": "debian-source-file",
+      "path": "debian/python3-defaults/3.13.5-1/python3-defaults_3.13.5-1.tar.gz",
+      "sha256": "6260f7e3b3df0c5fc60a95b26bd2da5993c6f8fcd901bab74c1c43df45d361dd",
+      "url": "https://deb.debian.org/debian/pool/main/p/python3-defaults/python3-defaults_3.13.5-1.tar.gz"
+    },
+    {
+      "bytes": 4298,
+      "kind": "debian-source-file",
+      "path": "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5-2+deb13u5.dsc",
+      "sha256": "4be84e20fb902354fa86955e2fbea6e8bdbd158f54833423488308a9b3532662",
+      "url": "https://deb.debian.org/debian/pool/main/p/python3.13/python3.13_3.13.5-2+deb13u5.dsc"
+    },
+    {
+      "bytes": 22856016,
+      "kind": "debian-source-file",
+      "path": "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5.orig.tar.xz",
+      "sha256": "93e583f243454e6e9e4588ca2c2662206ad961659863277afcdb96801647d640",
+      "url": "https://deb.debian.org/debian/pool/main/p/python3.13/python3.13_3.13.5.orig.tar.xz"
+    },
+    {
+      "bytes": 963,
+      "kind": "debian-source-file",
+      "path": "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5.orig.tar.xz.asc",
+      "sha256": "da6e013d98dcf8fc6696cdb2872b0051fc8fdeb632f73ef9f54d7b5a68647401",
+      "url": "https://deb.debian.org/debian/pool/main/p/python3.13/python3.13_3.13.5.orig.tar.xz.asc"
+    },
+    {
+      "bytes": 299640,
+      "kind": "debian-source-file",
+      "path": "debian/python3.13/3.13.5-2+deb13u5/python3.13_3.13.5-2+deb13u5.debian.tar.xz",
+      "sha256": "a51f456e654ce2c9b40cc1db8005e5041cdb0b2c3aa96ab0871c49fe95280366",
+      "url": "https://deb.debian.org/debian/pool/main/p/python3.13/python3.13_3.13.5-2+deb13u5.debian.tar.xz"
     }
   ],
   "packages": {
@@ -2252,6 +2326,16 @@
       {
         "architecture": "amd64",
         "builtUsing": [],
+        "copyrightSHA256": "f838d6048fbc59356b7e56c207a7cb32dc6bf4adea95514a002596bde8f6e1e7",
+        "package": "libncursesw6",
+        "sourcePackage": "ncurses",
+        "sourceVersion": "6.5+20250216-2",
+        "staticBuiltUsing": [],
+        "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
         "copyrightSHA256": "344396197142cd506468b20029ea5722d507c980129bb3db4af02424ed6f39c6",
         "package": "libnettle8t64",
         "sourcePackage": "nettle",
@@ -2388,6 +2472,46 @@
         "sourceVersion": "0.21.2-1.1",
         "staticBuiltUsing": [],
         "version": "0.21.2-1.1+b1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "libpython3-stdlib",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-stdlib",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "libreadline8t64",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "amd64",
@@ -2630,6 +2754,16 @@
         "version": "1.3.4.20250131-1"
       },
       {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "5ded7c53199b6a1d089b0b7e231d77e5c84081c7156b372b3f11ad9c1c2c5cc7",
+        "package": "media-types",
+        "sourcePackage": "media-types",
+        "sourceVersion": "13.0.0",
+        "staticBuiltUsing": [],
+        "version": "13.0.0"
+      },
+      {
         "architecture": "amd64",
         "builtUsing": [],
         "copyrightSHA256": "56b67e2eb8bac5a15d91e261d558d73f1f029113cced229753138194997366b6",
@@ -2658,6 +2792,16 @@
         "sourceVersion": "6.5+20250216-2",
         "staticBuiltUsing": [],
         "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "795b66147ea5ad692991caa7008ece551fb0fa88b9c53656223bd1518dc58ab2",
+        "package": "netbase",
+        "sourcePackage": "netbase",
+        "sourceVersion": "6.5",
+        "staticBuiltUsing": [],
+        "version": "6.5"
       },
       {
         "architecture": "amd64",
@@ -2718,6 +2862,56 @@
         "sourceVersion": "5.40.1-6+deb13u1",
         "staticBuiltUsing": [],
         "version": "5.40.1-6+deb13u1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3-minimal",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "readline-common",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "amd64",
@@ -3700,6 +3894,16 @@
       {
         "architecture": "amd64",
         "builtUsing": [],
+        "copyrightSHA256": "f838d6048fbc59356b7e56c207a7cb32dc6bf4adea95514a002596bde8f6e1e7",
+        "package": "libncursesw6",
+        "sourcePackage": "ncurses",
+        "sourceVersion": "6.5+20250216-2",
+        "staticBuiltUsing": [],
+        "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
         "copyrightSHA256": "344396197142cd506468b20029ea5722d507c980129bb3db4af02424ed6f39c6",
         "package": "libnettle8t64",
         "sourcePackage": "nettle",
@@ -3836,6 +4040,46 @@
         "sourceVersion": "0.21.2-1.1",
         "staticBuiltUsing": [],
         "version": "0.21.2-1.1+b1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "libpython3-stdlib",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-stdlib",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "libreadline8t64",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "amd64",
@@ -4078,6 +4322,16 @@
         "version": "1.3.4.20250131-1"
       },
       {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "5ded7c53199b6a1d089b0b7e231d77e5c84081c7156b372b3f11ad9c1c2c5cc7",
+        "package": "media-types",
+        "sourcePackage": "media-types",
+        "sourceVersion": "13.0.0",
+        "staticBuiltUsing": [],
+        "version": "13.0.0"
+      },
+      {
         "architecture": "amd64",
         "builtUsing": [],
         "copyrightSHA256": "56b67e2eb8bac5a15d91e261d558d73f1f029113cced229753138194997366b6",
@@ -4106,6 +4360,16 @@
         "sourceVersion": "6.5+20250216-2",
         "staticBuiltUsing": [],
         "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "795b66147ea5ad692991caa7008ece551fb0fa88b9c53656223bd1518dc58ab2",
+        "package": "netbase",
+        "sourcePackage": "netbase",
+        "sourceVersion": "6.5",
+        "staticBuiltUsing": [],
+        "version": "6.5"
       },
       {
         "architecture": "amd64",
@@ -4166,6 +4430,56 @@
         "sourceVersion": "5.40.1-6+deb13u1",
         "staticBuiltUsing": [],
         "version": "5.40.1-6+deb13u1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3-minimal",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "amd64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "readline-common",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "amd64",
@@ -6704,6 +7018,16 @@
       {
         "architecture": "arm64",
         "builtUsing": [],
+        "copyrightSHA256": "f838d6048fbc59356b7e56c207a7cb32dc6bf4adea95514a002596bde8f6e1e7",
+        "package": "libncursesw6",
+        "sourcePackage": "ncurses",
+        "sourceVersion": "6.5+20250216-2",
+        "staticBuiltUsing": [],
+        "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
         "copyrightSHA256": "344396197142cd506468b20029ea5722d507c980129bb3db4af02424ed6f39c6",
         "package": "libnettle8t64",
         "sourcePackage": "nettle",
@@ -6840,6 +7164,46 @@
         "sourceVersion": "0.21.2-1.1",
         "staticBuiltUsing": [],
         "version": "0.21.2-1.1+b1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "libpython3-stdlib",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-stdlib",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "libreadline8t64",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "arm64",
@@ -7082,6 +7446,16 @@
         "version": "1.3.4.20250131-1"
       },
       {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "5ded7c53199b6a1d089b0b7e231d77e5c84081c7156b372b3f11ad9c1c2c5cc7",
+        "package": "media-types",
+        "sourcePackage": "media-types",
+        "sourceVersion": "13.0.0",
+        "staticBuiltUsing": [],
+        "version": "13.0.0"
+      },
+      {
         "architecture": "arm64",
         "builtUsing": [],
         "copyrightSHA256": "56b67e2eb8bac5a15d91e261d558d73f1f029113cced229753138194997366b6",
@@ -7110,6 +7484,16 @@
         "sourceVersion": "6.5+20250216-2",
         "staticBuiltUsing": [],
         "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "795b66147ea5ad692991caa7008ece551fb0fa88b9c53656223bd1518dc58ab2",
+        "package": "netbase",
+        "sourcePackage": "netbase",
+        "sourceVersion": "6.5",
+        "staticBuiltUsing": [],
+        "version": "6.5"
       },
       {
         "architecture": "arm64",
@@ -7170,6 +7554,56 @@
         "sourceVersion": "5.40.1-6+deb13u1",
         "staticBuiltUsing": [],
         "version": "5.40.1-6+deb13u1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3-minimal",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "readline-common",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "arm64",
@@ -8148,6 +8582,16 @@
       {
         "architecture": "arm64",
         "builtUsing": [],
+        "copyrightSHA256": "f838d6048fbc59356b7e56c207a7cb32dc6bf4adea95514a002596bde8f6e1e7",
+        "package": "libncursesw6",
+        "sourcePackage": "ncurses",
+        "sourceVersion": "6.5+20250216-2",
+        "staticBuiltUsing": [],
+        "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
         "copyrightSHA256": "344396197142cd506468b20029ea5722d507c980129bb3db4af02424ed6f39c6",
         "package": "libnettle8t64",
         "sourcePackage": "nettle",
@@ -8284,6 +8728,46 @@
         "sourceVersion": "0.21.2-1.1",
         "staticBuiltUsing": [],
         "version": "0.21.2-1.1+b1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "libpython3-stdlib",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "libpython3.13-stdlib",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "libreadline8t64",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "arm64",
@@ -8526,6 +9010,16 @@
         "version": "1.3.4.20250131-1"
       },
       {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "5ded7c53199b6a1d089b0b7e231d77e5c84081c7156b372b3f11ad9c1c2c5cc7",
+        "package": "media-types",
+        "sourcePackage": "media-types",
+        "sourceVersion": "13.0.0",
+        "staticBuiltUsing": [],
+        "version": "13.0.0"
+      },
+      {
         "architecture": "arm64",
         "builtUsing": [],
         "copyrightSHA256": "56b67e2eb8bac5a15d91e261d558d73f1f029113cced229753138194997366b6",
@@ -8554,6 +9048,16 @@
         "sourceVersion": "6.5+20250216-2",
         "staticBuiltUsing": [],
         "version": "6.5+20250216-2"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "795b66147ea5ad692991caa7008ece551fb0fa88b9c53656223bd1518dc58ab2",
+        "package": "netbase",
+        "sourcePackage": "netbase",
+        "sourceVersion": "6.5",
+        "staticBuiltUsing": [],
+        "version": "6.5"
       },
       {
         "architecture": "arm64",
@@ -8614,6 +9118,56 @@
         "sourceVersion": "5.40.1-6+deb13u1",
         "staticBuiltUsing": [],
         "version": "5.40.1-6+deb13u1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "5b274dbb44b28a54b795b9471c07ab045054d6b8a86273cb9feb632b6fd2760d",
+        "package": "python3-minimal",
+        "sourcePackage": "python3-defaults",
+        "sourceVersion": "3.13.5-1",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-1"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "arm64",
+        "builtUsing": [],
+        "copyrightSHA256": "f1cbf908e1daa8789b389fdcf17811ed36b675d736b39a103591399861350382",
+        "package": "python3.13-minimal",
+        "sourcePackage": "python3.13",
+        "sourceVersion": "3.13.5-2+deb13u5",
+        "staticBuiltUsing": [],
+        "version": "3.13.5-2+deb13u5"
+      },
+      {
+        "architecture": "all",
+        "builtUsing": [],
+        "copyrightSHA256": "854c6f5f249a109a913e1e58528445c4fec96f063ae8ba496bfb2b460bcc6866",
+        "package": "readline-common",
+        "sourcePackage": "readline",
+        "sourceVersion": "8.2-6",
+        "staticBuiltUsing": [],
+        "version": "8.2-6"
       },
       {
         "architecture": "arm64",

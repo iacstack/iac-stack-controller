@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Anonymous registry reads. No execution of foreign-architecture binaries."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import runpy
@@ -12,7 +13,8 @@ oci = runpy.run_path(str(Path(__file__).with_name("native-oci.py")))
 need = oci["need"]
 root = Path(sys.argv[1])
 receipt = json.loads(Path(sys.argv[2]).read_bytes())
-need(receipt["version"] == os.environ["VERSION"] == "v0.8.6", "Wrong release")
+native = runpy.run_path(str(Path(__file__).resolve().parents[2] / "scripts/release_profile.py"))["native"]
+need(receipt["version"] == os.environ["VERSION"] and native(receipt["version"]), "Wrong release")
 need(set(receipt["digests"]) == set(oci["TARGETS"]) | {"chart"}, "Incomplete promotion")
 with tempfile.TemporaryDirectory() as directory:
     home = Path(directory)
@@ -43,7 +45,12 @@ with tempfile.TemporaryDirectory() as directory:
                     dest = home / (target + "-" + arch)
                     run("docker", "cp", cid + ":/usr/local/bin/iacstack", dest)
                     folder = "acceptance-cli" if arch == "amd64" else "acceptance-cli-arm64"
-                    need(dest.read_bytes() == (root / folder / "iacstack").read_bytes(), "Published CLI differs")
+                    if sys.argv[3:] == ["--hosted"]:
+                        inventory = root / "bundle/native" / arch / (target + "-inventory.json")
+                        accepted = json.loads(inventory.read_bytes())["binaries"]["usr/local/bin/iacstack"]
+                        need(hashlib.sha256(dest.read_bytes()).hexdigest() == accepted, "Published CLI differs")
+                    else:
+                        need(dest.read_bytes() == (root / folder / "iacstack").read_bytes(), "Published CLI differs")
                 finally:
                     run("docker", "rm", cid)
             print("Verified", tag, arch, config)

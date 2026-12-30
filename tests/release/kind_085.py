@@ -149,12 +149,14 @@ def ready(image):
             and p['status']['containerStatuses'][0]['ready'] for p in live), 'Unexpected running controller')
 
 
-def argo_examples(cluster, cli, images, legacy, version_tag=NEW):
+def argo_examples(cluster, cli, images, legacy, version_tag=NEW, runtime=False):
     k('apply', '-f', WEB / 'resources.yaml')
     k('create', 'configmap', 'nginx-module', '-n', ARGO, '--from-file=' + str(WEB / 'main.tf'),
       '--from-file=' + str(WEB / 'index.html'))
     k('patch', 'configmap', 'nginx-module', '-n', ARGO, '--type=merge', '-p', '{"immutable":true}')
-    manifests = EXAMPLES / version_tag
+    # Runtime tests use frozen migration inputs and load only the selected local images.
+    fixture_tag = 'v0.8.6' if runtime else version_tag
+    manifests = EXAMPLES / fixture_tag
     run(cli, 'contract', 'validate', manifests / 'workflow.yaml')
     for manifest, tool in [(manifests / 'workflow.yaml', 'terraform'), (manifests / 'quickstart-manual.yaml', 'opentofu')]:
         for obj in yaml.safe_load_all(manifest.read_text()):
@@ -167,8 +169,12 @@ def argo_examples(cluster, cli, images, legacy, version_tag=NEW):
                 containers = [t['container'] for t in obj['spec']['templates'] if 'container' in t]
                 require(len(containers) == 4, 'Missing runner step')
                 for c in containers:
-                    require(c['image'] == f'ghcr.io/iacstack/iacstack-runner-{tool}:{version_tag}', 'Wrong version')
+                    require(c['image'] == f'ghcr.io/iacstack/iacstack-runner-{tool}:{fixture_tag}', 'Wrong version')
                     c.update(image=images['runner-' + tool], imagePullPolicy='Never')
+                    if runtime:
+                        require(c['command'] == ['bash', '-c'], 'Unexpected native script')
+                        wrapper = (ROOT / 'tests/e2e/prepare-step.sh').read_text()
+                        c['command'] = ['bash', '-ec', wrapper, '--', '-c']
             else:
                 continue
             k('create', '-f', '-', data=json.dumps(obj))
@@ -240,18 +246,23 @@ def migrate(chart, current, previous):
     print('PASS upgrade, rollback and restoration with Terraform and OpenTofu', flush=True)
 
 
-def exercise(base, profile, prefix='iacstack', version_tag=NEW):
+def exercise(base, profile, prefix='iacstack', version_tag=NEW, runtime=False):
     cluster = 'release-085-' + uuid.uuid4().hex[:10]
     legacy = profile == 'upgrade'
     cli = base / 'kubectl-iacstack'
     chart = base / f'iacstack-controller-{version_tag[1:]}.tgz'
-    previous = base / 'iacstack-controller-0.8.0.tgz'
+    if version_tag == 'v0.8.7':
+        baseline = 'v0.8.5'
+        baseline_hash = '3fea921dc5ae4d7eab8423a89e1e75b61c7bb608c0562e295aee580221e89864'
+    else:
+        baseline = OLD
+        baseline_hash = '71f1a25a9a8be578ade4962ef890afdb05205e3f55b609bd07f7681ab2065aa6'
+    previous = base / f'iacstack-controller-{baseline[1:]}.tgz'
     require(run(cli, 'version') == 'kubectl-iacstack ' + version_tag, 'Incorrect packaged CLI')
     require(hashlib.sha256((base / 'argo.tgz').read_bytes()).hexdigest() ==
             'df3d4983a9718ab439da50073069fc952ab355a753e74888b6c5137b2e22ebf5', 'Argo chart changed')
     if legacy:
-        require(hashlib.sha256(previous.read_bytes()).hexdigest() ==
-                '71f1a25a9a8be578ade4962ef890afdb05205e3f55b609bd07f7681ab2065aa6', 'Baseline chart changed')
+        require(hashlib.sha256(previous.read_bytes()).hexdigest() == baseline_hash, 'Baseline chart changed')
     require(cluster not in run('kind', 'get', 'clusters').split(), 'Cluster name collision')
     with tempfile.TemporaryDirectory() as work:
         os.environ['KUBECONFIG'] = str(Path(work) / 'kubeconfig')
@@ -261,24 +272,25 @@ def exercise(base, profile, prefix='iacstack', version_tag=NEW):
                 '--kubeconfig', os.environ['KUBECONFIG'], '--wait', '3m')
             require(k('config', 'current-context') == 'kind-' + cluster, 'Incorrect context')
             loaded = {}
-            for version in ([OLD, version_tag] if legacy else [version_tag]):
+            for version in ([baseline, version_tag] if legacy else [version_tag]):
                 images = {t: f'{prefix}-{t}:{version}' for t in ('controller', 'runner-terraform', 'runner-opentofu')}
                 run('kind', 'load', 'docker-image', '--name', cluster, *images.values())
                 loaded[version] = images
             if profile == 'tekton':
-                tekton(base, chart, loaded[version_tag])
+                tekton(base, chart, loaded[version_tag], runtime=runtime)
             else:
                 run('helm', 'install', 'argo-workflows', base / 'argo.tgz', '-n', ARGO, '--create-namespace',
                     '--set', 'controller.extraEnv[0].name=DEFAULT_REQUEUE_TIME',
                     '--set-string', 'controller.extraEnv[0].value=1s', '--wait', '--timeout', '5m')
-                images = loaded[OLD if legacy else version_tag]
+                images = loaded[baseline if legacy else version_tag]
                 install(previous if legacy else chart, images['controller'], WEB / 'values.yaml')
                 require(len(crds()) == 7, 'Incorrect CRD count')
                 if not legacy:
                     schemas(chart, False)
-                argo_examples(cluster, cli, images, legacy, version_tag)
+                argo_examples(cluster, cli, images, legacy, baseline if legacy and runtime else version_tag,
+                              runtime=runtime and not legacy)
                 if legacy:
-                    migrate(chart, loaded[version_tag], loaded[OLD])
+                    migrate(chart, loaded[version_tag], loaded[baseline])
         finally:
             run('kind', 'delete', 'cluster', '--name', cluster, '--kubeconfig', os.environ['KUBECONFIG'])
             require(cluster not in run('kind', 'get', 'clusters').split()
@@ -287,7 +299,7 @@ def exercise(base, profile, prefix='iacstack', version_tag=NEW):
             print('PASS cleanup', profile, flush=True)
 
 
-def tekton(base, chart, images):
+def tekton(base, chart, images, runtime=False):
     # Use Bash in the distributed runner. The extended generator image includes
     # Python and kubectl, which are not part of the base release.
     manifest = base / 'tekton.yaml'
@@ -337,6 +349,9 @@ jq -cj --arg uid "$IACSTACK_WORKFLOW_UID" --arg reference "$ref" '
 printf NoChanges >/tekton/results/decision
 printf none >/tekton/results/plan-id
 """]
+        if runtime:
+            wrapper = (ROOT / 'tests/e2e/prepare-step.sh').read_text()
+            step['command'] = ['bash', '-ec', wrapper, '--', '-euc']
         k('create', '-f', '-', data=json.dumps(pipeline))
         stack = yaml.safe_load((TYPED / 'stack.yaml').read_text())
         stack['metadata'].update(namespace=ns, name=name)

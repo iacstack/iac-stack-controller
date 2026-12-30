@@ -4,6 +4,13 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
+### 0.8.7 — Development only
+
+- Serve beta alongside alpha for the seven resources. Keep alpha storage and use the canonical workflow intent for both spellings.
+- Select the repository root with an omitted path or dot. Preserve explicit integrations on upgrade.
+- Add operator diagnostics, reviewed plan hints and runtime preparation for reference runners. See [migration and limitations](docs/design/rfc-012-api-beta.md).
+- Distribution and consumer support remain subject to independent qualification.
+
 ## v0.8.6 — Distribution candidate
 
 - Target Linux amd64 and arm64 for the Controller and runners. Keep the six CLI targets and the 0.8.5 execution contract.

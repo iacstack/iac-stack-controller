@@ -118,6 +118,7 @@ const (
 
 type StackSpec struct {
 	WorkflowRef      *WorkflowRef               `json:"workflowRef,omitempty"`
+	PipelineRef      *WorkflowRef               `json:"pipelineRef,omitempty"`
 	SourceRef        SourceRef                  `json:"sourceRef"`
 	Inputs           map[string]any             `json:"inputs,omitempty"`
 	Outputs          []string                   `json:"outputs,omitempty"`

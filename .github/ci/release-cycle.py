@@ -19,12 +19,12 @@ def verify_image_attestations(bundle, digests):
     if "runner-ansible" in digests:
         oci = runpy.run_path(str(ROOT / ".github/ci/native-oci.py"))
         manifest = g["read"](bundle / "manifest.json")
-        g["need"](manifest["version"] == g["NATIVE"] and set(digests) == g["targets_for"](g["NATIVE"]),
+        g["need"](g["is_native"](manifest["version"]) and set(digests) == g["targets_for"](manifest["version"]),
                   "Invalid native target set")
         for target in oci["TARGETS"]:
             for arch in oci["ARCHES"]:
                 oci["inspect"](bundle / target, arch, revision=manifest["source_sha"],
-                               joined=True, expected=digests[target])
+                               version=manifest["version"], joined=True, expected=digests[target])
         return
     for image in ("controller", "runner-terraform", "runner-opentofu"):
         layout = bundle / image
@@ -64,7 +64,7 @@ def verify_producer(folder, version):
               and producer["version"] == version, "Official producer run mismatch")
     jobs = g["gh"]("actions/runs/" + str(run["id"]) + "/attempts/" +
                    g["run_id"](producer["producerAttempt"]) + "/jobs")
-    if version == g["NATIVE"]:
+    if g["is_native"](version):
         for arch in g["CPUS"]:
             g["need"](any(j["name"] == "Private release / native / " + arch and j["conclusion"] == "success"
                           for j in jobs["jobs"]), "Missing successful native producer")

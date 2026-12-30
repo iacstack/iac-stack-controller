@@ -21,6 +21,7 @@ import tempfile
 import uuid
 
 sys.dont_write_bytecode = True
+from release_profile import native as native_profile
 from source_artifact_inventory import FlatExport, controls, require
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -327,7 +328,7 @@ def identity(bundle, manifest, raw):
     require(manifest['version'].startswith('v') and re.fullmatch(r'v[0-9]+\.[0-9]+\.[0-9]+(?:-(?:rc|alpha|beta)\.[0-9]+)?', manifest['version']),
             'Invalid candidate version')
     targets = set(TARGETS) | {'chart'}
-    if manifest.get('version') == 'v0.8.6':
+    if native_profile(manifest['version']):
         targets.add('runner-ansible')
     require(set(manifest['digests']) == targets, 'Unexpected candidate targets')
     require(all(re.fullmatch('sha256:[a-f0-9]{64}', x) for x in manifest['digests'].values()), 'Invalid candidate digests')
@@ -340,6 +341,30 @@ def identity(bundle, manifest, raw):
     return {'sourceIndexSHA256': sha(raw), 'sourceArchiveSHA256': manifest['source_archive_sha256'],
             'digests': manifest['digests'], 'chartArchiveSHA256': manifest['chart_archive_sha256'],
             'version': manifest['version'], 'sourceSHA': manifest['source_sha'], 'sourceTree': manifest['source_tree']}
+
+
+def check_inventory(folder, name, arch, producer, config, manifest, notices, index, cli, engines, root):
+    key = arch + '/' + name
+    path = folder / (name + '-inventory.json')
+    record = read_json(path)
+    require(producer['inventories'][name] == digest_file(path) and record['config'] == config
+            and record['target'] == name and record['revision'] == manifest['source_sha']
+            and record['platform'] == 'linux/' + arch and record['notices'] == notices
+            and record['packages'] == index['expectedArtifacts'][key], 'Installed package or notice drift: ' + key)
+    hashes = record['binaries']
+    if name != 'controller':
+        cli.add(hashes['usr/local/bin/iacstack'])
+    if name in ('runner-terraform', 'runner-opentofu'):
+        engine = name.removeprefix('runner-')
+        row, = [x for x in engines if x['engine'] == engine and x['verifiedPlatform'] == record['platform']]
+        meta = read_json(root / row['inventory'])
+        binary = 'usr/local/bin/' + ('tofu' if engine == 'opentofu' else engine)
+        require(digest_file(root / row['inventory']) == row['inventorySHA256'] and
+                binary not in hashes and
+                meta['binarySHA256'] == row['binarySHA256'] == record['runtimeBinarySHA256'] and
+                digest_file(root / row['noticeBundle']) == meta['noticeBundle']['sha256'] ==
+                row['noticeBundleSHA256'], 'Engine source binding differs')
+    return len(record['packages'])
 
 
 def native_evidence(bundle, manifest, root, *, inspect_payload):
@@ -369,32 +394,15 @@ def native_evidence(bundle, manifest, root, *, inspect_payload):
             key = arch + '/' + name
             digest = manifest['digests'][name]
             layout = bundle / name
-            config, entries = native['inspect'](layout, arch, joined=True, expected=digest, revision=manifest['source_sha'])
+            config, entries = native['inspect'](layout, arch, version=manifest['version'], joined=True, expected=digest, revision=manifest['source_sha'])
             original = producer['indexes'][name]
             require(re.fullmatch('sha256:[a-f0-9]{64}', original), 'Invalid producer index')
             path = layout / 'blobs/sha256' / original[7:]
             require(digest_file(path) == original[7:] and sorted(read_json(path)['manifests'], key=lambda x:x['digest']) ==
                     sorted(entries, key=lambda x:x['digest']), 'Native descriptors changed during assembly')
-            path = folder / (name + '-inventory.json')
-            record = read_json(path)
-            require(producer['inventories'][name] == digest_file(path) and record['config'] == config
-                    and record['target'] == name and record['revision'] == manifest['source_sha']
-                    and record['platform'] == 'linux/' + arch and record['notices'] == notices
-                    and record['packages'] == index['expectedArtifacts'][key], 'Installed package or notice drift: ' + key)
-            hashes = record['binaries']
-            if name != 'controller':
-                cli.add(hashes['usr/local/bin/iacstack'])
-            if name in ('runner-terraform', 'runner-opentofu'):
-                engine = name.removeprefix('runner-')
-                row, = [x for x in engines if x['engine'] == engine and x['verifiedPlatform'] == record['platform']]
-                meta = read_json(root / row['inventory'])
-                binary = 'usr/local/bin/' + ('tofu' if engine == 'opentofu' else engine)
-                require(digest_file(root / row['inventory']) == row['inventorySHA256'] and
-                        meta['binarySHA256'] == row['binarySHA256'] == hashes[binary] and
-                        digest_file(root / row['noticeBundle']) == meta['noticeBundle']['sha256'] ==
-                        row['noticeBundleSHA256'], 'Engine source binding differs')
+            installed = check_inventory(folder, name, arch, producer, config, manifest, notices, index, cli, engines, root)
             results[key] = dict(config=config, inventorySHA256=producer['inventories'][name],
-                                nativeIndex=original, installedPackages=len(record['packages']))
+                                nativeIndex=original, installedPackages=installed)
         require(len(cli) == 1 and HEX.fullmatch(next(iter(cli))), 'Native runner CLIs differ')
     require(producers[0] == producers[1], 'Mixed native producer attempts')
     payload = dict(indexSHA256=sha(raw), files=len(index['files']), bytes=sum(r['bytes'] for r in index['files']))
@@ -420,7 +428,7 @@ def native_record(bundle, manifest, root, create):
 
 def verify(bundle, root=ROOT):
     manifest = read_json(bundle / 'manifest.json')
-    if manifest.get('version') == 'v0.8.6':
+    if native_profile(manifest['version']):
         return native_record(bundle, manifest, root, True)
     output = bundle / RECEIPT
     require(not output.exists() and not output.is_symlink(), 'Refusing an existing artifact verification receipt')
@@ -447,7 +455,8 @@ def verify(bundle, root=ROOT):
 
 def check_record(bundle, root=ROOT):
     manifest = read_json(bundle / 'manifest.json')
-    if manifest.get('version') == 'v0.8.6':
+    require('version' in manifest, 'Missing or stale upstream release version')
+    if native_profile(manifest['version']):
         return native_record(bundle, manifest, root, False)
     raw, index = load_index(root)
     manifest = read_json(bundle / 'manifest.json')

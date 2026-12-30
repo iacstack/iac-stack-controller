@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import urllib.error
 
 import cycle as c
 import origin
@@ -41,6 +42,27 @@ def scope():
                 catalog=c.digest(c.encode(c.catalog())), platform="ubuntu-24.04/X64", kind="v0.30.0")
 
 
+def diagnostic(group, cases, log, code, clean, source):
+    case, reason = c.profiles.failure_detail(log, cases)
+    trace = c.profiles.safe_trace(log)
+    if not group.startswith("argo/"):
+        with log.open(errors="replace") as stream:
+            for line in stream:
+                match = re.fullmatch(r"SOURCE ((?:(?:lab|run|suite|roles|ondemand_governance)_[0-9]{1,4}|unknown)-(?:helm-upgrade|helm-install|docker-build|kubectl|timeout|assertion|not-found|failure|unknown))", line.strip())
+                if not match:
+                    match = re.fullmatch(r"SOURCE (" + c.profiles.DETAIL + ")", line.strip())
+                if match:
+                    trace = match[1]
+                    break
+    row = dict(group=group, case=case, reason=reason, trace=trace, exit=code,
+               cleanup=clean, sha=source["candidateSHA"], tree=source["candidateTree"])
+    message = "Kind first failure " + json.dumps(row, sort_keys=True)
+    print(message, flush=True)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+            print(message, file=summary)
+
+
 def run(group):
     before = scope()
     c.need(__debug__ and not os.getenv("PYTHONOPTIMIZE") and os.environ["RUNNER_ARCH"] == "X64"
@@ -59,6 +81,8 @@ def run(group):
         print(c.encode(record).decode(), flush=True)
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write(key(group) + "=" + c.encode(record).decode())
+        if state != "PASS":
+            diagnostic(group, cases, log, code, clean, before)
         c.need(state == "PASS", "Group failed or cleanup incomplete")
 
 
@@ -82,6 +106,40 @@ def aggregate(expected, matrix, outputs):
     return dict(result, evidence="pr-diagnostic-only", scope=expected, matrix=matrix)
 
 
+def coverage():
+    # Keep group credits separate from admission. Only the final verdict gates CI.
+    phase = "checkout"
+    expected = {}
+    matrix = os.environ.get("MATRIX_RESULT", "invalid")
+    report = None
+    try:
+        expected = scope()
+        phase = "receipts"
+        outputs = json.loads(os.environ["RECEIPTS"])
+        c.need(isinstance(outputs, dict), "Invalid receipt map")
+        report = aggregate(expected, matrix, outputs)
+        phase = "dependencies"
+        report["archives"] = os.environ["ARCHIVES_RESULT"]
+        report["preflight"] = os.environ["PREFLIGHT_RESULT"]
+        if report["archives"] != "success" or report["preflight"] != "success":
+            report["verdict"] = "FAIL"
+        phase = "admission"
+        report["evidence"] = admission()
+    except (KeyError, TypeError, ValueError, OSError, subprocess.CalledProcessError) as error:
+        if report is None:
+            report = aggregate(expected, matrix, {})
+        # No exception text, URL, raw input, headers or child-process output.
+        reason = "invalid-input"
+        if isinstance(error, urllib.error.HTTPError):
+            reason = "github-http-" + str(error.code)
+        elif isinstance(error, OSError):
+            reason = "io-error"
+        elif isinstance(error, subprocess.CalledProcessError):
+            reason = "command-failed"
+        report.update(verdict="FAIL", evidence="unverified", failurePhase=phase, reason=reason)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["run", "aggregate", "preflight"])
@@ -93,16 +151,7 @@ def main():
         return
     if args.action == "run":
         return run(args.group)
-    try:
-        report = aggregate(scope(), os.environ["MATRIX_RESULT"], json.loads(os.environ["RECEIPTS"]))
-        report["evidence"] = admission()
-        report["archives"] = os.environ["ARCHIVES_RESULT"]
-        report["preflight"] = os.environ["PREFLIGHT_RESULT"]
-        if report["archives"] != "success" or report["preflight"] != "success":
-            report["verdict"] = "FAIL"
-    except (KeyError, TypeError, ValueError, OSError, subprocess.CalledProcessError):
-        report = aggregate({}, "invalid", {})
-    c.emit(report)
+    c.emit(coverage())
 
 
 if __name__ == "__main__":

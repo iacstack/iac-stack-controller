@@ -15,7 +15,7 @@ oci = runpy.run_path(str(ROOT / ".github/ci/native-oci.py"))
 SHA = "1" * 40
 
 
-def make_layout(layout, arch, bad_subject=False):
+def make_layout(layout, arch, bad_subject=False, version="v0.8.6"):
     folder = layout / "blobs/sha256"
     folder.mkdir(parents=True)
 
@@ -26,7 +26,7 @@ def make_layout(layout, arch, bad_subject=False):
         return dict(digest="sha256:" + digest, size=len(raw))
 
     config = blob(dict(os="linux", architecture=arch, config=dict(Labels={
-        "org.opencontainers.image.revision": SHA, "org.opencontainers.image.version": "v0.8.6"})))
+        "org.opencontainers.image.revision": SHA, "org.opencontainers.image.version": version})))
     image = blob(dict(config=config, layers=[blob({"test": arch})]))
     image["platform"] = dict(os="linux", architecture=arch)
     layers = []
@@ -45,8 +45,23 @@ def make_layout(layout, arch, bad_subject=False):
     return folder / config["digest"][7:]
 
 
-@patch.dict(os.environ, GITHUB_SHA=SHA)
+@patch.dict(os.environ, GITHUB_SHA=SHA, VERSION="v0.8.6")
 class NativeIndex(unittest.TestCase):
+    def test_native_release_boundary_and_labels(self):
+        gate = runpy.run_path(str(ROOT / ".github/ci/release-gate.py"))
+        self.assertNotIn("runner-ansible", gate["targets_for"]("v0.8.5"))
+        for version in ("v0.8.6", "v0.8.7", "v0.8.10", "v0.9.0", "v1.0.0"):
+            self.assertEqual(gate["targets_for"](version), set(oci["TARGETS"]) | {"chart"})
+        for bad in ("latest", "v0.8.07", "0.8.7", "v0.8.7 "):
+            with self.assertRaises(ValueError):
+                gate["targets_for"](bad)
+        with tempfile.TemporaryDirectory() as tmp:
+            layout = Path(tmp) / "controller"
+            make_layout(layout, "arm64", version="v0.8.7")
+            oci["inspect"](layout, "arm64", version="v0.8.7")
+            with self.assertRaisesRegex(ValueError, "Image identity mismatch"):
+                oci["inspect"](layout, "arm64", version="v0.8.6")
+
     def test_native_package_arch_and_source_coverage(self):
         with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
             from source_artifact_inventory import package_rows

@@ -3,6 +3,8 @@
 import argparse
 import json
 import re
+import time
+import urllib.error
 import urllib.request
 
 import cycle as c
@@ -13,8 +15,22 @@ REF = "refs/heads/" + c.BRANCH
 
 
 def api(path):
-    with urllib.request.urlopen("https://api.github.com/repos/" + REPO + "/" + path, timeout=30) as response:
-        return json.load(response)
+    # Retry only transient reads. Never retry a protection or identity mismatch.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen("https://api.github.com/repos/" + REPO + "/" + path, timeout=30) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if attempt == 2 or error.code not in {408, 429, 500, 502, 503, 504}:
+                raise
+            delay = int(error.headers.get("Retry-After", 2 ** attempt))
+            if not 0 <= delay <= 30:
+                raise
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 2:
+                raise
+            delay = 2 ** attempt
+        time.sleep(delay)
 
 
 def current(sha, tree, get):

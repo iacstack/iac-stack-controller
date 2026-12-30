@@ -107,6 +107,81 @@ def required(profile, selected=()):
     return set(inventory("tekton", selected)) | {"setup", "cleanup"}
 
 
+def failure_detail(path, cases):
+    """Never copy free text from child commands to the public receipt."""
+    case, reason = "setup", "unclassified"
+    with path.open(errors="replace") as stream:
+        for raw in stream:
+            line = raw.rstrip()
+            match = MARKER.fullmatch(line)
+            if match and match[1] == "FAIL":
+                name = match[2]
+                if match[3] + "/" + name in cases:
+                    name = match[3] + "/" + name
+                check = match[6]
+                if name in cases:
+                    case = name
+                if check in {"scenario", "lab_removed", "ownership_unconfirmed", "isolated_kind"} or re.fullmatch(r"line_[0-9]{1,4}", check):
+                    reason = check
+                break
+            if line.startswith("FAIL "):
+                name = line[5:].partition(":")[0]
+                if name in cases:
+                    case = name
+                    reason = "scenario"
+                    break
+    return case, reason
+
+
+# Only fixture names and stage labels, never actual resource identifiers or log values.
+DETAIL = (r"(?:manual|direct|checkov|combined|opa|native|expire|unknown)-"
+          r"(?:plan|apply|validate|approval|authorize|checkov|opa|unknown)-"
+          r"(?:toolchain|command|claim-api|claim-timeout|claim-rejected|provider|permission|artifact|image|download|timeout|unknown)")
+
+
+def safe_trace(path):
+    """Only a source location and a fixed error category, never a command or payload."""
+    location = "unknown"
+    recipe = stage = cause = "unknown"
+    with path.open(errors="replace") as stream:
+        for raw in stream:
+            line = raw.rstrip()
+            frame = re.fullmatch(r'  File "[^"]*/tests/e2e/(?:parity/)?(lab|run|suite|roles|ondemand_governance)\.py", line ([0-9]{1,4}), in .*', line)
+            start = re.match(r"Managed test diagnostics: compose-(manual|direct|checkov|combined|opa|native|expire) ", line)
+            if start:
+                recipe = start[1]
+            if recipe != "unknown":
+                node = re.match(r"node [^ ]+ (plan|apply|validate|approval|authorize|checkov|opa) (?:Failed|Error) ", line)
+                if node and stage == "unknown":
+                    stage = node[1]
+                if cause == "unknown":
+                    for key, value in (("Toolchain preparation", "toolchain"), ("command not found", "command"),
+                                       ("confirmar o claim na API", "claim-api"),
+                                       ("prazo para obter o claim", "claim-timeout"),
+                                       ("claim rejeitado", "claim-rejected"), ("provider", "provider"), ("forbidden", "permission"),
+                                       ("permission denied", "permission"), ("failed to load artifacts", "artifact"),
+                                       ("ImagePull", "image"), ("download", "download"), ("timeout", "timeout")):
+                        if key in line:
+                            cause = value
+                            break
+            site = re.fullmatch(r"SCENARIO (run_[0-9]{1,4})", line)
+            if site:
+                location = site[1]
+            if frame:
+                location = frame[1] + "_" + frame[2]
+            if line.startswith(("FAIL ", "AssertionError", "RuntimeError:", "subprocess.CalledProcessError:", "TimeoutError:")):
+                if recipe != "unknown":
+                    return "-".join((recipe, stage, cause))
+                for token, label in (("helm upgrade", "helm-upgrade"), ("helm install", "helm-install"),
+                                     ("docker build", "docker-build"), ("kubectl", "kubectl"),
+                                     ("Tempo esgotado", "timeout"), ("timeout", "timeout"),
+                                     ("AssertionError", "assertion"), ("not found", "not-found")):
+                    if token in line:
+                        return location + "-" + label
+                return location + "-failure"
+    return location + "-unknown"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("profile", choices=PROFILES)
@@ -145,6 +220,11 @@ def main():
         if subprocess.check_output(["kind", "get", "clusters"], text=True).strip():
             raise SystemExit("Kind cleanup incomplete")
         if code or failed:
+            # The Tekton driver keeps a separate bounded reporter and private trace.
+            source = dest / "private.log"
+            if profile.startswith("tekton-"):
+                source = next(dest.glob("iacstack-rfc005-007-tekton-*/private.log"), source)
+            print("SOURCE " + safe_trace(source), flush=True)
             raise SystemExit(f"Failed {profile} with exit {code}. Review the last bounded assertion.")
         missing = required(profile, selected) - passed
         if missing:

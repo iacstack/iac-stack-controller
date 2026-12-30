@@ -7,6 +7,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"regexp"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"strings"
 	"time"
 )
@@ -55,7 +56,7 @@ func (h HistoryConfig) limits() (int, time.Duration) {
 
 // Receipts are projections, never a source of retry or claim authority.
 func makeReceipt(run M, check bool) M {
-	item := fields(run, "sequence", "attempt", "trigger", "origin", "intentHash", "scheduledAt", "startedAt", "finishedAt", "observationEndedAt", "reason", "closure", "composition")
+	item := fields(run, "sequence", "attempt", "trigger", "origin", "intentHash", "scheduledAt", "startedAt", "finishedAt", "observationEndedAt", "reason", "closure", "composition", "nativePhase")
 	intent, profile := obj(run["intent"]), obj(run["integration"])
 	item["generation"] = intent["generation"]
 	item["operation"] = intent["operation"]
@@ -132,6 +133,14 @@ func (r *Reconciler) recordReceipt(o *unstructured.Unstructured, status M, run M
 	run["historyRecorded"] = item["id"]
 	for _, prev := range arr(h["items"]) {
 		if obj(prev)["id"] == item["id"] {
+			prior := obj(prev)
+			for _, key := range []string{"reason", "outcome", "closure", "intentHash", "operation"} {
+				if prior[key] != nil && prior[key] != item[key] {
+					h["partial"] = true
+					h["reason"] = "HistoryGap"
+					break
+				}
+			}
 			return
 		}
 	}
@@ -163,7 +172,12 @@ func (r *Reconciler) historyTransition(o *unstructured.Unstructured, old, next M
 	}
 	run, prior := obj(next["execution"]), obj(old["execution"])
 	if run["sequence"] != prior["sequence"] {
-		freezeParent(o, run)
+		if r.Platform.Composition.Enabled {
+			freezeParent(o, run)
+		}
+		if request := obj(next["lastReconcileRequest"]); request["workflow"] != nil && request["workflow"] == run["workflow"] {
+			run["reconcileRequest"] = fields(request, "name", "uid")
+		}
 	}
 	if attemptEnd(run) != "" && (attemptEnd(prior) == "" || prior["sequence"] != run["sequence"]) {
 		r.recordReceipt(o, next, run, false)
@@ -211,7 +225,14 @@ func (r *Reconciler) saveStatus(ctx context.Context, o *unstructured.Unstructure
 	err := r.Status().Update(ctx, o)
 	if apierrors.IsRequestEntityTooLargeError(err) {
 		status := obj(o.Object["status"])
-		if status["executionHistory"] != nil {
+		if status["executionHistory"] != nil && r.Platform.History.Enabled {
+			live := stackObject()
+			if readErr := r.Reader.Get(ctx, client.ObjectKeyFromObject(o), live); readErr != nil {
+				return readErr
+			}
+			if live.GetUID() != o.GetUID() || live.GetResourceVersion() != o.GetResourceVersion() {
+				return err
+			}
 			// Only retry a definitive size refusal on the same resourceVersion.
 			status["executionHistory"] = M{"schema": "iacstack.io/history/v1", "stackUID": string(o.GetUID()), "partial": true, "reason": "HistoryGap", "nextOrdinal": obj(status["executionHistory"])["nextOrdinal"]}
 			return r.Status().Update(ctx, o)

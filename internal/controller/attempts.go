@@ -181,6 +181,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 		reason = "RunSucceeded"
 	}
 	run["finishedAt"], run["result"], run["reason"], run["phase"] = r.stamp(), resultKind, reason, string(phase)
+	if r.Platform.History.Enabled && w != nil && w.UID == run["workflowUID"] {
+		run["nativePhase"] = string(w.Phase)
+	}
 	if reason == "OutcomeUncertain" || w == nil {
 		run["observationEndedAt"] = run["finishedAt"]
 		delete(run, "finishedAt")

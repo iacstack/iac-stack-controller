@@ -1,6 +1,6 @@
 # Feature candidates — unscheduled opportunity backlog
 
-This is a living inventory of possible improvements for the IaC Stack ecosystem. **Candidates are not planned releases, delivery commitments, support claims or v1.0 acceptance criteria.** No dates or target versions are assigned. A candidate may be accepted, reshaped, deferred indefinitely or rejected after feedback from actual adopters. The [product roadmap](product-roadmap.md) remains the source of truth for committed work.
+This is a living inventory of possible improvements for the IaC Stack ecosystem. **Unprioritized candidates are not planned releases, delivery commitments, support claims or v1.0 acceptance criteria.** Explicitly promoted candidates are marked and tracked in the product roadmap; no dates or target versions are assigned to the remaining candidates. A candidate may be accepted, reshaped, deferred indefinitely or rejected after feedback from actual adopters. The [product roadmap](product-roadmap.md) remains the source of truth for committed work.
 
 ## How to evaluate a candidate
 
@@ -63,6 +63,8 @@ This is a living inventory of possible improvements for the IaC Stack ecosystem.
 **Boundary:** never automatically force-unlock, rerun an uncertain apply or infer correctness from process termination alone. Avoid storing credentials or raw backend state. Reuse existing retry eligibility and closure semantics.
 
 ### FC-007 — Bounded execution receipts and history
+
+**Planned v0.9.0 scope.** See the [v0.9.0 roadmap](roadmap-v0.9.0-platform-intent.md#6-bounded-execution-history--operational-receipts) for implementation boundaries and acceptance. The original candidate is retained here for traceability.
 
 **Problem:** stack status summarizes the current or most recent attempt. Prior execution history depends on retained workflow/request records and artifact/log retention, which may differ between engines and installations.
 

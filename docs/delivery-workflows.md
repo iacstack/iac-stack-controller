@@ -17,8 +17,7 @@ no authority today. A dash means no standalone run was returned.
 
 | File | Class | Incoming events or callers | Sample |
 | --- | --- | --- | --- |
-| hosted-distribution.yml | Encrypted build | PR read-only checks, protected main dispatch | - |
-| hosted-promotion.yml | Reviewed promotion | Protected main dispatch with exact G2 digest | - |
+| hosted-distribution.yml | Stable platform release | Read-only PR checks, protected main dispatch | - |
 | hosted-custody-check.yml | Proposed diagnostic | PR, inert native custody fixtures | 52631245563 |
 | validate.yml | Standard | PR, push, manual, container-images, release-candidate | 52332606463 |
 | iacstack-kind-e2e.yml | Standard / internal | Daily 05:00 UTC, manual, validate, container-images | 52308505170 |
@@ -83,63 +82,35 @@ agendamentos, retenção e restauração. Em divergência, interrompa a migraç�
 e restaure o chamador anterior por revisão. O laboratório EKS continua sob
 responsabilidade de quem abriu a sessão.
 
-## Hosted distribution review for v0.8.7
+## Hosted distribution from v0.8.7
 
-This proposal needs review before use. On a public repository the PR jobs
-use standard GitHub-hosted workers and read permissions. They check native
-CLI installation with disposable ZIPs and re-evaluate the original receipts.
-No PR artifact is eligible for distribution.
+After qualification, a maintainer dispatches **Hosted Controller distribution**
+on protected main with the stable version, the full main commit and one phase.
+This dispatch authorizes publication of that pair. No second approval, custody
+key or waiting job is required. The build has read access. The publication job
+uses the main-only `controller-release` environment. Only Linux writes packages.
 
-1. Review the reconciliation job and compare the full delivery delta against
-   `tools/delivery/087-delivery-paths.txt`. Run
-   `python3 -B tools/delivery/reconcile.py` with read access to Actions.
-   The fixed protected push 52619877286 attempt 1 remains **failed**.
-   The separate decision compares each group with the aggregator inputs,
-   checks archive and preview jobs and binds all 146 IDs and eight cleanups.
-   It credits only that source tree. A missing log, rerun, changed protected
-   head, changed workflow or differing receipt blocks reuse. No check is
-   written or overridden. Required GitHub checks must independently pass.
-2. Review and integrate the delivery stack through normal PRs. Record the
-   merged candidate SHA/tree, successful same-tree PR CI run (productCI)
-   and bilingual Document review. In a separate protected PR add only
-   `licensing/release-scopes/v0.8.7.json`. Follow release-gate.py scope_check
-   and distribution.py select. Bind sourceRun 52619877286, sourceAttempt 1,
-   sourceDecisionSHA256 from the decision, four push integration jobs,
-   six packaged cases, four image names, both Linux platforms and all six CLI
-   platforms. The new scope supersedes the prior single-run G1. Record
-   `"publicationOrder": ["linux", "windows", "darwin"]` exactly. The reviewed
-   candidate must retain the prior scope byte for byte. The new scope is the
-   only change in the subsequent protected PR. Record the explicit cloud exclusion. This requires review of
-   the evidence reuse and delivery changes. A partial approval cannot dispatch.
-3. Verify the controller-release environment is restricted to protected main.
-   Check repository release immutability before authorizing Linux. Appending
-   assets to an immutable release is unsupported. Keep all protections in place.
-   Configure [encrypted custody](hosted-native-custody.md) first.
-   Dispatch **Hosted Controller distribution** on main for v0.8.7, phase
-   `linux`. It finishes after both native producers complete their checks
-   and the review packet and encrypted transports are stored for seven days.
-4. Before the first expiry, review the packet, payload evidence, security,
-   notices, corresponding source and phased availability in the release notes.
-   Add only `licensing/artifact-reviews/v0.8.7-<packetSHA256>.json` through
-   protected review. Include the exact packet under packet, the releaseNotes
-   with tag and full candidate SHA, and all release-gate.py review_check
-   fields. Each phase requires its own successful build and G2.
-5. Dispatch **Hosted Controller promotion** on main with the same phase,
-   version and exact packet SHA-256. Promotion verifies the original build,
-   all restored inventories and G2. It publishes and checks corresponding
-   source anonymously before publishing the Linux ZIPs, chart and four
-   dual-architecture images. Check Latest and anonymous downloads.
-   After a partial write inspect existing objects before any recovery.
+```bash
+gh workflow run hosted-distribution.yml --ref main -f version="$VERSION" -f revision="$REVISION" -f phase=linux
+```
 
-6. Once Linux is Latest and anonymously verified, dispatch `windows` on
-   protected main. After Windows promotion succeeds repeat both steps for `darwin`. Each adds
-   exactly two native ZIPs and two distinct metadata files to the same
-   release after its own review. No rebuild of Linux, registry write, tag
-   change or removal of previous assets is part of these jobs. Every previous
-   phase requires the original approved packet, successful run, same scope,
-   same source and matching public assets. Do not change main between phases
-   except for each required G2 record. A partial upload stops the next
-   phase. Inspect it and seek reviewed recovery without overwriting files.
+For v0.8.7 the accepted product remains unchanged from b44feb69. The protected
+Kind evidence from 52619877286 was reconciled separately (146 cases and eight
+cleanups). The original aggregator conclusion remains failed. The release
+job does not repeat those cases. Required PR checks remain independent.
+
+Each native job packages its own ZIP with notices and provenance. The Linux
+pair also produces four OCI layouts per CPU. AMD64 packages Helm and the
+corresponding source. Actions retains public distribution files for seven
+days. After both jobs succeed the publisher assembles the indexes, publishes
+corresponding source before registry binaries, and uploads the complete Linux
+CLI set to a draft before marking Latest. Verify the public chart and assets.
+
+Repeat the dispatch with the same version and revision for `windows`, then
+`darwin`. Each adds its own pair and metadata without rebuilding Linux.
+If a run stops after a write, inspect the existing tag, registry and release
+assets before recovery. Never replace published bytes or rerun a job with
+artifacts from another attempt.
 
 | Phase | Krew manifest | Checksums |
 | --- | --- | --- |

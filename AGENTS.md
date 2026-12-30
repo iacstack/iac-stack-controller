@@ -1,6 +1,8 @@
 # Controller development guide
 
-**Current operator entry point.** Follow the [Controller delivery cycle](docs/release-cycle.md) for PR routing, source qualification, the private Actions build, artifact acceptance, G2, promotion and documentation. Earlier release-specific commands below describe their original versions.
+**Stable Controller releases from v0.8.7.** Follow the [platform release workflow](docs/delivery-workflows.md#hosted-distribution-from-v087). The maintainer dispatch on protected main authorizes direct distribution of that version and platform pair. Keep mandatory license notices, corresponding sources and provenance. Only public distributables may be uploaded. Historical private packaging and G2 instructions do not apply to this workflow.
+
+**Historical operator entry point.** Follow the [Controller delivery cycle](docs/release-cycle.md) for PR routing, source qualification, the private Actions build, artifact acceptance, G2, promotion and documentation. Earlier release-specific commands below describe their original versions.
 
 This repository owns the Kubernetes-native IaC lifecycle coordinator. It does not own the execution engine, infrastructure state, policy evaluation, GitOps, Backstage or MCP. Do not add cross-product changes implicitly.
 

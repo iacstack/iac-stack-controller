@@ -25,7 +25,7 @@ def limited():
     path = l.D / "reader-config"
     previous = os.environ["KUBECONFIG"]
     try:
-        with path.open("x", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
+        with open(path, "x", opener=lambda path, flags: os.open(path, flags, 0o600)) as f:
             json.dump(config, f)
         os.environ["KUBECONFIG"] = str(path)
         yield

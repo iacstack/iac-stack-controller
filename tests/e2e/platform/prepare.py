@@ -1,0 +1,24 @@
+"""Extend only the disposable parity test source and runner in RUNNER_TEMP."""
+import os
+from pathlib import Path
+
+if Path.cwd() != Path(os.environ["D"]) / "tree":
+    raise RuntimeError("Expected a disposable source tree")
+p = Path("tests/e2e/parity")
+build = p / "build.sh"
+src = build.read_text()
+assert src.count("\nTF\n") == 1
+build.write_text(src.replace("\nTF\n", """
+output "db" { value = split(":", var.message)[0] }
+output "db_list" { value = [split(":", var.message)[0]] }
+output "compute" { value = { pool = try(split(":", var.message)[1], "default") } }
+TF
+"""))
+with (p / "overlay.py").open("a") as f:
+    f.write(r"""
+edit("scripts/helpers/execution-context.sh",
+     "^compose-[a-z][a-z0-9-]{0,29}$",
+     "^(compose-[a-z][a-z0-9-]{0,29}|iacsc-[a-z0-9-]+-[a-f0-9]{20})$")
+edit("scripts/apply.sh", "  iacstack result --outcome Verified --outputs-sha256",
+     '  "$IAC_ENGINE" output -json | iacstack result --outcome Verified --collect-outputs --outputs-sha256')
+""")

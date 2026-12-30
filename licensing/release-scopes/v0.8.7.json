@@ -4,8 +4,8 @@
   "gate": "G1",
   "version": "v0.8.7",
   "previousVersion": "v0.8.5",
-  "candidateSHA": "6c84f733673aa0b31460a302b6800f7eecdb6d25",
-  "candidateTree": "937c290e7f7ffbb35249faf4117accfbe8253c6b",
+  "candidateSHA": "b44feb69ac63bd006f3c9f2c96e416c279e0201f",
+  "candidateTree": "be02b2f7cadd483686f7b71d558cd0ec947416a2",
   "distributionModel": "free-self-hosted-no-linked-paid-service-support",
   "cliPlatforms": [
     "darwin/amd64",
@@ -117,16 +117,16 @@
   "sourceRun": 52619877286,
   "sourceAttempt": 1,
   "sourceDecisionSHA256": "21444a3d5a98d50889e86f3c096d96479fcf951536d85952f723186f88557cbd",
-  "productCI": 52667685036,
+  "productCI": 52678436452,
   "documentation": {
     "status": "PASS",
-    "candidateSHA": "6c84f733673aa0b31460a302b6800f7eecdb6d25",
+    "candidateSHA": "b44feb69ac63bd006f3c9f2c96e416c279e0201f",
     "languages": [
       "en",
       "pt-br"
     ],
     "upgradeReviewed": true,
     "contractReviewed": true,
-    "reportSHA256": "bb159089e3ca790c16fdfd41b9c1361e6231d586183bf5ce405bedaac0b126b0"
+    "reportSHA256": "2e167c87d5e3fbf75dc06ebb5bc4f71f65522a1dd39000f4d78e3551dab1f827"
   }
 }

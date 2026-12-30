@@ -104,11 +104,19 @@ No PR artifact is eligible for distribution.
    `licensing/release-scopes/v0.8.7.json`. Follow release-gate.py scope_check
    and distribution.py select. Bind sourceRun 52619877286, sourceAttempt 1,
    sourceDecisionSHA256 from the decision, four push integration jobs,
-   six packaged cases, four image names, both Linux platforms and six CLI
-   platforms. Record the explicit cloud exclusion. This requires review of
+   six packaged cases, four image names, both Linux platforms and all six CLI
+   platforms. The new scope supersedes the prior single-run G1. Record
+   `"publicationOrder": ["linux", "windows", "darwin"]` exactly. The reviewed
+   candidate must retain the prior scope byte for byte. The new scope is the
+   only change in the subsequent protected PR. Record the explicit cloud exclusion. This requires review of
    the evidence reuse and delivery changes. A partial approval cannot dispatch.
 3. Verify the controller-release environment is restricted to protected main.
-   Run **Hosted Controller distribution** once from protected main, v0.8.7.
+   Check repository release immutability before authorizing Linux. Appending
+   assets to an immutable release is unsupported. Keep all protections in place.
+   Dispatch **Hosted Controller distribution** on main for v0.8.7, phase
+   `linux`. This phase publishes the two Linux ZIPs, chart, source and four
+   dual-architecture images after Linux G2. Include the phased availability
+   and manifest filenames in the reviewed release notes.
    Each native disk retains its own bytes. Linux workers run package-specific
    acceptance including the v0.8.5 upgrade and rollback on AMD64. Only
    bounded receipt metadata and the review packet leave the workers before G2.
@@ -120,8 +128,32 @@ No PR artifact is eligible for distribution.
    fields. bundleIndexSHA256 here identifies the ordered transport hashes.
    If verification is incomplete, let the workers expire. A new dispatch
    needs fresh packet review. No approval or release record is supplied here.
+   Each phase has its own run, first attempt, pair of native producers and
+   separate G2. Never borrow an archive or receipt from another run.
 5. After G2 all producers rehash. The source job verifies public anonymous
    access before binary export. Publication rechecks the assembled bundle,
    chart render, OCI indexes, both architectures, CLI downloads and Latest.
    A failure after a public write requires inspection of existing objects
    before recovery. Never overwrite a published version or reuse another run.
+
+6. Once Linux is Latest and anonymously verified, dispatch `windows` on
+   protected main. After that run succeeds dispatch `darwin`. Each adds
+   exactly two native ZIPs and two distinct metadata files to the same
+   release after its own review. No rebuild of Linux, registry write, tag
+   change or removal of previous assets is part of these jobs. Every previous
+   phase requires the original approved packet, successful run, same scope,
+   same source and matching public assets. Do not change main between phases
+   except for each required G2 record. A partial upload stops the next
+   phase. Inspect it and seek reviewed recovery without overwriting files.
+
+| Phase | Krew manifest | Checksums |
+| --- | --- | --- |
+| Linux | `iacstack.yaml` | `kubectl-iacstack-SHA256SUMS` |
+| Windows | `iacstack-windows.yaml` | `kubectl-iacstack-windows-SHA256SUMS` |
+| macOS | `iacstack-darwin.yaml` | `kubectl-iacstack-darwin-SHA256SUMS` |
+
+**Disponibilidade da CLI em português.** A v0.8.7 começa com Linux AMD64 e ARM64.
+Windows vem em seguida e macOS por último, cada um nas mesmas duas arquiteturas.
+Antes de instalar, confira se os arquivos do seu sistema já estão na release
+e valide o ZIP com a lista de hashes da linha correspondente. Cada manifesto
+Krew cobre apenas o seu sistema. Uma etapa pendente não indica suporte publicado.

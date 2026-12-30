@@ -39,7 +39,7 @@ class Distribution(unittest.TestCase):
 
     def test_no_pr_authority(self):
         with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request"):
-            for action in ("select", "stage", "source", "export", "publish"):
+            for action in ("select", "stage", "source", "export", "publish", "append"):
                 with self.assertRaises(ValueError):
                     d.main(action)
 
@@ -77,15 +77,69 @@ class Distribution(unittest.TestCase):
                     native["upstreamSHA256"] = d.hash_json(up)
         with patch.dict(d.g["manifest_check"].__globals__, is_native=lambda v: v == fixtures.V):
             data = d.packet(rows, f.identity)
-        self.assertEqual(data["cliAssets"], f.frozen["cliAssets"])
         self.assertEqual(data["digests"], f.frozen["digests"])
         self.assertEqual(data["originalCoverage"], "failure")
-        rows["windows/arm64"]["client"]["cleanInstall"] = False
-        with self.assertRaisesRegex(ValueError, "Incomplete CLI"):
-            d.packet(rows, f.identity)
-        del rows["windows/arm64"]
-        with self.assertRaisesRegex(ValueError, "Missing native"):
-            d.packet(rows, f.identity)
+        self.assertEqual(set(data["cliAssets"]), {"iacstack.yaml", "kubectl-iacstack-SHA256SUMS"} |
+                         {name for name in f.frozen["cliAssets"] if "-linux-" in name})
+        prior = dict(assets=data["cliAssets"].copy(), manifest=data["manifest"], releaseID=123,
+                     packets=[d.hash_json(data)])
+        for phase in ("windows", "darwin"):
+            clients = d.targets(phase)
+            zips = {}
+            rows = {}
+            for target in clients:
+                name = d.g["plugin"]["filename"](d.VERSION, target)
+                zips[name] = f.frozen["cliAssets"][name]
+                client = dict(client, platform=target, assetSHA256=zips[name])
+                rows[target] = dict(identity=f.identity, client=client, transport=h)
+            with patch.object(d, "CLIENTS", clients), patch.object(d, "PHASE", phase), patch.dict(
+                    os.environ, PRIOR=d.encode(prior).decode()):
+                extra = d.packet(rows, f.identity)
+                self.assertEqual(extra["prior"], prior)
+                self.assertEqual(len(extra["cliAssets"]), 4)
+                self.assertFalse(set(extra["cliAssets"]) & set(prior["assets"]))
+                files = d.k.metadata(zips, f.identity, system=phase)
+                manifest = d.json.loads(files[f"iacstack-{phase}.yaml"])
+                self.assertEqual([e["selector"]["matchLabels"]["os"] for e in manifest["spec"]["platforms"]],
+                                 [phase, phase])
+                with patch.dict(os.environ, PRIOR='{"packets":[]}'), self.assertRaises(ValueError):
+                    d.packet(rows, f.identity)
+                with patch.dict(os.environ, PRIOR=d.encode(dict(prior, assets=zips)).decode()), self.assertRaises(ValueError):
+                    d.packet(rows, f.identity)
+                rows[clients[1]]["client"]["cleanInstall"] = False
+                with self.assertRaisesRegex(ValueError, "Incomplete CLI"):
+                    d.packet(rows, f.identity)
+                del rows[clients[1]]
+                with self.assertRaisesRegex(ValueError, "Missing native"):
+                    d.packet(rows, f.identity)
+                prior["assets"].update(extra["cliAssets"])
+                prior["packets"].append(d.hash_json(extra))
+                client = dict(client, cleanInstall=True)
+        self.assertEqual(len(prior["assets"]), 12)
+        self.assertEqual({name: digest for name, digest in prior["assets"].items() if name.endswith(".zip")},
+                         {name: digest for name, digest in f.frozen["cliAssets"].items() if name.endswith(".zip")})
+
+    def test_wrong_release_or_immutable_or_changed_assets(self):
+        item = dict(tag_name=d.VERSION, draft=False, prerelease=False, immutable=False, id=4, assets=[])
+        with patch.dict(d.g, gh=lambda url: item if url == "releases/latest" else dict(sha="a"*40)):
+            self.assertEqual(d.current_release("a"*40, {}, 4), 4)
+            for change in (dict(immutable=True), dict(id=2), dict(prerelease=True), dict(tag_name="v0.8.5")):
+                with patch.dict(item, change), self.assertRaises(ValueError):
+                    d.current_release("a"*40, {}, 4)
+            with self.assertRaises(ValueError):
+                d.current_release("a"*40, {"lost.zip": fixtures.H}, 4)
+            with self.assertRaises(ValueError):
+                d.current_release("b"*40, {}, 4)
+
+    def test_scope_and_runner_order(self):
+        self.assertEqual(d.PHASES, ("linux", "windows", "darwin"))
+        self.assertEqual({t for p in d.PHASES for t in d.targets(p)}, d.g["plugin"]["SUPPORTED"])
+        for phase in d.PHASES:
+            self.assertEqual(len(d.RUNNERS[phase]), 2)
+            with patch.object(d, "PHASE", phase), self.assertRaises(ValueError):
+                d.previous_phases({}, [d.SCOPE]*4, None)
+        with self.assertRaises(ValueError):
+            d.targets("other")
 
 
 if __name__ == "__main__":

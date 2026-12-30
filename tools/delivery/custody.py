@@ -67,17 +67,23 @@ def owned(plan, arch, standalone=False):
     return [t for t in plan["clients"] if (t == "linux/arm64") == (arch == "arm64")]
 
 
-def metadata(hashes, identity):
+def metadata(hashes, identity, *, system=None):
     cli = gate["plugin"]
     plan = binding(identity)
+    if system is not None:
+        need(system in ("linux", "windows", "darwin"), "Unsupported delivery phase")
+        plan["clients"] = [system + "/" + arch for arch in CPUS]
     expected = {cli["filename"](plan["version"], t) for t in plan["clients"]}
     need(set(hashes) == expected, "Incomplete client set")
     for value in hashes.values():
         checksum(value)
     scope = dict(version=plan["version"], cliPlatforms=plan["clients"])
     manifest = cli["manifest_bytes"](scope, hashes)
-    checksums = cli["checksum_list"]({**hashes, cli["KREW"]: digest(manifest)})
-    return {cli["KREW"]: manifest, cli["CHECKSUMS"]: checksums}
+    name, sums = cli["KREW"], cli["CHECKSUMS"]
+    if system in ("windows", "darwin"):
+        name, sums = f"iacstack-{system}.yaml", f"kubectl-iacstack-{system}-SHA256SUMS"
+    checksums = cli["checksum_list"]({**hashes, name: digest(manifest)})
+    return {name: manifest, sums: checksums}
 
 
 def validate(receipt, arch, identity, *, standalone=False):
@@ -176,7 +182,7 @@ def measure(folder, arch, identity, *, standalone=False):
     return result
 
 
-def join(parts, identity, *, other_clients=None):
+def join(parts, identity, *, other_clients=None, linux_only=False):
     """Obtain the exact future index digests without transferring a single layer."""
     need(set(parts) == set(CPUS), "Both native producers required")
     first = parts["amd64"]
@@ -188,7 +194,10 @@ def join(parts, identity, *, other_clients=None):
     if other_clients is not None:
         need(not set(hashes).intersection(other_clients), "Duplicate ZIP producer")
         hashes.update(other_clients)
-    hashes.update({k: digest(v) for k, v in metadata(hashes, identity).items()})
+    if linux_only:
+        need(other_clients == {}, "Linux requires exactly its two native producers")
+    files = metadata(hashes, identity, system="linux" if linux_only else None)
+    hashes.update({k: digest(v) for k, v in files.items()})
     indexes = {"chart": first["chartOCI"]}
     for name in IMAGES:
         raw = oci["combine"]({arch: parts[arch]["descriptors"][name] for arch in CPUS})

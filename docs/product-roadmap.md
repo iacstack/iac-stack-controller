@@ -1,6 +1,6 @@
 # IaC Stack ecosystem roadmap
 
-> **Adoption first.** This is the unified strategy for IaC Stack Controller, CLI, IaC Policy Gate, Backstage and MCP. The two roadmap tracks below describe priorities and future opportunities, not release commitments, dates, support claims or automatic acceptance criteria. The historical roadmap and its detailed acceptance records remain preserved below.
+> **Adoption first.** This is the unified strategy for IaC Stack Controller, CLI, IaC Policy Gate, Backstage and MCP. The roadmap tracks below describe adoption priorities and future opportunities; the explicitly prioritized v0.9.0 milestone is planned scope, not a shipped capability, delivery date or automatic acceptance gate. The historical roadmap and its detailed acceptance records remain preserved below.
 
 IaC Stack is a contract-oriented Kubernetes controller for infrastructure provisioning and Day-2 operations. It lets engineers bring existing Terraform/OpenTofu modules, Ansible playbooks, scripts and native workflows into governed, observable execution without rewriting their automation. The controller reconciles intent and coordinates lifecycle; the registered workflow and runner own tool-specific execution, policies and verification. The state backend remains independent.
 
@@ -9,8 +9,19 @@ IaC Stack is a contract-oriented Kubernetes controller for infrastructure provis
 - Finish qualification of the 0.8.5 candidate without expanding its scope. Use its supported contract, once qualified, as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the candidate.
 - Explore the adoption potential of that contract before expanding the controller. Learn from real installation and integration obstacles. Prefer changes to examples, documentation, runners, CLI and clients wherever they solve the problem.
 - After this adoption work, decide from evidence whether an intermediate release is necessary or whether to proceed towards the first stable 1.0 release. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
-- Product opportunities are unscheduled and generally intended for consideration after stability is established. **Intelligent Planning & Drift** is the sole strategic initiative worth evaluating for earlier delivery if concrete adoption evidence justifies it; it is not a release gate. All other opportunities require their own prioritization and review.
+- Product opportunities are unscheduled and generally intended for consideration after stability is established. **Intelligent Planning & Drift** is the sole strategic initiative worth evaluating for earlier delivery if concrete adoption evidence justifies it; it is not a release gate. The explicitly prioritized v0.9.0 platform-intent milestone below is an additional exception; all other opportunities require their own prioritization and review.
 - Keep the ecosystem modular, preserve the execution contract and existing governance, and distinguish observed results from unknown or unverified behavior. No change of roadmap priority changes authorization, policy or qualification requirements.
+
+## Planned release v0.9.0 — Platform intent and catalog
+
+**Maintainer-prioritized milestone.** Introduce an optional, Kubernetes-native platform intent layer into the same IaC Stack Controller. A single new `PlatformRequest` CRD references a platform-owned, versioned Git catalog template. An independent reconciler within the existing controller validates the request, renders one or more ordinary `IaCStack` resources and observes their actual lifecycle. Direct `IaCStack` requests remain unchanged; Backstage, CLI and other clients can consume the same platform contract without owning its interpretation.
+
+- Declarative catalog with typed parameters, explicit bindings, approved workflow/module references and capability/Golden Path composition reusing current dependencies and typed outputs.
+- Stable request/template and child identity, version pinning, strict validation, namespace/group access, governance, actionable status and safe lifecycle behavior.
+- One product, one Helm installation, no new execution engine, separate catalog product or mandatory portal.
+- Coordinate CLI/documentation and Backstage compatibility; qualify with direct and catalog-driven Kind scenarios on Argo and Tekton. EKS is optional. This is a planned release scope, not a claim of shipped behavior; 0.8.7 release qualification and publication remain independent.
+
+**Detailed implementation scope and proposed contract:** [v0.9.0 Platform intent and catalog roadmap](roadmap-v0.9.0-platform-intent.md).
 
 ## Track 1 — Adoption roadmap
 

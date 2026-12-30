@@ -91,7 +91,13 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install PyYAML
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Isolated lab
-        run: bash tests/e2e/platform/run.sh up
+        run: |
+          if [[ "$GROUP" == original_tf ]]; then
+            sed '/python3 tests\/e2e\/platform\/prepare.py/a\    python3 tests/e2e/variants/state_suffix.py' tests/e2e/platform/run.sh > "$RUNNER_TEMP/numbered.sh"
+            bash "$RUNNER_TEMP/numbered.sh" up
+          else
+            bash tests/e2e/platform/run.sh up
+          fi
       - name: Targeted checks
         run: |
           export D="$RUNNER_TEMP/$LAB" CANDIDATE="$GITHUB_SHA"

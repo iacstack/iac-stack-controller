@@ -54,7 +54,7 @@ def watch(source, rv, rows):
     return proc
 
 
-def trace(cfg, source, targets, keys, first, change):
+def trace(cfg, source, targets, keys, first, change, downstream=v.downstream):
     v.features(cfg)
     l.new(source, value=first, outputs=keys)
     l.done(source)
@@ -63,12 +63,13 @@ def trace(cfg, source, targets, keys, first, change):
             l.new(n, dependsOn=[dict(name=source, checkOnOutputChange=True, checkOutputKeys=["db", "db_list"])])
         for n in targets[i:i + 2]:
             l.done(n)
-    before = v.downstream(targets)
+    before = downstream(targets)
     ids = {n: (m["uid"], m["generation"]) for n in targets for m in [get("iacstack", n)["metadata"]]}
     seen = set()
     for sequence, (cut, value) in enumerate([("normal", change), ("after", "third:alpha:4"),
                                               ("before", "fourth:alpha:5")], 1):
-        focus = targets[3]
+        # Keep the replacement from interrupting a second target or native submission.
+        focus = targets[-1]
         rows = []
         proc = watch(source, get("iacstack", source)["metadata"]["resourceVersion"], rows)
         if cut != "normal":
@@ -110,6 +111,11 @@ def trace(cfg, source, targets, keys, first, change):
             else:
                 initial = snapshot("stable-leader")
             if cut != "normal":
+                def isolated():
+                    others = [q for q in requests() if q["spec"]["stackRef"]["name"] != focus]
+                    return len(others) == 8 and all(q.get("status", {}).get("phase") == "Succeeded" for q in others)
+                wait(isolated, 240)
+                snapshot("isolated")
                 v.replace_leader()
                 snapshot("after-change")
         finally:
@@ -140,6 +146,9 @@ def trace(cfg, source, targets, keys, first, change):
             proc.wait(timeout=10)
         batch = wait(lambda: (items := requests()) and all(q.get("status", {}).get("phase") in
                      ("Succeeded", "Rejected", "Blocked", "Failed") for q in items) and items, 300)
+        for q in batch:
+            print("outcome", cut, digest, q["spec"]["stackRef"]["name"], q["metadata"]["uid"],
+                  q["status"].get("workflowUID"), q["status"].get("reason"))
         assert len(batch) == len(expected) == len({x["status"]["workflowUID"] for x in batch})
         for q in batch:
             t, up, st = q["spec"]["stackRef"], q["spec"]["upstream"], q["status"]
@@ -151,7 +160,7 @@ def trace(cfg, source, targets, keys, first, change):
             seen.add(st["workflowUID"])
             print("verified", cut, digest, t["name"], t["uid"], ids[t["name"]][1],
                   q["metadata"]["uid"], st["workflowUID"])
-        assert v.downstream(targets) == before and len(requests()) == len(expected)
+        assert downstream(targets) == before and len(requests()) == len(expected)
         print("PASS", cut, len(batch), "of 9", completed.get("dispatchReason", "confirmed"), digest)
 
 

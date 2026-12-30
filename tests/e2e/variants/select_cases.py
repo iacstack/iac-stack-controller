@@ -6,7 +6,7 @@ import re
 import subprocess
 
 K4 = {"legacy_upgrade", "parents", "graph", "revision", "history", "teardown"}
-K2 = {"events", "original", "legacy", "fleet", "fleet_enabled", "client", "loss", "queue", "readers", "limits"}
+K2 = {"events", "original", "original_tf", "legacy", "fleet", "fleet_enabled", "client", "loss", "queue", "readers", "limits"}
 ANSIBLE = {"stages"}
 here = Path(__file__).resolve().parent
 available = {group for group in K4 | K2 | ANSIBLE | {"native_cli"} if (here / (group + ".py")).is_file()}
@@ -25,7 +25,8 @@ else:
         selected.update(available - {"native_cli"})
 cases = [dict(group=g, driver=d, binary=b) for g in sorted(selected - {"native_cli"})
          for d in ("argo", "tekton") for b in ("terraform", "tofu")
-         if g in K4 or (g in K2 and (d == "argo") == (b == "terraform")) or
+         if g in K4 or (g in K2 and (d == "argo") == (b == "terraform") and
+                        (g != "original" or d == "tekton") and (g != "original_tf" or d == "argo")) or
          (g in ANSIBLE and b == "terraform")]
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
     print("native=" + str("native_cli" in selected).lower(), file=f)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Anonymous registry reads. No execution of foreign-architecture binaries."""
 import json
+import hashlib
 import os
 from pathlib import Path
 import runpy
@@ -44,7 +45,12 @@ with tempfile.TemporaryDirectory() as directory:
                     dest = home / (target + "-" + arch)
                     run("docker", "cp", cid + ":/usr/local/bin/iacstack", dest)
                     folder = "acceptance-cli" if arch == "amd64" else "acceptance-cli-arm64"
-                    need(dest.read_bytes() == (root / folder / "iacstack").read_bytes(), "Published CLI differs")
+                    if sys.argv[3:] == ["--hosted"]:
+                        inventory = root / "bundle/native" / arch / (target + "-inventory.json")
+                        accepted = json.loads(inventory.read_bytes())["binaries"]["usr/local/bin/iacstack"]
+                        need(hashlib.sha256(dest.read_bytes()).hexdigest() == accepted, "Published CLI differs")
+                    else:
+                        need(dest.read_bytes() == (root / folder / "iacstack").read_bytes(), "Published CLI differs")
                 finally:
                     run("docker", "rm", cid)
             print("Verified", tag, arch, config)

@@ -103,7 +103,7 @@ def verify_index(archive, names):
             raise ValueError("CLI license attribution differs")
 
 
-def package(candidate, bundle, scope, env):
+def package(candidate, bundle, scope, env, *, collector=None):
     version = scope["version"]
     assets = bundle / "kubectl-plugin"
     assets.mkdir(mode=0o700)
@@ -116,8 +116,11 @@ def package(candidate, bundle, scope, env):
             subprocess.run(["go", "build", "-mod=readonly", "-trimpath", "-buildvcs=false",
                             "-ldflags", "-s -w -X main.version=" + version,
                             "-o", str(binary), "./cmd/iacstack"], cwd=candidate, env=build_env, check=True)
-            subprocess.run(["bash", "scripts/collect-licenses.sh", str(folder / "legal"), "./cmd/iacstack"],
-                           cwd=candidate, env=build_env, check=True)
+            if collector is None:
+                subprocess.run(["bash", "scripts/collect-licenses.sh", str(folder / "legal"), "./cmd/iacstack"],
+                               cwd=candidate, env=build_env, check=True)
+            else:
+                collector(candidate, folder / "legal", build_env)
             references = compact_cli_notices(folder)
             metadata = subprocess.check_output(["go", "version", "-m", str(binary)], cwd=candidate, env=build_env)
             # The first line contains the ephemeral host path.

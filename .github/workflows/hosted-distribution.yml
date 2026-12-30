@@ -1,0 +1,220 @@
+name: Hosted Controller distribution
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/hosted-distribution.yml'
+      - 'tools/delivery/**'
+      - '.github/ci/release-cli.py'
+      - 'tests/release/test_distribution.py'
+  workflow_dispatch:
+    inputs:
+      version:
+        required: true
+        type: choice
+        options: [v0.8.7]
+permissions: {}
+concurrency:
+  group: ${{ github.event_name == 'workflow_dispatch' && 'publish-release' || format('hosted-check-{0}', github.run_id) }}
+  cancel-in-progress: false
+env:
+  VERSION: ${{ inputs.version || 'v0.8.7' }}
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  reconcile:
+    if: github.repository == 'iacstack/iac-stack-controller' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - run: python3 -B tests/release/test_distribution.py
+      - name: Independent receipt decision for the original attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B tools/delivery/reconcile.py | tee "$RUNNER_TEMP/decision.json"
+          cat "$RUNNER_TEMP/decision.json" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+  select:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'iacstack/iac-stack-controller'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      identity: ${{ steps.select.outputs.identity }}
+      candidate: ${{ steps.select.outputs.candidate }}
+      legal: ${{ steps.select.outputs.legal }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -m pip install PyYAML==6.0.3
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/delivery/distribution.py select
+  native:
+    needs: select
+    if: >-
+      always() && !cancelled() && github.repository == 'iacstack/iac-stack-controller' &&
+      (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && needs.select.result == 'success'))
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 35 || 345 }}
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, target: linux/amd64, cpu: amd64, key: linux-amd64}
+          - {runner: ubuntu-24.04-arm, target: linux/arm64, cpu: arm64, key: linux-arm64}
+          - {runner: macos-15-intel, target: darwin/amd64, cpu: amd64, key: darwin-amd64}
+          - {runner: macos-15, target: darwin/arm64, cpu: arm64, key: darwin-arm64}
+          - {runner: windows-2025, target: windows/amd64, cpu: amd64, key: windows-amd64}
+          - {runner: windows-11-arm, target: windows/arm64, cpu: arm64, key: windows-arm64}
+    env:
+      IDENTITY: ${{ needs.select.outputs.identity }}
+      LEGAL: ${{ needs.select.outputs.legal }}
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.cpu }}
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ needs.select.outputs.candidate || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Accept disposable plugin on native host
+        if: github.event_name == 'pull_request'
+        run: python -B tools/delivery/native_client.py
+      - if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
+        run: |
+          python -m pip install PyYAML==6.0.3
+          if [[ "$ARCH" == amd64 ]]; then bash .github/ci/hosted-080-tools.sh; fi
+          bash .github/ci/hosted-prereqs.sh tools
+      - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
+        run: |
+          python -B scripts/check-source-inputs.py
+          python -B scripts/check-license.py
+      - name: Build and accept once without registry credentials
+        if: github.event_name == 'workflow_dispatch'
+        run: python -B tools/delivery/distribution.py stage
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: metadata-${{ github.run_id }}-1-${{ matrix.key }}
+          path: ${{ runner.temp }}/distribution/receipt.json
+          retention-days: 1
+          if-no-files-found: error
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/delivery/distribution.py packet
+      - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ github.run_id }}-1
+          path: ${{ runner.temp }}/distribution/packet.json
+          retention-days: 1
+          if-no-files-found: error
+      - name: Require protected G2 and rehash this disk
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/delivery/distribution.py wait
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ready-${{ github.run_id }}-1-${{ matrix.key }}
+          path: ${{ runner.temp }}/distribution/ready/receipt.json
+          retention-days: 1
+          if-no-files-found: error
+      - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/delivery/distribution.py source-export
+      - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-${{ github.run_id }}-1-source
+          path: ${{ runner.temp }}/distribution/source/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+      - name: Wait for anonymous source proof before exporting approved bytes
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B tools/delivery/distribution.py export
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-${{ github.run_id }}-1-${{ matrix.key }}
+          path: ${{ runner.temp }}/distribution/export/
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+  source:
+    name: Publish approved source
+    needs: select
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: controller-release
+    timeout-minutes: 340
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    env:
+      IDENTITY: ${{ needs.select.outputs.identity }}
+      LEGAL: ${{ needs.select.outputs.legal }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: ${{ needs.select.outputs.candidate }}
+      - run: bash .github/ci/hosted-080-tools.sh
+      - run: python3 -B tools/delivery/distribution.py source
+        env:
+          GH_TOKEN: ${{ github.token }}
+  publish:
+    needs: [select, native, source]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: controller-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: write
+      packages: write
+    env:
+      IDENTITY: ${{ needs.select.outputs.identity }}
+      LEGAL: ${{ needs.select.outputs.legal }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          ref: ${{ needs.select.outputs.candidate }}
+      - run: |
+          bash .github/ci/hosted-080-tools.sh
+          sudo apt-get update
+          sudo apt-get install -y skopeo
+      - run: python3 -B tools/delivery/distribution.py publish
+        env:
+          GH_TOKEN: ${{ github.token }}

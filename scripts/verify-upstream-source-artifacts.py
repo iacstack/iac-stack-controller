@@ -343,6 +343,30 @@ def identity(bundle, manifest, raw):
             'version': manifest['version'], 'sourceSHA': manifest['source_sha'], 'sourceTree': manifest['source_tree']}
 
 
+def check_inventory(folder, name, arch, producer, config, manifest, notices, index, cli, engines, root):
+    key = arch + '/' + name
+    path = folder / (name + '-inventory.json')
+    record = read_json(path)
+    require(producer['inventories'][name] == digest_file(path) and record['config'] == config
+            and record['target'] == name and record['revision'] == manifest['source_sha']
+            and record['platform'] == 'linux/' + arch and record['notices'] == notices
+            and record['packages'] == index['expectedArtifacts'][key], 'Installed package or notice drift: ' + key)
+    hashes = record['binaries']
+    if name != 'controller':
+        cli.add(hashes['usr/local/bin/iacstack'])
+    if name in ('runner-terraform', 'runner-opentofu'):
+        engine = name.removeprefix('runner-')
+        row, = [x for x in engines if x['engine'] == engine and x['verifiedPlatform'] == record['platform']]
+        meta = read_json(root / row['inventory'])
+        binary = 'usr/local/bin/' + ('tofu' if engine == 'opentofu' else engine)
+        require(digest_file(root / row['inventory']) == row['inventorySHA256'] and
+                binary not in hashes and
+                meta['binarySHA256'] == row['binarySHA256'] == record['runtimeBinarySHA256'] and
+                digest_file(root / row['noticeBundle']) == meta['noticeBundle']['sha256'] ==
+                row['noticeBundleSHA256'], 'Engine source binding differs')
+    return len(record['packages'])
+
+
 def native_evidence(bundle, manifest, root, *, inspect_payload):
     import runpy
     native = runpy.run_path(str(root / '.github/ci/native-oci.py'))
@@ -376,27 +400,9 @@ def native_evidence(bundle, manifest, root, *, inspect_payload):
             path = layout / 'blobs/sha256' / original[7:]
             require(digest_file(path) == original[7:] and sorted(read_json(path)['manifests'], key=lambda x:x['digest']) ==
                     sorted(entries, key=lambda x:x['digest']), 'Native descriptors changed during assembly')
-            path = folder / (name + '-inventory.json')
-            record = read_json(path)
-            require(producer['inventories'][name] == digest_file(path) and record['config'] == config
-                    and record['target'] == name and record['revision'] == manifest['source_sha']
-                    and record['platform'] == 'linux/' + arch and record['notices'] == notices
-                    and record['packages'] == index['expectedArtifacts'][key], 'Installed package or notice drift: ' + key)
-            hashes = record['binaries']
-            if name != 'controller':
-                cli.add(hashes['usr/local/bin/iacstack'])
-            if name in ('runner-terraform', 'runner-opentofu'):
-                engine = name.removeprefix('runner-')
-                row, = [x for x in engines if x['engine'] == engine and x['verifiedPlatform'] == record['platform']]
-                meta = read_json(root / row['inventory'])
-                binary = 'usr/local/bin/' + ('tofu' if engine == 'opentofu' else engine)
-                require(digest_file(root / row['inventory']) == row['inventorySHA256'] and
-                        binary not in hashes and
-                        meta['binarySHA256'] == row['binarySHA256'] == record['runtimeBinarySHA256'] and
-                        digest_file(root / row['noticeBundle']) == meta['noticeBundle']['sha256'] ==
-                        row['noticeBundleSHA256'], 'Engine source binding differs')
+            installed = check_inventory(folder, name, arch, producer, config, manifest, notices, index, cli, engines, root)
             results[key] = dict(config=config, inventorySHA256=producer['inventories'][name],
-                                nativeIndex=original, installedPackages=len(record['packages']))
+                                nativeIndex=original, installedPackages=installed)
         require(len(cli) == 1 and HEX.fullmatch(next(iter(cli))), 'Native runner CLIs differ')
     require(producers[0] == producers[1], 'Mixed native producer attempts')
     payload = dict(indexSHA256=sha(raw), files=len(index['files']), bytes=sum(r['bytes'] for r in index['files']))

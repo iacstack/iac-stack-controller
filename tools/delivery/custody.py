@@ -60,8 +60,10 @@ def descriptor(row, arch):
     checksum(annotations["vnd.docker.reference.digest"], "sha256:")
 
 
-def owned(plan, arch):
+def owned(plan, arch, standalone=False):
     """The Linux ARM64 ZIP is produced and accepted on ARM64, never reconstructed on x64."""
+    if standalone:
+        return ["linux/" + arch]
     return [t for t in plan["clients"] if (t == "linux/arm64") == (arch == "arm64")]
 
 
@@ -78,7 +80,7 @@ def metadata(hashes, identity):
     return {cli["KREW"]: manifest, cli["CHECKSUMS"]: checksums}
 
 
-def validate(receipt, arch, identity):
+def validate(receipt, arch, identity, *, standalone=False):
     plan = binding(identity)
     primary = PRIMARY if arch == "amd64" else set()
     need(arch in CPUS and receipt["arch"] == arch and receipt["identity"] == identity and
@@ -94,14 +96,14 @@ def validate(receipt, arch, identity):
     if primary:
         for key in PRIMARY:
             checksum(receipt[key], "sha256:" if key.endswith("OCI") else "")
-    expected = {gate["plugin"]["filename"](plan["version"], t) for t in owned(plan, arch)}
+    expected = {gate["plugin"]["filename"](plan["version"], t) for t in owned(plan, arch, standalone)}
     need(set(receipt["cliAssets"]) == expected, "Wrong CLI producer set")
     for value in receipt["cliAssets"].values():
         checksum(value)
     need(len(encode(receipt)) <= 65536, "Oversize receipt")
 
 
-def measure(folder, arch, identity):
+def measure(folder, arch, identity, *, standalone=False):
     """Reopen native bytes, verify OCI contents and emit no paths, logs or raw reports."""
     plan = binding(identity)
     need(arch in CPUS, "Wrong CPU")
@@ -132,7 +134,7 @@ def measure(folder, arch, identity):
     report = read(local / "acceptance.json")
     required = {case for case in plan["acceptance"] if
                 case.startswith(("quickstart/" + arch + "/", "native/" + arch + "/")) or
-                case in {"cli/" + t for t in owned(plan, arch)} or
+                case in {"cli/" + t for t in owned(plan, arch, standalone)} or
                 (arch == "amd64" and case.startswith(("install/", "upgrade-rollback/")))}
     need(report["identity"] == identity and set(report["cases"]) == required, "Wrong acceptance coverage")
     for row in report["cases"].values():
@@ -143,7 +145,7 @@ def measure(folder, arch, identity):
     scope = dict(version=plan["version"], cliPlatforms=plan["clients"], **{k: identity[k] for k in SOURCE})
     folder = local / "kubectl-plugin"
     assets = {}
-    for target in owned(plan, arch):
+    for target in owned(plan, arch, standalone):
         path = folder / cli["filename"](plan["version"], target)
         cli["verify_archive"](path, scope, target, identity["run"], identity["attempt"])
         assets[path.name] = cli["checksum"](path)
@@ -170,19 +172,22 @@ def measure(folder, arch, identity):
                       upstreamSHA256=gate["sha"](local / "upstream.json"))
         need(result["sourceSHA256"] == src["source_archive_sha256"], "Source archive changed")
     need(before == digest(encode(gate["inventory"](local))), "Changed during measurement")
-    validate(result, arch, identity)
+    validate(result, arch, identity, standalone=standalone)
     return result
 
 
-def join(parts, identity):
+def join(parts, identity, *, other_clients=None):
     """Obtain the exact future index digests without transferring a single layer."""
     need(set(parts) == set(CPUS), "Both native producers required")
     first = parts["amd64"]
     for arch in CPUS:
         part = parts[arch]
-        validate(part, arch, identity)
+        validate(part, arch, identity, standalone=other_clients is not None)
         need(part["chartSHA256"] == first["chartSHA256"], "Different chart bytes")
     hashes = {k: v for part in parts.values() for k, v in part["cliAssets"].items()}
+    if other_clients is not None:
+        need(not set(hashes).intersection(other_clients), "Duplicate ZIP producer")
+        hashes.update(other_clients)
     hashes.update({k: digest(v) for k, v in metadata(hashes, identity).items()})
     indexes = {"chart": first["chartOCI"]}
     for name in IMAGES:
@@ -219,12 +224,18 @@ def hold(folder, arch, parts, identity, packet, trusted_read, *, timeout=5400, c
 
 def peer_receipt(arch, identity, run, attempt, get, download, *, timeout=300):
     """Read only this run's unique canonical metadata, while both disks still exist."""
+    need(arch in CPUS and run == identity["run"] and attempt == identity["attempt"], "Wrong peer identity")
+    name = f"custody-{run}-{attempt}-{arch}"
+    receipt = artifact(name, run, get, download, timeout=timeout)
+    validate(receipt, arch, identity)
+    return receipt
+
+
+def artifact(name, run, get, download, *, timeout):
     import io
     import json
     import zipfile
 
-    need(arch in CPUS and run == identity["run"] and attempt == identity["attempt"], "Wrong peer identity")
-    name = f"custody-{run}-{attempt}-{arch}"
     end = time.monotonic() + timeout
     previous = None
     while time.monotonic() < end:
@@ -250,7 +261,6 @@ def peer_receipt(arch, identity, run, attempt, get, download, *, timeout=300):
                 body = archive.read(entry)
             receipt = json.loads(body)
             need(encode(receipt) == body, "Noncanonical receipt")
-            validate(receipt, arch, identity)
             return receipt
-        time.sleep(5)
+        time.sleep(75)
     raise TimeoutError("No native peer receipt")

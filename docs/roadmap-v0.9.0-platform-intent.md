@@ -38,6 +38,12 @@ This is additive and optional, not a separate product, a new execution engine, o
 - Catalog support is optional through Helm configuration, with documented defaults and startup behavior. No catalog configuration must affect the existing direct path.
 - Introduce the new API at an appropriate initial API maturity independently of the product version and existing v1alpha1/v1beta1 compatibility. Preserve existing aliases including workflowRef and pipelineRef semantics; internally use the canonical workflowRef.
 
+### Architectural comparison: Crossplane
+
+Crossplane's [Composite Resource (XR), XRD and Composition](https://docs.crossplane.io/latest/composition/composite-resources/) pattern is a relevant reference: a platform defines an API and the composition behind it, then reconciles the generated resources and their observed state. IaC Stack Composition intentionally adopts that architectural principle, not Crossplane's specific API or implementation. The Git template describes both the exposed input schema and the desired child stack composition; the persistent IaCStackComposition instance is analogous to an XR, not the Crossplane Composition definition itself. The existing IaCStack children already use governed workflows for tool-specific execution and lifecycle.
+
+Do not require a generated CRD/XRD for each catalog offering, Crossplane providers, a second function pipeline, or a new resource-specific execution engine in v0.9.0. The distinction and advantage are that the platform can compose existing Terraform/OpenTofu modules, Ansible playbooks and other conforming automations without replacing its tools, state, policies or underlying execution workflows. The same composition is consumable through any IDP and the Kubernetes API. Use the [Composition revision model](https://docs.crossplane.io/latest/composition/composition-revisions/) as a design reference for pinned, explicit template upgrades and stable child identity, without importing the default behavior or adding Crossplane as a dependency.
+
 ## 2. Catalog definition (proposed)
 
 - The platform configures one or more explicitly approved catalog sources, with namespacing/scope, pinned revisions and read-only access as required. Requesters reference catalog entries by platform-assigned name and explicit version, not arbitrary Git URLs, refs, paths or credentials. Support public/private repositories without giving requester access to credentials. Document the catalog directory/layout and discovery behavior.

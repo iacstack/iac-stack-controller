@@ -3,7 +3,6 @@ on:
   pull_request:
     paths:
       - '.github/workflows/hosted-distribution.yml'
-      - '.github/workflows/hosted-promotion.yml'
       - 'tools/delivery/**'
       - '.github/ci/release-cli.py'
       - 'tests/release/test_distribution.py'
@@ -11,8 +10,12 @@ on:
     inputs:
       version:
         required: true
-        type: choice
-        options: [v0.8.7]
+        type: string
+        description: Stable tag including the leading v
+      revision:
+        required: true
+        type: string
+        description: Full release commit SHA on protected main
       phase:
         required: true
         type: choice
@@ -22,6 +25,7 @@ concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && 'publish-release' || format('hosted-check-{0}', github.run_id) }}
   cancel-in-progress: false
 env:
+  REVISION: ${{ inputs.revision }}
   DELIVERY_PHASE: ${{ inputs.phase || 'linux' }}
   VERSION: ${{ inputs.version || 'v0.8.7' }}
   PYTHONDONTWRITEBYTECODE: '1'
@@ -37,12 +41,6 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-          cache: false
-      - run: go install filippo.io/age/cmd/age@v1.2.1
-      - run: go install filippo.io/age/cmd/age-keygen@v1.2.1
       - run: python3 -m pip install PyYAML==6.0.3
       - run: python3 -B tests/release/test_distribution.py
       - name: Independent receipt decision for the original attempt
@@ -60,23 +58,16 @@ jobs:
       contents: read
       actions: read
       deployments: read
-    environment: controller-release
     outputs:
-      recipient: ${{ steps.select.outputs.recipient }}
-      identity: ${{ steps.select.outputs.identity }}
-      candidate: ${{ steps.select.outputs.candidate }}
-      legal: ${{ steps.select.outputs.legal }}
-      prior: ${{ steps.select.outputs.prior }}
       matrix: ${{ steps.select.outputs.matrix }}
+      base: ${{ steps.select.outputs.base }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: python3 -m pip install PyYAML==6.0.3
       - id: select
         env:
-          RECIPIENT: ${{ vars.CONTROLLER_CUSTODY_RECIPIENT }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -B tools/delivery/distribution.py select
   native:
@@ -93,18 +84,12 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.select.outputs.matrix || '{"include":[{"runner":"ubuntu-24.04","target":"linux/amd64","cpu":"amd64","key":"linux-amd64"},{"runner":"ubuntu-24.04-arm","target":"linux/arm64","cpu":"arm64","key":"linux-arm64"}]}') }}
     env:
-      IDENTITY: ${{ needs.select.outputs.identity }}
-      LEGAL: ${{ needs.select.outputs.legal }}
-      PRIOR: ${{ needs.select.outputs.prior }}
       TARGET: ${{ matrix.target }}
-      RECIPIENT: ${{ needs.select.outputs.recipient }}
-      ARCH: ${{ matrix.cpu }}
     steps:
       - if: runner.os == 'Windows'
         run: git config --global core.autocrlf false
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
-          ref: ${{ needs.select.outputs.candidate || github.sha }}
           persist-credentials: false
       - uses: actions/setup-go@v5
         with:
@@ -116,67 +101,67 @@ jobs:
       - name: Accept disposable plugin on native host
         if: github.event_name == 'pull_request'
         run: python -B tools/delivery/native_client.py
-      - if: github.event_name == 'workflow_dispatch' && runner.os == 'Linux'
-        run: |
-          python -m pip install PyYAML==6.0.3
-          if [[ "$ARCH" == amd64 ]]; then bash .github/ci/hosted-080-tools.sh; fi
-          bash .github/ci/hosted-prereqs.sh tools
-      - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
-        run: |
-          python -B scripts/check-source-inputs.py
-          python -B scripts/check-license.py
       - if: github.event_name == 'workflow_dispatch'
-        run: go install filippo.io/age/cmd/age@v1.2.1
-      - name: Build and accept once without registry credentials
-        if: github.event_name == 'workflow_dispatch'
-        run: python -B tools/delivery/distribution.py stage
+        run: python -B tools/delivery/distribution.py build
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: metadata-${{ github.run_id }}-1-${{ matrix.key }}
-          path: ${{ runner.temp }}/distribution/receipt.json
-          retention-days: 7
+          name: ${{ inputs.version }}-${{ matrix.key }}
+          path: ${{ runner.temp }}/packages/
           if-no-files-found: error
-
-      - if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: sealed-${{ github.run_id }}-1-${{ matrix.key }}
-          path: ${{ runner.temp }}/distribution/${{ matrix.key }}.age
           compression-level: 0
           retention-days: 7
-          if-no-files-found: error
-      - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
-        uses: actions/upload-artifact@v4
-        with:
-          name: sealed-${{ github.run_id }}-1-source
-          path: ${{ runner.temp }}/distribution/source.age
-          compression-level: 0
-          retention-days: 7
-          if-no-files-found: error
-  review:
+  publish:
     needs: [select, native]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase == 'linux'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    environment: controller-release
+    timeout-minutes: 60
     permissions:
       actions: read
-      contents: read
-    env:
-      IDENTITY: ${{ needs.select.outputs.identity }}
-      LEGAL: ${{ needs.select.outputs.legal }}
-      PRIOR: ${{ needs.select.outputs.prior }}
+      deployments: read
+      contents: write
+      packages: write
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          ref: ${{ needs.select.outputs.candidate }}
-      - run: python3 -B tools/delivery/distribution.py review
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: review-${{ github.run_id }}-1
-          path: ${{ runner.temp }}/distribution/receipt.json
-          retention-days: 7
-          if-no-files-found: error
+          name: ${{ inputs.version }}-${{ inputs.phase }}-amd64
+          path: ${{ runner.temp }}/distribution/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.version }}-${{ inputs.phase }}-arm64
+          path: ${{ runner.temp }}/distribution/arm64
+      - run: bash .github/ci/hosted-080-tools.sh
+      - run: python3 -B tools/delivery/distribution.py publish
+        env:
+          BASE_RELEASE: ${{ needs.select.outputs.base }}
+          GH_TOKEN: ${{ github.token }}
+  append:
+    needs: [select, native]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase != 'linux'
+    runs-on: ubuntu-24.04
+    environment: controller-release
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      deployments: read
+      contents: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.version }}-${{ inputs.phase }}-amd64
+          path: ${{ runner.temp }}/distribution/amd64
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.version }}-${{ inputs.phase }}-arm64
+          path: ${{ runner.temp }}/distribution/arm64
+      - run: python3 -B tools/delivery/distribution.py publish
+        env:
+          BASE_RELEASE: ${{ needs.select.outputs.base }}
+          GH_TOKEN: ${{ github.token }}

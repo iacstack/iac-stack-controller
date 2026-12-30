@@ -83,7 +83,14 @@ Recover from a failed scan, acceptance or transport by retaining the private dir
 | Public docs | After verified Latest, check the bilingual preview and merge the documentation PR. Dispatch `gh workflow run documentation.yml --ref main -f publish=true`. Verify the homepage, installation, migration, engine requirements, API, license and language links at the official domain. |
 
 
-## Controller native distribution from v0.8.6
+## Controller stable distribution from v0.8.7
+
+Use [Hosted Controller distribution](delivery-workflows.md#hosted-distribution-from-v087)
+for qualified stable main revisions. The maintainer dispatch publishes each
+successful OS pair directly. The older private workflow, per-packet G2 and
+live disk instructions below apply only to their historical routes.
+
+## Historical native distribution for v0.8.6
 
 Use the ordinary private workflow above. The v0.8.5 hosted dispatcher remains bound to its own release. Review the workflow changes under G3. Record G1 on protected main in `licensing/release-scopes/<version>.json` with the selected SHA and tree, previous version `v0.8.5`, `platforms` in order `linux/amd64`, `linux/arm64`, all six CLI platforms and explicit unchanged-provider cloud exclusion. Keep the required Kind Argo and Tekton cases for Terraform and OpenTofu, four packaged installs and both Argo upgrades and rollbacks from the published AMD64 baseline. Pull request previews do not approve scope or delivery.
 

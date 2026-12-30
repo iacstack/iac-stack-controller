@@ -1,0 +1,10 @@
+{
+  "schema": "iacstack.io/capabilities/v1",
+  "controllerVersion": "v0.9.0",
+  "configRevision": "demo",
+  "composition": "v1alpha1",
+  "catalog": "v1",
+  "outputContracts": "v2",
+  "history": "v1",
+  "readyUntil": "2026-12-30T16:03:00Z"
+}

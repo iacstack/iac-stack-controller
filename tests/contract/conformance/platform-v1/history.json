@@ -1,0 +1,32 @@
+{
+  "schema": "iacstack.io/history/v1",
+  "stackUID": "child-1",
+  "nextOrdinal": 2,
+  "items": [
+    {
+      "id": "run-1",
+      "ordinal": 1,
+      "sequence": 1,
+      "attempt": 0,
+      "operation": "apply",
+      "trigger": "GitOps",
+      "engine": "argo",
+      "generation": 2,
+      "closure": "Confirmed",
+      "outcome": "Ready",
+      "reason": "Verified",
+      "resolvedRevision": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "recordedAt": "2026-12-30T16:01:00Z",
+      "expiresAt": "2027-01-06T16:01:00Z",
+      "composition": {
+        "uid": "parent-1",
+        "namespace": "payments",
+        "name": "payments-db",
+        "childID": "database",
+        "templateDigest": "sha256:e8f17319ba90d71c196e09fb928edf2eec2b39bea3a4ff11e6e6ded5f8b825d8",
+        "templateVersion": "1.0.0",
+        "templateCommit": "cccccccccccccccccccccccccccccccccccccccc"
+      }
+    }
+  ]
+}

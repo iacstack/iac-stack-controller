@@ -43,3 +43,11 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0031 · Perfil nativo inicial e upgrade conservador](0031-native-argo-install.md) · Accepted for development
 - [ADR 0032 · Preparação verificável e revisão por tentativa](0032-runtime-toolchain-review.md) · Accepted for development
 - [ADR 0033 · CLI observável e distribuição por artefato](0033-operator-and-cli-distribution.md) · Accepted for development
+
+- [ADR 0034 — Persisted stack composition](0034-persisted-stack-composition.md) — Accepted for development
+
+- [ADR 0035 — Trusted admission for composition clients](0035-composition-admission.md) — Accepted for development
+
+- [ADR 0036 — Verified per-key output impact](0036-selective-output-impact.md) — Accepted for development
+
+- [ADR 0037 — Bounded controller attempt receipts](0037-bounded-attempt-receipts.md) — Accepted for development

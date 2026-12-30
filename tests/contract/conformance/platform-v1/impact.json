@@ -1,0 +1,40 @@
+{
+  "schema": "iacstack.io/impact/v2",
+  "items": [
+    {
+      "sourceUID": "network-1",
+      "sourceName": "network",
+      "sourceSequence": 2,
+      "sourceRevision": "rev2",
+      "targetUID": "db",
+      "targetGeneration": 1,
+      "assessment": "Affected",
+      "checkState": "Requested",
+      "changedKeys": [
+        "database_subnets"
+      ]
+    },
+    {
+      "sourceUID": "network-1",
+      "sourceName": "network",
+      "sourceSequence": 2,
+      "sourceRevision": "rev2",
+      "targetUID": "compute",
+      "targetGeneration": 1,
+      "assessment": "Unchanged",
+      "checkState": "NotRequested",
+      "changedKeys": []
+    },
+    {
+      "sourceUID": "network-1",
+      "sourceName": "network",
+      "sourceSequence": 2,
+      "sourceRevision": "rev2",
+      "targetUID": "other",
+      "targetGeneration": 1,
+      "assessment": "Unknown",
+      "checkState": "NotRequested",
+      "changedKeys": []
+    }
+  ]
+}

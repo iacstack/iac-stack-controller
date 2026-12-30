@@ -32,9 +32,17 @@ def exercise(cfg):
                      "parity-e2e-runner-terraform:" + l.LAB, "-ec", """
         cd /tmp
         printf 'terraform {\\n  backend "kubernetes" {}\\n}\\n' > main.tf
-        terraform init -no-color -input=false -backend-config=secret_suffix=compose-consumer-0
+        printf '%s\\n' 'apiVersion: v1' 'kind: Config' 'current-context: lab' \
+            'clusters: [{name: lab, cluster: {server: "https://127.0.0.1:1"}}]' \
+            'contexts: [{name: lab, context: {cluster: lab, user: lab}}]' \
+            'users: [{name: lab, user: {}}]' > /tmp/offline.yaml
+        terraform version | head -1
+        terraform init -no-color -input=false -backend-config=config_path=/tmp/offline.yaml -backend-config=secret_suffix=compose-consumer-0
     """, fail=False)
-    assert result.returncode and "secret_suffix must not end with" in (result.stderr + result.stdout)
-    print("PASS negative control terraform init rejects numeric secret_suffix")
+    diagnostic = " ".join((result.stderr + result.stdout).split())
+    rejected = result.returncode and "secret_suffix must not end with" in diagnostic
+    print("offline init", result.returncode, diagnostic[:240])
     events.trace(cfg, "compose-fanout", ["compose-consumer-" + str(i) for i in range(9)],
                  ["db", "db_list"], "before", "after", snapshot)
+    assert rejected
+    print("PASS negative control terraform init rejects numeric secret_suffix")

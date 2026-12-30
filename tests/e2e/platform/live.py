@@ -228,7 +228,14 @@ def test_case(fn, *args):
             for cs in pod.get("status", {}).get("containerStatuses", []):
                 stopped = cs.get("state", {}).get("terminated", {})
                 if stopped.get("exitCode", 0):
-                    print("exit", pod["metadata"]["name"], cs["name"], stopped["exitCode"])
+                    pod_name = pod["metadata"]["name"]
+                    # Restrict diagnostics to fixed categories. Never export the log itself.
+                    tail = k("-n", EXEC, "logs", pod_name, "-c", cs["name"], "--tail=60", fail=False).stdout.lower()
+                    markers = ("no space left", "resource temporarily unavailable", "failed to install provider",
+                               "unable to connect", "connection refused", "rate limiter", "failed to load plugin",
+                               "timeout", "killed", "forbidden", "lock", "out of memory", "too many requests")
+                    print("exit", pod_name, cs["name"], stopped["exitCode"], stopped.get("reason"),
+                          [x for x in markers if x in tail])
         for item in get("iacstack")["items"]:
             st = item.get("status", {})
             print(item["metadata"]["name"], st.get("execution", {}).get("reason"),

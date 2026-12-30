@@ -1,5 +1,6 @@
 """Exercise the optional API, the installed admission policy and real child effects."""
 from copy import deepcopy
+from datetime import datetime
 import hashlib
 import json
 import os
@@ -192,22 +193,38 @@ def teardown(commit):
     td = dict(teardown=dict(mode="Destroy", parentUID=identity, renderDigest=state(name)["renderDigest"]))
     change(name, td, deny="No grant")
     app, net = pair["app"], pair["net"]
-    l.control(app, "claimed")
+    def claimed(child):
+        st = l.status(child)
+        execution = st.get("execution", {})
+        return (execution.get("sequence") == 2 and execution.get("workflowUID")
+                and execution["workflowUID"] == st.get("claim", {}).get("workflowUID"))
+
+    l.control(net, "claimed")
     try:
-        change(name, td, "operator")
-        active = wait(lambda: run(app).get("sequence") == 2 and l.status(app).get("claim", {}).get("workflowUID"))
-        assert run(app)["workflowUID"] == active and run(net)["sequence"] == 1
-        assert l.data(net) == l.data(app) == "initial"
-        as_user("operator", "delete", PARENT, name, "--wait=false", deny="No grant")
+        l.control(app, "claimed")
+        try:
+            change(name, td, "operator")
+            wait(lambda: claimed(app))
+            assert run(net)["sequence"] == 1 and l.data(net) == l.data(app) == "initial"
+            as_user("operator", "delete", PARENT, name, "--wait=false", deny="No grant")
+        finally:
+            l.control(app, "run")
+        wait(lambda: claimed(net))
+        assert run(app)["closure"] == "Confirmed" and run(app)["reason"] == "Verified"
+        assert not l.cm(app) and l.data(net) == "initial"
     finally:
-        l.control(app, "run")
+        l.control(net, "run")
     phase(name, "Destroyed")
     for child in (app, net):
         x = run(child)
         assert x["sequence"] == 2 and x["reason"] == "Verified" and x["closure"] == "Confirmed"
         assert x["intent"]["operation"] == "destroy" and not l.cm(child)
         print("destroy", child, x["workflowUID"])
-    assert run(app)["finishedAt"] <= run(net)["scheduledAt"]
+    # The terminal stamp is RFC3339, while reservation uses RFC3339Nano.
+    # A fractional timestamp sorts before the same whole second ending in Z.
+    finished, scheduled = run(app)["finishedAt"], run(net)["scheduledAt"]
+    print("destroy order", finished, scheduled)
+    assert datetime.fromisoformat(finished) <= datetime.fromisoformat(scheduled)
     print("PASS reverse-teardown", identity)
 
 

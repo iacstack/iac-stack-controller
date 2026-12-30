@@ -11,10 +11,14 @@ def exercise(native, downstream, replace_leader):
     targets = ["compose-consumer-" + str(i) for i in range(9)]
     l.new(source, value="before", outputs=["db", "db_list"])
     l.done(source)
-    for n in targets:
-        l.new(n, dependsOn=[dict(name=source, checkOnOutputChange=True, checkOutputKeys=["db", "db_list"])])
-    for n in targets:
-        l.done(n)
+    # Limit parallel provider bootstrap on a single node. Publish only after
+    # all nine subscriptions and their initial native executions are live.
+    for i in range(0, len(targets), 2):
+        batch = targets[i:i + 2]
+        for n in batch:
+            l.new(n, dependsOn=[dict(name=source, checkOnOutputChange=True, checkOutputKeys=["db", "db_list"])])
+        for n in batch:
+            l.done(n)
     uids = {get("iacstack", name)["metadata"]["uid"] for name in targets}
     before = downstream(targets)
     patch(source, inputs=dict(message="after"))

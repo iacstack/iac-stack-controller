@@ -20,7 +20,19 @@ release = shared["delivery"]
 VERSION, PREVIOUS = "v0.8.7", "v0.8.5"
 SCOPE = f"licensing/release-scopes/{VERSION}.json"
 PATH = ".github/workflows/hosted-distribution.yml"
-CLIENTS = sorted(g["plugin"]["SUPPORTED"])
+PHASES = ("linux", "windows", "darwin")
+PHASE = os.environ.get("DELIVERY_PHASE", "linux")
+RUNNERS = {"linux": ("ubuntu-24.04", "ubuntu-24.04-arm"),
+           "windows": ("windows-2025", "windows-11-arm"),
+           "darwin": ("macos-15-intel", "macos-15")}
+
+
+def targets(phase):
+    need(phase in PHASES, "Unexpected delivery phase")
+    return [phase + "/" + arch for arch in ("amd64", "arm64")]
+
+
+CLIENTS = targets(PHASE)
 CHART = "iacstack-controller-0.8.7.tgz"
 SOURCE = "linux/amd64"
 BASE = Path(os.environ.get("RUNNER_TEMP", ".")).resolve() / "distribution"
@@ -35,12 +47,14 @@ def hash_json(value):
 
 def require_context(action):
     env = os.environ
-    job = {"select": "select", "source": "source", "publish": "publish"}.get(action, "native")
+    job = {"select": "select", "source": "source", "publish": "publish", "append": "append"}.get(action, "native")
     need(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_JOB"] == job and
          env["GITHUB_REPOSITORY"] == g["REPO"] and env["GITHUB_REF"] == "refs/heads/main" and
          env["GITHUB_REF_PROTECTED"] == "true" and env["GITHUB_WORKFLOW_SHA"] == env["GITHUB_SHA"] and
          env["GITHUB_WORKFLOW_REF"] == g["REPO"] + "/" + PATH + "@refs/heads/main" and
          env["GITHUB_RUN_ATTEMPT"] == "1" and env["VERSION"] == VERSION, "Protected first attempt required")
+    need((action != "append" or PHASE != "linux") and
+         (action not in ("source", "source-export", "publish") or PHASE == "linux"), "Wrong phase")
     if job == "native":
         need(TARGET in CLIENTS and TARGET == native_client.host(), "Wrong host")
 
@@ -63,15 +77,20 @@ def select():
     scope, control, scope_hash = g["trusted_main"](SCOPE)
     git = lambda *args: g["git"](root, *args)
     need(control == os.environ["GITHUB_SHA"] == git("rev-parse", "HEAD") and
-         g["gh"]("branches/main")["protected"] and g["gh"]("releases/latest")["tag_name"] == PREVIOUS and
-         not git("tag", "--list", VERSION), "Changed release base")
+         g["gh"]("branches/main")["protected"] and scope.get("publicationOrder") == list(PHASES),
+         "Protected phased G1 required")
     candidate = {key: scope[key] for key in k.SOURCE}
     revision = candidate["candidateSHA"]
     need(g["SHA"].fullmatch(revision) and git("rev-parse", revision + "^{tree}") == candidate["candidateTree"],
          "Wrong candidate tree")
     git("merge-base", "--is-ancestor", revision, control)
-    need(git("diff", "--name-only", "--no-renames", revision, control) == SCOPE, "Expected G1-only delta")
+    # The only pre-existing scope on the integrated source is the superseded six-way G1.
+    old_scope = subprocess.check_output(["git", "show", revision + ":" + SCOPE], cwd=root)
+    need(k.digest(old_scope) == "188caacd9a9d4260075efebf8e55e03a9d99a754d71f000a0c00575c60d8e1b1",
+         "Unexpected prior scope")
+    delta = git("diff", "--name-only", "--no-renames", revision, control).splitlines()
     g["scope_check"](scope, VERSION, candidate)
+    need(set(scope["cliPlatforms"]) == {t for system in PHASES for t in targets(system)}, "Wrong total scope")
     decision = reconcile.verify()
     need(scope["sourceDecisionSHA256"] == hash_json(decision) and
          len(scope["qualification"]) == 4 and all(case["event"] == "push" and
@@ -100,7 +119,12 @@ def select():
                     run=int(os.environ["GITHUB_RUN_ID"]), attempt=1, scopeSHA256=scope_hash,
                     qualificationSHA256=hash_json(decision), documentationSHA256=k.checksum(doc["reportSHA256"]))
     k.binding(identity)
+    prior = previous_phases(identity, delta, git)
+    matrix = [dict(runner=runner, target=t, key=t.replace("/", "-"), cpu=t.split("/")[1])
+              for runner, t in zip(RUNNERS[PHASE], CLIENTS)]
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        print("matrix=" + encode(dict(include=matrix)).decode().strip(), file=out)
+        print("prior=" + encode(prior).decode().strip(), file=out)
         print("legal=" + hash_json(g["legal_inputs"](root)), file=out)
         print("identity=" + encode(identity).decode().strip(), file=out)
         print("candidate=" + revision, file=out)
@@ -184,10 +208,10 @@ def packet(rows, identity):
     need(set(rows) == set(CLIENTS), "Missing native producer")
     for target, row in rows.items():
         validate(row, identity, target)
+    if PHASE != "linux":
+        return additional_packet(rows, identity)
     parts = {cpu: rows["linux/" + cpu]["native"] for cpu in k.CPUS}
-    others = {g["plugin"]["filename"](VERSION, t): rows[t]["client"]["assetSHA256"]
-              for t in CLIENTS if not t.startswith("linux/")}
-    data = k.join(parts, identity, other_clients=others)
+    data = k.join(parts, identity, other_clients={}, linux_only=True)
     src = rows[SOURCE]["upstream"]
     payload = src["payload"]
     manifest = dict(version=VERSION, source_sha=identity["candidateSHA"], source_tree=identity["candidateTree"],
@@ -207,7 +231,7 @@ def packet(rows, identity):
     inventory["source"] = rows[SOURCE]["sourceTransport"]
     return dict(data, manifest=manifest, manifestSHA256=hash_json(manifest), bundleIndexSHA256=hash_json(inventory),
                 transports=inventory, receipts=rows, legalSHA256=k.checksum(os.environ["LEGAL"]),
-                channel="Latest", originalCoverage="failure", sourceRun=52619877286)
+                phase=PHASE, channel="Latest", originalCoverage="failure", sourceRun=52619877286)
 
 
 def context():
@@ -248,7 +272,7 @@ def approved(data, timeout):
             g["review_check"](record, key, data)
             need(isinstance(record["releaseNotes"], str) and VERSION in record["releaseNotes"] and
                  data["candidateSHA"] in record["releaseNotes"], "Missing reviewed release notes")
-            if os.environ["GITHUB_JOB"] == "publish" and not (BASE / "approved-review.json").exists():
+            if os.environ["GITHUB_JOB"] in ("publish", "append") and not (BASE / "approved-review.json").exists():
                 BASE.mkdir(exist_ok=True)
                 write(BASE / "approved-review.json", record)
             return head
@@ -271,7 +295,7 @@ def await_review(identity):
     data = packet(rows, identity)
     key = hash_json(data)
     need(rows[TARGET] == k.read(BASE / "receipt.json"), "Receipt changed")
-    if TARGET == SOURCE:
+    if TARGET == CLIENTS[0]:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
             print("## Review packet", key, "\n\n```json\n" + encode(data).decode() + "```", file=out)
         print("Review packet SHA-256", key, flush=True)
@@ -290,7 +314,7 @@ def wait(identity):
 
 def export(data, source):
     label = "source" if source else TARGET
-    if not source:
+    if not source and PHASE == "linux":
         # A completed source job means authenticated copy plus anonymous archive verification.
         deadline = time.monotonic() + 3600
         while time.monotonic() < deadline:
@@ -342,6 +366,8 @@ def authorize_transport(identity, timeout):
     need(hash_json(g["legal_inputs"](root)) == data["legalSHA256"], "Legal inputs changed")
     bundle = BASE / "bundle"
     bundle.mkdir(parents=True, mode=0o700)
+    if PHASE != "linux":
+        return data, bundle
     need(download(identity, "source", bundle, 1800) == data["transports"]["source"], "Wrong approved source")
     write(bundle / "manifest.json", data["manifest"])
     k.source["check"](bundle, bundle / "manifest.json")
@@ -385,7 +411,7 @@ def assemble(data, bundle):
             dest.mkdir(parents=True)
             for item in ["producer.json"] + [target + "-inventory.json" for target in k.IMAGES]:
                 (folder / item).rename(dest / item)
-    for name, raw in k.metadata({p.name: sha(p) for p in assets.iterdir()}, {key: data[key] for key in k.BINDING}).items():
+    for name, raw in k.metadata({p.name: sha(p) for p in assets.iterdir()}, {key: data[key] for key in k.BINDING}, system="linux").items():
         (assets / name).write_bytes(raw)
     for name in ("chart", CHART):
         (native / "amd64" / name).rename(bundle / name)
@@ -438,6 +464,126 @@ def publish(identity):
     print("Verified Latest", item["id"], hash_json(data))
 
 
+def phase_assets(system, identity, zips):
+    metadata = k.metadata(zips, identity, system=system)
+    return {**zips, **{name: k.digest(body) for name, body in metadata.items()}}
+
+
+def current_release(candidate, existing, release_id=None):
+    item = g["gh"]("releases/latest")
+    need(item["tag_name"] == VERSION and not item["draft"] and not item["prerelease"] and
+         item["immutable"] is False and (release_id is None or item["id"] == release_id)
+         and g["gh"]("commits/" + VERSION)["sha"] == candidate, "Expected mutable reviewed release")
+    release["verify_assets"](item["assets"], existing)
+    return item["id"]
+
+
+def previous_phases(identity, delta, git):
+    """Accept only successive protected approvals for this exact release and scope."""
+    need(SCOPE in delta and len(delta) == 1 + PHASES.index(PHASE), "Unexpected control delta")
+    if PHASE == "linux":
+        need(g["gh"]("releases/latest")["tag_name"] == PREVIOUS and not git("tag", "--list", VERSION),
+             "Changed release base")
+        return {}
+    records = {}
+    for path in set(delta) - {SCOPE}:
+        need(path.startswith("licensing/artifact-reviews/" + VERSION + "-"), "Unexpected control file")
+        record = k.read(root / path)
+        packet = record["packet"]
+        key = hash_json(packet)
+        need(path == f"licensing/artifact-reviews/{VERSION}-{key}.json", "Wrong approval path")
+        g["review_check"](record, key, packet)
+        system = packet["phase"]
+        need(system in PHASES[:PHASES.index(PHASE)] and system not in records, "Unexpected prior phase")
+        need(all(packet[name] == identity[name] for name in k.BINDING - {"controlPlaneSHA", "run"})
+             and packet["legalSHA256"] == hash_json(g["legal_inputs"](root)), "Stale prior review")
+        run = g["gh"]("actions/runs/" + g["run_id"](packet["run"]))
+        need(run["event"] == "workflow_dispatch" and run["path"] == PATH and run["run_attempt"] == 1
+             and run["head_branch"] == "main" and run["head_sha"] == packet["controlPlaneSHA"]
+             and run["conclusion"] == "success", "Incomplete prior publication")
+        records[system] = packet
+    baseline = records["linux"]
+    manifest = baseline["manifest"]
+    g["manifest_check"](manifest, VERSION, identity)
+    need(hash_json(manifest) == baseline["manifestSHA256"], "Changed Linux manifest")
+    prior = dict(assets={}, packets=[], manifest=manifest)
+    for system in PHASES[:PHASES.index(PHASE)]:
+        packet = records[system]
+        if system != "linux":
+            need(packet["prior"] == prior and packet["manifest"] == manifest, "Broken approval chain")
+        zips = {g["plugin"]["filename"](VERSION, target): packet["receipts"][target]["client"]["assetSHA256"]
+                for target in targets(system)}
+        expected = phase_assets(system, {name: packet[name] for name in k.BINDING}, zips)
+        need(expected == packet["cliAssets"] and not set(expected).intersection(prior["assets"]),
+             "Inconsistent prior assets")
+        prior["assets"].update(expected)
+        prior["packets"].append(hash_json(packet))
+        if system == "linux":
+            prior["releaseID"] = g["gh"]("releases/latest")["id"]
+    current_release(identity["candidateSHA"], prior["assets"], prior["releaseID"])
+    return prior
+
+
+def additional_packet(rows, identity):
+    prior = json.loads(os.environ["PRIOR"])
+    need(PHASE in ("windows", "darwin") and len(prior["packets"]) == PHASES.index(PHASE),
+         "Missing earlier approval")
+    zips = {g["plugin"]["filename"](VERSION, t): row["client"]["assetSHA256"] for t, row in rows.items()}
+    assets = phase_assets(PHASE, identity, zips)
+    need(not set(assets).intersection(prior["assets"]), "Asset already exists")
+    transports = {t: row["transport"] for t, row in rows.items()}
+    return dict(identity, phase=PHASE, prior=prior, manifest=prior["manifest"],
+                manifestSHA256=hash_json(prior["manifest"]), bundleIndexSHA256=hash_json(transports),
+                receipts=rows, transports=transports, cliAssets=assets, legalSHA256=k.checksum(os.environ["LEGAL"]),
+                channel="append-only", originalCoverage="failure", sourceRun=52619877286)
+
+
+def append_clients(identity):
+    """Append distinct assets after a separate G2. Never edit a tag, draft, index or earlier file."""
+    import urllib.request
+    data, bundle = authorize_transport(identity, 600)
+    prior = data["prior"]
+    expected = dict(prior["assets"])
+    rid = prior["releaseID"]
+    current_release(identity["candidateSHA"], expected, rid)
+    write(bundle / "manifest.json", data["manifest"])
+    proof = k.source["verify"](bundle / "manifest.json", "iacstack")
+    need(proof["sha256"] == data["manifest"]["source_archive_sha256"], "Anonymous source mismatch")
+    zips = {}
+    for target in CLIENTS:
+        folder = BASE / target
+        need(download(identity, target.replace("/", "-"), folder, 600) == data["transports"][target],
+             "Transport changed")
+        name = g["plugin"]["filename"](VERSION, target)
+        path = folder / "kubectl-plugin" / name
+        g["plugin"]["verify_archive"](path, identity, target, identity["run"], identity["attempt"])
+        zips[name] = sha(path)
+        path.rename(bundle / name)
+    need(phase_assets(PHASE, identity, zips) == data["cliAssets"], "Wrong ZIP or metadata")
+    for name, body in k.metadata(zips, identity, system=PHASE).items():
+        with (bundle / name).open("xb") as out:
+            out.write(body)
+    review = approved(data, 60)
+    # Upload both ZIPs first. An interrupted append requires inspection, never replacement.
+    for name, digest in data["cliAssets"].items():
+        current_release(identity["candidateSHA"], expected, rid)
+        path = bundle / name
+        need(name not in expected and path.parent == bundle and sha(path) == digest
+             and approved(data, 60) == review, "Changed approval or conflicting asset")
+        url = f"https://uploads.github.com/repos/{g['REPO']}/releases/{rid}/assets?name={name}"
+        item = json.loads(subprocess.check_output(["gh", "api", url, "--method", "POST",
+                          "--header", "Content-Type: application/octet-stream", "--input", str(path)],
+                          stderr=subprocess.DEVNULL, timeout=600))
+        release["verify_assets"]([item], {name: digest})
+        expected[name] = digest
+    current_release(identity["candidateSHA"], expected, rid)
+    for name, digest in expected.items():
+        with urllib.request.urlopen(f"https://github.com/{g['REPO']}/releases/download/{VERSION}/{name}",
+                                    timeout=120) as response:
+            need(k.digest(response.read()) == digest, "Anonymous asset mismatch")
+    print("Verified existing release", rid, PHASE, hash_json(data))
+
+
 def main(action):
     require_context(action)
     if action == "select":
@@ -446,7 +592,7 @@ def main(action):
     if action in ("source-export", "export"):
         return export(k.read(BASE / "packet.json"), action == "source-export")
     return {"stage": stage, "packet": await_review, "wait": wait, "source": publish_source,
-            "publish": publish}[action](identity)
+            "publish": publish, "append": append_clients}[action](identity)
 
 
 if __name__ == "__main__":

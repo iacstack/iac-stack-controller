@@ -16,6 +16,7 @@ charts/iacstack-controller/README.md
 docs/delivery-workflows.md
 docs/hosted-native-custody.md
 docs/release-cycle.md
+licensing/release-scopes/v0.8.7.json
 scripts/native-image-inventory.py
 scripts/package-corresponding-source.sh
 scripts/release_profile.py

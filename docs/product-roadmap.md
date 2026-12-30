@@ -6,22 +6,24 @@ IaC Stack is a contract-oriented Kubernetes controller for infrastructure provis
 
 ## Guiding decision
 
-- Finish qualification of the 0.8.5 candidate without expanding its scope. Use its supported contract, once qualified, as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the candidate.
+- Use the published v0.8.7 and its qualified contract as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the release.
 - Explore the adoption potential of that contract before expanding the controller. Learn from real installation and integration obstacles. Prefer changes to examples, documentation, runners, CLI and clients wherever they solve the problem.
 - After this adoption work, decide from evidence whether an intermediate release is necessary or whether to proceed towards the first stable 1.0 release. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
-- Product opportunities are unscheduled and generally intended for consideration after stability is established. **Intelligent Planning & Drift** is the sole strategic initiative worth evaluating for earlier delivery if concrete adoption evidence justifies it; it is not a release gate. The explicitly prioritized v0.9.0 platform-intent milestone below is an additional exception; all other opportunities require their own prioritization and review.
+- Product opportunities remain unscheduled unless explicitly prioritized below. For v0.9.0, the maintainer has selected IaC Stack Composition, Output Contracts V2 and bounded execution history. Structured Change Summary, Drift Evidence & Classification and the other Intelligent Planning & Drift and feature-candidate opportunities remain unscheduled and require their own prioritization and review.
 - Keep the ecosystem modular, preserve the execution contract and existing governance, and distinguish observed results from unknown or unverified behavior. No change of roadmap priority changes authorization, policy or qualification requirements.
 
-## Planned release v0.9.0 — IaC Stack Composition
+## Planned release v0.9.0 — IaC Stack Composition, Output Contracts V2 and Execution History
 
 **Maintainer-prioritized milestone.** Introduce an optional, Kubernetes-native platform intent layer into the same IaC Stack Controller. A single new `IaCStackComposition` CRD expresses persisted high-level platform intent for one or more IaCStacks, referencing a platform-owned, versioned Git catalog template. Squads typically consume this through Backstage or another IDP; GitOps, CLI and Kubernetes API use the same contract. An independent reconciler within the existing controller validates the request, renders one or more ordinary `IaCStack` resources and observes their actual lifecycle. Direct `IaCStack` requests remain unchanged; Backstage, CLI and other clients can consume the same platform contract without owning its interpretation.
 
 - Declarative catalog with typed parameters, explicit bindings, approved workflow/module references and capability/Golden Path composition reusing current dependencies and typed outputs.
 - Stable request/template and child identity, version pinning, strict validation, namespace/group access, governance, actionable status and safe lifecycle behavior.
+- **Output Contracts V2:** granular, typed and revision-aware public output evidence, explicit consumer dependencies and selective read-only checks; preserve current dependency, authorization and legacy contracts.
+- **Bounded Execution History (FC-007):** queryable attempt receipts and composition-child correlation, bounded retention, reliable artifact references and actionable CLI/client views; no new mandatory audit database.
 - One product, one Helm installation, no new execution engine, separate catalog product or mandatory portal.
-- Coordinate CLI/documentation and Backstage compatibility; qualify with direct and catalog-driven Kind scenarios on Argo and Tekton. EKS is optional. This is a planned release scope, not a claim of shipped behavior; 0.8.7 release qualification and publication remain independent.
+- Coordinate CLI/documentation and Backstage compatibility; qualify with direct and catalog-driven Kind scenarios on Argo and Tekton. EKS is optional. This is a planned release scope, not a claim of shipped behavior; preserve the qualified v0.8.7 baseline.
 
-**Detailed implementation scope and proposed contract:** [v0.9.0 Platform intent and catalog roadmap](roadmap-v0.9.0-platform-intent.md).
+**Detailed implementation scope and proposed contract:** [v0.9.0 Composition, Output Contracts V2 and Execution History roadmap](roadmap-v0.9.0-platform-intent.md).
 
 ## Track 1 — Adoption roadmap
 
@@ -71,7 +73,7 @@ Provide a simple example and, when appropriate, distinct inspection, review, exe
 
 ## Track 2 — Product roadmap (unscheduled)
 
-These initiatives consolidate future research and existing candidates. They are optional capabilities, not promises for a particular version. Evaluate what already exists on the qualified baseline before proposing any new contract.
+These initiatives consolidate future research and existing candidates. Except for the explicitly prioritized Output Contracts V2 and bounded execution history above, they are optional unscheduled capabilities, not promises for a particular version. Evaluate what already exists on the qualified baseline before proposing any new contract.
 
 ### 1. Intelligent Planning & Drift
 
@@ -79,7 +81,7 @@ The existing [roadmap initiative](https://github.com/iacstack/iac-stack-controll
 
 - **Structured Change Summary:** bounded, sanitized change summaries for Terraform/OpenTofu and comparable evidence for other tools when supported. Distinguish create, update, delete, replacement, changed outputs, destructive operations and unknown values. Do not treat different preview mechanisms as equivalent.
 - **Drift Evidence & Classification:** distinguish previous observations, observed infrastructure and desired configuration; differentiate external changes, intent changes, mixed changes, convergence and incomplete observation. Correlate evidence with the actual revision, attempt and policy decision. Attribute cause only when supported by evidence. Consider bounded observation history and retention.
-- **Output Contracts V2:** build on existing dependency and output evidence, evaluate granular fingerprints and declared consumer dependencies, and selective checks for genuinely affected consumers. Coordinate with the [Backstage roadmap](https://github.com/iacstack/backstage-plugin-iacstack/blob/main/ROADMAP.md) on dynamic cross-stack output bindings. Values stay in authorized execution flows or approved external stores; no raw state exposure or implicit apply authorization.
+- **Output Contracts V2 (promoted to v0.9.0):** build on existing dependency and output evidence, evaluate granular fingerprints and declared consumer dependencies, and selective checks for genuinely affected consumers. Coordinate with the [Backstage roadmap](https://github.com/iacstack/backstage-plugin-iacstack/blob/main/ROADMAP.md) on dynamic cross-stack output bindings. Values stay in authorized execution flows or approved external stores; no raw state exposure or implicit apply authorization.
 
 The workflow and runner extract evidence. The controller can use appropriate bounded contract data for lifecycle and impact; CLI, Backstage, MCP and observability clients present it within their existing boundaries.
 
@@ -101,7 +103,7 @@ Begin with reference implementations and clients; do not assume a new controller
 
 Preserve the [feature candidates backlog](feature-candidates.md), with no duplication of delivered behavior:
 
-- Operational status, actionable diagnostics, bounded history and immutable evidence references.
+- Operational status, actionable diagnostics, and immutable evidence references; bounded execution history (FC-007) is promoted to v0.9.0, while other unprioritized operational extensions remain future candidates.
 - Fleet observability, trustworthy metrics and optional dashboards, without high-cardinality or sensitive data in controller status or metrics.
 - Resolved module/provider version inventory, shared-module impact and progressive rollout patterns.
 - Drift-remediation quarantine, lifecycle expiry and inter-stack exclusion only where a demonstrated gap remains after existing capabilities are evaluated.

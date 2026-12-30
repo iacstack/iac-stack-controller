@@ -53,6 +53,7 @@ def chain():
     assert failed.get("workflowUID") and len(requests()) == 2
     assert v.downstream([b, c, d]) == baseline
     assert not get("iacstackapproval")["items"]
+    assert not any(q["spec"]["stackRef"]["uid"] == v.uid(c) for q in requests())
     print("PASS failed reader and changed check left downstream intact")
     before = v.downstream([c])
     patch(b, inputs=dict(message="republished"))
@@ -83,6 +84,7 @@ def contracts():
         for name, expected in ((filtered, "v2"), (old, "v1")):
             version, outcome = observed(name, producer, previous["workflowUID"])
             assert version == expected and outcome["reason"] == "ChangesDetected"
+        assert len([q for q in requests() if q["spec"]["upstream"]["workflowUID"] == previous["workflowUID"]]) == 2
         assert v.downstream([filtered, old]) == before
         print("PASS comparison", change, contract["eventDigest"], contract["producerUID"])
     l.control(producer, "claimed")

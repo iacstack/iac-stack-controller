@@ -74,6 +74,8 @@ def requests():
     direct = dict(base, metadata=dict(namespace=NS, name="from-api"))
     denied = k("--as", "squad-b", "get", "--raw", API, fail=False)
     assert denied.returncode and "Forbidden" in denied.stderr
+    denied = k("--as", "squad-b", "-n", NS, "get", "cm", c.AUDIENCE, fail=False)
+    assert denied.returncode and "Forbidden" in denied.stderr
     assert not get(c.PARENT)["items"]
     ROOT.mkdir()
     (ROOT / "parent.yaml").write_text(yaml.safe_dump(gitops))

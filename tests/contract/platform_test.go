@@ -52,6 +52,10 @@ func TestLocalPlatformPlugin(t *testing.T) {
 	if json.Unmarshal(preview, &view) != nil || view["validationScope"] != "PublicSchema" || view["configRevision"] != "demo" || view["specDigest"] == nil {
 		t.Fatal("preview mismatch")
 	}
+	var expected map[string]any
+	if json.Unmarshal(file("preview.json"), &expected) != nil || expected["specDigest"] != view["specDigest"] {
+		t.Fatal("preview differs from versioned contract")
+	}
 	k(string(request), 0, "apply", "--server-side", "--dry-run=server", "--validate=strict", "-f", "-", "-n", "payments")
 	k(string(request), 0, "create", "--validate=strict", "-f", "-", "-n", "payments")
 	admitted := plugin(0, "composition", "describe", "payments-db", "-o", "json")
@@ -81,4 +85,9 @@ func TestLocalPlatformPlugin(t *testing.T) {
 	}
 	plugin(0, "history", "network", "--receipts", "--limit", "10", "-o", "json")
 	plugin(3, "history", "network", "--receipts", "--uid", "previous-uid")
+	caps["readyUntil"] = time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
+	raw, _ = json.Marshal(caps)
+	patch, _ := json.Marshal(map[string]any{"data": map[string]string{"capabilities.json": string(raw)}})
+	k("", 0, "-n", "platform", "patch", "configmap", "iacstack-capabilities", "--type=merge", "-p", string(patch))
+	plugin(5, "composition", "preview", "-f", path, "--catalog", "payments-public")
 }

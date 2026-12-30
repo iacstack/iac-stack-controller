@@ -205,6 +205,14 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		// Competes with the existing scheduler and claim on one Stack resourceVersion.
 		next := copyMap(ss)
 		next["check"] = M{"name": q.GetName(), "uid": string(q.GetUID()), "phase": "Reserved", "eventID": status["eventID"], "baseWorkflowUID": run["workflowUID"], "resolutionHash": intentDigest(resolved), "acceptedAt": r.stamp()}
+		if r.Platform.History.Enabled {
+			record := obj(next["check"])
+			record["trigger"] = "Check"
+			if len(source) > 0 {
+				record["trigger"] = "OutputChange"
+			}
+			freezeCheck(s, record, run, caps)
+		}
 		s.Object["status"] = next
 		return again(r.Status().Update(ctx, s))
 	}

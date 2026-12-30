@@ -137,6 +137,7 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			delete(run, "reviewBinding")
 		}
 	}
+	r.historyTransition(o, old, status)
 	projectPublicOutputs(o, status)
 	projectExecutionData(o, status)
 	observability.EnrichStatus(old, status, r.clock())
@@ -144,7 +145,7 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 		return nil
 	}
 	o.Object["status"] = status
-	e := r.Status().Update(ctx, o)
+	e := r.saveStatus(ctx, o)
 	if e == nil {
 		r.Observer.Committed(ctx, o, old, status)
 	}
@@ -152,13 +153,26 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 }
 func again(e error) (ctrl.Result, error) { return ctrl.Result{Requeue: true}, e }
 func done(e error) (ctrl.Result, error)  { return ctrl.Result{}, e }
-func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, reconcileErr error) {
 	if !r.watchesNamespace(req.Namespace) {
 		return done(nil)
 	}
 	o := stackObject()
 	if e := r.Reader.Get(ctx, req.NamespacedName, o); e != nil {
 		return done(client.IgnoreNotFound(e))
+	}
+	delay, dirty := r.historyDeadline(o)
+	if dirty {
+		return again(r.saveStatus(ctx, o))
+	}
+	if r.Platform.History.Enabled {
+		defer func() {
+			d, _ := r.historyDeadline(o.DeepCopy())
+			if d == 0 {
+				d = delay
+			}
+			shorterWait(&result, d)
+		}()
 	}
 	logger := log.FromContext(ctx).WithValues("stack", o.GetName(), "namespace", o.GetNamespace(), "uid", string(o.GetUID()), "generation", o.GetGeneration())
 	ctx = log.IntoContext(ctx, logger)

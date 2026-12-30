@@ -77,6 +77,9 @@ func (r *Reconciler) scheduleReadOnly(ctx context.Context, s *unstructured.Unstr
 	record["name"], record["uid"], record["phase"] = q.GetName(), string(q.GetUID()), "Reserved"
 	record["resolutionHash"], record["acceptedAt"] = caps["resolutionHash"], r.stamp()
 	record["eventID"] = intentDigest([]any{q.GetNamespace(), q.GetName(), spec})
+	if r.Platform.History.Enabled {
+		freezeCheck(s, record, run, caps)
+	}
 	status["check"] = record
 	return again(r.Status().Update(ctx, s))
 }

@@ -197,7 +197,7 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 	}
 	if dirty {
 		o.Object["status"] = next
-		return true, ctrl.Result{Requeue: true}, r.Status().Update(ctx, o)
+		return true, ctrl.Result{Requeue: true}, r.saveStatus(ctx, o)
 	}
 	reservation := obj(status["check"])
 	if reservation["phase"] == "Reserved" {
@@ -211,7 +211,7 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 			if !requestTerminal(str(result["phase"])) {
 				return true, ctrl.Result{RequeueAfter: 10 * time.Second}, nil
 			}
-			for _, k := range []string{"phase", "reason", "closure", "workflowUID", "finishedAt"} {
+			for _, k := range []string{"phase", "reason", "closure", "workflowUID", "finishedAt", "workflow"} {
 				if result[k] != nil {
 					obj(next["check"])[k] = result[k]
 				}
@@ -221,10 +221,11 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 			obj(next["check"])["reason"] = "CheckRequestMissing"
 			obj(next["check"])["closure"] = "Unknown"
 		}
+		r.recordReceipt(o, next, obj(next["check"]), true)
 		r.completeScheduledCheck(o, next, run, caps, q)
 		r.observeCheck(o, q, next, run, caps)
 		o.Object["status"] = next
-		return true, ctrl.Result{Requeue: true}, r.Status().Update(ctx, o)
+		return true, ctrl.Result{Requeue: true}, r.saveStatus(ctx, o)
 	}
 	return false, ctrl.Result{}, nil
 }

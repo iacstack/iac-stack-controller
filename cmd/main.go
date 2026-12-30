@@ -158,7 +158,7 @@ func main() {
 	metrics.Registry.MustRegister(observability.NewRunRequestCollector(manager.GetCache(), metricsNamespace))
 	observer := &observability.Observer{Metrics: observability.NewMetrics(metrics.Registry), Recorder: manager.GetEventRecorderFor("iacstack-controller")}
 	windows, _ := controller.CompileWindows(config.Windows)
-	r := &controller.Reconciler{Native: nativeScopes, NativeCache: manager.GetCache(), Checks: checks, Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
+	r := &controller.Reconciler{Platform: config.Platform, Native: nativeScopes, NativeCache: manager.GetCache(), Checks: checks, Windows: windows, Observer: observer, Client: manager.GetClient(), Reader: manager.GetAPIReader(), StackNamespace: stackNS, WatchAllNamespaces: watchAll, Engines: engines, DefaultWorkflow: defaultWorkflow}
 	provider, e := observability.NewTraceProvider(context.Background(), os.Getenv("IACSTACK_OTLP_TRACES_ENDPOINT"))
 	if e != nil {
 		logger.Error(e, "tracing configuration")

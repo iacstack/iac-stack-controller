@@ -17,6 +17,7 @@ import (
 const retryAnnotation = "iacstack.io/retry-execution"
 
 type Reconciler struct {
+	Platform PlatformConfig
 	client.Client
 	Windows            Calendar
 	Checks             map[string]CheckProfile

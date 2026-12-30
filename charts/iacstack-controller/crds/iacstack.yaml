@@ -189,6 +189,14 @@ spec:
                       name:
                         type: string
                         minLength: 1
+                      checkOutputKeys:
+                        type: array
+                        minItems: 1
+                        maxItems: 32
+                        x-kubernetes-list-type: set
+                        items:
+                          type: string
+                          pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,127}$'
                       checkOnOutputChange:
                         type: boolean
                         description: Request a read-only check after verified output changes on this edge.
@@ -286,6 +294,15 @@ spec:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                 outputPublication:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputContractV2:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                dependencyImpactV2:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                executionHistory:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                 outputEvidence:
@@ -680,6 +697,14 @@ spec:
                       name:
                         type: string
                         minLength: 1
+                      checkOutputKeys:
+                        type: array
+                        minItems: 1
+                        maxItems: 32
+                        x-kubernetes-list-type: set
+                        items:
+                          type: string
+                          pattern: '^[A-Za-z_][A-Za-z0-9_-]{0,127}$'
                       checkOnOutputChange:
                         type: boolean
                         description: Request a read-only check after verified output changes on this edge.
@@ -777,6 +802,15 @@ spec:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                 outputPublication:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                outputContractV2:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                dependencyImpactV2:
+                  type: object
+                  x-kubernetes-preserve-unknown-fields: true
+                executionHistory:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                 outputEvidence:

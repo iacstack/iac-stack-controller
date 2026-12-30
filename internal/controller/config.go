@@ -13,6 +13,7 @@ import (
 
 // Config é o contrato de instalação, mantido pelo Platform Team.
 type Config struct {
+	Platform        PlatformConfig      `json:"platform,omitempty"`
 	NativeWorkflows []NativeProfile     `json:"nativeWorkflows,omitempty"`
 	Windows         []Window            `json:"driftRemediationWindows,omitempty"`
 	Controller      ControllerConfig    `json:"controller"`
@@ -90,6 +91,9 @@ func validName(label, v string, ns bool) error {
 	return nil
 }
 func (c Config) Validate() error {
+	if err := c.Platform.validate(); err != nil {
+		return err
+	}
 	if e := validName("controller.stackNamespace", c.Controller.StackNamespace, true); e != nil {
 		return e
 	}

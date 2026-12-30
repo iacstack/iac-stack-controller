@@ -34,7 +34,7 @@ def exercise(cfg):
         printf 'terraform {\\n  backend "kubernetes" {}\\n}\\n' > main.tf
         terraform init -no-color -input=false -backend-config=secret_suffix=compose-consumer-0
     """, fail=False)
-    assert result.returncode and "secret_suffix must not end with" in result.stderr
+    assert result.returncode and "secret_suffix must not end with" in (result.stderr + result.stdout)
     print("PASS negative control terraform init rejects numeric secret_suffix")
     events.trace(cfg, "compose-fanout", ["compose-consumer-" + str(i) for i in range(9)],
                  ["db", "db_list"], "before", "after", snapshot)

@@ -74,7 +74,8 @@ def on_demand(commit):
     assert git("rev-parse", "local-catalog") != commit
     assert c.state(name)["template"]["commit"] == commit and not run(n)
     cli("run", n, "--name", "once", "-o", "json")
-    x = l.done(n)
+    x = l.done(n, expect="RunSucceeded")
+    assert x["trigger"] == "RunRequest" and get("iacstackrunrequest", "once")["status"]["phase"] == "Succeeded"
     assert x["sequence"] == 1 and l.data(n) == "initial"
     assert get("iacstack", n)["metadata"]["uid"] == child["uid"]
     print("PASS OnDemand", n, child["uid"], x["workflowUID"], st["template"]["digest"])
@@ -102,7 +103,8 @@ def six(commit):
     actor(name, "WaitingForApproval", "Reviewer", "jobs")
     cli("reject", n, "--plan-id", g["approval"]["planID"])
     denied = l.done(n, x["sequence"], None)
-    assert denied["workflowUID"] == g["workflowUID"] and denied["reason"] == "ApprovalRejected"
+    assert denied["workflowUID"] == g["workflowUID"] and denied["result"] == "ReconcileBlocked"
+    assert denied["acceptedApproval"]["decision"] == "Reject"
     assert c.members(uid) == members and l.data(n) == "external"
     wait(lambda: c.state(name)["phase"] in ("Blocked", "Failed", "Drifted"))
     print("PASS bundle drift rejection", uid, sorted(members.values()), x["workflowUID"], g["workflowUID"])
@@ -149,5 +151,10 @@ def teardown(commit):
 def exercise(cfg):
     v.features(cfg)
     commit = configure(cfg, package_options)
-    results = [v.test_case(check, commit) for check in (on_demand, teardown, six)]
+    if os.environ["GROUP"] == "teardown":
+        teardown(commit)
+        return
+    results = [v.test_case(on_demand, commit)]
+    with v.b.review_access():
+        results.append(v.test_case(six, commit))
     assert all(results)

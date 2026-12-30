@@ -97,5 +97,8 @@ def exercise(cfg):
     cfg["history"]["maxEntries"] = 16
     cfg["configRevision"] = "log-" + os.environ["CANDIDATE"][:12]
     install(cfg)
-    checks = [v.test_case(fn) for fn in (edits, retry_review, drift)]
+    checks = [v.test_case(edits)]
+    with v.b.review_access():
+        checks.append(v.test_case(retry_review))
+    checks.append(v.test_case(drift))
     assert all(checks)

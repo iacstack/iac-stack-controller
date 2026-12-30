@@ -54,7 +54,8 @@ def watch(source, rv, rows):
     return proc
 
 
-def trace(cfg, source, targets, keys, first, change, downstream=v.downstream):
+def trace(cfg, source, targets, keys, first, change, downstream=None):
+    downstream = downstream or v.downstream
     v.features(cfg)
     l.new(source, value=first, outputs=keys)
     l.done(source)

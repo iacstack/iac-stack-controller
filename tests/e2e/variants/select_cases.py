@@ -6,7 +6,7 @@ import re
 import subprocess
 
 K4 = {"legacy_upgrade", "parents", "graph", "revision", "history", "teardown"}
-K2 = {"events", "original", "original_tf", "legacy", "fleet", "fleet_enabled", "client", "loss", "queue", "readers", "limits"}
+K2 = {"events", "original", "original_tf", "legacy", "fleet", "fleet_enabled", "client", "loss", "check_queue", "readers", "limits"}
 ANSIBLE = {"stages"}
 here = Path(__file__).resolve().parent
 available = {group for group in K4 | K2 | ANSIBLE | {"native_cli"} if (here / (group + ".py")).is_file()}
@@ -18,7 +18,7 @@ else:
     previous = os.environ["PREVIOUS"]
     if not re.fullmatch("[0-9a-f]{40}", previous) or previous == "0" * 40:
         raise SystemExit("Expected an existing branch")
-    paths = subprocess.check_output(["git", "diff", "--name-only", previous, "HEAD", "--",
+    paths = subprocess.check_output(["git", "diff", "--name-only", "--find-renames=100%", "--diff-filter=AM", previous, "HEAD", "--",
                                      "tests/e2e/variants/"], text=True).splitlines()
     selected = available.intersection(Path(p).stem for p in paths)
     if any(Path(p).name == "variant.py" for p in paths):

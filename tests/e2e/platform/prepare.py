@@ -20,5 +20,12 @@ edit("scripts/helpers/execution-context.sh",
      "^compose-[a-z][a-z0-9-]{0,29}$",
      "^(compose-[a-z][a-z0-9-]{0,29}|iacsc-[a-z0-9-]+-[a-f0-9]{20})$")
 edit("scripts/apply.sh", "  iacstack result --outcome Verified --outputs-sha256",
-     '  "$IAC_ENGINE" output -json | iacstack result --outcome Verified --collect-outputs --outputs-sha256')
+     '''  result() {
+    if jq -e '.intent.outputs | length > 0' <<<"$intent" >/dev/null; then
+      "$IAC_ENGINE" output -json | iacstack result --outcome Verified --collect-outputs "$@"
+    else
+      iacstack result --outcome Verified "$@"
+    fi
+  }
+  result --outputs-sha256''')
 """)

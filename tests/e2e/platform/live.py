@@ -10,6 +10,7 @@ import yaml
 sys.path.insert(0, str(Path("tests/e2e/parity").resolve()))
 import benchmark as b
 import lab as l
+import composition
 from rfc_kind import NS, EXEC, apply, cli, command, get, install, k, patch, run, status, wait
 
 b.DRIVER = os.environ["DRIVER"]
@@ -25,7 +26,7 @@ def uid(name):
 
 
 def leader():
-    return get("lease", "iacstack-controller.iacstack.io")["spec"]["holderIdentity"].split("_")[0]
+    return get("lease", "iacstack-controller.iacstack.io")["spec"].get("holderIdentity", "").split("_")[0]
 
 
 def replace_leader():
@@ -40,7 +41,10 @@ def upgrade(cfg):
     command("docker", "pull", image)
     info = json.loads(command("docker", "image", "inspect", image).stdout)[0]
     assert info["Config"]["Labels"]["org.opencontainers.image.revision"] == PREVIOUS
-    command("kind", "load", "docker-image", image, "--name", l.LAB)
+    node = l.LAB + "-control-plane"
+    command("docker", "exec", node, "crictl", "pull", image)
+    pulled = json.loads(command("docker", "exec", node, "crictl", "inspecti", image).stdout)
+    assert pulled["status"]["id"] == info["Id"]
     chart = "iacstack-controller"
     command("helm", "pull", "oci://ghcr.io/iacstack/charts/" + chart,
             "--version", VERSION, "--untar", "--destination", str(D))
@@ -180,10 +184,30 @@ def test_case(fn, *args):
         # No requests, raw logs, state, exception text or command lines in CI.
         print("FAIL", fn.__name__, type(exc).__name__,
               [(Path(x.filename).name, x.lineno) for x in traceback.extract_tb(exc.__traceback__)])
+        categories = ("NotFound", "Forbidden", "conflict", "Invalid", "unknown flag", "failed to pull",
+                      "timed out", "timeout at line", "template:", "capabilities", "schema", "PageChanged",
+                      "incompatible", "already exists", "Unauthorized", "cannot patch", "field manager")
+        print("category", [c for c in categories if c in str(exc)])
+        for pod in get("pod", namespace=EXEC)["items"]:
+            for cs in pod.get("status", {}).get("containerStatuses", []):
+                stopped = cs.get("state", {}).get("terminated", {})
+                if stopped.get("exitCode", 0):
+                    print("exit", pod["metadata"]["name"], cs["name"], stopped["exitCode"])
         for item in get("iacstack")["items"]:
             st = item.get("status", {})
             print(item["metadata"]["name"], st.get("execution", {}).get("reason"),
                   [(c["type"], c.get("reason")) for c in st.get("conditions", [])])
+        for resource in ("iacstackcomposition", "iacstackcheckrequest"):
+            p = k("-n", NS, "get", resource, "-o", "json", fail=False)
+            if not p.returncode:
+                for obj in json.loads(p.stdout)["items"]:
+                    st = obj.get("status", {})
+                    print(resource, obj["metadata"]["name"], st.get("phase"), st.get("reason"))
+        for policy in get("validatingadmissionpolicies")["items"]:
+            if policy["metadata"]["name"] == "production-candidate-platform":
+                st = policy.get("status", {})
+                print("policy", policy["metadata"]["generation"], st.get("observedGeneration"),
+                      len(st.get("typeChecking", {}).get("expressionWarnings", [])))
         return False
 
 
@@ -197,6 +221,17 @@ def main():
     k("apply", "-f", "config/crd")
     assert test_case(features, cfg)
     passed &= test_case(outputs)
+    if l.ENGINE == "terraform":
+        import ansible
+        from copy import deepcopy
+        passed &= test_case(ansible.exercise, deepcopy(cfg))
+    if test_case(composition.catalog, cfg):
+        commit = cfg["composition"]["sources"][0]["commit"]
+        passed &= test_case(composition.lifecycle, commit)
+        passed &= test_case(composition.teardown, commit)
+        passed &= test_case(composition.bundle, commit, replace_leader)
+    else:
+        passed = False
     if not passed:
         raise SystemExit(1)
 

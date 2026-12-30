@@ -12,29 +12,86 @@ import reconcile as r
 
 
 class Distribution(unittest.TestCase):
-    def test_observe_new_protected_review_after_wait(self):
+    def test_observe_new_protected_review_after_build(self):
         data = dict(run=17, controlPlaneSHA="a"*40, candidateSHA="b"*40)
         path = f"licensing/artifact-reviews/{d.VERSION}-{d.hash_json(data)}.json"
         new = "c"*40
         record = dict(packet=data, releaseNotes=d.VERSION + " " + data["candidateSHA"])
-        responses = [dict(object=dict(sha=data["controlPlaneSHA"])), dict(total_count=0, jobs=[]),
+        responses = [dict(object=dict(sha=data["controlPlaneSHA"])),
                      dict(object=dict(sha=new)), dict(status="ahead", files=[dict(filename=path, status="added")]),
                      dict(protected=True)]
         with patch.dict(os.environ, GITHUB_JOB="native"), patch("time.sleep"), patch.dict(
                 d.g["gh"].__globals__, github_read=lambda _: d.k.encode(responses.pop(0))), patch.dict(
                 d.g, trusted_main=lambda _: (record, new, None), review_check=lambda *args: None):
+            with self.assertRaises(TimeoutError):
+                d.approved(data, 1)
             self.assertEqual(d.approved(data, 60), new)
             self.assertEqual(responses, [])
 
-    def test_lost_disk_ends_wait(self):
+    def test_require_finished_original_build(self):
+        repo = dict(full_name=d.g["REPO"])
+        run = dict(repository=repo, head_repository=repo, event="workflow_dispatch", path=d.PATH,
+                   run_attempt=1, head_branch="main", head_sha="a"*40, conclusion="success")
         data = dict(run=17, controlPlaneSHA="a"*40)
-        job = dict(name="native (arm64)", run_id=17, run_attempt=1, head_sha="a"*40,
-                   status="completed", conclusion="cancelled")
-        with patch.dict(d.g, gh=lambda _: dict(total_count=1, jobs=[job])):
-            with self.assertRaisesRegex(RuntimeError, "Required peer stopped"):
-                d.check_producers(data)
-            with patch.dict(job, run_attempt=2), self.assertRaises(ValueError):
-                d.check_producers(data)
+        with patch.dict(d.g, gh=lambda _: run):
+            d.check_build(data)
+            for key, wrong in (("run_attempt", 2), ("conclusion", "failure"), ("head_sha", "b"*40),
+                               ("head_branch", "other"), ("event", "push"), ("path", d.PROMOTE)):
+                with patch.dict(run, {key: wrong}), self.assertRaises(ValueError):
+                    d.check_build(data)
+
+    def test_no_release_without_exact_review(self):
+        with patch.dict(os.environ, PACKET="a"*64, CUSTODY_IDENTITY="inert"), patch.object(
+                d, "deployment_guard"), patch.object(d, "check_build"), patch.object(
+                d, "envelope", return_value={"run": 12}), patch.object(
+                d.k, "artifact", return_value={"run": 12}), patch.object(d.sealed, "fetch") as fetch:
+            with self.assertRaises(ValueError):
+                d.authorize_transport({"run": 12}, 1)
+            fetch.assert_not_called()
+
+    def test_sealed_roundtrip_after_disk_loss(self):
+        import tempfile
+        import subprocess
+        import zipfile
+        from pathlib import Path
+
+        def pair():
+            raw = subprocess.check_output(["age-keygen"], stderr=subprocess.PIPE)
+            public = subprocess.check_output(["age-keygen", "-y"], input=raw)
+            return raw.decode(), public.decode().strip()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            key, public = pair()
+            encrypted = home / "linux-amd64.age"
+            with tempfile.TemporaryDirectory() as disk:
+                local = Path(disk)
+                (local / "payload").mkdir()
+                (local / "payload/native.zip").write_bytes(b"inert fixture")
+                (local / "excluded").write_bytes(b"not a release file")
+                expected = d.index(local, {"payload"})
+                digest = d.sealed.seal(local, {"payload"}, encrypted, public)
+            self.assertFalse(local.exists())
+            with zipfile.ZipFile(home / "export.zip", "w") as z:
+                z.write(encrypted, encrypted.name)
+            raw = (home / "export.zip").read_bytes()
+            item = dict(id=18, digest="sha256:" + d.k.digest(raw), size_in_bytes=len(raw))
+            encrypted.unlink()
+            with patch("subprocess.run", side_effect=lambda *a, **kw: kw["stdout"].write(raw)):
+                with patch.dict(item, digest="sha256:"+"0"*64), self.assertRaises(ValueError):
+                    d.sealed.fetch(item, home, "linux-amd64", digest)
+                d.sealed.fetch(item, home, "linux-amd64", digest)
+            d.sealed.restore(encrypted, home / "output", key, expected)
+            self.assertEqual((home / "output/payload/native.zip").read_bytes(), b"inert fixture")
+            self.assertFalse((home / "output/excluded").exists())
+            with self.assertRaises(ValueError):
+                d.sealed.restore(encrypted, home / "wrong", key, "0"*64)
+            with self.assertRaises(subprocess.CalledProcessError):
+                d.sealed.restore(encrypted, home / "other", pair()[0], expected)
+            encrypted.write_bytes(encrypted.read_bytes()[:-1])
+            with self.assertRaises(subprocess.CalledProcessError):
+                d.sealed.restore(encrypted, home / "partial", key, expected)
+            self.assertFalse((home / "partial").exists())
 
     def test_reject_changed_attempt(self):
         with patch.object(r.origin, "current"), self.assertRaises(ValueError):

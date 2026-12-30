@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/hosted-distribution.yml'
+      - '.github/workflows/hosted-promotion.yml'
       - 'tools/delivery/**'
       - '.github/ci/release-cli.py'
       - 'tests/release/test_distribution.py'
@@ -36,6 +37,12 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go install filippo.io/age/cmd/age@v1.2.1
+      - run: go install filippo.io/age/cmd/age-keygen@v1.2.1
       - run: python3 -m pip install PyYAML==6.0.3
       - run: python3 -B tests/release/test_distribution.py
       - name: Independent receipt decision for the original attempt
@@ -53,7 +60,9 @@ jobs:
       contents: read
       actions: read
       deployments: read
+    environment: controller-release
     outputs:
+      recipient: ${{ steps.select.outputs.recipient }}
       identity: ${{ steps.select.outputs.identity }}
       candidate: ${{ steps.select.outputs.candidate }}
       legal: ${{ steps.select.outputs.legal }}
@@ -67,6 +76,7 @@ jobs:
       - run: python3 -m pip install PyYAML==6.0.3
       - id: select
         env:
+          RECIPIENT: ${{ vars.CONTROLLER_CUSTODY_RECIPIENT }}
           GH_TOKEN: ${{ github.token }}
         run: python3 -B tools/delivery/distribution.py select
   native:
@@ -75,7 +85,7 @@ jobs:
       always() && !cancelled() && github.repository == 'iacstack/iac-stack-controller' &&
       (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && needs.select.result == 'success'))
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 35 || 345 }}
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 35 || 120 }}
     permissions:
       contents: read
       actions: read
@@ -87,6 +97,7 @@ jobs:
       LEGAL: ${{ needs.select.outputs.legal }}
       PRIOR: ${{ needs.select.outputs.prior }}
       TARGET: ${{ matrix.target }}
+      RECIPIENT: ${{ needs.select.outputs.recipient }}
       ARCH: ${{ matrix.cpu }}
     steps:
       - if: runner.os == 'Windows'
@@ -114,6 +125,8 @@ jobs:
         run: |
           python -B scripts/check-source-inputs.py
           python -B scripts/check-license.py
+      - if: github.event_name == 'workflow_dispatch'
+        run: go install filippo.io/age/cmd/age@v1.2.1
       - name: Build and accept once without registry credentials
         if: github.event_name == 'workflow_dispatch'
         run: python -B tools/delivery/distribution.py stage
@@ -122,117 +135,33 @@ jobs:
         with:
           name: metadata-${{ github.run_id }}-1-${{ matrix.key }}
           path: ${{ runner.temp }}/distribution/receipt.json
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: error
-      - if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python -B tools/delivery/distribution.py packet
-      - if: github.event_name == 'workflow_dispatch' && matrix.cpu == 'amd64'
-        uses: actions/upload-artifact@v4
-        with:
-          name: review-${{ github.run_id }}-1
-          path: ${{ runner.temp }}/distribution/packet.json
-          retention-days: 1
-          if-no-files-found: error
-      - name: Require protected G2 and rehash this disk
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python -B tools/delivery/distribution.py wait
+
       - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: ready-${{ github.run_id }}-1-${{ matrix.key }}
-          path: ${{ runner.temp }}/distribution/ready/receipt.json
-          retention-days: 1
+          name: sealed-${{ github.run_id }}-1-${{ matrix.key }}
+          path: ${{ runner.temp }}/distribution/${{ matrix.key }}.age
+          compression-level: 0
+          retention-days: 7
           if-no-files-found: error
-      - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python -B tools/delivery/distribution.py source-export
       - if: github.event_name == 'workflow_dispatch' && matrix.target == 'linux/amd64'
         uses: actions/upload-artifact@v4
         with:
-          name: approved-${{ github.run_id }}-1-source
-          path: ${{ runner.temp }}/distribution/source/
-          retention-days: 1
+          name: sealed-${{ github.run_id }}-1-source
+          path: ${{ runner.temp }}/distribution/source.age
           compression-level: 0
+          retention-days: 7
           if-no-files-found: error
-      - name: Wait for anonymous source proof before exporting approved bytes
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python -B tools/delivery/distribution.py export
-      - if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: approved-${{ github.run_id }}-1-${{ matrix.key }}
-          path: ${{ runner.temp }}/distribution/export/
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
-  source:
-    name: Publish approved source
-    needs: select
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase == 'linux'
+  review:
+    needs: [select, native]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    environment: controller-release
-    timeout-minutes: 340
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
-      deployments: read
-      packages: write
-    env:
-      IDENTITY: ${{ needs.select.outputs.identity }}
-      LEGAL: ${{ needs.select.outputs.legal }}
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-          ref: ${{ needs.select.outputs.candidate }}
-      - run: bash .github/ci/hosted-080-tools.sh
-      - run: python3 -B tools/delivery/distribution.py source
-        env:
-          GH_TOKEN: ${{ github.token }}
-  publish:
-    needs: [select, native, source]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase == 'linux'
-    environment: controller-release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      actions: read
-      contents: write
-      deployments: read
-      packages: write
-    env:
-      IDENTITY: ${{ needs.select.outputs.identity }}
-      LEGAL: ${{ needs.select.outputs.legal }}
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          persist-credentials: false
-          ref: ${{ needs.select.outputs.candidate }}
-      - run: |
-          bash .github/ci/hosted-080-tools.sh
-          sudo apt-get update
-          sudo apt-get install -y skopeo
-      - run: python3 -B tools/delivery/distribution.py publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  append:
-    needs: [select, native]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.phase == 'windows' || inputs.phase == 'darwin')
-    environment: controller-release
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    permissions:
-      actions: read
-      deployments: read
-      contents: write
     env:
       IDENTITY: ${{ needs.select.outputs.identity }}
       LEGAL: ${{ needs.select.outputs.legal }}
@@ -242,7 +171,12 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ needs.select.outputs.candidate }}
-      - run: bash .github/ci/hosted-080-tools.sh
-      - run: python3 -B tools/delivery/distribution.py append
+      - run: python3 -B tools/delivery/distribution.py review
         env:
           GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-${{ github.run_id }}-1
+          path: ${{ runner.temp }}/distribution/receipt.json
+          retention-days: 7
+          if-no-files-found: error

@@ -12,6 +12,7 @@ import time
 
 import custody as k
 import native_client
+import sealed
 
 g, root = k.gate, k.ROOT
 need, encode, sha, write = k.need, k.encode, g["sha"], g["write"]
@@ -20,6 +21,7 @@ release = shared["delivery"]
 VERSION, PREVIOUS = "v0.8.7", "v0.8.5"
 SCOPE = f"licensing/release-scopes/{VERSION}.json"
 PATH = ".github/workflows/hosted-distribution.yml"
+PROMOTE = ".github/workflows/hosted-promotion.yml"
 PHASES = ("linux", "windows", "darwin")
 PHASE = os.environ.get("DELIVERY_PHASE", "linux")
 RUNNERS = {"linux": ("ubuntu-24.04", "ubuntu-24.04-arm"),
@@ -47,11 +49,12 @@ def hash_json(value):
 
 def require_context(action):
     env = os.environ
-    job = {"select": "select", "source": "source", "publish": "publish", "append": "append"}.get(action, "native")
+    job = "native" if action == "stage" else action
+    path = PATH if action in ("select", "stage", "review") else PROMOTE
     need(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_JOB"] == job and
          env["GITHUB_REPOSITORY"] == g["REPO"] and env["GITHUB_REF"] == "refs/heads/main" and
          env["GITHUB_REF_PROTECTED"] == "true" and env["GITHUB_WORKFLOW_SHA"] == env["GITHUB_SHA"] and
-         env["GITHUB_WORKFLOW_REF"] == g["REPO"] + "/" + PATH + "@refs/heads/main" and
+         env["GITHUB_WORKFLOW_REF"] == g["REPO"] + "/" + path + "@refs/heads/main" and
          env["GITHUB_RUN_ATTEMPT"] == "1" and env["VERSION"] == VERSION, "Protected first attempt required")
     need((action != "append" or PHASE != "linux") and
          (action not in ("source", "source-export", "publish") or PHASE == "linux"), "Wrong phase")
@@ -71,7 +74,7 @@ def deployment_guard():
          and g["gh"]("branches/main")["protected"] is True, "Expected protected main only")
 
 
-def select():
+def select(promote=False):
     import reconcile
     deployment_guard()
     scope, control, scope_hash = g["trusted_main"](SCOPE)
@@ -84,11 +87,27 @@ def select():
     need(g["SHA"].fullmatch(revision) and git("rev-parse", revision + "^{tree}") == candidate["candidateTree"],
          "Wrong candidate tree")
     git("merge-base", "--is-ancestor", revision, control)
+    build_id = int(os.environ["GITHUB_RUN_ID"])
+    producer = control
+    if promote:
+        key = k.checksum(os.environ["PACKET"])
+        review_path = f"licensing/artifact-reviews/{VERSION}-{key}.json"
+        record = k.read(root / review_path)
+        data = record["packet"]
+        need(hash_json(data) == key and data["phase"] == PHASE, "Wrong review")
+        g["review_check"](record, key, data)
+        producer, build_id = data["controlPlaneSHA"], data["run"]
+        need(g["SHA"].fullmatch(producer) and build_id != int(os.environ["GITHUB_RUN_ID"]),
+             "Wrong producer")
+        git("merge-base", "--is-ancestor", producer, control)
+        need(git("diff", "--name-only", "--no-renames", producer, control) == review_path,
+             "Unexpected main movement")
+        check_build(data)
     # Pin the scope on the previous integrated source before accepting its successor.
     old_scope = subprocess.check_output(["git", "show", revision + ":" + SCOPE], cwd=root)
-    need(k.digest(old_scope) == "cd735b73258a4f4b9c9da0184d67984d4b1bda16bec3b70b219ea5c173acb148",
+    need(k.digest(old_scope) == "4194d245ae931dcdc84b86df4932478896824c4cf9000c71dd98d4fc71404444",
          "Unexpected prior scope")
-    delta = git("diff", "--name-only", "--no-renames", revision, control).splitlines()
+    delta = git("diff", "--name-only", "--no-renames", revision, producer).splitlines()
     g["scope_check"](scope, VERSION, candidate)
     need(set(scope["cliPlatforms"]) == {t for system in PHASES for t in targets(system)}, "Wrong total scope")
     decision = reconcile.verify()
@@ -115,14 +134,20 @@ def select():
     doc = scope["documentation"]
     need(doc["candidateSHA"] == revision and doc["status"] == "PASS" and doc["languages"] == ["en", "pt-br"]
          and doc["upgradeReviewed"] is True and doc["contractReviewed"] is True, "Document review required")
-    identity = dict(candidate, controlPlaneSHA=control, version=VERSION, previousVersion=PREVIOUS,
-                    run=int(os.environ["GITHUB_RUN_ID"]), attempt=1, scopeSHA256=scope_hash,
+    identity = dict(candidate, controlPlaneSHA=producer, version=VERSION, previousVersion=PREVIOUS,
+                    run=build_id, attempt=1, scopeSHA256=scope_hash,
                     qualificationSHA256=hash_json(decision), documentationSHA256=k.checksum(doc["reportSHA256"]))
     k.binding(identity)
     prior = previous_phases(identity, delta, git)
+    if promote:
+        need(all(data[name] == value for name, value in identity.items()) and
+             data["legalSHA256"] == hash_json(g["legal_inputs"](root)) and
+             data.get("prior", {}) == prior and approved(data, 1) == control, "Different build")
     matrix = [dict(runner=runner, target=t, key=t.replace("/", "-"), cpu=t.split("/")[1])
               for runner, t in zip(RUNNERS[PHASE], CLIENTS)]
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        if not promote:
+            print("recipient=" + sealed.recipient(os.environ["RECIPIENT"]), file=out)
         print("matrix=" + encode(dict(include=matrix)).decode().strip(), file=out)
         print("prior=" + encode(prior).decode().strip(), file=out)
         print("legal=" + hash_json(g["legal_inputs"](root)), file=out)
@@ -234,39 +259,47 @@ def packet(rows, identity):
                 phase=PHASE, channel="Latest", originalCoverage="failure", sourceRun=52619877286)
 
 
-def context():
+def context(promote=False):
     identity = json.loads(os.environ["IDENTITY"])
     k.binding(identity)
     need(identity["version"] == VERSION and identity["previousVersion"] == PREVIOUS and
-         identity["controlPlaneSHA"] == os.environ["GITHUB_SHA"] and identity["attempt"] == 1 and
-         identity["run"] == int(os.environ["GITHUB_RUN_ID"]) and
+         identity["attempt"] == 1 and
+         (promote or (identity["controlPlaneSHA"] == os.environ["GITHUB_SHA"] and
+                      identity["run"] == int(os.environ["GITHUB_RUN_ID"]))) and
          all(g["source_id"](root)[key] == identity[key] for key in k.SOURCE), "Wrong checkout or run")
     return identity
 
 
-def check_producers(identity):
-    # A lost native disk cannot produce a new receipt under this attempt.
-    jobs = g["gh"](f"actions/runs/{identity['run']}/attempts/1/jobs?per_page=100")
-    need(jobs["total_count"] == len(jobs["jobs"]) <= 100, "Incomplete jobs response")
-    for job in jobs["jobs"]:
-        if job["name"].startswith("native (") or (PHASE == "linux" and job["name"] == "Publish approved source"):
-            need(job["run_id"] == identity["run"] and job["run_attempt"] == 1 and
-                 job["head_sha"] == identity["controlPlaneSHA"], "Wrong peer job identity")
-            if job["status"] == "completed" and job["conclusion"] != "success":
-                raise RuntimeError("Required peer stopped")
+def check_build(data):
+    run = g["gh"]("actions/runs/" + g["run_id"](data["run"]))
+    need(run["event"] == "workflow_dispatch" and run["path"] == PATH and run["run_attempt"] == 1
+         and run["head_branch"] == "main" and run["head_sha"] == data["controlPlaneSHA"]
+         and run["repository"]["full_name"] == run["head_repository"]["full_name"] == g["REPO"]
+         and run["conclusion"] == "success", "Untrusted build")
 
 
-def artifacts(identity, prefix, timeout):
-    deadline = time.monotonic() + timeout
-    rows = {}
+def envelope(identity):
+    run = identity["run"]
+    rows, custody = {}, {}
     for target in CLIENTS:
-        name = f"{prefix}-{identity['run']}-1-" + target.replace("/", "-")
-        remaining = deadline - time.monotonic()
-        need(remaining > 0, "Missing producer")
-        print("Reading receipt", prefix, target, flush=True)
-        rows[target] = k.artifact(name, identity["run"], g["gh"], g["github_read"], timeout=remaining,
-                                  check_wait=lambda: check_producers(identity))
-    return rows
+        name = f"metadata-{run}-1-" + target.replace("/", "-")
+        receipt = k.artifact(name, run, g["gh"], g["github_read"], timeout=180)
+        rows[target] = receipt["row"]
+        labels = {target.replace("/", "-")}
+        if target == SOURCE:
+            labels.add("source")
+        need(set(receipt) == {"row", "sealed"} and set(receipt["sealed"]) == labels, "Missing envelope")
+        for label in labels:
+            custody[label] = dict(sha256=k.checksum(receipt["sealed"][label]))
+    items = k.artifact_page(run, g["gh"], time.monotonic()+60)
+    for label, entry in custody.items():
+        item, = [a for a in items if a["name"] == f"sealed-{run}-1-{label}"]
+        need(not item["expired"] and item["workflow_run"]["id"] == run and
+             item["workflow_run"]["head_sha"] == identity["controlPlaneSHA"] and
+             0 < item["size_in_bytes"] <= 8 * 1024**3, "Stale envelope")
+        k.checksum(item["digest"], "sha256:")
+        entry.update({key: item[key] for key in ("id", "size_in_bytes", "digest", "expires_at")})
+    return dict(packet(rows, identity), custody=custody)
 
 
 def approved(data, timeout):
@@ -290,8 +323,7 @@ def approved(data, timeout):
                 BASE.mkdir(exist_ok=True)
                 write(BASE / "approved-review.json", record)
             return head
-        check_producers(data)
-        time.sleep(min(60, max(0, end - time.monotonic())))
+        break
     raise TimeoutError("No protected G2")
 
 
@@ -302,87 +334,55 @@ def stage(identity):
     if target.startswith("linux/"):
         import stage_native
         stage_native.build(LOCAL, identity, target.split("/")[1])
-    write(BASE / "receipt.json", measure(LOCAL, identity, target))
+    row = measure(LOCAL, identity, target)
+    hashes = {}
+    for source in ([True, False] if target == SOURCE else [False]):
+        label = "source" if source else target.replace("/", "-")
+        hashes[label] = sealed.seal(LOCAL, transport_files(LOCAL, target, source),
+                                    BASE / (label + ".age"), os.environ["RECIPIENT"])
+    need(measure(LOCAL, identity, target) == row, "Changed stage")
+    write(BASE / "receipt.json", dict(row=row, sealed=hashes))
 
 
-def await_review(identity):
-    rows = artifacts(identity, "metadata", 5400)
-    data = packet(rows, identity)
-    key = hash_json(data)
-    need(rows[TARGET] == k.read(BASE / "receipt.json"), "Receipt changed")
-    if TARGET == CLIENTS[0]:
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
-            print("## Review packet", key, "\n\n```json\n" + encode(data).decode() + "```", file=out)
-        print("Review packet SHA-256", key, flush=True)
-    write(BASE / "packet.json", data)
-
-
-def wait(identity):
-    data = k.read(BASE / "packet.json")
-    key = hash_json(data)
-    rows = data["receipts"]
-    head = approved(data, 5400)
-    need(measure(LOCAL, identity, TARGET) == rows[TARGET] and approved(data, 60) == head, "Stage changed")
-    (BASE / "ready").mkdir()
-    write(BASE / "ready/receipt.json", dict(target=TARGET, packetSHA256=key, approval=head))
-
-
-def export(data, source):
-    label = "source" if source else TARGET
-    if not source and PHASE == "linux":
-        # A completed source job means authenticated copy plus anonymous archive verification.
-        deadline = time.monotonic() + 3600
-        while time.monotonic() < deadline:
-            jobs = g["gh"](f"actions/runs/{data['run']}/attempts/1/jobs?per_page=100&_={time.time_ns()}")["jobs"]
-            job, = [j for j in jobs if j["name"] == "Publish approved source"]
-            if job["status"] == "completed":
-                need(job["conclusion"] == "success" and job["head_sha"] == data["controlPlaneSHA"],
-                     "Source publication failed")
-                break
-            check_producers(data)
-            time.sleep(60)
-        else:
-            raise TimeoutError("No source proof")
-    approved(data, 60)
-    paths = transport_files(LOCAL, TARGET, source)
-    need(index(LOCAL, paths) == data["transports"][label], "Transport changed")
-    out = BASE / ("source" if source else "export")
-    out.mkdir()
-    for name in paths:
-        (LOCAL / name).rename(out / name)
-    need(hash_json(g["inventory"](out)) == data["transports"][label], "Export differs")
+def review(identity):
+    BASE.mkdir(mode=0o700)
+    data = envelope(identity)
+    write(BASE / "receipt.json", data)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+        print("## Review packet", hash_json(data), "\n\n```json\n" + encode(data).decode() + "```", file=out)
 
 
 def download(identity, label, path, timeout):
-    name = f"approved-{identity['run']}-1-{label}"
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        items = k.artifact_page(identity["run"], g["gh"], end)
-        found = [row for row in items if row["name"] == name]
-        if found:
-            item, = found
-            need(not item["expired"] and item["workflow_run"]["id"] == identity["run"], "Stale artifact")
-            subprocess.run(["gh", "run", "download", str(identity["run"]), "--repo", g["REPO"],
-                            "--name", name, "--dir", str(path)], check=True, capture_output=True)
-            return hash_json(g["inventory"](path))
-        check_producers(identity)
-        time.sleep(15)
-    raise TimeoutError("Approved transport unavailable")
+    # Use only data restored in this job from the exact reviewed build.
+    src = BASE / "restored" / label
+    path.parent.mkdir(parents=True, exist_ok=True)
+    src.rename(path)
+    return hash_json(g["inventory"](path))
 
 
 def authorize_transport(identity, timeout):
+    secret = os.environ.pop("CUSTODY_IDENTITY")
     deployment_guard()
-    rows = artifacts(identity, "metadata", timeout)
-    data = packet(rows, identity)
-    ready = artifacts(identity, "ready", timeout)
-    head = approved(data, 60)
+    check_build(identity)
+    data = envelope(identity)
+    run = identity["run"]
+    original = k.artifact(f"review-{run}-1", run, g["gh"], g["github_read"], timeout=120)
+    need(encode(original) == encode(data) and hash_json(data) == os.environ["PACKET"]
+         and hash_json(g["legal_inputs"](root)) == data["legalSHA256"] and
+         approved(data, 1) == os.environ["GITHUB_SHA"], "Missing exact protected review")
+    restored = BASE / "restored"
+    restored.mkdir(parents=True, mode=0o700)
+    for target, expected in data["transports"].items():
+        label = target.replace("/", "-")
+        item = data["custody"][label]
+        encrypted = sealed.fetch(item, restored, label, item["sha256"])
+        sealed.restore(encrypted, restored / label, secret, expected)
+        encrypted.unlink()
     deployment_guard()
-    for target in CLIENTS:
-        need(ready[target] == dict(target=target, packetSHA256=hash_json(data), approval=head), "Missing rehash")
-    need(hash_json(g["legal_inputs"](root)) == data["legalSHA256"], "Legal inputs changed")
+    need(approved(data, 1) == os.environ["GITHUB_SHA"], "Changed approval")
     bundle = BASE / "bundle"
-    bundle.mkdir(parents=True, mode=0o700)
     if PHASE != "linux":
+        bundle.mkdir(mode=0o700)
         return data, bundle
     need(download(identity, "source", bundle, 1800) == data["transports"]["source"], "Wrong approved source")
     write(bundle / "manifest.json", data["manifest"])
@@ -513,10 +513,14 @@ def previous_phases(identity, delta, git):
         need(system in PHASES[:PHASES.index(PHASE)] and system not in records, "Unexpected prior phase")
         need(all(packet[name] == identity[name] for name in k.BINDING - {"controlPlaneSHA", "run"})
              and packet["legalSHA256"] == hash_json(g["legal_inputs"](root)), "Stale prior review")
-        run = g["gh"]("actions/runs/" + g["run_id"](packet["run"]))
-        need(run["event"] == "workflow_dispatch" and run["path"] == PATH and run["run_attempt"] == 1
-             and run["head_branch"] == "main" and run["head_sha"] == packet["controlPlaneSHA"]
-             and run["conclusion"] == "success", "Incomplete prior publication")
+        check_build(packet)
+        # A successful build alone cannot establish publication.
+        promotions = g["gh"]("actions/workflows/hosted-promotion.yml/runs?branch=main&event=workflow_dispatch&status=success&per_page=100")
+        need(any(r["path"] == PROMOTE and r["run_attempt"] == 1 and r["head_branch"] == "main"
+                 and r["event"] == "workflow_dispatch" and r["conclusion"] == "success"
+                 and r["display_title"] == "Promote " + key and
+                 git("rev-parse", r["head_sha"] + ":" + path) == git("rev-parse", "HEAD:" + path)
+                 for r in promotions["workflow_runs"]), "Missing prior promotion")
         records[system] = packet
     baseline = records["linux"]
     manifest = baseline["manifest"]
@@ -604,10 +608,10 @@ def main(action):
     require_context(action)
     if action == "select":
         return select()
-    identity = context()
-    if action in ("source-export", "export"):
-        return export(k.read(BASE / "packet.json"), action == "source-export")
-    return {"stage": stage, "packet": await_review, "wait": wait, "source": publish_source,
+    if action == "verify":
+        return select(promote=True)
+    identity = context(promote=action in ("source", "publish", "append"))
+    return {"stage": stage, "review": review, "source": publish_source,
             "publish": publish, "append": append_clients}[action](identity)
 
 

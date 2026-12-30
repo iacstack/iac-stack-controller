@@ -103,10 +103,10 @@ func (p PlatformConfig) validate() error {
 			if validName("name", e.Name, true) != nil || !templateVersion.MatchString(e.Version) || !packageDigest.MatchString(e.Digest) || validName("ns", e.Namespace, true) != nil || e.Path != "catalog/"+key+"/template.yaml" || len(e.Workflows) == 0 || slices.Contains(e.Workflows, "") || e.ConsumeGrant == "" || len(e.Visibility) == 0 {
 				return bad
 			}
-			if versions[key] != "" && versions[key] != e.Digest || grants[key+"/"+e.Namespace] {
+			if versions[key] != "" && versions[key] != e.Digest+s.Commit || grants[key+"/"+e.Namespace] {
 				return bad
 			}
-			versions[key] = e.Digest
+			versions[key] = e.Digest + s.Commit
 			grants[key+"/"+e.Namespace] = true
 			for _, audience := range e.Visibility {
 				if validName("audience", audience, false) != nil {

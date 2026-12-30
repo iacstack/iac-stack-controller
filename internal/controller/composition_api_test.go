@@ -96,7 +96,7 @@ func TestCompositionAPI(t *testing.T) {
 	user := impersonate("author", "payments-team")
 	denied := impersonate("stranger", "other")
 	operator := impersonate("operator", "payments-operators")
-	for _, name := range []string{"author", "stranger", "operator"} {
+	for _, name := range []string{"author", "stranger", "operator", "destroyer"} {
 		b := &unstructured.Unstructured{Object: M{"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding", "metadata": M{"name": name, "namespace": "payments"}, "roleRef": M{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cluster-admin"}, "subjects": []any{M{"kind": "User", "name": name, "apiGroup": "rbac.authorization.k8s.io"}}}}
 		must(admin.Create(ctx, b))
 	}
@@ -172,5 +172,93 @@ func TestCompositionAPI(t *testing.T) {
 	}
 	if err := admin.Get(ctx, req.NamespacedName, CompositionObject()); !apierrors.IsNotFound(err) {
 		t.Fatal(err)
+	}
+
+	// A new UID with the same name cannot reuse retained children. This second
+	// offering explicitly allows destroy. Feed synthetic, UID-bound observations
+	// through the real status subresource without submitting native operations.
+	retainedUID := parent.GetUID()
+	parent = CompositionObject()
+	must(json.Unmarshal(read("request.json"), parent))
+	entry := source.Entries[1]
+	path = filepath.Join(root, entry.Path)
+	must(os.MkdirAll(filepath.Dir(path), 0700))
+	must(os.WriteFile(path, read("teardown-template.json"), 0600))
+	ref := obj(obj(parent.Object["spec"])["templateRef"])
+	ref["version"] = entry.Version
+	ref["digest"] = entry.Digest
+	must(user.Create(ctx, parent))
+	if parent.GetUID() == retainedUID {
+		t.Fatal("reused identity")
+	}
+	step(12)
+	if st := lookup(); st["phase"] == "Ready" || len(arr(st["children"])) != 2 {
+		t.Fatal(st)
+	}
+	getChild := func(id string) *unstructured.Unstructured {
+		x := stackObject()
+		must(manager.Get(ctx, client.ObjectKey{Namespace: "payments", Name: childName(parent, id)}, x))
+		if x.GetUID() == child.GetUID() {
+			t.Fatal("adopted retained child")
+		}
+		return x
+	}
+	observe := func(id, kind string) {
+		x := getChild(id)
+		d, err := Intent(x)
+		must(err)
+		run := execution(d, obj(obj(x.Object["status"])["execution"]), "GitOps", 0)
+		run["workflowUID"] = "native-" + id + "-" + kind
+		run["integration"] = r.Engines["governed"].Snapshot()
+		run["workflowRef"] = "governed"
+		run["finishedAt"] = r.stamp()
+		run["closure"] = "Confirmed"
+		run["result"] = kind
+		run["reason"] = "Verified"
+		run["resolvedSource"] = M{"reference": obj(d["sourceRef"])["version"], "binding": "opaque"}
+		status := M{"execution": run, "observedGeneration": x.GetGeneration(), "conditions": []any{M{"type": kind, "status": "True", "reason": "Verified", "observedGeneration": x.GetGeneration(), "lastTransitionTime": r.stamp(), "message": "synthetic"}}}
+		x.Object["status"] = status
+		must(manager.Status().Update(ctx, x))
+	}
+	observe("network", "Ready")
+	step(2)
+	if lookup()["phase"] == "Ready" {
+		t.Fatal("ready on partial set")
+	}
+	observe("database", "Ready")
+	step(2)
+	st = lookup()
+	if st["phase"] != "Ready" {
+		t.Fatal(st)
+	}
+	td := M{"mode": "Destroy", "parentUID": string(parent.GetUID()), "renderDigest": st["renderDigest"]}
+	obj(parent.Object["spec"])["teardown"] = td
+	if err := user.Update(ctx, parent.DeepCopy()); !apierrors.IsForbidden(err) {
+		t.Fatal("missing destroy grant", err)
+	}
+	destroyer := impersonate("destroyer", "destroy-operators")
+	must(destroyer.Update(ctx, parent))
+	if err := operator.Delete(ctx, parent); !apierrors.IsForbidden(err) {
+		t.Fatal("delete during teardown", err)
+	}
+	destroyFlag := func(id string) bool { return yes(obj(obj(getChild(id).Object["spec"])["lifecycle"])["destroy"]) }
+	step(3)
+	if !destroyFlag("database") || destroyFlag("network") {
+		t.Fatal("wrong reverse order", lookup())
+	}
+	observe("database", "Destroyed")
+	step(3)
+	if !destroyFlag("network") {
+		t.Fatal(lookup())
+	}
+	observe("network", "Destroyed")
+	step(2)
+	if lookup()["phase"] != "Destroyed" {
+		t.Fatal(lookup())
+	}
+	must(operator.Delete(ctx, parent))
+	step(6)
+	if !destroyed(getChild("network")) || !destroyed(getChild("database")) {
+		t.Fatal("lost terminal proof")
 	}
 }

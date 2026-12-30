@@ -1,0 +1,38 @@
+{
+  "cases": [
+    {
+      "stage": "preview",
+      "case": "revisionMismatch",
+      "submit": false
+    },
+    {
+      "stage": "create",
+      "http": 403,
+      "code": "Forbidden",
+      "retry": false
+    },
+    {
+      "stage": "create",
+      "http": 409,
+      "code": "AwaitingReceipt",
+      "retry": false
+    },
+    {
+      "stage": "readback",
+      "case": "pinUnavailable",
+      "phase": "Blocked",
+      "reason": "PinUnavailable",
+      "newChildren": 0
+    },
+    {
+      "stage": "history",
+      "case": "differentUID",
+      "code": "IdentityChanged"
+    },
+    {
+      "stage": "history",
+      "case": "expiredCursor",
+      "code": "PageChanged"
+    }
+  ]
+}

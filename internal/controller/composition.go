@@ -90,6 +90,9 @@ func marked(o, child *unstructured.Unstructured, row M) bool {
 	if child.GetName() != childName(o, id) || a[ownerPrefix+"name"] != o.GetName() || a[ownerPrefix+"uid"] != string(o.GetUID()) || a[ownerPrefix+"childID"] != id || child.GetUID() == "" || len(child.GetOwnerReferences()) != 0 || !child.GetDeletionTimestamp().IsZero() {
 		return false
 	}
+	if a[ownerPrefix+"renderDigest"] == "" || a[ownerPrefix+"templateCommit"] == "" || a[ownerPrefix+"templateDigest"] == "" {
+		return false
+	}
 	if row["uid"] != nil && row["uid"] != string(child.GetUID()) {
 		return false
 	}
@@ -215,6 +218,10 @@ func (c compositionController) Reconcile(ctx context.Context, req ctrl.Request) 
 		return block(reason, "")
 	}
 	spec := obj(o.Object["spec"])
+	previous := obj(status["template"])
+	if previous["version"] == plan.entry.Version && (previous["commit"] != plan.commit || previous["digest"] != plan.entry.Digest) {
+		return block("VersionConflict", "")
+	}
 	if spec["teardown"] != nil {
 		return c.teardown(ctx, o, plan, status, children)
 	}
@@ -261,6 +268,12 @@ func (c compositionController) Reconcile(ctx context.Context, req ctrl.Request) 
 		return c.reportParent(ctx, o, status, "Progressing", "Reserved", "")
 	}
 	for _, id := range plan.order {
+		if x := children[id]; x != nil && x.GetAnnotations()[ownerPrefix+"renderDigest"] == plan.digest {
+			a := x.GetAnnotations()
+			if a[ownerPrefix+"templateVersion"] != plan.entry.Version || a[ownerPrefix+"templateCommit"] != plan.commit || a[ownerPrefix+"templateDigest"] != plan.entry.Digest {
+				return block("OwnershipConflict", id)
+			}
+		}
 		if children[id] == nil {
 			return c.writeChild(ctx, o, stagedChild(o, plan, plan.children[id]))
 		}
@@ -338,7 +351,7 @@ func (c compositionController) aggregate(ctx context.Context, o *unstructured.Un
 			state, why = "Failed", "ChildFailed"
 		case conditionTrue(x, "ReconcileBlocked"):
 			state, why = "Blocked", "ChildBlocked"
-		case conditionTrue(x, "WaitingForApproval") || run["phase"] == "WaitingForApproval":
+		case run["approvalState"] == "Pending" || conditionTrue(x, "WaitingForApproval"):
 			state, why = "WaitingForApproval", "ReviewRequired"
 		case onDemand(x):
 			state, why = "WaitingForRequest", "RunRequired"
@@ -420,7 +433,7 @@ func (c compositionController) teardown(ctx context.Context, o *unstructured.Uns
 		}
 		want, err := Intent(x)
 		_, engine, lookup := c.resolveStackEngine(ctx, stackReference(x), o.GetNamespace())
-		if err != nil || lookup != nil || !equal(engine.Snapshot(), run["integration"]) || !authorizationRequired(run["integration"].(M)) || pending(x) || !conditionTrue(x, "Ready") || !confirmed(run) || !sameDefinition(x, want, run) || obj(run["resolvedSource"])["reference"] != obj(want["sourceRef"])["version"] || str(obj(run["resolvedSource"])["binding"]) == "" || run["reason"] != "Verified" && run["reason"] != "NoChanges" {
+		if err != nil || lookup != nil || !equal(engine.Snapshot(), run["integration"]) || !authorizationRequired(obj(run["integration"])) || pending(x) || !conditionTrue(x, "Ready") || !confirmed(run) || !sameDefinition(x, want, run) || obj(run["resolvedSource"])["reference"] != obj(want["sourceRef"])["version"] || str(obj(run["resolvedSource"])["binding"]) == "" || run["reason"] != "Verified" && run["reason"] != "NoChanges" {
 			return deny(id)
 		}
 		for j := range all.Items {

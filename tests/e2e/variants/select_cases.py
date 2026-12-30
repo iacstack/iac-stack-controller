@@ -6,7 +6,7 @@ import re
 import subprocess
 
 K4 = {"legacy_upgrade", "parents", "graph", "revision", "history", "teardown"}
-K2 = {"events", "original", "legacy", "fleet", "client", "loss", "queue", "readers", "limits"}
+K2 = {"events", "original", "legacy", "fleet", "fleet_enabled", "client", "loss", "queue", "readers", "limits"}
 ANSIBLE = {"stages"}
 here = Path(__file__).resolve().parent
 available = {group for group in K4 | K2 | ANSIBLE | {"native_cli"} if (here / (group + ".py")).is_file()}

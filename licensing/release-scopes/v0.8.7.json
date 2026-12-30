@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "status": "approved",
+  "gate": "G1",
+  "version": "v0.8.7",
+  "previousVersion": "v0.8.5",
+  "candidateSHA": "d8802396c5dd078f04c3ef4ddbe237f6b83ffed4",
+  "candidateTree": "2bfb3de59dd2ae19374b13db290097e3ada327b5",
+  "distributionModel": "free-self-hosted-no-linked-paid-service-support",
+  "cliPlatforms": [
+    "darwin/amd64",
+    "darwin/arm64",
+    "linux/amd64",
+    "linux/arm64",
+    "windows/amd64",
+    "windows/arm64"
+  ],
+  "platforms": [
+    "linux/amd64",
+    "linux/arm64"
+  ],
+  "images": [
+    "controller",
+    "runner-ansible",
+    "runner-opentofu",
+    "runner-terraform"
+  ],
+  "securityTargets": [
+    "controller"
+  ],
+  "cloudScope": {
+    "decision": "out-of-scope",
+    "reason": "Kind-only scope. No provider changes or cloud execution authorized.",
+    "providerInputsChanged": false
+  },
+  "qualification": [
+    {
+      "id": "argo-terraform",
+      "event": "push",
+      "branch": "test/release-homologation",
+      "environment": "Kind",
+      "engine": "argo",
+      "tool": "terraform",
+      "jobName": "integration (argo/terraform)"
+    },
+    {
+      "id": "argo-tofu",
+      "event": "push",
+      "branch": "test/release-homologation",
+      "environment": "Kind",
+      "engine": "argo",
+      "tool": "tofu",
+      "jobName": "integration (argo/tofu)"
+    },
+    {
+      "id": "tekton-terraform",
+      "event": "push",
+      "branch": "test/release-homologation",
+      "environment": "Kind",
+      "engine": "tekton",
+      "tool": "terraform",
+      "jobName": "integration (tekton/terraform)"
+    },
+    {
+      "id": "tekton-tofu",
+      "event": "push",
+      "branch": "test/release-homologation",
+      "environment": "Kind",
+      "engine": "tekton",
+      "tool": "tofu",
+      "jobName": "integration (tekton/tofu)"
+    }
+  ],
+  "acceptance": [
+    {
+      "id": "install-argo-terraform",
+      "mode": "install",
+      "engine": "argo",
+      "tool": "terraform"
+    },
+    {
+      "id": "upgrade-rollback-argo-terraform",
+      "mode": "upgrade-rollback",
+      "engine": "argo",
+      "tool": "terraform"
+    },
+    {
+      "id": "install-argo-tofu",
+      "mode": "install",
+      "engine": "argo",
+      "tool": "tofu"
+    },
+    {
+      "id": "upgrade-rollback-argo-tofu",
+      "mode": "upgrade-rollback",
+      "engine": "argo",
+      "tool": "tofu"
+    },
+    {
+      "id": "install-tekton-terraform",
+      "mode": "install",
+      "engine": "tekton",
+      "tool": "terraform"
+    },
+    {
+      "id": "install-tekton-tofu",
+      "mode": "install",
+      "engine": "tekton",
+      "tool": "tofu"
+    }
+  ],
+  "sourceRun": 52619877286,
+  "sourceAttempt": 1,
+  "sourceDecisionSHA256": "21444a3d5a98d50889e86f3c096d96479fcf951536d85952f723186f88557cbd",
+  "productCI": 52652350022,
+  "documentation": {
+    "status": "PASS",
+    "candidateSHA": "d8802396c5dd078f04c3ef4ddbe237f6b83ffed4",
+    "languages": [
+      "en",
+      "pt-br"
+    ],
+    "upgradeReviewed": true,
+    "contractReviewed": true,
+    "reportSHA256": "d5974d059d90d9955d85696e774ba825da1e5f32818e1ba55efb0fcd7277dc25"
+  }
+}

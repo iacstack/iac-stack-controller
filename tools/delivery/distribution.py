@@ -84,9 +84,9 @@ def select():
     need(g["SHA"].fullmatch(revision) and git("rev-parse", revision + "^{tree}") == candidate["candidateTree"],
          "Wrong candidate tree")
     git("merge-base", "--is-ancestor", revision, control)
-    # The only pre-existing scope on the integrated source is the superseded six-way G1.
+    # Pin the scope on the previous integrated source before accepting its successor.
     old_scope = subprocess.check_output(["git", "show", revision + ":" + SCOPE], cwd=root)
-    need(k.digest(old_scope) == "188caacd9a9d4260075efebf8e55e03a9d99a754d71f000a0c00575c60d8e1b1",
+    need(k.digest(old_scope) == "cd735b73258a4f4b9c9da0184d67984d4b1bda16bec3b70b219ea5c173acb148",
          "Unexpected prior scope")
     delta = git("diff", "--name-only", "--no-renames", revision, control).splitlines()
     g["scope_check"](scope, VERSION, candidate)
@@ -244,6 +244,18 @@ def context():
     return identity
 
 
+def check_producers(identity):
+    # A lost native disk cannot produce a new receipt under this attempt.
+    jobs = g["gh"](f"actions/runs/{identity['run']}/attempts/1/jobs?per_page=100")
+    need(jobs["total_count"] == len(jobs["jobs"]) <= 100, "Incomplete jobs response")
+    for job in jobs["jobs"]:
+        if job["name"].startswith("native (") or (PHASE == "linux" and job["name"] == "Publish approved source"):
+            need(job["run_id"] == identity["run"] and job["run_attempt"] == 1 and
+                 job["head_sha"] == identity["controlPlaneSHA"], "Wrong peer job identity")
+            if job["status"] == "completed" and job["conclusion"] != "success":
+                raise RuntimeError("Required peer stopped")
+
+
 def artifacts(identity, prefix, timeout):
     deadline = time.monotonic() + timeout
     rows = {}
@@ -251,7 +263,9 @@ def artifacts(identity, prefix, timeout):
         name = f"{prefix}-{identity['run']}-1-" + target.replace("/", "-")
         remaining = deadline - time.monotonic()
         need(remaining > 0, "Missing producer")
-        rows[target] = k.artifact(name, identity["run"], g["gh"], g["github_read"], timeout=remaining)
+        print("Reading receipt", prefix, target, flush=True)
+        rows[target] = k.artifact(name, identity["run"], g["gh"], g["github_read"], timeout=remaining,
+                                  check_wait=lambda: check_producers(identity))
     return rows
 
 
@@ -276,7 +290,8 @@ def approved(data, timeout):
                 BASE.mkdir(exist_ok=True)
                 write(BASE / "approved-review.json", record)
             return head
-        time.sleep(75)
+        check_producers(data)
+        time.sleep(min(60, max(0, end - time.monotonic())))
     raise TimeoutError("No protected G2")
 
 
@@ -291,7 +306,7 @@ def stage(identity):
 
 
 def await_review(identity):
-    rows = artifacts(identity, "metadata", 9000)
+    rows = artifacts(identity, "metadata", 5400)
     data = packet(rows, identity)
     key = hash_json(data)
     need(rows[TARGET] == k.read(BASE / "receipt.json"), "Receipt changed")
@@ -324,6 +339,7 @@ def export(data, source):
                 need(job["conclusion"] == "success" and job["head_sha"] == data["controlPlaneSHA"],
                      "Source publication failed")
                 break
+            check_producers(data)
             time.sleep(60)
         else:
             raise TimeoutError("No source proof")
@@ -341,15 +357,15 @@ def download(identity, label, path, timeout):
     name = f"approved-{identity['run']}-1-{label}"
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        data = g["gh"](f"actions/runs/{identity['run']}/artifacts?per_page=100&_={time.time_ns()}")
-        need(data["total_count"] == len(data["artifacts"]), "Incomplete artifact list")
-        found = [row for row in data["artifacts"] if row["name"] == name]
+        items = k.artifact_page(identity["run"], g["gh"], end)
+        found = [row for row in items if row["name"] == name]
         if found:
             item, = found
             need(not item["expired"] and item["workflow_run"]["id"] == identity["run"], "Stale artifact")
             subprocess.run(["gh", "run", "download", str(identity["run"]), "--repo", g["REPO"],
                             "--name", name, "--dir", str(path)], check=True, capture_output=True)
             return hash_json(g["inventory"](path))
+        check_producers(identity)
         time.sleep(15)
     raise TimeoutError("Approved transport unavailable")
 
@@ -375,7 +391,7 @@ def authorize_transport(identity, timeout):
 
 
 def publish_source(identity):
-    data, bundle = authorize_transport(identity, 15000)
+    data, bundle = authorize_transport(identity, 7200)
     need(not g["git"](root, "ls-remote", "--tags", "https://github.com/" + g["REPO"], "refs/tags/" + VERSION),
          "Release tag appeared")
     with tempfile.TemporaryDirectory() as tmp:
@@ -600,5 +616,17 @@ if __name__ == "__main__":
         main(sys.argv[1])
     except Exception as error:
         # No private reports, signed URLs or raw build output.
-        print("Distribution blocked", sys.argv[1], type(error).__name__, file=sys.stderr)
+        trace = error.__traceback__
+        location = "entry"
+        while trace:
+            filename = Path(trace.tb_frame.f_code.co_filename)
+            if filename.name in {"distribution.py", "custody.py", "release-gate.py", "native_client.py", "stage_native.py"}:
+                location = f"{filename.name}:{trace.tb_lineno}"
+            trace = trace.tb_next
+        reasons = {"Incomplete artifact list", "Invalid artifact listing", "Duplicate metadata artifact",
+                   "Changed metadata artifact", "Wrong artifact", "Required peer stopped", "Wrong checkout or run",
+                   "Wrong peer job identity", "Missing native producer", "No native peer receipt",
+                   "No protected G2", "Missing rehash", "Unexpected main movement"}
+        reason = str(error) if str(error) in reasons else type(error).__name__
+        print("Distribution blocked", sys.argv[1], location, reason, file=sys.stderr)
         raise SystemExit(1)

@@ -240,7 +240,25 @@ def peer_receipt(arch, identity, run, attempt, get, download, *, timeout=300):
     return receipt
 
 
-def artifact(name, run, get, download, *, timeout):
+def artifact_page(run, get, deadline):
+    # Immediately after an upload the count and items may not agree yet.
+    # Discard the entire partial snapshot. Never merge pages or retry bad bytes.
+    for attempt in range(6):
+        result = get(f"actions/runs/{run}/artifacts?per_page=100&_={time.time_ns()}")
+        count, items = result["total_count"], result["artifacts"]
+        need(type(count) is int and 0 <= count <= 100 and isinstance(items, list)
+             and len(items) <= 100, "Invalid artifact listing")
+        if count == len(items):
+            return items
+        print("Discarded inconsistent artifact listing", count, len(items), flush=True)
+        delay = min(2 ** attempt, 8)
+        if attempt == 5 or time.monotonic() + delay >= deadline:
+            break
+        time.sleep(delay)
+    raise ValueError("Incomplete artifact list")
+
+
+def artifact(name, run, get, download, *, timeout, check_wait=None):
     import io
     import json
     import zipfile
@@ -250,14 +268,14 @@ def artifact(name, run, get, download, *, timeout):
     while time.monotonic() < end:
         # A name-filtered miss can remain cached after the peer finishes uploading.
         # Fetch a fresh bounded run listing. Never accept a partial or ambiguous page.
-        result = get(f"actions/runs/{run}/artifacts?per_page=100&_={time.time_ns()}")
-        need(result["total_count"] == len(result["artifacts"]) <= 100, "Incomplete artifact list")
-        matches = [a for a in result["artifacts"] if a["name"] == name]
-        counts = (result["total_count"], len(matches))
+        items = artifact_page(run, get, end)
+        matches = [a for a in items if a["name"] == name]
+        counts = (len(items), len(matches))
         if previous != counts:
             print("Metadata artifacts", counts[0], "exact peer matches", counts[1], flush=True)
             previous = counts
         if matches:
+            need(len(matches) == 1, "Duplicate metadata artifact")
             item, = matches
             need(not item["expired"] and
                  item["workflow_run"]["id"] == run and 0 < item["size_in_bytes"] <= 131072, "Wrong artifact")
@@ -271,5 +289,7 @@ def artifact(name, run, get, download, *, timeout):
             receipt = json.loads(body)
             need(encode(receipt) == body, "Noncanonical receipt")
             return receipt
-        time.sleep(75)
+        if check_wait:
+            check_wait()
+        time.sleep(min(60, max(0, end - time.monotonic())))
     raise TimeoutError("No native peer receipt")

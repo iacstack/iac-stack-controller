@@ -4,7 +4,8 @@ Proposed operating model, pending activation review. Snapshot of the 21
 workflow files at main 658f2136561a7b5974690d771a7b8c04f843401a on
 2026-12-28. Each was registered active. Registration also includes paths
 outside main. Scope this comparison to files present on main. The new
-delivery-preview.yml is an additional PR diagnostic.
+delivery-preview.yml is an additional PR diagnostic. The custody fixture row
+was added after the snapshot for the G3 proposal.
 
 Run IDs below identify sampled [Actions runs](https://github.com/iacstack/iac-stack-controller/actions).
 Open each at `actions/runs/<id>` in this repository. Samples reflect the
@@ -16,6 +17,8 @@ no authority today. A dash means no standalone run was returned.
 
 | File | Class | Incoming events or callers | Sample |
 | --- | --- | --- | --- |
+| hosted-distribution.yml | Proposed distribution | PR read-only checks, protected main dispatch after review | - |
+| hosted-custody-check.yml | Proposed diagnostic | PR, inert native custody fixtures | 52631245563 |
 | validate.yml | Standard | PR, push, manual, container-images, release-candidate | 52332606463 |
 | iacstack-kind-e2e.yml | Standard / internal | Daily 05:00 UTC, manual, validate, container-images | 52308505170 |
 | image-build.yml | Internal | validate, container-images | — |
@@ -78,3 +81,47 @@ Antes de qualquer retirada, confirme os checks efetivos, consumidores externos,
 agendamentos, retenção e restauração. Em divergência, interrompa a migração
 e restaure o chamador anterior por revisão. O laboratório EKS continua sob
 responsabilidade de quem abriu a sessão.
+
+## Hosted distribution review for v0.8.7
+
+This proposal needs review before use. On a public repository the PR jobs
+use standard GitHub-hosted workers and read permissions. They check native
+CLI installation with disposable ZIPs and re-evaluate the original receipts.
+No PR artifact is eligible for distribution.
+
+1. Review the reconciliation job and compare the full delivery delta against
+   `tools/delivery/087-delivery-paths.txt`. Run
+   `python3 -B tools/delivery/reconcile.py` with read access to Actions.
+   The fixed protected push 52619877286 attempt 1 remains **failed**.
+   The separate decision compares each group with the aggregator inputs,
+   checks archive and preview jobs and binds all 146 IDs and eight cleanups.
+   It credits only that source tree. A missing log, rerun, changed protected
+   head, changed workflow or differing receipt blocks reuse. No check is
+   written or overridden. Required GitHub checks must independently pass.
+2. Review and integrate the delivery stack through normal PRs. Record the
+   merged candidate SHA/tree, successful same-tree PR CI run (productCI)
+   and bilingual Document review. In a separate protected PR add only
+   `licensing/release-scopes/v0.8.7.json`. Follow release-gate.py scope_check
+   and distribution.py select. Bind sourceRun 52619877286, sourceAttempt 1,
+   sourceDecisionSHA256 from the decision, four push integration jobs,
+   six packaged cases, four image names, both Linux platforms and six CLI
+   platforms. Record the explicit cloud exclusion. This requires review of
+   the evidence reuse and delivery changes. A partial approval cannot dispatch.
+3. Verify the controller-release environment is restricted to protected main.
+   Run **Hosted Controller distribution** once from protected main, v0.8.7.
+   Each native disk retains its own bytes. Linux workers run package-specific
+   acceptance including the v0.8.5 upgrade and rollback on AMD64. Only
+   bounded receipt metadata and the review packet leave the workers before G2.
+4. Within 90 minutes of packet creation, review the packet, payload evidence,
+   security, notices, corresponding source and release notes. If satisfied,
+   add only `licensing/artifact-reviews/v0.8.7-<packetSHA256>.json` through
+   protected review. Include the exact packet under packet, the releaseNotes
+   with tag and full candidate SHA, and all release-gate.py review_check
+   fields. bundleIndexSHA256 here identifies the ordered transport hashes.
+   If verification is incomplete, let the workers expire. A new dispatch
+   needs fresh packet review. No approval or release record is supplied here.
+5. After G2 all producers rehash. The source job verifies public anonymous
+   access before binary export. Publication rechecks the assembled bundle,
+   chart render, OCI indexes, both architectures, CLI downloads and Latest.
+   A failure after a public write requires inspection of existing objects
+   before recovery. Never overwrite a published version or reuse another run.

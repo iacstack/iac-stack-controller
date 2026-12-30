@@ -163,10 +163,15 @@ def scope_check(scope, version, source):
                  and HASH.fullmatch(case["reportSHA256"]) and case["scenarios"]
                  and len(set(case["scenarios"])) == len(case["scenarios"])
                  and all(ID.fullmatch(n) for n in case["scenarios"]), "Invalid local Kind scope")
+        hosted = (version == "v0.8.7" and group[0] == "Kind" and case["event"] == "push"
+                  and case["branch"] == "test/release-homologation"
+                  and case["jobName"] == f"integration ({group[1]}/{group[2]})"
+                  and scope.get("sourceRun") == 52619877286 and scope.get("sourceAttempt") == 1
+                  and HASH.fullmatch(scope.get("sourceDecisionSHA256", "")))
         need(ID.fullmatch(key) and key not in keys and group[0] in ENVIRONMENTS
              and group[1] in ENGINES and group[2] in TOOLS
              and BRANCH.fullmatch(case["branch"]) and ".." not in case["branch"]
-             and (local or case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
+             and (hosted or local or case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
              and (ID.fullmatch(case["caseName"]) if group[0] == "EKS" else isinstance(case["jobName"], str) and 0 < len(case["jobName"]) <= 180),
              "Invalid or duplicate scope case / qualification branch")
         keys.add(key)

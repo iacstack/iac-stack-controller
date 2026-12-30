@@ -340,6 +340,45 @@ class Delivery(unittest.TestCase):
 
 
 class Hosted(unittest.TestCase):
+    def test_coverage_preserves_receipts_when_admission_fails(self):
+        import hosted as h
+        import urllib.error
+        scope = dict(attempt="1", candidateTree="ab")
+        outputs = {h.key(g): json.dumps(dict(group=g, cases=cases, scope=scope, state="PASS",
+                                            code=0, clean=True, logSHA256="a"*64))
+                   for g, cases in c.catalog().items()}
+        env = dict(RECEIPTS=json.dumps(outputs), MATRIX_RESULT="success",
+                   PREFLIGHT_RESULT="success", ARCHIVES_RESULT="success")
+        error = urllib.error.HTTPError("private", 403, "private", {}, None)
+        with patch.dict(os.environ, env), patch.object(h, "scope", return_value=scope), \
+                patch.object(h, "admission", side_effect=error):
+            report = h.coverage()
+            self.assertEqual(report["passed"], report["required"])
+            self.assertEqual(report["scope"], scope)
+            self.assertEqual(report["matrix"], "success")
+            self.assertEqual(report["failurePhase"], "admission")
+            self.assertEqual(report["reason"], "github-http-403")
+            self.assertEqual(report["verdict"], "FAIL")
+            self.assertEqual(report["evidence"], "unverified")
+            self.assertEqual(report["publication"], "DISABLED")
+            self.assertNotIn("private", json.dumps(report))
+            os.environ["RECEIPTS"] = "invalid"
+            report = h.coverage()
+            self.assertEqual((report["failurePhase"], report["passed"], report["verdict"]),
+                             ("receipts", 0, "FAIL"))
+        with patch.object(h, "scope", side_effect=ValueError("private")):
+            self.assertEqual(h.coverage()["failurePhase"], "checkout")
+
+    def test_transient_read_budget(self):
+        import origin
+        import urllib.error
+        for code, expected in ((403, 1), (404, 1), (503, 3), (429, 3)):
+            error = urllib.error.HTTPError("private", code, "private", {}, None)
+            with patch("urllib.request.urlopen", side_effect=error) as get, patch("time.sleep"):
+                with self.assertRaises(urllib.error.HTTPError):
+                    origin.api("branches/test")
+                self.assertEqual(get.call_count, expected)
+
     def test_aggregate(self):
         import hosted as h
         import yaml

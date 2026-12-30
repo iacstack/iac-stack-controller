@@ -114,7 +114,7 @@ class PluginDistributionTests(unittest.TestCase):
                     f"\tbuild\tGOOS={env['GOOS']}\n\tbuild\tGOARCH={env['GOARCH']}\n"
                     "\tbuild\tCGO_ENABLED=0\n").encode()
 
-        env = dict(GITHUB_RUN_ID="77", GITHUB_RUN_ATTEMPT="1")
+        env = dict(GITHUB_RUN_ID=getattr(self, "run_id", "77"), GITHUB_RUN_ATTEMPT=getattr(self, "attempt", "1"))
         with patch("subprocess.run", side_effect=stub), patch("subprocess.check_output", side_effect=metadata):
             self.plugin["package"](ROOT, self.bundle, self.scope, env)
         return self.plugin["asset_hashes"](self.bundle, self.scope)

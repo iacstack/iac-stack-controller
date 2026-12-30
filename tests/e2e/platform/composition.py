@@ -169,7 +169,9 @@ def lifecycle(commit):
     history = json.loads(cli("composition", "history", name, "--uid", identity, "-o", "json"))
     assert len(history["items"]) == 2
     frozen = l.snap(child)
-    as_user("operator", "delete", PARENT, name, "--timeout=100s")
+    as_user("operator", "delete", PARENT, name, "--wait=false")
+    # The author can GET this resource, but cannot list or watch the namespace.
+    wait(lambda: not as_user("operator", "get", PARENT, name, "--ignore-not-found", "-o", "name").strip(), 100)
     retained = get("iacstack", child)
     assert retained["spec"]["suspend"] and not retained["spec"]["lifecycle"]["destroy"]
     assert retained["metadata"]["annotations"]["iacstack.io/composition-retained"] == "true"
@@ -205,7 +207,7 @@ def teardown(commit):
         assert x["sequence"] == 2 and x["reason"] == "Verified" and x["closure"] == "Confirmed"
         assert x["intent"]["operation"] == "destroy" and not l.cm(child)
         print("destroy", child, x["workflowUID"])
-    assert run(app)["finishedAt"] <= run(net)["startedAt"]
+    assert run(app)["finishedAt"] <= run(net)["scheduledAt"]
     print("PASS reverse-teardown", identity)
 
 
@@ -213,11 +215,26 @@ def bundle(commit, replace_leader):
     name = "six"
     doc = generate(name, "bundle")
     doc["spec"]["suspend"] = True
-    create(doc)
-    identity = get(PARENT, name)["metadata"]["uid"]
+    # Quota admission fails the fourth CREATE even when each preflight dry-run fits.
+    key = "count/iacstacks.iacstack.io"
+    total = len(get("iacstack")["items"])
+    quota = "partial-bundle"
+    apply(l.obj("ResourceQuota", quota, NS, "v1", spec=dict(hard={key: str(total + 3)})))
+    try:
+        wait(lambda: get("resourcequota", quota).get("status", {}).get("used", {}).get(key) == str(total))
+        create(doc)
+        identity = get(PARENT, name)["metadata"]["uid"]
+        partial = wait(lambda: (m := members(identity)) and len(m) == 3 and m)
+        wait(lambda: get("resourcequota", quota)["status"]["used"][key] == str(total + 3))
+        replace_leader()
+        assert members(identity) == partial and state(name)["phase"] != "Ready"
+        assert all(get("iacstack", n)["spec"]["suspend"] and not run(n) for n in partial)
+        print("quota stopped after three", identity, sorted(partial.values()))
+    finally:
+        k("-n", NS, "delete", "resourcequota", quota)
     st = phase(name, "Suspended")
     before = members(identity)
-    assert len(before) == 6 and all(not run(n) for n in before)
+    assert len(before) == 6 and partial.items() <= before.items() and all(not run(n) for n in before)
     net = next(x["name"] for x in st["children"] if x["id"] == "net")
     l.control(net, "claimed")
     try:

@@ -1,0 +1,50 @@
+"""Cross the eight-target dispatch boundary and observe immutable native requests."""
+import json
+import time
+
+import lab as l
+from rfc_kind import EXEC, NS, get, k, patch, status, wait
+
+
+def exercise(native, downstream, replace_leader):
+    source = "compose-fanout"
+    targets = ["compose-consumer-" + str(i) for i in range(9)]
+    l.new(source, value="before", outputs=["db", "db_list"])
+    l.done(source)
+    for n in targets:
+        l.new(n, dependsOn=[dict(name=source, checkOnOutputChange=True, checkOutputKeys=["db", "db_list"])])
+    for n in targets:
+        l.done(n)
+    uids = {get("iacstack", name)["metadata"]["uid"] for name in targets}
+    before = downstream(targets)
+    patch(source, inputs=dict(message="after"))
+
+    def requests():
+        return [x for x in get("iacstackcheckrequests")["items"]
+                if x["spec"].get("upstream", {}).get("name") == source]
+
+    deadline = time.monotonic() + 200
+    while not (initial := requests()):
+        assert time.monotonic() < deadline
+        time.sleep(0.2)
+    assert 0 < len(initial) < len(targets)
+    replace_leader()
+    final = l.done(source, 1)
+    wait(lambda: not status(source)["outputContractV2"].get("dispatchPending"))
+    events = wait(lambda: len(batch := requests()) >= 9 and all(
+        x.get("status", {}).get("phase") in ("Succeeded", "Rejected", "Blocked", "Failed") for x in batch) and batch)
+    assert len(events) == len(uids) == len({x["status"]["workflowUID"] for x in events}) == 9
+    assert uids == {x["spec"]["stackRef"]["uid"] for x in events}
+    assert {x["metadata"]["uid"] for x in initial} <= {x["metadata"]["uid"] for x in events}
+    for x in events:
+        up, st = x["spec"]["upstream"], x["status"]
+        assert up["version"] == "v2" and up["workflowUID"] == final["workflowUID"]
+        assert x["metadata"]["uid"] == st["deliveryUID"] and st["reason"] == "ChangesDetected"
+        assert get(native, st["workflow"], EXEC)["metadata"]["uid"] == st["workflowUID"]
+        print("delivery", x["metadata"]["uid"], st["workflowUID"], x["spec"]["stackRef"]["uid"])
+    name = events[0]["metadata"]["name"]
+    denied = k("-n", NS, "patch", "iacstackcheckrequest", name, "--type=merge", "-p",
+               json.dumps(dict(spec=dict(alias="different"))), fail=False)
+    assert denied.returncode and get("iacstackcheckrequest", name)["spec"] == events[0]["spec"]
+    assert downstream(targets) == before and len(requests()) == 9
+    print("PASS fanout leader-replacement no-duplicate-check", len(initial), final["workflowUID"])

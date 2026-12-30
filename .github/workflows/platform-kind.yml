@@ -15,7 +15,12 @@ jobs:
       matrix:
         driver: [argo, tekton]
         binary: [terraform, tofu]
+        profile: [lifecycle]
+        include:
+          - {driver: argo, binary: terraform, profile: bounds}
+          - {driver: tekton, binary: tofu, profile: bounds}
     env:
+      PROFILE: ${{ matrix.profile }}
       DRIVER: ${{ matrix.driver }}
       PARITY_BINARY: ${{ matrix.binary }}
       LAB: iacstack-rfc005-007-p${{ github.run_id }}-${{ strategy.job-index }}-${{ github.run_attempt }}

@@ -1,0 +1,12 @@
+# Platform extensions in Kind
+
+The [platform workflow](../../../.github/workflows/platform-kind.yml) runs on GitHub-hosted Linux workers. Each job owns a disposable single-node cluster, kubeconfig and image tags. It runs on changes to this directory or the workflow in `dev/v0.9.0`. Manual dispatch is available once the workflow is on the default branch. It has read-only repository access and uploads no artifacts. Do not point these tests at an existing cluster.
+
+- **Lifecycle** covers Argo Workflows and Tekton Pipelines, each with Terraform and OpenTofu. It checks the previous release image and chart, a claimed update across upgrade, a compatible rollback, output changes, native checks, receipts, admission, pinned composition children, leader replacement, retention and explicit teardown. The Terraform jobs additionally run the Ansible PVC example on both workflow engines. Ansible uses its own runner, approval and HTTP assertion.
+- **Bounds** runs on Argo with Terraform and Tekton with OpenTofu. It exercises a nine-consumer fan-out and read-only checks across the default and configured history limits. Deleting a completed native check verifies that its receipt remains readable.
+
+The test runs the parity launcher from a temporary archive of the tested commit. `prepare.py` adds outputs to a local Git module, extends the test runner's name allowlist for generated children and passes actual engine output to the CLI for stacks declaring outputs. The module changes a ConfigMap. The state backend uses Kubernetes Secrets. The checker reads the pinned Git fixture without a service account token. The optional catalog uses a committed local fixture mounted read-only on the controller. Admission uses Kubernetes impersonation and the release chart's policy. No test writes a controller status or substitutes a workflow result.
+
+The Ansible workflow pins the candidate's scripts and example, substitutes the isolated execution namespace and local image, and uses the local artifact store or the admitted Tekton Pipeline digest. Its Nginx target serves only a test page from a PVC. The controller and CLI are built from the candidate. Test images stay on the worker.
+
+Read the job conclusion and the separate cleanup step. A marker for one assertion does not imply the rest passed. Failed attempts are retained in Actions. Diagnostics report object identities, exit codes and source locations. Keep credentials, plan data, backend contents and raw runner logs off the console.

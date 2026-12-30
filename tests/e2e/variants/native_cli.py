@@ -1,0 +1,60 @@
+"""Exercise the unversioned plugin on its own host. No distribution artifacts."""
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import platform
+import subprocess
+from tempfile import TemporaryDirectory
+
+
+def run(*args, reject=False):
+    result = subprocess.run(args, text=True, capture_output=True, timeout=1500)
+    print("exit", Path(args[0]).name, args[1], result.returncode, "stderr bytes", len(result.stderr))
+    if reject:
+        assert result.returncode != 0 and result.stderr.strip()
+    else:
+        if result.returncode:
+            print(result.stderr[-500:])
+        assert result.returncode == 0
+    return result
+
+
+def digest(p):
+    return sha256(Path(p).read_bytes()).hexdigest()
+
+
+assert __debug__
+host = os.environ["TARGET"]
+revision = os.environ["GITHUB_SHA"]
+machine = platform.machine().lower()
+arch = {"amd64": "amd64", "x86_64": "amd64", "arm64": "arm64", "aarch64": "arm64"}[machine]
+assert platform.system().lower() + "/" + arch == host
+assert os.environ["RUNNER_ARCH"] == {"amd64": "X64", "arm64": "ARM64"}[arch]
+assert run("go", "env", "GOHOSTOS", "GOHOSTARCH", "GOOS", "GOARCH").stdout.split() == host.split("/") * 2
+print("native", host, machine, revision, run("go", "version").stdout.strip())
+for document in ("LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "go.mod", "go.sum"):
+    print(document, digest(document))
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    exe = root / ("kubectl-iacstack.exe" if os.name == "nt" else "kubectl-iacstack")
+    run("go", "build", "-mod=readonly", "-buildvcs=true", "-o", exe, "./cmd/iacstack")
+    meta = run("go", "version", "-m", exe).stdout
+    assert "vcs.revision=" + revision in meta and "vcs.modified=false" in meta
+    print("dev", digest(exe), "modules", meta.count("\tdep\t"), sha256(meta.encode()).hexdigest())
+    version = run(exe, "version")
+    assert version.stdout.strip() == "kubectl-iacstack dev" and not version.stderr
+    run(exe, "--help")
+    run(exe, "version", "--unknown-flag", reject=True)
+    for engine in ("argo", "tekton"):
+        for tool in ("terraform", "opentofu"):
+            dest = root / (engine + "-" + tool)
+            run(exe, "generate", "workflow", "--engine", engine, "--tool", tool, "--output", dest)
+            path = dest / "workflow.yaml"
+            receipt = run(exe, "contract", "validate", path, "--output", "json")
+            obj = json.loads(receipt.stdout)
+            assert obj["engine"] == engine and obj["code"] == 0 and obj["reason"] == "StaticProfileValid"
+            assert not receipt.stderr
+            print("PASS", engine, tool, digest(path), obj["reason"])
+assert not exe.exists()
+print("PASS native-dev", host, revision)

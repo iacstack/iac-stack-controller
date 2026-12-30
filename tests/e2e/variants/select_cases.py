@@ -1,0 +1,32 @@
+"""Select only changed scenarios or one explicitly named group."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+
+K4 = {"legacy_upgrade", "parents", "graph", "revision", "history", "teardown"}
+K2 = {"events", "original", "legacy", "fleet", "client", "loss", "queue", "readers", "limits"}
+ANSIBLE = {"stages"}
+here = Path(__file__).resolve().parent
+available = {group for group in K4 | K2 | ANSIBLE | {"native_cli"} if (here / (group + ".py")).is_file()}
+if group := os.getenv("GROUP"):
+    if group not in available:
+        raise SystemExit("Unknown group")
+    selected = {group}
+else:
+    previous = os.environ["PREVIOUS"]
+    if not re.fullmatch("[0-9a-f]{40}", previous) or previous == "0" * 40:
+        raise SystemExit("Expected an existing branch")
+    paths = subprocess.check_output(["git", "diff", "--name-only", previous, "HEAD", "--",
+                                     "tests/e2e/variants/"], text=True).splitlines()
+    selected = available.intersection(Path(p).stem for p in paths)
+    if any(Path(p).name == "variant.py" for p in paths):
+        selected.update(available - {"native_cli"})
+cases = [dict(group=g, driver=d, binary=b) for g in sorted(selected - {"native_cli"})
+         for d in ("argo", "tekton") for b in ("terraform", "tofu")
+         if g in K4 or (g in K2 and (d == "argo") == (b == "terraform")) or
+         (g in ANSIBLE and b == "terraform")]
+with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+    print("native=" + str("native_cli" in selected).lower(), file=f)
+    print("cases=" + json.dumps(cases, separators=(",", ":")), file=f)

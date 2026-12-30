@@ -54,7 +54,11 @@ func TestLocalPlatformPlugin(t *testing.T) {
 	}
 	k(string(request), 0, "apply", "--server-side", "--dry-run=server", "--validate=strict", "-f", "-", "-n", "payments")
 	k(string(request), 0, "create", "--validate=strict", "-f", "-", "-n", "payments")
-	plugin(0, "composition", "describe", "payments-db", "-o", "json")
+	admitted := plugin(0, "composition", "describe", "payments-db", "-o", "json")
+	var readback map[string]any
+	if json.Unmarshal(admitted, &readback) != nil || readback["specDigest"] != view["specDigest"] || readback["uid"] == nil || readback["phase"] == "Ready" {
+		t.Fatal("unexpected admitted request")
+	}
 	plugin(0, "composition", "list", "-o", "json")
 	plugin(0, "composition", "history", "payments-db", "-o", "json")
 	for _, name := range []string{"network", "db", "app"} {

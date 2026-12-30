@@ -261,13 +261,35 @@ func (p platformRead) readCatalog(revision string) (any, error) {
 		if p.action == "composition generate" {
 			return request, nil
 		}
-		return doc{"schema": "iacstack.io/composition-view/v1", "namespace": p.ns, "name": request.Metadata.Name, "templateRef": e.Ref, "validationScope": "PublicSchema", "configRevision": revision, "specDigest": hashView(request.Spec), "items": e.ChildIDs, "dependencies": e.Dependencies, "suspend": request.Spec.Suspend, "observedAt": p.now, "partial": false}, nil
+		return doc{"schema": "iacstack.io/composition-view/v1", "namespace": p.ns, "name": request.Metadata.Name, "templateRef": e.Ref, "validationScope": "PublicSchema", "configRevision": revision, "specDigest": specDigest(request.Spec), "items": e.ChildIDs, "dependencies": e.Dependencies, "suspend": request.Spec.Suspend, "observedAt": p.now, "partial": false}, nil
 	}
 	return nil, unavailable
 }
+
+// The admitted API object is a map. Canonicalize typed CLI fields in the
+// same order and include CRD defaults before comparing a preview to readback.
+func specDigest(spec any) string {
+	b, err := json.Marshal(spec)
+	if err != nil {
+		return ""
+	}
+	var normalized doc
+	if json.Unmarshal(b, &normalized) != nil || normalized == nil {
+		return ""
+	}
+	if normalized["parameters"] == nil {
+		normalized["parameters"] = doc{}
+	}
+	if normalized["suspend"] == nil {
+		normalized["suspend"] = false
+	}
+	return hashView(normalized)
+}
+
 func (p platformRead) parentView(parent doc) doc {
 	m, st := object(parent["metadata"]), object(parent["status"])
 	view := project(m, "uid", "generation", "name", "namespace")
+	view["specDigest"] = specDigest(parent["spec"])
 	view["observedAt"], view["schema"], view["templateRef"] = p.now, "iacstack.io/composition-view/v1", object(parent["spec"])["templateRef"]
 	for _, k := range []string{"phase", "reason", "nextAction", "renderDigest", "observedGeneration", "conditions", "template"} {
 		view[k] = st[k]

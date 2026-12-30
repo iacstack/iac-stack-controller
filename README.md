@@ -86,3 +86,7 @@ Project-authored source in this revision is licensed under [Apache-2.0](LICENSE)
 ### 0.8.7 development · qualification pending
 
 [Beta migration and CLI](docs/beta-087-en.md) · [Migração e CLI](docs/beta-087-pt-br.md) · [RFC 012](docs/design/rfc-012-api-beta.md)
+
+### 0.9.0 development · independent qualification pending
+
+[Optional composition, output contracts and history](docs/platform-090-en.md) · [Guia em português](docs/platform-090-pt-br.md) · [RFC 013](docs/design/rfc-013-platform-intent.md) · [Consumer contract and fixtures](tests/contract/conformance/platform-v1/)

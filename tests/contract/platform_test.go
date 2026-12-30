@@ -64,7 +64,7 @@ func TestLocalPlatformPlugin(t *testing.T) {
 		t.Fatal("unexpected admitted request")
 	}
 	plugin(0, "composition", "list", "-o", "json")
-	plugin(0, "composition", "history", "payments-db", "-o", "json")
+	plugin(2, "composition", "history", "payments-db", "-o", "json")
 	for _, name := range []string{"network", "db", "app"} {
 		dep := map[string]string{"db": "network", "app": "db"}[name]
 		stack := "apiVersion: iacstack.io/v1alpha1\nkind: IaCStack\nmetadata: {name: " + name + "}\nspec:\n  sourceRef: {repository: repo, path: .}\n"
@@ -83,8 +83,8 @@ func TestLocalPlatformPlugin(t *testing.T) {
 	if json.Unmarshal(impact, &graph) != nil || len(graph.Items) != 2 || graph.Items[1].Depth != 2 || graph.Items[1].Assessment != "Possible" {
 		t.Fatal("transitive impact")
 	}
-	plugin(0, "history", "network", "--receipts", "--limit", "10", "-o", "json")
-	plugin(3, "history", "network", "--receipts", "--uid", "previous-uid")
+	plugin(2, "history", "network", "--receipts", "--limit", "10", "-o", "json")
+	plugin(2, "history", "network", "--receipts", "--uid", "previous-uid")
 	caps["readyUntil"] = time.Now().UTC().Add(-time.Minute).Format(time.RFC3339)
 	raw, _ = json.Marshal(caps)
 	patch, _ := json.Marshal(map[string]any{"data": map[string]string{"capabilities.json": string(raw)}})

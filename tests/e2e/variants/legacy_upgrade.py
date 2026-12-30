@@ -110,17 +110,9 @@ def downgrade(cfg):
             "--untar", "--destination", str(l.D))
     old = l.D / chart
     assert str(yaml.safe_load((old / "Chart.yaml").read_text())["version"]) == v.VERSION
-    before = get("deployment", "candidate")["metadata"]["generation"]
-    probe = command("helm", "upgrade", "candidate", str(old), "-n", NS, "--dry-run=server", "--reset-values",
-                    "-f", "-", data=yaml.safe_dump(dict(cfg, image=dict(tag="v0.8.7", pullPolicy="Never"))), fail=False)
-    assert get("deployment", "candidate")["metadata"]["generation"] == before
+    v.guarded(old, cfg, refusal=True)
     assert get(c.PARENT, "compat")["metadata"]["uid"] == parent["uid"]
-    print("downgrade dry-run only", parent["uid"], "helm exit", probe.returncode, "finalizers", len(parent["finalizers"]))
-    if not probe.returncode:
-        print("BLOCKED old chart dry-run permits incompatible profile")
-        raise AssertionError("unprotected")
-    assert "composition" in probe.stderr.lower()
-    print("refusal mentions composition")
+    assert len(c.members(parent["uid"])) == 1
 
 
 def exercise(cfg):

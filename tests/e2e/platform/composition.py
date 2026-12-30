@@ -167,8 +167,8 @@ def lifecycle(commit):
     change(name, dict(parameters=dict(message="edited"), suspend=False))
     assert ready(name, identity, commit, 1, "edited")["app"] == child
     assert run(child)["sequence"] == 2
-    history = json.loads(cli("composition", "history", name, "--uid", identity, "-o", "json"))
-    assert len(history["items"]) == 2
+    assert run(child)["composition"]["uid"] == identity
+    assert "executionHistory" not in get("iacstack", child)["status"]
     frozen = l.snap(child)
     as_user("operator", "delete", PARENT, name, "--wait=false")
     # The author can GET this resource, but cannot list or watch the namespace.
@@ -180,9 +180,11 @@ def lifecycle(commit):
     create(single)
     again = get(PARENT, name)["metadata"]["uid"]
     assert identity != again and ready(name, again, commit, 1)["app"] != child
-    assert len(json.loads(cli("composition", "history", name, "--uid", again, "-o", "json"))["items"]) == 1
-    cli("composition", "history", name, "--uid", identity, "-o", "json", reject=True)
-    print("PASS admission pin-recovery edit retain history-isolation", identity, again)
+    replacement = ready(name, again, commit, 1)["app"]
+    assert run(replacement)["composition"]["uid"] == again and run(replacement)["sequence"] == 1
+    cli("composition", "describe", name, "--uid", identity, "-o", "json", reject=True)
+    cli("composition", "history", name, reject=True)
+    print("PASS admission pin-recovery edit retain UID-isolation", identity, again)
 
 
 def teardown(commit):

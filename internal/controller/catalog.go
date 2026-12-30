@@ -12,6 +12,7 @@ import (
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	"github.com/iacstack/iac-stack-controller/internal/catalog"
+	ex "github.com/iacstack/iac-stack-controller/internal/execution"
 	core "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/utils/lru"
@@ -267,7 +268,18 @@ func (r *Reconciler) render(ctx context.Context, o *unstructured.Unstructured) (
 		}
 		attempt := execution(intent, M{}, "GitOps", 0)
 		attempt["integration"], attempt["workflowRef"] = engine.Snapshot(), alias
-		if _, err := reservationRequest(child, attempt); err != nil {
+		if len(obj(intent["inputRefs"])) > 0 {
+			// Intent validated the declaration. No producer exists yet.
+			// Only the known part can be measured. Reservation decodes
+			// the complete snapshot with typed values and provenance.
+			raw, err := requestBytes(attempt)
+			if err != nil {
+				return nil, "InvalidTemplate"
+			}
+			if len(raw) > ex.MaxRequestBytes {
+				return nil, tooLarge
+			}
+		} else if _, err := reservationRequest(child, attempt); err != nil {
 			return nil, envelopeReason(err)
 		}
 		shape := copyMap(c.spec)

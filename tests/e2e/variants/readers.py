@@ -1,4 +1,4 @@
-"""Read pinned receipts after deleting the real review artifact and native owner."""
+"""Read current bindings after deleting the real review artifact and native owner."""
 from contextlib import contextmanager
 from hashlib import sha256
 import json
@@ -87,7 +87,7 @@ def exercise(cfg):
         cli("approve", child, "--plan-id", gate["approval"]["planID"])
     x = l.done(child)
     assert c.phase(name, "Ready")["template"]["commit"] == commit
-    wait(lambda: status(child).get("executionHistory", {}).get("items"))
+    assert "executionHistory" not in status(child)
     apply(l.obj("ServiceAccount", "receipts", NS, "v1"))
     l.grant(NS, "receipt-only", "receipts", [
         dict(apiGroups=["iacstack.io"], resources=["iacstackcompositions"], resourceNames=[name], verbs=["get"]),
@@ -100,13 +100,14 @@ def exercise(cfg):
             for namespace, resource in [(EXEC, v.b.native()), (NS, c.PARENT), (NS, "iacstack")]:
                 deny = k("-n", namespace, "get", resource, fail=False)
                 assert deny.returncode and "Forbidden" in deny.stderr
-            stack = json.loads(cli("history", child, "--receipts", "-o", "json"))
-            parent = json.loads(cli("composition", "history", name, "--uid", uid, "-o", "json"))
-            assert stack["items"] == parent["items"] and len(stack["items"]) == 1
-            row = stack["items"][0]
+            parent = json.loads(cli("composition", "describe", name, "--uid", uid, "-o", "json"))
+            assert parent["uid"] == uid
+            row = status(child)["execution"]
             assert row["composition"]["uid"] == uid and row["composition"]["templateCommit"] == commit
-            assert row["nativeRef"]["uid"] == x["workflowUID"] and row["approvalRef"]["decision"] == "Approve"
-            cli("history", "not-visible", "--receipts", "-o", "json", reject=True)
+            assert row["workflowUID"] == x["workflowUID"] and row["acceptedApproval"]["decision"] == "Approve"
+            cli("composition", "describe", "not-visible", "-o", "json", reject=True)
+            cli("history", child, "--receipts", reject=True)
+            row = {k: row[k] for k in ("composition", "sequence", "workflowUID", "acceptedApproval", "closure")}
             return sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
 
     before = read()
@@ -117,4 +118,4 @@ def exercise(cfg):
     assert not k("-n", EXEC, "get", v.b.native(), x["workflow"], "--ignore-not-found", "-o", "name").stdout
     v.replace_leader()
     assert read() == before and l.data(child) == "initial"
-    print("PASS restricted receipt unchanged", uid, v.uid(child), x["workflowUID"], before)
+    print("PASS restricted current binding unchanged", uid, v.uid(child), x["workflowUID"], before)

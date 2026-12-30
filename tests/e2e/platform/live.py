@@ -58,6 +58,39 @@ def served_objects(stack):
     return ids
 
 
+def guarded(old, cfg, refusal=False):
+    # Disposable cluster, no external writers. Pause the only controller
+    # installation and keep the pause across both inventory passes.
+    replicas = str(get("deployment", "candidate")["spec"]["replicas"])
+    k("-n", NS, "scale", "deployment/candidate", "--replicas=0")
+    try:
+        def drained():
+            dep = get("deployment", "candidate")
+            return (dep["status"].get("observedGeneration") == dep["metadata"]["generation"]
+                    and not dep["status"].get("replicas") and not any(
+                        row["metadata"]["name"].startswith("candidate-") for row in get("pods")["items"]))
+        wait(drained, 120)
+        before = get("deployment", "candidate")["metadata"]["generation"]
+        context = k("config", "current-context").stdout.strip()
+        cluster = get("namespace", "kube-system")["metadata"]["uid"]
+        result = command("python3", "scripts/downgrade-controller.py", "--chart", str(old),
+                         "--cluster-uid", cluster, "--context", context, "--namespace", NS,
+                         "--release", "candidate", "--exclusive", "--receipt", str(D / "inventory.json"),
+                         data=yaml.safe_dump(dict(cfg, image=dict(pullPolicy="Never", tag="v" + VERSION))),
+                         fail=False)
+        if refusal:
+            assert result.returncode == 2 and "composition still present" in result.stderr, result.stderr[-200:]
+            assert get("deployment", "candidate")["metadata"]["generation"] == before
+            print("PASS composition refused before Helm", before)
+        else:
+            assert result.returncode == 0, result.stderr[-200:]
+            print("PASS guarded downgrade", cluster)
+    finally:
+        if refusal or not get("deployment", "candidate")["spec"]["replicas"]:
+            k("-n", NS, "scale", "deployment/candidate", "--replicas=" + replicas)
+            k("-n", NS, "rollout", "status", "deployment/candidate", "--timeout=120s")
+
+
 def upgrade(cfg):
     image = "ghcr.io/iacstack/iacstack-controller:v" + VERSION
     command("docker", "pull", image)
@@ -115,14 +148,20 @@ def upgrade(cfg):
     observed = b.state_items([source])[source]
     assert observed["message"] == l.data(source) == "next" and observed["serial"] > original["serial"]
     assert all(original[key] == observed[key] for key in ("lineage", "uid", "target"))
-    deploy_old()
+    guarded(old, cfg)
+    assert get("deployment", "candidate")["spec"]["template"]["spec"]["containers"][0]["image"] == image
     assert uid(source) == identity and run(source)["workflowUID"] == active
     assert served_objects(source) == crds
     k("apply", "-f", "config/crd")
     install(cfg)
     assert b.state_items([source])[source] == observed and run(source)["sequence"] == 2
     assert served_objects(source) == crds
-    print("PASS active-upgrade compatible-rollback", identity, active, observed["serial"])
+    patch(source, inputs=dict(message="after"))
+    edited = l.done(source, 2)
+    assert edited["sequence"] == 3 and l.data(source) == "after" and uid(source) == identity
+    after = b.state_items([source])[source]
+    assert after["serial"] > observed["serial"] and all(after[k] == observed[k] for k in ("lineage","uid","target"))
+    print("PASS active-upgrade compatible-rollback one-edit", identity, active, observed["serial"], after["serial"])
 
 
 def features(cfg):
@@ -139,13 +178,8 @@ def features(cfg):
                               executorServiceAccountName="check-executor",
                               serviceAccountUID=get("sa", "checker", EXEC)["metadata"]["uid"])
     cfg.update(configRevision="outputs-" + os.environ["CANDIDATE"][:12],
-               history=dict(enabled=True, maxEntries=2),
                outputContracts=dict(enabled=True, checkerImages=[l.RUNNER]))
     install(cfg)
-
-
-def receipts(name, *args):
-    return json.loads(cli("history", name, "--receipts", "-o", "json", "--limit", "1", *args))
 
 
 def downstream(names):
@@ -171,9 +205,7 @@ def outputs():
     second = l.done(producer, 1)
     assert status(producer)["outputContractV2"]["comparison"] == "Unchanged"
     assert not get("iacstackcheckrequests")["items"]
-    page = receipts(producer)
-    cursor = page["nextCursor"]
-    assert receipts(producer, "--continue", cursor)["items"][0]["ordinal"] == 1
+    assert "executionHistory" not in status(producer)
     l.control(producer, "claimed")
     try:
         patch(producer, inputs=dict(message="two:alpha:3"))
@@ -202,14 +234,9 @@ def outputs():
         cli("impact", producer, "--outputs", "-o", "json"))["items"]} == expected, 60)
     assert downstream(names) == before and len(get("iacstackcheckrequests")["items"]) == 1
     print("PASS selective-check no-transitive-mutation", q["metadata"]["uid"], q["status"]["workflowUID"])
-    stale = k("iacstack", "history", producer, "--receipts", "--continue", cursor, "--limit", "1",
-              "-o", "json", "-n", NS, fail=False)
-    assert stale.returncode and "PageChanged" in stale.stderr
-    page = receipts(producer)
-    older = receipts(producer, "--continue", page["nextCursor"])
-    assert [x["items"][0]["ordinal"] for x in (page, older)] == [3, 2] and not older.get("nextCursor")
-    assert len(status(producer)["executionHistory"]["items"]) == 2
-    print("PASS bounded-history cursor-invalidation", ev["producerUID"])
+    assert "executionHistory" not in status(producer) and run(producer)["sequence"] == 3
+    cli("history", producer, "--receipts", reject=True)
+    print("PASS current execution without accumulated history", ev["producerUID"])
 
 
 def test_case(fn, *args):

@@ -43,10 +43,6 @@ workflows: []
 
 # Optional extensions require a reviewed, unique configuration revision.
 configRevision: ""
-history:
-  enabled: false
-  maxEntries: 16
-  maxAgeHours: 168
 outputContracts:
   enabled: false
   checkerImages: []

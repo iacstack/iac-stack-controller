@@ -38,11 +38,10 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 nativeWorkflows:
 {{- toYaml . | nindent 2 }}{{ "\n" }}
 {{- end -}}
-{{- if or .Values.composition.enabled .Values.history.enabled .Values.outputContracts.enabled }}
+{{- if or .Values.composition.enabled .Values.outputContracts.enabled }}
 platform:
   namespace: {{ .Release.Namespace | quote }}
   configRevision: {{ required "configRevision is required" .Values.configRevision | quote }}
-  history: {{ .Values.history | toJson }}
   outputContracts: {{ .Values.outputContracts | toJson }}
   composition:
     enabled: {{ .Values.composition.enabled }}

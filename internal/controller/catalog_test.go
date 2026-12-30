@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/iacstack/iac-stack-controller/internal/catalog"
+	"github.com/iacstack/iac-stack-controller/internal/execution/argo"
 	core "k8s.io/api/core/v1"
 	meta "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
@@ -18,7 +19,7 @@ func TestCatalogDAG(t *testing.T) {
 		bad      string
 		valid    bool
 	}{
-		{1, 0, "", true}, {16, 64, "", true}, {17, 0, "", false}, {16, 65, "", false}, {2, 1, "cycle", false}, {2, 1, "collision", false}, {2, 1, "mutable", false}, {2, 1, "alias", false}, {2, 1, "destroy", false}, {2, 1, "unknown", false},
+		{2, 1, "refs", true}, {2, 1, "missing", false}, {2, 0, "refs", false}, {2, 1, "refcollision", false}, {2, 1, "noclaim", false}, {1, 0, "", true}, {16, 64, "", true}, {17, 0, "", false}, {16, 65, "", false}, {2, 1, "cycle", false}, {2, 1, "collision", false}, {2, 1, "mutable", false}, {2, 1, "alias", false}, {2, 1, "destroy", false}, {2, 1, "unknown", false},
 	} {
 		t.Run(fmt.Sprintf("%d-%d-%s", tc.n, tc.edges, tc.bad), func(t *testing.T) {
 			r, _ := fixture(t)
@@ -43,6 +44,17 @@ func TestCatalogDAG(t *testing.T) {
 					spec["dependsOn"] = deps
 				}
 				switch tc.bad {
+				case "refs", "missing", "refcollision", "noclaim":
+					r.Engines[r.DefaultWorkflow].(*argo.Adapter).Config.Contract.ControllerClaim = tc.bad != "noclaim"
+					if i == 0 && tc.bad != "missing" {
+						spec["outputs"] = []any{"network"}
+					}
+					if i == 1 {
+						spec["inputRefs"] = M{"vpc": M{"stack": "child-0", "output": "network"}}
+						if tc.bad == "refcollision" {
+							spec["inputs"] = M{"vpc": "fixed"}
+						}
+					}
 				case "cycle":
 					if i == 0 {
 						spec["dependsOn"] = []any{M{"name": "child-1"}}

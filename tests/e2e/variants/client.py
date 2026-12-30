@@ -48,7 +48,7 @@ def permission(user, name, rules):
 def allowed(caps, rev, now):
     until = datetime.fromisoformat(caps["readyUntil"].replace("Z", "+00:00"))
     return (caps["controllerVersion"] == "v0.9.0" and caps.get("composition") == "v1alpha1"
-            and caps.get("catalog") == "v1" and caps["configRevision"] == rev
+            and caps.get("catalog") == "v1" and caps.get("history") == "disabled" and caps.get("outputContracts") == "v2" and caps["configRevision"] == rev
             and now < until <= now + timedelta(seconds=181))
 
 
@@ -63,6 +63,8 @@ def requests():
     caps = config("iacstack-capabilities", "capabilities.json")
     rev, now = index["configRevision"], datetime.now(timezone.utc)
     assert allowed(caps, rev, now)
+    assert not allowed({k:v for k,v in caps.items() if k != "history"}, rev, now)
+    print("CAPABILITIES_V1", json.loads(c.as_user(c.WRITER, "get", "cm", "iacstack-capabilities", "-o", "json"))["data"]["capabilities.json"])
     assert not allowed(caps, rev, now + timedelta(minutes=4))
     assert not allowed(dict(caps, composition="disabled"), rev, now)
     assert not allowed(caps, "stale-revision", now)
@@ -135,7 +137,16 @@ def verify(ids, commit):
             x = run(child)
             assert x["resolvedSource"]["reference"] == l.REF and x["sequence"] == 1
             assert l.data(child) == "served-by-kind"
+            assert "executionHistory" not in obj["status"] and x["composition"]["uid"] == uid
             values = x["intent"]["inputs"]
+            for input_key, ref in spec.get("inputRefs", {}).items():
+                source = get("iacstack", records[ref["stack"]]["name"])
+                pub = source["status"]["outputPublication"]
+                provenance = x["intent"]["inputRefProvenance"][input_key]
+                assert values[input_key] == source["status"]["outputs"][ref["output"]]
+                assert pub["state"] == "Fresh" and pub["uid"] == source["metadata"]["uid"]
+                assert all(provenance[k] == pub[k] for k in
+                           ("uid", "generation", "revision", "sequence", "workflowUID", "intentHash", "sha256"))
             if key == "web-ec2":
                 assert values["security_group_ids"] == ["group-web", "group-admin"]
                 assert values["vpc_id"] == "local-network" and values["subnet_id"] == "local-subnet"

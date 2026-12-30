@@ -1,5 +1,5 @@
 {{- $comp := .Values.composition }}
-{{- if or $comp.enabled .Values.history.enabled .Values.outputContracts.enabled }}
+{{- if or $comp.enabled .Values.outputContracts.enabled }}
 {{- $id := printf "%s-%s-platform" .Release.Namespace .Release.Name }}
 {{- $subjects := list (dict "kind" "ServiceAccount" "name" (include "iacstack.serviceAccount" .) "namespace" .Release.Namespace) }}
 {{- $crds := list "iacstacks.iacstack.io" }}

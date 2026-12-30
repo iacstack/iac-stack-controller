@@ -2,7 +2,6 @@ package controller
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"sort"
 	"strings"
@@ -82,14 +81,12 @@ func (c compositionController) reportParent(ctx context.Context, o *unstructured
 		}
 	}
 	status["conditions"] = []any{cond}
-	if len(canonical(status)) > 32<<10 {
-		return done(errors.New("composition status too large"))
-	}
 	if !equal(status, old) {
 		o.Object["status"] = status
-		err := c.Status().Update(ctx, o)
+		err := c.writeStatus(ctx, o, reason == "Reserved", old)
 		if err == nil {
 			compositionTransitions.WithLabelValues(phase, reason).Inc()
+			ctrl.LoggerFrom(ctx).Info("Composition status committed", "event", "composition.status.updated", "version", "v1", "observedAt", c.stamp(), "uid", string(o.GetUID()), "generation", o.GetGeneration(), "phase", phase, "reason", reason, "nextActor", actor)
 		}
 		return ctrl.Result{RequeueAfter: time.Second}, err
 	}
@@ -153,6 +150,14 @@ func (c compositionController) writeChild(ctx context.Context, parent, child *un
 	}
 	if parent.GetResourceVersion() != fresh.GetResourceVersion() || parent.GetUID() != fresh.GetUID() || !c.protected(ctx, fresh) {
 		return again(nil)
+	}
+	if !yes(obj(child.Object["spec"])["suspend"]) || child.GetUID() == "" {
+		if err := c.beforeEffect(ctx, fresh); err != nil {
+			return done(err)
+		}
+		if err := c.beforeEffect(ctx, child); err != nil {
+			return done(err)
+		}
 	}
 	if child.GetUID() == "" {
 		if !fresh.GetDeletionTimestamp().IsZero() {

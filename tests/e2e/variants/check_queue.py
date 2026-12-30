@@ -45,17 +45,17 @@ def exercise(cfg):
         k("-n", NS, "delete", events.CHECKS, *names)
         k("-n", NS, "delete", events.CHECKS, "head")
         wait(lambda: status(name).get("check", {}).get("reason") == "CheckRequestMissing")
-        history = status(name)["executionHistory"]
-        lost = history["items"][0]
-        assert lost["id"] == "check-" + receipt["uid"] and lost["closure"] == "Unknown"
+        assert "executionHistory" not in status(name)
+        lost = status(name)["check"]
+        assert lost["uid"] == receipt["uid"] and lost["closure"] == "Unknown"
         assert "finishedAt" not in lost and lost["reason"] == "CheckRequestMissing"
-        assert canary not in json.dumps(history)
-        print("PASS lost reservation", lost["id"], lost["closure"], lost["reason"],
+        assert canary not in json.dumps(lost)
+        print("PASS lost reservation", lost["uid"], lost["closure"], lost["reason"],
               sha256(json.dumps(lost, sort_keys=True).encode()).hexdigest())
     finally:
         events.ungate()
     v.replace_leader()
-    assert status(name)["executionHistory"] == history
+    assert status(name)["check"] == lost
     assert v.downstream([name]) == before
     k("-n", EXEC, "patch", "sa", "checker", "--type=merge", "-p", '{"automountServiceAccountToken":true}')
     try:
@@ -68,6 +68,6 @@ def exercise(cfg):
         k("-n", EXEC, "patch", "sa", "checker", "--type=merge", "-p", '{"automountServiceAccountToken":false}')
     metrics = k("get", "--raw", f"/api/v1/namespaces/{NS}/pods/{v.leader()}:8080/proxy/metrics").stdout
     assert "iacstack_" in metrics and canary not in metrics
-    pages = cli("history", name, "--receipts", "-o", "json")
-    assert canary not in pages and lost["id"] in pages
+    pages = json.dumps(status(name)["check"])
+    assert canary not in pages and "executionHistory" not in status(name)
     print("PASS canary absent", len(metrics), len(pages))

@@ -116,14 +116,18 @@ func (r *Reconciler) recordContract(o *unstructured.Unstructured, run, values M,
 	if comparison == "Changed" {
 		contract["dispatchPending"] = true
 	}
-	if len(canonical(contract)) < 15<<10 {
-		values["outputContractV2"] = contract
+	if len(entries) > 32 || len(canonical(contract)) > projectionLimit {
+		contract = M{"schema": "iacstack.io/outputs/v2", "producerUID": pub["uid"], "freshness": "Unavailable", "gap": true, "reason": "OutputContractTooLarge"}
 	}
+	values["outputContractV2"] = contract
 }
 
 func projectContract(o *unstructured.Unstructured, status M) {
 	ev := obj(status["outputContractV2"])
 	if len(ev) == 0 {
+		return
+	}
+	if ev["freshness"] == "Unavailable" && ev["reason"] == "OutputContractTooLarge" && ev["producerUID"] == string(o.GetUID()) {
 		return
 	}
 	s, e := specOf(o)
@@ -288,11 +292,19 @@ func (r *Reconciler) impactView(ctx context.Context, target *unstructured.Unstru
 		} else {
 			view["partial"] = true
 		}
-		if len(canonical(view))+len(canonical(row))+32 > 16<<10 {
+		previous := arr(view["items"])
+		view["items"] = append(previous, row)
+		if len(canonical(view)) > projectionLimit {
+			view["items"] = previous
 			view["partial"] = true
 			break
 		}
-		view["items"] = append(arr(view["items"]), row)
+	}
+	if yes(view["partial"]) {
+		for rows := arr(view["items"]); len(rows) > 0 && len(canonical(view)) > projectionLimit; {
+			rows = rows[:len(rows)-1]
+			view["items"] = rows
+		}
 	}
 	return view
 }
@@ -406,6 +418,18 @@ func (r *Reconciler) distribute(ctx context.Context, parent *unstructured.Unstru
 			return advance("DeliveryUnknown")
 		}
 		if len(reservation) == 0 {
+			candidate := parent.DeepCopy()
+			key := "outputEvidence"
+			if cursor["schema"] != nil {
+				key = "outputContractV2"
+			}
+			bound := copyMap(cursor)
+			bound["delivery"] = copyMap(binding)
+			obj(bound["delivery"])["started"] = true
+			obj(candidate.Object["status"])[key] = bound
+			if err := r.beforeEffect(ctx, candidate); err != nil {
+				return err
+			}
 			cursor["delivery"] = binding
 			return nil
 		}
@@ -420,7 +444,7 @@ func (r *Reconciler) distribute(ctx context.Context, parent *unstructured.Unstru
 		if key == "outputContractV2" {
 			delete(obj(snapshot["outputEvidence"]), "dispatchPending")
 		}
-		if err := r.saveStatus(ctx, next); err != nil {
+		if err := r.writeStatus(ctx, next, true, nil); err != nil {
 			return err
 		}
 		parent.SetResourceVersion(next.GetResourceVersion())

@@ -1,6 +1,4 @@
 configRevision: demo
-history:
-  enabled: true
 outputContracts:
   enabled: true
 composition:

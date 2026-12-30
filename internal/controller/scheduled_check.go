@@ -23,7 +23,7 @@ func (r *Reconciler) scheduleReadOnly(ctx context.Context, s *unstructured.Unstr
 			status["driftObservation"] = reduceDrift(s, "Check", "", "Unknown", "", "", r.clock())
 		}
 		status["check"], status["lastScheduledCheckTime"] = record, r.clock().Format(time.RFC3339Nano)
-		return again(r.Status().Update(ctx, s))
+		return again(r.saveStatus(ctx, s))
 	}
 	if !conditionTrue(s, "Ready") && (run["result"] == "Ready" || run["result"] == "RunSucceeded") && run["closure"] == "Confirmed" {
 		// A schedule edit increments generation. Restore the existing
@@ -60,6 +60,9 @@ func (r *Reconciler) scheduleReadOnly(ctx context.Context, s *unstructured.Unstr
 	q.SetNamespace(s.GetNamespace())
 	q.SetName(scheduledCheckPrefix + intentDigest([]any{record, spec})[:48])
 	q.Object["spec"] = spec
+	if err := r.beforeEffect(ctx, s); err != nil {
+		return done(err)
+	}
 	if err := r.Create(ctx, q); err != nil {
 		// Never adopt a pre-created request, even with matching spec. If
 		// CREATE or the following CAS is lost, this occurrence is skipped.
@@ -77,11 +80,11 @@ func (r *Reconciler) scheduleReadOnly(ctx context.Context, s *unstructured.Unstr
 	record["name"], record["uid"], record["phase"] = q.GetName(), string(q.GetUID()), "Reserved"
 	record["resolutionHash"], record["acceptedAt"] = caps["resolutionHash"], r.stamp()
 	record["eventID"] = intentDigest([]any{q.GetNamespace(), q.GetName(), spec})
-	if r.Platform.History.Enabled {
-		freezeCheck(s, record, run, caps)
+	if r.Platform.Composition.Enabled {
+		freezeParent(s, record)
 	}
 	status["check"] = record
-	return again(r.Status().Update(ctx, s))
+	return again(r.writeStatus(ctx, s, true, nil))
 }
 
 // Only a current, independently verified result carries information about

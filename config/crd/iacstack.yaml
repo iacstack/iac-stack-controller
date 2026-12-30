@@ -302,9 +302,6 @@ spec:
                 dependencyImpactV2:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
-                executionHistory:
-                  type: object
-                  x-kubernetes-preserve-unknown-fields: true
                 outputEvidence:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
@@ -808,9 +805,6 @@ spec:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                 dependencyImpactV2:
-                  type: object
-                  x-kubernetes-preserve-unknown-fields: true
-                executionHistory:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
                 outputEvidence:

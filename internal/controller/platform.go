@@ -10,9 +10,8 @@ import (
 )
 
 type PlatformConfig struct {
-	Namespace       string        `json:"namespace"`
-	Revision        string        `json:"configRevision"`
-	History         HistoryConfig `json:"history"`
+	Namespace       string `json:"namespace"`
+	Revision        string `json:"configRevision"`
 	OutputContracts struct {
 		Enabled       bool     `json:"enabled"`
 		CheckerImages []string `json:"checkerImages"`
@@ -23,11 +22,6 @@ type PlatformConfig struct {
 		PolicyDigest string          `json:"policyDigest"`
 		Policy       string          `json:"policy"`
 	} `json:"composition"`
-}
-type HistoryConfig struct {
-	Enabled     bool `json:"enabled"`
-	MaxEntries  int  `json:"maxEntries"`
-	MaxAgeHours int  `json:"maxAgeHours"`
 }
 type CatalogSource struct {
 	ID             string         `json:"id"`
@@ -54,7 +48,7 @@ var templateVersion = regexp.MustCompile("^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](
 var packageDigest = regexp.MustCompile("^sha256:[a-f0-9]{64}$")
 
 func (p PlatformConfig) enabled() bool {
-	return p.History.Enabled || p.OutputContracts.Enabled || p.Composition.Enabled
+	return p.OutputContracts.Enabled || p.Composition.Enabled
 }
 func (p PlatformConfig) validate() error {
 	if !p.enabled() {
@@ -62,9 +56,6 @@ func (p PlatformConfig) validate() error {
 	}
 	bad := fmt.Errorf("invalid platform configuration")
 	if validName("installation", p.Namespace, true) != nil || p.Revision == "" {
-		return bad
-	}
-	if h := p.History; h.MaxAgeHours < 0 || h.MaxAgeHours > 720 || h.MaxEntries < 0 || h.MaxEntries > 32 {
 		return bad
 	}
 	for _, v := range p.OutputContracts.CheckerImages {

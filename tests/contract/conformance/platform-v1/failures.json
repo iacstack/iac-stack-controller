@@ -25,14 +25,14 @@
       "newChildren": 0
     },
     {
-      "stage": "history",
+      "stage": "describe",
       "case": "differentUID",
       "code": "IdentityChanged"
     },
     {
-      "stage": "history",
-      "case": "expiredCursor",
-      "code": "PageChanged"
+      "stage": "discovery",
+      "case": "missingHistoryString",
+      "submit": false
     }
   ]
 }

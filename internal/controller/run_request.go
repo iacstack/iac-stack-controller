@@ -219,7 +219,7 @@ func (r *Reconciler) requestStatus(ctx context.Context, request *unstructured.Un
 		return nil
 	}
 	request.Object["status"] = status
-	return r.Status().Update(ctx, request)
+	return r.writeStatus(ctx, request, request.GetKind() == "IaCStackCheckRequest" && status["phase"] == "Accepted", nil)
 }
 func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string, detail ...M) error {
 	message := "The request did not reserve an execution."

@@ -88,10 +88,9 @@ def wave(names, seq, enabled):
         assert observations[n] <= all_uids[n] and len(all_uids[n]) == seq
         assert states[n]["message"] == cms[n]["data"]["message"] == n + ("-next" if seq == 2 else "")
         assert not states[n]["target"] or states[n]["target"] == cms[n]["metadata"]["uid"]
-        h = current[n]["status"].get("executionHistory", {})
-        assert bool(h) == enabled and len(json.dumps(h, separators=(",", ":")).encode()) <= 49152
-        if enabled:
-            assert len(h["items"]) == seq
+        assert "executionHistory" not in current[n]["status"]
+        for data, limit in ((current[n]["status"], 512 << 10), (current[n], 1 << 20)):
+            assert len(json.dumps(data, separators=(",", ":")).encode()) <= limit
     footprint(seq)
     return states
 

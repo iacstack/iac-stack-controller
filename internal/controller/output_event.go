@@ -199,7 +199,14 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 			profile, _ = r.checkProfile(alias, engine)
 		}
 		view := r.impactView(ctx, o, profile, caps)
-		if !equal(view, status["dependencyImpactV2"]) {
+		if len(view) > 0 {
+			candidate := o.DeepCopy()
+			obj(candidate.Object["status"])["dependencyImpactV2"] = view
+			if capacity(candidate, true) != "" {
+				view = nil
+			}
+		}
+		if !equal(view, status["dependencyImpactV2"]) && !(len(view) == 0 && status["dependencyImpactV2"] == nil) {
 			if len(view) > 0 {
 				next["dependencyImpactV2"] = view
 			} else {
@@ -243,11 +250,14 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 			obj(next["check"])["reason"] = "CheckRequestMissing"
 			obj(next["check"])["closure"] = "Unknown"
 		}
-		r.recordReceipt(o, next, obj(next["check"]), true)
 		r.completeScheduledCheck(o, next, run, caps, q)
 		r.observeCheck(o, q, next, run, caps)
 		o.Object["status"] = next
-		return true, ctrl.Result{Requeue: true}, r.saveStatus(ctx, o)
+		err = r.saveStatus(ctx, o)
+		if err == nil {
+			r.checkCommitted(ctx, o, obj(next["check"]))
+		}
+		return true, ctrl.Result{Requeue: true}, err
 	}
 	return false, ctrl.Result{}, nil
 }

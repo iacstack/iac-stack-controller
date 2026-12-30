@@ -137,7 +137,7 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			delete(run, "reviewBinding")
 		}
 	}
-	r.historyTransition(o, old, status)
+	r.bindAttempt(o, old, status)
 	projectPublicOutputs(o, status)
 	if r.Platform.OutputContracts.Enabled {
 		projectContract(o, status)
@@ -148,9 +148,18 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 		return nil
 	}
 	o.Object["status"] = status
-	e := r.saveStatus(ctx, o)
+	prior := obj(old["execution"])
+	reserve := run["sequence"] != prior["sequence"] || (run["authorization"] != nil && (run["authorization"] != prior["authorization"] || !equal(run["grant"], prior["grant"]))) || status["claim"] != nil && !equal(status["claim"], old["claim"]) || yes(run["launchAttempted"]) && !yes(prior["launchAttempted"])
+	e := r.writeStatus(ctx, o, reserve, old)
 	if e == nil {
-		r.Observer.Committed(ctx, o, old, status)
+		committed := obj(o.Object["status"])
+		r.Observer.Committed(ctx, o, old, committed)
+		if v := obj(committed["outputContractV2"]); v["reason"] == "OutputContractTooLarge" && !equal(v, old["outputContractV2"]) {
+			r.refusal(ctx, o, "publication", "OutputContractTooLarge")
+		}
+		if pub := obj(committed["outputPublication"]); pub["state"] != nil && pub["state"] != "Fresh" && (reason == "Verified" || reason == "NoChanges") && attemptEnd(prior) == "" && attemptEnd(run) != "" {
+			r.refusal(ctx, o, "outputs", "Unavailable")
+		}
 	}
 	return e
 }
@@ -163,19 +172,6 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	o := stackObject()
 	if e := r.Reader.Get(ctx, req.NamespacedName, o); e != nil {
 		return done(client.IgnoreNotFound(e))
-	}
-	delay, dirty := r.historyDeadline(o)
-	if dirty {
-		return again(r.saveStatus(ctx, o))
-	}
-	if r.Platform.History.Enabled {
-		defer func() {
-			d, _ := r.historyDeadline(o.DeepCopy())
-			if d == 0 {
-				d = delay
-			}
-			shorterWait(&result, d)
-		}()
 	}
 	logger := log.FromContext(ctx).WithValues("stack", o.GetName(), "namespace", o.GetNamespace(), "uid", string(o.GetUID()), "generation", o.GetGeneration())
 	ctx = log.IntoContext(ctx, logger)
@@ -365,7 +361,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 			status = copyMap(status)
 			status["deletionIntent"] = d
 			o.Object["status"] = status
-			return again(r.Status().Update(ctx, o))
+			return again(r.saveStatus(ctx, o))
 		}
 		if !active {
 			return done(r.report(ctx, o, "ReconcileBlocked", envelopeReason(freezeErr), envelopeMessage(freezeErr), M{}))
@@ -411,7 +407,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		// Upgrade in place only when the stored generation and base still match.
 		run["definitionDigest"] = execengine.DefinitionDigest(o)
 		status["execution"] = run
-		return again(r.Status().Update(ctx, o))
+		return again(r.saveStatus(ctx, o))
 	}
 	individual := len(obj(run["runRequest"])) > 0
 	requestCurrent, requestRetry := true, false

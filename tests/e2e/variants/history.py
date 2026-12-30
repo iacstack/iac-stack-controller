@@ -10,29 +10,23 @@ from rfc_kind import EXEC, NS, cli, get, install, k, patch, pending, run, status
 
 def stable(n, attempts, check_uid=None):
     expected = {x["workflowUID"] for x in attempts}
-    if check_uid:
-        expected.add(check_uid)
+    assert len(expected) == len(attempts)
 
     def read():
-        st = status(n)["executionHistory"]
-        items = json.loads(cli("history", n, "--receipts", "--limit", "16", "-o", "json"))["items"]
-        assert st["stackUID"] == v.uid(n)
-        assert [r["id"] for r in items] == [r["id"] for r in st["items"]]
-        assert len(items) == len({r["id"] for r in items}) == len(expected)
-        assert {r["nativeRef"]["uid"] for r in items} == expected
-        for row in items:
-            assert row["stackUID"] == st["stackUID"]
-            if row["closure"] == "Unknown":
-                assert "finishedAt" not in row
-            print("receipt", n, row["ordinal"], row["id"], row.get("trigger"), row["reason"], row["closure"],
-                  row["nativeRef"]["uid"], row.get("approvalRef", {}).get("decision"))
-        return sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()
+        s = status(n)
+        assert "executionHistory" not in s
+        x = s["execution"]
+        assert x["workflowUID"] == attempts[-1]["workflowUID"] and x["sequence"] == attempts[-1]["sequence"]
+        assert x["closure"] != "Unknown" or "finishedAt" not in x
+        if check_uid:
+            assert s["check"]["workflowUID"] == check_uid
+        fields = {k: x.get(k) for k in ("workflowUID", "sequence", "closure", "result", "acceptedApproval")}
+        return sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
 
-    wait(lambda: len(status(n).get("executionHistory", {}).get("items", [])) >= len(expected))
     first = read()
     v.replace_leader()
     assert first == read()
-    print("PASS restart", n, v.uid(n), first, len(expected))
+    print("PASS restart current execution", n, v.uid(n), first, len(expected))
 
 
 def retry_review():
@@ -94,7 +88,6 @@ def drift():
 
 def exercise(cfg):
     v.features(cfg)
-    cfg["history"]["maxEntries"] = 16
     cfg["configRevision"] = "log-" + os.environ["CANDIDATE"][:12]
     install(cfg)
     checks = [v.test_case(edits)]

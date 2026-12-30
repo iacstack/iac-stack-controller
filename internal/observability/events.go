@@ -3,6 +3,7 @@ package observability
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/client-go/tools/record"
@@ -26,7 +27,18 @@ func (o *Observer) Committed(ctx context.Context, stack *unstructured.Unstructur
 		run["workflowUID"] != previous["workflowUID"] || approval != approvalState(previous) || run["finishedAt"] != previous["finishedAt"]
 	correlation := executionCorrelation(next)
 	if transition {
+		closure := "Unknown"
+		switch run["closure"] {
+		case "Confirmed", "NotStarted", "Active":
+			closure = stringValue(run["closure"])
+		}
+		operation := "Unknown"
+		switch op := object(run["intent"])["operation"]; op {
+		case "apply", "destroy", "retain":
+			operation = stringValue(op)
+		}
 		fields := []any{
+			"version", "v1", "observedAt", time.Now().UTC().Format(time.RFC3339Nano), "closure", closure, "operation", operation,
 			"component", "controller", "event", "stack.status.updated",
 			"workflowRef", stringValue(run["workflowRef"]),
 			"workflow", correlation.Workflow, "workflowNamespace", correlation.WorkflowNamespace, "workflowUID", correlation.WorkflowUID,
@@ -34,6 +46,9 @@ func (o *Observer) Committed(ctx context.Context, stack *unstructured.Unstructur
 			"authorizationRequired", object(run["integration"])["authorizationRequired"] != false,
 			"phase", boundedPhase(stringValue(run["phase"])), "trigger", boundedTrigger(stringValue(run["trigger"])),
 			"attempt", integer(run["attempt"]), "condition", condition, "reason", reason,
+		}
+		if parent := stringValue(object(run["composition"])["uid"]); parent != "" {
+			fields = append(fields, "compositionUID", parent)
 		}
 		if correlation.RequestUID != "" {
 			fields = append(fields, "requestUID", correlation.RequestUID, "requestSequence", correlation.RequestSequence)

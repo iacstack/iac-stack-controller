@@ -123,7 +123,7 @@ func TestCompositionAPI(t *testing.T) {
 	must(admin.Get(ctx, capsKey, capsCM))
 	var discovered M
 	must(json.Unmarshal([]byte(capsCM.Data["capabilities.json"]), &discovered))
-	if discovered["composition"] != "v1alpha1" || discovered["catalog"] != "v1" || discovered["outputContracts"] != "v2" || discovered["history"] != "v1" {
+	if discovered["composition"] != "v1alpha1" || discovered["catalog"] != "v1" || discovered["outputContracts"] != "v2" || discovered["history"] != "disabled" || string(read("capabilities.json")) != capsCM.Data["capabilities.json"] {
 		t.Fatal(discovered)
 	}
 	parent := CompositionObject()

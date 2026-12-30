@@ -14,15 +14,12 @@ import (
 )
 
 var compositionTransitions = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "iacstack_composition_status_writes_total", Help: "Committed parent status writes by bounded phase and reason."}, []string{"phase", "reason"})
-var historyGaps = prometheus.NewCounter(prometheus.CounterOpts{Name: "iacstack_history_gaps_total", Help: "Reduced status writes after a confirmed size rejection."})
 
 func (r *Reconciler) registerPlatformMetrics() {
 	if r.Platform.Composition.Enabled {
 		metrics.Registry.MustRegister(compositionTransitions)
 	}
-	if r.Platform.History.Enabled {
-		metrics.Registry.MustRegister(historyGaps)
-	}
+	metrics.Registry.MustRegister(statusBytes, statusRejections)
 }
 
 func liveResource(ctx context.Context, r client.Reader, version, kind, name string) *unstructured.Unstructured {
@@ -136,9 +133,6 @@ func (r *Reconciler) publishCapabilities(ctx context.Context) error {
 		return err
 	}
 	caps := M{"schema": "iacstack.io/capabilities/v1", "controllerVersion": "v0.9.0", "configRevision": p.Revision, "history": "disabled", "outputContracts": "disabled", "composition": "disabled", "catalog": "disabled", "readyUntil": r.clock().Add(180 * time.Second).Format(time.RFC3339)}
-	if p.History.Enabled && r.installed(ctx, "iacstacks", "executionHistory") {
-		caps["history"] = "v1"
-	}
 	if p.OutputContracts.Enabled && r.installed(ctx, "iacstacks", "outputContractV2", "dependencyImpactV2") && r.installed(ctx, "iacstackcheckrequests") {
 		caps["outputContracts"] = "v2"
 	}

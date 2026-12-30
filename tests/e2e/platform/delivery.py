@@ -7,9 +7,10 @@ from rfc_kind import EXEC, NS, get, k, patch, status, wait
 
 
 def exercise(native, downstream, replace_leader):
-    source = "compose-fanout"
-    targets = ["compose-consumer-" + str(i) for i in range(9)]
-    l.new(source, value="before", outputs=["db", "db_list"])
+    # Reuse the lifecycle profile's module and payload. Only fan-out varies.
+    source = "compose-source"
+    targets = ["compose-db-" + suffix for suffix in "abcdefghi"]
+    l.new(source, value="one:alpha:1", outputs=["db", "db_list", "compute"])
     l.done(source)
     # Limit parallel provider bootstrap on a single node. Publish only after
     # all nine subscriptions and their initial native executions are live.
@@ -21,7 +22,7 @@ def exercise(native, downstream, replace_leader):
             l.done(n)
     uids = {get("iacstack", name)["metadata"]["uid"] for name in targets}
     before = downstream(targets)
-    patch(source, inputs=dict(message="after"))
+    patch(source, inputs=dict(message="two:alpha:3"))
 
     def requests():
         return [x for x in get("iacstackcheckrequests")["items"]
@@ -34,7 +35,16 @@ def exercise(native, downstream, replace_leader):
     assert 0 < len(initial) < len(targets)
     replace_leader()
     final = l.done(source, 1)
-    wait(lambda: not status(source)["outputContractV2"].get("dispatchPending"))
+    def complete():
+        event = status(source)["outputContractV2"]
+        return event["workflowUID"] == final["workflowUID"] and not event.get("dispatchPending") and event
+
+    event = wait(complete)
+    batch = requests()
+    observed = {x["spec"]["stackRef"]["uid"] for x in batch}
+    print("cursor", event.get("dispatchReason", "finished"), len(initial), len(batch),
+          "missing", sorted(uids - observed), event["eventDigest"])
+    assert len(batch) == 9 and observed == uids
     events = wait(lambda: len(batch := requests()) >= 9 and all(
         x.get("status", {}).get("phase") in ("Succeeded", "Rejected", "Blocked", "Failed") for x in batch) and batch)
     assert len(events) == len(uids) == len({x["status"]["workflowUID"] for x in events}) == 9
@@ -43,6 +53,7 @@ def exercise(native, downstream, replace_leader):
     for x in events:
         up, st = x["spec"]["upstream"], x["status"]
         assert up["version"] == "v2" and up["workflowUID"] == final["workflowUID"]
+        assert up["sha256"] == event["eventDigest"]
         assert x["metadata"]["uid"] == st["deliveryUID"] and st["reason"] == "ChangesDetected"
         assert get(native, st["workflow"], EXEC)["metadata"]["uid"] == st["workflowUID"]
         print("delivery", x["metadata"]["uid"], st["workflowUID"], x["spec"]["stackRef"]["uid"])

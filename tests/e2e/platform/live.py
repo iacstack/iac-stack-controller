@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import sys
 import traceback
+import re
 
 import yaml
 
@@ -233,7 +234,12 @@ def test_case(fn, *args):
                     tail = k("-n", EXEC, "logs", pod_name, "-c", cs["name"], "--tail=60", fail=False).stdout.lower()
                     markers = ("no space left", "resource temporarily unavailable", "failed to install provider",
                                "unable to connect", "connection refused", "rate limiter", "failed to load plugin",
-                               "timeout", "killed", "forbidden", "lock", "out of memory", "too many requests")
+                               "timeout", "killed", "forbidden", "state lock", "out of memory", "too many requests",
+                               "invalid", "not found", "error refreshing", "failed to load", "permission denied",
+                               "provider produced", "backend configuration", "no changes", "invalid variable",
+                               "unable to access", "provider configuration", "not allowed", "interrupted")
+                    for step, line in re.findall(r"fixture-trace (validate|plan|apply) ([0-9]{1,4})", tail):
+                        print("runner stage", step, line)
                     print("exit", pod_name, cs["name"], stopped["exitCode"], stopped.get("reason"),
                           [x for x in markers if x in tail])
         for item in get("iacstack")["items"]:

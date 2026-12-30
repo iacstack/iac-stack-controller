@@ -29,3 +29,9 @@ edit("scripts/apply.sh", "  iacstack result --outcome Verified --outputs-sha256"
   }
   result --outputs-sha256''')
 """)
+    f.write(r"""
+for stage in ("validate", "plan", "apply"):
+    # Line numbers only. Never log the shell command, its arguments or values.
+    edit("scripts/" + stage + ".sh", "set -euo pipefail",
+         "set -Eeuo pipefail\ntrap 'echo fixture-trace " + stage + " $LINENO >&2' ERR")
+""")

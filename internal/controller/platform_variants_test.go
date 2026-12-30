@@ -641,3 +641,40 @@ func TestVariantOutputBoundaries(t *testing.T) {
 	}
 	t.Log("missing, null, type isolation, stale fallback, collection gap, key withdrawal")
 }
+
+// This probe distinguishes validation of a declaration from validation of an
+// executable request. The Kind web scenario separately requires full convergence.
+func TestVariantDeclaredReference(t *testing.T) {
+	r, child, _ := setupInputRefConsumer(t, true)
+	declared, err := Intent(child)
+	requireVariant(t, err)
+	trial := func(intent M) (error, error) {
+		attempt := execution(intent, M{}, "GitOps", 0)
+		attempt["integration"], attempt["workflowRef"] = r.Engines[r.DefaultWorkflow].Snapshot(), r.DefaultWorkflow
+		raw, e := json.Marshal(M{"workflow": attempt["workflow"], "intentHash": attempt["intentHash"], "intent": attempt["intent"]})
+		requireVariant(t, e)
+		_, decoderErr := ex.DecodeRequest(raw, "")
+		_, reservationErr := reservationRequest(child, attempt)
+		return decoderErr, reservationErr
+	}
+	control := copyMap(declared)
+	delete(control, "inputRefs")
+	decoder, reservation := trial(control)
+	requireVariant(t, decoder)
+	requireVariant(t, reservation)
+	t.Log("literal control accepted")
+	decoder, reservation = trial(declared)
+	t.Log("declaration", decoder, reservation)
+	if decoder == nil || decoder.Error() != "incomplete input reference snapshot" || reservation == nil || envelopeReason(reservation) != "InvalidIntent" {
+		t.Fatal("unexpected declaration probe")
+	}
+	tick(t, r, 2)
+	effective := obj(getRun(t, r)["intent"])
+	if obj(effective["inputs"])["vpc"] != "vpc-example" || len(obj(effective["inputRefProvenance"])) != 1 {
+		t.Fatal("expected a materialized dependency")
+	}
+	decoder, reservation = trial(effective)
+	requireVariant(t, decoder)
+	requireVariant(t, reservation)
+	t.Log("materialized reference with provenance accepted")
+}

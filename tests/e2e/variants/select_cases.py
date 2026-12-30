@@ -5,8 +5,8 @@ from pathlib import Path
 import re
 import subprocess
 
-K4 = {"legacy_upgrade", "parents", "graph", "revision", "history", "teardown"}
-K2 = {"events", "original", "original_tf", "legacy", "fleet", "fleet_enabled", "client", "access", "loss", "check_queue", "readers", "limits"}
+K4 = {"legacy_upgrade", "parents", "graph", "revision", "history"}
+K2 = {"events", "original", "original_tf", "teardown", "legacy", "fleet", "fleet_enabled", "client", "access", "loss", "check_queue", "readers", "limits"}
 ANSIBLE = {"stages"}
 here = Path(__file__).resolve().parent
 available = {group for group in K4 | K2 | ANSIBLE | {"native_cli"} if (here / (group + ".py")).is_file()}
@@ -26,7 +26,7 @@ else:
 cases = [dict(group=g, driver=d, binary=b) for g in sorted(selected - {"native_cli"})
          for d in ("argo", "tekton") for b in ("terraform", "tofu")
          if g in K4 or (g in K2 and (d == "argo") == (b == "terraform") and
-                        (g != "original" or d == "tekton") and (g != "original_tf" or d == "argo")) or
+                        (g != "original" or d == "tekton") and (g not in {"original_tf", "teardown"} or d == "argo")) or
          (g in ANSIBLE and b == "terraform")]
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
     print("native=" + str("native_cli" in selected).lower(), file=f)

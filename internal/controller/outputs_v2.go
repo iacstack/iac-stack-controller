@@ -141,7 +141,9 @@ func projectContract(o *unstructured.Unstructured, status M) {
 		if ev["freshness"] != "Unavailable" {
 			ev["freshness"] = "Stale"
 		}
-		ev["gap"] = true
+		if attemptEnd(obj(status["execution"])) != "" && obj(status["execution"])["reason"] != "NoChanges" {
+			ev["gap"] = true
+		}
 		delete(ev, "dispatchPending")
 	}
 }
@@ -387,6 +389,14 @@ func (r *Reconciler) distribute(ctx context.Context, parent *unstructured.Unstru
 				if !equal(prior.Object["spec"], checkSpec(t, caps, event)) || prior.GetUID() == "" || key.Name != name {
 					return advance("EventConflict")
 				}
+				if event["version"] == "v2" && obj(prior.Object["status"])["deliveryUID"] != string(prior.GetUID()) {
+					if !yes(reservation["started"]) {
+						return advance("EventConflict")
+					}
+					if err := r.confirmDelivery(ctx, prior); err != nil {
+						return err
+					}
+				}
 				return advance("")
 			} else if !apierrors.IsNotFound(err) {
 				return err
@@ -428,7 +438,23 @@ func (r *Reconciler) distribute(ctx context.Context, parent *unstructured.Unstru
 		if !equal(stored.Object["spec"], spec) || q.GetUID() != "" && stored.GetUID() != q.GetUID() {
 			return advance("EventConflict")
 		}
+		if selected["version"] == "v2" {
+			if err := r.confirmDelivery(ctx, stored); err != nil {
+				return err
+			}
+		}
 		return advance("")
 	}
 	return finish("")
+}
+
+// Admission of V2 checks also requires a producer-side delivery. An arbitrary
+// caller with permission to submit manual checks cannot assert that receipt.
+func (r *Reconciler) confirmDelivery(ctx context.Context, q *unstructured.Unstructured) error {
+	if q.GetUID() == "" {
+		return apierrors.NewBadRequest("missing request identity")
+	}
+	status := copyMap(obj(q.Object["status"]))
+	status["deliveryUID"] = string(q.GetUID())
+	return r.requestStatus(ctx, q, status)
 }

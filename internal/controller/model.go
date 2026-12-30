@@ -6,7 +6,7 @@ import (
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
 
 	"regexp"
-	"slices"
+
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -65,29 +65,7 @@ func specOf(o *unstructured.Unstructured) (api.StackSpec, error) {
 		return s, err
 	}
 	err = runtime.DefaultUnstructuredConverter.FromUnstructured(spec, &s)
-	if err == nil {
-		err = validateFilters(s)
-	}
 	return s, err
-}
-
-func validateFilters(s api.StackSpec) error {
-	count := 0
-	for _, edge := range s.DependsOn {
-		if edge.CheckOutputKeys == nil {
-			continue
-		}
-		count += len(edge.CheckOutputKeys)
-		if count > 32 || !edge.CheckOnOutputChange || len(edge.CheckOutputKeys) == 0 || api.ValidateOutputNames(edge.CheckOutputKeys) != nil {
-			return fmt.Errorf("invalid checkOutputKeys")
-		}
-		for _, ref := range s.InputRefs {
-			if ref.Stack == edge.Name && !slices.Contains(edge.CheckOutputKeys, ref.Output) {
-				return fmt.Errorf("incomplete checkOutputKeys")
-			}
-		}
-	}
-	return nil
 }
 
 var durationPattern = regexp.MustCompile("^([0-9]+[smh])+$")

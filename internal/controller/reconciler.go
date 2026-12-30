@@ -205,6 +205,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	if e == nil {
 		e = se
 	}
+	if e == nil && !r.Platform.OutputContracts.Enabled && !deleting {
+		for _, edge := range s.DependsOn {
+			if edge.CheckOutputKeys != nil {
+				e = fmt.Errorf("output contracts disabled")
+				break
+			}
+		}
+	}
 	var drift driftSchedule
 	if e == nil && d["operation"] != "retain" {
 		drift, e = newDriftSchedule(s.Reconciliation.DriftCheckInterval, s.Reconciliation.DriftCheckSchedule)

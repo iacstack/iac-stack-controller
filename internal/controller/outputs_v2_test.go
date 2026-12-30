@@ -2,6 +2,7 @@ package controller
 
 import (
 	ex "github.com/iacstack/iac-stack-controller/internal/execution"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"strings"
 	"testing"
 )
@@ -63,4 +64,68 @@ func TestGranularContract(t *testing.T) {
 	expect("Baseline", "", true)
 	parent.SetUID("other")
 	expect("Unknown", "", true)
+}
+
+func TestV2DeliveryRecovery(t *testing.T) {
+	ctx := t.Context()
+	r, _ := readOnlyFixture(t)
+	r.Platform.OutputContracts.Enabled = true
+	r.Platform.OutputContracts.CheckerImages = []string{r.Checks[r.DefaultWorkflow].Image}
+	parent := getStack(t, r)
+	st := obj(parent.Object["status"])
+	run := obj(st["execution"])
+	run["reason"] = "Verified"
+	ev := M{"schema": "iacstack.io/outputs/v2", "producerUID": string(parent.GetUID()), "freshness": "Fresh", "comparison": "Changed", "sequence": run["sequence"], "intentHash": run["intentHash"], "workflowUID": run["workflowUID"], "revision": intentDigest(parent.GetAnnotations()[revision]), "eventDigest": strings.Repeat("b", 64), "entries": []any{M{"key": "a", "change": "Changed"}}, "dispatchPending": true}
+	st["outputContractV2"] = ev
+	st["outputEvidence"] = M{"version": "v1", "sha256": strings.Repeat("a", 64), "changed": true, "sequence": run["sequence"], "workflowUID": run["workflowUID"]}
+	if err := r.Status().Update(ctx, parent); err != nil {
+		t.Fatal(err)
+	}
+	makeChild := func(name, source string) {
+		o := stackObject()
+		o.SetName(name)
+		o.SetNamespace(parent.GetNamespace())
+		o.SetGeneration(1)
+		spec := copyMap(obj(parent.Object["spec"]))
+		spec["dependsOn"] = []any{M{"name": source, "checkOnOutputChange": true, "checkOutputKeys": []any{"a"}}}
+		o.Object["spec"] = spec
+		if err := r.Create(ctx, o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	makeChild("consumer", parent.GetName())
+	makeChild("indirect", "consumer")
+	step := func(save bool) {
+		parent = getStack(t, r)
+		ev = obj(obj(parent.Object["status"])["outputContractV2"])
+		if err := r.distribute(ctx, parent, ev); err != nil {
+			t.Fatal(err)
+		}
+		if save {
+			if err := r.Status().Update(ctx, parent); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	step(true)
+	if obj(ev["delivery"])["target"] != "consumer" {
+		t.Fatal(ev)
+	}
+	step(false) // Simulate loss of the producer acknowledgement after CREATE.
+	step(true)
+	step(true)
+	list := checkObject()
+	checks := &unstructured.UnstructuredList{}
+	checks.SetGroupVersionKind(list.GroupVersionKind().GroupVersion().WithKind("IaCStackCheckRequestList"))
+	if err := r.List(ctx, checks); err != nil {
+		t.Fatal(err)
+	}
+	if len(checks.Items) != 1 || yes(ev["dispatchPending"]) {
+		t.Fatal(len(checks.Items), ev)
+	}
+	q := checks.Items[0]
+	spec := obj(q.Object["spec"])
+	if obj(spec["upstream"])["version"] != "v2" || obj(spec["stackRef"])["name"] != "consumer" || obj(q.Object["status"])["deliveryUID"] != string(q.GetUID()) {
+		t.Fatal(spec)
+	}
 }

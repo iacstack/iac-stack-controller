@@ -144,6 +144,13 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		if err != nil {
 			return done(err)
 		}
+		if source["version"] == "v2" && prev["deliveryUID"] != string(q.GetUID()) {
+			delivery := obj(obj(obj(parent.Object["status"])["outputContractV2"])["delivery"])
+			if yes(delivery["started"]) && delivery["name"] == q.GetName() && delivery["digest"] == intentDigest(spec) {
+				return ctrl.Result{RequeueAfter: time.Second}, nil
+			}
+			return reject("InvalidSubscription")
+		}
 		upRun := obj(obj(parent.Object["status"])["execution"])
 		upAlias, upEngine, e := r.resolveStackEngine(ctx, stackReference(parent), k.Namespace)
 		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, r.selectedEvent(parent, s, profile)) {

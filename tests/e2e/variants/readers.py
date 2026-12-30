@@ -34,23 +34,36 @@ def limited():
         path.unlink(missing_ok=True)
 
 
-def remove_review(x):
+def next_review(native):
+    item, = [(node_id, artifact) for node_id, node in native["status"]["nodes"].items()
+             if node.get("type") == "Pod" and node.get("templateName") == "plan"
+             for artifact in node.get("outputs", {}).get("artifacts", [])
+             if artifact["name"] == "plan-review-text"]
+    return item
+
+
+def remove_review(x, digest):
     workflow = x["workflow"]
     if v.ARGO:
         # The lab has a disposable local object store. Delete only the review for this workflow.
+        native = get("workflow", workflow, EXEC)
+        assert native["metadata"]["uid"] == x["workflowUID"]
+        node_id, artifact = next_review(native)
+        key = artifact["s3"]["key"]
+        pod = workflow + "-plan-" + node_id.rsplit("-", 1)[-1]
+        assert key == workflow + "/" + pod + "/plan.txt"
+        assert artifact["s3"].get("bucket", "iacstack-artifacts") == "iacstack-artifacts"
         code = """
-import boto3, sys
+import boto3, hashlib, sys
 store = boto3.client("s3", endpoint_url="http://127.0.0.1:9000", region_name="us-east-1",
                      aws_access_key_id="local", aws_secret_access_key="local")
-bucket = "iacstack-artifacts"
-def keys():
-    return [item["Key"] for item in store.list_objects_v2(Bucket=bucket).get("Contents", [])
-            if sys.argv[1] in item["Key"] and "plan-review-text" in item["Key"]]
-key, = keys()
-store.delete_object(Bucket=bucket, Key=key)
-assert not keys()
+target = dict(Bucket="iacstack-artifacts", Key=sys.argv[1])
+assert hashlib.sha256(store.get_object(**target)["Body"].read()).hexdigest() == sys.argv[2]
+store.delete_object(**target)
+assert not store.list_objects_v2(Bucket=target["Bucket"], Prefix=target["Key"]).get("Contents")
 """
-        k("-n", EXEC, "exec", "deployment/artifact-store", "--", "python", "-c", code, workflow)
+        k("-n", EXEC, "exec", "deployment/artifact-store", "--", "python", "-c", code, key,
+          digest)
     else:
         secret = "review-" + workflow
         assert get("secret", secret, EXEC)["metadata"]["annotations"]["iacstack.io/run-uid"] == x["workflowUID"]
@@ -97,7 +110,8 @@ def exercise(cfg):
             return sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
 
     before = read()
-    remove_review(x)
+    assert x["workflowUID"] == gate["workflowUID"]
+    remove_review(x, gate["approval"]["preview"]["sha256"])
     assert read() == before
     k("-n", EXEC, "delete", v.b.native(), x["workflow"], "--cascade=foreground", "--timeout=120s")
     assert not k("-n", EXEC, "get", v.b.native(), x["workflow"], "--ignore-not-found", "-o", "name").stdout

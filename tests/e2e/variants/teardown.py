@@ -5,7 +5,7 @@ import composition as c
 import lab as l
 import live as v
 import parents
-from rfc_kind import NS, get, k, run
+from rfc_kind import EXEC, NS, get, k, run, status
 
 
 def exercise(cfg):
@@ -35,13 +35,26 @@ def exercise(cfg):
         broken = l.done(net, 1, None)
         print("terminal elapsed seconds", round(time.monotonic()-start, 2))
         assert gone["intent"]["operation"] == broken["intent"]["operation"] == "destroy"
-        assert gone["sequence"] == broken["sequence"] == 2 and broken["reason"] == "ExecutionFailed"
+        assert gone["sequence"] == broken["sequence"] == 2
+        native = get(v.b.native(), broken["workflow"], EXEC)
+        print("terminal native", native["metadata"]["uid"], native["status"]["phase"], broken["reason"],
+              bool(status(net).get("claim")), broken.get("retryEligible"))
         st = parents.actor(name, "Blocked", "Operator", "net")
         assert st["reason"] == "TeardownBlocked"
         v.replace_leader()
         assert c.members(parent) == original and not l.cm(app) and l.data(net) == "initial"
+        assert v.b.state_items([net])[net] == before[0][net] and l.snap(net) == before[1][net][0]
         assert [(run(n)["sequence"], run(n)["workflowUID"]) for n in (app, net)] == [
             (2, x["workflowUID"]) for x in (gone, broken)]
+        # In this Argo fixture validation fails before the plan can publish
+        # its required outputs. Check the failed native and the unaffected target.
+        assert native["metadata"]["uid"] == broken["workflowUID"]
+        assert native["status"]["phase"] in ("Error", "Failed")
+        assert any(node.get("templateName") == "plan" and node.get("phase") in ("Error", "Failed")
+                   for node in native["status"]["nodes"].values())
+        assert v.ARGO and broken["reason"] == "InvalidExecutionContract" and broken["closure"] == "Confirmed"
+        assert not broken.get("retryEligible") and not status(net).get("claim")
+        print("PASS failed Argo plan", broken["workflowUID"], native["status"]["phase"], broken["reason"])
         print("PASS partial teardown stops", parent, gone["workflowUID"], broken["workflowUID"])
     finally:
         l.control(net, "run")

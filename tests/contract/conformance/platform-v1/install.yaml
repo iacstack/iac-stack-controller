@@ -1,0 +1,27 @@
+configRevision: demo
+history:
+  enabled: true
+outputContracts:
+  enabled: true
+composition:
+  enabled: true
+  sources:
+    - id: platform
+      mode: Mounted
+      root: /catalog/platform
+      commit: cccccccccccccccccccccccccccccccccccccccc
+      entries:
+        - name: relational-database
+          version: "1.0.0"
+          digest: "sha256:e8f17319ba90d71c196e09fb928edf2eec2b39bea3a4ff11e6e6ded5f8b825d8"
+          path: catalog/relational-database/1.0.0/template.yaml
+          namespace: payments
+          visibility: [payments-public]
+          consumeGrant: payments-submitters
+          workflows: [governed]
+  grants:
+    payments-submitters:
+      create: {groups: [payments-team]}
+      update: {groups: [payments-team]}
+      upgrade: {groups: [platform-operators]}
+      delete: {groups: [payments-operators]}

@@ -18,9 +18,10 @@ type PlatformConfig struct {
 		CheckerImages []string `json:"checkerImages"`
 	} `json:"outputContracts"`
 	Composition struct {
-		Enabled bool            `json:"enabled"`
-		Sources []CatalogSource `json:"sources"`
-		Policy  string          `json:"policy"`
+		Enabled      bool            `json:"enabled"`
+		Sources      []CatalogSource `json:"sources"`
+		PolicyDigest string          `json:"policyDigest"`
+		Policy       string          `json:"policy"`
 	} `json:"composition"`
 }
 type HistoryConfig struct {
@@ -75,7 +76,7 @@ func (p PlatformConfig) validate() error {
 	if !c.Enabled {
 		return nil
 	}
-	if len(c.Sources) == 0 || validName("admission policy", c.Policy, false) != nil {
+	if !grantDigest.MatchString(c.PolicyDigest) || len(c.Sources) == 0 || validName("admission policy", c.Policy, false) != nil {
 		return bad
 	}
 	versions := map[string]string{}

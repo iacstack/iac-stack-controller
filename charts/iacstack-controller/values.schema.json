@@ -2,6 +2,19 @@
   "$schema": "https://json-schema.org/draft-07/schema#",
   "type": "object",
   "properties": {
+    "configRevision": {"type":"string","maxLength":128},
+    "history": {
+      "type":"object","additionalProperties":false,
+      "properties":{"enabled":{"type":"boolean"},"maxEntries":{"type":"integer","minimum":1,"maximum":32},"maxAgeHours":{"type":"integer","minimum":1,"maximum":720}}
+    },
+    "outputContracts": {
+      "type":"object","additionalProperties":false,
+      "properties":{"enabled":{"type":"boolean"},"checkerImages":{"type":"array","items":{"type":"string","pattern":"^.+@sha256:[a-f0-9]{64}$"}}}
+    },
+    "composition": {
+      "type":"object","additionalProperties":false,
+      "properties":{"enabled":{"type":"boolean"},"sources":{"type":"array"},"grants":{"type":"object"},"mounts":{"type":"array"},"volumes":{"type":"array"}}
+    },
     "argo": {
       "type": "object", "additionalProperties": false,
       "required": ["namespace","serviceAccountName"],

@@ -94,6 +94,15 @@ func (c Config) Validate() error {
 	if err := c.Platform.validate(); err != nil {
 		return err
 	}
+	if c.Platform.Composition.Enabled && !c.Controller.WatchAllNamespaces {
+		for _, source := range c.Platform.Composition.Sources {
+			for _, entry := range source.Entries {
+				if entry.Namespace != c.Controller.StackNamespace {
+					return fmt.Errorf("unwatched composition namespace")
+				}
+			}
+		}
+	}
 	if e := validName("controller.stackNamespace", c.Controller.StackNamespace, true); e != nil {
 		return e
 	}

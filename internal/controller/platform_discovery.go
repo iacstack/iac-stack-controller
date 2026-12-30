@@ -2,13 +2,28 @@ package controller
 
 import (
 	"context"
+	"slices"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	core "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/metrics"
 )
+
+var compositionTransitions = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "iacstack_composition_status_writes_total", Help: "Committed parent status writes by bounded phase and reason."}, []string{"phase", "reason"})
+var historyGaps = prometheus.NewCounter(prometheus.CounterOpts{Name: "iacstack_history_gaps_total", Help: "Reduced status writes after a confirmed size rejection."})
+
+func (r *Reconciler) registerPlatformMetrics() {
+	if r.Platform.Composition.Enabled {
+		metrics.Registry.MustRegister(compositionTransitions)
+	}
+	if r.Platform.History.Enabled {
+		metrics.Registry.MustRegister(historyGaps)
+	}
+}
 
 func liveResource(ctx context.Context, r client.Reader, version, kind, name string) *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
@@ -95,6 +110,18 @@ func (r *Reconciler) installed(ctx context.Context, name string, fields ...strin
 		props := obj(obj(obj(schema["properties"])["status"])["properties"])
 		for _, key := range fields {
 			if props[key] == nil {
+				return false
+			}
+		}
+		spec := obj(obj(obj(schema["properties"])["spec"])["properties"])
+		if name == "iacstackcheckrequests" {
+			versions := arr(obj(obj(obj(spec["upstream"])["properties"])["version"])["enum"])
+			if !slices.Contains(versions, any("v2")) {
+				return false
+			}
+		}
+		if props["outputContractV2"] != nil && slices.Contains(fields, "outputContractV2") {
+			if obj(obj(obj(spec["dependsOn"])["items"])["properties"])["checkOutputKeys"] == nil {
 				return false
 			}
 		}

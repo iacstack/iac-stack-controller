@@ -11,8 +11,11 @@ import (
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/util/workqueue"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	crcontroller "sigs.k8s.io/controller-runtime/pkg/controller"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
@@ -21,6 +24,14 @@ import (
 const protection = "iacstack.io/composition-protection"
 
 type compositionController struct{ *Reconciler }
+
+type compositionRetry struct {
+	workqueue.TypedRateLimiter[ctrl.Request]
+}
+
+func (l compositionRetry) When(key ctrl.Request) time.Duration {
+	return min(5*time.Minute, wait.Jitter(l.TypedRateLimiter.When(key), 0.2))
+}
 
 func CompositionObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
@@ -35,7 +46,11 @@ func (r *Reconciler) setupComposition(m ctrl.Manager) error {
 		}
 		return []reconcile.Request{{NamespacedName: client.ObjectKey{Namespace: o.GetNamespace(), Name: a[ownerPrefix+"name"]}}}
 	})
-	return ctrl.NewControllerManagedBy(m).Named("iacstack-composition").For(CompositionObject()).Watches(stackObject(), byParent).Complete(compositionController{r})
+	retry := compositionRetry{workqueue.NewTypedItemExponentialFailureRateLimiter[ctrl.Request](2*time.Second, 5*time.Minute)}
+	return ctrl.NewControllerManagedBy(m).Named("iacstack-composition").
+		For(CompositionObject()).Watches(stackObject(), byParent).
+		WithOptions(crcontroller.Options{RateLimiter: retry}).
+		Complete(compositionController{r})
 }
 
 func (c compositionController) reportParent(ctx context.Context, o *unstructured.Unstructured, status M, phase, reason, id string) (ctrl.Result, error) {
@@ -72,7 +87,15 @@ func (c compositionController) reportParent(ctx context.Context, o *unstructured
 	}
 	if !equal(status, old) {
 		o.Object["status"] = status
-		return again(c.Status().Update(ctx, o))
+		err := c.Status().Update(ctx, o)
+		if err == nil {
+			compositionTransitions.WithLabelValues(phase, reason).Inc()
+		}
+		return ctrl.Result{RequeueAfter: time.Second}, err
+	}
+	switch reason {
+	case "PinUnavailable", "CatalogMismatch", "AdmissionUnavailable", "UnsupportedProfile", "InvalidChild":
+		return again(nil)
 	}
 	return ctrl.Result{RequeueAfter: 5 * time.Minute}, nil
 }
@@ -135,9 +158,9 @@ func (c compositionController) writeChild(ctx context.Context, parent, child *un
 		if !fresh.GetDeletionTimestamp().IsZero() {
 			return again(nil)
 		}
-		return again(c.Create(ctx, child))
+		return ctrl.Result{RequeueAfter: time.Second}, c.Create(ctx, child)
 	}
-	return again(c.Update(ctx, child))
+	return ctrl.Result{RequeueAfter: time.Second}, c.Update(ctx, child)
 }
 func (c compositionController) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	o := CompositionObject()

@@ -118,6 +118,14 @@ func TestCompositionAPI(t *testing.T) {
 		t.Fatal("protection unavailable", liveResource(ctx, manager, "admissionregistration.k8s.io/v1", "ValidatingAdmissionPolicyBinding", conf.Platform.Composition.Policy))
 	}
 	must(r.publishCapabilities(ctx))
+	capsCM := &core.ConfigMap{}
+	capsKey := client.ObjectKey{Namespace: "platform", Name: "iacstack-capabilities"}
+	must(admin.Get(ctx, capsKey, capsCM))
+	var discovered M
+	must(json.Unmarshal([]byte(capsCM.Data["capabilities.json"]), &discovered))
+	if discovered["composition"] != "v1alpha1" || discovered["catalog"] != "v1" || discovered["outputContracts"] != "v2" || discovered["history"] != "v1" {
+		t.Fatal(discovered)
+	}
 	parent := CompositionObject()
 	must(json.Unmarshal(read("request.json"), parent))
 	if err := denied.Create(ctx, parent.DeepCopy()); !apierrors.IsForbidden(err) {
@@ -150,6 +158,21 @@ func TestCompositionAPI(t *testing.T) {
 		}
 	}
 	must(os.WriteFile(path, read("template.json"), 0600))
+	reviewed := r.Platform.Composition.PolicyDigest
+	r.Platform.Composition.PolicyDigest = "unexpected"
+	step(2)
+	if lookup()["reason"] != "AdmissionUnavailable" || !apierrors.IsNotFound(admin.Get(ctx, key, child)) {
+		t.Fatal("policy drift accepted")
+	}
+	r.Platform.Composition.PolicyDigest = reviewed
+	cm.Data["catalog.json"] = string(bytes.Replace(read("catalog.json"), []byte("demo"), []byte("other"), 1))
+	must(admin.Update(ctx, cm))
+	step(2)
+	if lookup()["reason"] != "CatalogMismatch" || !apierrors.IsNotFound(admin.Get(ctx, key, child)) {
+		t.Fatal("projection mismatch accepted")
+	}
+	cm.Data["catalog.json"] = string(read("catalog.json"))
+	must(admin.Update(ctx, cm))
 	step(9)
 	st := lookup()
 	if err := admin.Get(ctx, key, child); err != nil {

@@ -235,7 +235,11 @@ func (r *Reconciler) saveStatus(ctx context.Context, o *unstructured.Unstructure
 			}
 			// Only retry a definitive size refusal on the same resourceVersion.
 			status["executionHistory"] = M{"schema": "iacstack.io/history/v1", "stackUID": string(o.GetUID()), "partial": true, "reason": "HistoryGap", "nextOrdinal": obj(status["executionHistory"])["nextOrdinal"]}
-			return r.Status().Update(ctx, o)
+			err = r.Status().Update(ctx, o)
+			if err == nil {
+				historyGaps.Inc()
+			}
+			return err
 		}
 	}
 	return err

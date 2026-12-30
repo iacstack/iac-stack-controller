@@ -34,6 +34,7 @@ type EngineWatch struct {
 func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []EngineWatch, tracer trace.Tracer) error {
 	ctx := context.Background()
 	if r.Platform.enabled() {
+		r.registerPlatformMetrics()
 		if err := m.Add(&platformPublisher{r, m}); err != nil {
 			return err
 		}

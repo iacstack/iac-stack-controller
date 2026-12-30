@@ -34,6 +34,10 @@ func blob(ctx context.Context, s CatalogSource, e CatalogEntry) ([]byte, error) 
 	var body io.ReadCloser
 	switch s.Mode {
 	case "Mounted":
+		info, err := os.Lstat(s.Root)
+		if err != nil || !info.IsDir() {
+			return nil, catalog.ErrInvalid
+		}
 		root, err := os.OpenRoot(s.Root)
 		if err != nil {
 			return nil, err

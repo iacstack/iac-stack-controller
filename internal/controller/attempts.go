@@ -206,6 +206,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			values["lastEffectiveIntent"] = nil
 		}
 		recordPublicOutputs(o, run, w, values, kind, reason, !changed && !suspended && eligible, r.stamp())
+		r.recordContract(o, run, values, w, kind, reason)
 	}
 	if changed {
 		kind, reason = "ReconcilePending", "PreviousExecutionFinished"

@@ -146,7 +146,7 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		}
 		upRun := obj(obj(parent.Object["status"])["execution"])
 		upAlias, upEngine, e := r.resolveStackEngine(ctx, stackReference(parent), k.Namespace)
-		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, sourceEvent(parent)) {
+		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, r.selectedEvent(parent, s, profile)) {
 			return reject("StaleSource")
 		}
 	} else if len(q.GetName()) >= 7 && q.GetName()[:7] == "impact-" {

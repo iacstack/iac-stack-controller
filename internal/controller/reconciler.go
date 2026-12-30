@@ -139,6 +139,9 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 	}
 	r.historyTransition(o, old, status)
 	projectPublicOutputs(o, status)
+	if r.Platform.OutputContracts.Enabled {
+		projectContract(o, status)
+	}
 	projectExecutionData(o, status)
 	observability.EnrichStatus(old, status, r.clock())
 	if equal(status, old) {
@@ -221,7 +224,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 		desiredRef = s.WorkflowRef.Name
 	}
 	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(ctx, desiredRef, o.GetNamespace())
-	if r.Checks != nil || obj(status["check"])["phase"] == "Reserved" {
+	if r.Platform.OutputContracts.Enabled || r.Checks != nil || obj(status["check"])["phase"] == "Reserved" {
 		if handled, res, err := r.reconcileCheckState(ctx, o, status, run, d, desiredName, desiredEngine, desiredErr, e); handled {
 			return res, err
 		}

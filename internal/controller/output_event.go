@@ -186,11 +186,33 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 		}
 		dirty = true
 	}
-	if ev := obj(next["outputEvidence"]); yes(ev["dispatchPending"]) {
+	ev := obj(next["outputEvidence"])
+	distribute := r.dispatch
+	if r.Platform.OutputContracts.Enabled {
+		distribute = r.distribute
+		if v2 := obj(next["outputContractV2"]); yes(v2["dispatchPending"]) {
+			delete(ev, "dispatchPending")
+			ev = v2
+		}
+		var profile CheckProfile
+		if lookup == nil {
+			profile, _ = r.checkProfile(alias, engine)
+		}
+		view := r.impactView(ctx, o, profile, caps)
+		if !equal(view, status["dependencyImpactV2"]) {
+			if len(view) > 0 {
+				next["dependencyImpactV2"] = view
+			} else {
+				delete(next, "dependencyImpactV2")
+			}
+			dirty = true
+		}
+	}
+	if yes(ev["dispatchPending"]) {
 		if lookup != nil || intentErr != nil || !equal(run["integration"], engine.Snapshot()) || run["workflowRef"] != alias {
 			delete(ev, "dispatchPending")
 			ev["dispatchReason"] = "StaleSource"
-		} else if err := r.dispatch(ctx, o, ev); err != nil {
+		} else if err := distribute(ctx, o, ev); err != nil {
 			return true, ctrl.Result{}, err
 		}
 		dirty = true

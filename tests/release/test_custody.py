@@ -160,7 +160,8 @@ class Custody(unittest.TestCase):
                     size_in_bytes=len(raw), digest="sha256:" + sha(raw), id=123)
         first = dict(total_count=0, artifacts=[])
         second = dict(total_count=1, artifacts=[item])
-        pages = iter([first, second])
+        partial = dict(total_count=1, artifacts=[])
+        pages = iter([first, partial, second])
         requests = []
 
         def get(endpoint):
@@ -170,7 +171,13 @@ class Custody(unittest.TestCase):
         with patch("time.sleep"):
             result = c["peer_receipt"]("arm64", self.identity, 77, 1, get, lambda _: raw)
         self.assertEqual(result, self.parts["arm64"])
-        self.assertEqual(len(set(requests)), 2)
+        self.assertEqual(len(set(requests)), 3)
+        with patch("time.sleep") as sleep, self.assertRaisesRegex(ValueError, "Incomplete artifact list"):
+            c["peer_receipt"]("arm64", self.identity, 77, 1, lambda _: partial, lambda _: self.fail())
+        self.assertEqual(sleep.call_count, 5)
+        with self.assertRaisesRegex(ValueError, "Duplicate metadata artifact"):
+            c["peer_receipt"]("arm64", self.identity, 77, 1,
+                              lambda _: dict(total_count=2, artifacts=[item, item]), lambda _: self.fail())
         with self.assertRaises(ValueError):
             c["peer_receipt"]("arm64", self.identity, 77, 1, lambda _: second, lambda _: raw + b"x")
 
@@ -217,6 +224,11 @@ if __name__ == "__main__":
         local = c["read"](base / "receipt.json")
         identity = local["identity"]
         other, = set(c["CPUS"]) - {arch}
+        # Exercise the same first listing and self-read as the official producer.
+        own = c["peer_receipt"](arch, identity, int(os.environ["GITHUB_RUN_ID"]),
+                                int(os.environ["GITHUB_RUN_ATTEMPT"]), c["gate"]["gh"], c["gate"]["github_read"])
+        if own != local:
+            raise ValueError("Own receipt differs")
         peer = c["peer_receipt"](other, identity, int(os.environ["GITHUB_RUN_ID"]),
                                  int(os.environ["GITHUB_RUN_ATTEMPT"]), c["gate"]["gh"], c["gate"]["github_read"])
         result = c["join"]({arch: local, other: peer}, identity)

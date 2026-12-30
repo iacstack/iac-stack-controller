@@ -106,8 +106,16 @@ def github_read(endpoint):
             time.sleep(2 ** attempt)
 
 
-@lru_cache(maxsize=2048)
+# Branch tips, protection, deployments, job states and release assets change
+# while the coordinator is running. Cache only content pinned by commit.
 def gh(endpoint):
+    if re.fullmatch(r"contents/[^?]+[?]ref=[0-9a-f]{40}", endpoint):
+        return pinned_content(endpoint)
+    return json.loads(github_read(endpoint))
+
+
+@lru_cache(maxsize=2048)
+def pinned_content(endpoint):
     return json.loads(github_read(endpoint))
 
 

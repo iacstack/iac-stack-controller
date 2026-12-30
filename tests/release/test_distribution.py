@@ -12,6 +12,30 @@ import reconcile as r
 
 
 class Distribution(unittest.TestCase):
+    def test_observe_new_protected_review_after_wait(self):
+        data = dict(run=17, controlPlaneSHA="a"*40, candidateSHA="b"*40)
+        path = f"licensing/artifact-reviews/{d.VERSION}-{d.hash_json(data)}.json"
+        new = "c"*40
+        record = dict(packet=data, releaseNotes=d.VERSION + " " + data["candidateSHA"])
+        responses = [dict(object=dict(sha=data["controlPlaneSHA"])), dict(total_count=0, jobs=[]),
+                     dict(object=dict(sha=new)), dict(status="ahead", files=[dict(filename=path, status="added")]),
+                     dict(protected=True)]
+        with patch.dict(os.environ, GITHUB_JOB="native"), patch("time.sleep"), patch.dict(
+                d.g["gh"].__globals__, github_read=lambda _: d.k.encode(responses.pop(0))), patch.dict(
+                d.g, trusted_main=lambda _: (record, new, None), review_check=lambda *args: None):
+            self.assertEqual(d.approved(data, 60), new)
+            self.assertEqual(responses, [])
+
+    def test_lost_disk_ends_wait(self):
+        data = dict(run=17, controlPlaneSHA="a"*40)
+        job = dict(name="native (arm64)", run_id=17, run_attempt=1, head_sha="a"*40,
+                   status="completed", conclusion="cancelled")
+        with patch.dict(d.g, gh=lambda _: dict(total_count=1, jobs=[job])):
+            with self.assertRaisesRegex(RuntimeError, "Required peer stopped"):
+                d.check_producers(data)
+            with patch.dict(job, run_attempt=2), self.assertRaises(ValueError):
+                d.check_producers(data)
+
     def test_reject_changed_attempt(self):
         with patch.object(r.origin, "current"), self.assertRaises(ValueError):
             r.verify(get=lambda _: dict(id=r.RUN, run_attempt=2))

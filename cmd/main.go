@@ -107,6 +107,15 @@ func main() {
 		execution.Object("IaCStackRetryRequest"): {Namespaces: stackNamespaces},
 		controller.RunRequestObject():            {Namespaces: stackNamespaces},
 	}
+	if config.Platform.Composition.Enabled {
+		selected := map[string]cache.Config{}
+		for _, source := range config.Platform.Composition.Sources {
+			for _, entry := range source.Entries {
+				selected[entry.Namespace] = cache.Config{}
+			}
+		}
+		objects[controller.CompositionObject()] = cache.ByObject{Namespaces: selected}
+	}
 	for kind, namespaces := range nativeWatch {
 		var def client.Object
 		for _, p := range config.NativeWorkflows {

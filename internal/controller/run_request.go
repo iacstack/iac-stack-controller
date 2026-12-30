@@ -522,6 +522,9 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 			next["pinnedReference"] = pin
 		}
 	}
+	if r.Platform.Composition.Enabled && stack.GetAnnotations()[ownerPrefix+"uid"] != "" && next["pinnedReference"] == nil {
+		next["pinnedReference"] = obj(obj(next["intent"])["sourceRef"])["version"]
+	}
 	if _, err := reservationRequest(stack, next); err != nil {
 		if request != nil {
 			return again(r.rejectRequest(ctx, request, "Rejected", envelopeReason(err)))

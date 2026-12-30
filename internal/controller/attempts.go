@@ -418,6 +418,9 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	if desiredName != "" {
 		next["workflowRef"] = desiredName
 	}
+	if r.Platform.Composition.Enabled && o.GetAnnotations()[ownerPrefix+"uid"] != "" && next["pinnedReference"] == nil {
+		next["pinnedReference"] = obj(obj(next["intent"])["sourceRef"])["version"]
+	}
 	if _, err := reservationRequest(o, next); err != nil {
 		values := M{}
 		if trigger == "Retry" {

@@ -88,7 +88,7 @@ def install(local, scope, target):
         def run(*args):
             return subprocess.check_output([kubectl, *args], env=env, cwd=folder, text=True).strip()
 
-        need(str(binary) in run("plugin", "list").splitlines(), "Plugin discovery failed")
+        need(binary in map(Path, run("plugin", "list").splitlines()), "Plugin discovery failed")
         need(run("iacstack", "--help") and run("iacstack", "version") ==
              "kubectl-iacstack " + scope["version"], "Wrong CLI")
     return dict(platform=target, version=scope["version"], candidateSHA=scope["candidateSHA"],
@@ -111,5 +111,5 @@ def build(local, identity, target):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as root:
-        print(json.dumps(build(Path(root) / "stage", dict(k.gate["source_id"](k.ROOT),
+        print(json.dumps(build(Path(root).resolve(strict=True) / "stage", dict(k.gate["source_id"](k.ROOT),
                          version="v0.8.7"), os.environ["TARGET"]), sort_keys=True))

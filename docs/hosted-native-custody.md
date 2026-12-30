@@ -48,3 +48,13 @@ the trusted coordinator, the binding of the complete release packet to the
 two disk inventories, and the source-first promotion path. The existing
 Controller release workflow stays unchanged. If the live producer or retention
 window is lost, the bytes are lost. A new build needs a new packet.
+
+## Hosted coordinator amendment
+
+The separate [distribution proposal](delivery-workflows.md#hosted-distribution-review-for-v087)
+keeps both Linux workers and adds four ephemeral native CLI workers.
+In that workflow each of the six systems owns only its own ZIP and tests
+the exact plugin locally. All six remeasure before transfer. The fixture
+workflow above remains an isolated two-disk test. The public dispatch
+requires the existing deployment policy for controller-release, with a
+single branch rule for protected main. A missing environment blocks selection.

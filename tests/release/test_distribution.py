@@ -21,6 +21,22 @@ class Distribution(unittest.TestCase):
             with self.assertRaises(ValueError):
                 r.receipt_log(1, raw)
 
+    def test_require_only_protected_main(self):
+        path = "environments/controller-release"
+        rule = dict(name="main", type="branch")
+        api = {path: dict(name="controller-release", deployment_branch_policy=dict(
+                    protected_branches=False, custom_branch_policies=True)),
+               path + "/deployment-branch-policies": dict(total_count=1, branch_policies=[rule]),
+               "branches/main": dict(protected=True)}
+        with patch.dict(d.g, gh=api.__getitem__):
+            d.deployment_guard()
+            for key, value in (("name", "*"), ("type", "tag")):
+                with patch.dict(rule, {key: value}), self.assertRaises(ValueError):
+                    d.deployment_guard()
+            api["branches/main"]["protected"] = False
+            with self.assertRaises(ValueError):
+                d.deployment_guard()
+
     def test_no_pr_authority(self):
         with patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request"):
             for action in ("select", "stage", "source", "export", "publish"):

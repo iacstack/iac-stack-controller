@@ -45,8 +45,21 @@ def require_context(action):
         need(TARGET in CLIENTS and TARGET == native_client.host(), "Wrong host")
 
 
+def deployment_guard():
+    # Refuse implicit creation of an unrestricted deployment environment.
+    path = "environments/controller-release"
+    env = g["gh"](path)
+    need(env["name"] == "controller-release" and env["deployment_branch_policy"] ==
+         dict(protected_branches=False, custom_branch_policies=True), "Missing deployment restrictions")
+    policies = g["gh"](path + "/deployment-branch-policies")
+    rule, = policies["branch_policies"]
+    need(policies["total_count"] == 1 and rule["name"] == "main" and rule["type"] == "branch"
+         and g["gh"]("branches/main")["protected"] is True, "Expected protected main only")
+
+
 def select():
     import reconcile
+    deployment_guard()
     scope, control, scope_hash = g["trusted_main"](SCOPE)
     git = lambda *args: g["git"](root, *args)
     need(control == os.environ["GITHUB_SHA"] == git("rev-parse", "HEAD") and
@@ -63,7 +76,8 @@ def select():
     need(scope["sourceDecisionSHA256"] == hash_json(decision) and
          len(scope["qualification"]) == 4 and all(case["event"] == "push" and
          case["jobName"] in decision["jobs"] for case in scope["qualification"]) and
-         len(scope["acceptance"]) == 6 and set(scope["images"]) == set(k.IMAGES), "Unbound G1")
+         len(scope["acceptance"]) == 6 and scope.get("securityTargets", ["controller"]) == ["controller"] and
+         set(scope["images"]) == set(k.IMAGES), "Unbound G1")
     # Restrict reuse to the reviewed delivery delta. No product/test-suite drift.
     changed = git("diff", "--name-only", "--no-renames", "-z", reconcile.SHA, revision).split("\0")
     allowed = (root / "tools/delivery/087-delivery-paths.txt").read_text().splitlines()
@@ -317,10 +331,12 @@ def download(identity, label, path, timeout):
 
 
 def authorize_transport(identity, timeout):
+    deployment_guard()
     rows = artifacts(identity, "metadata", timeout)
     data = packet(rows, identity)
     ready = artifacts(identity, "ready", timeout)
     head = approved(data, 60)
+    deployment_guard()
     for target in CLIENTS:
         need(ready[target] == dict(target=target, packetSHA256=hash_json(data), approval=head), "Missing rehash")
     need(hash_json(g["legal_inputs"](root)) == data["legalSHA256"], "Legal inputs changed")

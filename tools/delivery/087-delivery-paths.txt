@@ -11,6 +11,7 @@
 .github/workflows/hosted-distribution.yml
 .github/workflows/image-build.yml
 .github/workflows/release.yml
+.github/workflows/validate.yml
 charts/iacstack-controller/README.md
 docs/delivery-workflows.md
 docs/hosted-native-custody.md

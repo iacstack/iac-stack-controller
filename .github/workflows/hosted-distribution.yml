@@ -47,6 +47,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      deployments: read
     outputs:
       identity: ${{ steps.select.outputs.identity }}
       candidate: ${{ steps.select.outputs.candidate }}
@@ -180,6 +181,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      deployments: read
       packages: write
     env:
       IDENTITY: ${{ needs.select.outputs.identity }}
@@ -202,6 +204,7 @@ jobs:
     permissions:
       actions: read
       contents: write
+      deployments: read
       packages: write
     env:
       IDENTITY: ${{ needs.select.outputs.identity }}

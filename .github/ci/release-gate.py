@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Version-independent release evidence gate. No registry writes."""
 import argparse
+from datetime import datetime, timezone
 import platform
 import zipfile
 import base64
@@ -141,6 +142,30 @@ def source_id(root):
     return dict(candidateSHA=git(root, "rev-parse", "HEAD"), candidateTree=git(root, "rev-parse", "HEAD^{tree}"))
 
 
+I6 = "81e31b07149e99becf37a5012faa8b7c2860ff6c"
+X03 = "daac6eaa20115fe54473a1568b71a393254d72d9"
+
+
+def check_delivery_delta(root, scope, folder):
+    """Retain original evidence only alongside a separately reviewed, exact delivery delta."""
+    review = scope["deliveryReview"]
+    head = scope["candidateSHA"]
+    need(review.get("qualifiedSHA") == I6 and review.get("documentSHA") == X03
+         and review.get("candidateSHA") == head and review.get("candidateTree") == scope["candidateTree"]
+         and review.get("status") == "PASS" and review.get("independent") is True,
+         "Missing independent delivery review for this exact revision")
+    git(root, "merge-base", "--is-ancestor", X03, head)
+    git(root, "diff", "--exit-code", "--quiet", I6, head, "--", "api", "cmd", "internal",
+        "go.mod", "go.sum", "charts", "config", "tests/contract/conformance/platform-v1")
+    change = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+                                      "--binary", "--full-index", X03, head], cwd=root)
+    need(change and digest(change) == review["diffSHA256"], "Unreviewed changes after Document")
+    keys = ("qualificationReportSHA256", "documentReportSHA256", "deliveryReportSHA256")
+    need(len({review[k] for k in keys}) == len(keys), "Require separate independent reports")
+    for key in keys:
+        need(evidence_file(folder, review[key]).stat().st_size > 0, "Empty review evidence")
+
+
 def scope_check(scope, version, source):
     need(VERSION.fullmatch(version), "Invalid exact release version")
     need(scope.get("schema") == 1 and scope.get("status") == "approved" and scope.get("gate") == "G1"
@@ -153,12 +178,15 @@ def scope_check(scope, version, source):
     need(scope.get("distributionModel") == "free-self-hosted-no-linked-paid-service-support",
          "Changed distribution model needs independent legal review")
     if is_native(version):
-        need(previous == "v0.8.5" and set(plugin["platforms"](scope)) == plugin["SUPPORTED"]
+        need(previous == ("v0.8.7" if version == "v0.9.0" else "v0.8.5") and set(plugin["platforms"](scope)) == plugin["SUPPORTED"]
              and scope.get("platforms") == ["linux/amd64", "linux/arm64"]
              and scope.get("cloudScope", {}).get("decision") == "out-of-scope",
              "Native distribution requires six CLI targets, both Linux platforms and Kind-only G1")
     cases = scope["qualification"]
     need(isinstance(cases, list) and cases, "No approved qualification cases")
+    if version == "v0.9.0":
+        need(len(cases) == 4 and all(c["event"] == "push" and c["environment"] == "Kind" for c in cases),
+             "Require all four original Kind jobs and the independent delivery delta")
     keys = set()
     groups = set()
     native_cases = set()
@@ -171,6 +199,10 @@ def scope_check(scope, version, source):
                  and HASH.fullmatch(case["reportSHA256"]) and case["scenarios"]
                  and len(set(case["scenarios"])) == len(case["scenarios"])
                  and all(ID.fullmatch(n) for n in case["scenarios"]), "Invalid local Kind scope")
+        retained = (version == "v0.9.0" and group[0] == "Kind" and case["event"] == "push"
+                    and case["branch"] == "dev/v0.9.0" and case.get("testedSHA") == I6
+                    and case["jobName"] == f"kind (history, {group[1]}, {group[2]})"
+                    and case.get("runID") == 52899772191 and case.get("runAttempt") == 1)
         hosted = (version == "v0.8.7" and group[0] == "Kind" and case["event"] == "push"
                   and case["branch"] == "test/release-homologation"
                   and case["jobName"] == f"integration ({group[1]}/{group[2]})"
@@ -179,7 +211,7 @@ def scope_check(scope, version, source):
         need(ID.fullmatch(key) and key not in keys and group[0] in ENVIRONMENTS
              and group[1] in ENGINES and group[2] in TOOLS
              and BRANCH.fullmatch(case["branch"]) and ".." not in case["branch"]
-             and (hosted or local or case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
+             and (retained or hosted or local or case["event"] == "workflow_dispatch" or (group[0] == "Kind" and case["event"] == "schedule"))
              and (ID.fullmatch(case["caseName"]) if group[0] == "EKS" else isinstance(case["jobName"], str) and 0 < len(case["jobName"]) <= 180),
              "Invalid or duplicate scope case / qualification branch")
         keys.add(key)
@@ -339,6 +371,9 @@ def verified_job(repo_root, row, source, api=gh, source_check=source_corresponde
     need(SHA.fullmatch(harness) and SHA.fullmatch(row["testedSHA"]), "Invalid harness/product identity")
     run = api("actions/runs/" + run_id(row["runID"]))
     expected_path = ".github/workflows/iacstack-kind-e2e.yml" if row["environment"] == "Kind" else ".github/workflows/eks-homologation.yml"
+    if (row["environment"] == "Kind" and row["event"] == "push" and row["runID"] == 52899772191
+            and row["branch"] == "dev/v0.9.0" and harness == I6 == row["testedSHA"]):
+        expected_path = ".github/workflows/kind-variants.yml"
     need(run["id"] == row["runID"] and run["run_attempt"] == row["runAttempt"]
          and run.get("repository", {}).get("full_name") == REPO
          and run.get("head_repository", {}).get("full_name") == REPO
@@ -439,13 +474,21 @@ def local_kind(folder, repo_root, approved, row, source):
 def qualification(report, scope, source, repo_root, verify=verified_job, folder=None):
     need(report.get("schema") == 1 and all(report.get(k) == v for k, v in source.items()),
          "Qualification is for a different candidate")
+    if scope.get("version") == "v0.9.0":
+        check_delivery_delta(repo_root, scope, folder)
     rows = rows_exact(report["cases"], {c["id"]: c for c in scope["qualification"]}, ("environment", "engine", "tool", "branch", "event"))
     for row in rows.values():
         approved = next(c for c in scope["qualification"] if c["id"] == row["id"])
         field = "caseName" if row["environment"] == "EKS" else "jobName"
         need(row[field] == approved[field], "Case does not match approved native name/job")
         need(HASH.fullmatch(row["reportSHA256"]), "Missing actual case report digest")
-        if approved["event"] == "local":
+        if scope.get("version") == "v0.9.0" and approved["event"] == "push":
+            need(all(approved[key] == row[key] for key in
+                     ("testedSHA", "runID", "runAttempt", "jobID", "reportSHA256"))
+                 and row["testedSHA"] == I6 and row.get("harnessSHA", I6) == I6,
+                 "Wrong original Kind evidence")
+            verify(repo_root, row, {"candidateSHA": I6})
+        elif approved["event"] == "local":
             local_kind(folder, repo_root, approved, row, source)
         else:
             verify(repo_root, row, source)
@@ -634,7 +677,35 @@ def packet_checks(accept, security, docs, scope, source, manifest, manifest_sha)
          "Documentation handoff incomplete")
 
 
+def packet_producer(run_id_value, control, approved_at, api=gh):
+    run = api("actions/runs/" + run_id(run_id_value))
+    need(run["id"] == run_id_value and run["path"] == ".github/workflows/release.yml"
+         and run["event"] == "workflow_dispatch" and run["head_branch"] == "main" and run["head_sha"] == control
+         and run["repository"]["full_name"] == run["head_repository"]["full_name"] == REPO
+         and run["run_attempt"] == 1 and run["status"] == "completed" and run["conclusion"] == "success",
+         "Missing successful private packet job")
+    jobs = api("actions/runs/" + run_id(run_id_value) + "/attempts/1/jobs")["jobs"]
+    job, = [j for j in jobs if j["name"] == "Private release / packet" and j["conclusion"] == "success"]
+    need(datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00")) <=
+         datetime.fromisoformat(approved_at.replace("Z", "+00:00")), "Decision predates the review packet")
+
+
 def review_check(review, packet_hash, packet):
+    if packet["version"] == "v0.9.0":
+        need(set(packet.get("digests", {})) == targets_for(packet["version"])
+             and all(HASH.fullmatch(packet.get(k, "")) for k in
+                     ("chartArchiveSHA256", "kubectlInventorySHA256", "sourceArchiveSHA256", "sourceIndexSHA256"))
+             and packet.get("cliAssets") and packet.get("nativeAcceptance") and packet.get("packetRunID"),
+             "Incomplete private packet")
+        need(review.get("packet") == packet and digest(encode(packet)) == packet_hash
+             and review.get("artifactRightsApproved") is True and review.get("kubectlReviewed") is True
+             and review.get("terraformUseReviewed") is True and review.get("humanApproval") is True
+             and all(isinstance(review.get(k), str) and review[k].strip()
+                     for k in ("approvedBy", "decisionReference", "rightsReviewReference", "approvedAt")),
+             "Missing human or artifact-specific rights approval of exact 0.9.0 packet")
+        when = datetime.fromisoformat(review["approvedAt"].replace("Z", "+00:00"))
+        need(when.tzinfo is not None and when <= datetime.now(timezone.utc),
+             "Approval must include an actual timestamp and offset")
     if "cliAssets" in packet:
         need(review.get("standaloneCLIReviewed") is True, "G2 must include the standalone plugin and its notices")
     need(review.get("schema") == 1 and review.get("gate") == "G2"
@@ -1073,6 +1144,15 @@ def packet(args, scope, source, scope_hash):
     native = {}
     if is_native(args.version):
         native["nativeAcceptance"] = verify_native_acceptance(folder, manifest, source)
+    if args.version == "v0.9.0":
+        if args.phase == "packet":
+            need(producer["controlPlaneSHA"] == os.environ["GITHUB_SHA"], "Packet control changed since stage")
+            native["packetRunID"] = int(os.environ["GITHUB_RUN_ID"])
+        else:
+            native["packetRunID"] = read(folder / "review-packet.json")["packetRunID"]
+        native["chartArchiveSHA256"] = sha(chart)
+        need(native["chartArchiveSHA256"] == manifest["chart_archive_sha256"], "Chart archive differs")
+        native["kubectlInventorySHA256"] = sha(args.candidate / "licensing/native/kubectl.json")
     return dict(source, **native, schema=1, version=args.version, manifestSHA256=manifest_sha,
                 bundleIndexSHA256=expected["bundleIndexSHA256"], scopeSHA256=scope_hash,
                 producerSHA256=sha(folder / "producer.json"), qualificationSHA256=expected["qualificationSHA256"],
@@ -1086,6 +1166,9 @@ def packet(args, scope, source, scope_hash):
 
 def integrated_product(root, approval, approved_main, api=gh):
     candidate = approval["candidateSHA"]
+    if approval.get("version") == "v0.9.0":
+        # Promotion and Latest must use the same reviewed main.
+        need(api("git/ref/heads/main")["object"]["sha"] == approved_main, "Trusted main moved")
     if api("compare/" + candidate + "..." + approved_main)["status"] in ("ahead", "identical"):
         return
     # Linear protected history cannot retain a non-fast-forward PR head.
@@ -1134,6 +1217,13 @@ def promote(args, approval, approved_main):
     need(git(CONTROL, "rev-parse", "HEAD") == approved_main,
          "Promotion requires the exact current trusted main control checkout")
     integrated_product(CONTROL, approval, approved_main)
+    if args.version == "v0.9.0":
+        # The candidate checkout includes main history (fetch-depth 0).
+        allowed = {"licensing/release-scopes/v0.9.0.json",
+                   "licensing/artifact-reviews/v0.9.0-" + approval["packetSHA256"] + ".json"}
+        changed = git(args.candidate, "diff", "--name-only", "-z", "--no-renames",
+                      approval["candidateSHA"], approved_main).strip("\0")
+        need(set(changed.split("\0")) == allowed, "Main differs outside exact G1/G2 records")
     manifest, source_proof = transfer_verified(args, approval["candidateSHA"],
                                                approval["manifestSHA256"], approval["bundleIndexSHA256"])
     receipt = promotion_receipt(manifest, approval, approved_main, source_proof)
@@ -1145,8 +1235,17 @@ def promote(args, approval, approved_main):
     print("PASS: promoted exact accepted digests; anonymous source and manifest reads verified. No GitHub release/tag created.")
 
 
+def check_frozen_index(folder, index_sha):
+    path = folder / "bundle-index.json"
+    need(sha(path) == index_sha and read(path) == {"schema": 1, "files": inventory(folder / "bundle")},
+         "Frozen bundle changed before publication")
+
+
 def transfer_verified(args, candidate_sha, manifest_sha, index_sha):
     """Publish only the caller-verified bundle. Never overwrite registry tags."""
+    # The first public write is the source, before any image or chart.
+    if args.version == "v0.9.0":
+        check_frozen_index(args.private, index_sha)
     # Verify existing Git tag identity (if any) before copying anything.
     # A different tag is never overwritten.
     existing = subprocess.run(["git", "ls-remote", "--tags", "https://github.com/" + REPO,
@@ -1191,6 +1290,8 @@ def transfer_verified(args, candidate_sha, manifest_sha, index_sha):
         # Publish source only, then prove actual anonymous access before
         # allowing any non-source copy. The legacy fixed-version gate is
         # neither invoked nor relaxed; this gate is independent.
+        if args.version == "v0.9.0":
+            check_frozen_index(args.private, index_sha)
         helper.copy_source(bundle, manifest, "iacstack", ["--registry-config", str(config)], env)
         source_proof = helper.verify(manifest_path, "iacstack")
         need(source_proof["sha256"] == manifest["source_archive_sha256"], "Source anonymous access proof differs")
@@ -1262,8 +1363,14 @@ def main():
             print(raw.decode(), end="")
         else:
             h = digest(raw)
+            if args.version == "v0.9.0":
+                need(os.environ.get("PACKET") == h == sha(args.private / "review-packet.json"),
+                     "Selected packet is not the accepted private packet")
             review, approved_main, review_hash = trusted_main("licensing/artifact-reviews/" + args.version + "-" + h + ".json")
             review_check(review, h, data)
+            if args.version == "v0.9.0":
+                packet_producer(data["packetRunID"], read(args.private / "producer.json")["controlPlaneSHA"],
+                                review["approvedAt"])
             need(gh("compare/" + read(args.private / "producer.json")["controlPlaneSHA"] + "..." + approved_main)["status"] in ("ahead", "identical"),
                  "Producer is not an ancestor of the trusted review")
             approval = dict(data, status="FULL_ARTIFACT_REVIEW_APPROVED", packetSHA256=h,

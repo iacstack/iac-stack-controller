@@ -35,11 +35,19 @@ jobs:
           persist-credentials: false
       - id: select
         env:
+          REQUESTED_PHASE: ${{ inputs.phase }}
           ENABLED: ${{ vars.PRIVATE_RELEASE_STORE_APPROVED }}
         run: |
           set -eu
           test "$ENABLED" = true || { echo "Configure approved private storage and restricted runner group first"; exit 1; }
           [[ "$VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          if [[ "$VERSION" == v0.9.0 ]]; then
+            if [[ "$REQUESTED_PHASE" == promote ]]; then
+              [[ "$PACKET" =~ ^[a-f0-9]{64}$ ]] || exit 1
+            else
+              test -z "$PACKET" || exit 1
+            fi
+          fi
           candidate=$(jq -er --arg version "$VERSION" 'select(.status=="approved" and .gate=="G1" and .version==$version) | .candidateSHA | select(test("^[0-9a-f]{40}$"))' "licensing/release-scopes/$VERSION.json")
           profile=$(python3 -B scripts/release_profile.py "$VERSION")
           echo "profile=$profile" >> "$GITHUB_OUTPUT"
@@ -128,7 +136,7 @@ jobs:
   promote:
     name: Private release / promote
     needs: select
-    if: inputs.phase == 'promote'
+    if: inputs.phase == 'promote' && (inputs.version != 'v0.9.0' || inputs.packet_sha256 != '')
     environment: controller-release
     runs-on:
       group: controller-private-release

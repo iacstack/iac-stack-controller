@@ -62,6 +62,8 @@ def verify_producer(folder, version):
               and run["head_sha"] == producer["controlPlaneSHA"] and run["event"] == "workflow_dispatch"
               and run["status"] == "completed" and run["conclusion"] == "success"
               and producer["version"] == version, "Official producer run mismatch")
+    if version == "v0.9.0":
+        g["need"](run["run_attempt"] == producer["producerAttempt"] == 1, "Unexpected producer attempt")
     jobs = g["gh"]("actions/runs/" + str(run["id"]) + "/attempts/" +
                    g["run_id"](producer["producerAttempt"]) + "/jobs")
     if g["is_native"](version):
@@ -70,6 +72,32 @@ def verify_producer(folder, version):
                           for j in jobs["jobs"]), "Missing successful native producer")
     g["need"](any(j["name"] == "Private release / stage" and j["conclusion"] == "success"
                   for j in jobs["jobs"]), "Successful build attempt required")
+
+
+def check_phase(phase, env):
+    expected = {"native-stage": "native", "promote": "promote", "latest": "latest"}.get(phase, "prepare")
+    packet = env.get("PACKET", "")
+    g["need"](env.get("GITHUB_EVENT_NAME") == "workflow_dispatch" and env.get("GITHUB_JOB") == expected
+              and env.get("GITHUB_REPOSITORY") == g["REPO"] and env.get("GITHUB_REF") == "refs/heads/main"
+              and env.get("GITHUB_RUN_ATTEMPT") == "1" and env.get("GITHUB_REF_PROTECTED") == "true"
+              and env.get("GITHUB_WORKFLOW_SHA") == env["GITHUB_SHA"]
+              and (g["HASH"].fullmatch(packet) if expected in ("promote", "latest") else packet == ""),
+              "Invalid private release job, attempt or packet selection")
+
+
+def check_receipt(folder, receipt, review, head):
+    data = review["packet"]
+    g["check_frozen_index"](folder, data["bundleIndexSHA256"])
+    manifest = folder / "bundle/manifest.json"
+    g["need"](g["sha"](manifest) == data["manifestSHA256"] == receipt["accepted_manifest_sha256"]
+              and g["sha"](folder / "review-packet.json") == review["packetSHA256"] == receipt["packet_sha256"]
+              and receipt["main_sha"] == head and receipt["source_sha"] == data["candidateSHA"]
+              and receipt["source_tree"] == data["candidateTree"] and receipt["digests"] == data["digests"]
+              and receipt["source_oci_digest"] == data["sourceOCIDigest"]
+              and receipt["corresponding_source"]["sha256"] == data["sourceArchiveSHA256"]
+              and receipt["chart_archive_sha256"] == data["chartArchiveSHA256"]
+              and all(receipt[k] == v for k, v in g["read"](manifest).items()),
+              "Published receipt differs from reviewed private bundle")
 
 
 def main():
@@ -93,6 +121,8 @@ def main():
         sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())
     version = os.environ["VERSION"]
     g["need"](args.phase and g["VERSION"].fullmatch(version) and "-" not in version, "Expected stable release version")
+    if version == "v0.9.0":
+        check_phase(args.phase, os.environ)
     scope, head, _ = g["trusted_main"]("licensing/release-scopes/" + version + ".json")
     g["need"](os.environ.get("GITHUB_WORKFLOW_REF") == g["REPO"] + "/" + WORKFLOW + "@refs/heads/main"
               and head == os.environ["GITHUB_SHA"] == g["git"](ROOT, "rev-parse", "HEAD"), "Trusted workflow required")
@@ -103,6 +133,8 @@ def main():
         base = g["private_dir"](Path(os.environ["RELEASE_STORE"]))
         folder = g["private_dir"](base / version / review["candidateSHA"])
         receipt = g["read"](folder / "promotion.json")
+        if version == "v0.9.0":
+            check_receipt(folder, receipt, review, head)
         assets = g["plugin"]["asset_hashes"](folder / "bundle", scope)
         g["need"](receipt["packet_sha256"] == packet and receipt["main_sha"] == head
                   and receipt["cliAssets"] == assets == review["packet"]["cliAssets"],

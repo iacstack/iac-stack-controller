@@ -6,6 +6,7 @@ Debian packages are separate parts of image acceptance.
 This collector cannot grant distribution approval.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import runpy
@@ -72,6 +73,15 @@ def inputs(root):
 def delivery_index(root):
     """Attach Debian sources and exact package expectations to the reviewed app sources."""
     data = inputs(root)
+    kubectl = json.loads((root / "kubectl.json").read_bytes())
+    require(kubectl["image"] in (root.parents[1] / "Dockerfile").read_text() and
+            hashlib.sha256((root / "kubectl-NOTICES.txt").read_bytes()).hexdigest() ==
+            kubectl["noticeSHA256"], "kubectl source or notices differ")
+    for row in kubectl["sources"]:
+        data["files"].append(dict(row, path="archives/" + row["sha256"] + "/" +
+                                  urlsplit(row["url"]).path.split("/")[-1],
+                                  targets=["runner-terraform", "runner-opentofu", "runner-ansible"],
+                                  platforms=["linux/amd64", "linux/arm64"]))
     system = json.loads((root / "systems.json").read_bytes())
     baseline = json.loads((root.parent / "upstream-source-index.json").read_bytes())
     data["goRuntimeNotices"] = baseline["goRuntimeNotices"]

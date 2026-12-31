@@ -22,6 +22,7 @@ licensing/engines/**
 !licensing/native/
 licensing/native/**
 !licensing/native/ansible.lock
+!licensing/native/kubectl-NOTICES.txt
 !licensing/native/opentofu-NOTICES.txt
 !licensing/native/terraform-NOTICES.txt
 !scripts/

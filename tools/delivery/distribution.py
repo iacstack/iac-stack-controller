@@ -36,6 +36,7 @@ def version_tuple(tag):
 def context(action):
     env = os.environ
     need(PHASE in PHASES and version_tuple(VERSION) >= (0, 8, 7), "Unsupported distribution")
+    need(VERSION != "v0.9.0", "v0.9.0 requires the private Controller release workflow")
     jobs = {"select": "select", "build": "native", "publish": "publish" if PHASE == "linux" else "append"}
     need(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_JOB"] == jobs[action]
          and env["GITHUB_REPOSITORY"] == g["REPO"] and env["GITHUB_REF"] == "refs/heads/main"

@@ -14,7 +14,7 @@ if [[ -f "$(go env GOROOT)/PATENTS" ]]; then cp "$(go env GOROOT)/PATENTS" "$des
 go version > "$destination/toolchain.txt"
 modules=$(mktemp)
 trap 'rm -f -- "$modules"' EXIT
-go list -mod=readonly -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}{{"\t"}}{{.Version}}{{"\t"}}{{.Dir}}{{end}}{{end}}' "$@" | sort -u > "$modules"
+go list -buildvcs=false -mod=readonly -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}{{"\t"}}{{.Version}}{{"\t"}}{{.Dir}}{{end}}{{end}}' "$@" | sort -u > "$modules"
 while IFS=$'\t' read -r module version directory; do
   [[ -n "$module" ]] || continue
   target="$destination/third-party/$module"

@@ -1,0 +1,1197 @@
+{
+  "commit": "66452049f3d692768c39c797b21b793dce80314e",
+  "image": "registry.k8s.io/kubectl:v1.35.0@sha256:0bb95b2a450875fc8ceaea2f9987a99fe27c228846e2e00b93b65ebb0d59034e",
+  "legalFiles": {
+    "go/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "go/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "go/src/crypto/internal/boring/LICENSE": "56210f826b8f0fbac3160dfe55c97f4019eb6cdda3963b5a0eab8a8bdb62360e",
+    "go/src/vendor/golang.org/x/crypto/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "go/src/vendor/golang.org/x/crypto/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "go/src/vendor/golang.org/x/net/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "go/src/vendor/golang.org/x/net/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "go/src/vendor/golang.org/x/sys/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "go/src/vendor/golang.org/x/sys/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "go/src/vendor/golang.org/x/text/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "go/src/vendor/golang.org/x/text/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/LICENSES/LICENSE": "0a01c61fe0ccc3f477daf3666d75088bf86c5b651f4f5c8ad0a47e36611a6dc1",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/golang/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/gonum/graph/LICENSE": "4111f35b1d68ce44998af12c876acdc3cae7cecbbd1cc10866b4e0c324ccee26",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/gotestsum/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/gotestsum/NOTICE": "3e3558005731153f0dfef4656b637bef0149a3322fb3acda53d8e2a4a793f385",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/libcontainer/LICENSE": "552a739c3b25792263f731542238b92f6f8d07e9a488eae27e6c4690038a8243",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/libcontainer/NOTICE": "7373acc8c2833ffd46e8d937210689e11efebd74578e532b51fbe08dc1ea6e21",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/shell2junit/LICENSE": "dfa6c9f4250f8553908c9d451b423869d712ef74a0877afb766b4b836d61ffff",
+    "kubernetes-1.35.0/LICENSES/third_party/forked/vishhstress/LICENSE": "104c3ceecc7bca4376ae660f16da32de231e96d465c15b0d926b6b180406a3ba",
+    "kubernetes-1.35.0/LICENSES/third_party/gimme/LICENSE": "7bb80e8e5b06ebd02b71a96ec54d0ca6607461989dbb9d25d8675426f483e693",
+    "kubernetes-1.35.0/LICENSES/third_party/multiarch/qemu-user-static/LICENSE": "65587e14505ed357366be8ea0e98fe2862aaedb58a2612d94440a0f090890847",
+    "kubernetes-1.35.0/LICENSES/vendor/bitbucket.org/bertimus9/systemstat/LICENSE": "f846d55eb25fe8392a6698fd28926703c6b1aef48873344af2b6302d0f91ffd6",
+    "kubernetes-1.35.0/LICENSES/vendor/cel.dev/expr/LICENSE": "3e414177e046a375f63c874f51bb777561f410cc708b5380a2b563f0dd1b1184",
+    "kubernetes-1.35.0/LICENSES/vendor/cyphar.com/go-pathrs/LICENSE": "4d6bcde18175d10fc6272e19c835a7b02a09a27e7310228c5d2f36a6e6a68040",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/Azure/go-ansiterm/LICENSE": "b94208c8608cce5fb9dea03a50401a6218b7e58615c760eeaf81ae7d642c6f0e",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/JeffAshton/win_pdh/LICENSE": "6d45376e95a753374c675caa9507845177013fca8b35d783330a51b86ff99a4b",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/MakeNowJust/heredoc/LICENSE": "88a2aecdcec655c7cfaa9bb3e1e1d0854d032c220693666300b5b4d442bdc9df",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/Masterminds/semver/v3/LICENSE": "e1d67002821cd671b43d959fd946bf36026ffe8c6b3d1653e3a696ea494dc31e",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/Microsoft/go-winio/LICENSE": "ceffbd5f0a12dd90c77f4ab708c9222f44b8851039f8ac720a16125d99face02",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/Microsoft/hnslib/LICENSE": "e25e0023b89ac96534eb89da9005a2dddd4f43b9b8e7170274f4451993c3f615",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/NYTimes/gziphandler/LICENSE": "2b97285fe930537f36470ac3ebee943bb77e9b757dce4bca10574e7a6b8a126c",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/antlr4-go/antlr/v4/LICENSE": "3625ef071e335d354ae65275825b529b6bec60d3fb27a69533e0b69923f5215f",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/armon/circbuf/LICENSE": "32ce58cf246dd4a63168040c12a283baf719ce7fcd379b79bc3d184aec17e69d",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/armon/go-socks5/LICENSE": "1255fd3999a88e8abd3f15d5ed9d07f39887e54e17ebecb02de2a082b74fb81c",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/beorn7/perks/LICENSE": "91eb9a514837951c2e981ad0fd06947fd303aa4f1570fcab78dfb66244836c5a",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/blang/semver/v4/LICENSE": "aada08472e8b4a424af1fcf86e43ccff937917a61557246c98d0149deb480428",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/cenkalti/backoff/v4/LICENSE": "06adcea3413e3c66c00c2774c8a0094961c4038cf507aefcd75e08a0306dcb87",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/cespare/xxhash/v2/LICENSE": "5e53b3e8775401e8b4fefe421f132442bc9b80bed77f015321d1b99f894e04df",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/chai2010/gettext-go/LICENSE": "d09df273abbb90e7f6afe0f1e66a411edc5d77379aba5381dcba420acc868a54",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/container-storage-interface/spec/LICENSE": "64a9f7dcd904feb18d027269c8c23ecbbb04a67e1509c567e813589c24ddd774",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/containerd/containerd/api/LICENSE": "0be44cf3295711460da3ff7cbae89e5ef47abf99e3956759239c57500e74581e",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/containerd/errdefs/LICENSE": "7119009f9ab681b12dc8d4bb457a0e20250f5723909241c6542a83d838da90f8",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/containerd/errdefs/pkg/LICENSE": "6959b3962f9c69ed586ca341a23a53b8e97c8e9d4567fa264cd52be1f8c5fe86",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/containerd/log/LICENSE": "0afe928058f56d3dcb265b483752d8e94d39a3ab4519a39030dd8f05ec468854",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/containerd/ttrpc/LICENSE": "f53b59a857b580965ee2a8fab351331881a5b1c8f980b3818de06179ed5c04b4",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/containerd/typeurl/v2/LICENSE": "d6aaf2ed53214353ec60301cd79a874787e9e4562b70de6c035df69f49c50aa6",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/coredns/caddy/LICENSE": "38dc945a0baa2fbdf6d490b0dd3450690ee7a3e53963cf7c3b9fb168c5fb73ce",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/coredns/corefile-migration/LICENSE": "49b77cbb92cf5eb7127a371b6a618e1dd5aae1f30eaf96b6b52e71f61ad8a162",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/coreos/go-oidc/LICENSE": "f891bf33b82074d6a362ed9114bc2bb86f507497f9b971b695f6af50c9cac25a",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/coreos/go-semver/LICENSE": "9692789fc7acfed17b4d1296aa419d8dead65068488fb7a7c8bb947f3dc741d5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/coreos/go-systemd/v22/LICENSE": "fcc45a008ecc98f0acf17d679f7bcd2670f3c9a69ed9103147d7518bff2d3363",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/cpuguy83/go-md2man/v2/LICENSE": "7fd6d28ee87054aee86769cf719ecd3d17739377dcb0891734362310e3c8404f",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/cyphar/filepath-securejoin/LICENSE": "5c4a24041a315f6aba46296017227c51f31cb9c45ddb5dead8b97c69c7df1ec6",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/davecgh/go-spew/LICENSE": "c8895eab5e8f065e27da0b78b62ae6319a1c8bdb69c6dc67524d547713fadd66",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/distribution/reference/LICENSE": "3235f92f4a402372aa3c14a760a8a2a4b589414c3a707d60d33d04ac6f73b559",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/docker/go-units/LICENSE": "3df4ef89f815576251a8c5b0c22036a88b37818f633f592d74c93b732e82d563",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/dustin/go-humanize/LICENSE": "eae62121e1b834c807cb8ef744fa31baed2ab4bf09c5b6124a86281992173ffd",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/emicklei/go-restful/v3/LICENSE": "8828cdd0ca8d9cc769c5e406556f055930139c99ff57c1c6fd650610578e28a0",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/euank/go-kmsg-parser/LICENSE": "32df9994543e4c12e4134b2eea859327d1f33f9791c46ca4a9578531316176d4",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/exponent-io/jsonpath/LICENSE": "a37ee2e42281d8faca561649aa3b5c243fe7006aac82c1cdcf7c3a532a91662e",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/fatih/camelcase/LICENSE": "3025ea453b05d2e9faf19b39f310965946ae1af25cd5709b0f52090e74d355d0",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/felixge/httpsnoop/LICENSE": "3b27017260b01be1b9d448dafe3b5d4ae67dc02a8631e1e0113339faaae281da",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/fsnotify/fsnotify/LICENSE": "49aa16dd54206909e5f379cc9b14b870ab028389cdb995df997213cd3a5bd7aa",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/fxamacker/cbor/v2/LICENSE": "743101880e89e4ac8ee74045eaba22bb6dcf45aa38c4e009c44d80c665433f73",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-errors/errors/LICENSE": "6a43d06725d84d667833a89c00a5480b7b61d1f47fcdbd7f0fd6713c56efe646",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-logr/logr/LICENSE": "8825436c96e13b4771b0de197949a963e1e3d701e3c821550e028aa26d1a16a9",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-logr/stdr/LICENSE": "2ac2cdff4c21c3bbda048348cea2542c509954d7d5b8fd7dbc25e6ab47766e91",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-logr/zapr/LICENSE": "36261dcec41c1ce814534e3ab8d01964579d3870f1ba772d4a5141c6efdda48f",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-openapi/jsonpointer/LICENSE": "70f93df8e49b83cd6326b6d2b63cc99e0ff9efc265ac505cee1280264007ae25",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-openapi/jsonreference/LICENSE": "4b74cdf484532a80532a19662968c7d807758aa5805c88525b4514c8397e69e5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-openapi/swag/LICENSE": "6e7e726ccc8f427502a86ce7b8ee9dcd7527e8aaeed20c5d1a3eada7e8cc1ae9",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/go-task/slim-sprig/v3/LICENSE": "0564cfc2696aa5116b90537a2caa297543c29763b4800e78d4741923ca3120ca",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/godbus/dbus/v5/LICENSE": "28feef594b8fca31234f8f76eb7505e9b3011f0ba1629d7c45ceb9140cbd7dff",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/gogo/protobuf/LICENSE": "82cd571af42ea24669bf43bb6a1a73a4f63f6ec50c1070f59eaa8d4d4df9c37f",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/golang-jwt/jwt/v5/LICENSE": "efab05c9717397dbf30b3dff6fd48da0c533ffc04ec717c8ad1d2551ea138119",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/golang/protobuf/LICENSE": "35452041284605846d7bc5df24fcf9e7b2ddc19c7cb1ccd1a612e551b53c7f1c",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/google/btree/LICENSE": "a80ac8f30c9511faf7778c63b518d157c45448c90b5a58c1343b2728bda840b7",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/google/cadvisor/LICENSE": "d0b374342c31ba10d1b93830c5b804fa0ee8f0d23b72d51fe53eb26128dcb977",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/google/cel-go/LICENSE": "c4ec899d85d1d344f906fea1628f89450b9aeb64e683abbddbfb6a138ddd8121",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/google/gnostic-models/LICENSE": "20e1e8fa6454fd3083fbbbf06a980c12926de7d290061fb2c3e3405ffcc8aa41",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/google/go-cmp/LICENSE": "2caba10fcbb5469add2279b3b4ad0283f2f80bc85daec9b419bc57b1b700f2d5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/google/pprof/LICENSE": "e7fd4040c8b5bb1abd42544d4ad7afa09b4cb3c91b089a3568d9352a52ca97e8",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/google/uuid/LICENSE": "9cef048257302e94dacba7b2c382db0602967596a7255f5155ec8f99e581fca5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/gorilla/websocket/LICENSE": "9d4e1bcd029cac867c2e413d16bf5dcc936895d0a719f08b7c1dcba042caed96",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/gregjones/httpcache/LICENSE": "07b7c0c742e42d7dadf9e7d8c1c10168cd4ef266e0dab386029305990d6974b7",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus/LICENSE": "4ff1b0a9341d66d0f84600ef79243af5b9b9d924c069b21d85c26269a0c430f5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/grpc-ecosystem/go-grpc-middleware/v2/LICENSE": "c3bde72d1fa2914ebe8f55adac75f326ba31b0fe178632505eff0ff323e546bb",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/grpc-ecosystem/go-grpc-prometheus/LICENSE": "2476109ada50b8c1ca01cd513f8d5efebfd64f28d48007234825f30df8bc6356",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/grpc-ecosystem/grpc-gateway/v2/LICENSE": "a33335caac0e0974ef4b30a833fe438923415ed899e34ae6b7384f3d924a004f",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/inconshreveable/mousetrap/LICENSE": "0ed086340443c57b8f76300717b532f83e1dcfa65356a118566ef6c58a5eb2b4",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/ishidawataru/sctp/LICENSE": "4f7f1fb9b449af3f937398ec46204168c50eeaed0660b9e4e35a7fbf2bde8a1e",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/jonboulle/clockwork/LICENSE": "45bb550758e871bef6f222e5db273c7360a5a6857082660115810eec9cc5ef68",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/josharian/intern/LICENSE": "180a98f593043547655e0e339a52665674ce6a643d29f8b16ef58ad0d389dacd",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/json-iterator/go/LICENSE": "b8bd984d6f09eab7f642be4576dbfd42e31aff63bf0c5ae17d90ac4d97b48efc",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/karrick/godirwalk/LICENSE": "ade151292eca89d98c42c2662a3108e459389561f155653a0810a602205ceb5e",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/kylelemons/godebug/LICENSE": "052e59565bbb9a0d0de04e2202f72173cb335a06f5e7cf9f3a320fe803264016",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/libopenstorage/openstorage/LICENSE": "20238075f7e4a2aa8c04ad6e3f6bc48cd2d541c35264a44ea79e7358ddc1790d",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/liggitt/tabwriter/LICENSE": "ea6516ab61d4471278be760b2e2afe8dc2f66ea2cb2f0b1c3762f541f7971755",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/lithammer/dedent/LICENSE": "09450d6a8c8cfd14204b032960c7b4741e836e6e5605576bb6ee546098cb50ce",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/mailru/easyjson/LICENSE": "0715690f8656ad805c3af5020f235a13c54b57b7caf1d25ce4c4d9d2736c76f9",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/mistifyio/go-zfs/LICENSE": "e16a5ce77204b5b4bb94b2cb46e7ced32f17e8fd90ce14ded56e286e3019fc6e",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/mitchellh/go-wordwrap/LICENSE": "cb46f750f343a620b29f5131f746cc7b6b7886bb36053d64806becf060558cf5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/moby/ipvs/LICENSE": "5c56860622ce11028cc44ddd18d3b3984544df29d6a8d653278b4f790a2ffd3c",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/moby/spdystream/LICENSE": "5b838f5b0e4b17ba078f501e6aad561e8623b97f8b98e4447a9fb848ebea96b9",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/moby/sys/mountinfo/LICENSE": "8fcc06c1a3d6efcab849e1a37f31a12d0628901bc1636e275582deb597f25ddb",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/moby/sys/userns/LICENSE": "e4131aa1a51722291c77692aa7529435ebee571ea46a1c360dc37f5e5034b5a1",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/moby/term/LICENSE": "ee5dbf0fa1b400898720e83a07b665ba378d4bd9474abab5f99ad1c9f75cc8dc",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/modern-go/concurrent/LICENSE": "006f752e1b73c0273c12dab18dbb69b5aed9683343849167bb5f868712b860c8",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/modern-go/reflect2/LICENSE": "a43fee18d1a25a226d7092b8c608d5d7f993b15e561839b6464243a5699cbbd5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/mohae/deepcopy/LICENSE": "45d1de4c7c8ff912168fbfb92b5239186970bf424ed1495d1082f944d5efe8f8",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/monochromegane/go-gitignore/LICENSE": "ac15115e645ab4d42df44bec0acae56569d92c0688a40b2a28ac5429a9ae5afb",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/mrunalp/fileutils/LICENSE": "a895990ab89014d2b4cdb2fad14537e54a6a8bc2bff3ed79cf60c115edae2259",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/munnerz/goautoneg/LICENSE": "ba494f1fe49caab2a489a1719e2b95d87cc5ff76011989e2247f7d6bbae3620d",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/mxk/go-flowrate/LICENSE": "2f382d3470fe439b1b5fb99099db422d803622253310c620d41f46f4d5fd2f3a",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/onsi/ginkgo/v2/LICENSE": "d751a67e33d3a48e39e1fa9f44351cb1104c1500b4dffaa418f8ff11d5363a92",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/onsi/gomega/LICENSE": "b90b0cd90cd84646fe1fa5b1181fcbd057d2d61553dc2e9012eb7afbc8001239",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/opencontainers/cgroups/LICENSE": "ab8a9cb92f33613dc19a0a427638839c290e34ac812a13cbfa3ef64718ae4bea",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/opencontainers/go-digest/LICENSE": "215a3cced54d199838deae4dfeddd7018dfda809050863b9f2da5fc8e7c5d017",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/opencontainers/image-spec/LICENSE": "57f42342a7965fab09a48c673da71978e4915a1d96a484938b376937be5ee4c0",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/opencontainers/runtime-spec/LICENSE": "533e11fde9750683e4273779cd086752929fa888b2ed0baabcc03d8a95159003",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/opencontainers/selinux/LICENSE": "8fe8220a24fc52d218625bd88632eca68ad6832d758ad3347de0cad38d1f54f5",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/peterbourgon/diskv/LICENSE": "94f0caafe20e7366729458ddc84e9bfb0b58b41ce9b68dbe73770c2bdf26936a",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/pkg/errors/LICENSE": "af15fa02367caf027358bde9c1aa91584f04ed0715c4e6d54e9b32bcf60af7ca",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/pmezard/go-difflib/LICENSE": "e9ad9a500f9a46564d062fbe03c1c58e40f050829c21100f54b5b70c2fdb467a",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/pquerna/cachecontrol/LICENSE": "5b6e74cd77d955c1096e7fe8e852a0618c57ae996d85430ee59ed6f2fc7d6dc6",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/client_golang/LICENSE": "6f8f76be09e3c0b75e983e38adb012f9cc9afea8833063d4994e07b7592a49e8",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/client_model/LICENSE": "94bfeb9e1b820842fe0376476972da1108f5bf20eac7069197cdc4c421ea263d",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/common/LICENSE": "fc49365235d2a932b1999b26bf082278cb9ead6df2275ac5f0dfa15357bb6f5a",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/procfs/LICENSE": "99a54e49d2bfac6e1a462be762072cba2145f818dd95c7911f920acc4ca31e30",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/robfig/cron/v3/LICENSE": "e91c68bab33ff50dd718c32d49d409d486cf142f57f690e5ad94567ac357fb96",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/russross/blackfriday/v2/LICENSE": "338c4c8e9a81c41b2ea1e20f18bacbb3c150a5fae07c32f96eba6d2773cef15b",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/sirupsen/logrus/LICENSE": "0c47329bd6d66dddc067732d83711c72af96d89cf2787dac550ad0e40bf479f2",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/soheilhy/cmux/LICENSE": "cc1dce3921c1a5cef5ded3e4962795c40895c28a1ae68343e137b3373b6d7f93",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/spf13/cobra/LICENSE": "71e6572329ad5c94982b75f1512da09c9a24790fd38cacfa0eb0366a14e28dd6",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/spf13/pflag/LICENSE": "db0111b53ac5b43ede40b223695ee40167a29c885b0a0e1555aecfc0ae34890a",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/stoewer/go-strcase/LICENSE": "b0727c881ad035f8e5e197014b9d3a3a54be6c7a62bc176170810e410bcd9cbb",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/stretchr/objx/LICENSE": "05779ef04170c1a79f827c1cb88d8ddef3cbf6ccbb089df4dcfcfd2e61b1fdc9",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/stretchr/testify/LICENSE": "c39187f927321b3e0b79b195e84add2328fc7c467e30423839088ffcebe7b5bc",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/tmc/grpc-websocket-proxy/LICENSE": "39b03cbdf74fd165150d7825187e64e1717bc1de7a8edca39e6607ca765b16c6",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/vishvananda/netlink/LICENSE": "c9d1fcd9cb60a16900c0911b569f604c35efc2e83cfb7e0de19fb69c2f2311d9",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/vishvananda/netns/LICENSE": "14e242d1c28f5090060661e701d88cf1bd5913578c4e39c7d696881944c16a66",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/x448/float16/LICENSE": "d2ef5aee51ca2dcb61af2dcf626cb059ff517f54848604cc100c6beb9df1c7c4",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/xiang90/probing/LICENSE": "eee721be9558921ff757dae4adaf6e1ab21992f7a423b12c49d475f4901e4bd1",
+    "kubernetes-1.35.0/LICENSES/vendor/github.com/xlab/treeprint/LICENSE": "42f4a6ad51b8b3b55db62a1eb101358cbb336f3de2bdb219f2bd47891d1f3aee",
+    "kubernetes-1.35.0/LICENSES/vendor/go.etcd.io/bbolt/LICENSE": "2acb7d82dec7f9450cf07e5e580cc614310a85d7e95b0f927cdc2db5518816d3",
+    "kubernetes-1.35.0/LICENSES/vendor/go.etcd.io/etcd/api/v3/LICENSE": "89c094e8b5eebe28e770126aa68b85def95cdfb3272aec6e6207d8e2fd877d03",
+    "kubernetes-1.35.0/LICENSES/vendor/go.etcd.io/etcd/client/pkg/v3/LICENSE": "a5049f7bf61976700b5194c1b2e572be225d2e74805a08ca0b5b47cbb68a819b",
+    "kubernetes-1.35.0/LICENSES/vendor/go.etcd.io/etcd/client/v3/LICENSE": "45c411a1b3b93ed6d061f30834d0c5b0717311b98ffae1185b453a31fa48c20e",
+    "kubernetes-1.35.0/LICENSES/vendor/go.etcd.io/etcd/pkg/v3/LICENSE": "a0dd44fafd92788e6fb04007bb8726f5cfb291f34c4cc417bfddefb4f811e7f3",
+    "kubernetes-1.35.0/LICENSES/vendor/go.etcd.io/etcd/server/v3/LICENSE": "40d7fc054db725fc138d48145738739ab0faf9150b7e3b459bed2221dda9eea6",
+    "kubernetes-1.35.0/LICENSES/vendor/go.etcd.io/raft/v3/LICENSE": "2d9e645b1fa1081bd901f406c962209b6390cb7f3c462b40b254b3256636347b",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/auto/sdk/LICENSE": "8b28d5731b593c13f946cd4c91b2f19c6eabbd639342fa895c0a39339fc8b66e",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/contrib/instrumentation/github.com/emicklei/go-restful/otelrestful/LICENSE": "223546531deb45cfedb1b7f55f4377b1ebd2f617723e5ecaeac78a2076ae6d03",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/LICENSE": "8cf058e4ef055839b1179b7550eb16c8dbe68d99921d5b63fbf33e156729582a",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/LICENSE": "d560f1066f6220320518f8166f0f9f4df44b52f8df9db3efb3fe910cbd5e95a9",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/LICENSE": "a714769e7154a4852614271d649074bee559947fa3a23dab2f201d17373daeba",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/LICENSE": "7b94d232d11bfb3a7ef1a07125ef539e4b5f04ab1d5af41c03701971ebaa2e82",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/LICENSE": "ea75e6b645a20798093738975ef43fd51317a7aa18dccadd70f328152ef36ead",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/metric/LICENSE": "4f05bc820da80209b7d9ab2c9dbe1a43ea0f6fdcee76420170d0ceced6a01ac2",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/sdk/LICENSE": "4ea5b1e809a1c3a62bc489e9f3b372fd9e5eb4103a4497e2059ab9bd1f8d7e21",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/trace/LICENSE": "28d0502ad63c992eabef9559d823acbb1cbdb23267f0133c7f5ce605072c78f4",
+    "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/proto/otlp/LICENSE": "43a18cfddbf687617c55031340f3336baec21eb14256a50e8ecb5d0eae869c4e",
+    "kubernetes-1.35.0/LICENSES/vendor/go.uber.org/goleak/LICENSE": "b20324816dcdd63a71f33b4af36e0a45482af03fd0c0a04710ee059702e309e9",
+    "kubernetes-1.35.0/LICENSES/vendor/go.uber.org/multierr/LICENSE": "5f73f3f3b7df6f5e8e7a7b61c5f786a77cc5aaf42eda14776e4f3bb2175af265",
+    "kubernetes-1.35.0/LICENSES/vendor/go.uber.org/zap/LICENSE": "9f0bb6a88bcba3faf24dd12486871a05df928337b46f4913eac3045f1d4c9a5c",
+    "kubernetes-1.35.0/LICENSES/vendor/go.yaml.in/yaml/v2/LICENSE": "2c7f7b065aa57f4842429e5345a63d92a689c47cb83329162bb036a6c5e73b88",
+    "kubernetes-1.35.0/LICENSES/vendor/go.yaml.in/yaml/v3/LICENSE": "592c2aec692cb100f1ea8f963bbcad6b87a26d1dd512f8188e35b8a5de41a786",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/crypto/LICENSE": "d1fdd85298aa97cf8508bbc7910468d1ecfe4cc24aaa66f00d5198d37cc71ee5",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/exp/LICENSE": "876a91edd9d17beb99caad0abe648cb87a5fa33f48ae340ab51a507dc4b5d509",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/mod/LICENSE": "f84b38864b5d558b1074b22e1f029865cb7c03e146e9259c02e0ffe819a49fcc",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/net/LICENSE": "e17e2b94e42e41720ef80b470b2f3a583c8c298cde268cbc152f1c87caf95aa9",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/oauth2/LICENSE": "f54164d8558b52488b9d95eeb82cf9440d0c38a64062c33b467c92cf0cc7285f",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/sync/LICENSE": "6f87d8d11b7aa7e52138fc1cbbc0c6cd7f20e2347164876f403386b1cfa9e3c7",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/sys/LICENSE": "58ae1ddd8111fce3545af2e585819137974a550886ce94eaf1ca8508db17c892",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/term/LICENSE": "81cfcc2dd36400c44d0b253e3b5aacd3bd3873f2ca750f01d42b35dd7909f1d0",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/text/LICENSE": "7476034a77dc594139fed7ed6e7f7e87ab7f97c4208eaaffd1006eae9997511e",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/time/LICENSE": "e506685096ba6a57efb559014ad59e64c8562f4395700999b3b93c104d2564d0",
+    "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/tools/LICENSE": "b7967e9663dc8cf4b9211ad289088aa656fd1ff4a1d145f3830e54a89b966149",
+    "kubernetes-1.35.0/LICENSES/vendor/google.golang.org/genproto/googleapis/api/LICENSE": "e045a6405e7e97546b1c1a2f21217c9397211c03b04dfab0da7732a1541f060a",
+    "kubernetes-1.35.0/LICENSES/vendor/google.golang.org/genproto/googleapis/rpc/LICENSE": "fcbabee9151364bc2c9f400d2be2a2f9f8ab70e7f7dfc7bf7aa6e9547824547d",
+    "kubernetes-1.35.0/LICENSES/vendor/google.golang.org/grpc/LICENSE": "734830c0a743daa45b2603f8ed50e16c3b3b09401ac1efe4d5a1ea3e1ea6bb6d",
+    "kubernetes-1.35.0/LICENSES/vendor/google.golang.org/protobuf/LICENSE": "c752f90860d88e82daf927cad2734354da356932bfbc427ee71c91f438acfbd8",
+    "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/evanphx/json-patch.v4/LICENSE": "60f8cbc941e038720db4268889cecd365ef349ec4ded7722b492a238c8a6f315",
+    "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/go-jose/go-jose.v2/LICENSE": "b1779ce93c829058b3d295dab52131f1935bb756d8abf2e52077f4c5440df6ed",
+    "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/inf.v0/LICENSE": "8afb2579a77fa6e8722f1a41145f2913f215caa13f12a2076db10d9212f906be",
+    "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/natefinch/lumberjack.v2/LICENSE": "a4310f8c9b35870345898b41c303572c2a1f9e8bab43810c193f5d0c2cb97673",
+    "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/yaml.v3/LICENSE": "2381edefbf92142881268c51cf14cfc052e627a7a0aa8e6f796b47b22bdebfa7",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/gengo/v2/LICENSE": "1975fd3b395151e5a23ae116819565137db97ea26f29bc0ddf98acb5bd3251e2",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/klog/v2/LICENSE": "2b70e99a9db5a1eaec8a51be4f5f9bd78215d5f668f49896f4b6118aaf619994",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/kube-openapi/LICENSE": "dad03a778ba06044e80af8ef840d1c4f16795a27f00a6144caad8d8f8bc14124",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json/LICENSE": "14a34c4db2d21bf9cf80d028b802cd22fed9bf597a6c2db7ce30ee6ffd04967a",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/kube-openapi/pkg/internal/third_party/govalidator/LICENSE": "012d0f6caf604aedba723982c0d8a28f664ecd957de5131bc22c87a0d36b7115",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/system-validators/LICENSE": "e2d50d7120013996a6aa727a90f465be9822330956c63d6856284c5958610c2f",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/utils/LICENSE": "10b4c2bb5915598fe9f1cef2ae73e19a74bb73cd1031738ea690f0b678bc4f88",
+    "kubernetes-1.35.0/LICENSES/vendor/k8s.io/utils/internal/third_party/forked/golang/LICENSE": "dd26a7abddd02e2d0aba97805b31f248ef7835d9e10da289b22e3b8ab78b324d",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/apiserver-network-proxy/konnectivity-client/LICENSE": "baf398261cafd6f59445b20646b660259b5c8a877d34f05adc43f40478b28b88",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/json/LICENSE": "e977a62613adf4d3d655b32abff30a9c8e9bb65ececb20e5871392ff70b719eb",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/knftables/LICENSE": "363b2c9780580c8a44dce077d9279af8163cfb80d3f4e5ea39af336cc5b6c8aa",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/kustomize/api/LICENSE": "d6f513cef846d39edaef54c621ad24c447ba11c48a5d4f3f2f01fd513a81343a",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/kustomize/kustomize/v5/LICENSE": "2057259ab3123cbeb74e3e1bee4830aa7ba290e6afc0231b54d045c14e5ccc2f",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/kustomize/kyaml/LICENSE": "49450275e6c0c457e335ed292e5ca30207e2d634e352cee8eea76fcd47335496",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/randfill/LICENSE": "15aa724b58791cd8fa8a7f8329bfbc8082b199a20555857d200ec0c3c95f07f8",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/structured-merge-diff/v6/LICENSE": "752bd7cb1cd4b26521938bf297f99fb592cce2cfc257c62fcf4b6f378a5b9b71",
+    "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/yaml/LICENSE": "e8e71ac88bdaf0969813da4876d1347e15c3dd2e94bc4f8d7f7ee0ea4bb2aed3",
+    "kubernetes-1.35.0/staging/src/k8s.io/api/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/apiextensions-apiserver/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/apimachinery/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/apimachinery/third_party/forked/golang/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+    "kubernetes-1.35.0/staging/src/k8s.io/apimachinery/third_party/forked/golang/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/staging/src/k8s.io/apiserver/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/cli-runtime/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/client-go/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/client-go/third_party/forked/golang/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+    "kubernetes-1.35.0/staging/src/k8s.io/client-go/third_party/forked/golang/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/staging/src/k8s.io/cloud-provider/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/cluster-bootstrap/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/code-generator/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/code-generator/third_party/forked/golang/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+    "kubernetes-1.35.0/staging/src/k8s.io/code-generator/third_party/forked/golang/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/staging/src/k8s.io/component-base/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/component-helpers/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/controller-manager/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/cri-api/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/cri-client/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/csi-translation-lib/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/dynamic-resource-allocation/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/endpointslice/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/externaljwt/LICENSE": "c5accbbd8546e94c34aed24afe689a617627d18eed5a6c48277e48db57c23851",
+    "kubernetes-1.35.0/staging/src/k8s.io/kms/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/kube-aggregator/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/kube-controller-manager/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/kube-proxy/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/kube-scheduler/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/kubectl/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/kubelet/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/metrics/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/mount-utils/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/pod-security-admission/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/staging/src/k8s.io/sample-apiserver/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/sample-cli-plugin/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/staging/src/k8s.io/sample-controller/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/bitbucket.org/bertimus9/systemstat/AUTHORS": "9dccfc4a3e9cfb1b3b51216901ba9c8054dce521fd5b3c5b4322b970c667223c",
+    "kubernetes-1.35.0/vendor/bitbucket.org/bertimus9/systemstat/LICENSE": "35c9171a629e54dd779147c099674dfece4ad920bc3978caf1ae4ca8ba2e7fb2",
+    "kubernetes-1.35.0/vendor/cel.dev/expr/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/cyphar.com/go-pathrs/COPYING": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+    "kubernetes-1.35.0/vendor/github.com/Azure/go-ansiterm/LICENSE": "db25a2687ca23d8aedd282353fd23f64f7a0a74b586549cc43080e0a6eabe7b0",
+    "kubernetes-1.35.0/vendor/github.com/JeffAshton/win_pdh/AUTHORS": "ead5a3018abe1298e44a555e36fba08d7e582457594ffbddb6476034e6af1bf6",
+    "kubernetes-1.35.0/vendor/github.com/JeffAshton/win_pdh/LICENSE": "490c387397864f7b001e356aa27efe79805dc668ec7d78fda78fffc73a253092",
+    "kubernetes-1.35.0/vendor/github.com/MakeNowJust/heredoc/LICENSE": "3cf06d7751ecd37a2822b9fa6ca09510436c0abbfdf3c6261f59c0f0a7f92fe3",
+    "kubernetes-1.35.0/vendor/github.com/Masterminds/semver/v3/LICENSE.txt": "2db9097f7b3750c1c9426996d21fe443d339131fb758c2167d2d5fabe8e6cbf9",
+    "kubernetes-1.35.0/vendor/github.com/Microsoft/go-winio/LICENSE": "cf248820bf1178370bb4f1670a59f8748d46bc96d0f64080cd631511c6046409",
+    "kubernetes-1.35.0/vendor/github.com/Microsoft/hnslib/LICENSE": "14f39536f5cbdb27e9ae843402d2f207bd2a2cd5113dbe08306b831bd839fc88",
+    "kubernetes-1.35.0/vendor/github.com/NYTimes/gziphandler/LICENSE": "2252a5b1e2b1d3663b53ea77051b8ed065cb9270a3d1174d5d6ead8a2de051b6",
+    "kubernetes-1.35.0/vendor/github.com/antlr4-go/antlr/v4/LICENSE": "683fcd416d83b64781e229a3c2a598462fbf55c5c9fea54be244766b22c033cf",
+    "kubernetes-1.35.0/vendor/github.com/armon/circbuf/LICENSE": "d0bb61dd59b6d59021893751bdd1205ee88c8206dcabd6b4c68d35b94ee19750",
+    "kubernetes-1.35.0/vendor/github.com/armon/go-socks5/LICENSE": "831892cd31b9eef0311bb1de9014527ef5d3592eed7add1f9f829510d2065e62",
+    "kubernetes-1.35.0/vendor/github.com/beorn7/perks/LICENSE": "0db7c9ebb3717e526f34f87dd1ee8bc77d36846e29cb0cec9246f7138fbe962b",
+    "kubernetes-1.35.0/vendor/github.com/blang/semver/v4/LICENSE": "895d625d7bae6d50064367de0c9f283fbd4565da9cdeb103620fe357d80d52a1",
+    "kubernetes-1.35.0/vendor/github.com/cenkalti/backoff/v4/LICENSE": "5c0476add4c38b55d0ed5ac11b85e00c38f26e1caee20dfe3ab58190103d1fbc",
+    "kubernetes-1.35.0/vendor/github.com/cespare/xxhash/v2/LICENSE.txt": "f566a9f97bacdaf00d9f21dd991e81dc11201c4e016c86b470799429a1c9a79c",
+    "kubernetes-1.35.0/vendor/github.com/chai2010/gettext-go/LICENSE": "b989f3bb73d2e033aa1bf21c5d95818009719e770a506421112e2836fa9e1a14",
+    "kubernetes-1.35.0/vendor/github.com/container-storage-interface/spec/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/containerd/containerd/api/LICENSE": "4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4",
+    "kubernetes-1.35.0/vendor/github.com/containerd/errdefs/LICENSE": "4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4",
+    "kubernetes-1.35.0/vendor/github.com/containerd/errdefs/pkg/LICENSE": "4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4",
+    "kubernetes-1.35.0/vendor/github.com/containerd/log/LICENSE": "4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4",
+    "kubernetes-1.35.0/vendor/github.com/containerd/ttrpc/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/containerd/typeurl/v2/LICENSE": "4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4",
+    "kubernetes-1.35.0/vendor/github.com/coredns/caddy/LICENSE.txt": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/coredns/corefile-migration/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/coredns/corefile-migration/migration/notice.go": "78c2091ee9234b60b6179e51f8ed69ca746ac0cf21df3ec46dd0fbff616375df",
+    "kubernetes-1.35.0/vendor/github.com/coreos/go-oidc/LICENSE": "cb5e8e7e5f4a3988e1063c142c60dc2df75605f4c46515e776e3aca6df976e14",
+    "kubernetes-1.35.0/vendor/github.com/coreos/go-oidc/NOTICE": "dccd26c6fd9c296daf44d0bc56bb4efc566edd4880381b3331c9a63e6e471338",
+    "kubernetes-1.35.0/vendor/github.com/coreos/go-semver/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/coreos/go-semver/NOTICE": "572b159624f1898b40e9f09c9e4cfb65a595044960982aa95126bc28f7d1e6c0",
+    "kubernetes-1.35.0/vendor/github.com/coreos/go-systemd/v22/LICENSE": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68",
+    "kubernetes-1.35.0/vendor/github.com/coreos/go-systemd/v22/NOTICE": "572b159624f1898b40e9f09c9e4cfb65a595044960982aa95126bc28f7d1e6c0",
+    "kubernetes-1.35.0/vendor/github.com/cpuguy83/go-md2man/v2/LICENSE.md": "a55959c4e3e8917bfa857359bb641115336276a6cc97408fd8197e079fb18470",
+    "kubernetes-1.35.0/vendor/github.com/cyphar/filepath-securejoin/COPYING.md": "83e36e42b3dacc3d447eca3049848b3e2ff66b6e1768a6a3cf3f27a57079bda4",
+    "kubernetes-1.35.0/vendor/github.com/cyphar/filepath-securejoin/LICENSE.BSD": "26be8a79415737dfe8edf1be62e71afeb8c770ed5a5605a06270d5701830f47c",
+    "kubernetes-1.35.0/vendor/github.com/cyphar/filepath-securejoin/LICENSE.MPL-2.0": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+    "kubernetes-1.35.0/vendor/github.com/davecgh/go-spew/LICENSE": "1b93a317849ee09d3d7e4f1d20c2b78ddb230b4becb12d7c224c927b9d470251",
+    "kubernetes-1.35.0/vendor/github.com/distribution/reference/LICENSE": "cb5e8e7e5f4a3988e1063c142c60dc2df75605f4c46515e776e3aca6df976e14",
+    "kubernetes-1.35.0/vendor/github.com/docker/go-units/LICENSE": "ba3065d2f4b11bb42a0f7b708b021d1c28fa45d097b3eab3e7db9ab4745040d1",
+    "kubernetes-1.35.0/vendor/github.com/dustin/go-humanize/LICENSE": "a973b4498c13eb74baa2a8e5c351426a6826f2fcdd909916dbe53ee2e755fd71",
+    "kubernetes-1.35.0/vendor/github.com/emicklei/go-restful/v3/LICENSE": "bf4c2b4f64abc0b760f62c766f0dd5e735a8f1335d5cf2f83db5db65e01399ab",
+    "kubernetes-1.35.0/vendor/github.com/euank/go-kmsg-parser/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/exponent-io/jsonpath/LICENSE": "2a2fc20c2cad52ae37954a7e8b552e04089b53fb8354f740b7ff183efb02278e",
+    "kubernetes-1.35.0/vendor/github.com/fatih/camelcase/LICENSE.md": "b2ffbe485b8e503f07853fbdfa79a51b0d2902f9d44e18d913666b6ddde83b57",
+    "kubernetes-1.35.0/vendor/github.com/felixge/httpsnoop/LICENSE.txt": "8108e14b5cb2b6bcd51583d3849ef0c2b5c4de61758256c20308bc70d1775dbb",
+    "kubernetes-1.35.0/vendor/github.com/fsnotify/fsnotify/LICENSE": "2dfbe6d2b5eb18b55148f3805d88648a09e0d17e38428123259afb08c8996e37",
+    "kubernetes-1.35.0/vendor/github.com/fxamacker/cbor/v2/LICENSE": "78cad457d5ea7318230f3d969d4cdf29cef45524a1fc8ca3a97646da1ad7a841",
+    "kubernetes-1.35.0/vendor/github.com/go-errors/errors/LICENSE.MIT": "4c1b2259f160d975ec6594b602be5db4e6c0c06afe312ca3cd7cff91b75c7c26",
+    "kubernetes-1.35.0/vendor/github.com/go-logr/logr/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/go-logr/stdr/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/go-logr/zapr/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/go-openapi/jsonpointer/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/go-openapi/jsonreference/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/go-openapi/swag/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/go-task/slim-sprig/v3/LICENSE.txt": "dbad9a1f3fee465db42b92cb8a41ddaae028248fdcc54f46f1e72f7707d21dc2",
+    "kubernetes-1.35.0/vendor/github.com/godbus/dbus/v5/LICENSE": "e4646a82a976369d7ae8f6ed5c11d35dc0af18433a8ccc24c85b459ad8b95128",
+    "kubernetes-1.35.0/vendor/github.com/gogo/protobuf/AUTHORS": "9911f8d2709636251fe7770b5d76a84c1c81e1a7d69205228b5a0a1c1d824ee6",
+    "kubernetes-1.35.0/vendor/github.com/gogo/protobuf/LICENSE": "3f571768c0ba2f330e5fee90de89bfe5141f48c1939be8008fa61461c30ca07f",
+    "kubernetes-1.35.0/vendor/github.com/golang-jwt/jwt/v5/LICENSE": "fe26ca41577b9b2b4448050a24b25e5753af66b5d5945d5d36094e7790bfcb2f",
+    "kubernetes-1.35.0/vendor/github.com/golang/protobuf/AUTHORS": "b82446c166daa6932dc33418961ed7a7f06c5a9fee17e9d214e16079e3442757",
+    "kubernetes-1.35.0/vendor/github.com/golang/protobuf/LICENSE": "8778a9fc1eaffb03ab873caae251df2d224f6b5502be8777d3cd573a4dd43903",
+    "kubernetes-1.35.0/vendor/github.com/google/btree/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/google/cadvisor/AUTHORS": "49947319e27b895cc76c88f25a17463f6c9005af102e6f34a667a4397caccc8e",
+    "kubernetes-1.35.0/vendor/github.com/google/cadvisor/LICENSE": "1d0e6c88b109130755ed46ea261745192813ad175eff727c2ee77bbb220104c8",
+    "kubernetes-1.35.0/vendor/github.com/google/cel-go/LICENSE": "4cdb9af102dfbb0ca03d87d6f650a505df098646a4080f4665b389ad9c6caa02",
+    "kubernetes-1.35.0/vendor/github.com/google/gnostic-models/LICENSE": "8c6db340475136df3c1201d458fa5755698eace76e510471ecc9d857d6083dac",
+    "kubernetes-1.35.0/vendor/github.com/google/go-cmp/LICENSE": "17b5d209ba8f9684257ecfcff87df6ceda6194143a8fbd074f29727cff6f0c40",
+    "kubernetes-1.35.0/vendor/github.com/google/pprof/AUTHORS": "8a196dfd9252ad9cb0670365e680d6b19560c688776fa76f0203854ae2c0e29c",
+    "kubernetes-1.35.0/vendor/github.com/google/pprof/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/google/uuid/LICENSE": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d",
+    "kubernetes-1.35.0/vendor/github.com/gorilla/websocket/AUTHORS": "fdebefabdd93d9701887ac1fa4df716322f71651000442cfd947325648a06675",
+    "kubernetes-1.35.0/vendor/github.com/gorilla/websocket/LICENSE": "2be1b548b0387ca8948e1bb9434e709126904d15f622cc2d0d8e7f186e4d122d",
+    "kubernetes-1.35.0/vendor/github.com/gregjones/httpcache/LICENSE.txt": "38588bc3264e76b10e9f0c9b0fa0a55786dd0dfc1867846dcf6b811c13cb7e53",
+    "kubernetes-1.35.0/vendor/github.com/grpc-ecosystem/go-grpc-middleware/providers/prometheus/LICENSE": "332c4f0a1a657a8937ad0caf7a335a31ec72343821481e364d8894f568c8b010",
+    "kubernetes-1.35.0/vendor/github.com/grpc-ecosystem/go-grpc-middleware/v2/COPYRIGHT": "8befb41eac649775143c81fddaf84b7d7e1197899d968b8b51cfec405f2ff72f",
+    "kubernetes-1.35.0/vendor/github.com/grpc-ecosystem/go-grpc-middleware/v2/LICENSE": "332c4f0a1a657a8937ad0caf7a335a31ec72343821481e364d8894f568c8b010",
+    "kubernetes-1.35.0/vendor/github.com/grpc-ecosystem/go-grpc-prometheus/LICENSE": "332c4f0a1a657a8937ad0caf7a335a31ec72343821481e364d8894f568c8b010",
+    "kubernetes-1.35.0/vendor/github.com/grpc-ecosystem/grpc-gateway/v2/LICENSE": "a15b1d1b168954c92ff7fb1620382418f7c72f4f4d251ee791d1098ad68ab0c4",
+    "kubernetes-1.35.0/vendor/github.com/inconshreveable/mousetrap/LICENSE": "4819582701f150b28a563a6cd8ed0bf5a754e3c67b90ad38d78ba4131bf77795",
+    "kubernetes-1.35.0/vendor/github.com/ishidawataru/sctp/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/ishidawataru/sctp/NOTICE": "4da03d33028f02f6db03bb402cb9aedf45df8746e943ab58afd1b86919f1ca0b",
+    "kubernetes-1.35.0/vendor/github.com/jonboulle/clockwork/LICENSE": "a8ad31b1c3f40dca5a84119351b8fa8ddc868edd77fad8a8ebf6d8f2d16fa4ae",
+    "kubernetes-1.35.0/vendor/github.com/josharian/intern/license.md": "ad754e4f7d16f789dd0694828254cb4011928025b0d500339a5c4eded5a0c346",
+    "kubernetes-1.35.0/vendor/github.com/json-iterator/go/LICENSE": "3247931083f058b00760a3c32a9ca0962c05e4d562ad2ffcc1753451fa8d4486",
+    "kubernetes-1.35.0/vendor/github.com/karrick/godirwalk/LICENSE": "5fd6c69ce0805c77861610b12de19f55d4a6c3384253653355b583203067b366",
+    "kubernetes-1.35.0/vendor/github.com/kylelemons/godebug/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/libopenstorage/openstorage/LICENSE": "f881de54f8ea5ca886ea807b0bb20bd5c4d84d5bfb9e6eca0bd24db2eba461ae",
+    "kubernetes-1.35.0/vendor/github.com/liggitt/tabwriter/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+    "kubernetes-1.35.0/vendor/github.com/lithammer/dedent/LICENSE": "5b957a313c4f1e5e20dea59ac595bacc1332f0f14eaa3bf41cbb712fee843363",
+    "kubernetes-1.35.0/vendor/github.com/mailru/easyjson/LICENSE": "87baa92c3100cf37441761262d622db99492ee386a063460d4676143db49af57",
+    "kubernetes-1.35.0/vendor/github.com/mistifyio/go-zfs/LICENSE": "4f34c534b21a7d3c597ae49cf978e8515c378d1f55309ae0dee9d200816c6b3e",
+    "kubernetes-1.35.0/vendor/github.com/mitchellh/go-wordwrap/LICENSE.md": "3c377fad2e5ae1d7081c7c2f16da867a87cca1d1f5f1aa7ed0b8a16bb553142a",
+    "kubernetes-1.35.0/vendor/github.com/moby/ipvs/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/moby/spdystream/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/moby/spdystream/NOTICE": "24f49cb1b9dbc7c08f9200cdcd29065a6072ed57b566370bd25c948fefb8137d",
+    "kubernetes-1.35.0/vendor/github.com/moby/sys/mountinfo/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/moby/sys/userns/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/moby/term/LICENSE": "7c87873291f289713ac5df48b1f2010eb6963752bbd6b530416ab99fc37914a8",
+    "kubernetes-1.35.0/vendor/github.com/modern-go/concurrent/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/modern-go/reflect2/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/mohae/deepcopy/LICENSE": "f10ae61f1256dcd24b2d826590b90662da5d8b3af10e1b8c19ebcf5f046217ff",
+    "kubernetes-1.35.0/vendor/github.com/monochromegane/go-gitignore/LICENSE": "5a1094b566b6363140fd907ec10aa99f1a5b435c318fa1f65ed52a5e80c67029",
+    "kubernetes-1.35.0/vendor/github.com/mrunalp/fileutils/LICENSE": "552a739c3b25792263f731542238b92f6f8d07e9a488eae27e6c4690038a8243",
+    "kubernetes-1.35.0/vendor/github.com/munnerz/goautoneg/LICENSE": "aa1376b9bc5dea6f30cdefde40c176a254f247d2814d0a9929395138631b2ae0",
+    "kubernetes-1.35.0/vendor/github.com/mxk/go-flowrate/LICENSE": "4e52681a4fd97e49903bdf507822b494d91cf877cf3bf4b78d816da5ee4ce4ce",
+    "kubernetes-1.35.0/vendor/github.com/onsi/ginkgo/v2/LICENSE": "3da40f6328f42cbc970672f8129e0ecb6e2cc4f5117a072593ba247276354454",
+    "kubernetes-1.35.0/vendor/github.com/onsi/gomega/LICENSE": "3da40f6328f42cbc970672f8129e0ecb6e2cc4f5117a072593ba247276354454",
+    "kubernetes-1.35.0/vendor/github.com/opencontainers/cgroups/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/opencontainers/go-digest/LICENSE": "aceb55133c41c50c2e170c5918e301fe74f592d0f28724bf2f7a7bfdcff1fc5f",
+    "kubernetes-1.35.0/vendor/github.com/opencontainers/go-digest/LICENSE.docs": "a1d1adec3ba691ef6e377a78bbe9e9e2501f2f4a1723d08857da1ac6564e4fed",
+    "kubernetes-1.35.0/vendor/github.com/opencontainers/image-spec/LICENSE": "b0a3f39513927db306adabea11d14c23f079d4febcea241d123a68d1a0d45418",
+    "kubernetes-1.35.0/vendor/github.com/opencontainers/runtime-spec/LICENSE": "a964a27c435167bdd78827ff83e4bd4473eca53d583a39598d2f445894a9225d",
+    "kubernetes-1.35.0/vendor/github.com/opencontainers/selinux/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/github.com/peterbourgon/diskv/LICENSE": "6c17dd7c73f04de74ede2ff155f26d8de642e30e14e33bf9ecdb1a7f1662acd9",
+    "kubernetes-1.35.0/vendor/github.com/pkg/errors/LICENSE": "8d427fd87bc9579ea368fde3d49f9ca22eac857f91a9dec7e3004bdfab7dee86",
+    "kubernetes-1.35.0/vendor/github.com/pmezard/go-difflib/LICENSE": "2eb550be6801c1ea434feba53bf6d12e7c71c90253e0a9de4a4f46cf88b56477",
+    "kubernetes-1.35.0/vendor/github.com/pquerna/cachecontrol/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/client_golang/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/client_golang/NOTICE": "8548bfb2bc1913396df38c548a6ec60b8dbcac3b0800485a40569c8bdd184471",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/client_golang/internal/github.com/golang/gddo/LICENSE": "dfffb9ec737eaba985243e95a549bd8c3a4d462032cfe603e2a6704c346427b6",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/client_model/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/client_model/NOTICE": "6c79faa15168885fb88a316ae0df18f486deafddefdc16826cdc56dfbd421e24",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/common/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/common/NOTICE": "600244c8052c8c1d307043fafacbc83b429c171dd8e08f5a537c0a54014585ee",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/procfs/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/github.com/prometheus/procfs/NOTICE": "497fcdb9fae55924c12f55f05cbe83a096662e5c591d79b74e4a8f23bab5ffee",
+    "kubernetes-1.35.0/vendor/github.com/robfig/cron/v3/LICENSE": "8f650581478707182f3306d9a86676d4e03e2d4edc868344378cf4d6fe6c927a",
+    "kubernetes-1.35.0/vendor/github.com/russross/blackfriday/v2/LICENSE.txt": "75e1ca97a84a9da6051dee0114333388216f2c4a5a028296b882ff3d57274735",
+    "kubernetes-1.35.0/vendor/github.com/sirupsen/logrus/LICENSE": "51a0c9ec7f8b7634181b8d4c03e5b5d204ac21d6e72f46c313973424664b2e6b",
+    "kubernetes-1.35.0/vendor/github.com/soheilhy/cmux/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/github.com/spf13/cobra/LICENSE.txt": "5e3400b93bbb099e83e52bab885e7441750673c21f97988ca3f1240639b63283",
+    "kubernetes-1.35.0/vendor/github.com/spf13/pflag/LICENSE": "b8514c577c1c4b46cee454d5a882b15fa411e72c5bd7f801f241591789fce61a",
+    "kubernetes-1.35.0/vendor/github.com/stoewer/go-strcase/LICENSE": "73524a55beda60fc1a5fcdb2a790652154a6d1e6a090e15f61c92e7dd9360438",
+    "kubernetes-1.35.0/vendor/github.com/stretchr/objx/LICENSE": "b2663894033a05fd80261176cd8da1d72546e25842d5c1abcc852ca23b6b61b0",
+    "kubernetes-1.35.0/vendor/github.com/stretchr/testify/LICENSE": "f8e536c1c7b695810427095dc85f5f80d44ff7c10535e8a9486cf393e2599189",
+    "kubernetes-1.35.0/vendor/github.com/tmc/grpc-websocket-proxy/LICENSE": "0fc2db45cc18438479e98fdbb237c0b60d2cb0251e9086e87b2196a9a9bf8207",
+    "kubernetes-1.35.0/vendor/github.com/vishvananda/netlink/LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe",
+    "kubernetes-1.35.0/vendor/github.com/vishvananda/netns/LICENSE": "04cf148229e562c643203d1ee8c43aae2022e5130e95ceb8ba8357a27c1a9abe",
+    "kubernetes-1.35.0/vendor/github.com/x448/float16/LICENSE": "a555f1194fdac34da70fb416968f7e2217b02352c26c1eac2fa45fcb4290ae8d",
+    "kubernetes-1.35.0/vendor/github.com/xiang90/probing/LICENSE": "bf9960acb1d86d81c0cb2724f7713f525e43fd8158b95c0898ca0d1f45afea8e",
+    "kubernetes-1.35.0/vendor/github.com/xlab/treeprint/LICENSE": "52323e7c7c14ed38010ab5879499eb2afd4abcce543750d0c3faf28d83c8d862",
+    "kubernetes-1.35.0/vendor/go.etcd.io/bbolt/LICENSE": "c15d721c37e277a11584547de6d618541501f7aa10c4e32a945a4f9ff36cb0f6",
+    "kubernetes-1.35.0/vendor/go.etcd.io/etcd/api/v3/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/go.etcd.io/etcd/client/pkg/v3/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/go.etcd.io/etcd/client/v3/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/go.etcd.io/etcd/pkg/v3/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/go.etcd.io/etcd/server/v3/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/go.etcd.io/raft/v3/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/auto/sdk/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/contrib/instrumentation/github.com/emicklei/go-restful/otelrestful/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/metric/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/sdk/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/trace/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.opentelemetry.io/proto/otlp/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/go.uber.org/goleak/LICENSE": "cea390bdf643a06fbdd99fbab18c50e82c34e7bead0d55bf1168bd0d65b9fa32",
+    "kubernetes-1.35.0/vendor/go.uber.org/multierr/LICENSE.txt": "dcdabe03bef2382a130640d1c3a4cd5ec42aba1035095c38272fde694eb72405",
+    "kubernetes-1.35.0/vendor/go.uber.org/zap/LICENSE": "7de716e70addb64f9305298ef32a9dd68e40d5b3095a5d868ba4461404dbfbcf",
+    "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v2/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v2/LICENSE.libyaml": "a94710b55e03b5285f77d048c5ba61bb9d6ee04a06c0eb90e68821e11b0c707a",
+    "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v2/NOTICE": "f6c2dd3a67b576eafb89b80200b8b1627230bf3821a0c14cb99a22ac19107d00",
+    "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v3/LICENSE": "d18f6323b71b0b768bb5e9616e36da390fbd39369a81807cca352de4e4e6aa0b",
+    "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v3/NOTICE": "f6c2dd3a67b576eafb89b80200b8b1627230bf3821a0c14cb99a22ac19107d00",
+    "kubernetes-1.35.0/vendor/golang.org/x/crypto/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/crypto/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/exp/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/exp/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/mod/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/mod/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/net/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/net/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/oauth2/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/sync/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/sync/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/sys/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/sys/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/term/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/term/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/text/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/text/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/time/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/time/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/golang.org/x/tools/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "kubernetes-1.35.0/vendor/golang.org/x/tools/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/google.golang.org/genproto/googleapis/api/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/google.golang.org/genproto/googleapis/rpc/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/google.golang.org/grpc/AUTHORS": "627c695f80fdac6412d66e6ad4160a4acb41923ca7ee3fd7e112e105f0ff46b9",
+    "kubernetes-1.35.0/vendor/google.golang.org/grpc/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/google.golang.org/grpc/NOTICE.txt": "693ff28ec216d5112ac1bbfe64ef539005867d1c7bd427b57d579683293b947f",
+    "kubernetes-1.35.0/vendor/google.golang.org/protobuf/LICENSE": "4835612df0098ca95f8e7d9e3bffcb02358d435dbb38057c844c99d7f725eb20",
+    "kubernetes-1.35.0/vendor/google.golang.org/protobuf/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/gopkg.in/evanphx/json-patch.v4/LICENSE": "9cb8ce7ebecf456a156e04c999c32b2eeafb3f7d7e05b9435ac8829d6e0bf734",
+    "kubernetes-1.35.0/vendor/gopkg.in/go-jose/go-jose.v2/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/gopkg.in/go-jose/go-jose.v2/json/LICENSE": "dd26a7abddd02e2d0aba97805b31f248ef7835d9e10da289b22e3b8ab78b324d",
+    "kubernetes-1.35.0/vendor/gopkg.in/inf.v0/LICENSE": "050855d9ceedf916a9e9f30d20c6f61a484448d2c2ed5810934bc8aef43861b4",
+    "kubernetes-1.35.0/vendor/gopkg.in/natefinch/lumberjack.v2/LICENSE": "9622cbfd055d92991dcf523a256840424cc6356eab93beb4a93a973dec046492",
+    "kubernetes-1.35.0/vendor/gopkg.in/yaml.v3/LICENSE": "d18f6323b71b0b768bb5e9616e36da390fbd39369a81807cca352de4e4e6aa0b",
+    "kubernetes-1.35.0/vendor/gopkg.in/yaml.v3/NOTICE": "f6c2dd3a67b576eafb89b80200b8b1627230bf3821a0c14cb99a22ac19107d00",
+    "kubernetes-1.35.0/vendor/k8s.io/gengo/v2/LICENSE": "5f52a7f9e6a13f7ce4ec84fe72fbf1f7a9827bee85dd991026aaaccfe2bd655c",
+    "kubernetes-1.35.0/vendor/k8s.io/klog/v2/LICENSE": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json/AUTHORS": "5aa3167c44245f0b12b27195d85c6a8c8e067cfdd511059daa4d7b3c5b232129",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json/LICENSE": "14a34c4db2d21bf9cf80d028b802cd22fed9bf597a6c2db7ce30ee6ffd04967a",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/internal/third_party/govalidator/LICENSE": "012d0f6caf604aedba723982c0d8a28f664ecd957de5131bc22c87a0d36b7115",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/errors/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/spec/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/spec/license.go": "bd0d24eb9e8f26613377e396ba59d9713630d9a020ac9258b783b751b7a1289b",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/strfmt/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/validate/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/k8s.io/system-validators/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/k8s.io/utils/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "kubernetes-1.35.0/vendor/k8s.io/utils/inotify/LICENSE": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067",
+    "kubernetes-1.35.0/vendor/k8s.io/utils/inotify/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/k8s.io/utils/internal/third_party/forked/golang/LICENSE": "dd26a7abddd02e2d0aba97805b31f248ef7835d9e10da289b22e3b8ab78b324d",
+    "kubernetes-1.35.0/vendor/k8s.io/utils/internal/third_party/forked/golang/PATENTS": "96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/apiserver-network-proxy/konnectivity-client/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/json/LICENSE": "ef523ecf6292d4b80e02e6003dcbaf386e774efe70e8607ad762b1437d1f383b",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/knftables/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/kustomize/api/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/kustomize/kustomize/v5/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/kustomize/kyaml/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/randfill/LICENSE": "fafd604c0c068855ab2ec82d6d962d21fb0d08e13085f01ac4a8463053fa1138",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/randfill/NOTICE": "69b2d8ca988fc62b41cd6217562c7804aed88826c393f40512e22e4aaa5ea38f",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/structured-merge-diff/v6/LICENSE": "b40930bbcf80744c86c46a12bc9da056641d722716c378f5659b9e555ef833e1",
+    "kubernetes-1.35.0/vendor/sigs.k8s.io/yaml/LICENSE": "5dc79da695aea39a47245008a168e3f7d461b686da8bec299fd55fee0393cbcc"
+  },
+  "modules": [
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/MakeNowJust/heredoc/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/MakeNowJust/heredoc/LICENSE"
+      ],
+      "module": "github.com/MakeNowJust/heredoc",
+      "version": "v1.0.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/beorn7/perks/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/beorn7/perks/LICENSE"
+      ],
+      "module": "github.com/beorn7/perks",
+      "version": "v1.0.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/blang/semver/v4/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/blang/semver/v4/LICENSE"
+      ],
+      "module": "github.com/blang/semver/v4",
+      "version": "v4.0.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/cespare/xxhash/v2/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/cespare/xxhash/v2/LICENSE.txt"
+      ],
+      "module": "github.com/cespare/xxhash/v2",
+      "version": "v2.3.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/chai2010/gettext-go/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/chai2010/gettext-go/LICENSE"
+      ],
+      "module": "github.com/chai2010/gettext-go",
+      "version": "v1.0.2"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/davecgh/go-spew/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/davecgh/go-spew/LICENSE"
+      ],
+      "module": "github.com/davecgh/go-spew",
+      "version": "v1.1.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/distribution/reference/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/distribution/reference/LICENSE"
+      ],
+      "module": "github.com/distribution/reference",
+      "version": "v0.6.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/emicklei/go-restful/v3/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/emicklei/go-restful/v3/LICENSE"
+      ],
+      "module": "github.com/emicklei/go-restful/v3",
+      "version": "v3.12.2"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/exponent-io/jsonpath/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/exponent-io/jsonpath/LICENSE"
+      ],
+      "module": "github.com/exponent-io/jsonpath",
+      "version": "v0.0.0-20210407135951-1de76d718b3f"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/fatih/camelcase/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/fatih/camelcase/LICENSE.md"
+      ],
+      "module": "github.com/fatih/camelcase",
+      "version": "v1.0.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/fxamacker/cbor/v2/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/fxamacker/cbor/v2/LICENSE"
+      ],
+      "module": "github.com/fxamacker/cbor/v2",
+      "version": "v2.9.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/go-errors/errors/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/go-errors/errors/LICENSE.MIT"
+      ],
+      "module": "github.com/go-errors/errors",
+      "version": "v1.4.2"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/go-logr/logr/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/go-logr/logr/LICENSE"
+      ],
+      "module": "github.com/go-logr/logr",
+      "version": "v1.4.3"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/go-openapi/jsonpointer/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/go-openapi/jsonpointer/LICENSE"
+      ],
+      "module": "github.com/go-openapi/jsonpointer",
+      "version": "v0.21.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/go-openapi/jsonreference/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/go-openapi/jsonreference/LICENSE"
+      ],
+      "module": "github.com/go-openapi/jsonreference",
+      "version": "v0.20.2"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/go-openapi/swag/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/go-openapi/swag/LICENSE"
+      ],
+      "module": "github.com/go-openapi/swag",
+      "version": "v0.23.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/google/btree/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/google/btree/LICENSE"
+      ],
+      "module": "github.com/google/btree",
+      "version": "v1.1.3"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/google/gnostic-models/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/google/gnostic-models/LICENSE"
+      ],
+      "module": "github.com/google/gnostic-models",
+      "version": "v0.7.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/google/uuid/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/google/uuid/LICENSE"
+      ],
+      "module": "github.com/google/uuid",
+      "version": "v1.6.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/gorilla/websocket/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/gorilla/websocket/AUTHORS",
+        "kubernetes-1.35.0/vendor/github.com/gorilla/websocket/LICENSE"
+      ],
+      "module": "github.com/gorilla/websocket",
+      "version": "v1.5.4-0.20250319132907-e064f32e3674"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/gregjones/httpcache/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/gregjones/httpcache/LICENSE.txt"
+      ],
+      "module": "github.com/gregjones/httpcache",
+      "version": "v0.0.0-20190611155906-901d90724c79"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/jonboulle/clockwork/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/jonboulle/clockwork/LICENSE"
+      ],
+      "module": "github.com/jonboulle/clockwork",
+      "version": "v0.5.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/josharian/intern/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/josharian/intern/license.md"
+      ],
+      "module": "github.com/josharian/intern",
+      "version": "v1.0.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/json-iterator/go/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/json-iterator/go/LICENSE"
+      ],
+      "module": "github.com/json-iterator/go",
+      "version": "v1.1.12"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/liggitt/tabwriter/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/liggitt/tabwriter/LICENSE"
+      ],
+      "module": "github.com/liggitt/tabwriter",
+      "version": "v0.0.0-20181228230101-89fcab3d43de"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/lithammer/dedent/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/lithammer/dedent/LICENSE"
+      ],
+      "module": "github.com/lithammer/dedent",
+      "version": "v1.1.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/mailru/easyjson/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/mailru/easyjson/LICENSE"
+      ],
+      "module": "github.com/mailru/easyjson",
+      "version": "v0.7.7"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/mitchellh/go-wordwrap/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/mitchellh/go-wordwrap/LICENSE.md"
+      ],
+      "module": "github.com/mitchellh/go-wordwrap",
+      "version": "v1.0.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/moby/spdystream/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/moby/spdystream/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/moby/spdystream/NOTICE"
+      ],
+      "module": "github.com/moby/spdystream",
+      "version": "v0.5.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/moby/term/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/moby/term/LICENSE"
+      ],
+      "module": "github.com/moby/term",
+      "version": "v0.5.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/modern-go/concurrent/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/modern-go/concurrent/LICENSE"
+      ],
+      "module": "github.com/modern-go/concurrent",
+      "version": "v0.0.0-20180306012644-bacd9c7ef1dd"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/modern-go/reflect2/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/modern-go/reflect2/LICENSE"
+      ],
+      "module": "github.com/modern-go/reflect2",
+      "version": "v1.0.3-0.20250322232337-35a7c28c31ee"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/monochromegane/go-gitignore/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/monochromegane/go-gitignore/LICENSE"
+      ],
+      "module": "github.com/monochromegane/go-gitignore",
+      "version": "v0.0.0-20200626010858-205db1a8cc00"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/munnerz/goautoneg/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/munnerz/goautoneg/LICENSE"
+      ],
+      "module": "github.com/munnerz/goautoneg",
+      "version": "v0.0.0-20191010083416-a7dc8b61c822"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/mxk/go-flowrate/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/mxk/go-flowrate/LICENSE"
+      ],
+      "module": "github.com/mxk/go-flowrate",
+      "version": "v0.0.0-20140419014527-cca7078d478f"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/opencontainers/go-digest/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/opencontainers/go-digest/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/opencontainers/go-digest/LICENSE.docs"
+      ],
+      "module": "github.com/opencontainers/go-digest",
+      "version": "v1.0.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/peterbourgon/diskv/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/peterbourgon/diskv/LICENSE"
+      ],
+      "module": "github.com/peterbourgon/diskv",
+      "version": "v2.0.1+incompatible"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/pmezard/go-difflib/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/pmezard/go-difflib/LICENSE"
+      ],
+      "module": "github.com/pmezard/go-difflib",
+      "version": "v1.0.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/client_golang/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/client_golang/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/client_golang/NOTICE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/client_golang/internal/github.com/golang/gddo/LICENSE"
+      ],
+      "module": "github.com/prometheus/client_golang",
+      "version": "v1.23.2"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/client_model/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/client_model/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/client_model/NOTICE"
+      ],
+      "module": "github.com/prometheus/client_model",
+      "version": "v0.6.2"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/common/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/common/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/common/NOTICE"
+      ],
+      "module": "github.com/prometheus/common",
+      "version": "v0.66.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/prometheus/procfs/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/procfs/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/prometheus/procfs/NOTICE"
+      ],
+      "module": "github.com/prometheus/procfs",
+      "version": "v0.16.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/russross/blackfriday/v2/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/russross/blackfriday/v2/LICENSE.txt"
+      ],
+      "module": "github.com/russross/blackfriday/v2",
+      "version": "v2.1.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/spf13/cobra/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/spf13/cobra/LICENSE.txt"
+      ],
+      "module": "github.com/spf13/cobra",
+      "version": "v1.10.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/spf13/pflag/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/spf13/pflag/LICENSE"
+      ],
+      "module": "github.com/spf13/pflag",
+      "version": "v1.0.9"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/x448/float16/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/x448/float16/LICENSE"
+      ],
+      "module": "github.com/x448/float16",
+      "version": "v0.8.4"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/github.com/xlab/treeprint/LICENSE",
+        "kubernetes-1.35.0/vendor/github.com/xlab/treeprint/LICENSE"
+      ],
+      "module": "github.com/xlab/treeprint",
+      "version": "v1.2.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/metric/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/sdk/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/trace/LICENSE",
+        "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/LICENSE",
+        "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/LICENSE",
+        "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc/LICENSE",
+        "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/metric/LICENSE",
+        "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/sdk/LICENSE",
+        "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/trace/LICENSE"
+      ],
+      "module": "go.opentelemetry.io/otel",
+      "version": "v1.36.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/go.opentelemetry.io/otel/trace/LICENSE",
+        "kubernetes-1.35.0/vendor/go.opentelemetry.io/otel/trace/LICENSE"
+      ],
+      "module": "go.opentelemetry.io/otel/trace",
+      "version": "v1.36.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/go.yaml.in/yaml/v2/LICENSE",
+        "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v2/LICENSE",
+        "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v2/LICENSE.libyaml",
+        "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v2/NOTICE"
+      ],
+      "module": "go.yaml.in/yaml/v2",
+      "version": "v2.4.3"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/go.yaml.in/yaml/v3/LICENSE",
+        "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v3/LICENSE",
+        "kubernetes-1.35.0/vendor/go.yaml.in/yaml/v3/NOTICE"
+      ],
+      "module": "go.yaml.in/yaml/v3",
+      "version": "v3.0.4"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/net/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/net/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/net/PATENTS"
+      ],
+      "module": "golang.org/x/net",
+      "version": "v0.47.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/oauth2/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/oauth2/LICENSE"
+      ],
+      "module": "golang.org/x/oauth2",
+      "version": "v0.30.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/sync/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/sync/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/sync/PATENTS"
+      ],
+      "module": "golang.org/x/sync",
+      "version": "v0.18.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/sys/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/sys/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/sys/PATENTS"
+      ],
+      "module": "golang.org/x/sys",
+      "version": "v0.38.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/term/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/term/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/term/PATENTS"
+      ],
+      "module": "golang.org/x/term",
+      "version": "v0.37.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/text/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/text/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/text/PATENTS"
+      ],
+      "module": "golang.org/x/text",
+      "version": "v0.31.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/golang.org/x/time/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/time/LICENSE",
+        "kubernetes-1.35.0/vendor/golang.org/x/time/PATENTS"
+      ],
+      "module": "golang.org/x/time",
+      "version": "v0.9.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/google.golang.org/protobuf/LICENSE",
+        "kubernetes-1.35.0/vendor/google.golang.org/protobuf/LICENSE",
+        "kubernetes-1.35.0/vendor/google.golang.org/protobuf/PATENTS"
+      ],
+      "module": "google.golang.org/protobuf",
+      "version": "v1.36.8"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/evanphx/json-patch.v4/LICENSE",
+        "kubernetes-1.35.0/vendor/gopkg.in/evanphx/json-patch.v4/LICENSE"
+      ],
+      "module": "gopkg.in/evanphx/json-patch.v4",
+      "version": "v4.13.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/inf.v0/LICENSE",
+        "kubernetes-1.35.0/vendor/gopkg.in/inf.v0/LICENSE"
+      ],
+      "module": "gopkg.in/inf.v0",
+      "version": "v0.9.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/gopkg.in/yaml.v3/LICENSE",
+        "kubernetes-1.35.0/vendor/gopkg.in/yaml.v3/LICENSE",
+        "kubernetes-1.35.0/vendor/gopkg.in/yaml.v3/NOTICE"
+      ],
+      "module": "gopkg.in/yaml.v3",
+      "version": "v3.0.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/api/LICENSE"
+      ],
+      "module": "k8s.io/api",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/apimachinery/LICENSE",
+        "kubernetes-1.35.0/staging/src/k8s.io/apimachinery/third_party/forked/golang/LICENSE",
+        "kubernetes-1.35.0/staging/src/k8s.io/apimachinery/third_party/forked/golang/PATENTS"
+      ],
+      "module": "k8s.io/apimachinery",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/cli-runtime/LICENSE"
+      ],
+      "module": "k8s.io/cli-runtime",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/client-go/LICENSE",
+        "kubernetes-1.35.0/staging/src/k8s.io/client-go/third_party/forked/golang/LICENSE",
+        "kubernetes-1.35.0/staging/src/k8s.io/client-go/third_party/forked/golang/PATENTS"
+      ],
+      "module": "k8s.io/client-go",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/component-base/LICENSE"
+      ],
+      "module": "k8s.io/component-base",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/component-helpers/LICENSE"
+      ],
+      "module": "k8s.io/component-helpers",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/k8s.io/klog/v2/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/klog/v2/LICENSE"
+      ],
+      "module": "k8s.io/klog/v2",
+      "version": "v2.130.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/k8s.io/kube-openapi/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/k8s.io/kube-openapi/pkg/internal/third_party/govalidator/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json/AUTHORS",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/internal/third_party/go-json-experiment/json/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/internal/third_party/govalidator/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/errors/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/spec/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/spec/license.go",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/strfmt/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/kube-openapi/pkg/validation/validate/LICENSE"
+      ],
+      "module": "k8s.io/kube-openapi",
+      "version": "v0.0.0-20250910181357-589584f1c912"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/kubectl/LICENSE"
+      ],
+      "module": "k8s.io/kubectl",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/staging/src/k8s.io/metrics/LICENSE"
+      ],
+      "module": "k8s.io/metrics",
+      "version": "(devel)"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/k8s.io/utils/LICENSE",
+        "kubernetes-1.35.0/LICENSES/vendor/k8s.io/utils/internal/third_party/forked/golang/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/utils/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/utils/inotify/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/utils/inotify/PATENTS",
+        "kubernetes-1.35.0/vendor/k8s.io/utils/internal/third_party/forked/golang/LICENSE",
+        "kubernetes-1.35.0/vendor/k8s.io/utils/internal/third_party/forked/golang/PATENTS"
+      ],
+      "module": "k8s.io/utils",
+      "version": "v0.0.0-20251002143259-bc988d571ff4"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/json/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/json/LICENSE"
+      ],
+      "module": "sigs.k8s.io/json",
+      "version": "v0.0.0-20250730193827-2d320260d730"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/kustomize/api/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/kustomize/api/LICENSE"
+      ],
+      "module": "sigs.k8s.io/kustomize/api",
+      "version": "v0.20.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/kustomize/kustomize/v5/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/kustomize/kustomize/v5/LICENSE"
+      ],
+      "module": "sigs.k8s.io/kustomize/kustomize/v5",
+      "version": "v5.7.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/kustomize/kyaml/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/kustomize/kyaml/LICENSE"
+      ],
+      "module": "sigs.k8s.io/kustomize/kyaml",
+      "version": "v0.20.1"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/randfill/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/randfill/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/randfill/NOTICE"
+      ],
+      "module": "sigs.k8s.io/randfill",
+      "version": "v1.0.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/structured-merge-diff/v6/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/structured-merge-diff/v6/LICENSE"
+      ],
+      "module": "sigs.k8s.io/structured-merge-diff/v6",
+      "version": "v6.3.0"
+    },
+    {
+      "legalPaths": [
+        "kubernetes-1.35.0/LICENSES/vendor/sigs.k8s.io/yaml/LICENSE",
+        "kubernetes-1.35.0/vendor/sigs.k8s.io/yaml/LICENSE"
+      ],
+      "module": "sigs.k8s.io/yaml",
+      "version": "v1.6.0"
+    }
+  ],
+  "noticeSHA256": "c1d89917a96568bbf2bb293f2ab64ed5f861a6515753312f9ee4e7389f85ef57",
+  "platforms": {
+    "amd64": {
+      "binarySHA256": "a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989",
+      "bytes": 58597560,
+      "layer": "sha256:4c33bd29e7e62c6c373e45bfa715bf77499aefd262ed79ab01dc96077257d108",
+      "manifest": "sha256:3aa73a9c4cf5a830a02ee108238011b7f8d9084b9b88432b7851e489420bacc6",
+      "publishedChecksum": "https://dl.k8s.io/release/v1.35.0/bin/linux/amd64/kubectl.sha256"
+    },
+    "arm64": {
+      "binarySHA256": "58f82f9fe796c375c5c4b8439850b0f3f4d401a52434052f2df46035a8789e25",
+      "bytes": 55247032,
+      "layer": "sha256:f23633cd968939d9887cd168421f1ade8ff557d9ee5b2302866d1e8968e7ed0d",
+      "manifest": "sha256:db2a69640a0b58e8577367b3964d3c19a38d84644ad30a9e65be19990a7cec03",
+      "publishedChecksum": "https://dl.k8s.io/release/v1.35.0/bin/linux/arm64/kubectl.sha256"
+    }
+  },
+  "schema": 1,
+  "sources": [
+    {
+      "bytes": 42076423,
+      "sha256": "ed32a4da18f41f8cde7d8484afafc76b6a008915425f69440228d8e63d3f420d",
+      "url": "https://codeload.github.com/kubernetes/kubernetes/tar.gz/refs/tags/v1.35.0"
+    },
+    {
+      "bytes": 31983405,
+      "sha256": "22a5fd0a91efcd28a1b0537106b9959b2804b61f59c3758b51e8e5429c1a954f",
+      "url": "https://dl.google.com/go/go1.25.5.src.tar.gz"
+    }
+  ],
+  "toolchain": "go1.25.5",
+  "version": "v1.35.0"
+}

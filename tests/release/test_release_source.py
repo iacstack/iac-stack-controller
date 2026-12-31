@@ -151,6 +151,7 @@ class SourcePromotion(unittest.TestCase):
             shutil.copyfile(ROOT/".github/ci"/name, ci/name)
         self.script = ci/"release-bundle.sh"
         (self.root/"scripts").mkdir()
+        shutil.copyfile(ROOT/"scripts/release_profile.py", self.root/"scripts/release_profile.py")
         # Approval exists only in this isolated synthetic fixture, never the repo record.
         (self.root/"scripts/check-license.py").write_text("raise SystemExit(0)\n")
         (self.root/"licensing").mkdir()

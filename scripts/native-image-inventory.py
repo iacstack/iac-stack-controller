@@ -36,6 +36,8 @@ def inventory(target, config, arch):
                            preexec_fn=verify["limited_export"])
             stream.seek(0)
             binaries = ["usr/local/bin/" + name for name in ("terraform", "tofu", "iacstack")]
+            if target != "controller":
+                binaries.append("usr/local/bin/kubectl")
             inputs = {}
             if target != "controller":
                 inputs["runtime.py"] = root / "scripts/reference/runtime.py"
@@ -64,6 +66,9 @@ def inventory(target, config, arch):
         hashes = {p: reader.digest(p) for p in binaries if reader.digest(p)}
         if target != "controller":
             require(hashes.get(binaries[2]), "Missing runner CLI")
+            hashes["usr/share/licenses/iacstack/kubectl-NOTICES.txt"] = hashlib.sha256(
+                reader.read("usr/share/licenses/iacstack/kubectl-NOTICES.txt") or b"").hexdigest()
+            verify["check_kubectl"](hashes, arch, root)
         if target in ("runner-terraform", "runner-opentofu"):
             engine = target.removeprefix("runner-")
             observed = json.loads((root / "licensing/native/observed-images.json").read_bytes())

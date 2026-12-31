@@ -2,5 +2,7 @@ from fleet import measure
 
 
 def exercise(cfg):
-    # Run the same byte checks under both feature profiles.
-    measure(cfg, True)
+    count = measure(cfg, True)
+    # 12 finite bounds, +Inf, sum and count per scope on both leaders.
+    assert count == 30
+    print("PASS bounded series", count)

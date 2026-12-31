@@ -2,12 +2,13 @@
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 import json
+import re
 import time
 
 import benchmark as b
 import lab as l
 import live as v
-from rfc_kind import NS, EXEC, get, patch, wait
+from rfc_kind import NS, EXEC, get, k, patch, wait
 
 
 def stacks():
@@ -28,6 +29,58 @@ def sample(stage):
     b.sample(stage)
     row = json.loads((b.OUT / "samples.jsonl").read_text().splitlines()[-1])
     print("metrics", json.dumps(row, sort_keys=True))
+
+
+def observations_at_rest(seq):
+    # Unlike the default kubectl printer, retain managedFields in the size sample.
+    raw = k("-n", NS, "get", "iacstacks", "--show-managed-fields", "-o", "json").stdout
+    items = json.loads(raw)["items"]
+    assert len(items) == 100
+
+    def size(data):
+        return len(json.dumps(data, separators=(",", ":"), ensure_ascii=False).encode())
+
+    status_max = max(size(s["status"]) for s in items)
+    object_max = max(size(s) for s in items)
+    print("snapshot", seq, "sample_count", len(items), "max_status", status_max, "max_object", object_max)
+    assert status_max <= 512 << 10 and object_max <= 1 << 20
+
+    # The two leaders serve the same successful workload. Compare only the
+    # new families, without exposing the payload or any unexpected labels.
+    raw = k("get", "--raw", f"/api/v1/namespaces/{NS}/pods/{v.leader()}:8080/proxy/metrics").stdout
+    assert "iacstack_" in raw
+    series = set()
+    for line in raw.splitlines():
+        if line.startswith("iacstack_rejections_total"):
+            raise AssertionError("unexpected rejection in successful workload")
+        if not line.startswith("iacstack_candidate_bytes"):
+            continue
+        key, value = line.split()[:2]
+        family, labels = key[:-1].split("{")
+        assert family in {"iacstack_candidate_bytes_" + suffix for suffix in ("bucket", "count", "sum")}
+        fields = dict(re.findall(r'([a-zA-Z_]+)="([^"]*)"', labels))
+        assert fields["scope"] in ("status", "object")
+        assert set(fields) == ({"scope", "le"} if family.endswith("_bucket") else {"scope"})
+        if "le" in fields:
+            assert fields["le"] == "+Inf" or float(fields["le"]) > 0
+        if family.endswith("_count"):
+            assert float(value) > 0
+        series.add(key)
+    print("snapshot", seq, "series", len(series))
+    return series
+
+
+def failure_categories():
+    # Never emit a log, command, token or exception text from the runner.
+    labels = {"claim rejeitado pela intenção vigente": "rejected",
+              "prazo para obter o claim expirou": "deadline",
+              "não foi possível confirmar o claim na API Kubernetes": "unconfirmed"}
+    for pod in get("pod", namespace=EXEC)["items"]:
+        for cs in pod.get("status", {}).get("containerStatuses", []):
+            if cs.get("state", {}).get("terminated", {}).get("exitCode", 0):
+                tail = k("-n", EXEC, "logs", pod["metadata"]["name"], "-c", cs["name"],
+                         "--tail=60", fail=False).stdout
+                print("claim categories", sorted(code for key, code in labels.items() if key in tail))
 
 
 def wave(names, seq, enabled):
@@ -95,7 +148,7 @@ def wave(names, seq, enabled):
     return states
 
 
-def measure(cfg, enabled):
+def run_waves(cfg, enabled):
     if enabled:
         v.features(cfg)
     wait(lambda: get("deployment", "candidate")["status"].get("readyReplicas") == 2)
@@ -103,7 +156,9 @@ def measure(cfg, enabled):
     names = ["compose-fleet-x" + str(i) for i in range(100)]
     footprint(0)
     first = wave(names, 1, enabled)
+    series = observations_at_rest(1)
     last = wave(names, 2, enabled)
+    assert observations_at_rest(2) == series
     for n in names:
         assert all(first[n][k] == last[n][k] for k in ("lineage", "target", "uid"))
         assert last[n]["serial"] > first[n]["serial"]
@@ -118,7 +173,21 @@ def measure(cfg, enabled):
         assert not changes
     assert b.state_items(names) == last
     print("PASS 100 creations + 100 updates", enabled)
+    return len(series)
+
+
+def measure(cfg, enabled):
+    try:
+        return run_waves(cfg, enabled)
+    except Exception:
+        try:
+            failure_categories()
+        except Exception:
+            print("claim categories unavailable")
+        raise
 
 
 def exercise(cfg):
-    measure(cfg, False)
+    count = measure(cfg, False)
+    assert count == 0
+    print("PASS bounded series", count)

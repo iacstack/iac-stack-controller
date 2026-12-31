@@ -70,6 +70,12 @@ web-stack  Ready                   Approved   In sync   —             6m
 - [ ] Align failure and wait reasons, owner and next action. Distinguish age since creation, condition age and last observation. Preserve distinct meanings for stale, unknown, absent and not applicable. Keep identifiers, hashes and timestamps intact where already unambiguous. Bound metric labels explicitly without losing known reasons to Unknown. Do not require customer workflow changes.
 - [ ] Verify each changed mapping with focused cases and list the additional findings and their disposition in the implementation PR. Keep the compact view small; put supporting evidence in the detailed view.
 
+### Adoption report for MCP and Backstage v0.5.1
+
+- [ ] After implementation, publish a versioned Markdown crosswalk in the implementation PR. Identify the tested commit, old and new JSON paths and values, producer, precedence, freshness rules, actor, action and meaning. Distinguish verified behavior from proposals and gaps.
+- [ ] Show sanitized inputs and expected CLI, structured MCP and Backstage views side by side. Cover approval, delivery, authorization, drift and recovery, policy, retry, closure, outputs and missing or stale evidence. Include fallback rules for older Controllers and reusable acceptance cases. Never substitute a diagnostic reason for an action: a healthy Ready/Verified Composition with no outstanding work needs no operator action.
+- [ ] Link the report for both consumers. Backstage implementation follows v0.5.0, and neither consumer release is required for this patch.
+
 ### Migration and acceptance
 
 Direct renames of ambiguous status fields and values are in scope during pre-1.0. Do not require parallel legacy spellings solely for compatibility. Document old → new mappings and any breaking changes in JSON, filters, CRD printer columns, dashboards and integrations. Define mixed-version behavior and rollback for stored objects before shipping. Preserve unrelated commands, authorization gates and workflow contracts.

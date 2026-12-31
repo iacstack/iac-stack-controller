@@ -58,6 +58,7 @@ def admission():
 
 
 def exercise(cfg):
+    v.features(cfg)
     commit = parents.configure(cfg, lambda *args: None)
     config = f"/api/v1/namespaces/{NS}/configmaps/"
     transport.permission(c.WRITER, "capabilities-reader", [
@@ -70,11 +71,17 @@ def exercise(cfg):
         catalog = json.loads(call("GET", config + c.AUDIENCE, 200)["data"]["catalog.json"])
         rev = catalog["configRevision"]
         now = datetime.now(timezone.utc)
-        for expired, sample in [(now + timedelta(minutes=4), caps), (now, dict(caps, composition="disabled"))]:
+        assert caps["schema"] == "iacstack.io/capabilities/v1"
+        print("discovery", {field: caps.get(field) for field in
+              ("schema", "controllerVersion", "composition", "catalog", "history", "outputContracts", "readyUntil")},
+              "revision matches", caps["configRevision"] == rev)
+        for expired, sample in [(now + timedelta(minutes=4), caps), (now, dict(caps, composition="disabled")),
+                                (now, dict(caps, outputContracts="disabled"))]:
             if transport.allowed(sample, rev, expired):
                 raise AssertionError("submission should be disabled")
         assert not any(row[1] == "POST" for row in log)
         assert transport.allowed(caps, rev, now)
+        print("PASS expired, disabled and composition-only refused without POST")
         item = next(it for it in catalog["entries"] if it["name"] == "single")
         doc = l.obj("IaCStackComposition", "cut", spec=dict(
             suspend=True, templateRef={k: item[k] for k in ("name", "version", "digest")},
@@ -89,6 +96,8 @@ def exercise(cfg):
             parent = call("GET", api + "/cut", 200)
             uid = parent["metadata"]["uid"]
             assert parent["spec"] == doc["spec"]
+            assert parent["metadata"]["namespace"] == NS and parent["metadata"]["name"] == "cut"
+            print("PASS discarded response exact readback", uid, parent["metadata"]["resourceVersion"])
             initial = wait(lambda: c.members(uid))
             assert len(initial) == 1
             child = next(iter(initial))
@@ -96,7 +105,8 @@ def exercise(cfg):
             assert c.state("cut")["reason"] == "Reserved"
             v.replace_leader()
             assert c.members(uid) == initial and c.state("cut")["reason"] == "Reserved"
-            assert not run(child)
+            assert get("iacstack", child)["spec"]["suspend"] and not run(child) and not l.data(child)
+            assert get(c.PARENT, "cut")["metadata"]["uid"] == uid
             print("PASS staged across restart", uid, initial[child])
         finally:
             events.ungate()
@@ -113,5 +123,6 @@ def exercise(cfg):
         assert other != uid
         assert [record[3] for record in log if record[1] == "POST"] == [403, 201, 409]
         assert all(record[2] == api for record in log if record[1] == "POST")
-        assert not run(child) and not l.data(child)
+        assert v.uid(child) == initial[child] and not run(child) and not l.data(child)
+        assert get("iacstack", child)["spec"]["suspend"]
         print("PASS single endpoint, no retry on UID change", uid, other)

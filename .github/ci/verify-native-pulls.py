@@ -34,7 +34,8 @@ with tempfile.TemporaryDirectory() as directory:
         layout = home / target
         run("oras", "cp", "--to-oci-layout", ref + "@" + expected, str(layout) + ":checked")
         for arch in oci["ARCHES"]:
-            config, _ = oci["inspect"](layout, arch, joined=True, expected=expected, revision=receipt["source_sha"])
+            config, _ = oci["inspect"](layout, arch, joined=True, expected=expected,
+                                       revision=receipt["source_sha"], pulled=True)
             local = "iacstack-review-" + target + ":" + arch
             run("skopeo", "--override-arch", arch, "copy", "oci:" + str(layout) + ":checked", "docker-daemon:" + local)
             info, = json.loads(run("docker", "inspect", local))

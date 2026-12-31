@@ -111,6 +111,8 @@ The stable release must be understandable and usable by new adopters, with indep
 
 After v0.9.0, position **IaC Stack** as the umbrella product and present the Controller, operator CLI, Backstage plugin, MCP and independent optional IaC Policy Gate as one coherent portfolio. Extract the `kubectl iacstack` operator CLI into a dedicated repository with reviewed shared contracts, compatibility, migration, independent release workflow and continued support for current commands, artifacts and installation routes. Align English and Portuguese documentation, public positioning, diagrams, entrypoints and the supervised delivery process across the portfolio. The v0.9.0 and Backstage v0.5.0 development scopes remain unchanged.
 
+Normalize operational status across the Controller, CLI, Backstage and MCP. Separate human approval from delivery and technical authorization, show the next action in compact status, and use `DriftDetected` consistently for Stack and Composition. Direct pre-1.0 status renames are in scope with documented migration and qualification. See [status vocabulary and acceptance](roadmap-v0.9.1-portfolio-cli.md#3-one-operational-status-vocabulary).
+
 **Full planned scope, non-goals and acceptance:** [v0.9.1 portfolio and operator CLI roadmap](roadmap-v0.9.1-portfolio-cli.md). This explicitly prioritized follow-up is not an approved technical design, runtime claim, or instruction to create a new repository today.
 
 ## Related records and historical planning

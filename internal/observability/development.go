@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"strings"
 	"time"
 
@@ -30,7 +31,7 @@ func observedEngine(binding Data) string {
 }
 
 func (c *HealthCollector) projections(o *unstructured.Unstructured, h Health, emit emitGauge) {
-	if object(o.Object["status"])["driftObservation"] != nil {
+	if st := object(o.Object["status"]); st["driftObservation"] != nil || st["summary"] != nil {
 		emitDrift(o, h, emit, time.Now())
 	}
 	if c.DriftConfigured != nil {
@@ -50,7 +51,14 @@ func (c *HealthCollector) projections(o *unstructured.Unstructured, h Health, em
 	if condition == nil || condition.ObservedGeneration != o.GetGeneration() || boolean(intent["deleting"]) != !o.GetDeletionTimestamp().IsZero() || !bound || !h.Current || o.GetGeneration() < 1 || integer(intent["generation"]) != o.GetGeneration() || stringValue(intent["revisionAnnotation"]) != o.GetAnnotations()[api.RevisionAnnotation] {
 		return
 	}
-	if eligible, ok := run["retryEligible"].(bool); ok && run["retryBlockedReason"] != "EvidenceUnavailable" {
+	if object(o.Object["status"])["summary"] != nil {
+		switch summary.Read(o, time.Now())["retry"] {
+		case "Available":
+			emit("retry_eligible", 1, h.Namespace, h.Stack)
+		case "Unavailable", "Scheduled":
+			emit("retry_eligible", 0, h.Namespace, h.Stack)
+		}
+	} else if eligible, ok := run["retryEligible"].(bool); ok && run["retryBlockedReason"] != "EvidenceUnavailable" {
 		emit("retry_eligible", flag(eligible), h.Namespace, h.Stack)
 	}
 	raw := stringValue(run["nextAllowedWindow"])
@@ -114,7 +122,18 @@ func (c *CheckRequestCollector) Collect(ch chan<- prometheus.Metric) {
 
 func emitDrift(o *unstructured.Unstructured, h Health, emit emitGauge, now time.Time) {
 	state := "Unknown"
-	defer func() { emit("drift_observation_state", 1, h.Namespace, h.Stack, state) }()
+	if object(o.Object["status"])["summary"] != nil {
+		state = stringValue(summary.Read(o, now)["drift"])
+		emit("drift_observation_state", 1, h.Namespace, h.Stack, state)
+		if state == "Detected" || state == "InSync" {
+			emit("drift_detected", flag(state == "Detected"), h.Namespace, h.Stack)
+		}
+		if state != "Detected" {
+			return
+		}
+	} else {
+		defer func() { emit("drift_observation_state", 1, h.Namespace, h.Stack, state) }()
+	}
 	st := object(o.Object["status"])
 	d := object(st["driftObservation"])
 	run := object(st["execution"])

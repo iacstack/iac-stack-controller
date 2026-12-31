@@ -8,6 +8,30 @@ weight: 24
 
 The operator CLI uses your authorized Kubernetes context. It is distinct from the [internal runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
 
+## Reading operational status in v0.9.1 {#operational-status}
+
+This section describes the v0.9.1 candidate. Use the guide for your installed version during rollout.
+
+```bash
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl iacstack describe web-stack -n iacstack-quickstart
+kubectl iacstack status web-stack -n iacstack-quickstart -o json
+kubectl iacstack status web-stack -n iacstack-quickstart --legacy
+```
+
+```text
+NAME       STATUS                  APPROVAL  DRIFT    NEXT ACTION  AGE
+web-stack  Awaiting authorization  Approved  Unknown  Wait         5m
+```
+
+Here a reviewer approved the current plan. The workflow still needs technical authorization. Check **Decision delivery**, **Write authorization**, **Closure** and **Effect** in `describe`. A confirmed closure can accompany failure. Verify an uncertain write at the target before considering a retry. Allowed describes policy permission. Scheduled means the Controller already owns a retry.
+
+AGE measures time since Stack creation. `list` reports CONDITION_AGE_SECONDS. `get iacstacks -o wide` includes the raw execution phase. Read `.summary` in the plugin JSON or `.status.summary` on the API object. Missing or stale evidence leaves the affected value Unknown. The dash marks explicit non-applicability or no next step.
+
+A positive current observation appears as Detected. Use `kubectl iacstack list --state drift -n iacstack-quickstart` and inspect `kubectl iacstack composition describe NAME -n NAMESPACE -o json` for DriftDetected, child counts and the next actor. Higher-priority blockers can coexist with drift. Confirm recovery from current In sync evidence. An accepted request reserves work. Use `requests` for the request phase and `history` for retained engine evidence.
+
+The default table also applies through pipes. Switch automation to `-o json` or use `--legacy` for the support keys. Keep the existing workflow and approval process. See the [field and migration guide](https://github.com/iacstack/iac-stack-controller/blob/main/docs/operational-status-v0.9.1.md) for mixed versions, rollback and consumer tests.
+
 ## Installation and prerequisites {#install}
 
 [Install the v0.9.0 CLI for Linux, Windows or macOS]({{< relref "/docs/platform-090/installation#cli" >}})
@@ -92,7 +116,7 @@ kubectl iacstack logs web-stack -n iacstack-quickstart --sequence 2 --step plan 
 kubectl iacstack artifacts web-stack -n iacstack-quickstart --sequence 2
 ```
 
-`history` and `status --sequence` return engine evidence with the same JSON shape, filtering `items` to one sequence for the latter. `nativeState` reflects the Workflow or the PipelineRun Succeeded condition. The CLI does not reconstruct readiness, approvals or infrastructure state. Plain `status` keeps the current stack JSON. Decision and retry commands reject `--sequence`.
+`history` and `status --sequence` return engine evidence with the same JSON shape, filtering `items` to one sequence for the latter. `nativeState` reflects the Workflow or the PipelineRun Succeeded condition. The CLI does not reconstruct readiness, approvals or infrastructure state. `status -o json` without a sequence returns the current Stack view. Decision and retry commands reject `--sequence`.
 
 You need read access to the stack and list access to Workflows or PipelineRuns in its recorded execution namespace. Tekton lists can contain other stacks before local filtering. Restrict namespace access because these resources can include parameters. Discovery checks the current stack UID, namespace, sequence, execution identity and binding. A collision or invalid identity stops the query. Limit engine writes to trusted components.
 

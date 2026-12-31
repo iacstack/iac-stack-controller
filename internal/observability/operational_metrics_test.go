@@ -1,7 +1,10 @@
 package observability
 
 import (
+	ex "github.com/iacstack/iac-stack-controller/internal/execution"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"testing"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -55,7 +58,7 @@ func TestFleetWaitMetricsHaveBoundedLabels(t *testing.T) {
 			"status": Data{
 				"observedGeneration": int64(2),
 				"conditions": []any{Data{
-					"type": current, "status": "True", "reason": "Waiting", "lastTransitionTime": first,
+					"type": current, "observedGeneration": int64(2), "status": "True", "reason": "Waiting", "lastTransitionTime": first,
 				}},
 				"execution": Data{
 					"workflow": "private-workflow", "phase": "Waiting",
@@ -98,4 +101,52 @@ func TestFleetWaitMetricsHaveBoundedLabels(t *testing.T) {
 		got["iacstack_oldest_wait_timestamp_seconds:workflow"] != 1767225600 {
 		t.Fatalf("unexpected waiting metrics: %v", got)
 	}
+}
+
+func TestOperationalReasonVocabulary(t *testing.T) {
+	for _, reason := range []string{"ReadOnlyDrift", "DecisionChanged", "OutputReferenceChanged", "DriftDetected", "WaitingForDependencies", "ExecutionMissing", "ClaimRejected", "OutcomeUncertain", "RetryScheduled", "InvalidSubscription", "InvalidConfiguration", "StaleSource", "QueueFull"} {
+		if boundedReason(reason) != reason {
+			t.Fatal(reason)
+		}
+	}
+	for _, reason := range []string{"", "user-supplied-value", "plan:private", "Failed-128"} {
+		if boundedReason(reason) != "Unknown" {
+			t.Fatal("unbounded reason")
+		}
+	}
+}
+
+func TestOperationalDriftMetric(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	stamp := now.Format(time.RFC3339)
+	intent := Data{"uid": "s", "stack": "app", "namespace": "team", "generation": int64(1), "operation": "apply"}
+	id := ex.AttemptIdentity(intent, 1)
+	run := Data{"intent": intent, "workflow": id.Workflow, "workflowUID": "wf", "intentHash": id.IntentHash, "sequence": int64(1), "phase": "Succeeded", "closure": "Confirmed", "finishedAt": stamp, "reason": "Verified"}
+	observation := Data{"version": "v1", "state": "Detected", "source": "Check", "evidenceUID": "check", "lastObservedAt": stamp, "observedGeneration": int64(1), "stackUID": "s", "reason": "Confirmed"}
+	q := Data{"uid": "check", "workflowUID": "native-check", "baseWorkflowUID": "wf", "resolutionHash": "resolution", "phase": "Succeeded", "reason": "ChangesDetected", "finishedAt": stamp, "closure": "Confirmed"}
+	st := Data{"observedGeneration": int64(1), "execution": run, "capabilities": Data{"resolutionHash": "resolution"}, "check": q, "driftPending": false, "driftObservation": observation, "conditions": []any{Data{"type": "Ready", "reason": "Verified", "status": "True", "observedGeneration": int64(1)}}}
+	s := &unstructured.Unstructured{Object: Data{"metadata": Data{"uid": "s", "generation": int64(1), "name": "app", "namespace": "team"}, "status": st}}
+	verify := func(condition, state string, expected float64) {
+		t.Helper()
+		st["summary"] = summary.Project(s, now)
+		h := ReadHealth(s)
+		sample := -1.0
+		observed := ""
+		emitDrift(s, h, func(name string, value float64, labels ...string) {
+			switch name {
+			case "drift_detected":
+				sample = value
+			case "drift_observation_state":
+				observed = labels[2]
+			}
+		}, now)
+		if sample != expected || observed != state || h.Condition != condition || h.DriftPending {
+			t.Fatalf("condition %s, observation %s, gauge %v", h.Condition, observed, sample)
+		}
+	}
+	verify("DriftDetected", "Detected", 1)
+	q["reason"], observation["state"] = "NoChanges", "InSync"
+	verify("Ready", "InSync", 0)
+	q["workflowUID"] = ""
+	verify("Ready", "Unknown", -1)
 }

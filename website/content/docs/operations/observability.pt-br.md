@@ -37,7 +37,7 @@ As quatro primeiras usam namespace e stack. Consulte `iacstack_resource_health_a
 
 Siga o [guia curto de importação]({{< relref "/docs/tutorials/fleet-dashboard" >}}) para usar o dashboard completo com seu Grafana e Prometheus. Estados obsoletos, ausência de dados e divergência entre réplicas não são apresentados como sucesso. A instalação padrão permanece independente dessas ferramentas.
 
-Clique num card de estado ou use **View** para investigar as linhas correspondentes, preservando namespace e stack. Drift é uma flag independente: uma stack aguardando aprovação também pode aparecer em Drifted.
+Clique num card de estado ou use **View** para investigar as linhas correspondentes, preservando namespace e stack. Drift é uma flag independente: uma stack aguardando aprovação também pode aparecer em DriftDetected.
 
 Os novos sinais `iacstack_stack_state`, `iacstack_policy_decision` e `iacstack_approval_wait_start_timestamp_seconds` mostram classificação atual, diagnóstico de política vinculado e início observado da espera gerenciada. `iacstack_policy_decisions_total` conta transições observadas, não scrapes. A fila individual usa `iacstack_run_requests{namespace,phase}`, disponibilidade separada e timestamp conhecido do pedido pendente mais antigo; retenção altera esses totais. A decisão de política e a submissão de pedido não concedem autorização.
 
@@ -69,6 +69,7 @@ As probes indicam a saúde do processo. Para saber se uma stack convergiu, confi
 | --- | --- |
 | `iacstack_condition`, `iacstack_execution_phase` | Condição e fase persistidas por stack. A série atual tem valor 1. |
 | `iacstack_execution_active`, `iacstack_suspended`, `iacstack_observed_generation_current` | Tentativa registrada sem término, stack suspensa e status para a geração atual. Confirme a atividade dos Pods no Argo. |
+| `iacstack_drift_detected`, `iacstack_drift_observation_state` | Na candidata v0.9.1, a primeira série vale 1 para Detected e 0 para InSync. A primeira série fica ausente quando o estado é Unknown. A segunda identifica o estado. |
 | `iacstack_drift_pending`, `iacstack_last_drift_timestamp_seconds` | Drift reportado ainda sem convergência confirmada e o instante da última detecção. Série de drift ausente significa estado desconhecido. |
 | `iacstack_last_check_timestamp_seconds`, `iacstack_last_success_timestamp_seconds`, `iacstack_execution_scheduled_timestamp_seconds`, `iacstack_retry_attempts` | Última tentativa concluída, último resultado `Ready`, agendamento da tentativa registrada e seu número de retry. |
 | `iacstack_active_executions`, `iacstack_blocked_executions`, `iacstack_resource_health_available` | Totais no cache de tentativas sem término e stacks com `ReconcileBlocked` na geração atual, além da disponibilidade da leitura do cache. |
@@ -90,7 +91,7 @@ max by (namespace, stack, reason) (
 
 ```promql
 max by (namespace, stack) (
-  iacstack_drift_pending
+  iacstack_drift_detected
   and on (job, instance) (iacstack_resource_health_available == 1)
 ) == 1
 ```

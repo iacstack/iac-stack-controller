@@ -37,7 +37,7 @@ The first four use namespace and stack. Inspect `iacstack_resource_health_availa
 
 Follow the [short import guide]({{< relref "/docs/tutorials/fleet-dashboard" >}}) to use the complete dashboard with your Grafana and Prometheus. Stale data, missing data and replica disagreement are not shown as success. The default installation remains independent of these tools.
 
-Click a state card or choose **View** to inspect matching table rows while preserving namespace and stack filters. Drift is an independent flag; a stack awaiting approval can also appear in Drifted.
+Click a state card or choose **View** to inspect matching table rows while preserving namespace and stack filters. Drift is an independent flag; a stack awaiting approval can also appear in DriftDetected.
 
 New signals `iacstack_stack_state`, `iacstack_policy_decision` and `iacstack_approval_wait_start_timestamp_seconds` show current classification, bound policy diagnostics and observed managed-wait start. `iacstack_policy_decisions_total` counts observed transitions, not scrapes. Individual requests use `iacstack_run_requests{namespace,phase}`, separate cache availability and oldest known pending creation time; retention changes those totals. Policy decisions and request submission do not confer authorization.
 
@@ -69,6 +69,7 @@ The probes report process health. To verify stack convergence, check the generat
 | --- | --- |
 | `iacstack_condition`, `iacstack_execution_phase` | Persisted condition and phase by stack. The current series has a value of 1. |
 | `iacstack_execution_active`, `iacstack_suspended`, `iacstack_observed_generation_current` | An unfinished recorded attempt, a suspended stack, and status for the current generation. Confirm Pod activity in Argo. |
+| `iacstack_drift_detected`, `iacstack_drift_observation_state` | In the v0.9.1 candidate the first series reports 1 for Detected and 0 for InSync. Unknown omits the first series. The second identifies the state. |
 | `iacstack_drift_pending`, `iacstack_last_drift_timestamp_seconds` | Reported drift without confirmed convergence and the last detection time. A missing drift series means the state is unknown. |
 | `iacstack_last_check_timestamp_seconds`, `iacstack_last_success_timestamp_seconds`, `iacstack_execution_scheduled_timestamp_seconds`, `iacstack_retry_attempts` | Last completed attempt, last `Ready` result, scheduling time for the recorded attempt, and its retry number. |
 | `iacstack_active_executions`, `iacstack_blocked_executions`, `iacstack_resource_health_available` | Cache totals for unfinished attempts and stacks with `ReconcileBlocked` on the current generation, plus cache read availability. |
@@ -90,7 +91,7 @@ max by (namespace, stack, reason) (
 
 ```promql
 max by (namespace, stack) (
-  iacstack_drift_pending
+  iacstack_drift_detected
   and on (job, instance) (iacstack_resource_health_available == 1)
 ) == 1
 ```

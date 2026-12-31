@@ -122,7 +122,7 @@ func TestBetaOperatorFormats(t *testing.T) {
 	v.Name = "demo"
 	v.Namespace = "team"
 	v.Reason = "OutcomeUncertain"
-	if compactStatus(&b, v) != nil || strings.Join(strings.Fields(b.String()), " ") != "NAME PHASE DRIFT APPROVAL REASON AGE demo - - - OutcomeUncertain 60m" {
+	if compactStatus(&b, v) != nil || strings.Join(strings.Fields(b.String()), " ") != "NAME STATUS APPROVAL DRIFT NEXT ACTION AGE demo Unknown Unknown Unknown Unknown 60m" {
 		t.Fatal(b.String())
 	}
 	b.Reset()

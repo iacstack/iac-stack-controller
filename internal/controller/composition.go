@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"slices"
 	"sort"
 	"strings"
@@ -62,9 +63,12 @@ func (c compositionController) reportParent(ctx context.Context, o *unstructured
 		yesno = "Unknown"
 	}
 	status["phase"], status["reason"], status["observedGeneration"] = phase, reason, o.GetGeneration()
+	if reason == "Reserved" || reason == "Draining" || phase == "Teardown" || phase == "Destroyed" {
+		delete(status, "counts")
+	}
 	actor := "Controller"
 	switch phase {
-	case "Blocked", "Failed", "Suspended", "Drifted", "WaitingForRequest":
+	case "Blocked", "Failed", "Suspended", "DriftDetected", "WaitingForRequest":
 		actor = "Operator"
 	case "WaitingForApproval":
 		actor = "Reviewer"
@@ -360,7 +364,7 @@ func (c compositionController) Reconcile(ctx context.Context, req ctrl.Request) 
 
 func (c compositionController) aggregate(ctx context.Context, o *unstructured.Unstructured, plan *render, status M, children map[string]*unstructured.Unstructured) (ctrl.Result, error) {
 	rows := rowsByID(status)
-	priorities := []string{"Blocked", "Failed", "Suspended", "Partial", "WaitingForRequest", "WaitingForApproval", "Drifted", "Progressing", "Ready"}
+	priorities := []string{"Blocked", "Failed", "Suspended", "Partial", "WaitingForRequest", "WaitingForApproval", "DriftDetected", "Progressing", "Ready"}
 	phase, reason, childID := "Ready", "Verified", ""
 	counts := M{}
 	for _, id := range plan.order {
@@ -369,7 +373,8 @@ func (c compositionController) aggregate(ctx context.Context, o *unstructured.Un
 		st := obj(x.Object["status"])
 		run := obj(st["execution"])
 		state, why := "Progressing", "Reconciling"
-		observed := num(st["observedGeneration"]) == x.GetGeneration()
+		view := summary.Project(x, c.clock())
+		observed := x.GetGeneration() > 0 && num(st["observedGeneration"]) == x.GetGeneration() && x.GetUID() != "" && row["uid"] == string(x.GetUID())
 		switch {
 		case yes(obj(x.Object["spec"])["suspend"]):
 			state, why = "Suspended", "Suspended"
@@ -379,12 +384,16 @@ func (c compositionController) aggregate(ctx context.Context, o *unstructured.Un
 			state, why = "Failed", "ChildFailed"
 		case conditionTrue(x, "ReconcileBlocked"):
 			state, why = "Blocked", "ChildBlocked"
-		case run["approvalState"] == "Pending" || conditionTrue(x, "WaitingForApproval"):
+		case view["approval"] == "Pending" && view["nextAction"] == "Review plan":
 			state, why = "WaitingForApproval", "ReviewRequired"
-		case onDemand(x):
+		case view["approval"] == "Invalid" || view["approval"] == "Decision changed":
+			state, why = "Blocked", "ChildBlocked"
+		case view["driftCondition"] == "DriftDetected":
+			state, why = "DriftDetected", "DriftDetected"
+		case conditionTrue(x, "DriftDetected") || view["evidence"] == "Stale":
+			state, why = "Partial", "Stale"
+		case onDemand(x) && conditionTrue(x, "Idle"):
 			state, why = "WaitingForRequest", "RunRequired"
-		case conditionTrue(x, "Drifted"):
-			state, why = "Drifted", "DriftDetected"
 		case conditionTrue(x, "Ready"):
 			wanted, err := Intent(x)
 			resolution := obj(run["resolvedSource"])
@@ -398,6 +407,8 @@ func (c compositionController) aggregate(ctx context.Context, o *unstructured.Un
 			row["observedAt"] = c.stamp()
 		}
 		row["phase"], row["reason"], row["generation"] = state, why, x.GetGeneration()
+		delete(row, "observedGeneration")
+		delete(row, "sequence")
 		if st["observedGeneration"] != nil {
 			row["observedGeneration"] = st["observedGeneration"]
 		}

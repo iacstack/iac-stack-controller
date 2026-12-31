@@ -106,7 +106,7 @@ def six(commit):
     assert denied["workflowUID"] == g["workflowUID"] and denied["result"] == "ReconcileBlocked"
     assert denied["acceptedApproval"]["decision"] == "Reject"
     assert c.members(uid) == members and l.data(n) == "external"
-    wait(lambda: c.state(name)["phase"] in ("Blocked", "Failed", "Drifted"))
+    wait(lambda: c.state(name)["phase"] in ("Blocked", "Failed", "DriftDetected"))
     print("PASS bundle drift rejection", uid, sorted(members.values()), x["workflowUID"], g["workflowUID"])
     c.change(name, dict(parameters=dict(message="corrected")))
     gate = pending(n, g["workflowUID"])

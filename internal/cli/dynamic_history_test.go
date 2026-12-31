@@ -104,11 +104,11 @@ func TestNativeArgoReviewReadAndDecision(t *testing.T) {
 	}
 }
 
-func TestCurrentManagedApprovalHint(t *testing.T) {
+func TestCurrentManagedApprovalHintRequiresSummary(t *testing.T) {
 	for _, managed := range []bool{true, false} {
 		stack := strings.Replace(statusStack, `"status":{`, fmt.Sprintf(`"status":{"capabilities":{"managedApproval":%t},`, managed), 1)
 		table := queryStatus(t, "table", statusRead{stack: stack})
-		if strings.Contains(table, "kubectl iacstack plan stack -n team") != managed {
+		if strings.Contains(table, "kubectl iacstack plan stack -n team") {
 			t.Fatal(table)
 		}
 	}

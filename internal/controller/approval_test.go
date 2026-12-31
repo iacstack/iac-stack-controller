@@ -77,6 +77,9 @@ func testManagedGate(t *testing.T, stale, deleting bool) {
 		t.Fatalf("binding: %v", b)
 	}
 	live := getStack(t, r)
+	if view := obj(obj(live.Object["status"])["summary"]); view["approval"] != "Pending" || view["nextAction"] != "Review plan" {
+		t.Fatal(view)
+	}
 	if !execengine.ReviewAvailable(live, observed, fixed) || execengine.ReviewAvailable(live, observed, fixed.Add(time.Hour)) {
 		t.Fatal("review deadline")
 	}
@@ -156,6 +159,9 @@ func testManagedGate(t *testing.T, stale, deleting bool) {
 		return
 	}
 	tick(t, r, 1)
+	if view := obj(obj(getStack(t, r).Object["status"])["summary"]); view["approval"] != "Approved" || view["delivery"] != "Pending" || view["authorization"] != "NotRequested" || view["nextAction"] == "Review plan" {
+		t.Fatal(view)
+	}
 	if getRun(t, r)["approvalState"] != "Accepted" || getRun(t, r)["authorization"] != nil {
 		t.Fatal(getRun(t, r))
 	}

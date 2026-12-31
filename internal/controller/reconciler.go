@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"fmt"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"slices"
 	"time"
 
@@ -144,6 +145,9 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 	}
 	projectExecutionData(o, status)
 	observability.EnrichStatus(old, status, r.clock())
+	view := o.DeepCopy()
+	view.Object["status"] = status
+	status["summary"] = summary.Project(view, r.clock())
 	if equal(status, old) {
 		return nil
 	}

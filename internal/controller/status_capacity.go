@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"strings"
 
 	ex "github.com/iacstack/iac-stack-controller/internal/execution"
@@ -145,11 +146,23 @@ func (r *Reconciler) saveStatus(ctx context.Context, o *unstructured.Unstructure
 }
 
 func (r *Reconciler) writeStatus(ctx context.Context, o *unstructured.Unstructured, reserve bool, old M) error {
+	// Check completions and reservations can also change the current evidence.
+	if st := obj(o.Object["status"]); o.GetKind() == "IaCStack" && len(arr(st["conditions"])) > 0 {
+		st["summary"] = summary.Project(o, r.clock())
+	}
 	if !r.budgeted(o) {
 		return r.Status().Update(ctx, o)
 	}
 	status := obj(o.Object["status"])
 	for reason := capacity(o, reserve); reason != ""; reason = capacity(o, reserve) {
+		// The display view is expendable. Protect evidence and closure headroom.
+		if status["summary"] != nil && (reason == "StatusBudgetExceeded" || reason == "ObjectBudgetExceeded") {
+			delete(status, "summary")
+			if equal(status, old) {
+				return nil
+			}
+			continue
+		}
 		if dropImpact(status) {
 			continue
 		}
@@ -197,6 +210,10 @@ func (r *Reconciler) writeStatus(ctx context.Context, o *unstructured.Unstructur
 		*o = *desired
 		status = obj(o.Object["status"])
 		before := len(canonical(status))
+		if status["summary"] != nil {
+			delete(status, "summary")
+			continue
+		}
 		if !dropImpact(status) && (reserve || !reducePublication(status, obj(live.Object["status"]))) || len(canonical(status)) >= before || capacity(o, reserve) != "" {
 			return r.refusal(ctx, o, "storage", "StorageLimit")
 		}

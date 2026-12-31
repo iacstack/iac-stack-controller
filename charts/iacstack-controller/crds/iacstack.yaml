@@ -18,16 +18,23 @@ spec:
       additionalPrinterColumns:
         - name: Status
           type: string
-          jsonPath: '.status.conditions[?(@.status=="True")].type'
-        - name: Phase
+          jsonPath: .status.summary.status
+        - name: Approval
           type: string
-          jsonPath: .status.execution.phase
+          jsonPath: .status.summary.approval
         - name: Drift
-          type: boolean
-          jsonPath: .status.driftPending
+          type: string
+          jsonPath: .status.summary.drift
+        - name: Next Action
+          type: string
+          jsonPath: .status.summary.nextAction
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp
+        - name: Phase
+          type: string
+          jsonPath: .status.execution.phase
+          priority: 1
         - name: Reason
           type: string
           jsonPath: '.status.conditions[?(@.status=="True")].reason'
@@ -271,6 +278,34 @@ spec:
             status:
               type: object
               properties:
+                summary:
+                  type: object
+                  description: Read-only interpretation of the current observation. Never authorizes an operation.
+                  properties:
+                    version: {type: string}
+                    evidence: {type: string}
+                    stackUID: {type: string}
+                    workflowUID: {type: string}
+                    status: {type: string}
+                    approval: {type: string}
+                    delivery: {type: string}
+                    authorization: {type: string}
+                    review: {type: string}
+                    phase: {type: string}
+                    closure: {type: string}
+                    effect: {type: string}
+                    drift: {type: string}
+                    driftCondition: {type: string}
+                    retry: {type: string}
+                    policy: {type: string}
+                    outputs: {type: string}
+                    comparison: {type: string}
+                    executionData: {type: string}
+                    reason: {type: string}
+                    owner: {type: string}
+                    nextAction: {type: string}
+                    sequence: {type: integer, format: int64}
+                    observedGeneration: {type: integer, format: int64}
                 capabilities:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true
@@ -523,16 +558,23 @@ spec:
       additionalPrinterColumns:
         - name: Status
           type: string
-          jsonPath: '.status.conditions[?(@.status=="True")].type'
-        - name: Phase
+          jsonPath: .status.summary.status
+        - name: Approval
           type: string
-          jsonPath: .status.execution.phase
+          jsonPath: .status.summary.approval
         - name: Drift
-          type: boolean
-          jsonPath: .status.driftPending
+          type: string
+          jsonPath: .status.summary.drift
+        - name: Next Action
+          type: string
+          jsonPath: .status.summary.nextAction
         - name: Age
           type: date
           jsonPath: .metadata.creationTimestamp
+        - name: Phase
+          type: string
+          jsonPath: .status.execution.phase
+          priority: 1
         - name: Reason
           type: string
           jsonPath: '.status.conditions[?(@.status=="True")].reason'
@@ -776,6 +818,34 @@ spec:
             status:
               type: object
               properties:
+                summary:
+                  type: object
+                  description: Read-only interpretation of the current observation. Never authorizes an operation.
+                  properties:
+                    version: {type: string}
+                    evidence: {type: string}
+                    stackUID: {type: string}
+                    workflowUID: {type: string}
+                    status: {type: string}
+                    approval: {type: string}
+                    delivery: {type: string}
+                    authorization: {type: string}
+                    review: {type: string}
+                    phase: {type: string}
+                    closure: {type: string}
+                    effect: {type: string}
+                    drift: {type: string}
+                    driftCondition: {type: string}
+                    retry: {type: string}
+                    policy: {type: string}
+                    outputs: {type: string}
+                    comparison: {type: string}
+                    executionData: {type: string}
+                    reason: {type: string}
+                    owner: {type: string}
+                    nextAction: {type: string}
+                    sequence: {type: integer, format: int64}
+                    observedGeneration: {type: integer, format: int64}
                 capabilities:
                   type: object
                   x-kubernetes-preserve-unknown-fields: true

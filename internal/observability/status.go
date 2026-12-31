@@ -2,6 +2,7 @@
 package observability
 
 import (
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"time"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -52,18 +53,7 @@ func boundedCondition(s string) string {
 	}
 }
 
-func boundedReason(s string) string {
-	switch s {
-	case "WaitingForDriftRemediationWindow", "WindowHandshakeRequired", "ClaimRejected", "GrantExpired", "OutcomeUncertain", "RunSucceeded", "RunRequestCompleted", "RunRequestPending", "OnDemandIdle", "Scheduling", "Submitting", "Running", "Waiting", "AuthorizationRequested", "Applying",
-		"Cancelling", "Cancelled", "Verified", "NoChanges", "ExecutionFailed", "ExecutionBlocked",
-		"InvalidExecutionContract", "InvalidExecution", "InvalidIntent", "IntegrationChanged",
-		"UnknownWorkflow", "ExecutionMissing", "PreviousExecutionFinished", "Suspended",
-		"DependencyBlocked", "DependencyCycle", "ExternalChange", "RetriesExhausted", "RetryScheduled":
-		return s
-	default:
-		return "Unknown"
-	}
-}
+func boundedReason(s string) string { return summary.Reason(s) }
 
 func boundedPhase(s string) string {
 	switch s {
@@ -137,12 +127,25 @@ func ReadHealth(o *unstructured.Unstructured) Health {
 		condition, reason = boundedCondition(c.Type), boundedReason(c.Reason)
 	}
 	drift, known := status["driftPending"].(bool)
+	current := integer(status["observedGeneration"]) == o.GetGeneration() && condition != "Unknown" && o.GetGeneration() > 0
+	if c := selectedCondition(o); c == nil || c.ObservedGeneration != o.GetGeneration() {
+		current = false
+	}
+	if status["summary"] != nil {
+		v := summary.Read(o, time.Now())
+		if current && condition == "ExecutionWaiting" && (v["reason"] == "DecisionChanged" || v["reason"] == "InvalidDecision") {
+			reason = stringValue(v["reason"])
+		}
+		if current && condition == "Ready" && v["driftCondition"] == "DriftDetected" {
+			condition, reason = "DriftDetected", "DriftDetected"
+		}
+	}
 	return Health{
 		Namespace: o.GetNamespace(), Stack: o.GetName(), Condition: condition, Reason: reason,
 		Phase: boundedPhase(stringValue(run["phase"])), Trigger: boundedTrigger(stringValue(run["trigger"])),
-		Active:     stringValue(run["workflow"]) != "" && stringValue(run["finishedAt"]) == "",
+		Active:     stringValue(run["workflow"]) != "" && stringValue(run["finishedAt"]) == "" && run["observationEndedAt"] == nil,
 		Suspended:  boolean(object(o.Object["spec"])["suspend"]),
-		Current:    integer(status["observedGeneration"]) == o.GetGeneration() && condition != "Unknown",
+		Current:    current,
 		DriftKnown: known, DriftPending: drift, Attempt: float64(integer(run["attempt"])),
 		Scheduled: timestamp(run["scheduledAt"]), LastCheck: timestamp(status["lastCheckTime"]),
 		LastSuccess: timestamp(status["lastSuccessTime"]), LastDrift: timestamp(status["lastDriftTime"]),

@@ -8,6 +8,30 @@ weight: 24
 
 A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI interna do runner]({{< relref "/docs/reference/execution-cli" >}}).
 
+## Como ler o estado operacional na v0.9.1 {#operational-status}
+
+Esta seção descreve a candidata v0.9.1. Durante a atualização, consulte o guia correspondente à versão instalada.
+
+```bash
+kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl iacstack describe web-stack -n iacstack-quickstart
+kubectl iacstack status web-stack -n iacstack-quickstart -o json
+kubectl iacstack status web-stack -n iacstack-quickstart --legacy
+```
+
+```text
+NAME       STATUS                  APPROVAL  DRIFT    NEXT ACTION  AGE
+web-stack  Awaiting authorization  Approved  Unknown  Wait         5m
+```
+
+O revisor aprovou o plano atual. O workflow ainda aguarda a autorização técnica. Em `describe`, confira a entrega da decisão em **Decision delivery**, a autorização em **Write authorization**, o encerramento em **Closure** e o efeito em **Effect**. Uma execução encerrada pode ter falhado. Se o efeito for incerto, verifique o recurso antes de considerar nova tentativa. Allowed indica permissão da política. Scheduled indica que o Controller já agendou outra tentativa.
+
+AGE mede o tempo desde a criação da Stack. A coluna CONDITION_AGE_SECONDS de `list` mede a idade da condição. Consulte a fase técnica em `kubectl get iacstacks -o wide`. Leia `.summary` no JSON da CLI ou `.status.summary` na API. Evidência ausente ou antiga mantém o campo afetado como Unknown. O traço indica que o campo não se aplica ou que não há ação.
+
+Quando aparecer Detected, use `kubectl iacstack list --state drift -n iacstack-quickstart`. Confira DriftDetected, as contagens por filha e o responsável em `kubectl iacstack composition describe NOME -n NAMESPACE -o json`. Um bloqueio pode ter prioridade e coexistir com o desvio. Confirme a recuperação com uma observação atual In sync. Um pedido aceito reserva trabalho. Consulte `requests` para acompanhar o pedido e `history` para examinar a evidência retida pelo motor.
+
+A tabela padrão também vale em pipes. Migre automações para `-o json` ou use `--legacy` para as chaves de suporte. Preserve o workflow e o processo de aprovação existentes. O [guia de campos e migração](https://github.com/iacstack/iac-stack-controller/blob/main/docs/operational-status-v0.9.1.md) cobre versões mistas, reversão e testes para consumidores.
+
 ## Instalação e pré-requisitos {#install}
 
 [Instale a CLI v0.9.0 para Linux, Windows ou macOS]({{< relref "/docs/platform-090/installation#cli" >}})
@@ -92,7 +116,7 @@ kubectl iacstack logs web-stack -n iacstack-quickstart --sequence 2 --step plan 
 kubectl iacstack artifacts web-stack -n iacstack-quickstart --sequence 2
 ```
 
-`history` e `status --sequence` mostram as evidências do motor no mesmo formato JSON. Com `--sequence`, o campo `items` contém apenas a execução selecionada. `nativeState` descreve o Workflow ou a condição Succeeded da PipelineRun. A CLI não reconstrói Ready, aprovação ou estado da infraestrutura. `status` sem seletor mantém o JSON da stack atual. Os comandos de decisão e retry não aceitam `--sequence`.
+`history` e `status --sequence` mostram as evidências do motor no mesmo formato JSON. Com `--sequence`, o campo `items` contém apenas a execução selecionada. `nativeState` descreve o Workflow ou a condição Succeeded da PipelineRun. A CLI não reconstrói Ready, aprovação ou estado da infraestrutura. `status -o json` sem seletor retorna a visão da Stack atual. Os comandos de decisão e retry não aceitam `--sequence`.
 
 É necessário poder ler a stack e listar Workflows ou PipelineRuns no namespace de execução registrado. A lista do Tekton pode incluir outras stacks antes da filtragem local. Restrinja o acesso ao namespace, pois esses recursos podem incluir parâmetros. A consulta confere o UID atual da stack, namespace, sequência, identidade e vínculo da execução. Uma colisão ou identidade inválida interrompe a consulta. A escrita no motor deve ser restrita a componentes confiáveis.
 

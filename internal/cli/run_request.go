@@ -495,7 +495,7 @@ func printIndividualRequests(out io.Writer, rows []individualRequestView, format
 		}
 		return json.NewEncoder(out).Encode(rows[0])
 	}
-	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTACK\tPHASE\tCONTROLLER_OBSERVED\tWORKFLOW\tSUBMISSION\tREASON"); err != nil {
+	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTACK\tREQUEST_PHASE\tCONTROLLER_OBSERVED\tWORKFLOW\tSUBMISSION\tREASON\tCLOSURE"); err != nil {
 		return err
 	}
 	for _, row := range rows {
@@ -506,7 +506,7 @@ func printIndividualRequests(out io.Writer, rows []individualRequestView, format
 		if row.Workflow != nil {
 			workflow = row.Workflow.Namespace + "/" + row.Workflow.Name
 		}
-		if _, err := fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%t\t%s\t%s\t%s\n", row.Namespace, row.Name, row.Stack.Name, row.Phase, row.ControllerObserved, workflow, row.Submission, row.Reason); err != nil {
+		if _, err := fmt.Fprintf(out, "%s\t%s\t%s\t%s\t%t\t%s\t%s\t%s\t%s\n", row.Namespace, row.Name, row.Stack.Name, row.Phase, row.ControllerObserved, workflow, row.Submission, row.Reason, row.Closure); err != nil {
 			return err
 		}
 	}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"io"
 	"sort"
 	"strconv"
@@ -68,6 +69,7 @@ type driftObservationView struct {
 }
 
 type fleetStack struct {
+	source           *unstructured.Unstructured
 	projected        *unstructured.Unstructured
 	Kind, APIVersion string
 	Metadata         struct {
@@ -118,8 +120,9 @@ func (s *fleetStack) UnmarshalJSON(raw []byte) error {
 	if err := strictjson.UnmarshalCaseSensitivePreserveInts(raw, &body); err != nil {
 		return err
 	}
+	s.source = &unstructured.Unstructured{Object: body}
 	if _, ok, _ := unstructured.NestedFieldNoCopy(body, "status", "execution", "reviewBinding"); ok {
-		s.projected = &unstructured.Unstructured{Object: body}
+		s.projected = s.source
 	}
 	return nil
 }
@@ -130,7 +133,8 @@ type fleetWorkflow struct {
 }
 
 type fleetRow struct {
-	executionDisplay, driftDisplay string         // Human presentation only; JSON contract is unchanged.
+	Summary                        summary.Data   `json:"summary,omitempty"`
+	executionDisplay, driftDisplay string         // Display cells only. JSON exposes the validated summary separately.
 	ReviewState                    string         `json:"reviewState,omitempty"`
 	Namespace                      string         `json:"namespace"`
 	Name                           string         `json:"name"`
@@ -179,6 +183,21 @@ func summarizeFleetStack(s fleetStack, now time.Time) fleetRow {
 		}
 	}
 	row.executionDisplay, row.driftDisplay = executionPresentation(row, s), driftPresentation(row, s, now)
+	if s.source != nil {
+		if _, ok, _ := unstructured.NestedFieldNoCopy(s.source.Object, "status", "summary"); ok {
+			row.Summary = summary.Read(s.source, now)
+			row.executionDisplay, row.driftDisplay = display(row.Summary, "status"), display(row.Summary, "drift")
+			if row.State == "approval" && row.Summary["approval"] != "Pending" {
+				row.State = "waiting"
+			}
+			if row.State == "ready" && row.Summary["drift"] == "Detected" {
+				row.State = "drift"
+			}
+			if row.Summary["evidence"] != "Current" {
+				row.State = "unknown"
+			}
+		}
+	}
 	return row
 }
 
@@ -221,8 +240,12 @@ func runFleetList(ctx context.Context, opt fleetOptions, kube kubeCall, out io.W
 			return errors.New("unexpected IaCStack list identity")
 		}
 		row := summarizeFleetStack(stack, now)
-		if opt.state == "" || opt.state == row.State ||
-			(opt.state == "drift" && row.DriftPending != nil && *row.DriftPending) {
+		if row.Summary == nil {
+			// The legacy state/filter columns are retained as raw diagnostics.
+			row.executionDisplay, row.driftDisplay = "Unknown", "Unknown"
+		}
+		drift := row.Summary["drift"] == "Detected" || row.Summary == nil && row.DriftPending != nil && *row.DriftPending
+		if opt.state == "" || opt.state == row.State && opt.state != "drift" || opt.state == "drift" && drift {
 			rows = append(rows, row)
 		}
 	}
@@ -235,7 +258,7 @@ func runFleetList(ctx context.Context, opt fleetOptions, kube kubeCall, out io.W
 	if opt.output == "json" {
 		return json.NewEncoder(out).Encode(rows)
 	}
-	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTATE\tCONDITION\tREASON\tAGE_SECONDS\tCONDITION_CURRENT\tDRIFT_PENDING\tWORKFLOW\tEXECUTION\tDRIFT"); err != nil {
+	if _, err := fmt.Fprintln(out, "NAMESPACE\tNAME\tSTATE\tCONDITION\tREASON\tCONDITION_AGE_SECONDS\tCONDITION_CURRENT\tDRIFT_PENDING\tWORKFLOW\tSTATUS\tDRIFT"); err != nil {
 		return err
 	}
 	for _, row := range rows {

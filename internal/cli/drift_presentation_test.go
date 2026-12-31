@@ -108,8 +108,8 @@ func TestFleetTableShowsBothPresentationColumns(t *testing.T) {
 	if err := runFleetList(t.Context(), opt, kube, &out, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "DRIFT_PENDING\tWORKFLOW\tEXECUTION\tDRIFT") ||
-		!strings.Contains(out.String(), "argo/wf-proxy\tAwaiting approval\tOutstanding") {
+	if !strings.Contains(out.String(), "DRIFT_PENDING\tWORKFLOW\tSTATUS\tDRIFT") ||
+		!strings.Contains(out.String(), "argo/wf-proxy\tUnknown\tUnknown") {
 		t.Fatal(out.String())
 	}
 }

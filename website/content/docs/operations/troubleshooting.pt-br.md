@@ -4,6 +4,8 @@ description: Investigue uma tentativa do status da stack até as tarefas do Argo
 weight: 5
 ---
 
+[Candidata 0.9 · Pedido bloqueado ou resposta perdida]({{< relref "/docs/platform-090/composition" >}})
+
 Comece pela stack. Com Tekton, [confira o PipelineRun](#tekton). O roteiro detalhado sobre Workflow abaixo usa Argo. Use os nomes e namespaces do seu ambiente.
 
 Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja [atualizações com Helm]({{< relref "/docs/operations/helm-lifecycle" >}}).

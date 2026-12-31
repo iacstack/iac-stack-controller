@@ -1,8 +1,12 @@
-# Guia de desenvolvimento do Controller 0.9
+# Guia da candidata Controller 0.9
 
 [English](platform-090-en.md) · [RFC 013](design/rfc-013-platform-intent.md) · [Amostras versionadas](../tests/contract/conformance/platform-v1/)
 
-As duas extensões começam desligadas. Os sete recursos existentes continuam servidos em alpha e beta com armazenamento alpha. A composição opcional usa somente `iacstack.io/v1alpha1`. Esta revisão de desenvolvimento ainda depende de homologação independente.
+As duas extensões começam desligadas. Os sete recursos existentes continuam servidos em alpha e beta com armazenamento alpha. A composição opcional usa somente `iacstack.io/v1alpha1`. Esta prévia descreve o código da v0.9.0 antes da publicação.
+
+[Comece pela CLI](../website/content/docs/platform-090/_index.pt-br.md) · [API](api-reference.md#optional-resources-and-projections-in-the-09-candidate) · [Mudanças](../CHANGELOG.md#unreleased)
+
+A validação em Kind combinou Argo e Tekton com Terraform e OpenTofu em recursos de teste. EKS e a integração com um portal real ficaram fora do ensaio. O chart no código ainda traz a versão 0.8.6. Confira a imagem e os valores efetivos antes da instalação.
 
 ## Preparação do ambiente
 
@@ -15,7 +19,79 @@ As duas extensões começam desligadas. Os sete recursos existentes continuam se
 
 ## Consulta e envio
 
-Fixe o cluster e `IACSTACK_INSTALLATION_NAMESPACE` fora do manifesto. Use os [comandos do exemplo](platform-090-en.md#client-path) com `params.json` contendo `{"size":"medium","dataClassification":"sensitive"}`. Generate grava um arquivo local. O preview valida o schema público. O dry-run do servidor verifica a admissão naquele instante. Uma entrega usa GitOps ou CREATE nominal autorizado. Confira o commit entregue no GitOps, a spec admitida, o UID retornado e a geração. Em timeout ou 409, releia o alvo original e exija prova autenticada de correlação. Nunca adote por nome. O [contrato de integração](../tests/contract/conformance/platform-v1/README.md) detalha a leitura pelo portal.
+Confira o contexto e os namespaces autorizados. Execute um comando por vez em um diretório privado vazio com Python 3 e a CLI correspondente. Pare no primeiro erro. Use um destino de teste já configurado com a oferta autorizada. Os commits e horários do [exemplo](../tests/contract/conformance/platform-v1/) são fictícios.
+
+```sh
+kubectl config current-context
+export IACSTACK_INSTALLATION_NAMESPACE=platform
+kubectl -n platform get configmap iacstack-capabilities -o jsonpath='{.data.capabilities\.json}'
+```
+
+Confira `iacstack.io/capabilities/v1`, `controllerVersion=v0.9.0`, revisão, `"history":"disabled"` e `readyUntil` válido nos próximos 180 s. Para o pedido, exija `composition=v1alpha1` e `catalog=v1`. Para o impacto, exija `outputContracts=v2`. Uma ausência, recusa ou expiração suspende o caminho afetado.
+
+```sh
+kubectl iacstack catalog list --catalog payments-public -n payments
+kubectl iacstack catalog describe relational-database --version 1.0.0 --catalog payments-public -n payments
+printf '%s\n' '{"size":"medium","dataClassification":"sensitive"}' > params.json
+kubectl iacstack composition generate payments-db --template relational-database --version 1.0.0 --catalog payments-public --parameters-file params.json -n payments -o yaml > request.yaml
+kubectl iacstack composition validate -f request.yaml --catalog payments-public -n payments
+kubectl iacstack composition preview -f request.yaml --catalog payments-public -n payments -o json
+kubectl create --dry-run=server --validate=strict -n payments -f request.yaml
+```
+
+A prévia `PublicSchema` verifica o pedido local. Compare `specDigest`, revisão e IDs lógicos com a [prévia esperada](../tests/contract/conformance/platform-v1/preview.json). O dry-run testa a admissão sem gravar. Em GitOps, envie o manifesto ao repositório e confira a revisão entregue e o objeto admitido. **Pule o CREATE direto.**
+
+Somente para um destino direto autorizado, a operação seguinte pode iniciar trabalho real e gerar custos. Faça um único CREATE.
+
+```sh
+kubectl create --validate=strict -n payments -f request.yaml -o json > receipt.json
+```
+
+Com recibo completo, confira o destino, a spec admitida e a geração. Use o UID autenticado da entrega. Pare se estiver vazio ou divergir.
+
+```sh
+PARENT_UID=$(python3 -c 'import json; print(json.load(open("receipt.json"))["metadata"]["uid"])')
+kubectl iacstack composition describe payments-db --uid "$PARENT_UID" -n payments -o json
+```
+
+Se perder a resposta ou receber 409, execute apenas a consulta abaixo. Mantenha pendente até correlacionar o UID e a spec com a entrega autenticada. Não adote pelo nome, troque de canal ou reenvie.
+
+```sh
+kubectl -n payments get iacstackcomposition payments-db -o json
+```
+
+`WaitingForRequest` exige um pedido OnDemand autorizado. Em `WaitingForApproval`, o revisor confere UID e plano atual da filha. Em `Partial`, confira quota, UIDs e gerações observadas. Em 403, consulte o operador sobre RBAC e grant. Em incerteza, preserve o recibo e confira o efeito antes de agir. Veja o [roteiro do banco e da cadeia web](../website/content/docs/platform-090/composition.pt-br.md).
+
+## Impacto e consulta nativa
+
+Em um exemplo independente, `network` publica `database_subnets` e `compute_subnets`. Esta parte da spec de `db` declara a dependência e o consumo tipado.
+
+```yaml
+dependsOn:
+  - name: network
+    checkOnOutputChange: true
+    checkOutputKeys: [database_subnets]
+inputRefs:
+  subnets:
+    stack: network
+    output: database_subnets
+```
+
+Consulte a produtora e a projeção da consumidora. A CLI precisa listar stacks no namespace.
+
+```sh
+kubectl iacstack impact network --outputs -n payments -o json
+kubectl -n payments get iacstack db -o jsonpath='{.status.dependencyImpactV2}'
+```
+
+Quando só mudar `database_subnets`, confira `Affected` em `db` e `Unchanged` no consumidor de `compute_subnets`. Um dependente de `db` fica em `Possible`. Confira o pedido exato antes de interpretar `Requested`. Ausência ou resultado parcial não comprova igualdade. [Limites e interpretação](../website/content/docs/platform-090/impact.pt-br.md).
+
+```sh
+kubectl iacstack status db -n payments -o json
+kubectl iacstack history db -n payments -o json
+```
+
+Use `kubectl iacstack status db -n payments --sequence 2 -o json` somente se a sequência 2 estiver disponível. Após a coleta do nativo ou uma leitura negada, trate a evidência como indisponível. Telemetria externa é opcional, pode ter lacunas e não autoriza decisões. CLI e portal não garantem retenção.
 
 ## Operação e reversão
 
@@ -31,4 +107,13 @@ Em instalações experimentais da 0.9, salve a evidência autorizada. Interrompa
 
 No retorno suportado para 0.8.7, mantenha os CRDs atualizados e garanta exclusividade até a conclusão. Suspenda GitOps, portal e escritas manuais, resolva as operações e escale o Deployment do Controller a zero. Confirme a parada de todas as réplicas. Confira no inventário confiável o UID de kube-system, o contexto e o release. Use o chart 0.8.7 descompactado, previamente verificado e imutável e valores compatíveis com o mesmo namespace, UIDs, chaves, backend e perfis. Escolha um caminho privado novo fora do chart para o comprovante.
 
-O [comando documentado](platform-090-en.md#migration-and-supported-downgrade) **executa a troca** apenas se as duas leituras concordarem. O [preflight](../scripts/downgrade-controller.py) exige Deployment com o nome do release e visibilidade integral dos namespaces e versões servidas. Confere storage, identidade, versões de recurso e chart antes do Helm. Pai ativo, filha marcada, finalizer órfão, operação incerta, cursor pendente, estado ou filtro V2, resíduo experimental, erro de leitura ou mudança de revisão impedem a troca. Na recusa, mantenha o escritor compatível e resolva a causa. As leituras não bloqueiam escritores externos e não interceptam invocações independentes do Helm. Sem exclusividade, pare. Confira UIDs, linhagem e ausência de efeitos novos antes de reabrir as submissões. Se a resposta do Helm se perder, verifique o release ao vivo antes de agir.
+O comando seguinte **executa a troca** apenas se as duas leituras concordarem.
+
+```sh
+python3 scripts/downgrade-controller.py --exclusive --context "$CONTEXT" \
+  --cluster-uid "$EXPECTED_KUBE_SYSTEM_UID" --namespace "$NAMESPACE" \
+  --release "$RELEASE" --chart "$VERIFIED_087_CHART" --receipt "$NEW_PRIVATE_PATH" \
+  < reviewed-087-values.yaml
+```
+
+O [preflight](../scripts/downgrade-controller.py) exige Deployment com o nome do release e visibilidade integral dos namespaces e versões servidas. Confere storage, identidade, versões de recurso e chart antes do Helm. Pai ativo, filha marcada, finalizer órfão, operação incerta, cursor pendente, estado ou filtro V2, resíduo experimental, erro de leitura ou mudança de revisão impedem a troca. Na recusa, mantenha o escritor compatível e resolva a causa. As leituras não bloqueiam escritores externos e não interceptam invocações independentes do Helm. Sem exclusividade, pare. Confira UIDs, linhagem e ausência de efeitos novos antes de reabrir as submissões. Se a resposta do Helm se perder, verifique o release ao vivo antes de agir.

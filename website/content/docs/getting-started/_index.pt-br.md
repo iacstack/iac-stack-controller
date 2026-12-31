@@ -5,6 +5,8 @@ description: Instale no Kubernetes ou escolha um exemplo prático.
 weight: 5
 ---
 
+[Candidata 0.9 · Peça uma composição ou investigue uma mudança de saída]({{< relref "/docs/platform-090" >}})
+
 [Instale o kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e escolha onde executar o laboratório. No passo 2, selecione Argo Workflows ou Tekton Pipelines.
 
 - **[Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}})** — publique o NGINX no Kind ou em um cluster Kubernetes de teste e corrija o drift.

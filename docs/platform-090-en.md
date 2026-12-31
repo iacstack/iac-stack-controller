@@ -1,8 +1,12 @@
-# Controller 0.9 development guide
+# Controller 0.9 candidate guide
 
 [Português](platform-090-pt-br.md) · [RFC 013](design/rfc-013-platform-intent.md) · [Versioned samples](../tests/contract/conformance/platform-v1/)
 
-This branch is for development. Each extension defaults to disabled. The seven existing resources keep alpha storage and their served alpha and beta versions. Direct stacks, native workflow registration and existing commands remain available. The optional composition resource is served only at `iacstack.io/v1alpha1`. No component in this feature publishes a release or runs infrastructure for the portal.
+This guide describes the unreleased v0.9.0 source. Each extension defaults to disabled. The seven existing resources keep alpha storage and their served alpha and beta versions. Direct stacks, native workflow registration and existing commands remain available. The optional composition resource is served only at `iacstack.io/v1alpha1`. No component in this feature publishes a release or runs infrastructure for the portal.
+
+[Start with the CLI](../website/content/docs/platform-090/_index.md) · [API](api-reference.md#optional-resources-and-projections-in-the-09-candidate) · [Changes](../CHANGELOG.md#unreleased)
+
+Kind validation paired Argo and Tekton with Terraform and OpenTofu against test resources. EKS and an integrated portal were outside that validation. The source chart still carries 0.8.6 metadata. Verify the image and effective values before installation.
 
 ## Preparing an installation
 
@@ -15,24 +19,79 @@ This branch is for development. Each extension defaults to disabled. The seven e
 
 ## Client path
 
-Pin the trusted cluster and set `IACSTACK_INSTALLATION_NAMESPACE` separately from the target namespace. Run the commands below with a current compatible installation. The example names and commits are synthetic. Provide `params.json` containing `{"size":"medium","dataClassification":"sensitive"}`.
+Check the trusted context and namespaces. Run one command at a time in an empty private directory with Python 3 and the matching CLI. Stop on error. Use an approved lab offering. The [sample](../tests/contract/conformance/platform-v1/) commits and timestamps are synthetic.
 
 ```sh
+kubectl config current-context
 export IACSTACK_INSTALLATION_NAMESPACE=platform
+kubectl -n platform get configmap iacstack-capabilities -o jsonpath='{.data.capabilities\.json}'
+```
+
+Verify `iacstack.io/capabilities/v1`, `controllerVersion=v0.9.0`, revision, `"history":"disabled"` and a UTC `readyUntil` within the next 180 seconds. For the request require `composition=v1alpha1` and `catalog=v1`. For impact require `outputContracts=v2`. Missing, forbidden or expired discovery stops that path.
+
+```sh
 kubectl iacstack catalog list --catalog payments-public -n payments
 kubectl iacstack catalog describe relational-database --version 1.0.0 --catalog payments-public -n payments
+printf '%s\n' '{"size":"medium","dataClassification":"sensitive"}' > params.json
 kubectl iacstack composition generate payments-db --template relational-database --version 1.0.0 --catalog payments-public --parameters-file params.json -n payments -o yaml > request.yaml
 kubectl iacstack composition validate -f request.yaml --catalog payments-public -n payments
 kubectl iacstack composition preview -f request.yaml --catalog payments-public -n payments -o json
-kubectl apply --server-side --dry-run=server --validate=strict -f request.yaml -n payments
-kubectl iacstack composition list -n payments
-kubectl iacstack composition describe payments-db -n payments -o json
-kubectl iacstack history network -n payments -o json
-kubectl iacstack status network --sequence 42 -n payments
-kubectl iacstack impact network --outputs -n payments -o json
+kubectl create --dry-run=server --validate=strict -n payments -f request.yaml
 ```
 
-Generation writes a local manifest. Preview validates only the public schema. Submit through one approved channel. A direct client uses a named CREATE, saves the returned UID and generation, and verifies the admitted spec. A GitOps client verifies the delivered commit and admitted object. On timeout or conflict, read back the original target and require authenticated delivery correlation. Never adopt by name. Check observed generation, pin, child UIDs and Ready condition together. Denied or uncertain evidence cannot authorize an operation. For portal-specific readback and compatibility see the [handoff](../tests/contract/conformance/platform-v1/README.md).
+The `PublicSchema` preview checks the local request. Compare `specDigest`, revision and logical IDs with the [expected preview](../tests/contract/conformance/platform-v1/preview.json). The dry run checks admission without writing. For GitOps, submit the manifest through the repository and verify the delivered revision and admitted object. **Skip the direct CREATE.**
+
+Only for an authorized direct destination, the following command can initiate real work and costs. Perform one named CREATE.
+
+```sh
+kubectl create --validate=strict -n payments -f request.yaml -o json > receipt.json
+```
+
+With a complete receipt check the destination, admitted spec and generation. Use the authenticated UID from that delivery. Stop on an empty or mismatched UID.
+
+```sh
+PARENT_UID=$(python3 -c 'import json; print(json.load(open("receipt.json"))["metadata"]["uid"])')
+kubectl iacstack composition describe payments-db --uid "$PARENT_UID" -n payments -o json
+```
+
+On lost response or 409 use only the following query. Keep the request pending until you can correlate its UID and spec with the authenticated delivery. Never adopt by name, switch channels or resubmit.
+
+```sh
+kubectl -n payments get iacstackcomposition payments-db -o json
+```
+
+`WaitingForRequest` requires an authorized OnDemand request. For `WaitingForApproval` the reviewer checks the child UID and current plan. For `Partial` inspect quota, UIDs and observed generations. For 403 ask the operator to check RBAC and grant. When uncertain preserve the receipt and verify the effect before acting. See the [database and web paths](../website/content/docs/platform-090/composition.md).
+
+## Impact and native history
+
+In a separate example `network` publishes `database_subnets` and `compute_subnets`. This section of the `db` spec declares the dependency and typed input.
+
+```yaml
+dependsOn:
+  - name: network
+    checkOnOutputChange: true
+    checkOutputKeys: [database_subnets]
+inputRefs:
+  subnets:
+    stack: network
+    output: database_subnets
+```
+
+Read the producer and the consumer projection. The CLI needs to list stacks in the namespace.
+
+```sh
+kubectl iacstack impact network --outputs -n payments -o json
+kubectl -n payments get iacstack db -o jsonpath='{.status.dependencyImpactV2}'
+```
+
+When only `database_subnets` changes, look for `Affected` on `db` and `Unchanged` on the `compute_subnets` consumer. A dependent of `db` remains `Possible`. Verify the exact request before interpreting `Requested`. Missing or partial results cannot prove equality. See [limits and interpretation](../website/content/docs/platform-090/impact.md).
+
+```sh
+kubectl iacstack status db -n payments -o json
+kubectl iacstack history db -n payments -o json
+```
+
+Use `kubectl iacstack status db -n payments --sequence 2 -o json` only if sequence 2 is available. After native garbage collection or a denied read, treat evidence as unavailable. Optional external telemetry may be incomplete and never authorizes a decision. Neither the CLI nor the portal guarantees retention.
 
 ## Operations and rollback
 

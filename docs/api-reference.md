@@ -225,6 +225,20 @@ Stop on missing permissions, incomplete input or any incompatible value. Preserv
 
 `spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing inputs of the same JSON type and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/).
 
+## Optional resources and projections in the 0.9 candidate
+
+The existing seven resources serve `iacstack.io/v1alpha1` and `iacstack.io/v1beta1` with alpha storage. The [optional composition CRD](../charts/iacstack-controller/optional/iacstackcomposition.yaml) serves only `iacstack.io/v1alpha1`. Use namespaced `iacstackcompositions`. Read [setup and examples](platform-090-en.md) and the [client vectors](../tests/contract/conformance/platform-v1/) before enabling either extension.
+
+| Object | Write through the approved channel | Read and verify |
+|---|---|---|
+| `IaCStackComposition` | `spec.templateRef.name/version/digest`, declared `parameters` and optional `suspend`. Change version and digest together. The offering name is immutable. | `status.template`, `renderDigest`, `observedGeneration`, `conditions`, `phase`, `reason`, `nextAction` and `children[]`. Correlate every row by UID and both generations. |
+| Ready parent selected for destruction | Separate irreversible `spec.teardown` with `mode: Destroy`, `parentUID` and `renderDigest`. All children must qualify. | Track reverse order and confirmed effects. Ordinary DELETE retains suspended children. |
+| Producer [IaCStack](../config/crd/iacstack.yaml) | Explicit public `spec.outputs` in a reviewed workflow | `status.outputPublication` and `status.outputContractV2`. Freshness and comparison have distinct meanings. |
+| Consumer IaCStack | `spec.dependsOn[].checkOnOutputChange` with optional complete `checkOutputKeys`. Declare typed `spec.inputRefs` separately. | `status.dependencyImpactV2.items[]` and `partial`. Verify source UID and sequence, target UID and generation, assessment and check reference. |
+| IaCStackCheckRequest | The controller delivers an eligible automatic Check with `spec.upstream` bound to the publication. | Read the exact UID, upstream version and digest, phase, reason, workflow UID and closure. A Check does not authorize Apply. |
+
+For a trusted destination read the named `iacstack-capabilities` ConfigMap in the installation namespace. The `iacstack.io/capabilities/v1` record uses the string `"history":"disabled"`. No cumulative execution list is exposed through the stack or its parent. Native queries still require the original binding, permissions and retained objects.
+
 ## Development projections
 
 Existing v1alpha1 resources keep the same operations. Read optional status.execution.reviewBinding and status.driftObservation using the [consumer compatibility rules](design/rfc-011-consumer-compatibility.md). Never infer a permission, duration or successful closure from an omitted projection. See the [offline kit](../examples/orchestration/v1/README.md).

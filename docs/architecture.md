@@ -2,6 +2,12 @@
 
 IaC Stack Controller reconciles an infrastructure declaration through the Kubernetes API. The declaration can outlive many runs. An attempt captures one intent, uses a registered integration and leaves evidence about what happened. The workflow verifies the target. The controller decides whether that evidence still belongs to the current intent.
 
+## Optional coordination in the 0.9 candidate
+
+The manager can reconcile an [alpha composition](platform-090-en.md) into ordinary namespaced stacks. The parent pins an approved package, reserves logical IDs, stages suspended children and verifies the recorded UIDs before release. Only each stack's existing reconciler coordinates attempts. Approval, claim, state locking and verification stay with their existing authorities. A portal or GitOps synchronizer submits intent through the one channel authorized for its destination.
+
+For [selective impact](adr/0036-selective-output-impact.md), the controller compares verified public maps from one producer scope. It can request a read-only Check on a direct consumer. The runner still owns execution and state. The [current evidence model](adr/0038-reconciliation-state-and-external-observation.md) leaves durable reconciliation facts in Kubernetes and any long-term observation store outside the controller.
+
 ## Responsibilities and trust
 
 | Boundary | Owner and responsibility |

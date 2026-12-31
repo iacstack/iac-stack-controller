@@ -4,6 +4,8 @@ type: docs
 weight: 1
 ---
 
+[Conheça a candidata 0.9 e as duas extensões opcionais]({{< relref "/docs/platform-090" >}})
+
 O IaC Stack é um plano de controle para infraestrutura como código no Kubernetes. Integre um workflow que você já usa ao contrato de execução e acompanhe cada mudança desde o pedido até a verificação do resultado.
 
 ## Rode a primeira stack

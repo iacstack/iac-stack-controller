@@ -3,6 +3,8 @@ title: Referência técnica
 weight: 25
 ---
 
+[Candidata 0.9 · Mudanças de API e CLI]({{< relref "/docs/platform-090" >}})
+
 Consulte os schemas e interfaces da versão 0.8.5.
 
 - [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).

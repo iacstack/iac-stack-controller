@@ -4,6 +4,8 @@ description: Acompanhe stacks, revise planos e consulte logs pelo kubectl.
 weight: 24
 ---
 
+[Candidata 0.9 · Impacto das saídas e evidência após a coleta]({{< relref "/docs/platform-090/impact" >}})
+
 A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI interna do runner]({{< relref "/docs/reference/execution-cli" >}}).
 
 ## Instalação e pré-requisitos {#install}

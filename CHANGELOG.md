@@ -4,12 +4,21 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 ## Unreleased
 
-### 0.8.7 — Development only
+### 0.9.0 candidate
+
+- Request one or several stacks through an optional namespaced `IaCStackComposition`. Review a pinned catalog offering and track child UIDs, readiness and the next action. Deleting a parent retains suspended children and may leave billable resources.
+- Subscribe to specific public output keys with `checkOutputKeys`. Inspect direct and transitive exposure with `kubectl iacstack impact STACK --outputs`. An eligible change can trigger a read-only Check. Applying changes still follows the normal approval and claim path.
+- The Controller retains current reconciliation evidence. Native history depends on engine retention and access. Operators of experimental builds must inventory old history fields before migrating.
+- Both extensions default to disabled. Upgrade the seven existing CRDs before activation. Composition requires its own alpha CRD and admission policy. Review the guarded return to 0.8.7 before enabling either extension.
+- Kind coverage includes Argo Workflows and Tekton Pipelines with Terraform and OpenTofu. EKS and integrated Backstage operation were outside this validation.
+
+[Setup and recovery](docs/platform-090-en.md) · [Instalação, uso e retorno à 0.8.7](docs/platform-090-pt-br.md)
+
+## [v0.8.7](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.7)
 
 - Serve beta alongside alpha for the seven resources. Keep alpha storage and use the canonical workflow intent for both spellings.
 - Select the repository root with an omitted path or dot. Preserve explicit integrations on upgrade.
 - Add operator diagnostics, reviewed plan hints and runtime preparation for reference runners. See [migration and limitations](docs/design/rfc-012-api-beta.md).
-- Distribution and consumer support remain subject to independent qualification.
 
 ## v0.8.6 — Distribution candidate
 

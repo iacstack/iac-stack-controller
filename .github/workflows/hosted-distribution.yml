@@ -7,6 +7,7 @@ on:
       - '.github/ci/release-cli.py'
       - 'tests/release/test_distribution.py'
       - 'tests/release/test_hosted_090.py'
+      - 'tests/release/kind_090.py'
   workflow_dispatch:
     inputs:
       version:
@@ -20,13 +21,17 @@ on:
       phase:
         required: true
         type: choice
-        options: [linux, windows, darwin, prepare-090, publish-090]
-      producer_run:
-        description: Original prepare-090 run ID for publish-090 only
+        options: [windows, linux, darwin, publish-090]
+      windows_review:
+        description: 'windows producer run:review.json SHA-256 for publish-090 only'
         type: string
         default: ''
-      approved_packet:
-        description: SHA-256 of the exact review.json authorized for publish-090 only
+      linux_review:
+        description: 'linux producer run:review.json SHA-256 for publish-090 only'
+        type: string
+        default: ''
+      darwin_review:
+        description: 'darwin producer run:review.json SHA-256 for publish-090 only, optional'
         type: string
         default: ''
       approved_evidence:
@@ -35,13 +40,16 @@ on:
         default: ''
 permissions: {}
 concurrency:
-  group: ${{ github.event_name == 'workflow_dispatch' && 'publish-release' || format('hosted-check-{0}', github.run_id) }}
+  group: >-
+    ${{ github.event_name == 'workflow_dispatch' && inputs.version == 'v0.9.0' && inputs.phase != 'publish-090' &&
+        format('review-090-{0}', inputs.phase) || github.event_name == 'workflow_dispatch' && 'publish-release' || format('hosted-check-{0}', github.run_id) }}
   cancel-in-progress: false
 env:
   REQUEST: ${{ inputs.phase }}
-  PRODUCER_RUN: ${{ inputs.producer_run }}
   APPROVED_EVIDENCE: ${{ inputs.approved_evidence }}
-  APPROVED_PACKET: ${{ inputs.approved_packet }}
+  WINDOWS_REVIEW: ${{ inputs.windows_review }}
+  LINUX_REVIEW: ${{ inputs.linux_review }}
+  DARWIN_REVIEW: ${{ inputs.darwin_review }}
   REVISION: ${{ inputs.revision }}
   DELIVERY_PHASE: ${{ inputs.phase || 'linux' }}
   VERSION: ${{ inputs.version || 'v0.8.7' }}
@@ -188,7 +196,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'iacstack/iac-stack-controller' &&
       github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 &&
-      inputs.version == 'v0.9.0' && inputs.phase == 'prepare-090'
+      inputs.version == 'v0.9.0' && inputs.phase != 'publish-090'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: controller-release
@@ -253,7 +261,7 @@ jobs:
     name: Review 090
     needs: pack090
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     environment: controller-release
     permissions:
       contents: write
@@ -262,17 +270,44 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - run: python3 -B tools/delivery/hosted_090.py review
+          fetch-depth: 0
+      - id: review
+        run: python3 -B tools/delivery/hosted_090.py review
         env:
           GH_TOKEN: ${{ github.token }}
           RECEIPTS: ${{ toJSON(needs.pack090.outputs) }}
+      - if: inputs.phase == 'linux'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify frozen images and exercise the exact Linux package
+        if: inputs.phase == 'linux'
+        env:
+          ARCH: amd64
+          REVIEW_SHA: ${{ steps.review.outputs.review }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 -m pip install PyYAML==6.0.3
+          bash .github/ci/hosted-080-tools.sh
+          bash .github/ci/hosted-prereqs.sh tools
+          export PATH="$RUNNER_TEMP/release-tools:$PATH"
+          bash .github/ci/hosted-prereqs.sh package-fixtures
+          helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version 0.8.7 --destination "$RUNNER_TEMP"
+          BUNDLE="$RUNNER_TEMP/distribution/bundle" bash .github/ci/release-bundle.sh load-local
+          python3 -B tests/release/kind_090.py
+      - if: inputs.phase == 'linux'
+        run: python3 -B tools/delivery/hosted_090.py evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_SHA: ${{ steps.review.outputs.review }}
   promote090:
     name: Publish 090
     if: >-
       github.event_name == 'workflow_dispatch' && github.repository == 'iacstack/iac-stack-controller' &&
       github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 &&
-      inputs.version == 'v0.9.0' && inputs.phase == 'publish-090' && inputs.producer_run != '' &&
-      inputs.approved_packet != '' && inputs.approved_evidence != ''
+      inputs.version == 'v0.9.0' && inputs.phase == 'publish-090'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     environment: controller-release

@@ -145,13 +145,13 @@ class Hosted090(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.env = dict(VERSION=V, REQUEST="prepare-090", GITHUB_RUN_ATTEMPT="1", GITHUB_RUN_ID=RUN,
+        self.env = dict(VERSION=V, REQUEST="linux", GITHUB_RUN_ATTEMPT="1", GITHUB_RUN_ID=RUN,
                         GITHUB_REPOSITORY=h.REPO, GITHUB_JOB="open090", RUNNER_ENVIRONMENT="github-hosted",
                         GITHUB_EVENT_NAME="workflow_dispatch", GITHUB_REF_PROTECTED="true", REVISION=SHA,
                         GITHUB_REF="refs/heads/main", GITHUB_WORKFLOW_SHA=SHA, GITHUB_SHA=SHA,
                         GITHUB_WORKFLOW_REF=h.REPO + "/" + d.PATH + "@refs/heads/main",
                         GITHUB_ACTOR=h.REVIEWER, GITHUB_TRIGGERING_ACTOR=h.REVIEWER,
-                        PRODUCER_RUN="", APPROVED_PACKET="", APPROVED_EVIDENCE="")
+                        LINUX_REVIEW="", WINDOWS_REVIEW="", DARWIN_REVIEW="", APPROVED_EVIDENCE="")
         for ctx in [patch.dict(os.environ, self.env), patch.object(d, "VERSION", V),
                     patch.object(d, "CHART", "iacstack-controller-0.9.0.tgz"),
                     patch.dict(h.g, source_id=lambda _: {a: b for a, b in IDENTITY.items() if a != "version"})]:
@@ -161,9 +161,15 @@ class Hosted090(unittest.TestCase):
     def test_entry_and_rights(self):
         workflow = yaml.safe_load((d.root / d.PATH).read_text())
         jobs = workflow["jobs"]
-        self.assertEqual({r["target"] for r in h.matrix()["include"]}, cli["SUPPORTED"])
-        self.assertEqual(len({r["runner"] for r in h.matrix()["include"]}), 6)
-        self.assertEqual(set(jobs["pack090"]["outputs"]), set(h.TARGETS))
+        rows = [row for p in d.PHASES for row in h.matrix(p)["include"]]
+        self.assertEqual({r["target"] for r in rows}, cli["SUPPORTED"])
+        self.assertEqual(len({r["runner"] for r in rows}), 6)
+        self.assertEqual(set(jobs["pack090"]["outputs"]), {t.replace("/", "_") for t in cli["SUPPORTED"]})
+        self.assertIn("format('review-090-{0}', inputs.phase)", workflow["concurrency"]["group"])
+        self.assertNotIn("needs", jobs["promote090"])
+        for phase in d.PHASES:
+            self.assertEqual([row["target"] for row in h.matrix(phase)["include"]], d.targets(phase))
+        self.assertIn("inputs.phase != 'publish-090'", jobs["open090"]["if"])
         for action, job in h.JOBS.items():
             config = jobs[job]
             self.assertEqual(config["environment"], "controller-release")
@@ -181,18 +187,19 @@ class Hosted090(unittest.TestCase):
             self.assertIn("inputs.version != 'v0.9.0'", jobs[name]["if"])
 
     def test_exact_dispatch(self):
-        self.assertEqual(h.context("start", self.env), (IDENTITY, RUN))
+        self.assertEqual(h.context("start", self.env), (IDENTITY, {}))
         for key, value in [("GITHUB_ACTOR","other"), ("GITHUB_RUN_ATTEMPT","2"), ("GITHUB_REF_PROTECTED","false"),
                            ("GITHUB_WORKFLOW_SHA","a"*40), ("GITHUB_REF","refs/heads/dev"),
-                           ("APPROVED_EVIDENCE","a"*64), ("APPROVED_PACKET","a"*64), ("PRODUCER_RUN","131"), ("GITHUB_EVENT_NAME","pull_request")]:
+                           ("APPROVED_EVIDENCE","a"*64), ("LINUX_REVIEW",RUN+":"+"a"*64), ("REQUEST","prepare-090"), ("GITHUB_EVENT_NAME","pull_request")]:
             with self.assertRaises(ValueError):
                 h.context("start", dict(self.env, **{key: value}))
         env = dict(self.env, GITHUB_JOB="promote090", REQUEST="publish-090", GITHUB_RUN_ID="132",
-                   PRODUCER_RUN=RUN, APPROVED_PACKET="a"*64, APPROVED_EVIDENCE="b"*64)
-        self.assertEqual(h.context("promote", env), (IDENTITY, RUN))
-        for bad in [dict(APPROVED_PACKET=""), dict(APPROVED_PACKET="abc"), dict(PRODUCER_RUN="132"),
-                    dict(PRODUCER_RUN=""), dict(REQUEST="prepare-090"), dict(APPROVED_EVIDENCE=""),
-                    dict(APPROVED_EVIDENCE="abc")]:
+                   LINUX_REVIEW=RUN+":"+"a"*64, WINDOWS_REVIEW="130:"+"c"*64, APPROVED_EVIDENCE="b"*64)
+        self.assertEqual(h.context("promote", env),
+                         (IDENTITY, {"linux": (RUN, "a"*64), "windows": ("130", "c"*64)}))
+        for bad in [dict(LINUX_REVIEW=""), dict(LINUX_REVIEW="131:abc"), dict(WINDOWS_REVIEW="132:"+"a"*64),
+                    dict(WINDOWS_REVIEW=""), dict(REQUEST="linux"), dict(APPROVED_EVIDENCE=""),
+                    dict(APPROVED_EVIDENCE="abc"), dict(DARWIN_REVIEW=" "), dict(DARWIN_REVIEW=env["LINUX_REVIEW"])]:
             with self.assertRaises(ValueError):
                 h.context("promote", dict(env, **bad))
 
@@ -200,7 +207,7 @@ class Hosted090(unittest.TestCase):
         with patch.object(d, "deployment_guard"), patch.dict(h.g, gh=lambda _: {"commit":{"sha":SHA}},
                  git=lambda *args:"existing"), patch.object(h,"api") as api, self.assertRaises(ValueError):
             try:
-                h.open_review(IDENTITY, RUN)
+                h.open_review(IDENTITY, "linux", RUN)
             finally:
                 api.assert_not_called()
 
@@ -217,19 +224,24 @@ class Hosted090(unittest.TestCase):
                    head_repository=dict(full_name=h.REPO), repository=dict(full_name=h.REPO),
                    path=d.PATH, event="workflow_dispatch", status="completed", conclusion="success",
                    actor=dict(login=h.REVIEWER))
-        names = ["Prepare 090", "Review 090"] + ["Native 090 " + t for t in h.TARGETS.values()]
+        names = ["Prepare 090", "Review 090"] + ["Native 090 " + t for t in d.targets("linux")]
         jobs = [dict(name=name, conclusion="success") for name in names]
         with patch.dict(h.g, gh=lambda path: dict(total_count=len(jobs),jobs=jobs) if "jobs" in path else run):
-            h.verify_producer(RUN, SHA)
+            h.verify_producer(RUN, SHA, "linux")
+            with self.assertRaises(ValueError):
+                h.verify_producer(RUN, SHA, "windows")
+            with patch.dict(jobs[-1], conclusion="cancelled"), self.assertRaises(ValueError):
+                h.verify_producer(RUN, SHA, "linux")
             for field, value in [("run_attempt",2), ("head_sha","f"*40), ("conclusion","failure")]:
                 with patch.dict(run, {field:value}), self.assertRaises(ValueError):
-                    h.verify_producer(RUN, SHA)
+                    h.verify_producer(RUN, SHA, "linux")
             jobs.pop()
             with self.assertRaises(ValueError):
-                h.verify_producer(RUN, SHA)
+                h.verify_producer(RUN, SHA, "linux")
 
     def test_producer_preserves_all_six_sanitized_reports(self):
-        for key, target in h.TARGETS.items():
+        for target in cli["SUPPORTED"]:
+            key = target.replace("/", "_")
             base = self.root / key
             base.mkdir()
             cpu = target.split("/")[1]
@@ -265,7 +277,7 @@ class Hosted090(unittest.TestCase):
                     self.assertIn(command[1], (".github/ci/check-native-chart.sh", ".github/ci/hosted-prereqs.sh",
                                                "scripts/package-corresponding-source.sh"))
 
-            env = dict(self.env, TARGET=target, ARCH=cpu, GITHUB_JOB=h.JOBS["build"])
+            env = dict(self.env, REQUEST=target.split("/")[0], TARGET=target, ARCH=cpu, GITHUB_JOB=h.JOBS["build"])
             with self.subTest(target=target), patch.dict(os.environ, env, clear=True), \
                     patch.object(h, "ROOT", base), patch.object(d.native_client, "host", return_value=target), \
                     patch.object(d.native_client, "build", client), patch.object(subprocess, "run", package), \
@@ -312,7 +324,7 @@ class Hosted090(unittest.TestCase):
         self.archives = self.root / "downloads"
         self.archives.mkdir()
         self.draft = dict(id=71, assets=[])
-        self.expected = {key: self.add(h.bundle_name(key), native(target, source)) for key, target in h.TARGETS.items()}
+        self.expected = {key: self.add(h.bundle_name(key), native(target, source)) for key, target in h.targets("linux").items()}
         self.scanner = self.root / "trivy.tar.gz"
         self.scanner.write_bytes(archive({"trivy": b"fixture"}))
         for ctx in [patch.object(runpy, "run_path", modules), patch.object(subprocess, "run", self.process),
@@ -339,9 +351,19 @@ class Hosted090(unittest.TestCase):
             self.assertEqual(command[1:3], ["image", "--input"])
             name = Path(command[3]).name
             cpu = command[5].split("/")[1]
-            config = h.g["read"](d.BASE / "bundle/native" / cpu / (name+"-inventory.json"))["config"]
-            h.g["write"](Path(command[-1]), dict(SchemaVersion=2, Metadata=dict(ImageID=config),
-                                                Results=[dict(Target=name, Private="sensitive")]))
+            # Use only the actual input layout, like a scanner ignoring --platform.
+            view = Path(command[3])
+            desc, = h.g["read"](view / "index.json")["manifests"]
+            self.assertEqual(desc["platform"], {"os": "linux", "architecture": cpu})
+            runtime = view / "blobs/sha256" / desc["digest"][7:]
+            self.assertEqual(h.g["sha"](runtime), desc["digest"][7:])
+            config = h.g["read"](runtime)["config"]["digest"]
+            results = [dict(Target=name, Private="sensitive")]
+            if name != "controller":
+                results.append(dict(Target="usr/local/bin/kubectl", Type="gobinary", Packages=[dict(Name="stdlib")]))
+            h.g["write"](Path(command[-1]), dict(SchemaVersion=2, Metadata=dict(ImageID=config), Results=results))
+        elif len(command) > 2 and command[2] == ".github/ci/verify-native-pulls.py":
+            self.assertIn("--hosted", command)
         else:
             self.assertEqual(command[:2], ["bash", ".github/ci/check-native-chart.sh"])
 
@@ -349,8 +371,8 @@ class Hosted090(unittest.TestCase):
         base = self.root / directory
         base.mkdir()
         with patch.object(h,"ROOT",base), patch.object(d,"BASE",base/"distribution"), \
-                patch.dict(os.environ, APPROVED_PACKET=approval or "", APPROVED_EVIDENCE=evidence):
-            return h.collect(IDENTITY, RUN, self.draft, approval or self.expected, approval is not None)
+                patch.dict(os.environ, APPROVED_EVIDENCE=evidence):
+            return h.collect(IDENTITY, "linux", RUN, self.draft, approval or self.expected, approval is not None)
 
     def test_source_payload_rejected_even_with_fresh_zip_hash(self):
         self.stage(source=b"X"+RAW[1:])
@@ -387,11 +409,11 @@ class Hosted090(unittest.TestCase):
                            rolledBackCRDUIDs=crds, restoredCRDUIDs=crds)
             h.g["write"](d.BASE / "cases" / (name+".json"), row)
 
-    def test_recover_all_six_from_separate_disks(self):
+    def test_recover_linux_pair_from_separate_disks(self):
         result, args = self.prepare()
-        self.assertEqual(len(result["assets"]), 12)
+        self.assertEqual(len(result["assets"]), 4)
         self.assertEqual(set(result["manifest"]["digests"]), set(k.IMAGES)|{"chart"})
-        self.assertEqual(set(result["cliReports"]), cli["SUPPORTED"])
+        self.assertEqual(set(result["cliReports"]), set(d.targets("linux")))
         for target, entry in result["cliReports"].items():
             self.assertEqual(entry["sha256"], proof.digest(entry["report"]))
             self.assertEqual(entry["report"]["assetSHA256"], result["assets"][cli["filename"](V,target)])
@@ -417,13 +439,179 @@ class Hosted090(unittest.TestCase):
             self.collect("bad-review", "9"*64, evidence)
         with self.assertRaises(ValueError):
             self.collect("bad-evidence", approval, "9"*64)
-        path = self.archives / h.bundle_name(next(iter(h.TARGETS)))
+        path = self.archives / h.bundle_name("linux_amd64")
         path.write_bytes(path.read_bytes()[:-1]+b"X")
         with self.assertRaises(ValueError):
             self.collect("bad-payload", approval, evidence)
         self.draft["assets"].pop(0)
         with self.assertRaises(ValueError):
             self.collect("missing", approval, evidence)
+
+    def test_review_dispatch_and_sanitized_linux_upload(self):
+        self.stage()
+        receipts = {key: "" for phase in d.PHASES for key in h.targets(phase)}
+        env = dict(GITHUB_JOB="review090", RECEIPTS=json.dumps(dict(receipts, **self.expected)),
+                   GITHUB_OUTPUT=str(self.root / "output"), GITHUB_STEP_SUMMARY=str(self.root / "summary"))
+        def upload(draft, path):
+            self.assertIs(draft, self.draft)
+            return self.add(path.name, path.read_bytes())
+        with patch.dict(os.environ, env), patch.object(h, "ROOT", self.root), \
+                patch.object(h, "get_draft", return_value=self.draft), patch.object(h, "upload", upload):
+            h.main("review")
+            packet = h.g["read"](self.root / h.PACKET)
+            digest = proof.digest(packet)
+            self.assertEqual((self.root / "output").read_text().strip(), "review=" + digest)
+            self.assertEqual(packet["inputs"], self.expected)
+            for folder in ("cases", "acceptance-cli", "security"):
+                (d.BASE / folder).mkdir()
+            h.g["write"](d.BASE / "acceptance-inputs.json", proof.inputs(packet))
+            check.scan(packet, self.scanner)
+            self.cases()
+            check.verify(packet)
+            with patch.dict(os.environ, REVIEW_SHA="0"*64), self.assertRaises(ValueError):
+                h.main("evidence")
+            with patch.dict(os.environ, REVIEW_SHA=digest):
+                h.main("evidence")
+            self.assertNotIn(b"sensitive", (self.archives / proof.FILE).read_bytes())
+            self.assertEqual({a["name"] for a in self.draft["assets"]},
+                             {h.PACKET, proof.FILE, "native-linux-amd64.zip", "native-linux-arm64.zip"})
+
+    def test_kind_requires_actual_runtime_identity_and_preserved_state(self):
+        import kind_090 as lab
+        image = "test:v0.9.0"
+        token = "sha256:"+"7"*64
+        status = dict(name="run", imageID=token, state={"terminated": {"exitCode": 0}})
+        pod = dict(metadata=dict(uid="live-uid"), spec=dict(containers=[dict(name="run", image=image)]),
+                   status=dict(containerStatuses=[status]))
+        with patch.object(lab.lab, "k", side_effect=lambda *a: json.dumps(dict(items=[pod]))), \
+             patch.object(lab, "run", return_value=json.dumps(dict(status=dict(id=token)))) as inspect:
+            self.assertEqual(lab.observed("node", image, "ns", "runner")[0]["config"], token)
+            inspect.assert_called_with("docker", "exec", "node", "crictl", "inspecti", "-o", "json", token)
+            with patch.dict(status, state={"terminated": {"exitCode": 2}}), self.assertRaises(ValueError):
+                lab.observed("node", image, "ns", "runner")
+        states = ["alpha 2", "f"*64+"  /state/platform-system/hello-stack/first/terraform.tfstate",
+                  "beta 3", "e"*64+"  /state/platform-system/web-stack/second/terraform.tfstate"]
+        snapshot = ({}, [("first",), ("second",)], "\n".join(states))
+        self.assertEqual(lab.state(snapshot, "tofu")["lineage"], "alpha")
+        self.assertEqual(lab.state(snapshot, "terraform")["stateSHA256"], "e"*64)
+        with self.assertRaises(ValueError):
+            lab.state(({}, [("wrong",), ("second",)], snapshot[2]), "tofu")
+
+    def test_independent_draft_selection(self):
+        def item(phase, run):
+            return dict(tag_name=h.tag(phase, run), id=int(run), target_commitish=SHA, draft=True,
+                        author=dict(login="github-actions[bot]"), body="Transport only. Never publish. Run " + run)
+        linux, darwin = item("linux", RUN), item("darwin", "121")
+        legacy = dict(tag_name=h.PREFIX + "120", assets=[{"name": "incomplete"}])
+        catalog = [[legacy, darwin, item("windows", "122"), linux]]
+        def gh(path):
+            if path == "branches/main":
+                return dict(commit=dict(sha=SHA))
+            return dict(tag_name=proof.PREVIOUS, draft=False, prerelease=False)
+        with patch.object(d, "deployment_guard"), patch.dict(h.g, gh=gh, git=lambda *args: ""), \
+             patch.object(subprocess, "check_output", side_effect=lambda *a, **kw: ENC(catalog)):
+            self.assertEqual(h.get_draft(IDENTITY, "linux", RUN), linux)
+            with patch.object(h, "api") as create, self.assertRaises(ValueError):
+                h.open_review(IDENTITY, "linux", "123")
+            create.assert_not_called()
+            with patch.dict(darwin, target_commitish="f"*40):
+                self.assertEqual(h.preflight(IDENTITY, "darwin", "123"), [])
+            with self.assertRaises(ValueError):
+                h.get_draft(IDENTITY, "windows", RUN)
+            with self.assertRaises(ValueError):
+                h.check_draft(dict(linux, target_commitish="0"*40), IDENTITY, "linux", RUN)
+            with self.assertRaises(ValueError):
+                h.check_draft(darwin, IDENTITY, "linux", RUN)
+
+    def test_no_mixed_platform_or_producer(self):
+        self.stage()
+        with patch.object(d.native_client, "host", return_value="windows/amd64"), \
+             patch.dict(os.environ, TARGET="windows/amd64"), self.assertRaises(ValueError):
+            h.target_key()
+        key = "linux_arm64"
+        name = h.bundle_name(key)
+        for i, (platform, run, sha) in enumerate([("windows/arm64", RUN, SHA), ("linux/arm64", "133", SHA),
+                                                  ("linux/arm64", RUN, "c"*40)]):
+            with patch.dict(native.__globals__, RUN=run, SHA=sha):
+                raw = native(platform)
+            (self.archives / name).write_bytes(raw)
+            self.expected[key] = k.digest(raw)
+            self.draft["assets"][1].update(digest="sha256:" + k.digest(raw), size=len(raw))
+            with self.assertRaises(ValueError):
+                self.collect("crossed-" + str(i))
+        self.add("native-darwin-arm64.zip", b"extra")
+        with self.assertRaisesRegex(ValueError, "Incomplete or extra"):
+            self.collect("extra")
+
+    def test_publication_with_and_without_macos(self):
+        packet, args = self.prepare()
+        self.cases()
+        check.main(args)
+        evidence = self.add(proof.FILE, (d.BASE / proof.FILE).read_bytes())
+        runs = {"linux": RUN, "windows": "132", "darwin": "133"}
+        drafts = {"linux": self.draft}
+        folders = {"linux": self.archives}
+        pins = {"linux": proof.digest(packet)}
+        def read_asset(row, path, digest):
+            phase = next(p for p, x in drafts.items() if any(a is row for a in x["assets"]))
+            data = (folders[phase] / path.name).read_bytes()
+            self.assertEqual(k.digest(data), digest)
+            h.d.release["verify_assets"]([row], {path.name: digest})
+            path.write_bytes(data)
+        for phase in ("windows", "darwin"):
+            run = runs[phase]
+            folder = self.root / phase
+            folder.mkdir()
+            folders[phase] = self.archives = folder
+            drafts[phase] = self.draft = dict(id=int(run), assets=[])
+            with patch.dict(native.__globals__, RUN=run):
+                expected = {key: self.add(h.bundle_name(key), native(target)) for key, target in h.targets(phase).items()}
+            with patch.object(h, "ROOT", self.root), patch.object(d, "BASE", folder/"build"), \
+                 patch.object(h, "download", read_asset):
+                result = h.collect(IDENTITY, phase, run, self.draft, expected, False)
+                self.assertNotIn("manifest", result)
+                self.assertEqual(set(result["cliReports"]), set(d.targets(phase)))
+                pins[phase] = self.add(h.PACKET, ENC(result))
+        env = dict(GITHUB_JOB="promote090", REQUEST="publish-090", GITHUB_RUN_ID="211", APPROVED_EVIDENCE=evidence,
+                   LINUX_REVIEW=RUN+":"+pins["linux"], WINDOWS_REVIEW="132:"+pins["windows"])
+        def invoke(destination, mac=False):
+            folder = self.root / destination
+            folder.mkdir()
+            current = dict(env, DARWIN_REVIEW="133:"+pins["darwin"] if mac else "")
+            with patch.object(h, "ROOT", folder), patch.object(d, "BASE", folder/"build"), \
+                 patch.dict(os.environ, current):
+                h.main("promote")
+        def get(identity, phase, run):
+            self.assertEqual((identity, run), (IDENTITY, runs[phase]))
+            return drafts[phase]
+        latest = dict(draft=False, prerelease=False, id=555, tag_name=V, html_url="test")
+        def stage(ticket, folder, hashes):
+            self.assertEqual(set(hashes), {path.name for path in folder.iterdir()})
+            latest["assets"] = [dict(name=name, state="uploaded", digest="sha256:"+h.g["sha"](folder / name))
+                                for name in hashes]
+        def git(*args):
+            return proof.BASELINE if "rev-parse" in args else ""
+        with patch.object(h, "download", read_asset), patch.object(h, "verify_producer") as origin, \
+             patch.object(h, "get_draft", get), patch.object(d, "publish_registry") as registry, \
+             patch.object(h, "api", return_value=latest) as publish, \
+             patch.dict(h.g, git=git, gh=lambda path: latest if path == "releases/latest" else dict(sha=SHA)), \
+             patch.dict(d.release, create_draft=lambda *a: dict(draftID=555), upload_plugins=stage,
+                        draft=lambda ticket: latest, anonymous_assets=lambda *a: None):
+            for phase in d.PHASES:
+                with patch.dict(drafts[phase], assets=drafts[phase]["assets"][:-1]), self.assertRaises(ValueError):
+                    invoke("missing-" + phase, phase == "darwin")
+                registry.assert_not_called()
+                publish.assert_not_called()
+            for mac in (False, True):
+                origin.reset_mock()
+                invoke("release-" + str(mac), mac)
+                included = d.PHASES if mac else ("linux", "windows")
+                self.assertEqual([call.args for call in origin.call_args_list], [(runs[x], SHA, x) for x in included])
+                names = {a["name"] for a in latest["assets"]}
+                self.assertEqual(names, {cli["filename"](V,t) for x in included for t in d.targets(x)}
+                                 | {name for x in included for name in d.metadata_names(x)})
+                self.assertEqual("macOS" in publish.call_args.args[2]["body"], mac)
+                registry.assert_called_with(IDENTITY, packet["manifest"])
 
     def test_install_upgrade_and_rollback_must_match(self):
         _, args = self.prepare()
@@ -455,6 +643,7 @@ class Hosted090(unittest.TestCase):
             (summary["scans"]["arm64/controller"], dict(critical=1, status="REVIEW")),
             (summary["scans"]["amd64/controller"], dict(highFixable=1, status="REVIEW")),
             (summary["scans"]["arm64/runner-terraform"], dict(config="wrong")),
+            (summary["scans"]["amd64/runner-ansible"], dict(highFixable=1, status="REVIEW")),
             (summary["binding"], dict(reviewSHA256="a"*64)),
             (summary["scanner"], dict(version="other")),
             (summary["cases"]["install-tekton-tofu"], dict(ready=False)),
@@ -466,6 +655,14 @@ class Hosted090(unittest.TestCase):
         for group in ["scans", "cases"]:
             with patch.dict(summary[group], clear=True), self.assertRaises(ValueError):
                 proof.validate(summary, packet)
+        runner = d.BASE / "security/arm64-runner-terraform.json"
+        before = runner.read_bytes()
+        raw = h.g["read"](runner)
+        raw["Results"].pop()
+        runner.write_bytes(ENC(raw))
+        with self.assertRaisesRegex(ValueError, "omitted kubectl"):
+            check.main(args)
+        runner.write_bytes(before)
         path = d.BASE / "security/amd64-controller.json"
         raw = h.g["read"](path)
         raw["Results"][0]["Vulnerabilities"] = [dict(Severity="HIGH", FixedVersion="1"), dict(Severity="CRITICAL")]

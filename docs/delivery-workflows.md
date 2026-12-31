@@ -84,46 +84,52 @@ responsabilidade de quem abriu a sessão.
 
 ## Controller v0.9.0 on GitHub
 
-[ADR 0040](adr/0040-controller-090-hosted.md) requires a release-specific
-process decision. Both actions below use **Hosted Controller distribution**
-on protected main, version `v0.9.0`, the full approved main SHA and the
-main-only `controller-release` environment. Do not dispatch the historical
-`Controller release` workflow or the direct platform phases for this version.
+Follow [ADR 0041](adr/0041-controller-090-platforms.md) after the scoped
+process decision and integration on protected main. Use **Hosted Controller
+distribution** with the approved full main SHA and the main-only
+`controller-release` environment. Confirm the destinations, authorized
+writers, zero additional spend and [runner terms](licensing.md#controller-v090-runner-review).
+Reuse prior qualification only where the inputs are unchanged.
 
-1. Confirm scope, target commit, authorized writers, protected environment,
-   existing zero-spend limits and destinations. Reconcile the qualified
-   product and documented changes against that revision. Keep prior
-   qualification evidence only for unchanged inputs. Confirm distribution
-   rights and the [runner terms](licensing.md#controller-v090-runner-review).
-2. Dispatch `prepare-090` with all review inputs empty. Six native jobs
-   produce and check the CLI ZIPs, including notices. The Linux jobs check
-   both architectures of four images. Linux amd64 also packages the chart
-   and corresponding source. Only the upload step receives an explicit token
-   in each native job. An unpublished draft named for the producer run
-   carries six archives and `review.json`. Never publish that draft.
-3. Inspect the successful run and all native receipts, security findings,
-   install checks, supported limits, source and third-party materials including
-   Terraform, kubectl, NOTICE, SBOM and provenance. Verify EN/PT documentation,
-   the release notes and applicable upgrade and rollback evidence. Compare
-   the SHA-256 of the downloaded `review.json` with the job summary. Follow
-   the private package checks below. Keep the actual evidence private.
-4. Only after the maintainer explicitly accepts these exact bytes, use
-   `publish-090` with `producer_run` and the approved 64-character hex
-   hashes of `review.json` (`approved_packet`) and `package-evidence.json`
-   (`approved_evidence`). The job checks the producer, six downloads,
-   source applicability, summary and index before copying the source first.
-   It verifies public source recovery before the four images and Helm chart.
-   It checks anonymous pulls and publishes the final release with six ZIPs,
-   three manifests and three checksum files. Confirm anonymous downloads,
-   tag, Latest and the versioned documentation.
-5. On changed, missing or conflicting data, stop. Retain the original run,
-   inspect any partial writes and obtain a recovery decision. Do not rerun
-   jobs, overwrite a tag or promote a different packet. Draft cleanup is
-   separate from publication.
+For preparation leave every review field empty. Run Windows first, Linux
+independently on the same SHA, then macOS only if wanted. Each command
+queues its own pair of native amd64 and arm64 jobs.
+
+```sh
+gh workflow run hosted-distribution.yml --ref main -f version=v0.9.0 -f revision="$REVISION" -f phase=windows
+gh workflow run hosted-distribution.yml --ref main -f version=v0.9.0 -f revision="$REVISION" -f phase=linux
+# Optional, with a separate queue
+gh workflow run hosted-distribution.yml --ref main -f version=v0.9.0 -f revision="$REVISION" -f phase=darwin
+```
+
+Each producer writes two native archives and `review.json` to a separate
+unpublished transport draft. Compare the run summary with its downloaded
+receipt. Review provenance, clean installation, SHA-256, notices, source
+applicability, SBOM, security and any limitations. Linux alone produces the
+source archive, four dual-architecture images and Helm chart. The Linux
+review loads those exact files, scans eight runtimes and runs six package
+cases in disposable Kind clusters. Only the validated `package-evidence.json`
+summary goes back to the Linux draft. Raw data remains on the ephemeral
+runner and expires with it. Never upload public Actions artifacts.
+
+After human approval of the exact set, use `phase=publish-090` on the
+same revision. Supply `windows_review` and `linux_review`, each in
+`runID:reviewSHA256` format, plus `approved_evidence` with the Linux
+summary SHA-256. Leave `darwin_review` empty to omit macOS even if queued,
+failed or complete. Only include it for an explicitly approved complete
+pair. A supplied, invalid macOS receipt stops publication.
+
+The job rechecks each selected original run and reconstructs all approved
+bytes before publishing sources, images, chart and the final release.
+Expect two CLI ZIPs, one manifest and one checksum file per selected OS.
+Confirm anonymous recovery, tag, Latest and the versioned documentation.
+On partial writes or mismatches, stop and inventory the destinations.
+Keep all failed drafts and runs. Do not rerun jobs, replace assets, publish
+a transport draft or reuse an earlier packet. Cleanup needs separate review.
 
 ### Private package evidence for G2
 
-Use the original six `native-*.zip` files and `review.json` from the
+For an independent recheck, use the two Linux `native-*.zip` files and `review.json` from the
 same draft. Check out the exact producer revision on a private Linux amd64
 host with the v0.8.7 tag, Python 3.11+, PyYAML 6.0.3 and Helm. Set
 `DOWNLOADS` to that directory, `WORK` to a new private path outside Git,
@@ -136,11 +142,11 @@ python3 -B tools/delivery/check_090.py --work "$WORK" --review-sha256 "$PACKET" 
   prepare --downloads "$DOWNLOADS" --trivy "$TRIVY"
 ```
 
-The command reconstructs the packet, checks the six CLI receipts and
+The command reconstructs the packet, checks the Linux CLI receipts and
 source copies against the joined images, derives the packaged CRDs and
 scans all four images for both Linux architectures. Inspect the actual
-reports under `security/`. Critical or fixable High findings block the
-controller. Review any runner findings explicitly. The source receipt
+reports under `security/`. Critical or fixable High findings block promotion
+for both the controller and the runners. The source receipt
 is `bundle/upstream-source-verification.json`. Compare its hash and source
 index with `manifest.upstream_sources` in `review.json`.
 
@@ -171,29 +177,28 @@ inputs. A missing observation leaves the check pending.
 python3 -B tools/delivery/check_090.py --work "$WORK" --review-sha256 "$PACKET" verify
 ```
 
-Re-run `verify` against the private reports to reproduce the summary
-and its SHA-256. Inspect both raw results and summary before G2. Only
-the sanitized `package-evidence.json` (hashes, counts, identifiers and
-check outcomes) may accompany `review.json` in the existing transport
-draft. Approval covers both digests together. The publication job checks
+Use `verify` to reproduce a summary from the same private reports.
+A new observation has its own hash. Keep independent rechecks separate
+from the original Linux evidence and never replace that evidence. The publication job checks
 the summary against reconstructed inputs. It cannot verify private
 observations by itself or grant human approval.
 
 ### Operação da v0.9.0
 
-Na main protegida, confira a versão, a revisão completa, os destinos e
-quem pode acessar o rascunho. Execute `prepare-090` uma vez com os campos
-de revisão vazios. Verifique os seis pacotes, as imagens, o chart, as
-fontes, os avisos e as provas do mesmo lote. Confira o hash de
-`review.json` com o resumo da execução. Use os comandos acima para conferir
-as oito imagens Linux e os relatórios reais das quatro instalações e dos
-dois ciclos de upgrade e rollback. Guarde as provas brutas em local privado.
-Acrescente ao rascunho apenas o resumo sanitizado `package-evidence.json`.
-Após o aceite humano do G2 sobre o lote exato, informe a execução original
-e os hashes aceitos dos dois JSONs em `publish-090` (`approved_packet` e
-`approved_evidence`).
-Nunca publique o rascunho de transporte. Em falha parcial, interrompa e
-confira os destinos antes de decidir sobre a recuperação.
+Após a decisão de processo e a integração na main protegida, confira o SHA,
+os destinos, os acessos de escrita e o custo. Use os comandos acima com os
+campos de revisão vazios. Prepare `windows` e `linux` de forma independente
+e deixe `darwin` por último, se desejado. Cada execução precisa entregar
+amd64 e arm64. O Linux inclui fontes, imagens, chart e o resumo dos testes.
+
+Confira os hashes dos rascunhos, os avisos, as licenças, as oito varreduras
+e os seis casos de pacote. Somente após o aceite humano do conjunto exato,
+use `publish-090` no mesmo SHA com `windows_review` e `linux_review` no
+formato `ID:SHA256-do-review.json` e `approved_evidence` com o SHA-256 de
+`package-evidence.json`. Deixe `darwin_review` vazio para publicar a base
+sem aguardar o macOS. Inclua-o apenas com o par completo aprovado. Em caso
+de falha, preserve as execuções e os rascunhos e revise a recuperação.
+Nunca publique os rascunhos de transporte.
 
 ## Hosted distribution from v0.8.7
 

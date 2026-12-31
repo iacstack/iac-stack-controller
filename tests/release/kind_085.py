@@ -224,7 +224,7 @@ def snapshot():
             uid(DEMO, 'svc', 'iacstack-demo'))
 
 
-def migrate(chart, current, previous):
+def migrate(chart, current, previous, *, capture=snapshot):
     pod = dict(apiVersion='v1', kind='Pod', metadata=dict(name='inspect-state', namespace=ARGO),
                spec=dict(automountServiceAccountToken=False, volumes=[dict(name='state',
                          persistentVolumeClaim=dict(claimName='iacstack-kind-state', readOnly=True))],
@@ -233,16 +233,16 @@ def migrate(chart, current, previous):
                                               dict(name='state', mountPath='/state', readOnly=True)])]))
     k('create', '-f', '-', data=json.dumps(pod))
     k('-n', ARGO, 'wait', '--for=condition=Ready', 'pod/inspect-state', '--timeout=120s')
-    before = snapshot()
+    before = capture()
     schemas(chart, True)
     install(chart, current['controller'], WEB / 'values.yaml')
-    require(snapshot() == before, 'Upgrade changed legacy identities or state')
+    require(capture() == before, 'Upgrade changed legacy identities or state')
     run('helm', 'rollback', RELEASE, '1', '-n', NS, '--wait', '--timeout', '5m')
     ready(previous['controller'])
     schemas(chart, False)
-    require(snapshot() == before, 'Rollback changed legacy identities or state')
+    require(capture() == before, 'Rollback changed legacy identities or state')
     install(chart, current['controller'], WEB / 'values.yaml')
-    require(snapshot() == before, 'Restoration changed legacy identities or state')
+    require(capture() == before, 'Restoration changed legacy identities or state')
     print('PASS upgrade, rollback and restoration with Terraform and OpenTofu', flush=True)
 
 

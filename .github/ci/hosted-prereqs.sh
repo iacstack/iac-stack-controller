@@ -17,10 +17,10 @@ case "$1" in
     echo "$hash  trivy.tar.gz" | sha256sum -c -
     tar -xzf trivy.tar.gz -C release-tools trivy
     ;;
-  fixtures)
+  fixtures|package-fixtures)
     curl -fsSL --retry 3 https://github.com/argoproj/argo-helm/releases/download/argo-workflows-2.0.20/argo-workflows-2.0.20.tgz -o "$RUNNER_TEMP/argo.tgz"
     curl -fsSL --retry 3 https://github.com/tektoncd/pipeline/releases/download/v1.18.0/release.yaml -o "$RUNNER_TEMP/tekton.yaml"
-    if [[ "$ARCH" == amd64 ]]; then
+    if [[ "$1" == fixtures && "$ARCH" == amd64 ]]; then
       helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version 0.8.5 --destination "$RUNNER_TEMP" 2>&1 |
         grep -Fx 'Digest: sha256:947da99b840222c59f6d3004ccea155224d11525458e046eee670fa6af04de23'
       while read -r name digest; do

@@ -1,6 +1,6 @@
 # Controller development guide
 
-**Controller v0.9.0.** Use the [two protected dispatches](docs/delivery-workflows.md#controller-v090-on-github) only after the scoped process decision. Keep preparation separate from human approval of the exact packet. Never publish the transport draft or upload this version to public Actions artifacts.
+**Controller v0.9.0.** Use the [independent protected preparations and reviewed publication](docs/delivery-workflows.md#controller-v090-on-github) only after the scoped process decision. Keep preparation separate from human approval of the exact set. Never publish a transport draft or upload this version to public Actions artifacts.
 
 **Other stable Controller releases from v0.8.7.** Follow the [platform release workflow](docs/delivery-workflows.md#hosted-distribution-from-v087). The maintainer dispatch on protected main authorizes direct distribution of that version and platform pair. Keep mandatory license notices, corresponding sources and provenance. Only public distributables may be uploaded. Historical private packaging and G2 instructions do not apply to this workflow.
 

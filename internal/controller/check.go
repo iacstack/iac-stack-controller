@@ -144,9 +144,16 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		if err != nil {
 			return done(err)
 		}
+		if source["version"] == "v2" && prev["deliveryUID"] != string(q.GetUID()) {
+			delivery := obj(obj(obj(parent.Object["status"])["outputContractV2"])["delivery"])
+			if yes(delivery["started"]) && delivery["name"] == q.GetName() && delivery["digest"] == intentDigest(spec) {
+				return ctrl.Result{RequeueAfter: time.Second}, nil
+			}
+			return reject("InvalidSubscription")
+		}
 		upRun := obj(obj(parent.Object["status"])["execution"])
 		upAlias, upEngine, e := r.resolveStackEngine(ctx, stackReference(parent), k.Namespace)
-		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, sourceEvent(parent)) {
+		if e != nil || upAlias != upRun["workflowRef"] || !equal(upRun["integration"], upEngine.Snapshot()) || !equal(source, r.selectedEvent(parent, s, profile)) {
 			return reject("StaleSource")
 		}
 	} else if len(q.GetName()) >= 7 && q.GetName()[:7] == "impact-" {
@@ -205,8 +212,11 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		// Competes with the existing scheduler and claim on one Stack resourceVersion.
 		next := copyMap(ss)
 		next["check"] = M{"name": q.GetName(), "uid": string(q.GetUID()), "phase": "Reserved", "eventID": status["eventID"], "baseWorkflowUID": run["workflowUID"], "resolutionHash": intentDigest(resolved), "acceptedAt": r.stamp()}
+		if r.Platform.Composition.Enabled {
+			freezeParent(s, obj(next["check"]))
+		}
 		s.Object["status"] = next
-		return again(r.Status().Update(ctx, s))
+		return again(r.writeStatus(ctx, s, true, ss))
 	}
 	if reservation["eventID"] != status["eventID"] || reservation["baseWorkflowUID"] != run["workflowUID"] || reservation["resolutionHash"] != intentDigest(resolved) {
 		return reject("StaleTarget")
@@ -218,6 +228,9 @@ func (c checkReconciler) Reconcile(ctx context.Context, k ctrl.Request) (ctrl.Re
 		return done(err)
 	}
 	if status["acceptedAt"] == nil {
+		if e := r.beforeEffect(ctx, s); e != nil {
+			return done(e)
+		}
 		if err == nil {
 			return reject("ExecutionNameConflict")
 		}

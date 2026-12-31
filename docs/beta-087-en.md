@@ -1,6 +1,6 @@
 # Beta API migration guide
 
-**0.8.7 development · qualification pending.** The public 0.8.5 baseline requires path and rejects dot. A beta API does not imply v1 stability.
+**[0.8.7 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.7).** The earlier 0.8.5 baseline requires path and rejects dot. A beta API does not imply v1 stability.
 
 ### Contract and migration
 

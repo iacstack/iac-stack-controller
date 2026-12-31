@@ -1,6 +1,6 @@
 # Guia de migração da API beta
 
-**Desenvolvimento 0.8.7 · qualificação pendente.** A versão pública de referência é 0.8.5. Nela, path é obrigatório e ponto não é válido. A API beta não implica estabilidade v1.
+**[Versão 0.8.7](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.7).** Na versão anterior usada para comparação, 0.8.5, path é obrigatório e ponto não é válido. A API beta não implica estabilidade v1.
 
 ### Contrato e migração
 

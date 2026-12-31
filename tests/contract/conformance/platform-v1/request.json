@@ -1,0 +1,20 @@
+{
+  "apiVersion": "iacstack.io/v1alpha1",
+  "kind": "IaCStackComposition",
+  "metadata": {
+    "name": "payments-db",
+    "namespace": "payments"
+  },
+  "spec": {
+    "templateRef": {
+      "name": "relational-database",
+      "version": "1.0.0",
+      "digest": "sha256:e8f17319ba90d71c196e09fb928edf2eec2b39bea3a4ff11e6e6ded5f8b825d8"
+    },
+    "parameters": {
+      "size": "medium",
+      "dataClassification": "sensitive"
+    },
+    "suspend": false
+  }
+}

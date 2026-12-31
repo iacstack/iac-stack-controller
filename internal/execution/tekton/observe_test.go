@@ -28,6 +28,15 @@ func TestIntermediateGate(t *testing.T) {
 	spec["customRef"] = M{"apiVersion": gateVersion, "kind": gateKind}
 	spec["params"] = []any{M{"name": "plan-id", "value": id}}
 	children := map[string]*Object{"plan": plan, "approval": gate}
+	signalRow := obj(obj(plan.Object["status"])["results"].([]any)[2])
+	for _, n := range []int{2699, 2700, 2701} {
+		signalRow["value"] = wire(s) + strings.Repeat(" ", n-len(wire(s)))
+		x, _ := a.observe(req, pr, children)
+		if x.ContractError != (n > 2700) {
+			t.Fatal("plan signal", n, x.ContractError)
+		}
+	}
+	signalRow["value"] = wire(s)
 	w, _ := a.observe(req, pr, children)
 	if w.ContractError || w.Phase != ex.Waiting || !w.Approval.Pending || w.Authorization != "" {
 		t.Fatal(w)

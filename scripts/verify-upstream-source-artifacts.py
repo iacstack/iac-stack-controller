@@ -343,6 +343,14 @@ def identity(bundle, manifest, raw):
             'version': manifest['version'], 'sourceSHA': manifest['source_sha'], 'sourceTree': manifest['source_tree']}
 
 
+def check_kubectl(hashes, arch, root):
+    data = read_json(root / 'licensing/native/kubectl.json')
+    require(hashes.get('usr/local/bin/kubectl') == data['platforms'][arch]['binarySHA256'],
+            'kubectl binary differs from upstream for ' + arch)
+    require(hashes.get('usr/share/licenses/iacstack/kubectl-NOTICES.txt') == data['noticeSHA256']
+            == digest_file(root / 'licensing/native/kubectl-NOTICES.txt'), 'kubectl notices differ')
+
+
 def check_inventory(folder, name, arch, producer, config, manifest, notices, index, cli, engines, root):
     key = arch + '/' + name
     path = folder / (name + '-inventory.json')
@@ -353,6 +361,7 @@ def check_inventory(folder, name, arch, producer, config, manifest, notices, ind
             and record['packages'] == index['expectedArtifacts'][key], 'Installed package or notice drift: ' + key)
     hashes = record['binaries']
     if name != 'controller':
+        check_kubectl(hashes, arch, root)
         cli.add(hashes['usr/local/bin/iacstack'])
     if name in ('runner-terraform', 'runner-opentofu'):
         engine = name.removeprefix('runner-')

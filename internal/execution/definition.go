@@ -21,6 +21,14 @@ func DefinitionDigest(stack *unstructured.Unstructured) string {
 		return ""
 	}
 	delete(spec, "executionData")
+	// An output subscription filter affects only diagnostic dispatch.
+	if deps, ok := spec["dependsOn"].([]any); ok {
+		for _, d := range deps {
+			if edge, ok := d.(map[string]any); ok {
+				delete(edge, "checkOutputKeys")
+			}
+		}
+	}
 	if rec, ok := spec["reconciliation"].(map[string]any); ok {
 		for _, key := range []string{"driftCheckInterval", "driftCheckSchedule", "driftCheckMode", "retryPolicy"} {
 			delete(rec, key)

@@ -186,18 +186,47 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 		}
 		dirty = true
 	}
-	if ev := obj(next["outputEvidence"]); yes(ev["dispatchPending"]) {
+	ev := obj(next["outputEvidence"])
+	distribute := r.dispatch
+	if r.Platform.OutputContracts.Enabled {
+		distribute = r.distribute
+		if v2 := obj(next["outputContractV2"]); yes(v2["dispatchPending"]) {
+			delete(ev, "dispatchPending")
+			ev = v2
+		}
+		var profile CheckProfile
+		if lookup == nil {
+			profile, _ = r.checkProfile(alias, engine)
+		}
+		view := r.impactView(ctx, o, profile, caps)
+		if len(view) > 0 {
+			candidate := o.DeepCopy()
+			obj(candidate.Object["status"])["dependencyImpactV2"] = view
+			if capacity(candidate, true) != "" {
+				view = nil
+			}
+		}
+		if !equal(view, status["dependencyImpactV2"]) && !(len(view) == 0 && status["dependencyImpactV2"] == nil) {
+			if len(view) > 0 {
+				next["dependencyImpactV2"] = view
+			} else {
+				delete(next, "dependencyImpactV2")
+			}
+			dirty = true
+		}
+	}
+	if yes(ev["dispatchPending"]) {
 		if lookup != nil || intentErr != nil || !equal(run["integration"], engine.Snapshot()) || run["workflowRef"] != alias {
 			delete(ev, "dispatchPending")
 			ev["dispatchReason"] = "StaleSource"
-		} else if err := r.dispatch(ctx, o, ev); err != nil {
+		} else if err := distribute(ctx, o, ev); err != nil {
 			return true, ctrl.Result{}, err
 		}
 		dirty = true
 	}
 	if dirty {
 		o.Object["status"] = next
-		return true, ctrl.Result{Requeue: true}, r.Status().Update(ctx, o)
+		return true, ctrl.Result{Requeue: true}, r.saveStatus(ctx, o)
 	}
 	reservation := obj(status["check"])
 	if reservation["phase"] == "Reserved" {
@@ -211,7 +240,7 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 			if !requestTerminal(str(result["phase"])) {
 				return true, ctrl.Result{RequeueAfter: 10 * time.Second}, nil
 			}
-			for _, k := range []string{"phase", "reason", "closure", "workflowUID", "finishedAt"} {
+			for _, k := range []string{"phase", "reason", "closure", "workflowUID", "finishedAt", "workflow"} {
 				if result[k] != nil {
 					obj(next["check"])[k] = result[k]
 				}
@@ -224,7 +253,11 @@ func (r *Reconciler) reconcileCheckState(ctx context.Context, o *unstructured.Un
 		r.completeScheduledCheck(o, next, run, caps, q)
 		r.observeCheck(o, q, next, run, caps)
 		o.Object["status"] = next
-		return true, ctrl.Result{Requeue: true}, r.Status().Update(ctx, o)
+		err = r.saveStatus(ctx, o)
+		if err == nil {
+			r.checkCommitted(ctx, o, obj(next["check"]))
+		}
+		return true, ctrl.Result{Requeue: true}, err
 	}
 	return false, ctrl.Result{}, nil
 }

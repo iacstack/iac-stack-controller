@@ -57,6 +57,9 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			run["dependencyInterrupted"] = true
 		}
 		if !changed && !suspended && eligible && !yes(run["cancelling"]) {
+			if err := r.beforeEffect(ctx, o); err != nil {
+				return done(err)
+			}
 			if !requiresAuthorization {
 				// Write ahead before submitting: if submission is ambiguous or
 				// the Workflow disappears, fail closed instead of replaying it.
@@ -206,6 +209,7 @@ func (r *Reconciler) reconcileActiveExecution(ctx context.Context, o *unstructur
 			values["lastEffectiveIntent"] = nil
 		}
 		recordPublicOutputs(o, run, w, values, kind, reason, !changed && !suspended && eligible, r.stamp())
+		r.recordContract(o, run, values, w, kind, reason)
 	}
 	if changed {
 		kind, reason = "ReconcilePending", "PreviousExecutionFinished"
@@ -416,6 +420,9 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 	next["integration"] = desiredEngine.Snapshot()
 	if desiredName != "" {
 		next["workflowRef"] = desiredName
+	}
+	if r.Platform.Composition.Enabled && o.GetAnnotations()[ownerPrefix+"uid"] != "" && next["pinnedReference"] == nil {
+		next["pinnedReference"] = obj(obj(next["intent"])["sourceRef"])["version"]
 	}
 	if _, err := reservationRequest(o, next); err != nil {
 		values := M{}

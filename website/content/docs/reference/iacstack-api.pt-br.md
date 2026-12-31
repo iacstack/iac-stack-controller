@@ -3,6 +3,8 @@ title: API da IaCStack
 weight: 10
 ---
 
+[Candidata 0.9 · Pai alpha opcional e identidade das filhas]({{< relref "/docs/platform-090/composition" >}})
+
 **v0.8.5** O chart instala sete CRDs. Atualize os schemas antes de habilitar as novas opções.
 
 ## Sete recursos por namespace

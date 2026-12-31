@@ -33,6 +33,17 @@ type EngineWatch struct {
 
 func (r *Reconciler) SetupWithManager(m ctrl.Manager, workers int, watches []EngineWatch, tracer trace.Tracer) error {
 	ctx := context.Background()
+	if r.Platform.enabled() {
+		r.registerPlatformMetrics()
+		if err := m.Add(&platformPublisher{r, m}); err != nil {
+			return err
+		}
+		if r.Platform.Composition.Enabled {
+			if err := r.setupComposition(m); err != nil {
+				return err
+			}
+		}
+	}
 	if e := m.GetFieldIndexer().IndexField(ctx, stackObject(), dependencyIndex, func(o client.Object) []string {
 		s, e := specOf(o.(*unstructured.Unstructured))
 		if e != nil {

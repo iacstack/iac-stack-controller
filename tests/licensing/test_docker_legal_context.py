@@ -34,6 +34,12 @@ class DockerLegalContext(unittest.TestCase):
                                 stderr=subprocess.STDOUT, timeout=120)
         return result, output
 
+    def test_kubectl_reaches_actual_build_context_verbatim(self):
+        name = "licensing/native/kubectl-NOTICES.txt"
+        result, output = self.build("COPY " + name + " /notices.txt\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual((output / "notices.txt").read_bytes(), (ROOT / name).read_bytes())
+
     def test_engine_notices_reach_actual_build_context_verbatim(self):
         source = "".join("COPY licensing/engines/"+name+" /"+name+"\n" for name in NOTICES)
         result, output = self.build(source)

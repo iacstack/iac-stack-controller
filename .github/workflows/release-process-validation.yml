@@ -22,6 +22,10 @@ on:
       - 'tests/release/test_release_gate.py'
       - 'docs/release-normal.md'
       - 'tests/release/test_release_cycle.py'
+      - 'tests/release/test_private_090.py'
+      - '.github/ci/verify-native-pulls.py'
+      - 'scripts/kubectl-inventory.py'
+      - 'licensing/native/kubectl*'
       - '.github/workflows/release-candidate.yml'
       - '.github/workflows/container-images.yml'
       - '.github/workflows/github-release.yml'
@@ -61,6 +65,7 @@ jobs:
           python3 -B -m unittest discover -s tests/contract
           python3 -B -m unittest discover -s tests/e2e -p test_native_kind.py
           python3 -B tests/release/test_release_gate.py
+          python3 -B tests/release/test_private_090.py
           python3 -B tests/release/test_reviewed_release.py
           python3 -B tests/release/test_hosted_080.py
           python3 -B tests/release/test_hosted_085.py

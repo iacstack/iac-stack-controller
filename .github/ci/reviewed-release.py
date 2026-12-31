@@ -12,6 +12,8 @@ import subprocess
 import tarfile
 import tempfile
 import time
+import urllib.request
+import hashlib
 
 gate = runpy.run_path(str(Path(__file__).with_name("release-gate.py")))
 need, read, sha, encode = (gate[x] for x in ("need", "read", "sha", "encode"))
@@ -254,9 +256,13 @@ def notes(record, packet):
     data, version = record["packet"], record["version"]
     changelog = (CONTROL / "CHANGELOG.md").read_text()
     found = re.search(r"^## " + re.escape(version) + r" [^\n]*\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
+    if version == "v0.9.0" and not found:
+        found = re.search(r"^### 0\.9\.0 candidate\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     need(found, "Missing release notes")
     url = "https://github.com/" + REPO
     body = found[1].strip().replace("](website/", "](" + url + "/blob/" + version + "/website/")
+    if version == "v0.9.0":
+        body = body.replace("](docs/", "](" + url + "/blob/" + version + "/docs/")
     body += "\n\n## Verified delivery\n\n"
     body += "Source revision `" + data["candidateSHA"] + "`. "
     body += "[Publication run](" + url + "/actions/runs/" + os.environ["GITHUB_RUN_ID"] + ").\n\n"
@@ -275,6 +281,15 @@ def notes(record, packet):
     body += "\n## Corresponding source\n\n`oras pull ghcr.io/iacstack/iacstack-controller@"
     body += data["sourceOCIDigest"] + "`\n\nArchive SHA-256 `" + data["sourceArchiveSHA256"] + "`.\n"
     return body
+
+
+def anonymous_assets(version, assets, fetch=urllib.request.urlopen):
+    for name, expected in sorted(assets.items()):
+        url = "https://github.com/" + REPO + "/releases/download/" + version + "/" + name
+        with fetch(url, timeout=120) as stream:
+            need(stream.geturl().startswith("https://") and
+                 hashlib.file_digest(stream, "sha256").hexdigest() == expected,
+                 "Anonymous download differs: " + name)
 
 
 def publish(record, packet, head, assets=None):
@@ -297,6 +312,8 @@ def publish(record, packet, head, assets=None):
          result["tag_name"] == version and result["id"] == ticket["draftID"], "Unexpected public release")
     need(api("git/ref/tags/" + version)["object"]["sha"] == record["candidateSHA"]
          and api("releases/latest")["id"] == result["id"], "Verify public tag and Latest")
+    if version == "v0.9.0":
+        anonymous_assets(version, assets)
     print(result["html_url"])
 
 
@@ -313,6 +330,7 @@ def main():
         cleanup(work)
         return
     version, packet = os.environ["VERSION"], os.environ["PACKET"]
+    need(version != "v0.9.0", "Use only the private release workflow for 0.9.0")
     record, head = review(version, packet)
     if args.phase == "open":
         open_draft(work, version, packet, record, head)

@@ -15,6 +15,11 @@ record_inventory() {
     cmp "$RUNNER_TEMP/$target-inventory.json" "$BUNDLE/native/$ARCH/$target-inventory.json"
   fi
 }
+# Only copy single, regular smoke inputs. Keep the download area and evidence private.
+smoke_input() {
+  [[ -f "$1" && ! -L "$1" && $(stat -c %h -- "$1") == 1 ]] || return 1
+  install -m 0444 -- "$1" "$2"
+}
 mode=${1:-build}
 for target in controller runner-terraform runner-opentofu runner-ansible; do
   layout="$RUNNER_TEMP/$target"
@@ -43,7 +48,10 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
   fi
   # Stage pinned inputs separately. The smoke and all executions stay offline.
   cache=$(mktemp -d "$RUNNER_TEMP/runtime.XXXXXXXX")
-  mkdir "$cache/mirror"
+  smoke="$cache/smoke"
+  mkdir -m 0700 "$cache/mirror" "$smoke"
+  smoke_input "$PWD/tests/release/runner_086.sh" "$smoke/smoke.sh"
+  smoke_input "$PWD/tests/release/runtime_smoke.sh" "$smoke/runtime-smoke.sh"
   mounts=()
   evidence=()
   if [[ "$target" == runner-ansible ]]; then
@@ -51,8 +59,14 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
       -v "$cache/mirror:/mirror" --entrypoint python "$image" -I -m pip --isolated \
       --disable-pip-version-check download --no-cache-dir --only-binary=:all: --require-hashes \
       -r /usr/share/iacstack/ansible.lock --dest /mirror
-    mounts=(-v "$PWD/tests/release/ansible_inventory.py:/verify.py:ro"
-            -v "$PWD/licensing/native/python.json:/inventory.json:ro")
+    # pip --find-links enumerates this directory. Export only the locked wheels.
+    mkdir -m 0755 "$smoke/mirror"
+    for wheel in "$cache"/mirror/*.whl; do
+      smoke_input "$wheel" "$smoke/mirror/"
+    done
+    smoke_input "$PWD/tests/release/ansible_inventory.py" "$smoke/verify.py"
+    smoke_input "$PWD/licensing/native/python.json" "$smoke/inventory.json"
+    mounts=(-v "$smoke/verify.py:/verify.py:ro" -v "$smoke/inventory.json:/inventory.json:ro")
   else
     engine=${target#runner-}
     case "$engine" in
@@ -70,13 +84,17 @@ for target in controller runner-terraform runner-opentofu runner-ansible; do
       "\(.binarySHA256)  /tmp/attempt/payload/bin/" + (if $engine == "terraform" then "terraform" else "tofu" end) +
       "\n\(.noticeBundleSHA256)  /usr/share/licenses/iacstack/engines/\($engine)-NOTICES.txt"
     ' licensing/native/observed-images.json > "$cache/expected"
-    mounts=(-v "$cache/expected:/expected:ro")
+    # The runtime opens one known filename. It only needs traversal on the mirror.
+    mkdir -m 0711 "$smoke/mirror"
+    smoke_input "$cache/mirror/$archive" "$smoke/mirror/"
+    smoke_input "$cache/expected" "$smoke/expected"
+    mounts=(-v "$smoke/expected:/expected:ro")
     evidence=("$cache/observed")
   fi
   docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,mode=1777 \
-    -e IACSTACK_OFFLINE_MIRROR=/mirror -v "$cache/mirror:/mirror:ro" "${mounts[@]}" \
-    -v "$PWD/tests/release/runner_086.sh:/smoke.sh:ro" \
-    -v "$PWD/tests/release/runtime_smoke.sh:/runtime-smoke.sh:ro" "$image" /runtime-smoke.sh "$target" | tee "$cache/smoke.log"
+    -e IACSTACK_OFFLINE_MIRROR=/mirror -v "$smoke/mirror:/mirror:ro" "${mounts[@]}" \
+    -v "$smoke/smoke.sh:/smoke.sh:ro" \
+    -v "$smoke/runtime-smoke.sh:/runtime-smoke.sh:ro" "$image" /runtime-smoke.sh "$target" | tee "$cache/smoke.log"
   if [[ "$target" != runner-ansible ]]; then
     grep -E '^[a-f0-9]{64}  /tmp/attempt/payload/bin/(terraform|tofu)$' "$cache/smoke.log" > "$cache/observed"
   fi

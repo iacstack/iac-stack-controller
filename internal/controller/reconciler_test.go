@@ -43,7 +43,9 @@ func fixture(t *testing.T) (*Reconciler, *unstructured.Unstructured) {
 	if err := corev1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
-	cl := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(checkObject(), retryObject(), stackObject(), argo.WorkflowObject(), RunRequestObject()).WithObjects(o).Build()
+	cl := fake.NewClientBuilder().WithScheme(scheme).
+		WithIndex(stackObject(), "metadata.name", func(o client.Object) []string { return []string{o.GetName()} }).
+		WithStatusSubresource(checkObject(), retryObject(), stackObject(), argo.WorkflowObject(), RunRequestObject()).WithObjects(o).Build()
 	config, e := LoadConfig("testdata/controller-config.yaml")
 	if e != nil {
 		t.Fatal(e)

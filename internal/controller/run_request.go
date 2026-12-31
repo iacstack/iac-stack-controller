@@ -219,7 +219,7 @@ func (r *Reconciler) requestStatus(ctx context.Context, request *unstructured.Un
 		return nil
 	}
 	request.Object["status"] = status
-	return r.Status().Update(ctx, request)
+	return r.writeStatus(ctx, request, request.GetKind() == "IaCStackCheckRequest" && status["phase"] == "Accepted", nil)
 }
 func (r *Reconciler) rejectRequest(ctx context.Context, request *unstructured.Unstructured, phase, reason string, detail ...M) error {
 	message := "The request did not reserve an execution."
@@ -521,6 +521,9 @@ func (r *Reconciler) reserveIndividualAttempt(ctx context.Context, stack *unstru
 		if pin := fallback(str(obj(old["resolvedSource"])["reference"]), str(old["pinnedReference"])); pin != "" {
 			next["pinnedReference"] = pin
 		}
+	}
+	if r.Platform.Composition.Enabled && stack.GetAnnotations()[ownerPrefix+"uid"] != "" && next["pinnedReference"] == nil {
+		next["pinnedReference"] = obj(obj(next["intent"])["sourceRef"])["version"]
 	}
 	if _, err := reservationRequest(stack, next); err != nil {
 		if request != nil {

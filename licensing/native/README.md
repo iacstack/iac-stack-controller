@@ -10,3 +10,32 @@ The v0.8.6 index covers the candidate Dockerfile on Linux amd64 and arm64. It do
 * On authorized private storage, `python3 -B .github/ci/native-oci.py assemble "$NATIVE" "$BUNDLE"` consumes per-target layouts under `$NATIVE/amd64` and `$NATIVE/arm64`, with GITHUB_SHA set to the producer revision. Recheck each native inventory against the corresponding image config. Preserve the Debian copyright and source pairs, including Built-Using, and review Python interpreter, pip, wheel and native library sources before completing the source archive.
 
 A reviewed distribution requires the exact private outputs, complete corresponding sources, security and acceptance evidence, and the maintainer's approval of the resulting packet. Use the protected [release cycle](../../docs/release-cycle.md) for v0.8.6.
+
+## kubectl v1.35.0 in the v0.9.0 runners
+
+`kubectl.json` pins the registry index, two Linux manifests, copied layers,
+upstream binary checksums, source archives, linked Go modules and upstream
+paths. `kubectl-NOTICES.txt` keeps each distinct legal text once and maps it
+to every original path. The set includes extra vendor terms for completeness.
+The build installs it under `/usr/share/licenses/iacstack/` alongside the
+existing notices. Kubernetes and Go sources are part of `--include-system`.
+
+To reproduce offline, prepare a private directory with the exact inputs.
+Save the pinned registry index as `index.json`. For each CPU (`amd64` or
+`arm64`), save its raw manifest as `<cpu>.json`, the final compressed layer as
+`<cpu>.layer` and the regular `bin/kubectl` file as `kubectl-<cpu>`. Independently
+compare each binary with its `publishedChecksum` URL. Confirm the upstream
+tag's commit. Save the source archives from the indexed URLs as
+`kubernetes.tar.gz` and `go.src.tar.gz`, checking the latter against the
+[Go download metadata](https://go.dev/dl/?mode=json&include=all).
+
+```sh
+python3 -B scripts/kubectl-inventory.py "$INPUT" "$OUTPUT"
+cmp "$OUTPUT/kubectl.json" licensing/native/kubectl.json
+cmp "$OUTPUT/kubectl-NOTICES.txt" licensing/native/kubectl-NOTICES.txt
+```
+
+The generator reads Go build metadata without executing either binary.
+The native producer and acceptance jobs check both hashes again against the
+actual flattened filesystems of Terraform, OpenTofu and Ansible. A changed
+toolchain, dependency, source or legal text requires new review.

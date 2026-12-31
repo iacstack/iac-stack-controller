@@ -44,6 +44,13 @@ spec:
             - name: controller-config
               mountPath: /etc/iacstack-config
               readOnly: true
+            {{- if .Values.composition.enabled }}
+            {{- range .Values.composition.mounts }}
+            - name: {{ .name | quote }}
+              mountPath: {{ .mountPath | quote }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
           securityContext:
             runAsNonRoot: true
             readOnlyRootFilesystem: true
@@ -56,3 +63,6 @@ spec:
         - name: controller-config
           configMap:
             name: {{ include "iacstack.configName" . | quote }}
+        {{- if and .Values.composition.enabled .Values.composition.volumes }}
+        {{- toYaml .Values.composition.volumes | nindent 8 }}
+        {{- end }}

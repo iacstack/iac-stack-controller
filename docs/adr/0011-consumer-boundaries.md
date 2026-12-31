@@ -1,5 +1,8 @@
 # ADR 0011 — Keep Backstage and MCP as independent, authorized contract consumers
 
+
+> Partially superseded by [ADR 0035](0035-composition-admission.md) only for direct submission of Composition in explicitly authorized, dedicated destinations. GitOps remains the exclusive writer in GitOps destinations.
+
 - Status: Accepted (retrospective architecture/design record)
 - Date (UTC): 2026-12-24 (registration)
 - Product / context: IaC Stack Controller

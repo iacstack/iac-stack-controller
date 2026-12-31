@@ -1,0 +1,68 @@
+{
+  "schema": "iacstack.io/catalog/v1",
+  "configRevision": "demo",
+  "entries": [
+    {
+      "name": "relational-database",
+      "version": "1.0.0",
+      "digest": "sha256:e8f17319ba90d71c196e09fb928edf2eec2b39bea3a4ff11e6e6ded5f8b825d8",
+      "parameters": {
+        "size": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "dataClassification": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "internal",
+            "sensitive"
+          ]
+        }
+      },
+      "title": "Database",
+      "childIDs": [
+        "database"
+      ]
+    },
+    {
+      "name": "relational-database",
+      "version": "2.0.0",
+      "digest": "sha256:a49c98723cd3ca5fffa01a07f02ed5b5dec541b932977f860fe7d04b1f2f4d15",
+      "parameters": {
+        "size": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "small",
+            "medium",
+            "large"
+          ]
+        },
+        "dataClassification": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "internal",
+            "sensitive"
+          ]
+        }
+      },
+      "title": "Database",
+      "childIDs": [
+        "database",
+        "network"
+      ],
+      "dependencies": {
+        "database": [
+          "network"
+        ]
+      }
+    }
+  ]
+}

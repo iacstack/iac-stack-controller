@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -250,10 +251,20 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 	if args[0] == "doctor" {
 		return doctor(ctx, args[1:], out, stderr)
 	}
+	platform := args[0] == "composition" || args[0] == "catalog" || args[0] == "impact" && slices.Contains(args, "--outputs")
 	individualRequestCommand := args[0] == "run" || args[0] == "requests" || args[0] == "request"
 	kube := func(ctx context.Context, input io.Reader, output io.Writer, args ...string) error {
 		cmd := exec.CommandContext(ctx, "kubectl", args...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = input, output, stderr
+		if platform {
+			var diagnostic bytes.Buffer
+			cmd.Stderr = &diagnostic
+			err := cmd.Run()
+			if err != nil && strings.Contains(diagnostic.String(), "(Forbidden)") {
+				return errRequestForbidden
+			}
+			return err
+		}
 		if individualRequestCommand {
 			// API validation errors can contain input values. Only fixed error
 			// categories cross the individual-request command boundary.
@@ -273,6 +284,9 @@ func runOperatorCLI(ctx context.Context, args []string, getenv func(string) stri
 			return err
 		}
 		return cmd.Run()
+	}
+	if platform {
+		return runPlatformCLI(ctx, args, getenv, kube, out, stderr)
 	}
 	if args[0] == "workflows" {
 		if err := runWorkflows(ctx, args[1:], kube, out); err != nil {

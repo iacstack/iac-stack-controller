@@ -1,0 +1,112 @@
+{{- $comp := .Values.composition }}
+{{- if or $comp.enabled .Values.outputContracts.enabled }}
+{{- $id := printf "%s-%s-platform" .Release.Namespace .Release.Name }}
+{{- $subjects := list (dict "kind" "ServiceAccount" "name" (include "iacstack.serviceAccount" .) "namespace" .Release.Namespace) }}
+{{- $crds := list "iacstacks.iacstack.io" }}
+{{- if .Values.outputContracts.enabled }}{{ $crds = append $crds "iacstackcheckrequests.iacstack.io" }}{{ end }}
+{{- $audiences := list }}
+{{- $spaces := list }}
+{{- if $comp.enabled }}
+{{- if not (semverCompare ">=1.30-0" .Capabilities.KubeVersion.Version) }}{{ fail "Composition requires Kubernetes 1.30+" }}{{ end }}
+{{- if not $comp.sources }}{{ fail "composition.sources is required" }}{{ end }}
+{{- $crds = append $crds "iacstackcompositions.iacstack.io" }}
+{{- range $comp.sources }}{{ range .entries }}
+{{- $spaces = append $spaces .namespace }}
+{{- $audiences = concat $audiences .visibility }}
+{{- end }}{{ end }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $id }}
+spec:
+  {{- include "iacstack.policy" . | nindent 2 }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $id }}
+spec:
+  policyName: {{ $id }}
+  validationActions: [Deny]
+---
+{{- range $ns := uniq $spaces }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $id }}
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstackcompositions]
+    verbs: [get, list, watch, update]
+  - apiGroups: [iacstack.io]
+    resources: [iacstackcompositions/status]
+    verbs: [update]
+  - apiGroups: [iacstack.io]
+    resources: [iacstacks]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $id }}
+  namespace: {{ $ns }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $id }}}
+subjects: {{ $subjects | toJson }}
+---
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: iacstack-capabilities
+  namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $id }}-projection
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [iacstack-capabilities]
+    verbs: [get, update]
+  {{- if $audiences }}
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: {{ uniq $audiences | toJson }}
+    verbs: [get]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $id }}-projection
+  namespace: {{ .Release.Namespace }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $id }}-projection}
+subjects: {{ $subjects | toJson }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $id }}
+rules:
+  - apiGroups: [apiextensions.k8s.io]
+    resources: [customresourcedefinitions]
+    resourceNames: {{ $crds | toJson }}
+    verbs: [get]
+  {{- if $comp.enabled }}
+  - apiGroups: [admissionregistration.k8s.io]
+    resources: [validatingadmissionpolicies, validatingadmissionpolicybindings]
+    resourceNames: [{{ $id }}]
+    verbs: [get]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $id }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: {{ $id }}}
+subjects: {{ $subjects | toJson }}
+{{- end }}

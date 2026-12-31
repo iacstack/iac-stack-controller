@@ -40,3 +40,15 @@ resources:
 
 defaultWorkflow: ""
 workflows: []
+
+# Optional extensions require a reviewed, unique configuration revision.
+configRevision: ""
+outputContracts:
+  enabled: false
+  checkerImages: []
+composition:
+  enabled: false
+  sources: []
+  grants: {}
+  mounts: []
+  volumes: []

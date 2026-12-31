@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 FROM hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f AS terraform
 FROM ghcr.io/opentofu/opentofu:1.13.13-minimal@sha256:2cacb6e552b6f985af5bd6f8b47f7ac23c4454c04c1d738f87f2477b7d9ee7dd AS opentofu
-FROM registry.k8s.io/kubectl:v1.35.0 AS kubectl
+FROM registry.k8s.io/kubectl:v1.35.0@sha256:0bb95b2a450875fc8ceaea2f9987a99fe27c228846e2e00b93b65ebb0d59034e AS kubectl
 FROM docker.io/amazon/aws-cli:2.27.41 AS awscli
 
 FROM debian:trixie-slim AS runner-base
@@ -66,8 +66,17 @@ RUN install -d -m 0755 /usr/share/licenses/iacstack/engines /usr/share/licenses/
 RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
 COPY --chmod=0644 scripts/reference/runtime.py scripts/reference/archives.json /usr/share/iacstack/
 COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
+COPY licensing/native/kubectl-NOTICES.txt /usr/share/licenses/iacstack/kubectl-NOTICES.txt
+ARG TARGETARCH
+RUN chmod 0644 /usr/share/licenses/iacstack/kubectl-NOTICES.txt \
+    && case "$TARGETARCH" in \
+      amd64) expected=a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989 ;; \
+      arm64) expected=58f82f9fe796c375c5c4b8439850b0f3f4d401a52434052f2df46035a8789e25 ;; \
+      *) exit 1 ;; \
+    esac && echo "$expected  /usr/local/bin/kubectl" | sha256sum -c -
 RUN chmod 0755 /usr/share/iacstack
 USER 10001:10001
+RUN test -r /usr/share/licenses/iacstack/kubectl-NOTICES.txt && test -x /usr/local/bin/kubectl
 RUN test -r /usr/share/iacstack/runtime.py && test -r /usr/share/iacstack/archives.json
 
 FROM runtime-base AS runner-opentofu
@@ -87,6 +96,14 @@ FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541
 LABEL io.iacstack.project-license="Apache-2.0"
 COPY --chmod=0644 scripts/reference/runtime.py scripts/reference/ansible-alt.lock licensing/native/ansible.lock /usr/share/iacstack/
 COPY --from=kubectl /bin/kubectl /usr/local/bin/kubectl
+COPY licensing/native/kubectl-NOTICES.txt /usr/share/licenses/iacstack/kubectl-NOTICES.txt
+ARG TARGETARCH
+RUN chmod 0644 /usr/share/licenses/iacstack/kubectl-NOTICES.txt \
+    && case "$TARGETARCH" in \
+      amd64) expected=a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989 ;; \
+      arm64) expected=58f82f9fe796c375c5c4b8439850b0f3f4d401a52434052f2df46035a8789e25 ;; \
+      *) exit 1 ;; \
+    esac && echo "$expected  /usr/local/bin/kubectl" | sha256sum -c -
 ENV IACSTACK_TOOL=ansible
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
@@ -101,6 +118,7 @@ RUN chmod 0755 /usr/share/iacstack /usr/share/licenses/iacstack/LICENSES \
     && chmod 0644 /usr/share/licenses/iacstack/LICENSES/lockfile-0.12.2.txt
 USER 10001:10001
 RUN test -r /usr/share/licenses/iacstack/LICENSES/lockfile-0.12.2.txt
+RUN test -r /usr/share/licenses/iacstack/kubectl-NOTICES.txt && test -x /usr/local/bin/kubectl
 RUN test -r /usr/share/iacstack/runtime.py && test -r /usr/share/iacstack/ansible.lock && test -r /usr/share/iacstack/ansible-alt.lock
 ENTRYPOINT ["bash"]
 

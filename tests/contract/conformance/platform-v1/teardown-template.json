@@ -1,0 +1,91 @@
+{
+  "apiVersion": "catalog.iacstack.io/v1",
+  "name": "relational-database",
+  "version": "2.0.0",
+  "parameters": {
+    "size": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "small",
+        "medium",
+        "large"
+      ]
+    },
+    "dataClassification": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "internal",
+        "sensitive"
+      ]
+    }
+  },
+  "stacks": [
+    {
+      "id": "database",
+      "spec": {
+        "sourceRef": {
+          "repository": "https://example.org/platform/infra.git",
+          "path": "modules/database",
+          "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "workflowRef": {
+          "name": "governed"
+        },
+        "inputs": {
+          "encrypted": true,
+          "publicly_accessible": false
+        },
+        "lifecycle": {
+          "deletionPolicy": "Destroy"
+        },
+        "dependsOn": [
+          {
+            "name": "network"
+          }
+        ]
+      },
+      "bindings": [
+        {
+          "parameter": "size",
+          "input": "size"
+        },
+        {
+          "parameter": "dataClassification",
+          "input": "classification"
+        }
+      ]
+    },
+    {
+      "id": "network",
+      "spec": {
+        "sourceRef": {
+          "repository": "https://example.org/platform/infra.git",
+          "path": "modules/network",
+          "version": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "workflowRef": {
+          "name": "governed"
+        },
+        "inputs": {
+          "encrypted": true,
+          "publicly_accessible": false
+        },
+        "lifecycle": {
+          "deletionPolicy": "Destroy"
+        }
+      },
+      "bindings": [
+        {
+          "parameter": "size",
+          "input": "size"
+        },
+        {
+          "parameter": "dataClassification",
+          "input": "classification"
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ import (
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
 
 	"regexp"
+
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -168,6 +169,16 @@ func knownTrigger(value string) bool {
 
 // Read just the frozen wire envelope. Unknown status fields stay on the
 // unstructured object and are never rewritten through this projection.
+func requestBytes(run M) ([]byte, error) {
+	wire := M{"workflow": run["workflow"], "intentHash": run["intentHash"], "intent": run["intent"]}
+	for _, key := range []string{"binding", "pinnedReference"} {
+		if v, ok := run[key]; ok {
+			wire[key] = v
+		}
+	}
+	return json.Marshal(wire)
+}
+
 func requestFor(run M) (execengine.Request, error) {
 	invalid := fmt.Errorf("invalid execution identity")
 	sequence, seqOK := run["sequence"].(int64)
@@ -187,13 +198,7 @@ func requestFor(run M) (execengine.Request, error) {
 			return execengine.Request{}, invalid
 		}
 	}
-	wire := M{"workflow": run["workflow"], "intentHash": run["intentHash"], "intent": run["intent"]}
-	for _, key := range []string{"binding", "pinnedReference"} {
-		if v, ok := run[key]; ok {
-			wire[key] = v
-		}
-	}
-	raw, err := json.Marshal(wire)
+	raw, err := requestBytes(run)
 	if err != nil {
 		return execengine.Request{}, invalid
 	}

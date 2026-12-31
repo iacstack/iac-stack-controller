@@ -1,0 +1,51 @@
+{
+  "apiVersion": "iacstack.io/v1alpha1",
+  "kind": "IaCStackComposition",
+  "metadata": {
+    "name": "payments-db",
+    "namespace": "payments",
+    "uid": "parent-1",
+    "generation": 1
+  },
+  "spec": {
+    "templateRef": {
+      "name": "relational-database",
+      "version": "1.0.0",
+      "digest": "sha256:e8f17319ba90d71c196e09fb928edf2eec2b39bea3a4ff11e6e6ded5f8b825d8"
+    },
+    "parameters": {
+      "size": "medium",
+      "dataClassification": "sensitive"
+    },
+    "suspend": false
+  },
+  "status": {
+    "template": {
+      "version": "1.0.0",
+      "commit": "cccccccccccccccccccccccccccccccccccccccc",
+      "digest": "sha256:e8f17319ba90d71c196e09fb928edf2eec2b39bea3a4ff11e6e6ded5f8b825d8"
+    },
+    "observedGeneration": 1,
+    "phase": "Ready",
+    "children": [
+      {
+        "id": "database",
+        "name": "iacsc-database-7dba4ff1d998e543ad34",
+        "uid": "child-1",
+        "generation": 2,
+        "observedGeneration": 2,
+        "sequence": 1,
+        "phase": "Ready",
+        "reason": "Verified"
+      }
+    ],
+    "conditions": [
+      {
+        "type": "Ready",
+        "status": "True",
+        "reason": "Verified",
+        "observedGeneration": 1
+      }
+    ]
+  }
+}

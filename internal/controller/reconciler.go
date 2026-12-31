@@ -17,6 +17,7 @@ import (
 const retryAnnotation = "iacstack.io/retry-execution"
 
 type Reconciler struct {
+	Platform PlatformConfig
 	client.Client
 	Windows            Calendar
 	Checks             map[string]CheckProfile
@@ -136,22 +137,35 @@ func (r *Reconciler) report(ctx context.Context, o *unstructured.Unstructured, k
 			delete(run, "reviewBinding")
 		}
 	}
+	r.bindAttempt(o, old, status)
 	projectPublicOutputs(o, status)
+	if r.Platform.OutputContracts.Enabled {
+		projectContract(o, status)
+	}
 	projectExecutionData(o, status)
 	observability.EnrichStatus(old, status, r.clock())
 	if equal(status, old) {
 		return nil
 	}
 	o.Object["status"] = status
-	e := r.Status().Update(ctx, o)
+	prior := obj(old["execution"])
+	reserve := run["sequence"] != prior["sequence"] || (run["authorization"] != nil && (run["authorization"] != prior["authorization"] || !equal(run["grant"], prior["grant"]))) || status["claim"] != nil && !equal(status["claim"], old["claim"]) || yes(run["launchAttempted"]) && !yes(prior["launchAttempted"])
+	e := r.writeStatus(ctx, o, reserve, old)
 	if e == nil {
-		r.Observer.Committed(ctx, o, old, status)
+		committed := obj(o.Object["status"])
+		r.Observer.Committed(ctx, o, old, committed)
+		if v := obj(committed["outputContractV2"]); v["reason"] == "OutputContractTooLarge" && !equal(v, old["outputContractV2"]) {
+			r.refusal(ctx, o, "publication", "OutputContractTooLarge")
+		}
+		if pub := obj(committed["outputPublication"]); pub["state"] != nil && pub["state"] != "Fresh" && (reason == "Verified" || reason == "NoChanges") && attemptEnd(prior) == "" && attemptEnd(run) != "" {
+			r.refusal(ctx, o, "outputs", "Unavailable")
+		}
 	}
 	return e
 }
 func again(e error) (ctrl.Result, error) { return ctrl.Result{Requeue: true}, e }
 func done(e error) (ctrl.Result, error)  { return ctrl.Result{}, e }
-func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, reconcileErr error) {
 	if !r.watchesNamespace(req.Namespace) {
 		return done(nil)
 	}
@@ -187,6 +201,14 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	if e == nil {
 		e = se
 	}
+	if e == nil && !r.Platform.OutputContracts.Enabled && !deleting {
+		for _, edge := range s.DependsOn {
+			if edge.CheckOutputKeys != nil {
+				e = fmt.Errorf("output contracts disabled")
+				break
+			}
+		}
+	}
 	var drift driftSchedule
 	if e == nil && d["operation"] != "retain" {
 		drift, e = newDriftSchedule(s.Reconciliation.DriftCheckInterval, s.Reconciliation.DriftCheckSchedule)
@@ -206,7 +228,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		desiredRef = s.WorkflowRef.Name
 	}
 	desiredName, desiredEngine, desiredErr := r.resolveStackEngine(ctx, desiredRef, o.GetNamespace())
-	if r.Checks != nil || obj(status["check"])["phase"] == "Reserved" {
+	if r.Platform.OutputContracts.Enabled || r.Checks != nil || obj(status["check"])["phase"] == "Reserved" {
 		if handled, res, err := r.reconcileCheckState(ctx, o, status, run, d, desiredName, desiredEngine, desiredErr, e); handled {
 			return res, err
 		}
@@ -339,7 +361,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			status = copyMap(status)
 			status["deletionIntent"] = d
 			o.Object["status"] = status
-			return again(r.Status().Update(ctx, o))
+			return again(r.saveStatus(ctx, o))
 		}
 		if !active {
 			return done(r.report(ctx, o, "ReconcileBlocked", envelopeReason(freezeErr), envelopeMessage(freezeErr), M{}))
@@ -352,12 +374,25 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	operation := str(d["operation"])
 	dependency := ""
 	effectiveIntent := d
-	// Retain does not consult the dependency graph. Other operations still
-	// need a fresh namespace snapshot before making execution decisions.
+	// An Apply without outgoing edges or input references can reach only
+	// itself. Keep the authoritative LIST (including its RBAC and errors),
+	// but avoid decoding the whole fleet for each item on leader startup.
+	// Destroy still needs incoming edges, even for a root with no parents.
 	if operation != string(execengine.Retain) {
 		all := stackList()
-		if e := r.listFor(ctx, "reconcile_dependencies", all, client.InNamespace(o.GetNamespace())); e != nil {
+		opts := []client.ListOption{client.InNamespace(o.GetNamespace())}
+		rootOnly := operation == string(execengine.Apply) && len(s.DependsOn) == 0 && len(s.InputRefs) == 0
+		if rootOnly {
+			opts = append(opts, client.MatchingFields{"metadata.name": o.GetName()})
+		}
+		if e := r.listFor(ctx, "reconcile_dependencies", all, opts...); e != nil {
 			return done(e)
+		}
+		// A replacement or concurrent edit could introduce an edge. Retry from
+		// a fresh GET before evaluating any side effect on the narrower graph.
+		if rootOnly && (len(all.Items) != 1 || all.Items[0].GetUID() != o.GetUID() ||
+			all.Items[0].GetResourceVersion() != o.GetResourceVersion()) {
+			return again(nil)
 		}
 		dependency = dependencyReason(all.Items, o, s, operation)
 		if len(s.InputRefs) > 0 && dependency == "" && (desiredErr != nil || !yes(desiredEngine.Snapshot()["controllerClaim"]) || !authorizationRequired(desiredEngine.Snapshot())) {
@@ -385,7 +420,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 		// Upgrade in place only when the stored generation and base still match.
 		run["definitionDigest"] = execengine.DefinitionDigest(o)
 		status["execution"] = run
-		return again(r.Status().Update(ctx, o))
+		return again(r.saveStatus(ctx, o))
 	}
 	individual := len(obj(run["runRequest"])) > 0
 	requestCurrent, requestRetry := true, false

@@ -4,6 +4,8 @@ description: Inspect stacks, review plans and retrieve logs with kubectl.
 weight: 24
 ---
 
+[0.9 candidate · Output impact and evidence after cleanup]({{< relref "/docs/platform-090/impact" >}})
+
 The operator CLI uses your authorized Kubernetes context. It is distinct from the [internal runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
 
 ## Installation and prerequisites {#install}

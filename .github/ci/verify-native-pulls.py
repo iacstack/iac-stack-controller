@@ -51,6 +51,13 @@ with tempfile.TemporaryDirectory() as directory:
                         need(hashlib.sha256(dest.read_bytes()).hexdigest() == accepted, "Published CLI differs")
                     else:
                         need(dest.read_bytes() == (root / folder / "iacstack").read_bytes(), "Published CLI differs")
+                    if receipt["version"] == "v0.9.0":
+                        folder = root / "bundle/native" / arch
+                        accepted = json.loads((folder / (target + "-inventory.json")).read_bytes())["binaries"]
+                        for name in ("usr/local/bin/kubectl", "usr/share/licenses/iacstack/kubectl-NOTICES.txt"):
+                            run("docker", "cp", cid + ":/" + name, dest)
+                            need(hashlib.sha256(dest.read_bytes()).hexdigest() == accepted[name],
+                                 "Published kubectl or notices differ")
                 finally:
                     run("docker", "rm", cid)
             print("Verified", tag, arch, config)

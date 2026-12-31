@@ -1,0 +1,20 @@
+{
+  "schema": "iacstack.io/composition-view/v1",
+  "namespace": "payments",
+  "name": "payments-db",
+  "templateRef": {
+    "name": "relational-database",
+    "version": "1.0.0",
+    "digest": "sha256:e8f17319ba90d71c196e09fb928edf2eec2b39bea3a4ff11e6e6ded5f8b825d8"
+  },
+  "validationScope": "PublicSchema",
+  "configRevision": "demo",
+  "specDigest": "sha256:d74e57ea5f336581770f49646d3542728ed0fb4cab11838ab190da64d34e2ebb",
+  "items": [
+    "database"
+  ],
+  "dependencies": null,
+  "suspend": false,
+  "observedAt": "2026-12-30T16:02:00Z",
+  "partial": false
+}

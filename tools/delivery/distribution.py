@@ -36,6 +36,7 @@ def version_tuple(tag):
 def context(action):
     env = os.environ
     need(PHASE in PHASES and version_tuple(VERSION) >= (0, 8, 7), "Unsupported distribution")
+    need(VERSION != "v0.9.0", "v0.9.0 requires the private review and explicit promotion phases")
     jobs = {"select": "select", "build": "native", "publish": "publish" if PHASE == "linux" else "append"}
     need(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_JOB"] == jobs[action]
          and env["GITHUB_REPOSITORY"] == g["REPO"] and env["GITHUB_REF"] == "refs/heads/main"
@@ -170,12 +171,26 @@ def clients(identity, folder):
     return hashes
 
 
-def registry(identity):
+def assemble_registry(identity, *, frozen_chart=False):
     bundle = BASE / "bundle"
     bundle.mkdir()
     (BASE / "amd64" / CHART).rename(bundle / CHART)
     subprocess.run(["bash", ".github/ci/check-native-chart.sh", bundle / CHART, VERSION], check=True)
-    subprocess.run(["bash", ".github/ci/hosted-prereqs.sh", "chart", bundle / CHART, bundle], check=True)
+    if frozen_chart:
+        (BASE / "amd64/chart").rename(bundle / "chart")
+        for cpu in k.CPUS:
+            folder = bundle / "native" / cpu
+            folder.mkdir(parents=True)
+            (BASE / cpu / "producer.json").rename(folder / "producer.json")
+            for image in k.IMAGES:
+                name = image + "-inventory.json"
+                (BASE / cpu / name).rename(folder / name)
+                row = k.read(folder / name)
+                config, _ = k.oci["inspect"](BASE / cpu / image, cpu, revision=identity["candidateSHA"], version=VERSION)
+                need(row["target"] == image and row["config"] == config and row["platform"] == "linux/" + cpu
+                     and row["revision"] == identity["candidateSHA"], "Image inventory differs")
+    else:
+        subprocess.run(["bash", ".github/ci/hosted-prereqs.sh", "chart", bundle / CHART, bundle], check=True)
     k.oci["assemble"](BASE, bundle)
     archive, = (BASE / "amd64").glob("*_source.tar.gz")
     archive.rename(bundle / archive.name)
@@ -189,8 +204,25 @@ def registry(identity):
     chart = k.read(bundle / "chart/blobs/sha256" / digests["chart"][7:])
     need(any(layer["digest"] == "sha256:" + chart_hash for layer in chart["layers"]), "Wrong chart layer")
     data.update(digests=digests, chart_archive_sha256=chart_hash)
+    if frozen_chart:
+        data["control_plane_sha"] = ref
     g["write"](bundle / "manifest.json", data)
+    if frozen_chart:
+        import evidence_090
+        evidence_090.applicability(bundle, data)
     g["write"](BASE / "bundle-index.json", dict(schema=1, files=g["inventory"](bundle)))
+    if frozen_chart:
+        runpy.run_path(str(root / ".github/ci/release-cycle.py"))["verify_image_attestations"](bundle, digests)
+    return data
+
+
+def registry(identity):
+    publish_registry(identity, assemble_registry(identity))
+
+
+def publish_registry(identity, data):
+    ref, chart_hash = identity["candidateSHA"], data["chart_archive_sha256"]
+    bundle = BASE / "bundle"
     args = SimpleNamespace(private=BASE, candidate=root, version=VERSION)
     g["transfer_verified"](args, ref, g["sha"](bundle / "manifest.json"), g["sha"](BASE / "bundle-index.json"))
     with tempfile.TemporaryDirectory() as tmp:

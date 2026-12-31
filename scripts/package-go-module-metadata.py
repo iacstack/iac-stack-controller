@@ -177,7 +177,7 @@ def verify_offline(source, proxy, expected, zip_modules):
 def collect(source, output, cache=None, offline=False, packages=('./cmd', './cmd/iacstack')):
     original = locks(source)
     env = environment(cache, offline)
-    listed = objects(go(source, env, 'list', '-mod=readonly', '-deps', '-json', *packages))
+    listed = objects(go(source, env, 'list', '-buildvcs=false', '-mod=readonly', '-deps', '-json', *packages))
     selected = {}
     for package in listed:
         if not package.get('DepOnly'):

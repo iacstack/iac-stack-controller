@@ -16,6 +16,10 @@ Start with one workflow. Add approval rules, dashboards and self-service as your
 
 **[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [Latest release](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
+**0.9.0 candidate** · [Request a composition and check output impact](docs/platform-090-en.md) · [Peça uma composição e consulte o impacto das saídas](docs/platform-090-pt-br.md) · [Changes](CHANGELOG.md#unreleased)
+
+The new paths are opt-in. The Kind validation covers Argo and Tekton with Terraform and OpenTofu. It does not establish EKS or integrated portal support. For the [0.8.7 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.7), see [beta migration](docs/beta-087-en.md) and [migração em português](docs/beta-087-pt-br.md).
+
 ## Start here · Comece aqui
 
 **Kind + Argo Workflows**. [Deploy NGINX with Terraform](https://iacstack.io/docs/getting-started/quickstart/) on a local cluster. Approve the plan, open the page and scale the deployment from two replicas to five. Review and approve the drift correction back to two. No cloud account required.
@@ -82,7 +86,3 @@ Review the three additions and approve the exact plan ID. Verify the NGINX page,
 [Contributing](CONTRIBUTING.md) · [Development quickstart](docs/development-quickstart.md) · [Changelog](CHANGELOG.md) · [Release process](RELEASE_PROCESS.md) · [Governance](GOVERNANCE.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
 Project-authored source in this revision is licensed under [Apache-2.0](LICENSE). Earlier Apache-2.0 and AGPL-3.0-only grants remain unchanged. This does not relabel old releases or third-party content. See [licensing scope and source distribution](docs/licensing.md). Bundled engines and dependencies retain their own licenses. The Terraform runner includes BUSL-1.1 Terraform. See [third-party notices](THIRD_PARTY_NOTICES.md). IaC Stack Controller is an independent open-source project.
-
-### 0.8.7 development · qualification pending
-
-[Beta migration and CLI](docs/beta-087-en.md) · [Migração e CLI](docs/beta-087-pt-br.md) · [RFC 012](docs/design/rfc-012-api-beta.md)

@@ -33,3 +33,27 @@ The original source snapshot retains two engineering review items concerning exa
 See the [transition matrix and rationale](../licensing/apache-transition.md), [official Apache text](https://www.apache.org/licenses/LICENSE-2.0.txt), [Apache licensing FAQ](https://www.apache.org/foundation/license-faq.html) and [SPDX Apache-2.0](https://spdx.org/licenses/Apache-2.0.html). These notes describe technical scope, not legal advice or a compatibility guarantee for every deployment.
 
 The current Terraform intended-use record is limited to David's declared free self-hosted distribution with no linked paid service/support; the pinned terms and scope are recorded in licensing/release-review.json. It is not blanket permission for future paid or hosted offerings.
+
+## Controller v0.9.0 runner review
+
+Read the [exact Terraform 1.17.3 terms](https://github.com/hashicorp/terraform/blob/v1.17.3/LICENSE)
+and [official licensing FAQ](https://www.hashicorp.com/en/license-faq).
+The BUSL-1.1 terms permit copying and redistribution subject to their conditions.
+The Additional Use Grant excludes competitive hosted or embedded offerings.
+It specifically excludes unpaid products from the definition of a competitive
+offering. Required downloads can count as embedding. Evaluate the complete
+offering, including paid support and ties to paid services. A free, self-hosted
+distribution with no linked paid service or paid support appears consistent
+with the grant on those facts. Reassess before any change to these facts.
+
+The reference Terraform runner checks the archive at runtime and preserves
+its ancillary files under `notices/`. The Dockerfile also carries the terms at
+`/usr/share/licenses/iacstack/LICENSES/terraform-1.17.3.txt`. The paired source
+contains upstream code. Display the exact license conspicuously with each
+copy, preserve copyright and notices, and identify modifications. Verify the
+actual archive, runner, runtime payload and paired sources for each platform.
+Review the independent terms of bundled dependencies and other engines.
+
+See the [kubectl inventory](../licensing/native/README.md) for the Kubernetes,
+Go and dependency texts supplied in all three reference runners. Distribution
+requires a separate rights decision on the exact [private packet](delivery-workflows.md#private-controller-v090).

@@ -4,6 +4,8 @@ description: Follow an attempt from IaCStack status to Argo or Tekton tasks.
 weight: 5
 ---
 
+[0.9 candidate · A request is blocked or its response was lost]({{< relref "/docs/platform-090/composition" >}})
+
 Start with the stack. For Tekton, [check the PipelineRun](#tekton). The detailed Workflow walkthrough below uses Argo. Substitute the names and namespaces from your environment.
 
 On an existing installation, the new columns require the updated CRD. See [Helm upgrades]({{< relref "/docs/operations/helm-lifecycle" >}}).

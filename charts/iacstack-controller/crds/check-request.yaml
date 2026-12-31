@@ -55,7 +55,7 @@ spec:
                     workflowUID: {type: string, minLength: 1, maxLength: 128}
                     workflow: {type: string, minLength: 1, maxLength: 253}
                     sequence: {type: integer, format: int64, minimum: 1}
-                    version: {type: string, enum: [v1]}
+                    version: {type: string, enum: [v1, v2]}
                     sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
     - name: v1beta1
       served: true
@@ -102,5 +102,5 @@ spec:
                     workflowUID: {type: string, minLength: 1, maxLength: 128}
                     workflow: {type: string, minLength: 1, maxLength: 253}
                     sequence: {type: integer, format: int64, minimum: 1}
-                    version: {type: string, enum: [v1]}
+                    version: {type: string, enum: [v1, v2]}
                     sha256: {type: string, pattern: '^[a-f0-9]{64}$'}

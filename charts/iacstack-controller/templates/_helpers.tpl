@@ -38,6 +38,19 @@ app.kubernetes.io/instance: {{ .Release.Name | quote }}
 nativeWorkflows:
 {{- toYaml . | nindent 2 }}{{ "\n" }}
 {{- end -}}
+{{- if or .Values.composition.enabled .Values.outputContracts.enabled }}
+platform:
+  namespace: {{ .Release.Namespace | quote }}
+  configRevision: {{ required "configRevision is required" .Values.configRevision | quote }}
+  outputContracts: {{ .Values.outputContracts | toJson }}
+  composition:
+    enabled: {{ .Values.composition.enabled }}
+    {{- if .Values.composition.enabled }}
+    policy: {{ printf "%s-%s-platform" .Release.Namespace .Release.Name | quote }}
+    policyDigest: {{ include "iacstack.policy" . | fromYaml | toJson | sha256sum | quote }}
+    sources: {{ .Values.composition.sources | toJson }}
+    {{- end }}
+{{ end -}}
 controller:
   stackNamespace: {{ include "iacstack.stackNamespace" . | quote }}
   watchAllNamespaces: {{ .Values.controller.watchAllNamespaces }}

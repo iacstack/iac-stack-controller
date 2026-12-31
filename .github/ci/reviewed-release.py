@@ -123,7 +123,7 @@ def draft(ticket):
     return d
 
 
-def create_draft(version, packet, record, head, assets=None):
+def create_draft(version, packet, record, head, assets=None, *, fresh=False):
     ref = record["candidateSHA"]
     gate["run_id"](int(os.environ["GITHUB_RUN_ID"]))
     # No version tags can exist before publishing the reviewed draft.
@@ -131,6 +131,7 @@ def create_draft(version, packet, record, head, assets=None):
                          "refs/tags/" + version), "Version already tagged")
     existing = [d for d in api("releases?per_page=100") if d["tag_name"] == version]
     need(len(existing) <= 1, "Multiple version drafts")
+    need(not (fresh and existing), "Inspect the existing release before recovery")
     d = existing[0] if existing else api("releases", "POST", dict(
         tag_name=version, target_commitish=ref, name=version, draft=True,
         body="Pending approved promotion " + packet))

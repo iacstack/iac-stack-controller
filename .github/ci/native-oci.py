@@ -13,7 +13,7 @@ def need(value, message):
         raise ValueError(message)
 
 
-def inspect(folder, arch, *, version=None, revision=None, joined=False, expected=None):
+def inspect(folder, arch, *, version=None, revision=None, joined=False, expected=None, pulled=False):
     def blob(desc, parse=True):
         digest = desc["digest"]
         need(re.fullmatch(r"sha256:[0-9a-f]{64}", digest), "Invalid digest")
@@ -24,10 +24,25 @@ def inspect(folder, arch, *, version=None, revision=None, joined=False, expected
         if parse:
             return json.loads(path.read_bytes())
 
-    root, = json.loads((folder / "index.json").read_bytes())["manifests"]
+    index = json.loads((folder / "index.json").read_bytes())
+    roots = index["manifests"]
+    if pulled:
+        # ORAS 1.2.3 also lists the downloaded index's children in the local layout.
+        # Bind the same tag skopeo opens. Private build layouts still require one root.
+        need(joined and expected and index.get("schemaVersion") == 2, "Expected a pinned ORAS index")
+        tagged = [d for d in roots if d.get("annotations", {}).get("org.opencontainers.image.ref.name") == "checked"]
+        need(len(tagged) == 1 and tagged[0].get("mediaType") == MEDIA, "Missing or ambiguous checked index")
+        root = tagged[0]
+    else:
+        root, = roots
     if expected is not None:
         need(root["digest"] == expected, "Unexpected OCI index")
     descriptors = blob(root)["manifests"]
+    if pulled:
+        # The digest binds the complete child set. Accept no aliases, duplicates or other roots.
+        extras = [encode(d) for d in roots if d is not root]
+        need(not extras or sorted(extras) == sorted(map(encode, descriptors)),
+             "Unexpected ORAS layout descriptors")
     if joined:
         parts = {}
         for cpu in ARCHES:
@@ -95,7 +110,7 @@ def combine(parts):
     return encode(dict(schemaVersion=2, mediaType=MEDIA, manifests=result))
 
 
-def assemble(base, destination):
+def assemble(base, destination, *, revision=None):
     """Join two private layouts, retaining the original verified layers and proofs."""
     import shutil
     for target in TARGETS:
@@ -105,7 +120,7 @@ def assemble(base, destination):
         parts = {}
         for arch in ARCHES:
             folder = base / arch / target
-            _, entries = inspect(folder, arch)
+            _, entries = inspect(folder, arch, revision=revision)
             parts[arch] = sorted(entries, key=lambda d: d.get("platform", {}).get("os") != "linux")
             for item in (folder / "blobs/sha256").iterdir():
                 need(item.is_file() and not item.is_symlink() and re.fullmatch("[a-f0-9]{64}", item.name),

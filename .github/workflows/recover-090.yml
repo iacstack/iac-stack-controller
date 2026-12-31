@@ -1,0 +1,70 @@
+name: Recover the approved v0.9.0 GitHub release
+on:
+  workflow_dispatch:
+    inputs:
+      control_revision:
+        description: Reviewed full control SHA on protected main
+        required: true
+        type: string
+      revision:
+        description: Original approved product SHA
+        required: true
+        type: string
+      windows_review:
+        description: Original Windows run ID and review SHA-256
+        required: true
+        type: string
+      linux_review:
+        description: Original Linux run ID and review SHA-256
+        required: true
+        type: string
+      darwin_review:
+        description: Original macOS run ID and review SHA-256
+        required: true
+        type: string
+      approved_evidence:
+        description: Original Linux package evidence SHA-256
+        required: true
+        type: string
+      confirm_recovery:
+        description: After explicit renewed review, enter the failed publish run ID
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+jobs:
+  recover090:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'iacstack/iac-stack-controller' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 &&
+      github.sha == inputs.control_revision && inputs.confirm_recovery == '53022949275' &&
+      github.actor == 'DavidFerreira21' && github.triggering_actor == 'DavidFerreira21'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: controller-release
+    permissions:
+      actions: read
+      contents: write
+      deployments: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 -m pip install PyYAML==6.0.3
+      - run: |
+          bash .github/ci/hosted-080-tools.sh
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+      - run: python3 -B .github/ci/recover-090.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: v0.9.0
+          CONTROL_REVISION: ${{ inputs.control_revision }}
+          REVISION: ${{ inputs.revision }}
+          WINDOWS_REVIEW: ${{ inputs.windows_review }}
+          LINUX_REVIEW: ${{ inputs.linux_review }}
+          DARWIN_REVIEW: ${{ inputs.darwin_review }}
+          APPROVED_EVIDENCE: ${{ inputs.approved_evidence }}
+          CONFIRM_RECOVERY: ${{ inputs.confirm_recovery }}

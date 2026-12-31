@@ -131,6 +131,55 @@ class NativeIndex(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     oci["combine"](dict.fromkeys(oci["ARCHES"], parts["amd64"]))
 
+    def test_checked_oras_pull_selects_the_approved_index_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            for cpu in oci["ARCHES"]:
+                for target in oci["TARGETS"]:
+                    make_layout(base / cpu / target, cpu)
+            oci["assemble"](base, base / "joined")
+            layout = base / "joined/controller"
+            path = layout / "index.json"
+            root, = json.loads(path.read_bytes())["manifests"]
+            blob = lambda d: layout / "blobs/sha256" / d["digest"][7:]
+            children = json.loads(blob(root).read_bytes())["manifests"]
+            ref = "org.opencontainers.image.ref.name"
+            tag = dict(root, annotations={ref: "checked"})
+            # ORAS writes a local ref plus the two runtimes and their proof manifests.
+            def write(items):
+                path.write_bytes(oci["encode"](dict(schemaVersion=2, manifests=items)))
+
+            def check(cpu="amd64", expected=root["digest"]):
+                return oci["inspect"](layout, cpu, joined=True, expected=expected, pulled=True)
+
+            for entries in ([tag], [*reversed(children), tag]):
+                write(entries)
+                for cpu in oci["ARCHES"]:
+                    self.assertEqual(check(cpu), oci["inspect"](base / cpu / "controller", cpu))
+            with self.assertRaises(ValueError):
+                oci["inspect"](layout, "amd64", joined=True, expected=root["digest"])
+            for digest in (None, children[0]["digest"], "sha256:" + "0" * 64):
+                with self.assertRaises(ValueError):
+                    check(expected=digest)
+            for invalid in ([root], children, [tag, tag], [tag, root], [tag, *children[:-1]],
+                            [tag, *children, children[0]], [tag, *children, dict(tag, annotations={ref: "other"})],
+                            [tag, *children[1:], dict(children[0], size=0)],
+                            [dict(tag, annotations={ref: "other"}), dict(children[0], annotations={ref: "checked"})]):
+                write(invalid)
+                with self.assertRaises(ValueError):
+                    check()
+            write([tag, *children])
+            for d in children:
+                cpu = d.get("platform", {}).get("architecture")
+                if not cpu:
+                    cpu, = [c["platform"]["architecture"] for c in children
+                            if c["digest"] == d["annotations"]["vnd.docker.reference.digest"]]
+                original = blob(d).read_bytes()
+                blob(d).write_bytes(b"{}")
+                with self.assertRaisesRegex(ValueError, "blob mismatch"):
+                    check(cpu)
+                blob(d).write_bytes(original)
+
     def test_reject_wrong_architecture_subject_and_tampered_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

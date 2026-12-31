@@ -76,7 +76,8 @@ else:
                 manifest.write_text(json.dumps(stack))
                 run("contract", "validate", str(manifest), exitcode=code)
     assert "Identity" in run("describe","unit","-n","team")
-    assert run("status","unit","-n","team","--legacy") == run("status","unit","-n","team")
+    assert "EXECUTION_PHASE" in run("status","unit","-n","team","--legacy")
+    assert " ".join(run("status","unit","-n","team").splitlines()[0].split()) == "NAME STATUS APPROVAL DRIFT NEXT ACTION AGE"
     assert json.loads(run("status","unit","-n","team","-o","json"))["name"]=="unit"
     rows = json.loads(run("doctor","-n","team","--workflow","demo","-o","json",exitcode=5))
     assert any(r["reason"]=="Forbidden" for r in rows)

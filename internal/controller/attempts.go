@@ -2,6 +2,7 @@ package controller
 
 import (
 	"context"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"slices"
 	"time"
 
@@ -350,6 +351,10 @@ func (r *Reconciler) scheduleNextAttempt(ctx context.Context, o *unstructured.Un
 							return ctrl.Result{RequeueAfter: wait}, r.report(ctx, o, "Ready", str(run["reason"]), str(run["workflow"]), M{})
 						}
 					}
+				}
+				// Backfill unchanged installations without scheduling work.
+				if !equal(status["summary"], summary.Project(o, now)) {
+					return ctrl.Result{RequeueAfter: wait}, r.saveStatus(ctx, o)
 				}
 				return ctrl.Result{RequeueAfter: wait}, nil
 			}

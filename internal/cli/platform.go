@@ -108,7 +108,7 @@ func runPlatformCLI(ctx context.Context, args []string, getenv func(string) stri
 	if err != nil {
 		return fail(err)
 	}
-	if json.Unmarshal(raw, &caps) != nil || caps.Schema != "iacstack.io/capabilities/v1" || caps.ControllerVersion != "v0.9.0" || caps.ConfigRevision == "" || !caps.ReadyUntil.After(p.now) || caps.ReadyUntil.After(p.now.Add(180*time.Second)) {
+	if json.Unmarshal(raw, &caps) != nil || caps.Schema != "iacstack.io/capabilities/v1" || (caps.ControllerVersion != "v0.9.0" && caps.ControllerVersion != "v0.9.1") || caps.ConfigRevision == "" || !caps.ReadyUntil.After(p.now) || caps.ReadyUntil.After(p.now.Add(180*time.Second)) {
 		return fail(errors.New("incompatible or stale capabilities"))
 	}
 	if strings.HasPrefix(p.action, "composition ") && caps.Composition != "v1alpha1" || p.action == "impact" && caps.OutputContracts != "v2" {
@@ -287,21 +287,25 @@ func (p platformRead) parentView(parent doc) doc {
 	view := project(m, "uid", "generation", "name", "namespace")
 	view["specDigest"] = specDigest(parent["spec"])
 	view["observedAt"], view["schema"], view["templateRef"] = p.now, "iacstack.io/composition-view/v1", object(parent["spec"])["templateRef"]
-	for _, k := range []string{"phase", "reason", "nextAction", "renderDigest", "observedGeneration", "conditions", "template"} {
+	for _, k := range []string{"phase", "reason", "counts", "nextAction", "renderDigest", "observedGeneration", "conditions", "template"} {
 		view[k] = st[k]
 	}
 	view["items"] = asList(st["children"])
 	ref, obs := object(view["templateRef"]), object(st["template"])
-	partial := st["observedGeneration"] != m["generation"] || obs["digest"] != ref["digest"] || obs["version"] != ref["version"] || len(asList(view["items"])) == 0
+	partial := m["uid"] == nil || m["generation"] == nil || ref["digest"] == nil || ref["version"] == nil || st["observedGeneration"] != m["generation"] || obs["digest"] != ref["digest"] || obs["version"] != ref["version"] || len(asList(view["items"])) == 0
 	for _, v := range asList(view["items"]) {
 		x := object(v)
 		if x["uid"] == nil || x["generation"] == nil || x["generation"] != x["observedGeneration"] {
 			partial = true
 		}
 	}
-	if partial && view["phase"] == "Ready" {
-		view["phase"] = "Partial"
-		view["reason"] = "Stale"
+	if partial {
+		delete(view, "nextAction")
+		delete(view, "counts")
+		if view["phase"] == "Ready" || view["phase"] == "DriftDetected" || view["phase"] == "WaitingForApproval" || st["observedGeneration"] != m["generation"] {
+			view["phase"] = "Partial"
+			view["reason"] = "Stale"
+		}
 	}
 	view["partial"] = partial
 	return view
@@ -322,6 +326,36 @@ func (p platformRead) list() (doc, error) {
 		rows = append(rows, row)
 	}
 	return doc{"items": rows, "schema": "iacstack.io/composition-view/v1", "namespace": p.ns, "observedAt": p.now, "partial": false, "nextCursor": object(result["metadata"])["continue"]}, nil
+}
+
+// A cached assessment is bound to one source publication and one target.
+// Broad V1 subscriptions can carry a Check reference without a V2 comparison.
+func currentImpactSource(source, edge doc) bool {
+	m, s := object(source["metadata"]), object(source["status"])
+	seq := edge["sourceSequence"]
+	if seq == nil {
+		switch edge["assessment"] {
+		case "Unknown", "Stale", "NotSubscribed":
+			return edge["checkRef"] == nil && edge["eventDigest"] == nil
+		}
+		return false
+	}
+	run := object(s["execution"])
+	rev := scalar(object(m["annotations"])["iacstack.io/revision"])
+	if m["generation"] == nil || s["observedGeneration"] != m["generation"] || m["deletionTimestamp"] != nil ||
+		object(source["spec"])["suspend"] == true || seq != run["sequence"] || run["closure"] != "Confirmed" ||
+		run["reason"] != "Verified" || scalar(run["workflowUID"]) == "" || scalar(object(run["intent"])["revisionAnnotation"]) != rev ||
+		scalar(edge["eventDigest"]) == "" {
+		return false
+	}
+	if edge["sourceRevision"] == nil && edge["assessment"] == "Unknown" {
+		pub := object(s["outputEvidence"])
+		return pub["changed"] == true && pub["sha256"] == edge["eventDigest"] && pub["sequence"] == seq && pub["workflowUID"] == run["workflowUID"]
+	}
+	pub := object(s["outputContractV2"])
+	return pub["freshness"] == "Fresh" && pub["producerUID"] == m["uid"] && pub["workflowUID"] == run["workflowUID"] &&
+		pub["sequence"] == seq && pub["intentHash"] == run["intentHash"] && pub["eventDigest"] == edge["eventDigest"] &&
+		pub["revision"] == edge["sourceRevision"] && pub["revision"] == strings.TrimPrefix(hashView(rev), "sha256:")
 }
 
 func (p platformRead) impact(root doc) (doc, error) {
@@ -363,21 +397,34 @@ func (p platformRead) impact(root doc) (doc, error) {
 		if d == 1 {
 			row["assessment"], row["checkState"], row["reason"] = "Unknown", "Unknown", "Unavailable"
 			projection := object(object(target["status"])["dependencyImpactV2"])
-			if projection["schema"] != "iacstack.io/impact/v2" || projection["partial"] == true {
+			if meta["generation"] == nil || meta["uid"] == nil || projection["schema"] != "iacstack.io/impact/v2" || projection["partial"] == true || object(target["status"])["observedGeneration"] != meta["generation"] {
 				partial = true
+				rows = append(rows, row)
+				continue
 			}
+			matched := false
 			for _, raw := range asList(projection["items"]) {
 				edge := object(raw)
 				if edge["sourceUID"] != uid || edge["targetUID"] != meta["uid"] || edge["targetGeneration"] != meta["generation"] {
 					continue
 				}
-				if seq := edge["sourceSequence"]; seq != nil && seq != object(object(nodes[p.name]["status"])["execution"])["sequence"] {
+				if !currentImpactSource(nodes[p.name], edge) {
 					partial = true
 					continue
 				}
+				if matched {
+					partial = true
+					row = project(meta, "name", "uid", "generation")
+					row["depth"], row["assessment"], row["reason"], row["checkState"] = d, "Unknown", "Ambiguous", "Unknown"
+					break
+				}
+				matched = true
 				for k, v := range project(edge, "assessment", "reason", "checkState", "checkRef", "sourceSequence", "eventDigest", "observedAt", "changedKeys") {
 					row[k] = v
 				}
+			}
+			if !matched {
+				partial = true
 			}
 		}
 		rows = append(rows, row)

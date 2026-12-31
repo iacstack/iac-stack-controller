@@ -86,6 +86,6 @@ func submitCheck(ctx context.Context, opt operatorOptions, kube kubeCall, raw []
 	if opt.output == "json" {
 		return json.NewEncoder(out).Encode(map[string]any{"namespace": opt.namespace, "spec": q.Object["spec"], "receipt": view})
 	}
-	_, err = fmt.Fprintf(out, "%s/%s Check %s request=%s uid=%s %s\n", opt.namespace, opt.stack, terminalCell(view.Phase), view.Name, view.UID, terminalCell(view.Reason))
+	_, err = fmt.Fprintf(out, "%s/%s Check requestPhase=%s request=%s uid=%s %s\n", opt.namespace, opt.stack, terminalCell(view.Phase), view.Name, view.UID, terminalCell(view.Reason))
 	return err
 }

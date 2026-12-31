@@ -57,10 +57,11 @@ type policyView struct {
 }
 
 type stackView struct {
-	created, reviewReason string
-	nativeReference       bool
-	Capabilities          *capabilityView `json:"capabilities,omitempty"`
-	Check                 *checkReceipt   `json:"check,omitempty"`
+	created, reviewReason                string
+	scheduled, finished, lastObservation string
+	nativeReference                      bool
+	Capabilities                         *capabilityView `json:"capabilities,omitempty"`
+	Check                                *checkReceipt   `json:"check,omitempty"`
 	fleetRow
 	ObservedAt        time.Time       `json:"observedAt"`
 	RequestReadStatus string          `json:"requestReadStatus"`
@@ -95,6 +96,11 @@ func summarizeStatus(s fleetStack, now time.Time) stackView {
 	v := stackView{fleetRow: summarizeFleetStack(s, now), ObservedAt: now.UTC(), Last: s.Status.LastReconcileRequest}
 	x := s.Status.Execution
 	v.created = s.Metadata.CreationTimestamp
+	if s.source != nil {
+		v.scheduled, _, _ = unstructured.NestedString(s.source.Object, "status", "execution", "scheduledAt")
+		v.finished, _, _ = unstructured.NestedString(s.source.Object, "status", "execution", "finishedAt")
+		v.lastObservation, _, _ = unstructured.NestedString(s.source.Object, "status", "driftObservation", "lastObservedAt")
+	}
 	if s.projected != nil {
 		run, _, _ := unstructured.NestedMap(s.projected.Object, "status", "execution")
 		v.reviewReason, _ = execution.ReviewBinding(s.projected, run, now)["reason"].(string)
@@ -255,7 +261,7 @@ func runStackStatus(ctx context.Context, opt operatorOptions, kube kubeCall, out
 	if opt.action == "describe" {
 		return describeStatus(out, v)
 	}
-	if opt.interactive && !opt.legacy {
+	if !opt.legacy && opt.output != "table" {
 		return compactStatus(out, v)
 	}
 	return printStackStatus(out, v)
@@ -355,7 +361,7 @@ func statusFields(v stackView, line func(string, string)) {
 			line("FAILURE_SUMMARY", fmt.Sprintf("%s exited with code %d", v.Execution.FailedStep, *v.Execution.ExitCode))
 		}
 		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack logs %s -n %s --node %s", v.Name, v.Namespace, v.Execution.FailedNodeID))
-	} else if v.Workflow != nil && v.Execution.WorkflowUID != "" && v.State == "approval" && v.ConditionCurrent != nil && *v.ConditionCurrent && v.Execution.ApprovalState == "Pending" && v.Execution.Phase == "Waiting" && v.Capabilities != nil && v.Capabilities.ManagedApproval != nil && *v.Capabilities.ManagedApproval {
+	} else if v.Summary["nextAction"] == "Review plan" && v.Workflow != nil && v.Execution.WorkflowUID != "" && v.State == "approval" && v.ConditionCurrent != nil && *v.ConditionCurrent && v.Execution.ApprovalState == "Pending" && v.Execution.Phase == "Waiting" && v.Capabilities != nil && v.Capabilities.ManagedApproval != nil && *v.Capabilities.ManagedApproval {
 		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack plan %s -n %s", v.Name, v.Namespace))
 	} else if v.Workflow != nil && v.Execution.WorkflowUID != "" && (v.State == "failed" || v.Execution.Phase == "Failed") {
 		line("NEXT_ACTION", fmt.Sprintf("kubectl iacstack steps %s -n %s", v.Name, v.Namespace))

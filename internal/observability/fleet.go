@@ -3,6 +3,7 @@ package observability
 import (
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/fleet"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -54,6 +55,13 @@ func readFleet(o *unstructured.Unstructured, now time.Time) fleetSnapshot {
 		len(validation.IsDNS1123Subdomain(stringValue(run["workflow"]))) == 0 &&
 		len(validation.IsDNS1123Label(stringValue(object(run["integration"])["namespace"]))) == 0
 	pending := bound && managedApprovalPending(run, now) && (run["reviewBinding"] == nil || execution.ReviewAvailable(o, run, now))
+	if status["summary"] != nil {
+		v := summary.Read(o, now)
+		pending = pending && v["approval"] == "Pending" && v["nextAction"] == "Review plan"
+		if v["drift"] == "Detected" && c.Type == "Ready" {
+			c.Type = "DriftDetected"
+		}
+	}
 	snapshot.state = fleet.State(*c, pending)
 	if bound && c.Reason != "InvalidExecution" && c.Reason != "ExecutionMissing" {
 		details := object(object(status["result"])["details"])

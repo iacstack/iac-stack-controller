@@ -40,7 +40,7 @@ const operatorUsage = `Usage: kubectl iacstack COMMAND STACK [-n NAMESPACE]
   history [-o json]                     list retained executions of this stack UID
   describe STACK -n NAMESPACE          inspect the current execution and review
   doctor -n NS --workflow NAME [--engine argo|tekton] [--engine-namespace NS] [--account NAME] [-o json]
-  status [--legacy] [-o json] [--sequence N]                      show stack and derived request status
+  status [--legacy] [-o json] [--sequence N]                      show status, decision, drift, next action and stack age
   plan [--raw]                          fetch the pending approval's exact review artifact
   approve|reject --plan-id ID [--field KEY=VALUE]
   check --name REQUEST [-o json]        request one pinned read-only check

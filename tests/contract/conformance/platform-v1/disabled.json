@@ -1,6 +1,6 @@
 {
   "schema": "iacstack.io/capabilities/v1",
-  "controllerVersion": "v0.9.0",
+  "controllerVersion": "v0.9.1",
   "configRevision": "demo",
   "composition": "disabled",
   "catalog": "disabled",

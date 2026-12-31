@@ -236,7 +236,7 @@ func TestCompositionAPI(t *testing.T) {
 		run["workflowRef"] = "governed"
 		run["finishedAt"] = r.stamp()
 		run["closure"] = "Confirmed"
-		run["result"] = kind
+		run["result"], run["phase"] = kind, "Succeeded"
 		run["reason"] = "Verified"
 		run["resolvedSource"] = M{"reference": obj(d["sourceRef"])["version"], "binding": "opaque"}
 		status := M{"execution": run, "observedGeneration": x.GetGeneration(), "conditions": []any{M{"type": kind, "status": "True", "reason": "Verified", "observedGeneration": x.GetGeneration(), "lastTransitionTime": r.stamp(), "message": "synthetic"}}}
@@ -252,6 +252,45 @@ func TestCompositionAPI(t *testing.T) {
 	step(2)
 	st = lookup()
 	if st["phase"] != "Ready" {
+		t.Fatal(st)
+	}
+	// Stored API fixtures exercise aggregation and status readback only.
+	// The separate Kind test must cause drift in a real target.
+	mark := func(id, condition, reason string, stale bool) {
+		x := getChild(id)
+		st := obj(x.Object["status"])
+		run := obj(st["execution"])
+		gen := x.GetGeneration()
+		if stale {
+			gen--
+		}
+		st["conditions"] = []any{M{"type": condition, "status": "True", "reason": reason, "observedGeneration": gen, "lastTransitionTime": r.stamp(), "message": "fixture"}}
+		st["observedGeneration"] = gen
+		if condition == "DriftDetected" {
+			run["phase"], run["closure"], run["drift"] = "Running", "Active", true
+			delete(run, "finishedAt")
+		}
+		must(r.saveStatus(ctx, x))
+		step(2)
+	}
+	mark("database", "DriftDetected", "ExternalChange", true)
+	if lookup()["phase"] != "Partial" {
+		t.Fatal("stale child promoted")
+	}
+	mark("database", "DriftDetected", "ExternalChange", false)
+	drift := lookup()
+	if drift["phase"] != "DriftDetected" || obj(drift["nextAction"])["actor"] != "Operator" || obj(drift["nextAction"])["childID"] != "database" || num(obj(drift["counts"])["Ready"]) != 1 || num(obj(drift["counts"])["DriftDetected"]) != 1 || obj(obj(getChild("database").Object["status"])["summary"])["drift"] != "Detected" {
+		t.Fatal(drift)
+	}
+	mark("network", "ReconcileBlocked", "ClaimRejected", false)
+	if block := lookup(); block["phase"] != "Blocked" || num(obj(block["counts"])["DriftDetected"]) != 1 {
+		t.Fatal(block)
+	}
+	observe("network", "Ready")
+	observe("database", "Ready")
+	step(2)
+	st = lookup()
+	if st["phase"] != "Ready" || num(obj(st["counts"])["Ready"]) != 2 || obj(st["counts"])["DriftDetected"] != nil {
 		t.Fatal(st)
 	}
 	td := M{"mode": "Destroy", "parentUID": string(parent.GetUID()), "renderDigest": st["renderDigest"]}

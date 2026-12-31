@@ -24,7 +24,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
           "values": "1+0x10"
         },
         {
@@ -40,7 +40,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
           "values": "0+0x10"
         },
         {
@@ -56,7 +56,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
           "values": "0+0x10"
         },
         {
@@ -80,7 +80,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
           "values": "1+0x10"
         },
         {
@@ -96,7 +96,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
           "values": "0+0x10"
         },
         {
@@ -112,7 +112,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
           "values": "0+0x10"
         },
         {
@@ -211,7 +211,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"same-name\"}",
           "values": "1+0x10"
         },
         {
@@ -227,7 +227,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"b\",stack=\"same-name\"}",
           "values": "0+0x10"
         },
         {
@@ -243,7 +243,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"a\",namespace=\"a\",stack=\"conflict\"}",
           "values": "0+0x10"
         },
         {
@@ -267,7 +267,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"same-name\"}",
           "values": "1+0x10"
         },
         {
@@ -283,7 +283,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"b\",stack=\"same-name\"}",
           "values": "0+0x10"
         },
         {
@@ -299,7 +299,7 @@
           "values": "1+0x10"
         },
         {
-          "series": "iacstack_drift_pending{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
+          "series": "iacstack_drift_detected{cluster=\"one\",job=\"controller\",instance=\"b\",namespace=\"a\",stack=\"conflict\"}",
           "values": "0+0x10"
         },
         {

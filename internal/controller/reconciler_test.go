@@ -476,6 +476,7 @@ func TestEnvtestStatusCAS(t *testing.T) {
 
 	// Check the API's Table response used by kubectl, not just the CRD YAML.
 	o.Object["status"] = M{
+		"summary": M{"status": "Awaiting approval", "approval": "Pending", "drift": "Unknown", "nextAction": "Review plan"},
 		"execution": M{"phase": "Waiting", "workflow": "custom-42", "workflowUID": "workflow-42-uid",
 			"integration": M{"namespace": "argo-workflows"}, "intent": M{"generation": int64(1)}},
 		"conditions": []any{
@@ -512,8 +513,8 @@ func TestEnvtestStatusCAS(t *testing.T) {
 		t.Fatalf("unexpected table %d: %+v (%v)", resp.StatusCode, table, err)
 	}
 	cells := table.Rows[0].Cells
-	if len(cells) != 9 || cells[1] != "ExecutionWaiting" || cells[2] != "Waiting" || cells[3] != nil ||
-		cells[5] != "Waiting" || cells[6] != "custom-42" || cells[7] != "argo-workflows" || cells[8] != float64(1) {
+	if len(cells) != 11 || cells[1] != "Awaiting approval" || cells[2] != "Pending" || cells[3] != "Unknown" || cells[4] != "Review plan" ||
+		cells[6] != "Waiting" || cells[7] != "Waiting" || cells[8] != "custom-42" || cells[9] != "argo-workflows" || cells[10] != float64(1) {
 		t.Fatalf("unexpected operational columns: %v", cells)
 	}
 }

@@ -2,6 +2,7 @@ package observability
 
 import (
 	"context"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
@@ -41,7 +42,8 @@ func NewHealthCollector(reader client.Reader, namespace string) *HealthCollector
 	add("retry_eligible", "Controller observation of delegated retry eligibility, absent if unknown or stale.", "namespace", "stack")
 	add("next_remediation_window_timestamp_seconds", "Next observed UTC opening for deferred periodic remediation.", "namespace", "stack")
 	add("execution_engine", "Observed execution binding, or unknown.", "namespace", "stack", "engine")
-	add("drift_pending", "Reported drift not yet confirmed converged; absent if unknown.", "namespace", "stack")
+	add("drift_detected", "Current validated drift, absent for unknown evidence.", "namespace", "stack")
+	add("drift_pending", "Raw remediation latch. See drift_observation_state for current evidence.", "namespace", "stack")
 	add("last_check_timestamp_seconds", "Last completed execution timestamp.", "namespace", "stack")
 	add("last_success_timestamp_seconds", "Last confirmed successful apply reconciliation.", "namespace", "stack")
 	add("last_drift_timestamp_seconds", "Last reported drift timestamp.", "namespace", "stack")
@@ -133,7 +135,7 @@ func currentWait(o *unstructured.Unstructured, h Health) (string, float64) {
 	status := object(o.Object["status"])
 	run := object(status["execution"])
 	kind := "workflow"
-	if run["approvalState"] == "Pending" && boolean(object(run["approval"])["pending"]) {
+	if run["approvalState"] == "Pending" && boolean(object(run["approval"])["pending"]) && (status["summary"] == nil || summary.Read(o, time.Now())["nextAction"] == "Review plan") {
 		kind = "approval"
 	}
 	if c := selectedCondition(o); c != nil && c.Type == "ExecutionWaiting" && !c.LastTransitionTime.IsZero() {

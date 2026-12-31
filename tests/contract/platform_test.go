@@ -2,8 +2,11 @@ package contract_test
 
 import (
 	"encoding/json"
+	"github.com/iacstack/iac-stack-controller/internal/summary"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -72,6 +75,36 @@ func TestLocalPlatformPlugin(t *testing.T) {
 			stack += "  dependsOn: [{name: " + dep + "}]\n"
 		}
 		k(stack, 0, "create", "-n", "payments", "-f", "-")
+	}
+	// Round-trip a controller view through the status subresource and the
+	// installed plugin. This isolated API has no workflow or infrastructure.
+	var stack unstructured.Unstructured
+	if err := stack.UnmarshalJSON(k("", 0, "get", "iacstack", "network", "-n", "payments", "-o", "json")); err != nil {
+		t.Fatal(err)
+	}
+	stamp := time.Now().UTC().Truncate(time.Second)
+	st := summary.Data{"observedGeneration": stack.GetGeneration(), "conditions": []any{summary.Data{"type": "ReconcilePending", "reason": "DependencyBlocked", "status": "True", "observedGeneration": stack.GetGeneration(), "message": "private-detail", "lastTransitionTime": stamp.Format(time.RFC3339)}}}
+	stack.Object["status"] = st
+	st["summary"] = summary.Project(&stack, stamp)
+	body, err := stack.MarshalJSON()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k(string(body), 0, "replace", "--subresource=status", "-n", "payments", "-f", "-")
+	compact := strings.Join(strings.Fields(string(plugin(0, "status", "network"))), " ")
+	if !strings.HasPrefix(compact, "NAME STATUS APPROVAL DRIFT NEXT ACTION AGE network Waiting for dependencies — Unknown Check dependency ") {
+		t.Fatal(compact)
+	}
+	detail := string(plugin(0, "describe", "network"))
+	if !strings.Contains(detail, "DependencyBlocked") || !strings.Contains(detail, "Operator") || strings.Contains(detail, "private-detail") {
+		t.Fatal(detail)
+	}
+	var got struct{ Summary summary.Data }
+	if err = json.Unmarshal(plugin(0, "status", "network", "-o", "json"), &got); err != nil || got.Summary["status"] != "Waiting for dependencies" {
+		t.Fatal(err, got)
+	}
+	if !strings.Contains(string(plugin(0, "status", "network", "--legacy")), "EXECUTION_PHASE") {
+		t.Fatal("missing support view")
 	}
 	impact := plugin(0, "impact", "network", "--outputs", "-o", "json")
 	var graph struct {

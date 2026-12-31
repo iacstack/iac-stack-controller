@@ -5,7 +5,7 @@ description: Let stacks name trusted templates in a fixed execution namespace. K
 weight: 20
 ---
 
-[0.9 candidate · Choose which extensions to install]({{< relref "/docs/platform-090/installation" >}})
+[v0.9.0 · Choose which extensions to install]({{< relref "/docs/platform-090/installation" >}})
 
 **v0.8.5.** Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
 

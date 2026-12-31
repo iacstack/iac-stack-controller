@@ -4,11 +4,13 @@ description: Inspect stacks, review plans and retrieve logs with kubectl.
 weight: 24
 ---
 
-[0.9 candidate · Output impact and evidence after cleanup]({{< relref "/docs/platform-090/impact" >}})
+[v0.9.0 · Output impact and evidence after cleanup]({{< relref "/docs/platform-090/impact" >}})
 
 The operator CLI uses your authorized Kubernetes context. It is distinct from the [internal runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
 
 ## Installation and prerequisites {#install}
+
+[Install the v0.9.0 CLI for Linux, Windows or macOS]({{< relref "/docs/platform-090/installation#cli" >}})
 
 **v0.8.5** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
 

@@ -4,7 +4,7 @@ description: Atualize ou reverta o controller e preserve as IaCStacks e o state.
 weight: 17
 ---
 
-[Candidata 0.9 · Retorno protegido à 0.8.7]({{< relref "/docs/platform-090/installation" >}})
+[Controller v0.9.0 · Retorno protegido à 0.8.7]({{< relref "/docs/platform-090/installation" >}})
 
 **v0.8.5** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).
 

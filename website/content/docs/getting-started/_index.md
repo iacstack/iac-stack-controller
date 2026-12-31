@@ -5,7 +5,7 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-[Controller 0.9 candidate · Request a composition or trace an output change]({{< relref "/docs/platform-090" >}})
+[Controller v0.9.0 · Request a composition or trace an output change]({{< relref "/docs/platform-090" >}})
 
 [Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and choose where to run the lab. In step 2, select Argo Workflows or Tekton Pipelines.
 

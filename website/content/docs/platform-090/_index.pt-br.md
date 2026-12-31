@@ -1,11 +1,13 @@
 ---
-title: "Controller 0.9 em avaliação"
-linkTitle: "Candidata 0.9"
+title: "Controller v0.9.0"
+linkTitle: "v0.9.0"
 weight: 19
 description: Peça um conjunto de stacks, investigue uma mudança de saída e saiba quando é seguro prosseguir.
 ---
 
-**Prévia do código da v0.9.0.** As duas extensões começam desligadas. Você pode continuar operando stacks diretas com as integrações existentes. O [guia da versão publicada]({{< relref "/docs/getting-started/quickstart" >}}) ensina o fluxo básico e não instala essas extensões.
+**[Controller v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0)** · **As duas extensões, Composition e Output Contracts V2, começam desligadas.** Você pode continuar operando stacks diretas com as integrações existentes. O [guia de início rápido]({{< relref "/docs/getting-started/quickstart" >}}) ensina o fluxo básico e não instala essas extensões.
+
+[Instale a CLI v0.9.0 para Linux, Windows ou macOS]({{< relref "/docs/platform-090/installation#cli" >}})
 
 | Quero… | Por onde começar | Resultado esperado |
 |---|---|---|
@@ -15,7 +17,7 @@ description: Peça um conjunto de stacks, investigue uma mudança de saída e sa
 
 ## Comece em um destino de teste isolado
 
-Use `kubectl` com um contexto confiável e a CLI correspondente ao Controller. Para revisar o código, use Go 1.26.12 na raiz do [checkout conferido](https://github.com/iacstack/iac-stack-controller/tree/81e31b07149e99becf37a5012faa8b7c2860ff6c). O diretório temporário preserva o plugin instalado. Abra um terminal limpo, sem outro plugin que assuma o mesmo comando.
+Use `kubectl` com um contexto confiável e a CLI correspondente ao Controller. Para revisar o código, use Go 1.26.12 na raiz do [checkout conferido](https://github.com/iacstack/iac-stack-controller/tree/a9a4388f424331988d95db924b5165f1f4cdeb76). O diretório temporário preserva o plugin instalado. Abra um terminal limpo, sem outro plugin que assuma o mesmo comando.
 
 ```sh
 BIN=$(mktemp -d)

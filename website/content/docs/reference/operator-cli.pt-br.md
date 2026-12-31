@@ -4,11 +4,13 @@ description: Acompanhe stacks, revise planos e consulte logs pelo kubectl.
 weight: 24
 ---
 
-[Candidata 0.9 · Impacto das saídas e evidência após a coleta]({{< relref "/docs/platform-090/impact" >}})
+[Controller v0.9.0 · Impacto das saídas e evidência após a coleta]({{< relref "/docs/platform-090/impact" >}})
 
 A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI interna do runner]({{< relref "/docs/reference/execution-cli" >}}).
 
 ## Instalação e pré-requisitos {#install}
+
+[Instale a CLI v0.9.0 para Linux, Windows ou macOS]({{< relref "/docs/platform-090/installation#cli" >}})
 
 **v0.8.5** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
 

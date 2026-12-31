@@ -3,7 +3,7 @@ title: IaCStack API
 weight: 10
 ---
 
-[0.9 candidate · Optional alpha parent and child identity]({{< relref "/docs/platform-090/composition" >}})
+[v0.9.0 · Optional alpha parent and child identity]({{< relref "/docs/platform-090/composition" >}})
 
 **v0.8.5** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
 

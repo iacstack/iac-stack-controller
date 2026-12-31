@@ -3,7 +3,7 @@ title: Technical reference
 weight: 25
 ---
 
-[0.9 candidate · API and CLI changes]({{< relref "/docs/platform-090" >}})
+[v0.9.0 · API and CLI changes]({{< relref "/docs/platform-090" >}})
 
 Explore the schemas and interfaces of release 0.8.5.
 

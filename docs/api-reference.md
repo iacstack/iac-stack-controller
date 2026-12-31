@@ -225,7 +225,7 @@ Stop on missing permissions, incomplete input or any incompatible value. Preserv
 
 `spec.reconciliation.mode: OnDemand` records the definition without running on creation, edits or a drift timer. Submit a separate immutable `IaCStackRunRequest` for an operation; `Continuous` remains the default. `allowedOverrides` constrains temporary values for existing inputs of the same JSON type and never grants target permission. Use Retain without destruction or drift schedules. See the [individual-request API contract](run-request-api.md) and [Day-2 guide](https://iacstack.io/docs/tutorials/ondemand-day2/).
 
-## Optional resources and projections in the 0.9 candidate
+## Optional resources and projections in v0.9.0
 
 The existing seven resources serve `iacstack.io/v1alpha1` and `iacstack.io/v1beta1` with alpha storage. The [optional composition CRD](../charts/iacstack-controller/optional/iacstackcomposition.yaml) serves only `iacstack.io/v1alpha1`. Use namespaced `iacstackcompositions`. Read [setup and examples](platform-090-en.md) and the [client vectors](../tests/contract/conformance/platform-v1/) before enabling either extension.
 

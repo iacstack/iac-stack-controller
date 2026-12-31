@@ -51,7 +51,7 @@ def exercise(cfg):
         else:
             print("control stable leader", old)
 
-    def capture():
+    def capture(complete=False):
         old, start = clocks[0]
         pod = lease("end")
         controller = emit(NS, pod, start - 10000)
@@ -66,6 +66,18 @@ def exercise(cfg):
         assert any(r[3] == "runner-start" for r in runner)
         if switch:
             assert any(r[3] == "elected" for r in controller)
+        if complete:
+            # Only require full records for attempts that started inside the sample.
+            starts = [r for r in runner if r[3] == "runner-start"]
+            for start_row in starts:
+                sample = [r for r in runner if r[2] == start_row[2]]
+                attempt, = [r for r in sample if r[3] == "create-attempt"]
+                created, = [r for r in sample if r[3] == "created"]
+                verified, = [r for r in sample if r[3] == "receipt-verified"]
+                assert created[4] == verified[10] != "-"
+                assert attempt[4] == verified[4] != "-" and attempt[7] == verified[7] != "-"
+                assert int(verified[1]) <= int(start_row[11])
+            print("PASS sampled claims", len(starts))
 
     live.replace_leader = cut
     try:
@@ -82,5 +94,5 @@ def exercise(cfg):
         raise
     finally:
         live.replace_leader = replace
-    capture()
+    capture(complete=True)
     print("PASS pair", profile)

@@ -374,12 +374,25 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ct
 	operation := str(d["operation"])
 	dependency := ""
 	effectiveIntent := d
-	// Retain does not consult the dependency graph. Other operations still
-	// need a fresh namespace snapshot before making execution decisions.
+	// An Apply without outgoing edges or input references can reach only
+	// itself. Keep the authoritative LIST (including its RBAC and errors),
+	// but avoid decoding the whole fleet for each item on leader startup.
+	// Destroy still needs incoming edges, even for a root with no parents.
 	if operation != string(execengine.Retain) {
 		all := stackList()
-		if e := r.listFor(ctx, "reconcile_dependencies", all, client.InNamespace(o.GetNamespace())); e != nil {
+		opts := []client.ListOption{client.InNamespace(o.GetNamespace())}
+		rootOnly := operation == string(execengine.Apply) && len(s.DependsOn) == 0 && len(s.InputRefs) == 0
+		if rootOnly {
+			opts = append(opts, client.MatchingFields{"metadata.name": o.GetName()})
+		}
+		if e := r.listFor(ctx, "reconcile_dependencies", all, opts...); e != nil {
 			return done(e)
+		}
+		// A replacement or concurrent edit could introduce an edge. Retry from
+		// a fresh GET before evaluating any side effect on the narrower graph.
+		if rootOnly && (len(all.Items) != 1 || all.Items[0].GetUID() != o.GetUID() ||
+			all.Items[0].GetResourceVersion() != o.GetResourceVersion()) {
+			return again(nil)
 		}
 		dependency = dependencyReason(all.Items, o, s, operation)
 		if len(s.InputRefs) > 0 && dependency == "" && (desiredErr != nil || !yes(desiredEngine.Snapshot()["controllerClaim"]) || !authorizationRequired(desiredEngine.Snapshot())) {

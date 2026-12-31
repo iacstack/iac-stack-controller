@@ -83,7 +83,7 @@ def failure_categories():
                 print("claim categories", sorted(code for key, code in labels.items() if key in tail))
 
 
-def wave(names, seq, enabled):
+def wave(names, seq, enabled, identities, receipts):
     start = tick = time.monotonic()
     sent, latency = {}, {}
     observations = defaultdict(set)
@@ -118,6 +118,12 @@ def wave(names, seq, enabled):
                     print("closed", seq, name, x.get("reason"), x.get("workflowUID"))
                     assert x["closure"] == "Confirmed" and x["reason"] == "Verified" and x["finishedAt"]
                     assert s["claim"]["workflowUID"] == x["workflowUID"] and len(observations[name]) == 1
+                    uid = current[name]["metadata"]["uid"]
+                    previous_uid = identities.setdefault(name, uid)
+                    assert uid and previous_uid == uid
+                    receipt = s["claim"]["uid"]
+                    assert receipt and receipt not in receipts
+                    receipts.add(receipt)
                     latency[name] = time.monotonic() - sent[name]
             if time.monotonic() >= tick:
                 sample(str(seq))
@@ -155,9 +161,12 @@ def run_waves(cfg, enabled):
     assert not stacks()
     names = ["compose-fleet-x" + str(i) for i in range(100)]
     footprint(0)
-    first = wave(names, 1, enabled)
+    identities, receipts = {}, set()
+    first = wave(names, 1, enabled, identities, receipts)
     series = observations_at_rest(1)
-    last = wave(names, 2, enabled)
+    last = wave(names, 2, enabled, identities, receipts)
+    assert len(set(identities.values())) == 100 and len(receipts) == 200
+    print("PASS distinct stacks and receipts", len(identities), len(receipts))
     assert observations_at_rest(2) == series
     for n in names:
         assert all(first[n][k] == last[n][k] for k in ("lineage", "target", "uid"))

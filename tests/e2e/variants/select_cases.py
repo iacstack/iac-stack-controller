@@ -23,6 +23,11 @@ else:
     selected = available.intersection(Path(p).stem for p in paths)
     if any(Path(p).name == "variant.py" for p in paths):
         selected.update(available - {"native_cli"})
+    # Both profiles run the same fleet harness, including the claim checks.
+    if "fleet" in selected:
+        selected.add("fleet_enabled")
+    if any(Path(p).name in {"claim_probe.py", "claimclock.go.in"} for p in paths):
+        selected.add("handover")
 cases = [dict(group=g, driver=d, binary=b) for g in sorted(selected - {"native_cli"})
          for d in ("argo", "tekton") for b in ("terraform", "tofu")
          if g in K4 or (g in K2 and (d == "argo") == (b == "terraform") and

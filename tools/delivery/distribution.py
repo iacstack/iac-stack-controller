@@ -181,6 +181,7 @@ def assemble_registry(identity, *, frozen_chart=False):
         for cpu in k.CPUS:
             folder = bundle / "native" / cpu
             folder.mkdir(parents=True)
+            (BASE / cpu / "producer.json").rename(folder / "producer.json")
             for image in k.IMAGES:
                 name = image + "-inventory.json"
                 (BASE / cpu / name).rename(folder / name)
@@ -203,7 +204,12 @@ def assemble_registry(identity, *, frozen_chart=False):
     chart = k.read(bundle / "chart/blobs/sha256" / digests["chart"][7:])
     need(any(layer["digest"] == "sha256:" + chart_hash for layer in chart["layers"]), "Wrong chart layer")
     data.update(digests=digests, chart_archive_sha256=chart_hash)
+    if frozen_chart:
+        data["control_plane_sha"] = ref
     g["write"](bundle / "manifest.json", data)
+    if frozen_chart:
+        import evidence_090
+        evidence_090.applicability(bundle, data)
     g["write"](BASE / "bundle-index.json", dict(schema=1, files=g["inventory"](bundle)))
     if frozen_chart:
         runpy.run_path(str(root / ".github/ci/release-cycle.py"))["verify_image_attestations"](bundle, digests)

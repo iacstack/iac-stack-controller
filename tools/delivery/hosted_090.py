@@ -11,6 +11,7 @@ import sys
 import zipfile
 
 import distribution as d
+import evidence_090 as proof
 
 g, k, cli, need = d.g, d.k, d.cli, d.need
 api = d.release["api"]
@@ -41,9 +42,11 @@ def context(action, env):
     need(source["candidateSHA"] == env["REVISION"], "Checkout differs from dispatch")
     producer = env["PRODUCER_RUN"] if publish else env["GITHUB_RUN_ID"]
     need(re.fullmatch(r"[1-9][0-9]{0,18}", producer) and
-         ((publish and producer != env["GITHUB_RUN_ID"] and g["HASH"].fullmatch(env["APPROVED_PACKET"]))
-          or (not publish and not env["PRODUCER_RUN"] and not env["APPROVED_PACKET"])),
-         "Approval requires a distinct producer and an exact packet hash")
+         ((publish and producer != env["GITHUB_RUN_ID"] and g["HASH"].fullmatch(env["APPROVED_PACKET"])
+           and g["HASH"].fullmatch(env.get("APPROVED_EVIDENCE", "")))
+          or (not publish and not env["PRODUCER_RUN"] and not env["APPROVED_PACKET"]
+              and not env.get("APPROVED_EVIDENCE"))),
+         "Approval requires a distinct producer and both review hashes")
     return dict(source, version=VERSION), producer
 
 
@@ -97,14 +100,14 @@ def bundle_name(key):
 
 
 def allowed(name, target, identity):
-    if name == cli["filename"](VERSION, target):
+    if name in ("cli.json", cli["filename"](VERSION, target)):
         return True
     if not target.startswith("linux/"):
         return False
     top, _, rest = name.partition("/")
     if top in k.IMAGES or (target == "linux/amd64" and top == "chart"):
         return bool(re.fullmatch(r"index\.json|oci-layout|blobs/sha256/[0-9a-f]{64}", rest))
-    if name in {x + "-inventory.json" for x in k.IMAGES}:
+    if name == "producer.json" or name in {x + "-inventory.json" for x in k.IMAGES}:
         return True
     return target == "linux/amd64" and name in {
         d.CHART, "iac-stack-controller_" + identity["candidateSHA"] + "_source.tar.gz"}
@@ -121,20 +124,24 @@ def build(identity):
          "Build cannot consume transport credentials")
     key = target_key()
     target = TARGETS[key]
-    stage = ROOT / "native-output"
-    stage.mkdir()
+    stage = ROOT / "native-output" / target.split("/")[1]
+    stage.mkdir(parents=True)
     local = ROOT / "client"
     result = d.native_client.build(local, identity, target)
     plugin = cli["filename"](VERSION, target)
     (local / "kubectl-plugin" / plugin).rename(stage / plugin)
-    need(result["status"] == "PASS" and result["assetSHA256"] == g["sha"](stage / plugin),
-         "Native client receipt mismatch")
+    report = g["read"](local / "cli.json")
+    need(result == report, "Native client receipt changed")
+    g["write"](stage / "cli.json", proof.client(report, identity, target,
+                                               os.environ["GITHUB_RUN_ID"], g["sha"](stage / plugin)))
     if target.startswith("linux/"):
         need(target == "linux/" + os.environ["ARCH"], "Unexpected Linux CPU")
         subprocess.run(["bash", ".github/ci/native-086.sh", "build"], check=True)
         for image in k.IMAGES:
             for name in (image, image + "-inventory.json"):
                 (ROOT / name).rename(stage / name)
+        producer = g["native_identity"](stage, identity, proof.scope_digest(identity), VERSION)
+        g["write"](stage / "producer.json", producer)
     if target == "linux/amd64":
         subprocess.run(["helm", "package", "charts/iacstack-controller", "--version", VERSION[1:],
                         "--app-version", VERSION, "--destination", stage], check=True)
@@ -170,7 +177,7 @@ def upload(draft, path):
 def download(asset, path, expected):
     k.checksum(expected)
     d.release["verify_assets"]([asset], {path.name: expected})
-    need(0 < asset["size"] <= (1024**2 if path.name == PACKET else MAX), "Invalid draft size")
+    need(0 < asset["size"] <= (1024**2 if path.name in (PACKET, proof.FILE) else MAX), "Invalid draft size")
     url = "repos/" + REPO + "/releases/assets/" + g["run_id"](asset["id"])
     with path.open("xb") as out:
         subprocess.run(["gh", "api", url, "-H", "Accept: application/octet-stream"],
@@ -201,7 +208,7 @@ def collect(identity, run, draft, expected, publish):
     rows = {a["name"]: a for a in draft["assets"]}
     names = {bundle_name(key) for key in TARGETS}
     if publish:
-        names.add(PACKET)
+        names.update((PACKET, proof.FILE))
     need(len(rows) == len(draft["assets"]) and set(rows) == names, "Incomplete or extra outputs")
     if publish:
         receipt = ROOT / PACKET
@@ -216,17 +223,35 @@ def collect(identity, run, draft, expected, publish):
         download(rows[archive.name], archive, expected[key])
         unpack(archive, d.BASE / key, target, identity)
         archive.unlink()
+    ids = {bundle_name(key): rows[bundle_name(key)]["id"] for key in TARGETS}
+    result = assemble(identity, run, expected, draft["id"], ids)
+    if publish:
+        need(result == packet and k.digest(k.encode(result)) == os.environ["APPROVED_PACKET"],
+             "Review no longer matches the reconstructed release")
+        evidence = ROOT / proof.FILE
+        download(rows[proof.FILE], evidence, os.environ["APPROVED_EVIDENCE"])
+        summary = g["read"](evidence)
+        need(proof.digest(summary) == os.environ["APPROVED_EVIDENCE"], "Noncanonical package evidence")
+        proof.validate(summary, result)
+    return result
+
+
+def assemble(identity, run, expected, draft_id, ids):
     folder = d.BASE / "assets"
     folder.mkdir()
-    hashes = {}
+    hashes, receipts = {}, {}
     for phase in d.PHASES:
         files = {}
         for target in d.targets(phase):
             name = cli["filename"](VERSION, target)
             src = d.BASE / target.replace("/", "_") / name
             cli["verify_archive"](src, identity, target, run, "1")
+            receipt = src.parent / "cli.json"
+            files[name] = g["sha"](src)
+            report = proof.client(g["read"](receipt), identity, target, run, files[name], sealed=True)
+            need(g["sha"](receipt) == proof.digest(report), "Noncanonical CLI installation receipt")
+            receipts[target] = dict(report=report, sha256=proof.digest(report))
             src.rename(folder / name)
-            files[name] = g["sha"](folder / name)
         meta, sums = d.metadata_names(phase)
         (folder / meta).write_bytes(cli["manifest_bytes"](dict(identity, cliPlatforms=d.targets(phase)), files))
         files[meta] = g["sha"](folder / meta)
@@ -235,14 +260,12 @@ def collect(identity, run, draft, expected, publish):
         hashes.update(files)
     for cpu in k.CPUS:
         (d.BASE / ("linux_" + cpu)).rename(d.BASE / cpu)
+        proof.native(d.BASE / cpu, identity, run)
     manifest = d.assemble_registry(identity, frozen_chart=True)
-    result = dict(source=identity, producer=run, draft=draft["id"], inputs=expected,
-                  ids={name: rows[name]["id"] for name in names if name != PACKET},
-                  assets=hashes, manifest=manifest, index=g["sha"](d.BASE / "bundle-index.json"))
-    if publish:
-        need(result == packet and k.digest(k.encode(result)) == os.environ["APPROVED_PACKET"],
-             "Review no longer matches the reconstructed release")
-    return result
+    g["manifest_check"](manifest, VERSION, identity)
+    return dict(source=identity, producer=run, draft=draft_id, inputs=expected,
+                ids=ids, cliReports=receipts, assets=hashes, manifest=manifest,
+                index=g["sha"](d.BASE / "bundle-index.json"))
 
 
 def verify_producer(run, revision):

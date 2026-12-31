@@ -247,3 +247,87 @@ func TestStatusReadback(t *testing.T) {
 		})
 	}
 }
+
+func TestPublicOutputEnvelopeAndProjection(t *testing.T) {
+	names := []string{}
+	values := M{}
+	raw := M{}
+	for i := 0; i < 8; i++ {
+		key := fmt.Sprintf("k%d", i)
+		names = append(names, key)
+		values[key] = strings.Repeat("a", 248)
+		if i == 7 {
+			values[key] = strings.Repeat("a", 247)
+		}
+		raw[key] = M{"sensitive": false, "value": values[key]}
+	}
+	receipt, err := ex.DecodeTerraformOutputSelection(names, []byte(canonical(raw)))
+	requireVariant(t, err)
+	requireVariant(t, api.ValidateOutputValues(names, receipt.Values))
+	if len(canonical(receipt.Values)) != 2048 || !equal(receipt.Values, values) {
+		t.Fatal("integrity")
+	}
+	result := ex.Result{Identity: ex.Identity{Workflow: "wf-1", IntentHash: strings.Repeat("a", 64)}, Outcome: ex.Verified, OutputValues: receipt}
+	wire, err := json.Marshal(result)
+	requireVariant(t, err)
+	for _, size := range []int{4095, 4096, 4097} {
+		var decoded ex.Result
+		message := string(wire) + strings.Repeat(" ", size-len(wire))
+		ok := ex.DecodeOutput(message, &decoded)
+		if ok != (size <= 4096) {
+			t.Fatal(size, ok)
+		}
+		if ok && (decoded.Identity != result.Identity || decoded.Outcome != ex.Verified || ex.ValidateOutputValuesReceipt(names, decoded.OutputValues) != nil || !equal(decoded.OutputValues.Values, values)) {
+			t.Fatal("lost values")
+		}
+		t.Log("execution result with public map", len(canonical(values)), "compact", len(wire), "transport", size, "accepted", ok)
+	}
+	for _, depth := range []int{8, 9} {
+		var v any = true
+		for i := 1; i < depth; i++ {
+			v = []any{v}
+		}
+		err := api.ValidateOutputValues([]string{"k"}, M{"k": v})
+		if (err == nil) != (depth == 8) {
+			t.Fatal(depth, err)
+		}
+		t.Log("depth", depth, "accepted", err == nil)
+	}
+	for _, size := range []int{256, 257} {
+		err := api.ValidateOutputValues([]string{"k"}, M{"k": strings.Repeat("á", size)})
+		if (err == nil) != (size == 256) {
+			t.Fatal(size, err)
+		}
+		t.Log("runes", size, "accepted", err == nil)
+	}
+	if api.ValidateOutputNames(nil) != nil || api.ValidateOutputNames([]string{"key", "key"}) == nil {
+		t.Fatal("declaration")
+	}
+	r, o := fixture(t)
+	r.Platform.OutputContracts.Enabled = true
+	entries := []any{}
+	values = M{}
+	names = nil
+	for i := 0; i < 32; i++ {
+		key := fmt.Sprintf("k%02d%s", i, strings.Repeat("a", 53))
+		names = append(names, key)
+		entries = append(entries, key)
+		values[key] = int64(0)
+	}
+	requireVariant(t, api.ValidateOutputValues(names, values))
+	obj(o.Object["spec"])["outputs"] = entries
+	d, err := Intent(o)
+	requireVariant(t, err)
+	run := execution(d, M{}, "GitOps", 0)
+	run["workflowUID"], run["workflowRef"], run["reason"], run["closure"] = "native", r.DefaultWorkflow, "Verified", "Confirmed"
+	w := &ex.Run{UID: "native", Resolution: &ex.Resolution{Binding: "stable", Reference: "rev"}}
+	pub := M{"state": "Fresh", "uid": string(o.GetUID()), "generation": int64(1), "sequence": run["sequence"], "workflowUID": w.UID, "intentHash": run["intentHash"], "revision": o.GetAnnotations()[revision]}
+	s := M{"execution": run, "outputPublication": pub, "outputs": values}
+	r.recordContract(o, run, s, w, "Ready", "Verified")
+	o.Object["status"] = s
+	contract := obj(s["outputContractV2"])
+	if len(arr(contract["entries"])) != 32 || contract["freshness"] != "Fresh" || capacity(o, true) != "" {
+		t.Fatal("legal 32-key case did not fit")
+	}
+	t.Log("32 legal names", "selected bytes", len(canonical(values)), "producer", len(canonical(contract)), "status", len(canonical(s)), "object", len(canonical(o.Object)))
+}

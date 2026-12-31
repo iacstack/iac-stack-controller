@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import platform
 import subprocess
+import time
 from tempfile import TemporaryDirectory
 
 
@@ -60,5 +61,17 @@ with TemporaryDirectory() as directory:
             assert obj["engine"] == engine and obj["code"] == 0 and obj["reason"] == "StaticProfileValid"
             assert not receipt.stderr
             print("PASS", engine, tool, digest(path), obj["reason"])
-assert not exe.exists()
+    # Windows may briefly hold the executable after the last process exits.
+    # Retry only this generated file and only the sharing violation.
+    deadline = time.monotonic() + 15
+    while True:
+        try:
+            exe.unlink()
+            break
+        except PermissionError as exc:
+            if getattr(exc, "winerror", None) != 32 or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.25)
+assert not exe.exists() and not root.exists()
+print("PASS temporary binary and directory removed")
 print("PASS native-dev", host, revision)

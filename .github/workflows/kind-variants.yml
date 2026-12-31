@@ -96,6 +96,9 @@ jobs:
           if [[ "$GROUP" == handover ]]; then
             sed '/python3 tests\/e2e\/platform\/prepare.py/a\    python3 tests/e2e/variants/claim_probe.py' tests/e2e/platform/run.sh > "$RUNNER_TEMP/handover.sh"
             bash "$RUNNER_TEMP/handover.sh" up
+          elif [[ "$GROUP" == clean_install ]]; then
+            sed '/python3 tests\/e2e\/platform\/prepare.py/a\    python3 tests/e2e/variants/clean_setup.py' tests/e2e/platform/run.sh > "$RUNNER_TEMP/clean.sh"
+            bash "$RUNNER_TEMP/clean.sh" up
           elif [[ "$GROUP" == original_tf ]]; then
             sed '/python3 tests\/e2e\/platform\/prepare.py/a\    python3 tests/e2e/variants/state_suffix.py' tests/e2e/platform/run.sh > "$RUNNER_TEMP/numbered.sh"
             bash "$RUNNER_TEMP/numbered.sh" up

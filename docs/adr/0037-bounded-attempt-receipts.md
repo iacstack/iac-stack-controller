@@ -1,6 +1,6 @@
 # ADR 0037 — Bounded controller attempt receipts
 
-- **Status** — Accepted for development
+- **Status** — Superseded by [ADR 0038](0038-reconciliation-state-and-external-observation.md). Original decision preserved below.
 - **Data UTC** — 2026-12-30
 - **Produto** — IaC Stack Controller, [roadmap proposto em #194](https://github.com/iacstack/iac-stack-controller/pull/194)
 - **Base** — [v0.8.7](https://github.com/iacstack/iac-stack-controller/tree/2fea7118718dfc63e09d5a1c9036b98c8c3d29af), [contrato](https://github.com/iacstack/iac-stack-controller/blob/2fea7118718dfc63e09d5a1c9036b98c8c3d29af/docs/iacstack-execution-contract.md)

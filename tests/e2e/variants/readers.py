@@ -106,10 +106,18 @@ def exercise(cfg):
             assert row["composition"]["uid"] == uid and row["composition"]["templateCommit"] == commit
             assert row["workflowUID"] == x["workflowUID"] and row["acceptedApproval"]["decision"] == "Approve"
             cli("composition", "describe", "not-visible", "-o", "json", reject=True)
+            cli("history", child, "-o", "json", reject=True)
             cli("history", child, "--receipts", reject=True)
             row = {k: row[k] for k in ("composition", "sequence", "workflowUID", "acceptedApproval", "closure")}
             return sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
 
+    def native_history():
+        history = json.loads(cli("history", child, "-o", "json"))
+        assert history["stackUID"] == v.uid(child)
+        return [(row["sequence"], row["uid"]) for row in history["items"]]
+
+    assert native_history() == [(x["sequence"], x["workflowUID"])]
+    cli("status", child, "--sequence", str(x["sequence"]), "-o", "json")
     before = read()
     assert x["workflowUID"] == gate["workflowUID"]
     remove_review(x, gate["approval"]["preview"]["sha256"])
@@ -117,5 +125,8 @@ def exercise(cfg):
     k("-n", EXEC, "delete", v.b.native(), x["workflow"], "--cascade=foreground", "--timeout=120s")
     assert not k("-n", EXEC, "get", v.b.native(), x["workflow"], "--ignore-not-found", "-o", "name").stdout
     v.replace_leader()
+    assert native_history() == []
+    cli("status", child, "--sequence", str(x["sequence"]), "-o", "json", reject=True)
+    print("PASS native history and sequence before and after GC", x["workflowUID"])
     assert read() == before and l.data(child) == "initial"
     print("PASS restricted current binding unchanged", uid, v.uid(child), x["workflowUID"], before)

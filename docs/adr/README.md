@@ -50,4 +50,5 @@ New design work starts by reading related records and identifying constraints th
 
 - [ADR 0036 — Verified per-key output impact](0036-selective-output-impact.md) — Accepted for development
 
-- [ADR 0037 — Bounded controller attempt receipts](0037-bounded-attempt-receipts.md) — Accepted for development
+- [ADR 0037 — Bounded controller attempt receipts](0037-bounded-attempt-receipts.md) — Superseded by 0038
+- [ADR 0038 — Reconciliation state and external observation](0038-reconciliation-state-and-external-observation.md) — Accepted for development

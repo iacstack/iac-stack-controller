@@ -110,6 +110,11 @@ def downgrade(cfg):
             "--untar", "--destination", str(l.D))
     old = l.D / chart
     assert str(yaml.safe_load((old / "Chart.yaml").read_text())["version"]) == v.VERSION
+    # In addition to the live parent, exercise injected failures through
+    # the identical wrapper and a Helm invocation counter in each profile.
+    result = command("python3", "tests/contract/test_downgrade.py")
+    assert result.stdout.count("helm calls 0") == 18
+    print(result.stdout.strip())
     v.guarded(old, cfg, refusal=True)
     assert get(c.PARENT, "compat")["metadata"]["uid"] == parent["uid"]
     assert len(c.members(parent["uid"])) == 1

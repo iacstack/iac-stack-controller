@@ -1,4 +1,5 @@
 """Independent output, edge, provenance and native Check observations."""
+import json
 import lab as l
 import live as v
 from rfc_kind import EXEC, NS, get, k, patch, status, wait
@@ -19,6 +20,11 @@ def observed(n, source, workflow):
 
     q = wait(finished)
     s = q["status"]
+    for name in (source, n):
+        state = status(name)
+        assert "executionHistory" not in state
+        for field in ("outputContractV2", "dependencyImpactV2"):
+            assert len(json.dumps(state.get(field, {}), separators=(",", ":")).encode()) <= 16384
     up = q["spec"]["upstream"]
     assert up["uid"] == v.uid(source) and q["spec"]["stackRef"]["uid"] == v.uid(n)
     if s.get("workflowUID"):

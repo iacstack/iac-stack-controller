@@ -46,6 +46,10 @@ with TemporaryDirectory() as directory:
     assert version.stdout.strip() == "kubectl-iacstack dev" and not version.stderr
     run(exe, "--help")
     run(exe, "version", "--unknown-flag", reject=True)
+    for command in (["history", "network", "--receipts"], ["composition", "history", "web"]):
+        refused = run(exe, *command, "-n", "isolated", reject=True)
+        assert refused.returncode == 2
+    print("PASS retired commands rejected before API access")
     for engine in ("argo", "tekton"):
         for tool in ("terraform", "opentofu"):
             dest = root / (engine + "-" + tool)

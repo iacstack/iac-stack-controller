@@ -80,7 +80,10 @@ def trace(cfg, source, targets, keys, first, change, downstream=None):
             final = l.done(source, sequence)
 
             def event():
-                e = status(source).get("outputContractV2", {})
+                observed = status(source)
+                assert "executionHistory" not in observed
+                e = observed.get("outputContractV2", {})
+                assert len(json.dumps(e, separators=(",", ":")).encode()) <= 16384
                 return e if e.get("workflowUID") == final["workflowUID"] else {}
 
             digest = wait(lambda: event().get("eventDigest"))

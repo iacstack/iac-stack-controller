@@ -228,3 +228,31 @@ func TestInputRefChangedAfterClaimPreservesAttempt(t *testing.T) {
 		t.Fatal("claimed attempt was interrupted by source edit")
 	}
 }
+
+func TestReferenceIdentityBeforeClaim(t *testing.T) {
+	for _, field := range []string{"uid", "generation", "revision", "sequence", "workflowUID", "intentHash", "sha256", "state"} {
+		t.Run(field, func(t *testing.T) {
+			r, source := setupManagedRefClaim(t)
+			live := stackObject()
+			requireVariant(t, r.Get(t.Context(), client.ObjectKeyFromObject(source), live))
+			pub := obj(obj(live.Object["status"])["outputPublication"])
+			switch field {
+			case "sequence", "generation":
+				pub[field] = int64(2)
+			case "sha256", "intentHash":
+				pub[field] = strings.Repeat("b", 64)
+			case "state":
+				pub[field] = "Stale"
+			default:
+				pub[field] = "replaced"
+			}
+			requireVariant(t, r.Client.Status().Update(t.Context(), live))
+			tick(t, r, 1)
+			st := obj(getStack(t, r).Object["status"])
+			x := obj(st["execution"])
+			if st["claim"] != nil || !yes(x["cancelling"]) || x["authorization"] != nil || obj(obj(x["intent"])["inputs"])["vpc"] != "vpc-example" {
+				t.Fatal("changed source granted or snapshot replaced")
+			}
+		})
+	}
+}

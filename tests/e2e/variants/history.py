@@ -64,7 +64,7 @@ def retry_review():
     stable(n, [first, approved], "approve")
     patch(n, inputs=dict(message="declined"))
     other = pending(n, retry["workflowUID"])
-    stable(n, [first, retry], "retry")
+    stable(n, [first, approved, other], "before-reject")
     cli("approve", n, "--plan-id", retry["approval"]["planID"], reject=True)
     cli("reject", n, "--plan-id", other["approval"]["planID"])
     rejected = l.done(n, approved["sequence"], None)

@@ -107,13 +107,13 @@ A future core change must solve a reproducible adopter problem, provide meaningf
 
 The stable release must be understandable and usable by new adopters, with independently qualified artifacts, supported installation and migration, reliable lifecycle and documented contracts, proportionate functional coverage, diagnostics, and real user feedback. Preserve version-specific and environment-specific evidence. Do not move qualification gates or reinterpret incomplete results to achieve a release.
 
-## Planned follow-up v0.9.1 — Product portfolio and standalone CLI
+## Planned follow-up v0.9.1 — Operational status and drift reporting
 
-After v0.9.0, position **IaC Stack** as the umbrella product and present the Controller, operator CLI, Backstage plugin, MCP and independent optional IaC Policy Gate as one coherent portfolio. Extract the `kubectl iacstack` operator CLI into a dedicated repository with reviewed shared contracts, compatibility, migration, independent release workflow and continued support for current commands, artifacts and installation routes. Align English and Portuguese documentation, public positioning, diagrams, entrypoints and the supervised delivery process across the portfolio. The v0.9.0 and Backstage v0.5.0 development scopes remain unchanged.
+Limit this patch to the Controller and bundled CLI. Run focused smoke checks and a small local Kind scenario before the normal release. Defer portfolio work and standalone CLI extraction. Backstage adopts the summary in v0.5.1 after its v0.5.0 release; other clients do not block this patch.
 
-Normalize operational status across the Controller, CLI, Backstage and MCP. Separate human approval from delivery and technical authorization, show the next action in compact status, and use `DriftDetected` consistently for Stack and Composition. Direct pre-1.0 status renames are in scope with documented migration and qualification. See [status vocabulary and acceptance](roadmap-v0.9.1-portfolio-cli.md#3-one-operational-status-vocabulary).
+Provide a common status vocabulary for the CLI, Backstage and MCP. Separate human approval from delivery and technical authorization, show the next action in compact status, and use `DriftDetected` consistently for Stack and Composition. Direct pre-1.0 status renames are in scope with documented migration and qualification. See [status vocabulary and acceptance](roadmap-v0.9.1-portfolio-cli.md#3-one-operational-status-vocabulary).
 
-**Full planned scope, non-goals and acceptance:** [v0.9.1 portfolio and operator CLI roadmap](roadmap-v0.9.1-portfolio-cli.md). This explicitly prioritized follow-up is not an approved technical design, runtime claim, or instruction to create a new repository today.
+**Full planned scope, non-goals and acceptance:** [v0.9.1 status roadmap and deferred portfolio work](roadmap-v0.9.1-portfolio-cli.md). This explicitly prioritized follow-up is not an approved technical design, runtime claim, or instruction to create a new repository today.
 
 ## Related records and historical planning
 

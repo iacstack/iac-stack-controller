@@ -72,6 +72,10 @@ def preflight(identity, phase, producer):
     d.deployment_guard()
     ref = identity["candidateSHA"]
     need(g["gh"]("branches/main")["commit"]["sha"] == ref, "Protected main moved")
+    return transport_candidates(ref, phase, producer)
+
+
+def transport_candidates(ref, phase, producer):
     need(not g["git"](d.root, "ls-remote", "--tags", "https://github.com/" + REPO,
                        "refs/tags/" + VERSION, "refs/tags/" + tag(phase, producer)), "Tag collision")
     latest = g["gh"]("releases/latest")
@@ -343,7 +347,13 @@ def promote(identity, selected):
     d.publish_registry(identity, packet["manifest"])
     subprocess.run([sys.executable, "-B", ".github/ci/verify-native-pulls.py",
                     d.BASE, d.BASE / "bundle/manifest.json", "--hosted"], check=True)
-    ticket = d.release["create_draft"](VERSION, approval, identity, ref, hashes)
+    finish_release(identity, selected, approval, hashes)
+
+
+def finish_release(identity, selected, approval, hashes, *, recheck=None):
+    ref = identity["candidateSHA"]
+    options = {"fresh": True} if recheck is not None else {}
+    ticket = d.release["create_draft"](VERSION, approval, identity, ref, hashes, **options)
     d.release["upload_plugins"](ticket, d.BASE / "assets", hashes)
     d.release["verify_assets"](d.release["draft"](ticket)["assets"], hashes)
     need(not g["git"](d.root, "ls-remote", "--tags", "https://github.com/" + REPO, "refs/tags/" + VERSION),
@@ -356,6 +366,8 @@ def promote(identity, selected):
              f"controller and runner images. CLI for {systems} on both architectures. "
              f"Use the platform checksum files.\n\n{builds} · "
              f"[Upgrade and rollback](https://github.com/{REPO}/blob/{ref}/docs/platform-090-en.md)")
+    if recheck is not None:
+        recheck(ticket)
     final = api("releases/" + str(ticket["draftID"]), "PATCH",
                 dict(draft=False, prerelease=False, make_latest="true", body=notes))
     latest = g["gh"]("releases/latest")

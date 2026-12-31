@@ -110,7 +110,7 @@ def combine(parts):
     return encode(dict(schemaVersion=2, mediaType=MEDIA, manifests=result))
 
 
-def assemble(base, destination):
+def assemble(base, destination, *, revision=None):
     """Join two private layouts, retaining the original verified layers and proofs."""
     import shutil
     for target in TARGETS:
@@ -120,7 +120,7 @@ def assemble(base, destination):
         parts = {}
         for arch in ARCHES:
             folder = base / arch / target
-            _, entries = inspect(folder, arch)
+            _, entries = inspect(folder, arch, revision=revision)
             parts[arch] = sorted(entries, key=lambda d: d.get("platform", {}).get("os") != "linux")
             for item in (folder / "blobs/sha256").iterdir():
                 need(item.is_file() and not item.is_symlink() and re.fullmatch("[a-f0-9]{64}", item.name),

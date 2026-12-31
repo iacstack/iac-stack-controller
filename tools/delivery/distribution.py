@@ -191,7 +191,7 @@ def assemble_registry(identity, *, frozen_chart=False):
                      and row["revision"] == identity["candidateSHA"], "Image inventory differs")
     else:
         subprocess.run(["bash", ".github/ci/hosted-prereqs.sh", "chart", bundle / CHART, bundle], check=True)
-    k.oci["assemble"](BASE, bundle)
+    k.oci["assemble"](BASE, bundle, revision=identity["candidateSHA"] if frozen_chart else None)
     archive, = (BASE / "amd64").glob("*_source.tar.gz")
     archive.rename(bundle / archive.name)
     ref = identity["candidateSHA"]

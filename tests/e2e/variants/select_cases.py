@@ -9,7 +9,7 @@ K4 = {"legacy_upgrade", "parents", "graph", "revision", "history"}
 K2 = {"events", "original", "original_tf", "teardown", "legacy", "fleet", "fleet_enabled", "client", "access", "loss", "check_queue", "readers", "limits"}
 ANSIBLE = {"stages"}
 here = Path(__file__).resolve().parent
-available = {group for group in K4 | K2 | ANSIBLE | {"native_cli"} if (here / (group + ".py")).is_file()}
+available = {group for group in K4 | K2 | ANSIBLE | {"native_cli", "handover"} if (here / (group + ".py")).is_file()}
 if group := os.getenv("GROUP"):
     if group not in available:
         raise SystemExit("Unknown group")
@@ -28,6 +28,9 @@ cases = [dict(group=g, driver=d, binary=b) for g in sorted(selected - {"native_c
          if g in K4 or (g in K2 and (d == "argo") == (b == "terraform") and
                         (g != "original" or d == "tekton") and (g not in {"original_tf", "teardown"} or d == "argo")) or
          (g in ANSIBLE and b == "terraform")]
+if "handover" in selected:
+    cases.extend(dict(group="handover", driver="tekton", binary="tofu", profile=profile)
+                 for profile in ("direct-switch", "v2-switch", "direct-steady", "v2-steady"))
 with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
     print("native=" + str("native_cli" in selected).lower(), file=f)
     print("cases=" + json.dumps(cases, separators=(",", ":")), file=f)

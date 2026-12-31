@@ -1,0 +1,84 @@
+// Copied only into a disposable Kind build by claim_probe.py.
+package claimclock
+
+import (
+	"fmt"
+	"os"
+	"regexp"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+)
+
+var positions atomic.Int64
+var identity = regexp.MustCompile("^[0-9a-f-]{36}$")
+var number = regexp.MustCompile("^[0-9]+$")
+var cases = regexp.MustCompile("^compose-fleet-x(2[2-9]|3[0-4])$")
+
+func valid(re *regexp.Regexp, s string) string {
+	if re.MatchString(s) {
+		return s
+	}
+	return "-"
+}
+
+func Mark(stage, name string, stack *unstructured.Unstructured, info int64) {
+	if stage == "dequeue" {
+		info = positions.Add(1)
+	}
+	if name != "manager" && !cases.MatchString(name) {
+		return
+	}
+	uid, rv, workflow, claim, phase := "-", "-", "-", "-", "-"
+	var seq, deadline int64
+	if stack != nil {
+		uid = valid(identity, string(stack.GetUID()))
+		rv = valid(number, stack.GetResourceVersion())
+		seq, _, _ = unstructured.NestedInt64(stack.Object, "status", "execution", "sequence")
+		field := func(path ...string) string {
+			s, _, _ := unstructured.NestedString(stack.Object, append([]string{"status"}, path...)...)
+			return s
+		}
+		workflow = valid(identity, field("execution", "workflowUID"))
+		claim = valid(identity, field("claim", "uid"))
+		if d, e := time.Parse(time.RFC3339Nano, field("execution", "grant", "expiresAt")); e == nil {
+			deadline = d.UnixMilli()
+		}
+		switch s := field("execution", "phase"); s {
+		case "Pending", "Waiting", "Running", "AuthorizationRequested", "Applying", "Succeeded", "Failed":
+			phase = s
+		}
+	}
+	// The only free-form strings are fixed call-site labels. Never log an API body or error.
+	fmt.Fprintln(os.Stderr, "XP", time.Now().UnixMilli(), name, stage, uid, rv, seq, workflow, phase, deadline, claim, info)
+}
+
+func Receipt(stage, name string, o *unstructured.Unstructured) {
+	if cases.MatchString(name) {
+		fmt.Fprintln(os.Stderr, "XP", time.Now().UnixMilli(), name, stage, valid(identity, string(o.GetUID())), valid(number, o.GetResourceVersion()), "0 - - 0 - 0")
+	}
+}
+
+func Poll(stage string, o *unstructured.Unstructured, last *string, count int64) {
+	if o == nil {
+		return
+	}
+	if *last != o.GetResourceVersion() || count%10 == 0 {
+		*last = o.GetResourceVersion()
+		Mark(stage, o.GetName(), o, count)
+	}
+}
+
+var spans sync.Map
+
+func Cost(stage string, start time.Time) {
+	v, _ := spans.LoadOrStore(stage, new([2]atomic.Int64))
+	counts := v.(*[2]atomic.Int64)
+	total := counts[0].Add(time.Since(start).Microseconds())
+	if n := counts[1].Add(1); n == 1 || n%20 == 0 {
+		Mark(stage+"-count", "manager", nil, n)
+		Mark(stage+"-us", "manager", nil, total)
+	}
+}

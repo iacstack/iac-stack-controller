@@ -4,7 +4,7 @@ description: Investigue uma tentativa do status da stack até as tarefas do Argo
 weight: 5
 ---
 
-[Candidata 0.9 · Pedido bloqueado ou resposta perdida]({{< relref "/docs/platform-090/composition" >}})
+[Controller v0.9.0 · Pedido bloqueado ou resposta perdida]({{< relref "/docs/platform-090/composition" >}})
 
 Comece pela stack. Com Tekton, [confira o PipelineRun](#tekton). O roteiro detalhado sobre Workflow abaixo usa Argo. Use os nomes e namespaces do seu ambiente.
 

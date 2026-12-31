@@ -1,10 +1,10 @@
-# Guia da candidata Controller 0.9
+# Guia do Controller v0.9.0
 
 [English](platform-090-en.md) · [RFC 013](design/rfc-013-platform-intent.md) · [Amostras versionadas](../tests/contract/conformance/platform-v1/)
 
-As duas extensões começam desligadas. Os sete recursos existentes continuam servidos em alpha e beta com armazenamento alpha. A composição opcional usa somente `iacstack.io/v1alpha1`. Esta prévia descreve o código da v0.9.0 antes da publicação.
+As duas extensões começam desligadas. Os sete recursos existentes continuam servidos em alpha e beta com armazenamento alpha. A composição opcional usa somente `iacstack.io/v1alpha1`.
 
-[Comece pela CLI](../website/content/docs/platform-090/_index.pt-br.md) · [API](api-reference.md#optional-resources-and-projections-in-the-09-candidate) · [Mudanças](../CHANGELOG.md#unreleased)
+[Release v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0) · [Instale a CLI](../website/content/docs/platform-090/installation.pt-br.md) · [Confira o destino](../website/content/docs/platform-090/_index.pt-br.md) · [API](api-reference.md#optional-resources-and-projections-in-v090)
 
 A validação em Kind combinou Argo e Tekton com Terraform e OpenTofu em recursos de teste. EKS e a integração com um portal real ficaram fora do ensaio. O chart no código ainda traz a versão 0.8.6. Confira a imagem e os valores efetivos antes da instalação.
 

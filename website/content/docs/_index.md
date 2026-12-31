@@ -4,7 +4,7 @@ type: docs
 weight: 1
 ---
 
-[Explore the 0.9 candidate and its two optional features]({{< relref "/docs/platform-090" >}})
+[Explore the two optional features in Controller v0.9.0]({{< relref "/docs/platform-090" >}})
 
 IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect an existing workflow to the execution contract, then follow each change from the initial request to the verified result.
 

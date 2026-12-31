@@ -1,10 +1,10 @@
-# Controller 0.9 candidate guide
+# Controller v0.9.0 guide
 
 [Português](platform-090-pt-br.md) · [RFC 013](design/rfc-013-platform-intent.md) · [Versioned samples](../tests/contract/conformance/platform-v1/)
 
-This guide describes the unreleased v0.9.0 source. Each extension defaults to disabled. The seven existing resources keep alpha storage and their served alpha and beta versions. Direct stacks, native workflow registration and existing commands remain available. The optional composition resource is served only at `iacstack.io/v1alpha1`. No component in this feature publishes a release or runs infrastructure for the portal.
+Each extension defaults to disabled. The seven existing resources keep alpha storage and their served alpha and beta versions. Direct stacks, native workflow registration and existing commands remain available. The optional composition resource is served only at `iacstack.io/v1alpha1`. No component in this feature publishes a release or runs infrastructure for the portal.
 
-[Start with the CLI](../website/content/docs/platform-090/_index.md) · [API](api-reference.md#optional-resources-and-projections-in-the-09-candidate) · [Changes](../CHANGELOG.md#unreleased)
+[Release v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0) · [Install the CLI](../website/content/docs/platform-090/installation.md) · [Check the destination](../website/content/docs/platform-090/_index.md) · [API](api-reference.md#optional-resources-and-projections-in-v090)
 
 Kind validation paired Argo and Tekton with Terraform and OpenTofu against test resources. EKS and an integrated portal were outside that validation. The source chart still carries 0.8.6 metadata. Verify the image and effective values before installation.
 

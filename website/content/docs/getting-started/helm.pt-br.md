@@ -5,7 +5,7 @@ description: Configure a seleção de templates confiáveis por nome em um names
 weight: 20
 ---
 
-[Candidata 0.9 · Escolha quais extensões instalar]({{< relref "/docs/platform-090/installation" >}})
+[Controller v0.9.0 · Escolha quais extensões instalar]({{< relref "/docs/platform-090/installation" >}})
 
 **v0.8.5.** Para atualizar uma instalação, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).
 

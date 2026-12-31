@@ -1,11 +1,13 @@
 ---
-title: "Controller 0.9 candidate"
-linkTitle: "0.9 candidate"
+title: "Controller v0.9.0"
+linkTitle: "v0.9.0"
 weight: 19
 description: Request a group of stacks, trace an output change and decide when it is safe to proceed.
 ---
 
-**Source preview for v0.9.0.** Both features start disabled. You can keep operating direct stacks using your existing integrations. The [released quickstart]({{< relref "/docs/getting-started/quickstart" >}}) teaches the base workflow. It does not install these extensions.
+**[Controller v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0)** · **Composition and Output Contracts V2 are disabled by default.** You can keep operating direct stacks using your existing integrations. The [quickstart]({{< relref "/docs/getting-started/quickstart" >}}) teaches the base workflow. It does not install these extensions.
+
+[Install the v0.9.0 CLI for Linux, Windows or macOS]({{< relref "/docs/platform-090/installation#cli" >}})
 
 | I want to… | Start here | What I should see |
 |---|---|---|
@@ -15,7 +17,7 @@ description: Request a group of stacks, trace an output change and decide when i
 
 ## Start in an isolated test destination
 
-Use `kubectl` with a trusted context and the matching Controller CLI. For a source review, use Go 1.26.12 and run this from the root of the [reviewed checkout](https://github.com/iacstack/iac-stack-controller/tree/81e31b07149e99becf37a5012faa8b7c2860ff6c). A temporary directory keeps your installed plugin intact. Use a fresh shell without other plugins shadowing this one.
+Use `kubectl` with a trusted context and the matching Controller CLI. For a source review, use Go 1.26.12 and run this from the root of the [reviewed checkout](https://github.com/iacstack/iac-stack-controller/tree/a9a4388f424331988d95db924b5165f1f4cdeb76). A temporary directory keeps your installed plugin intact. Use a fresh shell without other plugins shadowing this one.
 
 ```sh
 BIN=$(mktemp -d)

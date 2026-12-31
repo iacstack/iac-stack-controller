@@ -16,7 +16,7 @@ Start with one workflow. Add approval rules, dashboards and self-service as your
 
 **[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [Latest release](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
-**0.9.0 candidate** · [Request a composition and check output impact](docs/platform-090-en.md) · [Peça uma composição e consulte o impacto das saídas](docs/platform-090-pt-br.md) · [Changes](CHANGELOG.md#unreleased)
+**[Controller v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0)** · [Request a composition and check output impact](docs/platform-090-en.md) · [Peça uma composição e consulte o impacto das saídas](docs/platform-090-pt-br.md)
 
 The new paths are opt-in. The Kind validation covers Argo and Tekton with Terraform and OpenTofu. It does not establish EKS or integrated portal support. For the [0.8.7 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.7), see [beta migration](docs/beta-087-en.md) and [migração em português](docs/beta-087-pt-br.md).
 

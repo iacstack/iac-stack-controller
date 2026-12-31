@@ -4,7 +4,7 @@ description: Upgrade the controller, roll back its configuration, and preserve I
 weight: 17
 ---
 
-[0.9 candidate · Guarded return to 0.8.7]({{< relref "/docs/platform-090/installation" >}})
+[v0.9.0 · Guarded return to 0.8.7]({{< relref "/docs/platform-090/installation" >}})
 
 **v0.8.5** Match the controller, chart, plugin and runner versions. The [installation guide]({{< relref "/docs/getting-started/helm" >}}) covers new installations.
 

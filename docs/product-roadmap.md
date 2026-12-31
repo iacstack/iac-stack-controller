@@ -107,6 +107,14 @@ A future core change must solve a reproducible adopter problem, provide meaningf
 
 The stable release must be understandable and usable by new adopters, with independently qualified artifacts, supported installation and migration, reliable lifecycle and documented contracts, proportionate functional coverage, diagnostics, and real user feedback. Preserve version-specific and environment-specific evidence. Do not move qualification gates or reinterpret incomplete results to achieve a release.
 
+## Planned follow-up v0.9.1 — Operational status and drift reporting
+
+Limit this patch to the Controller and bundled CLI. Run focused smoke checks and a small local Kind scenario before the normal release. Defer portfolio work and standalone CLI extraction. Backstage adopts the summary in v0.5.1 after its v0.5.0 release; other clients do not block this patch.
+
+Provide a common status vocabulary for the CLI, Backstage and MCP. Separate human approval from delivery and technical authorization, show the next action in compact status, and use `DriftDetected` consistently for Stack and Composition. Direct pre-1.0 status renames are in scope with documented migration and qualification. See [status vocabulary and acceptance](roadmap-v0.9.1-portfolio-cli.md#3-one-operational-status-vocabulary).
+
+**Full planned scope, non-goals and acceptance:** [v0.9.1 status roadmap and deferred portfolio work](roadmap-v0.9.1-portfolio-cli.md). This explicitly prioritized follow-up is not an approved technical design, runtime claim, or instruction to create a new repository today.
+
 ## Related records and historical planning
 
 The [feature candidates](feature-candidates.md), [execution contract](iacstack-execution-contract.md), [release process](../RELEASE_PROCESS.md), [Backstage roadmap](https://github.com/iacstack/backstage-plugin-iacstack/blob/main/ROADMAP.md) and [MCP roadmap](https://github.com/iacstack/iacstack-mcp/blob/main/ROADMAP.md) retain component details and design history. This document is the ecosystem-level prioritization; component status must be verified against actual released versions and evidence.

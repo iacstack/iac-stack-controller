@@ -8,17 +8,18 @@ import re
 import subprocess
 import sys
 import tarfile
+import zipfile
 
-VERSION = "v1.35.0"
-COMMIT = "66452049f3d692768c39c797b21b793dce80314e"
-INDEX = "0bb95b2a450875fc8ceaea2f9987a99fe27c228846e2e00b93b65ebb0d59034e"
-KUBE = "ed32a4da18f41f8cde7d8484afafc76b6a008915425f69440228d8e63d3f420d"
-GO = "22a5fd0a91efcd28a1b0537106b9959b2804b61f59c3758b51e8e5429c1a954f"
-TOOLCHAIN = "go1.25.5"
+VERSION = "v1.36.8"
+COMMIT = "1abd67dc4ffb0df7ceec088d2235ed34f0e2f398"
+INDEX = "77966e0fd3e051675279e947dd669df39ed9875f46ca4a0320a99e0d20c5f7e3"
+KUBE = "82fb67ec4ecba138357b456ac8ba0c3f5720dc50d3367a4a3a6c5a8a4ceb353a"
+GO = "7ba849c2d7d0c485c79be44670a3693106e6c16adb373d8d50f92f5bd1003c01"
+TOOLCHAIN = "go1.26.12"
 REGISTRY = "registry.k8s.io/kubectl"
 BINARIES = {
-    "amd64": "a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989",
-    "arm64": "58f82f9fe796c375c5c4b8439850b0f3f4d401a52434052f2df46035a8789e25",
+    "amd64": "ce77dd448bc306a1dee7b5913fa805b2dd1d6039340b8032b17be1b1c0c79f4d",
+    "arm64": "3ad73beb978d0457a1f5368c79dd8bbc0b2205bce24ed74c7a14c305bb7b7beb",
 }
 
 
@@ -51,15 +52,21 @@ def inspect(inputs, arch, index):
     binary = inputs / ("kubectl-" + arch)
     require(checked(binary, BINARIES[arch]) == blob, "Release and image differ")
     lines = subprocess.check_output(["go", "version", "-m", binary], text=True).splitlines()
-    require(lines[0].endswith(": " + TOOLCHAIN) and
+    require(lines[0].endswith(": go1.26.11") and
             {"\tbuild\tGOOS=linux", "\tbuild\tGOARCH=" + arch, "\tbuild\tvcs.modified=false",
              "\tbuild\tvcs.revision=" + COMMIT, "\tpath\tk8s.io/kubernetes/cmd/kubectl"} <= set(lines),
             "Unexpected upstream Go build")
+    built = inputs / ("rebuilt-" + arch)
+    lines = subprocess.check_output(["go", "version", "-m", built], text=True).splitlines()
+    require(lines[0].endswith(": " + TOOLCHAIN) and
+            {"\tbuild\tGOOS=linux", "\tbuild\tGOARCH=" + arch, "\tbuild\tCGO_ENABLED=0",
+             "\tpath\tk8s.io/kubernetes/cmd/kubectl"} <= set(lines), "Unexpected patched build")
     deps = [x.split("\t")[2:4] for x in lines if x.startswith("\tdep\t")]
     require(len(deps) == len(dict(deps)) == 80 and not any("\t=>\t" in x for x in lines),
             "Check kubectl modules and replacement sources")
-    return dict(manifest=desc["digest"], layer=layer["digest"], binarySHA256=sha(blob),
-                bytes=len(blob), publishedChecksum=f"https://dl.k8s.io/release/{VERSION}/bin/linux/{arch}/kubectl.sha256"), dict(deps)
+    return dict(manifest=desc["digest"], layer=layer["digest"], upstreamSHA256=sha(blob),
+                binarySHA256=sha(built.read_bytes()), bytes=built.stat().st_size,
+                publishedChecksum=f"https://dl.k8s.io/release/{VERSION}/bin/linux/{arch}/kubectl.sha256"), dict(deps)
 
 
 def inventory(inputs):
@@ -91,24 +98,42 @@ def inventory(inputs):
                 if keep:
                     texts[prefix + "/" + relative] = archive.extractfile(entry).read()
     require("go/LICENSE" in texts and "go/PATENTS" in texts, "Missing Go terms")
+    recipe = Path(__file__).with_name("build-kubectl.sh").read_bytes()
+    overlays = {}
+    for line in recipe.decode().split("<<'MODULES'\n")[1].split("\nMODULES")[0].splitlines():
+        name, version, pin = line.split()
+        require(modules.get(name) == version, "Unmatched patched module")
+        archive = inputs / (pin + ".zip")
+        sources.append(dict(url=f"https://proxy.golang.org/{name}/@v/{version}.zip",
+                            sha256=pin, bytes=len(checked(archive, pin))))
+        with zipfile.ZipFile(archive) as z:
+            prefix = name + "@" + version + "/"
+            overlays[name] = []
+            for entry in z.namelist():
+                if entry.startswith(prefix) and re.match(r"(?i)^(licen[sc]e|copying|copyright|notice|patents|authors)",
+                                                         PurePosixPath(entry).name):
+                    texts[entry] = z.read(entry)
+                    overlays[name].append(entry)
     linked = []
     for name, version in sorted(modules.items()):
         paths = [n for n in texts if n.split("/", 1)[1].startswith(
             ("vendor/" + name + "/", "LICENSES/vendor/" + name + "/", "staging/src/" + name + "/"))]
+        paths = overlays.get(name, paths)
         require(any(re.match("(?i)^(licen[sc]e|copying)", PurePosixPath(n).name) for n in paths),
                 "Missing module terms: " + name)
         linked.append(dict(module=name, version=version, legalPaths=sorted(paths)))
     grouped = {}
     for path, data in sorted(texts.items()):
         grouped.setdefault(data, []).append(path)
-    notice = bytearray(b"kubectl v1.35.0 and Go 1.25.5. Upstream license texts and attributions.\n"
+    notice = bytearray(b"kubectl v1.36.8+iacstack.1, rebuilt with Go 1.26.12 and updated Go modules.\n"
                        b"Sources: see licensing/native/kubectl.json in the paired source archive.\n"
                        b"Each identical text follows its list of upstream paths. Includes bundled vendor notices.\n")
     for data, paths in grouped.items():
         notice.extend(("\n=== SHA256 " + sha(data) + "\n" + "\n".join(paths) + "\n===\n").encode())
         notice.extend(data + b"\n")
-    return dict(schema=1, version=VERSION, commit=COMMIT, toolchain=TOOLCHAIN, image=REGISTRY + ":" + VERSION +
-                "@sha256:" + INDEX, platforms=platforms, modules=linked, sources=sources,
+    return dict(schema=2, version=VERSION + "+iacstack.1", commit=COMMIT, toolchain=TOOLCHAIN,
+                upstreamImage=REGISTRY + ":" + VERSION + "@sha256:" + INDEX, recipeSHA256=sha(recipe),
+                platforms=platforms, modules=linked, sources=sources,
                 legalFiles={p: sha(b) for p, b in sorted(texts.items())}, noticeSHA256=sha(notice)), notice
 
 

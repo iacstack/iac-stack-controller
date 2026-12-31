@@ -28,6 +28,7 @@ licensing/native/**
 !scripts/
 scripts/**
 !scripts/collect-licenses.sh
+!scripts/build-kubectl.sh
 
 # Exclude sensitive or generated files even within permitted source trees.
 **/.git

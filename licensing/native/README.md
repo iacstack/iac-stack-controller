@@ -11,16 +11,23 @@ The v0.8.6 index covers the candidate Dockerfile on Linux amd64 and arm64. It do
 
 A reviewed distribution requires the exact private outputs, complete corresponding sources, security and acceptance evidence, and the maintainer's approval of the resulting packet. Use the protected [release cycle](../../docs/release-cycle.md) for v0.8.6.
 
-## kubectl v1.35.0 in the v0.9.0 runners
+## kubectl v1.36.8+iacstack.1 in the v0.9.0 runners
 
 `kubectl.json` pins the registry index, two Linux manifests, copied layers,
-upstream binary checksums, source archives, linked Go modules and upstream
+upstream and patched binary checksums, source archives, linked modules and upstream
 paths. `kubectl-NOTICES.txt` keeps each distinct legal text once and maps it
 to every original path. The set includes extra vendor terms for completeness.
 The build installs it under `/usr/share/licenses/iacstack/` alongside the
 existing notices. Kubernetes and Go sources are part of `--include-system`.
 
-To reproduce offline, prepare a private directory with the exact inputs.
+The stock Linux binaries still had fixable findings in Go, x/net and
+OpenTelemetry. The identified downstream build uses upstream Kubernetes
+v1.36.8 (one minor ahead of the Kind v1.35 API), Go 1.26.12 and six
+whole module trees from the authenticated Controller module cache.
+The recipe updates the temporary workspace and vendor index together.
+It compiles only cmd/kubectl and marks the tree as modified.
+
+For offline reproduction, prepare a private directory with the exact inputs.
 Save the pinned registry index as `index.json`. For each CPU (`amd64` or
 `arm64`), save its raw manifest as `<cpu>.json`, the final compressed layer as
 `<cpu>.layer` and the regular `bin/kubectl` file as `kubectl-<cpu>`. Independently
@@ -30,6 +37,14 @@ tag's commit. Save the source archives from the indexed URLs as
 [Go download metadata](https://go.dev/dl/?mode=json&include=all).
 
 ```sh
+# Preload go.mod and go.sum with go mod download before going offline.
+export GOPROXY=off GOTOOLCHAIN=local
+for cpu in amd64 arm64; do
+  bash scripts/build-kubectl.sh "$cpu" "$INPUT/rebuilt-$cpu" "$INPUT/kubernetes.tar.gz"
+done
+while read -r name version pin; do
+  cp "$(go env GOMODCACHE)/cache/download/$name/@v/$version.zip" "$INPUT/$pin.zip"
+done < <(awk '/^MODULES$/{exit} /^golang.org|^go.opentelemetry.io/{print}' scripts/build-kubectl.sh)
 python3 -B scripts/kubectl-inventory.py "$INPUT" "$OUTPUT"
 cmp "$OUTPUT/kubectl.json" licensing/native/kubectl.json
 cmp "$OUTPUT/kubectl-NOTICES.txt" licensing/native/kubectl-NOTICES.txt

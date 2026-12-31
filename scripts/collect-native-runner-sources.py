@@ -18,7 +18,7 @@ require = tools["require"]
 ROOT = Path(__file__).resolve().parents[1] / "licensing/native"
 
 
-def inputs(root):
+def inputs(root, *, kubectl_sources=()):
     sizes = json.loads((root / "archive-sizes.json").read_bytes())
     files = {}
 
@@ -65,6 +65,10 @@ def inputs(root):
     for source in runtime["sources"]:
         for arch in runtime["manifests"]:
             add(source["sha256"], source["url"], source["bytes"], "runner-ansible", "linux/" + arch)
+    for source in kubectl_sources:
+        for target in ("runner-terraform", "runner-opentofu", "runner-ansible"):
+            for arch in ("amd64", "arm64"):
+                add(source["sha256"], source["url"], source["bytes"], target, "linux/" + arch)
     return dict(schema=2, project="iac-stack-controller", platform="linux/amd64,linux/arm64",
                 files=[files[k] for k in sorted(files)])
 
@@ -72,16 +76,14 @@ def inputs(root):
 
 def delivery_index(root):
     """Attach Debian sources and exact package expectations to the reviewed app sources."""
-    data = inputs(root)
     kubectl = json.loads((root / "kubectl.json").read_bytes())
-    require(kubectl["image"] in (root.parents[1] / "Dockerfile").read_text() and
+    recipe = root.parents[1] / "scripts/build-kubectl.sh"
+    dockerfile = (root.parents[1] / "Dockerfile").read_text()
+    require(hashlib.sha256(recipe.read_bytes()).hexdigest() == kubectl["recipeSHA256"] and
+            all(p["binarySHA256"] in dockerfile for p in kubectl["platforms"].values()) and
             hashlib.sha256((root / "kubectl-NOTICES.txt").read_bytes()).hexdigest() ==
             kubectl["noticeSHA256"], "kubectl source or notices differ")
-    for row in kubectl["sources"]:
-        data["files"].append(dict(row, path="archives/" + row["sha256"] + "/" +
-                                  urlsplit(row["url"]).path.split("/")[-1],
-                                  targets=["runner-terraform", "runner-opentofu", "runner-ansible"],
-                                  platforms=["linux/amd64", "linux/arm64"]))
+    data = inputs(root, kubectl_sources=kubectl["sources"])
     system = json.loads((root / "systems.json").read_bytes())
     baseline = json.loads((root.parent / "upstream-source-index.json").read_bytes())
     data["goRuntimeNotices"] = baseline["goRuntimeNotices"]

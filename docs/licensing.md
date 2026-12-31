@@ -54,6 +54,9 @@ copy, preserve copyright and notices, and identify modifications. Verify the
 actual archive, runner, runtime payload and paired sources for each platform.
 Review the independent terms of bundled dependencies and other engines.
 
-See the [kubectl inventory](../licensing/native/README.md) for the Kubernetes,
+The runners use an identified downstream build of kubectl v1.36.8 with
+updated dependencies and Go 1.26.12. Compare its own per-architecture
+hashes and license inventory. Upstream binary hashes describe the original
+release. See the [kubectl inventory](../licensing/native/README.md) for the Kubernetes,
 Go and dependency texts supplied in all three reference runners. Distribution
-requires a separate rights decision on the exact [private packet](delivery-workflows.md#private-controller-v090).
+requires a separate rights decision on the exact [private packet](delivery-workflows.md#controller-v090-on-github).

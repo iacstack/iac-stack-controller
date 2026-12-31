@@ -31,7 +31,7 @@ def client(row, identity, target, run, checksum, *, sealed=False):
 
 def scope_digest(identity):
     # Technical input identity only. No human approval inferred.
-    return digest(dict(source=identity, workflow=d.PATH, targets=sorted(d.cli["SUPPORTED"])))
+    return digest(dict(source=identity, workflow=d.PATH, targets=d.targets("linux")))
 
 
 def native(folder, identity, run):
@@ -125,7 +125,7 @@ def validate(row, packet):
              "Image scan evidence differs")
         clear = entry["critical"] == entry["highFixable"] == 0
         need(entry["status"] == ("PASS" if clear else "REVIEW"), "Inconsistent scan finding counts")
-        need(clear or name != "controller", "Controller security threshold failed")
+        need(clear, "Image security threshold failed for " + key)
         reports.add(k.checksum(entry["reportSHA256"]))
     for name, case in CASES.items():
         record = row["cases"][name]

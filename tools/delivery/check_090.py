@@ -19,20 +19,43 @@ d, g, k, proof, need = h.d, h.g, h.k, h.proof, h.need
 
 def recover(downloads, packet):
     source, run = packet["source"], packet["producer"]
-    need(set(packet["inputs"]) == set(h.TARGETS) and re.fullmatch(r"[1-9][0-9]{0,18}", run)
-         and set(packet["ids"]) == {h.bundle_name(key) for key in h.TARGETS}, "Invalid native receipt set")
+    pair = h.targets("linux")
+    need(packet["phase"] == "linux" and set(packet["inputs"]) == set(pair) and re.fullmatch(r"[1-9][0-9]{0,18}", run)
+         and set(packet["ids"]) == {h.bundle_name(key) for key in pair}, "Invalid native receipt set")
     os.environ.update(GITHUB_SHA=source["candidateSHA"], VERSION=h.VERSION)
-    for key, target in h.TARGETS.items():
+    for key, target in pair.items():
         archive = downloads / h.bundle_name(key)
         need(0 < archive.stat().st_size <= h.MAX and g["sha"](archive) == packet["inputs"][key],
              "Changed native archive")
         h.unpack(archive, d.BASE / key, target, source)
-    recovered = h.assemble(source, run, packet["inputs"], packet["draft"], packet["ids"])
+    recovered = h.assemble(source, "linux", run, packet["inputs"], packet["draft"], packet["ids"])
     need(k.encode(recovered) == k.encode(packet), "Draft reconstruction differs")
     g["write"](d.BASE / h.PACKET, packet)
     g["write"](d.BASE / "acceptance-inputs.json", proof.inputs(packet))
     for name in ("cases", "acceptance-cli", "security"):
         (d.BASE / name).mkdir(mode=0o700)
+
+
+def platform_layout(folder, packet, cpu, name, config):
+    # Trivy may take the first runtime in a nested OCI index even with --platform.
+    # Expose just the verified original descriptor, without copying or rewriting blobs.
+    source = d.BASE / "bundle" / name
+    digest = k.checksum(packet["manifest"]["digests"][name], "sha256:")
+    blobs = source / "blobs/sha256"
+    index = blobs / digest[7:]
+    need(g["sha"](index) == digest[7:], "Changed image index")
+    desc, = [x for x in g["read"](index)["manifests"]
+             if x.get("platform", {}).get("os") == "linux"
+             and x.get("platform", {}).get("architecture") == cpu]
+    runtime = blobs / k.checksum(desc["digest"], "sha256:")[7:]
+    need(g["sha"](runtime) == desc["digest"][7:] and runtime.stat().st_size == desc["size"]
+         and g["read"](runtime)["config"]["digest"] == config, "Different scan runtime")
+    view = folder / name
+    view.mkdir(mode=0o700)
+    (view / "blobs").symlink_to((source / "blobs").resolve(), target_is_directory=True)
+    shutil.copyfile(source / "oci-layout", view / "oci-layout")
+    g["write"](view / "index.json", dict(schemaVersion=2, manifests=[desc]))
+    return view
 
 
 def scans(packet, binary=None):
@@ -45,14 +68,20 @@ def scans(packet, binary=None):
         if binary:
             need(not path.exists() and not path.is_symlink(), "Existing private report")
             env = {x: os.environ[x] for x in ("PATH", "HOME", "TMPDIR") if x in os.environ}
-            with (private / "trivy.log").open("ab") as log:
-                subprocess.run([str(binary), "image", "--input", str(d.BASE / "bundle" / name),
+            with tempfile.TemporaryDirectory(dir=private) as temp, (private / "trivy.log").open("ab") as log:
+                view = platform_layout(Path(temp), packet, cpu, name, config)
+                subprocess.run([str(binary), "image", "--input", str(view),
                                 "--platform", "linux/" + cpu, "--scanners", "vuln", "--timeout", "10m",
+                                "--ignorefile", os.devnull, "--list-all-pkgs",
                                 "--format", "json", "--output", str(path)], check=True, env=env,
                                stdout=log, stderr=subprocess.STDOUT)
+        raw = g["read"](path)
+        if name != "controller":
+            need(any(row.get("Target") == "usr/local/bin/kubectl" and row.get("Type") == "gobinary"
+                     and row.get("Packages") for row in raw["Results"]), "Runner scan omitted kubectl")
         results[key] = dict(image=name, platform="linux/" + cpu, config=config,
                             digest=packet["manifest"]["digests"][name], reportSHA256=g["sha"](path),
-                            **proof.summarize_scan(g["read"](path), config))
+                            **proof.summarize_scan(raw, config))
     return results
 
 

@@ -144,11 +144,19 @@ class PrivateRelease(unittest.TestCase):
         data = g.read(ROOT / "licensing/native/kubectl.json")
         self.assertEqual(set(data["platforms"]), {"amd64", "arm64"})
         self.assertEqual(len(data["modules"]), 80)
-        self.assertEqual(len(data["legalFiles"]), 476)
+        self.assertEqual(len(data["legalFiles"]), 481)
         self.assertIn("go/src/vendor/golang.org/x/net/LICENSE", data["legalFiles"])
         self.assertTrue(all(row["legalPaths"] for row in data["modules"]))
-        self.assertIn(data["image"], (ROOT / "Dockerfile").read_text())
+        self.assertEqual(data["recipeSHA256"], g.sha(ROOT / "scripts/build-kubectl.sh"))
+        self.assertEqual(data["toolchain"], "go1.26.12")
+        self.assertEqual(len(data["sources"]), 8)
+        linked = {row["module"]: row["version"] for row in data["modules"]}
+        self.assertEqual(linked["golang.org/x/net"], "v0.64.0")
+        self.assertEqual(linked["go.opentelemetry.io/otel/trace"], "v1.47.0")
+        self.assertIn("v1.36.8@sha256:", data["upstreamImage"])
         for arch, platform in data["platforms"].items():
+            self.assertNotEqual(platform["upstreamSHA256"], platform["binarySHA256"])
+            self.assertEqual((ROOT / "Dockerfile").read_text().count(platform["binarySHA256"]), 2)
             values = {"usr/local/bin/kubectl": platform["binarySHA256"],
                       "usr/share/licenses/iacstack/kubectl-NOTICES.txt": data["noticeSHA256"]}
             verify["check_kubectl"](values, arch, ROOT)

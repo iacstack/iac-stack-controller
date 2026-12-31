@@ -28,7 +28,16 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
 
 FROM hashicorp/terraform:1.17.3@sha256:6d6999dfef9c3b8c2e2b34bd13cd8c5f856b17565933d505c62add4893891a0f AS terraform
 FROM ghcr.io/opentofu/opentofu:1.13.13-minimal@sha256:2cacb6e552b6f985af5bd6f8b47f7ac23c4454c04c1d738f87f2477b7d9ee7dd AS opentofu
-FROM registry.k8s.io/kubectl:v1.35.0@sha256:0bb95b2a450875fc8ceaea2f9987a99fe27c228846e2e00b93b65ebb0d59034e AS kubectl
+# The stock v1.36.8 binaries predate the Go, x/net and OTel fixes.
+FROM go-source AS kubectl
+ARG TARGETARCH
+COPY scripts/build-kubectl.sh scripts/
+RUN --mount=type=secret,id=build-ca \
+    if [ -f /run/secrets/build-ca ]; then export CURL_CA_BUNDLE=/run/secrets/build-ca; fi && \
+    curl -fsSL --retry 3 https://codeload.github.com/kubernetes/kubernetes/tar.gz/refs/tags/v1.36.8 -o /tmp/k8s.tar.gz
+RUN --network=none --mount=type=cache,target=/root/.cache/go-build \
+    GOPROXY=off GOTOOLCHAIN=local bash scripts/build-kubectl.sh "$TARGETARCH" /bin/kubectl /tmp/k8s.tar.gz
+
 FROM docker.io/amazon/aws-cli:2.27.41 AS awscli
 
 FROM debian:trixie-slim AS runner-base
@@ -70,8 +79,8 @@ COPY licensing/native/kubectl-NOTICES.txt /usr/share/licenses/iacstack/kubectl-N
 ARG TARGETARCH
 RUN chmod 0644 /usr/share/licenses/iacstack/kubectl-NOTICES.txt \
     && case "$TARGETARCH" in \
-      amd64) expected=a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989 ;; \
-      arm64) expected=58f82f9fe796c375c5c4b8439850b0f3f4d401a52434052f2df46035a8789e25 ;; \
+      amd64) expected=23f2a1f99d2dca163cf73a82ee4746b9c724a4f3f07277f54dc2f3982ff4aff3 ;; \
+      arm64) expected=ecd67a14015e0b47a16716fed9cb5bac8f142b26ca5b7904c54a5d3e96c2355c ;; \
       *) exit 1 ;; \
     esac && echo "$expected  /usr/local/bin/kubectl" | sha256sum -c -
 RUN chmod 0755 /usr/share/iacstack
@@ -100,8 +109,8 @@ COPY licensing/native/kubectl-NOTICES.txt /usr/share/licenses/iacstack/kubectl-N
 ARG TARGETARCH
 RUN chmod 0644 /usr/share/licenses/iacstack/kubectl-NOTICES.txt \
     && case "$TARGETARCH" in \
-      amd64) expected=a2e984a18a0c063279d692533031c1eff93a262afcc0afdc517375432d060989 ;; \
-      arm64) expected=58f82f9fe796c375c5c4b8439850b0f3f4d401a52434052f2df46035a8789e25 ;; \
+      amd64) expected=23f2a1f99d2dca163cf73a82ee4746b9c724a4f3f07277f54dc2f3982ff4aff3 ;; \
+      arm64) expected=ecd67a14015e0b47a16716fed9cb5bac8f142b26ca5b7904c54a5d3e96c2355c ;; \
       *) exit 1 ;; \
     esac && echo "$expected  /usr/local/bin/kubectl" | sha256sum -c -
 ENV IACSTACK_TOOL=ansible

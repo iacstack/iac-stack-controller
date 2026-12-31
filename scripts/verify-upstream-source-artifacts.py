@@ -346,7 +346,7 @@ def identity(bundle, manifest, raw):
 def check_kubectl(hashes, arch, root):
     data = read_json(root / 'licensing/native/kubectl.json')
     require(hashes.get('usr/local/bin/kubectl') == data['platforms'][arch]['binarySHA256'],
-            'kubectl binary differs from upstream for ' + arch)
+            'kubectl binary differs from reviewed build for ' + arch)
     require(hashes.get('usr/share/licenses/iacstack/kubectl-NOTICES.txt') == data['noticeSHA256']
             == digest_file(root / 'licensing/native/kubectl-NOTICES.txt'), 'kubectl notices differ')
 

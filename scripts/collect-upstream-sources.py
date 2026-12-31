@@ -55,7 +55,7 @@ def public_url(value, *, redirect=False, origin=None, native=False):
     python_source = native and (
         (host == 'files.pythonhosted.org' and parsed.path.startswith('/packages/'))
         or (host == 'www.python.org' and parsed.path == '/ftp/python/3.12.16/Python-3.12.16.tar.xz'))
-    kubectl_go = native and value == 'https://dl.google.com/go/go1.25.5.src.tar.gz'
+    kubectl_go = native and value == 'https://dl.google.com/go/go1.26.12.src.tar.gz'
     require(host in HOSTS or cdn or python_source or kubectl_go, 'Public source host is not allowlisted')
     require(not parsed.query or cdn, 'Unexpected public source query')
     return value

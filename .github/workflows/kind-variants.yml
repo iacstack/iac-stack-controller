@@ -99,7 +99,7 @@ jobs:
           elif [[ "$GROUP" == original_tf ]]; then
             sed '/python3 tests\/e2e\/platform\/prepare.py/a\    python3 tests/e2e/variants/state_suffix.py' tests/e2e/platform/run.sh > "$RUNNER_TEMP/numbered.sh"
             bash "$RUNNER_TEMP/numbered.sh" up
-          elif [[ "$GROUP" == graph || "$GROUP" == client ]]; then
+          elif [[ "$GROUP" == graph || "$GROUP" == client || "$GROUP" == boundary ]]; then
             sed '/python3 tests\/e2e\/platform\/prepare.py/a\    python3 tests/e2e/variants/scenario_sources.py' tests/e2e/platform/run.sh > "$RUNNER_TEMP/scenario.sh"
             bash "$RUNNER_TEMP/scenario.sh" up
           else

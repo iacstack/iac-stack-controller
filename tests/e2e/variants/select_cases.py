@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 
-K4 = {"legacy_upgrade", "parents", "graph", "revision", "history"}
+K4 = {"legacy_upgrade", "parents", "graph", "revision", "history", "boundary", "six_rows"}
 K2 = {"events", "original", "original_tf", "teardown", "legacy", "fleet", "fleet_enabled", "client", "access", "loss", "check_queue", "readers", "limits"}
 ANSIBLE = {"stages"}
 here = Path(__file__).resolve().parent

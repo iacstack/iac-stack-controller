@@ -13,6 +13,12 @@ if group == "graph":
     assert src.count('rev + ":expected.txt"') == 1
     probe.write_text(src.replace('rev + ":expected.txt"',
                       'rev + (":absent.txt" if spec["stackRef"]["name"] == "compose-unreadable" else ":expected.txt")'))
+elif group == "boundary":
+    # Only the last value varies. The compact map grows from 2048 to 2049
+    # bytes without depending on the caller's input or envelope size limits.
+    outputs = "\n".join('output "k%d" { value = "%s" }' % (i, "a" * 248) for i in range(7))
+    outputs += '\noutput "k7" { value = lookup({ full = "%s", gap = "%s", restored = "%s", changed = "%s" }, var.message, "") }' % (
+        "b" * 247, "x" * 248, "c" * 247, "d" * 247)
 elif group == "client":
     outputs = """
 output "vpc_id" { value = "local-network" }

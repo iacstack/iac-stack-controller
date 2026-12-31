@@ -1,8 +1,10 @@
-# v0.9.1 roadmap — IaC Stack portfolio and standalone operator CLI
+# v0.9.1 roadmap — operational status and drift reporting
 
-**Status:** maintainer-prioritized future scope after v0.9.0. Design, implementation, migration and qualification are pending. Do not modify the published v0.9.0 release or the Backstage v0.5.0 cycle to deliver this milestone. Start from the actual published v0.9.0 and verified component contracts.
+**Release scope:** sections 3 and 4 only. Build the Controller and operator CLI together from the existing repository, starting from the published v0.9.0. Backstage adoption is [planned for v0.5.1](https://github.com/iacstack/backstage-plugin-iacstack/pull/19) after the v0.5.0 release. Neither Backstage nor MCP delivery blocks this patch.
 
-## Goal and positioning
+**Deferred:** the portfolio positioning and CLI extraction below remain future work, not v0.9.1 deliverables or prerequisites.
+
+## Future portfolio goal and positioning
 
 Present **IaC Stack** as the product/ecosystem brand: a Kubernetes-native infrastructure orchestration control plane, integrating existing automation and optional governance and self-service experiences. The name **IaC Stack Controller** remains the technically accurate component name, not the umbrella name for every capability. Preserve existing repository, artifact, API, command and compatibility identities unless an explicitly reviewed migration requires a change.
 
@@ -18,7 +20,7 @@ Show the complete portfolio together, with coherent responsibilities:
 
 The product experience and portfolio are unified; the components remain independently installable where supported. The Controller remains responsible for execution coordination, the workflow and runner for tool-specific changes, and the client interfaces for experience. The Gate does not become a required Controller dependency. Users may work directly through Kubernetes API and kubectl without Backstage or MCP.
 
-## 1. Separate the operator CLI repository
+## 1. Separate the operator CLI repository (deferred)
 
 - [ ] Extract the operator-facing `kubectl iacstack` plugin and its supported standalone entry points into a dedicated repository in the organization, provisionally `iacstack/iacstack-cli`; confirm naming and boundaries in Design. Preserve existing behavior, commands, flags, output formats, error codes, installations and platform support except for the explicit status changes in section 3. Identify and distinguish operator CLI from any internal runner/execution-contract executable or shared implementation; move only the operator-facing scope unless the design shows a justified compatible dependency.
 - [ ] Map Go packages, public types, API schemas, CLI/Controller compatibility, tests, build tooling, documentation, releases and artifact ownership. Choose the smallest stable shared contract (versioned API/client module, generated clients or equivalent reviewed mechanism); avoid duplicated schema or release-lockstep dependencies and circular imports. Preserve current alpha/beta API compatibility, Composition, Outputs V2 and history behavior from v0.9.0 outside the status migration in section 3. Gate actions on explicitly supported runtime capabilities; do not infer compatibility merely from a version string.
@@ -26,7 +28,7 @@ The product experience and portfolio are unified; the components remain independ
 - [ ] Give CLI its own documented SemVer lifecycle, release notes, build/test/release workflow and compatibility matrix against supported Controller versions, while allowing coordinated releases when useful. Independently test CLI against the installed Controller from actual packaged artifacts. Keep operator operation separate from CI/CD pipeline terminology.
 - [ ] Keep the existing Controller release pipeline simple. Design reusable conventions and workflows without creating a pipeline for each historical version or duplicating maintainer instructions. Ensure callers can use the API and appropriate client without agent involvement. Preserve normal release integrity, attribution, authorization, and independent review; no unrelated feature or extra promotion gate.
 
-## 2. Portfolio and documentation
+## 2. Portfolio and documentation (deferred)
 
 - [ ] Update the public site/home, navigation, product overview, diagrams, README, introduction, Quickstarts, architecture reference, installation and operational docs in English and Brazilian Portuguese. Use **IaC Stack** as the main product name and component names only where the text describes that component. Keep established labels, technical identifiers, links, routes and historical release references where necessary; avoid global search/replace or breaking existing consumers.
 - [ ] Provide a unified portfolio overview: the five components listed above, user problems, interoperability and responsibilities, optional versus required components, supported versions, installation links, use cases and progressive adoption paths. Show how a platform engineer authors an intent/capability, a squad consumes it, governance evaluates a change where configured, the Controller reconciles and CLI/Backstage/MCP present authorized state. Avoid presenting the portfolio as one mandatory bundle or claiming unqualified integration.
@@ -71,12 +73,11 @@ Direct renames of ambiguous status fields and values are in scope during pre-1.0
 - [ ] In Kind, induce a real child drift, verify `DriftDetected` on the child and parent, then remediate and verify recovery. Cover stale child evidence, a simultaneous blocker and an unrelated healthy child. Verify the CLI, API and metrics agree; track Backstage and MCP evidence separately.
 - [ ] Update English and Brazilian Portuguese guides with before/after examples and migration notes. Do not claim a client supports the new vocabulary until verified.
 
-## 4. Delivery and acceptance
+## 4. Focused delivery and acceptance
 
-- Start with a Triage/Design pass after the 0.9.0 and Backstage 0.5.0 delivery/compatibility evidence is available. Inventory references to the umbrella/component names and CLI artifacts; compare separation alternatives, migration risks, repository ownership and shared contract versioning. Prepare the RFC/ADRs, release plan and compatibility matrix for review before implementation (G1).
-- Verify the planned status changes and unchanged behavior of other commands, supported API versions, independent CLI build and installation with release packages on all supported OS/architectures, and real Kind CLI use (status, events, plans, approvals, requests, Composition, outputs and history when supported). Validate legacy CLI/Controller pairings within the declared compatibility window; report any unsupported combinations accurately.
-- Qualify the relevant existing smoke and Kind suites and the new CLI/Controller integration matrix. EKS remains optional when explicitly selected for AWS-specific claims. Reuse valid evidence tied to unchanged inputs; no repeated full runtime qualification for merely editorial changes. Keep public GitHub runners and the existing simple distribution path where feasible.
-- Verify all five portfolio entries point to the correct repository/docs and exact supported releases. Test bilingual site links and the public installation/first-execution path; identify default versus optional components clearly. Confirm previous official CLI artifacts and existing user instructions remain accessible.
-- Use the normal supervised process: Triage → Design → G1 → Implement → independent Qualify/Document → separately authorized Publish. No repository creation, migration, rename, release or public-site change is implied by approval of this roadmap alone.
+1. Implement only the status and drift changes in section 3. Document the field mapping and affected commands. Leave the existing workflow contract, CLI packaging and release infrastructure in place.
+2. Smoke-test the changed projections, including decision versus delivery, technical authorization, unknown evidence, reason codes and failure cases. Use small deterministic fixtures for edge cases rather than a cluster matrix.
+3. Run a small scenario on a disposable **local Kind** cluster. Compare the live Stack and Composition with the operator CLI before drift, during a real child drift and after remediation. Verify the changed names, `DriftDetected` propagation, recovery and approval display. Save concise evidence tied to the candidate commit.
+4. Reuse valid v0.9.0 evidence for unchanged behavior. No EKS, AWS, load test or broad regression rerun for this patch. Keep required CI and release integrity checks. Once focused acceptance succeeds, close and publish v0.9.1 via the normal protected GitHub release workflow.
 
-**Non-goals:** a new execution engine, broad Controller feature expansion, forced API/CRD or artifact renames, simultaneous version numbers across component repositories, mandatory Backstage/MCP/Policy Gate, or changes to the published v0.9.0 release or the ongoing Backstage v0.5.0 implementation.
+**Not part of this patch:** standalone CLI repository, portfolio migration, additional engines, customer workflow redesign, changes to existing releases or publication of another component.

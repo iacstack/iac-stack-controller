@@ -219,7 +219,7 @@ set -eo pipefail
 kubectl get iacstacks,iacstackrunrequests -A -o json | python3 tests/acceptance/check_legacy_inputs.py
 ```
 
-Stop on missing permissions, incomplete input or any incompatible value. Preserve evidence and recover forward. This check cannot establish compatibility of native references, schedules, bindings or state. Follow the [full procedure](../website/content/docs/operations/helm-lifecycle.md#legacy-inputs).
+Stop on missing permissions, incomplete input or any incompatible value. Preserve evidence and recover forward. This check cannot establish compatibility of native references, schedules, bindings or state. Follow the [full procedure](../website/content/docs/operations/helm-lifecycle.md#check-retained-inputs-before-rollback-legacy-inputs).
 
 ## OnDemand operations
 

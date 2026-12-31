@@ -45,7 +45,7 @@ Notable changes are recorded here. Releases use Semantic Versioning; prereleases
 
 The preview had no release. Use v0.6.0 as the published upgrade and rollback baseline.
 
-- Preserve strings, booleans, numbers, lists and objects in one `intent.inputs` object. Use `--input-json KEY=JSON` for typed RunRequest values and `--input KEY=VALUE` for text. Replace only an allowed, existing value of the same type. [Reader compatibility and migration](website/content/docs/operations/helm-lifecycle.md#legacy-inputs) cover retained status and terminal requests that can block rollback to a string-only reader.
+- Preserve strings, booleans, numbers, lists and objects in one `intent.inputs` object. Use `--input-json KEY=JSON` for typed RunRequest values and `--input KEY=VALUE` for text. Replace only an allowed, existing value of the same type. [Reader compatibility and migration](website/content/docs/operations/helm-lifecycle.md#check-retained-inputs-before-rollback-legacy-inputs) cover retained status and terminal requests that can block rollback to a string-only reader.
 - Mark [Tekton producers](website/content/docs/reference/tekton-roles.md) in platform-authored Pipelines. Keep the unmarked literal profile. Verify the bound decision, gate when required, running apply TaskRun, claim and final evidence separately.
 - Keep current fleet observations distinct from the original execution generation. A valid timer edit can preserve approval identity and wait start after status catches up. Stale observations remain unknown.
 - Choose a namespaced Argo WorkflowTemplate or Tekton Pipeline directly by name inside an administrator-configured native profile. Static aliases retain precedence. Restrict template authors and apply admission policies before sharing a profile.

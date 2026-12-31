@@ -6,6 +6,7 @@ on:
       - 'tools/delivery/**'
       - '.github/ci/release-cli.py'
       - 'tests/release/test_distribution.py'
+      - 'tests/release/test_hosted_090.py'
   workflow_dispatch:
     inputs:
       version:
@@ -19,12 +20,23 @@ on:
       phase:
         required: true
         type: choice
-        options: [linux, windows, darwin]
+        options: [linux, windows, darwin, prepare-090, publish-090]
+      producer_run:
+        description: Original prepare-090 run ID for publish-090 only
+        type: string
+        default: ''
+      approved_packet:
+        description: SHA-256 of the exact review.json authorized for publish-090 only
+        type: string
+        default: ''
 permissions: {}
 concurrency:
   group: ${{ github.event_name == 'workflow_dispatch' && 'publish-release' || format('hosted-check-{0}', github.run_id) }}
   cancel-in-progress: false
 env:
+  REQUEST: ${{ inputs.phase }}
+  PRODUCER_RUN: ${{ inputs.producer_run }}
+  APPROVED_PACKET: ${{ inputs.approved_packet }}
   REVISION: ${{ inputs.revision }}
   DELIVERY_PHASE: ${{ inputs.phase || 'linux' }}
   VERSION: ${{ inputs.version || 'v0.8.7' }}
@@ -43,6 +55,7 @@ jobs:
           persist-credentials: false
       - run: python3 -m pip install PyYAML==6.0.3
       - run: python3 -B tests/release/test_distribution.py
+      - run: python3 -B tests/release/test_hosted_090.py
       - name: Independent receipt decision for the original attempt
         env:
           GH_TOKEN: ${{ github.token }}
@@ -113,7 +126,7 @@ jobs:
           retention-days: 7
   publish:
     needs: [select, native]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase == 'linux'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != 'v0.9.0' && inputs.phase == 'linux'
     runs-on: ubuntu-24.04
     environment: controller-release
     timeout-minutes: 60
@@ -141,7 +154,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
   append:
     needs: [select, native]
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.phase != 'linux'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.version != 'v0.9.0' && inputs.phase != 'linux'
     runs-on: ubuntu-24.04
     environment: controller-release
     timeout-minutes: 60
@@ -164,4 +177,112 @@ jobs:
       - run: python3 -B tools/delivery/distribution.py publish
         env:
           BASE_RELEASE: ${{ needs.select.outputs.base }}
+          GH_TOKEN: ${{ github.token }}
+  open090:
+    name: Prepare 090
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'iacstack/iac-stack-controller' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 &&
+      inputs.version == 'v0.9.0' && inputs.phase == 'prepare-090'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: controller-release
+    permissions:
+      contents: write
+      deployments: read
+    outputs:
+      matrix: ${{ steps.open.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - id: open
+        run: python3 -B tools/delivery/hosted_090.py start
+        env:
+          GH_TOKEN: ${{ github.token }}
+  pack090:
+    name: Native 090 ${{ matrix.target }}
+    needs: open090
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    environment: controller-release
+    permissions:
+      contents: write
+      deployments: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.open090.outputs.matrix) }}
+    outputs:
+      linux_amd64: ${{ steps.upload.outputs.linux_amd64 }}
+      linux_arm64: ${{ steps.upload.outputs.linux_arm64 }}
+      windows_amd64: ${{ steps.upload.outputs.windows_amd64 }}
+      windows_arm64: ${{ steps.upload.outputs.windows_arm64 }}
+      darwin_amd64: ${{ steps.upload.outputs.darwin_amd64 }}
+      darwin_arm64: ${{ steps.upload.outputs.darwin_arm64 }}
+    env:
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.cpu }}
+    steps:
+      - if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Linux'
+        run: |
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+          if [[ "$ARCH" == amd64 ]]; then bash .github/ci/hosted-080-tools.sh; fi
+      - run: python -B tools/delivery/hosted_090.py build
+      - id: upload
+        run: python -B tools/delivery/hosted_090.py upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+  review090:
+    name: Review 090
+    needs: pack090
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: controller-release
+    permissions:
+      contents: write
+      deployments: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: python3 -B tools/delivery/hosted_090.py review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECEIPTS: ${{ toJSON(needs.pack090.outputs) }}
+  promote090:
+    name: Publish 090
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.repository == 'iacstack/iac-stack-controller' &&
+      github.ref == 'refs/heads/main' && github.ref_protected && github.run_attempt == 1 &&
+      inputs.version == 'v0.9.0' && inputs.phase == 'publish-090' && inputs.producer_run != '' &&
+      inputs.approved_packet != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: controller-release
+    permissions:
+      actions: read
+      deployments: read
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          bash .github/ci/hosted-080-tools.sh
+          command -v skopeo || { sudo apt-get update -qq && sudo apt-get install -y skopeo; }
+      - run: python3 -B tools/delivery/hosted_090.py promote
+        env:
           GH_TOKEN: ${{ github.token }}

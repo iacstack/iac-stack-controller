@@ -82,54 +82,58 @@ agendamentos, retenção e restauração. Em divergência, interrompa a migraç�
 e restaure o chamador anterior por revisão. O laboratório EKS continua sob
 responsabilidade de quem abriu a sessão.
 
-## Private Controller v0.9.0
+## Controller v0.9.0 on GitHub
 
-The hosted dispatch below is disabled for this version. Use `release.yml` on
-protected main with the existing approved private store, restricted native
-runners and environment. No job on a review branch is a release producer.
-If the controls are unavailable, stop before staging. Never use an ordinary
-Actions artifact, a draft or a public registry as temporary storage.
+[ADR 0040](adr/0040-controller-090-hosted.md) requires a release-specific
+process decision. Both actions below use **Hosted Controller distribution**
+on protected main, version `v0.9.0`, the full approved main SHA and the
+main-only `controller-release` environment. Do not dispatch the historical
+`Controller release` workflow or the direct platform phases for this version.
 
-1. Obtain independent review of the changes after Document. The protected
-   `licensing/release-scopes/v0.9.0.json` must bind the exact candidate and
-   tree, previous version v0.8.7, both Linux CPUs, all six CLI platforms,
-   the existing free self-hosted model and the explicit Kind-only scope.
-   Its `deliveryReview` records `qualifiedSHA`, `documentSHA`, `candidateSHA`,
-   `candidateTree`, `independent`, `status` and the SHA-256 of
-   `git diff --no-ext-diff --no-textconv --no-renames --binary --full-index <Document> <candidate>`.
-   Store that hash as `diffSHA256`. Keep three independent reports in
-   `reports/<sha256>`, bound as `qualificationReportSHA256`,
-   `documentReportSHA256` and `deliveryReportSHA256`. Retain all four original
-   Kind history job identities and report hashes in the scope and private
-   qualification record. They are one subset of the full reviewed matrix.
-2. The first dispatch selects `stage`. A separate `prepare-acceptance` verifies
-   both native platforms. Complete the [release checks](release-cycle.md),
-   including actual Kind installs, upgrades and guarded rollback, CLI installs
-   on each native platform, distribution rights, documentation and security.
-   Run `scan-controller` and then `packet` on the same control revision.
-   Leave the packet input empty for all preparation jobs. Keep the bundle
-   and index unchanged. A changed build needs a fresh review.
-3. Inspect the full private packet, its producing run and all referenced
-   evidence. A subsequent human decision must name its exact SHA-256 in the
-   protected `licensing/artifact-reviews/v0.9.0-<sha256>.json` and enclose
-   the same `packet`. Alongside all standard G2 fields record `approvedBy`,
-   `approvedAt` with time zone, `decisionReference`, `rightsReviewReference`,
-   `humanApproval`, `artifactRightsApproved`, `terraformUseReviewed` and
-   `kubectlReviewed`. Use references safe for the repository. Keep sensitive
-   evidence private. Only the two decision files may differ on main.
-4. Only after those approvals may a separate `promote` dispatch select the
-   exact hash. It rechecks the stored bytes before copying paired source
-   first, verifies anonymous recovery, then copies the reviewed images and
-   chart. Validate both CPUs and the actual CLI, kubectl and notices. Latest
-   requires the matching promotion receipt and all six ZIPs. This route has
-   one `iacstack.yaml` and one `kubectl-iacstack-SHA256SUMS` for all six ZIPs.
-   Check public downloads against the approved asset hashes. On a partial
-   write stop, inventory the public state and resolve recovery under review.
-   Never replace an existing tag or rebuild an accepted payload.
+1. Confirm scope, target commit, authorized writers, protected environment,
+   existing zero-spend limits and destinations. Reconcile the qualified
+   product and documented changes against that revision. Keep prior
+   qualification evidence only for unchanged inputs. Confirm distribution
+   rights and the [runner terms](licensing.md#controller-v090-runner-review).
+2. Dispatch `prepare-090` with both review inputs empty. Six native jobs
+   produce and check the CLI ZIPs, including notices. The Linux jobs check
+   both architectures of four images. Linux amd64 also packages the chart
+   and corresponding source. Only the upload step receives an explicit token
+   in each native job. An unpublished draft named for the producer run
+   carries six archives and `review.json`. Never publish that draft.
+3. Inspect the successful run and all native receipts, security findings,
+   install checks, supported limits, source and third-party materials including
+   Terraform, kubectl, NOTICE, SBOM and provenance. Verify EN/PT documentation,
+   the release notes and applicable upgrade and rollback evidence. Compare
+   the SHA-256 of the downloaded `review.json` with the job summary. A build
+   request does not approve these digests.
+4. Only after the maintainer explicitly accepts these exact bytes, use
+   `publish-090` with `producer_run` and the approved 64-character hex
+   `approved_packet` digest. The job checks the original producer and all
+   six downloads, verifies the frozen index, and copies the source first.
+   It verifies public source recovery before the four images and Helm chart.
+   It checks anonymous pulls and publishes the final release with six ZIPs,
+   three manifests and three checksum files. Confirm anonymous downloads,
+   tag, Latest and the versioned documentation.
+5. On changed, missing or conflicting data, stop. Retain the original run,
+   inspect any partial writes and obtain a recovery decision. Do not rerun
+   jobs, overwrite a tag or promote a different packet. Draft cleanup is
+   separate from publication.
+
+### Operação da v0.9.0
+
+Na main protegida, confira a versão, a revisão completa, os destinos e
+quem pode acessar o rascunho. Execute `prepare-090` uma vez com os campos
+de revisão vazios. Verifique os seis pacotes, as imagens, o chart, as
+fontes, os avisos e as provas do mesmo lote. Confira o hash de
+`review.json` com o resumo da execução. Somente após o aceite humano dos
+digests use `publish-090` com a execução original e o SHA-256 aprovado.
+Nunca publique o rascunho de transporte. Em falha parcial, interrompa e
+confira os destinos antes de decidir sobre a recuperação.
 
 ## Hosted distribution from v0.8.7
 
-**For v0.9.0 follow the private procedure above.**
+**For v0.9.0 follow the separate review procedure above.**
 
 After qualification, a maintainer dispatches **Hosted Controller distribution**
 on protected main with the stable version, the full main commit and one phase.

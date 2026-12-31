@@ -50,6 +50,10 @@ Record case ID, environment, engine, tool, native operation, expected and observ
 
 ## Official build and private storage
 
+For v0.9.0 the [version-specific procedure](delivery-workflows.md#controller-v090-on-github)
+takes precedence once approved. The shared runner group and volume below
+apply to historical private releases.
+
 Use `.github/workflows/release.yml` on protected main. Before enabling it, the organization must authorize a private Linux release volume and restrict the `controller-private-release` runner group to this exact main workflow. Use a clean isolated executor per job with the same protected volume mounted. The `controller-release` environment must restrict deployments to protected main. Prepare git, gh, Linux/amd64 Docker with buildx and loopback registry access, Helm, ORAS 1.2.3, jq, Python 3.11+ and the candidate's source/tool dependencies. Verify space for source, OCI layouts, extraction and acceptance. Configure `CONTROLLER_RELEASE_STORE` as the canonical absolute private path and set `PRIVATE_RELEASE_STORE_APPROVED=true` only after reviewing access, persistence, retention and isolation. Public-repository PR jobs must have no access to these runners or the mount. An unavailable private store blocks packaging at selection. The workflow provisions no infrastructure.
 
 The protected mount contains `<version>/<candidateSHA>/` owned by the release job, mode 0700, outside the checkout. Keep per-candidate ACLs, backup and write-once retention of frozen payloads and reports. Put the reviewed qualification.json and hash-addressed reports there. The collector can assemble these from existing selections. Keep the Trivy archive matching the candidate's security workflow under `tools/trivy_<version>_linux_amd64.tar.gz`. Tools, reviewer access and a private acceptance environment are operator prerequisites.
@@ -85,7 +89,9 @@ Recover from a failed scan, acceptance or transport by retaining the private dir
 
 ## Controller stable distribution from v0.8.7
 
-Use [Hosted Controller distribution](delivery-workflows.md#hosted-distribution-from-v087)
+For v0.9.0 use the [separate digest review](delivery-workflows.md#controller-v090-on-github).
+
+For other stable versions use [Hosted Controller distribution](delivery-workflows.md#hosted-distribution-from-v087)
 for qualified stable main revisions. The maintainer dispatch publishes each
 successful OS pair directly. The older private workflow, per-packet G2 and
 live disk instructions below apply only to their historical routes.

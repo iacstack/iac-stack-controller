@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: requester
+  namespace: iacstack-quickstart
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: request-pair
+  namespace: iacstack-quickstart
+rules:
+  - apiGroups: [iacstack.io]
+    resources: [iacstackcompositions]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: request-pair
+  namespace: iacstack-quickstart
+subjects:
+  - kind: ServiceAccount
+    name: requester
+    namespace: iacstack-quickstart
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: request-pair

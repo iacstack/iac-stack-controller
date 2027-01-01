@@ -1,0 +1,163 @@
+name: Composition guide on disposable Kind
+on:
+  push:
+    branches: [test/composition-kind-091]
+permissions:
+  contents: read
+jobs:
+  guide:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    steps:
+      - name: Run guide blocks and check the three reviewed plans
+        shell: bash
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; if [[ -n ${LAB:-} ]] && [[ -f ${KUBECONFIG:-} ]] && [[ $(kubectl config current-context) == kind-"$LAB" ]]; then kubectl get pods -A; kubectl get events -A --field-selector type=Warning | tail -18; kubectl get iacstackcomposition,iaCstack -n iacstack-quickstart -o json | jq ".items[].status | {phase, reason, counts, summary, nextAction}"; kubectl get workflows -n argo -o json | jq ".items[].status | {phase,message,nodes:[.nodes[]? | select(.phase==\"Failed\" or .phase==\"Error\") | {displayName,message}]}"; kind delete cluster --name "$LAB"; fi; exit "$rc"' EXIT
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64
+          curl -fsSLO https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64.sha256sum
+          sha256sum -c kind-linux-amd64.sha256sum
+          install -m 755 kind-linux-amd64 kind
+          curl -fsSLO https://github.com/iacstack/iac-stack-controller/releases/download/v0.9.1/kubectl-iacstack-v0.9.1-linux-amd64.zip
+          curl -fsSLO https://github.com/iacstack/iac-stack-controller/releases/download/v0.9.1/kubectl-iacstack-SHA256SUMS
+          grep linux-amd64.zip kubectl-iacstack-SHA256SUMS | sha256sum -c -
+          unzip kubectl-iacstack-v0.9.1-linux-amd64.zip kubectl-iacstack
+          chmod +x kubectl-iacstack
+          export PATH="$RUNNER_TEMP:$PATH"
+          kind version; helm version
+          echo "BLOCK 0"
+          kubectl iacstack version
+          mkdir composition-lab
+          cd composition-lab
+          git init -q
+          git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git 8d3921c40c4236df82fe87c9deb5d9b0efedde87
+          git checkout --detach FETCH_HEAD
+          echo "BLOCK 1"
+          export KUBECONFIG="$PWD/kind.yaml"
+          export IACSTACK_INSTALLATION_NAMESPACE=iacstack-system
+          LAB="pair-$(openssl rand -hex 4)"
+          kind create cluster --name "$LAB" --wait 2m
+          kubectl config current-context
+          kubectl get storageclass
+          echo "BLOCK 2"
+          helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
+            -n argo --create-namespace --wait
+          cd examples/quickstart-composition
+          kubectl create -f ../../website/static/examples/terraform-nginx/resources.yaml
+          sed 's/iacstack-runner-terraform:v0.8.5/iacstack-runner-terraform:v0.9.1/g' \
+            ../../website/static/examples/terraform-nginx/workflow.yaml > workflow.yaml
+          kubectl iacstack contract validate workflow.yaml
+          kubectl create -f workflow.yaml
+          echo "BLOCK 3"
+          cat catalog/web-pair/1.0.0/template.yaml
+          sha256sum catalog/web-pair/1.0.0/template.yaml
+          cat catalog.json values.yaml requester.yaml
+          echo "BLOCK 4"
+          docker exec "$LAB-control-plane" mkdir -p /var/local/web-offers
+          docker cp catalog "$LAB-control-plane:/var/local/web-offers/"
+          kubectl create namespace iacstack-system
+          kubectl create configmap web-catalog -n iacstack-system --from-file=catalog.json
+          kubectl create -f requester.yaml
+          kubectl create -f ../../charts/iacstack-controller/optional/iacstackcomposition.yaml
+          kubectl wait --for=condition=Established crd/iacstackcompositions.iacstack.io
+          echo "BLOCK 5"
+          helm install iacstack oci://ghcr.io/iacstack/charts/iacstack-controller \
+            --version 0.9.1 -n iacstack-system --wait \
+            -f ../../website/static/examples/terraform-nginx/values.yaml -f values.yaml
+          kubectl wait -n iacstack-system configmap/iacstack-capabilities \
+            --for=jsonpath='{.data.capabilities\.json}' --timeout=2m
+          kubectl iacstack catalog list --catalog web-catalog -n iacstack-quickstart
+          echo "BLOCK 6"
+          kubectl iacstack composition generate demo --template web-pair --version 1.0.0 \
+            --catalog web-catalog -n iacstack-quickstart > request.yaml
+          cat request.yaml
+          kubectl iacstack composition preview -f request.yaml --catalog web-catalog -n iacstack-quickstart
+          echo "BLOCK 7"
+          kubectl create --as=system:serviceaccount:iacstack-quickstart:requester -f request.yaml
+          kubectl wait -n iacstack-quickstart iacstackcomposition/demo \
+            --for=jsonpath='{.status.phase}'=WaitingForApproval --timeout=10m
+          kubectl iacstack composition describe demo -n iacstack-quickstart
+          echo "BLOCK 8"
+          ECHO=$(kubectl get iacstackcomposition demo -n iacstack-quickstart -o jsonpath='{.status.children[?(@.id=="echo")].name}')
+          WEB=$(kubectl get iacstackcomposition demo -n iacstack-quickstart -o jsonpath='{.status.children[?(@.id=="web")].name}')
+          kubectl get iacstacks -n iacstack-quickstart
+          echo "BLOCK 9"
+          kubectl wait -n iacstack-quickstart "iacstack/$ECHO" \
+            --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+            -o jsonpath='{"Workflow UID: "}{.status.execution.approval.workflowUID}{"\nPlan ID: "}{.status.execution.approval.planID}{"\n"}'
+          ID=$(kubectl get iacstack "$ECHO" -n iacstack-quickstart -o jsonpath='{.status.execution.approval.planID}')
+          kubectl iacstack plan "$ECHO" -n iacstack-quickstart | tee review.txt
+          test -n "$ID"
+          test "$ID" = "$(kubectl get iacstack "$ECHO" -n iacstack-quickstart -o jsonpath='{.status.execution.approval.planID}')"
+          grep -F "2 to add, 0 to change, 0 to destroy" review.txt
+          grep -F iacstack-echo review.txt
+          echo "BLOCK 10"
+          kubectl iacstack approve "$ECHO" -n iacstack-quickstart --plan-id "$ID"
+          echo "BLOCK 11"
+          kubectl wait -n iacstack-quickstart "iacstack/$WEB" \
+            --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+            -o jsonpath='{"Workflow UID: "}{.status.execution.approval.workflowUID}{"\nPlan ID: "}{.status.execution.approval.planID}{"\n"}'
+          ID=$(kubectl get iacstack "$WEB" -n iacstack-quickstart -o jsonpath='{.status.execution.approval.planID}')
+          kubectl iacstack plan "$WEB" -n iacstack-quickstart | tee review.txt
+          test -n "$ID"
+          test "$ID" = "$(kubectl get iacstack "$WEB" -n iacstack-quickstart -o jsonpath='{.status.execution.approval.planID}')"
+          grep -F "3 to add, 0 to change, 0 to destroy" review.txt
+          grep -F iacstack-demo review.txt
+          FIRST="$ID"
+          echo "BLOCK 12"
+          kubectl iacstack approve "$WEB" -n iacstack-quickstart --plan-id "$ID"
+          echo "BLOCK 13"
+          kubectl wait -n iacstack-quickstart iacstackcomposition/demo \
+            --for=jsonpath='{.status.phase}'=Ready --timeout=10m
+          kubectl get deployments -n iacstack-quickstart
+          kubectl iacstack composition describe demo -n iacstack-quickstart
+          kubectl get iacstack "$ECHO" -n iacstack-quickstart \
+            -o jsonpath='{.metadata.uid} {.status.execution.sequence} {.status.execution.workflowUID}{"\n"}' > echo.before
+          cat echo.before
+          echo "BLOCK 14"
+          kubectl scale deployment/iacstack-demo -n iacstack-quickstart --replicas=5
+          kubectl rollout status deployment/iacstack-demo -n iacstack-quickstart --timeout=2m
+          kubectl wait -n iacstack-quickstart "iacstack/$WEB" \
+            --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m
+          kubectl iacstack status "$WEB" -n iacstack-quickstart
+          kubectl iacstack composition describe demo -n iacstack-quickstart
+          kubectl get iacstack "$WEB" -n iacstack-quickstart -o json | jq -e '.status.summary.drift == "Detected" and .status.execution.trigger == "DriftCheck"'
+          echo "BLOCK 15"
+          kubectl wait -n iacstack-quickstart "iacstack/$WEB" \
+            --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+            -o jsonpath='{"Workflow UID: "}{.status.execution.approval.workflowUID}{"\nPlan ID: "}{.status.execution.approval.planID}{"\n"}'
+          ID=$(kubectl get iacstack "$WEB" -n iacstack-quickstart -o jsonpath='{.status.execution.approval.planID}')
+          kubectl iacstack plan "$WEB" -n iacstack-quickstart | tee review.txt
+          test -n "$ID"
+          test "$ID" = "$(kubectl get iacstack "$WEB" -n iacstack-quickstart -o jsonpath='{.status.execution.approval.planID}')"
+          grep -F "0 to add, 1 to change, 0 to destroy" review.txt
+          grep -F iacstack-demo review.txt
+          test "$FIRST" != "$ID"
+          grep -E "replicas +[=] 5 -> 2" review.txt
+          echo "BLOCK 16"
+          kubectl get iacstackcomposition demo -n iacstack-quickstart -w \
+            -o custom-columns='PHASE:.status.phase,READY:.status.counts.Ready,DRIFT:.status.counts.DriftDetected' > phases.log &
+          WATCH_PID=$!
+          sleep 2
+          echo "BLOCK 17"
+          kubectl iacstack approve "$WEB" -n iacstack-quickstart --plan-id "$ID"
+          echo "BLOCK 18"
+          kubectl wait -n iacstack-quickstart iacstackcomposition/demo \
+            --for=jsonpath='{.status.phase}'=Ready --timeout=10m
+          kill "$WATCH_PID"
+          cat phases.log
+          kubectl iacstack status "$WEB" -n iacstack-quickstart
+          kubectl get deployments -n iacstack-quickstart
+          kubectl get iacstack "$ECHO" -n iacstack-quickstart \
+            -o jsonpath='{.metadata.uid} {.status.execution.sequence} {.status.execution.workflowUID}{"\n"}' > echo.after
+          diff -u echo.before echo.after
+          grep DriftDetected phases.log
+          test "$(kubectl get deployment iacstack-demo -n iacstack-quickstart -o jsonpath='{.spec.replicas}')" = 2
+          kubectl get iacstack "$WEB" -n iacstack-quickstart -o json | jq -e '.status.summary.drift == "InSync" and .status.summary.effect == "Verified"'
+          echo "PASS pair: drift, repair and unchanged sibling"
+          echo "BLOCK 19"
+          test "$(kubectl config current-context)" = "kind-$LAB" && kind delete cluster --name "$LAB"
+          kind get clusters
+          ! kind get clusters | grep -Fx "$LAB"
+          echo CLEANUP-PASS

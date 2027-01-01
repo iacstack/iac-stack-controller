@@ -5,6 +5,8 @@ weight: 19
 description: Request a group of stacks, trace an output change and decide when it is safe to proceed.
 ---
 
+**Using v0.9.1?** Start with [Your first Composition on Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Already running 0.9.0? See [how to upgrade]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}) and [how to read the new status]({{< relref "/docs/reference/operator-cli#operational-status" >}}). The examples below retain the v0.9.0 requirements.
+
 **[Controller v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0)** · **Composition and Output Contracts V2 are disabled by default.** You can keep operating direct stacks using your existing integrations. The [quickstart]({{< relref "/docs/getting-started/quickstart" >}}) teaches the base workflow. It does not install these extensions.
 
 [Install the v0.9.0 CLI for Linux, Windows or macOS]({{< relref "/docs/platform-090/installation#cli" >}})

@@ -4,13 +4,11 @@ description: Inspect stacks, review plans and retrieve logs with kubectl.
 weight: 24
 ---
 
-[v0.9.0 · Output impact and evidence after cleanup]({{< relref "/docs/platform-090/impact" >}})
-
 The operator CLI uses your authorized Kubernetes context. It is distinct from the [internal runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
 
 ## Reading operational status in v0.9.1 {#operational-status}
 
-This section describes the v0.9.1 candidate. Use the guide for your installed version during rollout.
+Use the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) with the matching Controller. This example uses a Stack named `web-stack`. To follow two children, try the [Composition Quickstart]({{< relref "/docs/getting-started/composition-kind" >}}).
 
 ```bash
 kubectl iacstack status web-stack -n iacstack-quickstart
@@ -24,17 +22,42 @@ NAME       STATUS                  APPROVAL  DRIFT    NEXT ACTION  AGE
 web-stack  Awaiting authorization  Approved  Unknown  Wait         5m
 ```
 
-Here a reviewer approved the current plan. The workflow still needs technical authorization. Check **Decision delivery**, **Write authorization**, **Closure** and **Effect** in `describe`. A confirmed closure can accompany failure. Verify an uncertain write at the target before considering a retry. Allowed describes policy permission. Scheduled means the Controller already owns a retry.
+**Do I approve again?** No. In the example above the reviewer already approved the plan. The workflow still needs write authorization. Read these columns together:
 
-AGE measures time since Stack creation. `list` reports CONDITION_AGE_SECONDS. `get iacstacks -o wide` includes the raw execution phase. Read `.summary` in the plugin JSON or `.status.summary` on the API object. Missing or stale evidence leaves the affected value Unknown. The dash marks explicit non-applicability or no next step.
+| STATUS | APPROVAL | What to do |
+| --- | --- | --- |
+| Awaiting approval | Pending | Review the current plan before deciding. |
+| Awaiting authorization | Approved | Wait for write authorization. Do not submit another vote. |
+| Applying | Approved | Follow the run. Approval alone does not prove the outcome. |
 
-A positive current observation appears as Detected. Use `kubectl iacstack list --state drift -n iacstack-quickstart` and inspect `kubectl iacstack composition describe NAME -n NAMESPACE -o json` for DriftDetected, child counts and the next actor. Higher-priority blockers can coexist with drift. Confirm recovery from current In sync evidence. An accepted request reserves work. Use `requests` for the request phase and `history` for retained engine evidence.
+In `describe`, **Decision delivery** tells you whether the vote reached the workflow. **Write authorization** tracks technical permission. Check **Closure** and **Effect** separately: a closed run may have failed. Verify an uncertain write at the target before retrying. **Allowed** describes policy permission. **Scheduled** means the Controller already scheduled a retry.
 
-The default table also applies through pipes. Switch automation to `-o json` or use `--legacy` for the support keys. Keep the existing workflow and approval process. See the [field and migration guide](https://github.com/iacstack/iac-stack-controller/blob/main/docs/operational-status-v0.9.1.md) for mixed versions, rollback and consumer tests.
+### Find the Stack with drift
+
+When you see `Detected`, list the affected Stacks. For a Composition, replace `NAME` with the request name and check the children, counts and next action.
+
+```bash
+kubectl iacstack list --state drift -n iacstack-quickstart
+kubectl iacstack composition describe NAME -n iacstack-quickstart -o json
+```
+
+A pending review or a blocker can take precedence over `DriftDetected` in the Composition phase. Confirm recovery with a current `In sync` observation on the Stack.
+
+### What counts as evidence
+
+- `AGE` measures time since Stack creation. `CONDITION_AGE_SECONDS` in `list` measures the age of the condition. Check the raw execution phase with `kubectl get iacstacks -o wide`.
+- Read `.summary` in CLI JSON or `.status.summary` on the API object. Missing or stale evidence leaves the affected value `Unknown`. A dash means not applicable or no next action.
+- An accepted request reserves work. Use `requests` for the request phase and `history` for retained engine evidence.
+
+The default table also applies through pipes. Switch automation to `-o json` or use `--legacy` for the support keys. Keep the existing workflow and approval process. See the [field and migration guide](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/docs/operational-status-v0.9.1.md#migration-and-rollback) for mixed versions, rollback and consumer tests.
 
 ## Installation and prerequisites {#install}
 
+[v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) · [Controller upgrade]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
+
 [Install the v0.9.0 CLI for Linux, Windows or macOS]({{< relref "/docs/platform-090/installation#cli" >}})
+
+[v0.9.0 · Output impact and evidence after cleanup]({{< relref "/docs/platform-090/impact" >}})
 
 **v0.8.5** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
 

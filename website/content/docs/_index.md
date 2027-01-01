@@ -4,8 +4,6 @@ type: docs
 weight: 1
 ---
 
-[Explore the two optional features in Controller v0.9.0]({{< relref "/docs/platform-090" >}})
-
 IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect an existing workflow to the execution contract, then follow each change from the initial request to the verified result.
 
 ## Run your first stack
@@ -13,6 +11,12 @@ IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect a
 **[Deploy an NGINX page with Terraform on Kind]({{< relref "/docs/getting-started/quickstart" >}}).** Review the plan, approve it with the CLI and open the page in your browser. Then scale from two replicas to five and approve the drift correction through Argo Workflows.
 
 [Prefer Tekton, an existing cluster or EKS? Compare the quickstarts.]({{< relref "/docs/getting-started" >}})
+
+## Create two Stacks with one request
+
+**[Your first Composition on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).** The platform defines an offering with HTTP Echo and NGINX. Submit one request and follow both Stacks. Scale NGINX from two replicas to five, then verify the correction without rerunning Echo.
+
+[Read v0.9.1 status]({{< relref "/docs/reference/operator-cli#operational-status" >}}) · [Trace an output change]({{< relref "/docs/platform-090/impact" >}}) · [Upgrade from 0.9.0]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
 
 ## Use automation you already have
 

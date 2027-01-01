@@ -5,9 +5,19 @@ description: Gere workflows para Argo ou Tekton e revise planos no terminal.
 weight: 11
 ---
 
-O plugin `kubectl iacstack` gera workflows a partir de modelos de referência e valida o contrato do IaC Stack. Você pode acompanhar a execução, ler o plano e aprovar ou rejeitar mudanças sem conhecer a sintaxe do Argo ou do Tekton.
+Escolha a versão do roteiro. A CLI é um plugin do `kubectl`. Instalar o plugin no seu computador não altera o cluster.
 
-[Instale a CLI v0.9.0 para Linux, Windows ou macOS]({{< relref "/docs/platform-090/installation#cli" >}})
+- **Composition no Kind ou Controller 0.9.1:** siga os passos abaixo.
+- **Stack individual no Kind, EKS, Ansible ou laboratório do Backstage:** [instale a v0.8.5](#plugin-download). Esses exemplos usam a mesma versão do chart.
+- **Mantendo a 0.9.0:** [consulte o guia dessa versão]({{< relref "/docs/platform-090/installation#cli" >}}).
+
+## Instale a CLI v0.9.1 {#cli-091}
+
+Abra uma pasta vazia com `kubectl` disponível e escolha o sistema em que ele roda. No WSL, use **Linux**. O exemplo mantém o binário e os avisos de licença juntos. O caminho vale só para o terminal atual.
+
+{{< install-091 >}}
+
+**Próximo passo:** [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Se você já opera a 0.9.0, siga a [ordem de atualização do cluster]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}).
 
 ## Instalação da v0.8.5 {#plugin-download}
 

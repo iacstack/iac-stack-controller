@@ -3,13 +3,22 @@ title: API da IaCStack
 weight: 10
 ---
 
-[Controller v0.9.0 · Pai alpha opcional e identidade das filhas]({{< relref "/docs/platform-090/composition" >}})
+## O que consultar na v0.9.1
 
-**v0.8.5** O chart instala sete CRDs. Atualize os schemas antes de habilitar as novas opções.
+| Pergunta | Recurso e campo |
+| --- | --- |
+| O que está acontecendo com a Stack? | `IaCStack.status.summary`: leia `status`, `owner` e `nextAction` juntos. |
+| A aprovação chegou ao workflow? | Compare `approval` (decisão) com `delivery` (entrega). `authorization` e `effect` mostram etapas diferentes. |
+| Qual filha precisa de atenção? | Na `IaCStackComposition`, leia `status.phase`, `status.children`, `status.counts` e `status.nextAction`. |
+| Quais consumidoras foram afetadas? | Compare `status.outputContractV2` da produtora com `status.dependencyImpactV2` da consumidora. [Veja um exemplo]({{< relref "/docs/platform-090/impact" >}}). |
+
+O resumo serve para leitura. Campos ausentes ou desatualizados não comprovam sucesso. [Leia os status da v0.9.1]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+
+A [Composition]({{< relref "/docs/getting-started/composition-kind" >}}) usa um [CRD opcional v1alpha1](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml), além dos sete recursos básicos. Só habilite esse recurso com catálogo e admissão configurados.
 
 ## Sete recursos por namespace
 
-Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atualizar o controller. Conceda somente os verbos e namespaces necessários para cada tipo de recurso.
+Os sete recursos básicos da v0.9.1 aceitam `iacstack.io/v1alpha1` e `iacstack.io/v1beta1`. A versão de armazenamento continua sendo `v1alpha1`. Separe as permissões por recurso e namespace.
 
 | Recurso | Quando usar |
 | --- | --- |
@@ -23,7 +32,7 @@ Todos usam `iacstack.io/v1alpha1`. Aplique os CRDs correspondentes antes de atua
 
 ## Campos dos sete CRDs {#fields}
 
-Abra o recurso para consultar caminhos, tipos, valores aceitos e limites. A tabela vem dos schemas da 0.8.5. **Obrigatório** vale dentro do objeto pai, quando presente. `[]` indica um elemento e `[key]` uma chave de mapa. Campos de `status` são observações. Expanda **CEL** para ver as regras de validação entre campos. Em JSON aberto, o controller e o workflow aplicam outras regras. Por exemplo, `spec.inputs` rejeita valores nulos.
+Abra o recurso para consultar caminhos, tipos, valores aceitos e limites. A tabela vem dos schemas v1alpha1 da 0.9.1. **Obrigatório** vale dentro do objeto pai, quando presente. `[]` indica um elemento e `[key]` uma chave de mapa. Campos de `status` são observações. Expanda **CEL** para ver as regras de validação entre campos. Em JSON aberto, o controller e o workflow aplicam outras regras. Por exemplo, `spec.inputs` rejeita valores nulos.
 
 Declare a intenção em `IaCStack`. Para aprovar, retentar ou checar, prefira o plugin, que preenche as identidades da tentativa. Reserve `IaCStackClaim` ao runner. A API de execução entre o runner e o motor tem [outro formato]({{< relref "/docs/reference/execution-contract" >}}).
 

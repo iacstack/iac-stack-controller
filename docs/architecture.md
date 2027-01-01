@@ -8,6 +8,10 @@ The manager can reconcile an [alpha composition](platform-090-en.md) into ordina
 
 For [selective impact](adr/0036-selective-output-impact.md), the controller compares verified public maps from one producer scope. It can request a read-only Check on a direct consumer. The runner still owns execution and state. The [current evidence model](adr/0038-reconciliation-state-and-external-observation.md) leaves durable reconciliation facts in Kubernetes and any long-term observation store outside the controller.
 
+## Reading the result in v0.9.1
+
+The reconciler writes a [read-only summary](operational-status-v0.9.1.md) for each Stack. A human decision is distinct from its delivery to the engine, authorization to write and the verified effect. A Composition aggregates current observations: a child with drift can surface as `DriftDetected` on the parent. A higher-priority wait or failure can take precedence. Inspect the child before acting. [Try two Stacks on Kind](https://iacstack.io/docs/getting-started/composition-kind/).
+
 ## Responsibilities and trust
 
 | Boundary | Owner and responsibility |

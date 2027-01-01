@@ -6,7 +6,7 @@
   {{- $schema := $version.schema.openAPIV3Schema.properties -}}
   <details class="iac-policy-source" id="fields-{{ $name }}">
     <summary><code>{{ $crd.spec.names.kind }}</code> · {{ $crd.spec.names.plural }}.{{ $crd.spec.group }}</summary>
-    <p><a href="https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/config/{{ $file }}">{{ if $pt }}Schema completo e validações{{ else }}Full schema and validations{{ end }}</a></p>
+    <p><a href="https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/config/{{ $file }}">{{ if $pt }}Schema completo e validações{{ else }}Full schema and validations{{ end }}</a></p>
     {{ range $part := slice "spec" "status" }}
       {{ with index $schema $part }}
       {{ partial "api-rules.html" . }}

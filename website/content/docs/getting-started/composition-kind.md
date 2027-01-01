@@ -11,7 +11,11 @@ You will build the catalog from scratch, submit the request and then review the 
 
 ## 1. Prepare a disposable Kind cluster {#plugin-download}
 
-Use Linux AMD64, Bash, local Docker, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL and sha256sum. [Install the v0.9.1 plugin]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Open a fresh terminal in an empty directory. Stay in it and stop on any error.
+**How to read the example:** `web-pair` is the reusable offer. `demo` is one team’s request. `echo` and `web` are the two parts of that request. You submit one YAML file but review two creation plans.
+
+Use Linux AMD64, Bash, local Docker, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL and sha256sum. You need internet access to fetch files, images and dependencies, but no cloud account.
+
+Open a terminal in an empty directory. [Install the v0.9.1 plugin]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Stay **in the same terminal** to keep the plugin on your PATH. Run the blocks in order and stop on any error.
 
 Confirm `kubectl-iacstack v0.9.1`. Fetch the exact revision of the [example](https://github.com/iacstack/iac-stack-controller/tree/8d3921c40c4236df82fe87c9deb5d9b0efedde87/examples/quickstart-composition).
 
@@ -39,6 +43,8 @@ Check for a `kind-pair-…` context and a default StorageClass. Use only sample 
 
 ## 2. Install Argo and register the workflow {#step-2}
 
+Argo Workflows runs the Terraform tasks. The Controller you install in step 4 decides when each Stack can proceed. Here you only register the sequence of tasks. Neither service in the offer will be created yet.
+
 Reuse the Kind [Terraform resources and workflow](https://github.com/iacstack/iac-stack-controller/tree/8d3921c40c4236df82fe87c9deb5d9b0efedde87/website/static/examples/terraform-nginx). The PVC keeps separate state for each Stack. Update only the runner image in the local copy and validate the contract before registering `terraform-manual`.
 
 ```bash
@@ -61,6 +67,8 @@ cat catalog/web-pair/1.0.0/template.yaml
 sha256sum catalog/web-pair/1.0.0/template.yaml
 cat catalog.json values.yaml requester.yaml
 ```
+
+Find `dependsOn` under `web` in the template. This makes NGINX wait for Echo. The `driftCheckInterval: 2m` setting applies only to NGINX.
 
 {{< quickstart-extra "View the complete web-pair template" >}}
 
@@ -134,7 +142,7 @@ cat request.yaml
 kubectl iacstack composition preview -f request.yaml --catalog web-catalog -n iacstack-quickstart
 ```
 
-Use this Kind administrator’s impersonation permission to submit **one** request as `requester`. Return to the administrator identity for review. Wait for `WaitingForApproval` and look for `echo` in `nextAction.childID`.
+As the Kind administrator, submit **one** request as `requester`. The `--as` flag affects only the first command. The remaining commands use your administrator identity. Wait for `WaitingForApproval` and look for `echo` in `nextAction.childID`.
 
 ```bash
 kubectl create --as=system:serviceaccount:iacstack-quickstart:requester -f request.yaml
@@ -153,7 +161,7 @@ kubectl get iacstacks -n iacstack-quickstart
 
 ## 6. Review and approve each plan {#review}
 
-For each approval, record the workflow UID and Plan ID. Read the entire plan. Replace `PLAN_ID` with the ID you just reviewed. Review again if the attempt changes. Stop on any discrepancy. Technical authorization and the runner claim remain mandatory.
+For each approval, record the workflow UID and Plan ID. Read the entire plan. Replace `PLAN_ID` with the ID you just reviewed. Review again if the attempt changes. Stop on any discrepancy. After your vote the workflow still needs write authorization. If you see `Approved` alongside `Awaiting authorization`, wait. Do not approve the same plan again.
 
 ### HTTP Echo first
 
@@ -200,6 +208,8 @@ cat echo.before
 ```
 
 ## 7. Introduce and correct drift {#verified}
+
+Terraform declares two replicas. Changing the Deployment directly in Kubernetes creates a difference between the requested configuration and the running service. That difference is **drift**.
 
 Scale NGINX to five replicas outside Terraform. Only `web` has a periodic check, two minutes after the previous execution finishes. Wait for the next plan.
 
@@ -250,6 +260,8 @@ diff -u echo.before echo.after
 ```
 
 In `phases.log`, look for `DriftDetected` with one ready Stack and one drifted Stack, then `Ready` with two ready. `web` returns to `In sync` and NGINX to `2/2`. **No output from `diff`** confirms that the sibling kept its identity and execution.
+
+**If a wait times out:** do not resubmit the request or repeat a vote. Check the [Stack status and next action]({{< relref "/docs/reference/operator-cli#operational-status" >}}). If the Composition phase is `Partial`, wait for a fresh observation. For `Failed` or `Blocked`, inspect the affected child before continuing.
 
 ## 8. Remove the lab {#cleanup}
 

@@ -11,6 +11,7 @@
   (dict "index" ($page.Site.GetPage "/docs/getting-started") "items" (slice
     (dict "path" "/docs/getting-started/install-cli")
     (dict "path" "/docs/getting-started/quickstart")
+    (dict "path" "/docs/getting-started/composition-kind" "label" "Kind · Composition")
     (dict "path" "/docs/eks-labs/s3")
     (dict "path" "/docs/getting-started/ansible-kind")
     (dict "path" "/docs/getting-started/backstage-kind")
@@ -24,6 +25,8 @@
     (dict "path" "/docs/tutorials/build-pipeline" "label" (cond $pt "Pipeline com OPA" "Pipeline with OPA"))))
   (dict "title" (cond $pt "Operações" "Operations") "items" (slice
     (dict "path" "/docs/operations" "label" (cond $pt "Visão geral" "Overview"))
+    (dict "path" "/docs/platform-090/composition" "label" (cond $pt "Catálogo e Composition" "Catalog and Composition"))
+    (dict "path" "/docs/platform-090/impact" "label" (cond $pt "Impacto das saídas" "Output impact"))
     (dict "path" "/docs/operations/approval" "label" (cond $pt "Aprovação e permissões" "Approval and permissions"))
     (dict "path" "/docs/tutorials/reconciliation-triggers" "label" (cond $pt "Drift e agendamentos" "Drift and schedules"))
     (dict "path" "/docs/reference/qualification-v060" "label" (cond $pt "Checagem e retentativa" "Checks and retry"))

@@ -5,6 +5,8 @@ weight: 2
 description: Preview a catalog request and follow its children without creating a second writer.
 ---
 
+**Starting from scratch?** Follow the [Composition Quickstart on Kind]({{< relref "/docs/getting-started/composition-kind" >}}) with v0.9.1. This v0.9.0 guide assumes a configured catalog.
+
 [Check discovery first]({{< relref "/docs/platform-090" >}}). Ask the platform team for a test offering, a single delivery channel and access to that destination. Use an empty private working directory, Python 3 and the same shell as the discovery step. Run one command at a time. Stop on any error.
 
 ## 1. Preview the database

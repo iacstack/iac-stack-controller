@@ -4,8 +4,6 @@ type: docs
 weight: 1
 ---
 
-[Conheça as duas extensões opcionais do Controller v0.9.0]({{< relref "/docs/platform-090" >}})
-
 O IaC Stack é um plano de controle para infraestrutura como código no Kubernetes. Integre um workflow que você já usa ao contrato de execução e acompanhe cada mudança desde o pedido até a verificação do resultado.
 
 ## Rode a primeira stack
@@ -13,6 +11,12 @@ O IaC Stack é um plano de controle para infraestrutura como código no Kubernet
 **[Publique uma página NGINX com Terraform no Kind]({{< relref "/docs/getting-started/quickstart" >}}).** Revise o plano no Argo Workflows, aprove pela CLI e abra a página no navegador. Depois, altere o número de réplicas de duas para cinco e aprove a correção do drift.
 
 [Prefere Tekton, Ansible, um cluster existente ou EKS? Compare os quickstarts.]({{< relref "/docs/getting-started" >}})
+
+## Crie duas Stacks com um pedido
+
+**[Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}).** A plataforma define uma oferta com HTTP Echo e NGINX. Você envia um pedido e acompanha as duas Stacks. Depois, muda as réplicas do NGINX de duas para cinco e confere a correção sem reexecutar o Echo.
+
+[Leia os status da v0.9.1]({{< relref "/docs/reference/operator-cli#operational-status" >}}) · [Consulte o impacto de uma saída]({{< relref "/docs/platform-090/impact" >}}) · [Atualize da 0.9.0]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
 
 ## Reaproveite suas automações
 

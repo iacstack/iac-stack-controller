@@ -69,6 +69,7 @@
     </div>
     <div class="iac-resources">
       <a href="{{ (site.GetPage "/docs/getting-started/generate").RelPermalink }}">{{ T "iac_home_generate" }}</a>
+      <p class="mt-2 mb-0"><a href="{{ (site.GetPage "/docs/getting-started/composition-kind").RelPermalink }}">{{ if eq .Site.Language.Lang "pt-br" }}Um pedido, duas Stacks: experimente Composition no Kind{{ else }}One request, two Stacks: try Composition on Kind{{ end }} →</a></p>
       <details class="iac-film">
         <summary>{{ T "iac_home_film" }}</summary>
         {{ partial "iac-reconciliation-demo.html" (dict "pt" (eq site.Language.Lang "pt-br")) }}

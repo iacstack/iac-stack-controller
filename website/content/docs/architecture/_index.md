@@ -12,6 +12,16 @@ Follow the solid arrows from the stack to the runner. Choose one engine per exec
 
 The runner in this example uses Terraform or OpenTofu. Other workflows can use Ansible or scripts. [Cron and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) control different parts of the lifecycle.
 
+## Where does Composition fit?
+
+The diagram follows one Stack. With **Composition** enabled, the flow starts one step earlier:
+
+1. The platform publishes an offering and pins its template version and digest. The squad submits an `IaCStackComposition` with the reference and parameters.
+2. In the same Controller, the Composition reconciler stages the children and checks their identities. Each `IaCStack` follows the flow in the diagram with its own dependencies and approval rules.
+3. The parent aggregates results. Read `status.children` to find the affected child and `status.nextAction` to see who acts next. The parent does not run a second apply.
+
+Composition is optional and uses a [separate alpha CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml). [Follow the flow on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+
 ## Separation of responsibilities
 
 | Component | Responsibility |

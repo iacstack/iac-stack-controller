@@ -20,7 +20,9 @@ kubectl iacstack status web-stack -n iacstack-quickstart
 kubectl iacstack status web-stack -n iacstack-quickstart -o json
 ```
 
-Text mode shows fields such as `STACK`, `STATE`, `REASON` and, when available, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
+**In v0.9.1**, start with `STATUS` and `NEXT ACTION`. If `APPROVAL` reads `Approved` and the status is `Awaiting authorization`, wait. Do not approve the same plan again. For a Composition, [identify the Stack with drift]({{< relref "/docs/reference/operator-cli#operational-status" >}}) before investigating the workflow.
+
+In v0.8.5 or with `status --legacy` in v0.9.1, text mode shows fields such as `STACK`, `STATE`, `REASON` and, when available, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
 
 Grant named `get` access to the stack and, to diagnose requests, its same-name request slot in the stack namespace (`resourceNames` in the Role). The command never queries Argo. Inspecting steps, logs or artifacts has separate read permissions, and a Workflow recorded in status may no longer exist. `Accepted` means a request was accepted, not that it finished or received approval.
 
@@ -161,7 +163,7 @@ When reporting an issue, include the code revision, Kubernetes and Argo versions
 
 | Symptom | Check |
 | --- | --- |
-| `go: command not found` | Use the verified v0.8.5 ZIP. The standalone plugin runs without Go. |
+| `go: command not found` | Use the verified ZIP for your chosen version. The standalone plugin runs without Go. |
 | `exec: iacstack: not found` | Check PATH order. An old wrapper can hide the standalone plugin. |
 | `InvalidOverrides` | Inspect the request and the stack's allowedOverrides; do not retry with arbitrary keys. |
 | `DERIVED_REQUEST: NotFound` | The same-name reconcile slot may be absent; inspect individual RunRequests separately. |

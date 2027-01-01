@@ -11,7 +11,11 @@ Você vai montar o catálogo do zero, assumir o papel de solicitante e depois re
 
 ## 1. Prepare um Kind descartável {#plugin-download}
 
-Use Linux AMD64, Bash, Docker local, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL e sha256sum. [Instale o plugin v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Abra um terminal novo em uma pasta vazia. Continue nele e pare se algum comando falhar.
+**Como ler o exemplo:** `web-pair` é a oferta reutilizável. `demo` é o pedido de uma equipe. `echo` e `web` são as duas partes desse pedido. É por isso que você envia um único YAML, mas revisa dois planos de criação.
+
+Use Linux AMD64, Bash, Docker local, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL e sha256sum. Você precisa de internet para baixar os arquivos, imagens e dependências, mas não de uma conta na nuvem.
+
+Abra um terminal em uma pasta vazia. [Instale o plugin v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Continue **no mesmo terminal** para manter o plugin no PATH. Execute os blocos em ordem e pare se algum comando falhar.
 
 Confirme `kubectl-iacstack v0.9.1`. Baixe a revisão exata do [exemplo](https://github.com/iacstack/iac-stack-controller/tree/8d3921c40c4236df82fe87c9deb5d9b0efedde87/examples/quickstart-composition).
 
@@ -39,6 +43,8 @@ Confira o contexto `kind-pair-…` e a StorageClass padrão. Use apenas dados de
 
 ## 2. Instale o Argo e registre o workflow {#step-2}
 
+O Argo Workflows executa as tarefas do Terraform. O Controller, que você vai instalar no passo 4, decide quando cada Stack pode avançar. Aqui você só registra a sequência de tarefas. Nenhum serviço da oferta será criado ainda.
+
 Reutilize os [recursos e o workflow Terraform](https://github.com/iacstack/iac-stack-controller/tree/8d3921c40c4236df82fe87c9deb5d9b0efedde87/website/static/examples/terraform-nginx) do Kind. O PVC guarda o estado separado por Stack. Atualize apenas a imagem do runner na cópia local e valide o contrato antes de registrar `terraform-manual`.
 
 ```bash
@@ -61,6 +67,8 @@ cat catalog/web-pair/1.0.0/template.yaml
 sha256sum catalog/web-pair/1.0.0/template.yaml
 cat catalog.json values.yaml requester.yaml
 ```
+
+No template, procure `dependsOn` em `web`. É essa linha que faz o NGINX esperar pelo Echo. Já `driftCheckInterval: 2m` define a frequência de verificação apenas do NGINX.
 
 {{< quickstart-extra "Ver o template completo de web-pair" >}}
 
@@ -134,7 +142,7 @@ cat request.yaml
 kubectl iacstack composition preview -f request.yaml --catalog web-catalog -n iacstack-quickstart
 ```
 
-Use a permissão de impersonação do administrador deste Kind para enviar **uma** solicitação como `requester`. Volte ao administrador para revisar. Aguarde `WaitingForApproval` e procure `nextAction.childID` igual a `echo`.
+O administrador do Kind pode enviar **uma** solicitação em nome de `requester`. A opção `--as` vale só para o primeiro comando. Nos comandos seguintes, você já está de volta ao papel de administrador. Aguarde `WaitingForApproval` e procure `nextAction.childID` igual a `echo`.
 
 ```bash
 kubectl create --as=system:serviceaccount:iacstack-quickstart:requester -f request.yaml
@@ -153,7 +161,7 @@ kubectl get iacstacks -n iacstack-quickstart
 
 ## 6. Revise e aprove cada plano {#review}
 
-Para cada aprovação, anote o UID do workflow e o Plan ID. Leia o plano inteiro. Substitua `PLAN_ID` pelo ID que acabou de revisar. Se a tentativa mudar, repita a revisão. Se o plano divergir, pare. A autorização técnica e o claim do runner continuam obrigatórios.
+Para cada aprovação, anote o UID do workflow e o Plan ID. Leia o plano inteiro. Substitua `PLAN_ID` pelo ID que acabou de revisar. Se a tentativa mudar, repita a revisão. Se o plano divergir, pare. Depois do seu voto, o workflow ainda precisa de autorização para escrever. Se aparecer `Approved` com `Awaiting authorization`, aguarde. Não aprove o mesmo plano de novo.
 
 ### HTTP Echo primeiro
 
@@ -200,6 +208,8 @@ cat echo.before
 ```
 
 ## 7. Provoque e corrija o drift {#verified}
+
+O Terraform declara duas réplicas. Ao mudar o Deployment diretamente no Kubernetes, você cria uma diferença entre o que foi pedido e o que está rodando. Essa diferença é o **drift**.
 
 Aumente o NGINX para cinco réplicas fora do Terraform. Só `web` tem verificação periódica, dois minutos após o fim da execução anterior. Espere o próximo plano.
 
@@ -250,6 +260,8 @@ diff -u echo.before echo.after
 ```
 
 Em `phases.log`, procure `DriftDetected` com uma Stack pronta e uma com drift, depois `Ready` com duas prontas. `web` volta a `In sync` e o NGINX a `2/2`. **Nenhuma saída do `diff`** confirma que a Stack irmã manteve a identidade e a mesma execução.
+
+**Se o tempo de espera acabar:** não reenvie o pedido nem repita uma aprovação. Consulte a [fase da Stack e a próxima ação]({{< relref "/docs/reference/operator-cli#operational-status" >}}). Se a fase da Composition for `Partial`, espere uma nova observação. Se for `Failed` ou `Blocked`, investigue a filha indicada antes de continuar.
 
 ## 8. Remova o laboratório {#cleanup}
 

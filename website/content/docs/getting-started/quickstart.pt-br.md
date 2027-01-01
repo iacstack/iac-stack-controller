@@ -232,3 +232,5 @@ kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-echo:
 test "$(kubectl config current-context)" = kind-iacstack-quickstart &&
   kind delete cluster --name iacstack-quickstart
 ```
+
+**Próximo laboratório:** [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Abra um terminal novo: o exemplo com duas Stacks usa a v0.9.1 e outro cluster.

@@ -5,6 +5,8 @@ description: Connect an explicit output selection to a read-only Check and find 
 weight: 3
 ---
 
+**Composition and impact are independent.** A Composition groups Stacks in one request. Output Contracts V2 tells you whether a changed output affects a consumer. To explore the first case, [create two Stacks on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+
 [Verify V2 discovery]({{< relref "/docs/platform-090" >}}). This example uses direct stacks in `payments` and works independently of Composition. You need permission to read the producer and list stacks in that namespace. A namespace list can expose other teams' data. Ask the operator for an authorized view if access is restricted.
 
 ## Choose what to observe

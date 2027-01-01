@@ -5,11 +5,10 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-[Controller v0.9.0 · Request a composition or trace an output change]({{< relref "/docs/platform-090" >}})
-
-[Install kubectl iacstack v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) and choose where to run the lab. In step 2, select Argo Workflows or Tekton Pipelines.
+Choose a lab before installing the CLI. Use the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) for **Composition**. For **single-Stack NGINX** and the other labs below, follow the [v0.8.5 instructions]({{< relref "/docs/getting-started/install-cli#plugin-download" >}}). Keep the versions in separate shells.
 
 - **[Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}})** — deploy NGINX on Kind or an existing Kubernetes test cluster and correct drift.
+- **[Kind · Composition]({{< relref "/docs/getting-started/composition-kind" >}})** · v0.9.1: submit one request, follow two Stacks and correct drift on just one.
 - **[EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}})** — use EKS Pod Identity to create a private S3 bucket in a sandbox account. AWS charges apply.
 - **[Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** — configure the NGINX page and repair a manual edit.
 - **[Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}})** — request NGINX or HTTP Echo through a Golden Path with Terraform or Ansible.

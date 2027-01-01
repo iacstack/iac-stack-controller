@@ -10,6 +10,8 @@ A team needs an environment. Your module already creates it, but who can request
 
 IaC Stack is an open-source control center for infrastructure on Kubernetes. The team declares an `IaCStack` with the workflow and inputs. The controller checks dependencies, coordinates each attempt and records the outcome on that same resource. The workflow runs your module, playbook or script and verifies the result.
 
+Need to deliver a whole environment? The platform can group several Stacks into a catalog offering. A team submits one `IaCStackComposition` with the offering’s parameters. The Controller creates the child Stacks and reports progress on the request. [Try two services on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+
 ## Start with one automation
 
 1. **Connect it.** The platform team registers an Argo `WorkflowTemplate` or a Tekton `Pipeline`. A shared [execution contract]({{< relref "/docs/reference/execution-contract" >}}) defines the inputs and results. Your team chooses the tools, runner identity and checks.

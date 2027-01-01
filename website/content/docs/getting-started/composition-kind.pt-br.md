@@ -146,6 +146,23 @@ cat request.yaml
 kubectl iacstack composition preview -f request.yaml --catalog web-catalog -n iacstack-quickstart
 ```
 
+A CLI gera este `request.yaml`. A oferta `web-pair` tem versão própria (`1.0.0`) e dispensa parâmetros.
+
+```yaml
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStackComposition
+metadata:
+  name: demo
+  namespace: iacstack-quickstart
+spec:
+  parameters: {}
+  suspend: false
+  templateRef:
+    digest: sha256:b46e16ba3fea85f202c54b4e172189b69304f73bca40253241450479fcaf48a5
+    name: web-pair
+    version: 1.0.0
+```
+
 O administrador do Kind pode enviar **uma** solicitação em nome de `requester`. A opção `--as` vale só para o primeiro comando. Nos comandos seguintes, você já está de volta ao papel de administrador. Aguarde `WaitingForApproval` e procure `nextAction.childID` igual a `echo`.
 
 ```bash
@@ -226,6 +243,13 @@ kubectl iacstack status "$WEB" -n iacstack-quickstart
 kubectl iacstack composition describe demo -n iacstack-quickstart
 ```
 
+Exemplo de `kubectl iacstack status` com o nome abreviado e sem a coluna de idade.
+
+```text
+NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION
+iacsc-web-…           Awaiting approval  Pending   Detected  Review plan
+```
+
 Na filha, procure `Detected` na coluna `DRIFT`. A Composition prioriza a ação pendente e mostra `WaitingForApproval`, com `web` como próxima revisão. Confira a nova tentativa.
 
 ```bash
@@ -243,7 +267,7 @@ kubectl get iacstackcomposition demo -n iacstack-quickstart -w \
 WATCH_PID=$!
 ```
 
-Aprove com o **novo** Plan ID somente se o plano reduzir `5 → 2` réplicas e indicar `0 to add, 1 to change, 0 to destroy`.
+Aprove com o **novo** Plan ID somente se o plano reduzir `"5" -> "2"` réplicas e indicar `0 to add, 1 to change, 0 to destroy`.
 
 ```bash
 kubectl iacstack approve "$WEB" -n iacstack-quickstart --plan-id PLAN_ID

@@ -146,6 +146,23 @@ cat request.yaml
 kubectl iacstack composition preview -f request.yaml --catalog web-catalog -n iacstack-quickstart
 ```
 
+The CLI generates this `request.yaml`. The `web-pair` offer has its own version (`1.0.0`) and takes no parameters.
+
+```yaml
+apiVersion: iacstack.io/v1alpha1
+kind: IaCStackComposition
+metadata:
+  name: demo
+  namespace: iacstack-quickstart
+spec:
+  parameters: {}
+  suspend: false
+  templateRef:
+    digest: sha256:b46e16ba3fea85f202c54b4e172189b69304f73bca40253241450479fcaf48a5
+    name: web-pair
+    version: 1.0.0
+```
+
 As the Kind administrator, submit **one** request as `requester`. The `--as` flag affects only the first command. The remaining commands use your administrator identity. Wait for `WaitingForApproval` and look for `echo` in `nextAction.childID`.
 
 ```bash
@@ -226,6 +243,13 @@ kubectl iacstack status "$WEB" -n iacstack-quickstart
 kubectl iacstack composition describe demo -n iacstack-quickstart
 ```
 
+Example `kubectl iacstack status` output with an abbreviated name and age omitted.
+
+```text
+NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION
+iacsc-web-…           Awaiting approval  Pending   Detected  Review plan
+```
+
 Look for `Detected` in the child’s `DRIFT` column. The Composition prioritizes the pending decision and shows `WaitingForApproval` with `web` as the next review. Check the new attempt.
 
 ```bash
@@ -243,7 +267,7 @@ kubectl get iacstackcomposition demo -n iacstack-quickstart -w \
 WATCH_PID=$!
 ```
 
-Approve with the **new** Plan ID only if the plan reduces replicas `5 → 2` and shows `0 to add, 1 to change, 0 to destroy`.
+Approve with the **new** Plan ID only if the plan reduces replicas `"5" -> "2"` and shows `0 to add, 1 to change, 0 to destroy`.
 
 ```bash
 kubectl iacstack approve "$WEB" -n iacstack-quickstart --plan-id PLAN_ID

@@ -16,7 +16,7 @@ class DriftContract(unittest.TestCase):
         self.assertEqual(source, (ROOT / "charts/iacstack-controller/crds" / filename).read_bytes())
         spec = yaml.safe_load(source)["spec"]
         self.assertEqual(spec["scope"], "Namespaced")
-        version = spec["versions"][0]
+        version = next(v for v in spec["versions"] if v["name"] == "v1beta1" and v["served"] and v["storage"])
         self.assertEqual(version["subresources"], {"status": {}})
         return version["schema"]["openAPIV3Schema"]["properties"]
 

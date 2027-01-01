@@ -1,5 +1,4 @@
-// Package v1beta1 exposes the additional served representation. The controller
-// keeps its single alpha watch and stored objects are not rewritten.
+// Package v1beta1 exposes the preferred and storage version for new installs.
 package v1beta1
 
 import (
@@ -32,3 +31,6 @@ var IaCStackRunRequestGVR = GroupVersion.WithResource("iacstackrunrequests")
 var IaCStackCheckRequestGVK = GroupVersion.WithKind("IaCStackCheckRequest")
 var IaCStackCheckRequestListGVK = GroupVersion.WithKind("IaCStackCheckRequestList")
 var IaCStackCheckRequestGVR = GroupVersion.WithResource("iacstackcheckrequests")
+var IaCStackCompositionGVK = GroupVersion.WithKind("IaCStackComposition")
+var IaCStackCompositionListGVK = GroupVersion.WithKind("IaCStackCompositionList")
+var IaCStackCompositionGVR = GroupVersion.WithResource("iacstackcompositions")

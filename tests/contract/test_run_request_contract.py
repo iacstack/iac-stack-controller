@@ -16,13 +16,14 @@ class RunRequestContractTest(unittest.TestCase):
     def setUpClass(cls):
         text=(ROOT/'config/crd/run-request.yaml').read_text()
         cls.document=yaml.safe_load(text)
-        cls.schema=cls.document['spec']['versions'][0]['schema']['openAPIV3Schema']
+        cls.version=next(v for v in cls.document['spec']['versions'] if v['name']=='v1beta1' and v['storage'] and v['served'])
+        cls.schema=cls.version['schema']['openAPIV3Schema']
         Draft7Validator.check_schema(cls.schema)
         cls.validator=Draft7Validator(cls.schema)
 
     def test_schema_and_install_contract(self):
         self.assertEqual(self.document['spec']['scope'],'Namespaced')
-        self.assertEqual(self.document['spec']['versions'][0]['subresources'],{'status':{}})
+        self.assertEqual(self.version['subresources'],{'status':{}})
         self.assertEqual((ROOT/'config/crd/run-request.yaml').read_bytes(),(ROOT/'charts/iacstack-controller/crds/run-request.yaml').read_bytes())
         self.assertIn('crd/run-request.yaml',(ROOT/'config/kustomization.yaml').read_text())
         spec=self.schema['properties']['spec']

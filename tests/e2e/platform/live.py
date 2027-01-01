@@ -43,7 +43,7 @@ def served_objects(stack):
     ids = {}
     for path in crds:
         crd = get("crd", yaml.safe_load(path.read_text())["metadata"]["name"])
-        assert crd["status"]["storedVersions"] == ["v1alpha1"]
+        assert crd["status"]["storedVersions"] == ["v1beta1"]
         plural = crd["spec"]["names"]["plural"]
         assert {v["name"] for v in crd["spec"]["versions"] if v["served"]} == {"v1alpha1", "v1beta1"}
         ids[plural] = crd["metadata"]["uid"]

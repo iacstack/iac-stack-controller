@@ -2,7 +2,7 @@ package observability
 
 import (
 	"context"
-	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	"github.com/prometheus/client_golang/prometheus"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -38,7 +38,7 @@ func (c *RunRequestCollector) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	list := &unstructured.UnstructuredList{}
-	list.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackRunRequestList"))
+	list.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackRunRequestList"))
 	if err := c.reader.List(ctx, list, client.InNamespace(c.namespace)); err != nil {
 		emit(c.available, 0)
 		return

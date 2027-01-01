@@ -11,7 +11,7 @@ import (
 )
 
 func TestImpactAndCheckThroughOperator(t *testing.T) {
-	root := `{"apiVersion":"iacstack.io/v1alpha1","kind":"IaCStack","metadata":{"name":"root","uid":"u","namespace":"team","generation":2,"annotations":{"iacstack.io/revision":"pin"}},"spec":{"dependsOn":[{"name":"leaf"}]},"status":{"capabilities":{"version":"v1","alias":"selected","engine":"argo","generation":2,"intentHash":"ih","integrationHash":"it","resolutionHash":"rh","check":true,"serviceAccountName":"secret"}}}`
+	root := `{"apiVersion":"iacstack.io/v1beta1","kind":"IaCStack","metadata":{"name":"root","uid":"u","namespace":"team","generation":2,"annotations":{"iacstack.io/revision":"pin"}},"spec":{"dependsOn":[{"name":"leaf"}]},"status":{"capabilities":{"version":"v1","alias":"selected","engine":"argo","generation":2,"intentHash":"ih","integrationHash":"it","resolutionHash":"rh","check":true,"serviceAccountName":"secret"}}}`
 	list := `{"items":[` + root + `,{"metadata":{"name":"middle","namespace":"team","uid":"m"},"spec":{"dependsOn":[{"name":"root"}]}},{"metadata":{"name":"leaf","namespace":"team","uid":"l"},"spec":{"dependsOn":[{"name":"middle"}]}},{"metadata":{"name":"hidden","namespace":"other","uid":"h"}}]}`
 	kube := func(_ context.Context, in io.Reader, out io.Writer, args ...string) error {
 		if strings.Join(args[:2], " ") != "-n team" {

@@ -64,7 +64,7 @@ func TestMetricsTransitions(t *testing.T) {
 
 func TestResourceHealthAndDeletion(t *testing.T) {
 	o := &unstructured.Unstructured{Object: Data{
-		"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack",
+		"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack",
 		"metadata": Data{"name": "network", "namespace": "platform-system", "generation": int64(2)},
 		"status":   Data{"observedGeneration": int64(2), "driftPending": true, "conditions": []any{Data{"type": "Failed", "observedGeneration": int64(2), "status": "True", "reason": "ExecutionFailed"}}},
 	}}

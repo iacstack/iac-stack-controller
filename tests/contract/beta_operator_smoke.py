@@ -31,6 +31,8 @@ else:
         sys.exit(1)
     ns=a[a.index('-n')+1] if '-n' in a else ''
     spec=dict(versions=[dict(name='v1alpha1',served=True)])
+    if a[2].endswith('.iacstack.io'):
+        spec=dict(versions=[dict(name='v1alpha1',served=True,storage=False),dict(name='v1beta1',served=True,storage=True)])
     if a[2]=='workflows.argoproj.io':
         if case in ('NotFound','Forbidden','Unavailable'):
             print('Error from server ('+case+')',file=sys.stderr)

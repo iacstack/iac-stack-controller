@@ -58,12 +58,12 @@ def capabilities(cfg, composition, v2):
         cm = get("cm", "iacstack-capabilities")
         caps = json.loads(cm.get("data", {}).get("capabilities.json", "{}"))
         if (caps.get("configRevision") == cfg["configRevision"] and
-                caps.get("composition") == ("v1alpha1" if composition else "disabled") and
+                caps.get("composition") == ("v1beta1" if composition else "disabled") and
                 caps.get("catalog") == ("v1" if composition else "disabled") and
                 caps.get("outputContracts") == ("v2" if v2 else "disabled")):
             return caps
     caps = wait(published, 110)
-    assert caps["schema"] == "iacstack.io/capabilities/v1" and caps["controllerVersion"] == "v0.9.0"
+    assert caps["schema"] == "iacstack.io/capabilities/v1" and caps["controllerVersion"] == "v0.9.2"
     assert caps["history"] == "disabled"
     ttl = datetime.fromisoformat(caps["readyUntil"].replace("Z", "+00:00")) - datetime.now(timezone.utc)
     assert 0 < ttl.total_seconds() <= 181
@@ -150,6 +150,7 @@ def exercise(cfg):
     else:
         n = "compose-clean"
         template = yaml.safe_load((ROOT / "website/static/examples/quickstart/stack.yaml").read_text())
+        template["apiVersion"] = "iacstack.io/v1beta1"
         template["metadata"].update(name=n, namespace=NS)
         template["spec"]["sourceRef"]["version"] = l.REF
         template["spec"]["workflowRef"]["name"] = "review-" + l.ENGINE

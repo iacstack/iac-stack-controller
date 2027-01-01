@@ -12,7 +12,7 @@ import (
 
 func TestScheduleReviewContract(t *testing.T) {
 	raw, err := os.ReadFile("../../tests/contract/conformance/review-v1.json")
-	if err != nil || fmt.Sprintf("%x", sha256.Sum256(raw)) != "b785ee629d4f65e91b6f905891cc47ee85baa0dd54df56ebdaac06722c18a0f9" {
+	if err != nil || fmt.Sprintf("%x", sha256.Sum256(raw)) != "b211d9e14b9d32c79ca15562edbbe121dc76de691d7ef3302e8266ff5bf2678a" {
 		t.Fatal("review fixture changed", err)
 	}
 	var f struct {

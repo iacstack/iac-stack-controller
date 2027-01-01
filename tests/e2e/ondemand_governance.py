@@ -229,7 +229,7 @@ def _run(lab, checks, save):
         spec = {"stackRef": ref}
         if cidr is not None:
             spec["runtimeOverrides"] = {"cidr": cidr}
-        document = {"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackRunRequest",
+        document = {"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackRunRequest",
                     "metadata": {"name": "individual-" + label, "namespace": STACKS}, "spec": spec}
         lab.kubectl("create", "--validate=strict", "-f", "-", data=yaml.safe_dump(document))
         return lab.get(STACKS, "iacstackrunrequest", document["metadata"]["name"])
@@ -270,7 +270,7 @@ def _run(lab, checks, save):
         return values["plan-hash"]
 
     def decision(gate, verdict):
-        document = {"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackApproval",
+        document = {"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackApproval",
                     "metadata": {"name": gate["recordName"], "namespace": STACKS},
                     "spec": {"stack": STACK, "stackUID": base["metadata"]["uid"], "workflowUID": gate["workflowUID"],
                              "nodeID": gate["nodeID"], "planID": gate["planID"], "decision": verdict}}

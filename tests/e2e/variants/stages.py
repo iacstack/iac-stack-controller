@@ -31,6 +31,7 @@ ENV PATH="/tmp/barrier:${{PATH}}"
     command("kind", "load", "docker-image", image, "--name", l.LAB)
     manifest = folder / driver
     stack = yaml.safe_load((folder / "stack.yaml").read_text())
+    stack["apiVersion"] = "iacstack.io/v1beta1"
     pin = stack["spec"]["sourceRef"]["version"]
     stack["metadata"]["namespace"] = NS
     stack["spec"]["sourceRef"]["version"] = sha

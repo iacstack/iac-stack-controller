@@ -464,6 +464,7 @@ class Lab:
             self.apply(*claim_objects)
         self.apply(workflow)
         stack = yaml.safe_load((root / source / "stack.yaml").read_text())
+        stack["apiVersion"] = "iacstack.io/v1beta1"
         stack["metadata"]["name"] = names[1]
         stack["spec"]["workflowRef"]["name"] = names[1]
         dest = self.diagnostics / diagnostic
@@ -532,7 +533,7 @@ class Lab:
     def new(self, name, *, workflow="iacstack", cidr=BASELINE, mode="run", **spec):
         self.control(name, mode)
         self.apply({
-            "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack",
+            "apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack",
             "metadata": {"name": name, "namespace": STACKS},
             "spec": {
                 "sourceRef": {"repository": SOURCE, "path": "simulator"},
@@ -1070,6 +1071,7 @@ cd "$work"
 
 def quickstart(lab):
     stack = yaml.safe_load((QUICKSTART / "stack.yaml").read_text())
+    stack["apiVersion"] = "iacstack.io/v1beta1"
     name = stack["metadata"]["name"]
     lab.apply(stack)
     first = lab.terminal(name, "Ready", reason="Verified")
@@ -1172,7 +1174,7 @@ def managed_approval(lab):
         return lab.wait(f"managed gate on {name}", probe)
 
     def decision(name, gate, verdict, plan=None):
-        return {"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackApproval",
+        return {"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackApproval",
                 "metadata": {"name": gate["recordName"], "namespace": STACKS},
                 "spec": {"stack": name, "stackUID": lab.stack(name)["metadata"]["uid"],
                          "workflowUID": gate["workflowUID"], "nodeID": gate["nodeID"],
@@ -1229,7 +1231,7 @@ def managed_approval(lab):
         require(not lab.execution(direct).get("approval"), "unnecessary human gate")
     opa = start("opa", "review-me")
     opa_gate = wait_gate(opa)["approval"]
-    lab.apply({"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackReconcileRequest",
+    lab.apply({"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackReconcileRequest",
                "metadata": {"name": opa, "namespace": STACKS},
                "spec": {"stackUID": lab.stack(opa)["metadata"]["uid"], "sequence": 1}})
     view = stack_status_cli(lab, opa)
@@ -1469,7 +1471,7 @@ def reconciliation_triggers(lab):
     other_uid = lab.wait("UID do outro IaCStack", lambda: (lab.stack(other) or {}).get("metadata", {}).get("uid"))
     for slot, uid in ((name, stack_uid), (other, other_uid)):
         lab.apply({
-            "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackReconcileRequest",
+            "apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackReconcileRequest",
             "metadata": {"name": slot, "namespace": STACKS},
             "spec": {"stackUID": uid, "sequence": 0},
         })
@@ -1507,7 +1509,7 @@ def reconciliation_triggers(lab):
     lab.new(blocked, dependsOn=[{"name": other}])
     lab.wait("dependência não pronta", lambda: lab.reason(blocked) == "DependencyBlocked")
     lab.apply({
-        "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackReconcileRequest",
+        "apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackReconcileRequest",
         "metadata": {"name": blocked, "namespace": STACKS},
         "spec": {"stackUID": lab.stack(blocked)["metadata"]["uid"], "sequence": 0},
     })
@@ -1643,7 +1645,7 @@ def multinamespace(lab):
 
     def stack(namespace, stack_name, cidr):
         return {
-            "apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack",
+            "apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack",
             "metadata": {"name": stack_name, "namespace": namespace},
             "spec": {"sourceRef": {"repository": SOURCE, "path": "simulator"},
                      "workflowRef": {"name": alias}, "inputs": {"cidr": cidr},
@@ -1805,6 +1807,7 @@ def main():
         if lab.quickstart_image and (not args.scenario or "quickstart" in args.scenario) and not failed and not args.keep_cluster:
             print("\n=== helm-uninstall ===", flush=True)
             stack = yaml.safe_load((QUICKSTART / "stack.yaml").read_text())
+            stack["apiVersion"] = "iacstack.io/v1beta1"
             name = stack["metadata"]["name"]
             namespace = "iacstack-quickstart"
             states = {item["metadata"]["uid"] for item in lab.get(namespace, "secrets")["items"]}

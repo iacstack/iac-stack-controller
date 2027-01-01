@@ -1,5 +1,5 @@
 {
-  "apiVersion": "iacstack.io/v1alpha1",
+  "apiVersion": "iacstack.io/v1beta1",
   "kind": "IaCStackComposition",
   "metadata": {
     "name": "payments-db",

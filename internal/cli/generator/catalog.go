@@ -153,7 +153,7 @@ func parse(args []string, out io.Writer) (object, string, error) {
 	}
 	scripts := source("scripts")
 	scripts["path"] = v["scripts-path"]
-	cfg := object{"recipe": "workflow/v1", "contract": "iacstack.io/v1alpha1", "name": name, "engine": engine, "preset": preset, "tool": tool, "toolVersion": versions[tool], "backend": state, "workClaim": name + "-work", "runnerImage": v["runner-image"], "serviceAccount": v["service-account"], "scripts": scripts}
+	cfg := object{"recipe": "workflow/v1", "contract": "iacstack.io/v1beta1", "name": name, "engine": engine, "preset": preset, "tool": tool, "toolVersion": versions[tool], "backend": state, "workClaim": name + "-work", "runnerImage": v["runner-image"], "serviceAccount": v["service-account"], "scripts": scripts}
 	if preset == "policy-gate" {
 		if !together("policy-repository", "policy-revision", "policy-config", "policy-profile") || !gitSource(v["policy-repository"], v["policy-revision"], v["policy-auth-ref"]) || !relative(v["policy-config"]) || !relative(v["deploy-policy"]) || !matches("[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}", v["policy-profile"]) {
 			return invalid("policy-gate requires HTTPS repository, full commit, relative config and decision, profile and optional reader name")

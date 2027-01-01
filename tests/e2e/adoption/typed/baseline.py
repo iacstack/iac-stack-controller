@@ -132,7 +132,7 @@ def main():
 
 def compare(cluster, prefix, observed, workflows, batches):
     for batch in batches:
-        items = [dict(apiVersion="iacstack.io/v1alpha1", kind="IaCStackRunRequest",
+        items = [dict(apiVersion="iacstack.io/v1beta1", kind="IaCStackRunRequest",
                       metadata=dict(namespace=NS, name=m["name"] + "-" + batch),
                       spec=dict(stackRef=dict(name=m["name"], uid=m["uid"], generation=m["generation"],
                                               revisionAnnotation=""))) for m in observed]

@@ -1,0 +1,24 @@
+controller:
+  watchAllNamespaces: true
+
+# v0.9.1 requires an exact stackNamespace for native lookup.
+# Use one shared Argo alias so kubectl -n can select any stack namespace.
+workflows:
+  - name: terraform-manual
+    namespace: argo
+    templateRef:
+      name: terraform-manual
+    serviceAccountName: iacstack-runner
+    contract:
+      authorization: true
+      controllerClaim: true
+      reviewDigest: true
+    parameters:
+      input:
+        intent: intent
+      output:
+        executionProgress: execution-progress
+        authorizationRequest: authorization-request
+        executionResult: execution-result
+        executionBinding: execution-binding
+        approvalRequest: approval-request

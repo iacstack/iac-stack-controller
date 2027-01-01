@@ -1,0 +1,271 @@
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: terraform-manual
+  namespace: tekton
+spec:
+  params:
+  - name: intent
+    type: string
+  tasks:
+  - name: plan
+    params:
+    - name: iacstack-contract-role
+      value: v1.plan
+    - name: intent
+      value: $(params.intent)
+    - name: uid
+      value: $(context.pipelineRun.uid)
+    - name: workflow
+      value: $(context.pipelineRun.name)
+    taskSpec:
+      params:
+      - name: iacstack-contract-role
+        type: string
+      - name: intent
+        type: string
+      - name: uid
+        type: string
+      - name: workflow
+        type: string
+      results:
+      - name: signal
+        type: string
+      - name: decision
+        type: string
+      - name: plan-id
+        type: string
+      steps:
+      - name: git-init
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+        command:
+        - git
+        args:
+        - init
+        - -q
+        - /workspace/work/tools
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+      - name: git-fetch
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+        command:
+        - git
+        args:
+        - -C
+        - /workspace/work/tools
+        - fetch
+        - -q
+        - --depth
+        - '1'
+        - https://github.com/iacstack/iac-stack-controller.git
+        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+      - name: checkout
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+        command:
+        - git
+        args:
+        - -C
+        - /workspace/work/tools
+        - checkout
+        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        - --
+        - scripts/runner
+        - scripts/terraform
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+      - command:
+        - bash
+        env:
+        - name: INTENT
+          value: $(params.intent)
+        - name: WORKFLOW
+          value: $(params.workflow)
+        - name: IACSTACK_WORKFLOW_UID
+          value: $(params.uid)
+        - name: WORK_DIR
+          value: /workspace/work
+        - name: BACKEND
+          value: pvc
+        - name: STATE_PVC
+          value: tekton/iacstack-kind-state
+        - name: IAC_TOOL
+          value: terraform
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+        imagePullPolicy: IfNotPresent
+        name: main
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /state
+          name: state
+        - name: review
+          mountPath: /review
+        args:
+        - -ec
+        - |
+          python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
+          python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
+          export PATH="/tmp/toolchain/payload/bin:$PATH"
+          exec bash "$0"
+        - /workspace/work/tools/scripts/runner/tekton/plan.sh
+      - name: publish
+        image: curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
+        command:
+        - sh
+        args:
+        - /workspace/work/tools/scripts/runner/tekton/publish.sh
+        securityContext:
+          runAsUser: 10001
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: review
+          mountPath: /review
+      - name: signal
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+        command:
+        - bash
+        args:
+        - /workspace/work/tools/scripts/runner/tekton/signal.sh
+        securityContext:
+          runAsUser: 10001
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: review
+          mountPath: /review
+      volumes:
+      - name: state
+        persistentVolumeClaim:
+          claimName: iacstack-kind-state
+      - name: review
+        emptyDir: {}
+      workspaces:
+      - name: work
+    workspaces:
+    - name: work
+      workspace: work
+  - name: approval
+    params:
+    - name: iacstack-contract-role
+      value: v1.approval
+    - name: plan-id
+      value: $(tasks.plan.results.plan-id)
+    taskRef:
+      apiVersion: iacstack.io/v1alpha1
+      kind: IaCStackApprovalGate
+    timeout: 2h
+    when:
+    - input: $(tasks.plan.results.decision)
+      operator: in
+      values:
+      - RequireApproval
+  - name: apply
+    params:
+    - name: iacstack-contract-role
+      value: v1.apply
+    - name: intent
+      value: $(params.intent)
+    - name: uid
+      value: $(context.pipelineRun.uid)
+    - name: workflow
+      value: $(context.pipelineRun.name)
+    - name: plan-id
+      value: $(tasks.plan.results.plan-id)
+    runAfter:
+    - approval
+    taskSpec:
+      params:
+      - name: iacstack-contract-role
+        type: string
+      - name: intent
+        type: string
+      - name: uid
+        type: string
+      - name: workflow
+        type: string
+      - name: plan-id
+        type: string
+      results:
+      - name: result
+        type: string
+      steps:
+      - command:
+        - bash
+        env:
+        - name: INTENT
+          value: $(params.intent)
+        - name: WORKFLOW
+          value: $(params.workflow)
+        - name: IACSTACK_WORKFLOW_UID
+          value: $(params.uid)
+        - name: TOKEN
+          value: $(params.plan-id)
+        - name: WORK_DIR
+          value: /workspace/work
+        - name: BACKEND
+          value: pvc
+        - name: STATE_PVC
+          value: tekton/iacstack-kind-state
+        - name: RESULT_PATH
+          value: /tekton/results/result
+        image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+        imagePullPolicy: IfNotPresent
+        name: main
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          runAsNonRoot: true
+        volumeMounts:
+        - mountPath: /state
+          name: state
+        args:
+        - -ec
+        - |
+          python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
+          python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
+          export PATH="/tmp/toolchain/payload/bin:$PATH"
+          exec bash "$0"
+        - /workspace/work/tools/scripts/terraform/apply.sh
+      volumes:
+      - name: state
+        persistentVolumeClaim:
+          claimName: iacstack-kind-state
+      workspaces:
+      - name: work
+    when:
+    - input: $(tasks.plan.results.decision)
+      operator: in
+      values:
+      - RequireApproval
+    workspaces:
+    - name: work
+      workspace: work
+  workspaces:
+  - name: work

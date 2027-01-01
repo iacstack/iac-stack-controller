@@ -1,0 +1,326 @@
+# This claim belongs to the lab, never to an individual Workflow.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: iacstack-manual-sg-state
+  namespace: argo-workflows
+spec:
+  accessModes:
+  - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: iacstack-manual-aws-sg
+  namespace: argo-workflows
+spec:
+  serviceAccountName: iacstack-aws-sg
+  entrypoint: pipeline
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+    - name: intent
+  volumes:
+  - name: backend
+    persistentVolumeClaim:
+      claimName: iacstack-manual-sg-state
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+  - metadata:
+      name: workspace
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+  templates:
+  - name: pipeline
+    steps:
+    - - name: plan
+        template: plan
+    - - name: change
+        template: change
+        when: '{{steps.plan.outputs.parameters.plan-action}} == apply'
+        arguments:
+          parameters:
+          - name: token
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+          - name: text
+            value: '{{steps.plan.outputs.parameters.preview}}'
+  - name: plan
+    activeDeadlineSeconds: '900'
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TF_VAR_account_id
+        value: LAB_ACCOUNT_ID
+      - name: TF_VAR_region
+        value: LAB_REGION
+      - name: TF_VAR_vpc_id
+        value: LAB_VPC_ID
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: backend
+        mountPath: /state
+      args:
+      - -ec
+      - |
+        python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
+        python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
+        export PATH="/tmp/toolchain/payload/bin:$PATH"
+        exec bash "$0"
+      - /opt/kit/scripts/profiles/eks-lab/pvc/plan.sh
+    outputs:
+      parameters:
+      - name: execution-binding
+        globalName: execution-binding
+        valueFrom:
+          path: /tmp/resolved-source
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      - name: plan-action
+        valueFrom:
+          path: /tmp/plan-action
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+      - name: execution-progress
+        globalName: execution-progress
+        valueFrom:
+          path: /tmp/execution-state
+      - name: preview
+        valueFrom:
+          path: /workspace/review.txt
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Terraform-Plan
+    inputs:
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+  - name: change
+    inputs:
+      parameters:
+      - name: token
+      - name: text
+    steps:
+    - - name: review
+        template: review
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          artifacts:
+          - name: text
+            raw:
+              data: '{{inputs.parameters.text}}'
+    - - name: manual-approval
+        template: approval
+        arguments:
+          parameters:
+          - name: iacstack-approval-request
+            value: '{{steps.review.outputs.parameters.envelope}}'
+    - - name: authorize
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          - name: approval
+            value: '{{steps.manual-approval.outputs.parameters.approval}}'
+        template: authorize
+    - - name: apply
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+        template: apply
+        when: '{{steps.manual-approval.outputs.parameters.approval}} == Approve'
+  - name: review
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: text
+    steps:
+    - - name: announce
+        template: announce
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+    outputs:
+      parameters:
+      - name: envelope
+        valueFrom:
+          parameter: '{{steps.announce.outputs.parameters.envelope}}'
+      artifacts:
+      - name: plan-review-text
+        from: '{{inputs.artifacts.text}}'
+  - name: announce
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      args:
+      - /opt/kit/scripts/profiles/eks-lab/pvc/announce.sh
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+        readOnly: true
+    outputs:
+      parameters:
+      - name: envelope
+        globalName: approval-request
+        valueFrom:
+          path: /tmp/iacstack-approval-request
+  - name: approval
+    suspend:
+      duration: 1h
+    inputs:
+      parameters:
+      - name: approval
+        default: Reject
+        enum:
+        - Reject
+        - Approve
+      - name: iacstack-approval-request
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom:
+          supplied: {}
+          default: Reject
+  - name: authorize
+    inputs:
+      parameters:
+      - name: token
+      - name: approval
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: APPROVAL
+        value: '{{inputs.parameters.approval}}'
+      args:
+      - /opt/kit/scripts/profiles/eks-lab/pvc/authorize.sh
+    outputs:
+      parameters:
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Execution-Authorization
+  - name: apply
+    activeDeadlineSeconds: '900'
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: reference-kit
+        path: /opt/kit
+        git:
+          repo: https://github.com/iacstack/iac-stack-controller.git
+          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: TF_VAR_account_id
+        value: LAB_ACCOUNT_ID
+      - name: TF_VAR_region
+        value: LAB_REGION
+      - name: TF_VAR_vpc_id
+        value: LAB_VPC_ID
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: backend
+        mountPath: /state
+      args:
+      - -ec
+      - |
+        python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
+        python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
+        export PATH="/tmp/toolchain/payload/bin:$PATH"
+        exec bash "$0"
+      - /opt/kit/scripts/profiles/eks-lab/pvc/apply.sh
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Terraform-Apply

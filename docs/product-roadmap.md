@@ -1,16 +1,365 @@
 # IaC Stack ecosystem roadmap
 
-> **Adoption first.** This is the unified strategy for IaC Stack Controller, CLI, IaC Policy Gate, Backstage and MCP. The two roadmap tracks below describe priorities and future opportunities, not release commitments, dates, support claims or automatic acceptance criteria. The historical roadmap and its detailed acceptance records remain preserved below.
+> **Adoption first.** This is the unified strategy for IaC Stack Controller, CLI, IaC Policy Gate, Backstage and MCP. The prioritized v0.8.7 design scope below is the maintainer's next release direction, subject to review and qualification. The two broader roadmap tracks describe future opportunities, not release commitments, dates or support claims. The historical roadmap and its detailed acceptance records remain preserved below.
 
 IaC Stack is a contract-oriented Kubernetes controller for infrastructure provisioning and Day-2 operations. It lets engineers bring existing Terraform/OpenTofu modules, Ansible playbooks, scripts and native workflows into governed, observable execution without rewriting their automation. The controller reconciles intent and coordinates lifecycle; the registered workflow and runner own tool-specific execution, policies and verification. The state backend remains independent.
 
 ## Guiding decision
 
-- Finish qualification of the 0.8.5 candidate without expanding its scope. Use its supported contract, once qualified, as the starting point for adoption. Reference recipes and educational work may be developed independently without changing the candidate.
+- Use published v0.8.5 as the current adoption baseline; preserve the separate 0.8.6 multi-architecture candidate and qualify it through its own process. Prioritize the v0.8.7 contract refinement described below. Reference recipes and educational work may develop independently without changing a frozen candidate.
 - Explore the adoption potential of that contract before expanding the controller. Learn from real installation and integration obstacles. Prefer changes to examples, documentation, runners, CLI and clients wherever they solve the problem.
-- After this adoption work, decide from evidence whether an intermediate release is necessary or whether to proceed towards the first stable 1.0 release. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
+- Evaluate adoption evidence and the prioritized contract refinement before proceeding toward stable 1.0. Stability, compatibility, usability and reproducible qualification take precedence over feature count.
 - Product opportunities are unscheduled and generally intended for consideration after stability is established. **Intelligent Planning & Drift** is the sole strategic initiative worth evaluating for earlier delivery if concrete adoption evidence justifies it; it is not a release gate. All other opportunities require their own prioritization and review.
 - Keep the ecosystem modular, preserve the execution contract and existing governance, and distinguish observed results from unknown or unverified behavior. No change of roadmap priority changes authorization, policy or qualification requirements.
+
+## Next release priority — v0.8.7: Contract Refinement & API Readiness
+
+**Maintainer direction (2026-12-28):** prioritize a contract and adoption refinement release with the 0.8.6 multi-architecture publication independently paused. This is the maintainer's scoped development direction, not a shipped capability or a release date. The public compatibility baseline is [v0.8.5](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5). Do not change the paused 0.8.6 candidate or its qualification. Qualify v0.8.7 using the official delivery process available at that time.
+
+**Goal:** simpler human-authored intents, a consistent Kubernetes API, a predictable status, and an additive transition to `iacstack.io/v1beta1`, while preserving the existing orchestration, governance, integration and state ownership model. Adoption remains the guiding strategy.
+
+### A. Source reference and intent ergonomics
+
+- `spec.sourceRef.repository` remains required. Make `sourceRef.path` optional, so omitted or explicitly `.` selects the repository root; an explicit subdirectory selects only that directory. Document the current behavior (0.8.5 requires `path` and rejects `.`) separately from the proposed behavior. Preserve the validation, source/target restrictions, effective revision pinning and workspace boundaries.
+- The Designer must determine a canonical root representation across CRD defaulting, reconciliation, intent serialization, registered workflow/runner, CLI and clients. Do not assume Kubernetes defaulting alone makes an existing workflow understand a new value. Preserve canonical explicit non-root paths and legacy behavior. Omitted and explicit root should agree for an otherwise identical intent; editing a CR may change its generation and must not reuse approvals or execution identity belonging to a different revision or target.
+- A selected Git directory is not necessarily a runnable Terraform root configuration. Use pinned, runnable upstream VPC and EC2 examples where inputs, outputs, provider/backend settings and prerequisites fit. If an example needs a separate composition entry point, explain the distinction; do not assume selecting the root substitutes for invoking a child module. Do not hard-code VPC, EC2, AWS, or Nginx in a generic workflow.
+- Keep existing public field names and types; refine descriptions, defaults, optionality, validation consistency and examples, not the overall model. Review `workflowRef`, typed JSON `inputs`, `outputs`, `inputRefs`, `executionData`, `dependsOn`, `allowedOverrides`, `reconciliation`, `lifecycle` and `suspend`. Preserve optional fields and existing defaults unless the design demonstrates a compatible, necessary correction.
+- Distinguish execution intent from runtime evidence: declared public outputs and native JSON input bindings preserve type and provenance. `executionData` is informational, not authorization, policy, input or a trigger. Keep the existing allowlists, bounds, freshness, same-namespace references, and explicit dependency edges. `checkOnOutputChange` is a read-only check when supported, not an implicit Apply. Preserve behavior of RunRequest, CheckRequest, RetryRequest and ReconcileRequest; no new operations.
+
+#### Optional `pipelineRef` alias (maintainer priority, 2026-12-28)
+
+The published [0.8.5 Tekton intention](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/tekton-lab/pvc-stack.yaml) uses:
+
+```yaml
+spec:
+  workflowRef:
+    name: tekton-hello
+```
+
+Offer `pipelineRef` as an optional equivalent spelling in the proposed API, for engineers who prefer Tekton terminology:
+
+```yaml
+spec:
+  pipelineRef:
+    name: tekton-hello
+```
+
+- Preserve `workflowRef` and the existing optional-default behavior. When either field is present, use the same object shape, name validation and authorized integration lookup. Neither spelling selects or forces an engine: both reference the same registered Argo/Tekton integration. Do not introduce a second registry, routing model or executor.
+- Accept **at most one** of `workflowRef` and `pipelineRef`. Reject simultaneous declarations clearly rather than silently prioritizing one (including conflicting or identical names). Omission of both remains valid only where existing default-workflow behavior makes it valid; continue requiring an explicit reference in native-only installations where section H requires it.
+- Normalize to one effective canonical workflow reference before validation, authorization, execution identity and intent/wire serialization. Preserve existing `workflowRef` API and execution contract for legacy workflows/clients. The Designer must choose a compatible alpha/beta representation, conversion/defaulting/storage and rollback strategy; no lossy pruning or silent execution target change. Be explicit whether the alias is accepted in both served versions or supported in beta with lossless canonical alpha conversion. If the chosen representation cannot preserve old behavior, revise the design before implementation.
+- Test current alpha/beta `workflowRef`, proposed `pipelineRef`, omitted/default, both-present rejection, invalid/missing/unauthorized references, Argo and Tekton resolution, equivalent effective intent and distinct actual generation/attempt identity. Changing spelling must not change the selected engine or effective target; never reuse approval across an actual generation or attempt change solely because two names normalize alike. Exercise upgrade, downgrade/rollback, legacy clients, CLI validation and generated intent examples. Backstage/MCP continue emitting the canonical field unless a separately qualified client chooses the alias. No new required user edits or API operations.
+
+- **Audit every intent ingress and consumer**, not only the CRD: `kubectl iacstack` client/operator commands, CLI intent parsing/get/read, workflow registration/generation, contract validate/test, native and legacy execution decoding, request validation, canonical hashing, structured status/diagnostics, generated OpenAPI/client types, and all reference manifests/scripts that read the field. Ensure a manifest authored with either spelling behaves consistently across install, plan/approval/apply, check, retry, reconciliation and destroy where applicable. CLI must understand and validate the alias (not merely continue generating the canonical spelling). Update help, examples and bilingual docs, showing `pipelineRef` as an optional Tekton-friendly spelling rather than a different engine. Assess MCP and Backstage intent import/read/validation compatibility and coordinate separate client changes if necessary; no product is claimed compatible until tested against its actual release. Outbound generated intents remain `workflowRef` by default. Test both spellings with the same approved registered workflow and exact effective identity; reject duplicates/ambiguity at every entry point. Do not propagate a duplicate field into the existing execution contract or require existing users to change manifests.
+
+Illustrative **proposed** beta intent (requires a compatible registered workflow; module names/inputs are illustrative, not a qualified runnable configuration):
+
+```yaml
+apiVersion: iacstack.io/v1beta1
+kind: IaCStack
+metadata:
+  name: web-server
+  namespace: payments-uat
+spec:
+  sourceRef:
+    repository: https://github.com/org/terraform-ec2.git
+    version: v1.2.0
+    # path: modules/ec2  # optional; omit for root
+  workflowRef:
+    name: terraform-manual
+  inputs:
+    instance_type: t3.micro
+    environment: uat
+  dependsOn:
+    - name: network
+      checkOnOutputChange: true
+  inputRefs:
+    subnet_id:
+      stack: network
+      output: private_subnet_id
+  outputs:
+    - instance_id
+    - private_ip
+  executionData:
+    - ENVIRONMENT
+    - POLICY_RESULT
+  allowedOverrides:
+    instance_type:
+      enum: [t3.micro, t3.small]
+  reconciliation:
+    mode: Continuous
+    driftCheckMode: Reconcile
+    driftCheckSchedule:
+      cron: '0 2 * * *'
+      timeZone: America/Sao_Paulo
+    retryPolicy:
+      strategy: ExponentialBackoff
+      interval: 30s
+      maxInterval: 10m
+      maxRetries: 3
+  lifecycle:
+    deletionPolicy: Retain
+    destroy: false
+  suspend: false
+```
+
+A minimal intent should need only the resource identity and source reference, when the platform supplies a compatible default workflow. Native output references continue to require the supported ControllerClaimV1 integration; an arbitrary workflow name does not establish that capability.
+
+### B. Beta API transition and compatibility — mandatory acceptance
+
+- Offer `iacstack.io/v1beta1` for **all seven** CRDs: `IaCStack`, `IaCStackReconcileRequest`, `IaCStackRunRequest`, `IaCStackApproval`, `IaCStackClaim`, `IaCStackRetryRequest`, and `IaCStackCheckRequest`. Preserve the served `v1alpha1` API. Product SemVer and Kubernetes API versions remain independent.
+- Expected consumer experience for a compatible existing declaration: change only `apiVersion: iacstack.io/v1alpha1` to `iacstack.io/v1beta1`. Both versions represent the same Kubernetes object, not two objects. An API-version-only round trip must not recreate stacks, duplicate executions, change infrastructure identity, lose status/evidence, or reauthorize a previous approval. A genuine spec/revision/generation change still follows current execution and governance semantics.
+- Designer must document served/preferred/storage versions, conversion strategy, round-trip semantics and defaulting for each resource. Evaluate whether identical schemas and native conversion suffice or whether differences need explicit handling. Do not silently prune newer fields or lose the ability to represent an existing resource. In particular, reconcile beta root-path optionality with alpha's previously mandatory path and old components, and define behavior for both directions and mixed versions before implementation.
+- Map and preserve active/terminal requests, exact plan/artifact/review evidence, stack/attempt/workflow UIDs, generations, input/output provenance, retries and recorded effective inputs for governed destroy. Do not reinterpret an old grant or initiate an execution solely because an API representation changed.
+- Define a reversible storage-version and migration/rollback plan separately; do not change storage merely to advertise beta. Demonstrate upgrade from the released baseline, compatibility of existing API clients and old workflow/runner versions, round trips across both API versions, and rollback including any beta-created objects. If a data shape cannot safely be represented in the earlier release, document and prove the supported rollback boundary rather than promising lossless rollback without evidence.
+- Keep existing command aliases, workflow registration, wire contract, RBAC boundaries and approval/claim checks. Preserve existing object kinds, namespace scope, API paths and semantics for legacy clients. Do not bypass the release process or relax controls as part of API promotion.
+
+### C. Status/observability consistency
+
+- Review the public status schema and JSON/CLI presentation together. Make execution state, active attempt and closure, drift observation/pending/converged/unknown, and output/execution-data publication/freshness independently understandable. Maintain `observedGeneration` and explicit unknown/stale semantics.
+- Existing 0.8.5 presentation distinguishes execution and drift. Review whether independent condition types better express simultaneous truths; legacy condition interpretation, kubectl columns, JSON consumers and status selectors must remain compatible. Do not infer completed remediation from a historical false condition or from successful process exit alone.
+- Preserve public outputs and informational metadata only within their documented bounds and identity/freshness guarantees. Evidence is not a new authorization surface. Review schema, runtime validation, conditions, reason/message vocabulary and documentation across all seven CRDs.
+- Align CLI output and API-version selection, Backstage typed intent generation and read views, MCP contract validation/diagnostics and reference workflows. Component-specific code/version changes, if necessary, have their own review and qualification. Do not claim a client supports beta before its actual compatibility is verified.
+
+### D. Documentation and human adoption
+
+- Complete both EN/PT-BR API references, including `outputs`, `inputRefs`, `executionData` and `allowedOverrides` in the main field reference table. Clearly label mandatory fields, exact defaults, optional fields, types, limits, legal combinations and observable output/status examples. Document minimal and complete CRs side by side; teach the simplest correct authoring path first.
+- Preserve existing Quickstarts and paths, make beta examples runnable only after qualification and include how existing alpha manifests continue to work or migrate. Keep Terraform/OpenTofu and Ansible generic workflows independent of cloud and module-specific logic, with a pinned runnable Golden Path VPC → EC2 → Ansible (Amazon Linux 2023/SSM, health checks belong in the playbook, not Controller; cloud prerequisites are documented separately).
+- Explain product beta API maturity versus stable `v1`; no production/stability guarantee solely from naming. Document explicitly supported legacy clients and any rollback limits. Do not require customers to change their source code, Terraform state or existing workflow solely for this release.
+
+### E. Designer output and release acceptance
+
+1. **Design first:** inventory actual CRDs, API constants, client discovery, validation/defaulting, watches, RBAC, serialization, request/attempt/review binding, registered integrations, all reference docs and existing tests against the verified baseline. Produce compatibility matrix, proposed CRD/OpenAPI and status examples, conversion/storage strategy, migration and rollback notes, scoped implementation plan and test matrix. Present for review before implementation.
+2. **Contract tests:** all seven kinds via both served versions, unchanged field names/types/defaults and explicit root/omitted/subdirectory cases, version round trips, same-object identity and lossless representations; invalid inputs/paths continue to be rejected. Test distinct genuinely changed generations and no reuse of prior approvals. Confirm old non-root intent serialization and supported execution identity unchanged.
+3. **Lifecycle regression:** existing active plan awaiting approval across upgrade; approved/denied outcomes, suspended/drifting/unknown/ready/failed state, read-only check, on-demand/reconcile/retry requests, retries and governed destroy against previously bound state/inputs, active-execution exclusivity, retained resources and rollback. Verify no writes solely from an API-version conversion; preserve current authorization and evidence. Test mixed supported Controller, CLI and engine versions.
+4. **Kind:** Argo and Tekton with Terraform and OpenTofu; representative generic Ansible workflow and verification. Exercise actual packaged install/upgrade and rollback from the released baseline, including legacy alpha and new beta examples. Use reusable test fixtures and record immutable source, package, engine, runtime and evidence.
+5. **EKS:** separately qualify the composed runnable VPC → EC2 → Ansible web server against disposable lab resources, outputs/inputRefs and actual readiness, verification and governed cleanup. No EKS/AWS execution without the maintainer's authorized lab scope and cost/cleanup plan. Keep recorded Kind evidence separate from EKS. If a reference cannot yet be qualified, report the actual limitation; no release claim based on a mock.
+6. **Release:** normal G1 design/distribution review, G2 acceptance of exact staged artifacts, then promotion without rebuilding according to the existing release process. Include CLI/Helm/images already supported by the prior release, legacy API and client compatibility matrix, release notes, bilingual docs and evidence. Do not alter the frozen 0.8.6 candidate, waive gates or publish before acceptance.
+
+### F. Lean CLI distribution and artifact-specific licensing (maintainer priority, 2026-12-28)
+
+- Start the 0.8.7 development stream independently of the paused 0.8.6 multiarchitecture candidate; use the verified public 0.8.5 behavior as the compatibility baseline and account for the official delivery pipeline when it is available. Do not modify prior archives, tags or historical source licenses.
+- Audit the actual contents of all six published kubectl plugin ZIPs. The 0.8.5 packager calls `scripts/collect-licenses.sh` for `./cmd/iacstack`, and the collector currently copies the whole repository `LICENSES/` tree and recursively searches entire dependency module directories. This can pull historical AGPL notices, Docsy assets, Terraform/OpenTofu engine notices and unrelated upstream subtrees into a standalone Go CLI package even when those materials are not distributed in that ZIP. Confirm against the built binary, exact target-specific Go dependency graph and actual linked/embedded assets, rather than deleting by filename or perceived vendor.
+- Design a small, consistent archive layout: one executable, project LICENSE/NOTICE, a compact artifact-specific third-party notices collection (consolidated where the applicable terms permit, retaining full required text, attribution, source and patent notices), and only necessary build/provenance metadata. Consider relocating build/provenance metadata outside the user-extracted payload only if integrity and downstream verification remain equivalent. Keep the checksum manifest and Krew compatibility intact. No historical licensing snapshots, unrelated engine/tool/website files or duplicate material in this ZIP unless its actual contents require them. Keep the historical LICENSES files in source control and maintain separate notices for controller images, runners, website and other distributions.
+- Use target-specific, reproducible dependency inventory and explicit per-component mapping. Verify whether packages such as Kubernetes OpenAPI and Prometheus are actually linked before classifying any notice as redundant. If any applicable third-party obligation is uncertain, retain the relevant notice pending review; no blanket removal or relicensing, and no removal of a required notice just because the project-owned code is Apache-2.0.
+- Update packaging and package-specific tests together; do not weaken archive integrity, verification, source provenance or license checks. Review the current `.github/ci/release-cli.py`, `scripts/collect-licenses.sh`, `tests/licensing/`, Krew manifest and new delivery integration. Avoid introducing a separate release pipeline.
+- Compare actual extracted file trees and sizes before/after for all six OS/architecture combinations, record included/excluded notices and reasons, verify no extraneous archive paths or missing required notices, verify checksum and manifest, and test extraction/installation, CLI version and smoke commands on available target architectures. Keep non-executable checks distinct from native runtime tests. A lean archive is accepted only after compliance review of the actual artifact and the normal release qualification process. 
+
+### G. Kubernetes-style CLI operator UX (maintainer priority, 2026-12-28)
+
+**Goal:** enable a platform engineer to discover status, inspect the exact reviewable plan and explicitly approve or reject it using only `kubectl iacstack`, without JSONPath, jq or knowledge of CRD internals. Scope is presentation, usability and backward-compatible CLI interfaces; no new reconciliation, authorization or execution behavior.
+
+- Inventory the current commands, flags, stdout/stderr, exit codes, stable JSON fields, existing fixtures and documented consumers before editing. The released 0.8.5 operator has `status` JSON and current review artifact verification, and the existing `--raw` option is for logs; do not assume plan raw or YAML output already exists. Keep existing scripts, aliases, flags, credentials, namespace selection, and structured serialization compatible.
+- Use uppercase table headings (NAME, PHASE, DRIFT, APPROVAL, REASON, AGE), Title Case detail labels (Execution Phase, Review Binding), uppercase acronyms (UID, ID, API, URL, PVC), and existing status values and JSON field names. New structured fields, if essential, follow camelCase and are additive. Align with dynamic tabular widths, indentation and terminal-safe rendering; no color dependency, emoji, fixed spacing, decorative banners, or table wrapping that corrupts values. English operator messages.
+- Make human-readable `status NAME -n NAMESPACE` a compact kubectl-get-style row with execution phase, independent drift observation, approval state, reason and age (define AGE as stack creation age; execution age, if provided, must be separately labeled). Display Next Action only if actually actionable, scoped to the selected stack/namespace. Missing values use a consistent neutral marker; unknown/stale must never appear as healthy or successful. Preserve the exact old detailed textual output via an explicitly documented compatibility mode where necessary; retain existing JSON contract and consider `-o wide` as an optional extension, not a new requirement. Audit plain-text consumers, quickstarts and scripts before changing defaults.
+- Provide `describe NAME -n NAMESPACE` as a vertical, grouped view (identity, execution, workflow, approval/review binding, retry, drift, dependency/output provenance where currently available). Retain all existing detailed status information and distinguish active from past attempts. No speculative fields.
+- Present a closed review as Closed only when its internal reason proves closure; distinguish current, expired, identity changed, unknown/incomplete and invalid. Keep internal state, reason, identity, security decisions and JSON unchanged. Closure is not equivalent to a valid approval.
+- For interactive `plan NAME -n NAMESPACE`, preserve the verified Terraform/OpenTofu plan contents and append the exact Plan ID, approval state and complete, copyable approve/reject suggestions only after the displayed artifact and review identity are validated and currently actionable. Include required contract fields when applicable (show clearly marked placeholders for operator-provided fields rather than inventing values). Never select a newer plan, auto-approve, substitute an old attempt or suggest approval for expired, invalid, closed or unverified plans. Retain identity binding to the actual plan, attempt, execution, workflow and target; do not reimplement or bypass existing authorization. Distinguish historical readable plans from currently approvable plans. Retain byte-for-byte raw plan output for scripts through a documented mode and preserve the original stdout behavior for non-interactive consumers as appropriate; route auxiliary information separately when needed.
+- Audit `steps`, `logs`, `approve`, `reject`, `version`, `fleet`, `history`, `retry`, `impact`, `check`, run requests, workflow/contract/generator commands and help. Use simple tables for steps (NAME, PHASE, DURATION) and preserve raw external content, exit codes and error streams. Reuse existing presentation components and standard library; avoid unrelated CLI abstractions, dependency growth and feature expansion.
+- Test golden snapshots and machine-readable compatibility for pending, running, manual approval, success, rejection, failure, drift, expired/closed/identity-changed reviews, unknown/incomplete observations, missing optional fields, wide identifiers, and terminal/non-interactive streams. Include negative tests for stale plan/revision/attempt or changed identity; no action suggestion or implicit decision. Test raw output byte equality and existing structured JSON consumers. Keep any YAML/output format not already supported as optional separately justified design.
+- Update CLI help, README, bilingual CLI reference/Quickstarts, examples and v0.8.7 changelog. Coordinate documentation with the active documentation work rather than overwriting its branch. Qualification must demonstrate the interactive end-to-end status → plan → explicit approve/reject using the actual displayed Plan ID → status → describe flow (no JSONPath or jq), as well as continued legacy automation and the actual packaged binary. Report before/after examples and verified test results. No automatic publication or modification of the paused 0.8.6 candidate.
+
+### H. Native Argo workflows by default in Helm
+
+**Target for fresh v0.8.7 installations.** Install the controller without `-f`. Let operators publish compatible Argo WorkflowTemplates separately with `kubectl apply`. Stack authors choose a template by its Kubernetes name in `spec.workflowRef.name`. Adding another compatible template requires no Helm upgrade.
+
+#### Chart defaults
+
+The [v0.8.5 values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/charts/iacstack-controller/values.yaml) and [main at 58a538c](https://github.com/iacstack/iac-stack-controller/blob/58a538c6bae1f5841fdc5d273c712a3741d73e4f/charts/iacstack-controller/values.yaml) are identical, although main identifies the chart as 0.8.6. Keep the deployment, image, controller identity, watch scope, concurrency, election, logging and resource defaults. Replace the bundled static alias with native discovery for new installs. Use the following public Helm values for new installations.
+
+```yaml
+replicaCount: 2
+image:
+  repository: ghcr.io/iacstack/iacstack-controller
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+
+controller:
+  watchAllNamespaces: true
+  stackNamespace: ""
+  workers: 4
+  leaderElection: true
+
+argo:
+  namespace: argo
+  serviceAccountName: iacstack-runner
+
+defaultWorkflow: ""
+workflows: []
+nativeWorkflows: []
+
+logLevel: info
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+```
+
+#### Installation and placement
+
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.8.7 -n iacstack-system --create-namespace --wait
+```
+
+- Helm `-n` chooses the controller release namespace. An empty `controller.stackNamespace` resolves to that namespace for the leader election lease and, when cluster-wide watch is disabled, the single watched namespace. With the default watch, a stack author can choose any existing namespace using `kubectl apply -n dev -f stack.yaml` when the manifest omits `metadata.namespace`.
+- `argo.namespace` selects the WorkflowTemplate and Workflow namespace. Default to `argo`. For an existing installation in `argo-workflows`, append `--set argo.namespace=argo-workflows`. Allow `--set argo.serviceAccountName=terraform-runner` independently. Render the controller's Argo RBAC in the effective workflow namespace. These options do not install or relocate Argo.
+- `serviceAccount` configures the controller identity. `argo.serviceAccountName` identifies the externally managed runner account in the Argo namespace. Keep WorkflowTemplates, runner RBAC, state storage and infrastructure credentials outside the chart. The infrastructure module determines its deployment targets.
+
+#### Effective controller configuration
+
+On fresh installs with no explicit integrations, the chart must generate the following profile from the two `argo` values. The empty lists above represent user overrides. Users should never have to supply both this profile and the shorthand.
+
+```yaml
+nativeWorkflows:
+  - engine: argo
+    stackNamespace: "*"
+    namespace: argo
+    serviceAccountName: iacstack-runner
+```
+
+- The wildcard is a proposed v0.8.7 feature. v0.8.5 requires an exact stack namespace. Match only namespaces inside the controller's watch scope. A wildcard never expands the workflow namespace, runner identity or watch scope.
+- Explicit `workflows` or `nativeWorkflows` lists take precedence over shorthand generation. Do not inject an additional global profile into restricted, legacy or Tekton configurations. Allow operators to declare a global profile alongside exact overrides explicitly. Reject duplicate scopes. Keep explicit static aliases first, then exact native profiles, then a global fallback. A failed lookup or validation within an exact profile must stop there.
+- In native-only mode require `spec.workflowRef.name` and resolve it against the selected profile. No template named `iacstack` is required. Document who can publish templates and which stacks may use the shared runner.
+
+#### Preserve the execution contract
+
+The v0.8.5 chart ships one implicit default alias, `iacstack`, with `namespaceMode: stack`, template `iacstack`, account `iacstack-executor` and `contract.authorization: true`. Its input and output keys already use the current contract. The values map those roles to Argo parameter names. Preserve the following mappings for existing integrations and use the [native defaults](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/internal/controller/native.go) for new native templates.
+
+| Contract role | v0.8.5 bundled alias | Native Argo default |
+| --- | --- | --- |
+| `input.intent` | `intent` | `intent` |
+| `output.executionProgress` | `execution-state` | `execution-progress` |
+| `output.authorizationRequest` | `authorization-request` | `authorization-request` |
+| `output.executionResult` | `execution-result` | `execution-result` |
+| `output.executionBinding` | `resolved-source` | `execution-binding` |
+| `output.approvalRequest` | Unmapped | `approval-request` |
+
+Keep technical authorization enabled, preserve controller claims and review digest verification, and retain explicit human decisions for templates that request approval. Technical authorization alone does not request manual approval. Native users should not need to repeat these mappings in Helm.
+
+#### Acceptance and migration
+
+- Verify rendered values, controller RBAC and execution on Kind with the packaged chart and Argo in `argo` without `-f`. Repeat with a different release namespace, Argo namespace and runner account using the flags above. Check that no controller binding remains in the wrong namespace.
+- Apply runner resources and a Git-backed Terraform template separately. Run NGINX from one stack namespace, approve the plan through the CLI and verify drift repair from five replicas to two. Add a second template and run a different stack from another namespace without changing the Helm release.
+- Test exact overrides, missing templates, duplicate profiles, restricted watches, explicit static aliases and Tekton. Preserve default alias selection, active attempts, state isolation and namespace profiles during upgrades and rollback. Include installations relying on implicit v0.8.5 defaults. Require an explicit migration before changing an existing execution target or identity. This feature leaves cross-namespace resource binding out of scope.
+- Update the chart reference and both Quickstart languages. Align the Argo install, runner resources, bindings, PVCs and templates with `argo` before removing the temporary `-f` line. Keep a documented override for labs using `argo-workflows`. Leave the published v0.8.5 procedure usable until the new chart is available.
+
+### I. Runner-provided execution context for Argo and Tekton
+
+**v0.8.7 goal.** A pipeline author can run a script that reads the stack name, source and operation directly from its environment. The runner prepares that environment for each step that receives the [execution intent](iacstack-execution-contract.md). No user-maintained `context.sh`, JSON parsing or shell exports from a previous container are required.
+
+#### Proposed environment
+
+| Variable | Value from the validated request |
+| --- | --- |
+| `IACSTACK_STACK` | `intent.stack` |
+| `IACSTACK_NAMESPACE` | `intent.namespace`, the namespace of the stack |
+| `IACSTACK_OPERATION` | `intent.operation` |
+| `IACSTACK_REPOSITORY` | `intent.sourceRef.repository` |
+| `IACSTACK_MODULE_PATH` | `intent.sourceRef.path` using the root convention in section A |
+| `IACSTACK_VERSION` | Requested `intent.sourceRef.version`, empty when omitted |
+| `IACSTACK_INTENT_HASH` | Validated request field `intentHash` |
+
+The requested version and the resolved Git revision are distinct. Honor `pinnedReference` on retries, drift checks and destroy. Keep typed inputs in the existing JSON contract. Expose only the documented fields, pass values as data without shell evaluation, and keep credentials and arbitrary inputs out of the automatic exports.
+
+#### Responsibilities
+
+| Owner | Responsibility |
+| --- | --- |
+| Controller | Deliver the intent, coordinate lifecycle and enforce the existing approval and claim contract. |
+| Runner and execution CLI | Decode and validate the intent and execution identity, populate the step environment, and provide shared operations to compute and verify the plan ID against the saved plan, revision, target binding and intent hash. Revalidate before claiming authorization. Environment variables alone cannot authorize apply. |
+| Backend scripts | Configure PVC or S3, isolate state and verify the effective target binding. |
+| Tool scripts | Run validation, plan, apply or destroy, and verify the result with Terraform or OpenTofu. |
+| Workflow | Order the steps, mount the shared workspace, select the backend and route policy, review and authorization decisions. |
+
+#### Acceptance and follow-up
+
+- Exercise separate plan and apply containers on Argo and Tekton, including workflows that override the image entrypoint. Verify identical context for one execution without sourcing a helper. Cover explicit and omitted versions, root and subdirectory paths, and pinned retries. Preserve `INTENT`, `iacstack intent read`, `iacstack intent get` and existing workflow identities.
+- Reject invalid identities and changes to the plan, revision or binding before mutation. Verify that approval, review digest, claim and rejection behavior remain compatible with v0.8.5.
+- **After v0.8.7 ships**, migrate the Kind and EKS Quickstarts on both engines to the qualified runner. Remove `context.sh` only after verifying equivalent checks, update both documentation languages and retain the working v0.8.5 examples for older runners.
+
+### J. Execution CLI and plan review on Argo and Tekton
+
+**v0.8.7 decision.** Keep the existing storage model. Move engine-specific review publication and result formatting into the `iacstack` execution CLI shipped in the runner. Extend the existing `iacstack approval request` and execution result paths compatibly. Keep `kubectl iacstack plan` as the operator's verified reader. The controller coordinates decisions without reading the private review payload.
+
+#### File sharing and review storage
+
+The [Kind and EKS Quickstart manifests](https://github.com/iacstack/iac-stack-controller/tree/ebf5c8f6cc2ea77e103e9c6ed98c99cc676c5b9a/website/static/examples) already share files between plan and apply on both engines. Preserve a dedicated working volume per execution for the pinned scripts, module checkout, working files and saved binary plan (`change.plan`). Apply must reuse the exact reviewed plan. Keep durable Terraform state separate, on the Kind state PVC or in the EKS S3 backend.
+
+| Engine | Internal files | Text shown to the reviewer | Workflow responsibilities |
+| --- | --- | --- | --- |
+| Argo Workflows | Workflow PVC mounted at `/workspace` | Workflow artifact `plan-review-text` | Declare mounts, output parameters, artifact and suspend step. |
+| Tekton Pipelines | PVC-backed `work` Workspace mounted at `/workspace/work` | Immutable Kubernetes Secret per run, limited to 512 KiB of review text | Bind the Workspace, declare Task Results for metadata and use the approval gate. |
+
+The immutable Secret is an IaC Stack integration choice. The execution CLI should prepare the Argo outputs or publish the Tekton Secret and return its UID, review digest and plan identity through the existing signal. Keep state, credentials and binary plans out of review artifacts and Task Results. Preserve the [review verification rules](managed-approval.md), scoped access and explicit approval before apply. Defer optional external review stores such as S3 or MinIO beyond v0.8.7.
+
+#### Acceptance and migration
+
+- Run the same tool scripts with both engines. Verify that separate plan and apply pods reuse the checkout and saved plan within a run and that retries have isolated workspaces. Verify `NoChanges` without a pending review, rejection without apply and approval followed by the existing authorization claim.
+- Confirm the operator can read and approve only the matching review. Test missing artifacts, a replaced Secret with the same name but a different UID, digest mismatches and a denied read. Stop before approval if verification fails.
+- After v0.8.7 ships, migrate both Quickstarts alongside section I. Retire redundant engine-specific plan, review, publish and signal scripts only after verifying equivalent behavior on Argo and Tekton.
+
+### K. Configurable reference-runner tool versions (maintainer priority, 2026-12-28)
+
+**Goal:** decouple updates to the main automation tools from the IaC Stack runner image release cycle, with a tested, pinned default version installed at execution time. This is an optional capability of the reference workflows and runners, not a Controller feature or new mandatory CRD field.
+
+| Reference runner | Workflow configuration | Default |
+| --- | --- | --- |
+| Terraform | `TERRAFORM_VERSION` | Exact, qualified Terraform CLI version selected by runtime preparation |
+| OpenTofu | `OPENTOFU_VERSION` | Exact, qualified OpenTofu CLI version selected by runtime preparation |
+| Ansible | `ANSIBLE_CORE_VERSION`, `ANSIBLE_RUNNER_VERSION` | Exact, mutually compatible qualified Core and Runner versions selected by runtime preparation |
+
+- Keep version selection in the engineer-owned, versioned workflow or runner configuration, not among Terraform module inputs or arbitrary new intent fields. An omitted variable selects the documented, pinned default in the reference workflow/runner configuration. Whether default or explicitly selected, install the requested tool at runtime without building or releasing a new image. The reference runner images do **not** embed Terraform CLI, OpenTofu CLI, Ansible Core or Ansible Runner. They contain only the IaC Stack execution CLI and the generic prerequisites required to fetch, verify, install and run the tools. For example, `TERRAFORM_VERSION=1.17.2` is an illustrative workflow setting, not a required version for all consumers. Do not implicitly resolve `latest`, auto-upgrade or fall back to some other version on errors.
+- Maintain separate Terraform, OpenTofu and Ansible reference runner profiles and their default non-root behavior; share the minimal base where suitable. Keep previously released image tags intact and support existing custom/preinstalled tool images as an explicit alternative, not the new reference default. The IaC Stack execution CLI stays pinned to the compatible runner image and contract. Git, Bash, jq, Python and OS dependencies remain normal image dependencies; provider plugins, playbook roles, collections and cloud-specific Python packages are still declared by the existing automation. Defer optional AWS CLI/Azure CLI dynamic versions to a later use case.
+- Prefer a small shared preparation mechanism, with official Terraform and OpenTofu distributions and pinned Python packages for Ansible Core and Runner in an isolated writable virtual environment. There is no requirement to depend on tfenv or tofuenv. Validate exact version/architecture, official artifact integrity, package provenance and compatible Python/Ansible dependency resolution. Install without root or changing the immutable image or global system environment; fail clearly when the chosen version is unavailable, untrusted or incompatible. The default path requires access to the official distribution sources or an approved mirror. Optional verified caches or an approved offline mirror may avoid repeated network downloads, but preparation and selection still occur at runtime. No mandatory paid service, arbitrary download source, implicit latest, unverified payload or fallback to a preinstalled version.
+- Resolve and verify the effective tool version and binary/package identities before planning or checking. Record them with the actual execution metadata and retain them through separate plan/apply containers, review, approval, authorization, retries and governed cleanup/destroy, as applicable to the existing contract. Use the same verified toolchain and saved binary plan across plan/apply; do not allow a change of environment, tool version, binary digest or dependency lock to silently reuse earlier authorization. Ansible check/apply similarly use the same qualified versions and dependency set. Preserve requested source version versus tool version as separate concepts. No new cross-step mutable global cache; if caching, key by tool, exact version, architecture and verified digest and check integrity on reuse.
+- Integrate preparation with the explicit step-launcher contract in section I; all participating Argo/Tekton containers must see the effective immutable execution toolchain, including when a workflow overrides the image entrypoint. Enforce exact, validated versions through the existing workflow/configuration and current authorization boundary; environment variables alone are not authorization or a mechanism to bypass it. Support AMD64/ARM64 where artifacts exist; keep custom images and direct legacy execution paths usable. Do not introduce cloud storage/cost or new Controller configuration for this reference feature.
+- Keep image scanning, applicable licenses/notices, SBOM/provenance and release qualification. Removing the four tool payloads from the reference image removes that embedded software from its image inventory, reducing the need for image rebuilds when a tool version changes. It does not guarantee zero vulnerabilities: the runtime-selected tools and dependencies must also be assessed, and the base image still needs security updates. Inventory and preserve applicable notices for downloaded components as part of the effective runtime payload. Do not claim an execution is safe solely from the base image scan.
+
+**Reference versus production runner:** runtime download and installation are intentional adoption conveniences. Document clearly that they can increase workflow startup/execution time and depend on the availability of approved artifact sources. For production workloads, recommend an organization-owned runner image with explicitly selected, preinstalled, tested dependencies and tool versions, pinned image digest, routine security maintenance, and the same IaC Stack execution contract; this is guidance, not a mandatory architecture. The reference runner remains available for flexible evaluations and other appropriate use cases.
+
+#### Documentation disclaimer (EN/PT-BR)
+
+Use the following visible notice in the relevant reference-runner and Quickstart documentation after v0.8.7 qualification; do not imply that this behavior is already available in v0.8.5.
+
+**EN**
+
+> **Reference runners:** These images are designed to simplify adoption and experimentation. Terraform, OpenTofu, Ansible Core and Ansible Runner are downloaded and installed at execution time, using the configured versions. This can increase workflow execution time and requires access to an approved distribution source or verified cache. For production environments, we recommend using a dedicated, versioned runner image with the required tools and dependencies already installed, tested and maintained by your platform team. IaC Stack supports both approaches through the same execution contract.
+
+**PT-BR**
+
+> **Runners de referência:** Estas imagens foram criadas para simplificar a adoção e a experimentação. Terraform, OpenTofu, Ansible Core e Ansible Runner são baixados e instalados em tempo de execução, conforme as versões configuradas. Isso pode aumentar o tempo de execução do workflow e exige acesso a uma fonte de distribuição aprovada ou cache verificado. Para ambientes produtivos, recomendamos utilizar uma imagem de runner dedicada e versionada, com as ferramentas e dependências necessárias já instaladas, testadas e mantidas pelo time de plataforma. O IaC Stack suporta as duas abordagens por meio do mesmo contrato de execução.
+
+**Acceptance:** demonstrate (a) inspect each new image to prove all four tool payloads are absent before runtime and execute with its pinned default installed by Prepare, (b) run two distinct verified tool versions using the same immutable reference image digest, (c) separate plan/apply (or Ansible check/apply) steps reusing the selected exact toolchain, (d) safe failure for unsupported/invalid versions and integrity mismatch, (e) no reuse of approval when the plan/toolchain identity changes, (f) isolated retries and compatibility with already-managed state/credentials, (g) exact version reporting and ARM64/AMD64 as supported, and (h) no regression of the legacy workflow or the default path. Cover Terraform, OpenTofu, Ansible Core and Ansible Runner with unit/fixture and applicable Kind tests. Update both reference guides and runner documentation with a one-variable example, runtime network prerequisites, safe pinned runtime defaults, optional verified cache/offline mirror and the existing custom image alternative. Keep the existing official delivery flow; no independent publication or automatic release.
+
+### L. Integration and operational diagnostics (maintainer priority, 2026-12-28)
+
+**Goal:** help a new operator identify configuration problems before the first real execution, and help an existing operator understand what happened and what to do safely. Both experiences belong primarily to the `kubectl iacstack` operator CLI. Reuse deterministic observations and current contract validation, not an AI service or new infrastructure executor. The Controller or runner should change only if necessary to expose accurate, bounded diagnostics; do not change execution or authorization semantics.
+
+#### First-execution integration diagnosis
+
+- Evaluate a small read-only `kubectl iacstack doctor` command or extension of existing contract validation; select the simpler compatible interface during design. Accept the operator's explicit namespace and target workflow/profile. Display actionable pass/warn/fail/unknown observations of installed CRDs and served API compatibility, controller availability, engine and workflow/template registration, expected namespaces, runtime ServiceAccount, workflow contract, relevant roles/permissions and workspace/storage prerequisites. Reuse existing `workflows`, `contract validate/test` and Kubernetes discovery; do not claim an actual cloud permission, runtime connection, workload identity or network path was verified from manifests alone.
+- Explain what was checked, the observed failure and how to correct it. Distinguish NotFound, Forbidden, incompatible, not configured and unavailable/unverified. Avoid duplicative command output. Respect the caller's Kubernetes RBAC and namespace scope, no escalation, no resource creation, no apply, no secrets/token contents, no disabling auth, no paid infrastructure. For environment checks that cannot be read or established, say Unknown and suggest the relevant authorized verification.
+- Cover a clean Kind install, missing engine/controller/CRDs, wrong namespace, missing workflow, malformed/incompatible contract, missing runner account, forbidden reads and unavailable dependencies. Include both engines and explicit fixture-based negative cases; verify that the diagnostic itself never mutates resources.
+
+#### Operational diagnosis
+
+- Extend section G's compact `status` and detailed `describe` using real, sanitized recorded evidence; identify the current attempt, failing stage/step and category, cause when actually known, and the next safe read-only or explicitly authorized action. Distinguish a missing/forbidden or failed parameter read from an invalid contract; distinguish preparation/validation, dependency blocked, policy denied, review expired, authorization blocked, actual tool failure, confirmed terminal result, and uncertain external outcome after a claim. Preserve status values, exact reason/evidence and JSON compatibility; don't invent causes or interpret an absent signal as failure or success.
+- Show effective tool version, resolved source/module revision and applicable provenance when actually observed (sections I–K), not merely the requested values. Preserve privacy, bounded diagnostics, RBAC and no raw credentials, state or sensitive plan output. No new result schema unless needed for a demonstrated gap; any additional evidence is optional, bounded and backward compatible.
+- On uncertain outcome, recommend observing the intended target and existing execution evidence before any retry; only suggest existing RetryRequest/ReconcileRequest or explicit approved actions when permitted by the actual state and contract. Never auto-retry a potentially mutating operation, grant approval, force-unlock state or claim remote resource truth without a verified result. Do not broaden the CLI authority.
+- Ground fixtures in actual [LAB-005 adoption results](https://github.com/iacstack/iacstack-labs/blob/1fca10b26b7522455c488652180f2f314f322938/reports/LAB-005/web085-281509.md): a parameter-reading error surfaced as contract invalid; an Ansible runner failure after claim was recorded as OutcomeUncertain and required operator verification before a new reviewed attempt. Include successful, rejected, technical error, uncertain result, missing/stale evidence and insufficient-RBAC cases. Keep CLI output actionable and deterministic; use golden tests and compatibility tests, plus real local Kind evidence for the supported workflows. Update English and Portuguese CLI/adoption guides after qualification. Backstage/MCP may later consume compatible diagnostic evidence independently, without expanding this release's acceptance into client reimplementation.
+
+**Out of scope:** novel automation engines, new operations/CRDs, new policy packs, new commercial features, cross-namespace binding, implicit cascading Apply and unrelated refactors. Do not make all future 1.0 opportunities prerequisites for 0.8.7. Success is an understandable beta API with verified backward compatibility and no unintended change in infrastructure or governance.
+
+See the pinned [0.8.5 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/config/crd/iacstack.yaml), [API reference](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/content/docs/reference/iacstack-api.pt-br.md), [execution contract](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/iacstack-execution-contract.md), [output ADR](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/docs/adr/0029-native-public-output-composition.md) and [release process](../RELEASE_PROCESS.md). All other product opportunities below remain unscheduled.
 
 ## Track 1 — Adoption roadmap
 

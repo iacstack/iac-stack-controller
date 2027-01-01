@@ -35,7 +35,7 @@ Per-stack gauges have cardinality proportional to the visible fleet. Each newly 
 
 CLI `list` and snapshots share `internal/fleet` condition selection and state mapping. Existing CLI JSON preserves its stale condition plus `conditionCurrent: false`/unknown metadata; the new gauge explicitly classifies stale data as unknown. Idle is additive and does not mean Ready/Verified or known drift. An individual request's success/drift must not establish global stack convergence. The existing legacy metric names, labels and meanings remain unchanged.
 
-## Controller v0.9.1 candidate
+## Controller v0.9.1
 
 `iacstack_drift_pending` retains the remediation latch. The dashboard uses `iacstack_drift_detected{namespace,stack}` for the current signal. A validated Detected sample yields 1, InSync yields 0, and unknown or absent summaries omit the series. The historical URL filter value `drifted` retains saved links. A current Check can make `iacstack_condition` report DriftDetected over a Ready base. Higher-priority blockers and review waits retain their own condition. Use `iacstack_composition_status_writes_total{phase="DriftDetected",reason="DriftDetected"}` to count committed writes. This counter does not measure active drift.
 

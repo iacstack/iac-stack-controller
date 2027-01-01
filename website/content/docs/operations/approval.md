@@ -6,6 +6,8 @@ weight: 6
 
 Creating an `IaCStack` or requesting reconciliation never grants approval. The workflow defines whether to apply directly, apply only if policy allows it, or wait for a person. A schedule or an external request cannot bypass that decision.
 
+**In v0.9.1**, `Approved` means the decision was accepted. If delivery is still pending, wait rather than approving again. `Awaiting authorization` means the workflow still needs technical permission to change the resource. [Check the decision and the outcome separately]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+
 | Mode | Who decides and where |
 | --- | --- |
 | Native Argo approval | The workflow stops at an Argo pause step (`suspend`). This is separate from the IaCStack's `spec.suspend`, which prevents new runs. An authorized operator resumes it through the Argo UI or Argo CLI. The UI is not required, but permission to operate that Workflow is. |

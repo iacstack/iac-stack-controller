@@ -5,6 +5,8 @@ description: Associe uma seleção de saídas a um Check somente leitura e encon
 weight: 3
 ---
 
+**Composition e impacto são independentes.** Uma Composition agrupa Stacks em um pedido. O Output Contracts V2 mostra se uma saída alterada afeta uma consumidora. Para explorar o primeiro caso, [crie duas Stacks no Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+
 [Confirme a descoberta de V2]({{< relref "/docs/platform-090" >}}). O exemplo usa stacks diretas em `payments` e independe de Composition. É preciso consultar a produtora e listar as stacks desse namespace. Uma listagem pode expor dados de outras equipes. Se o acesso for restrito, solicite uma consulta autorizada ao operador.
 
 ## Escolha o que observar

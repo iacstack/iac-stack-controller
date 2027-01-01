@@ -10,6 +10,8 @@ Um time precisa de um ambiente. Você já tem o módulo que cria esse ambiente. 
 
 O IaC Stack é uma central de controle open source para infraestrutura no Kubernetes. O time declara uma `IaCStack` com o workflow e os parâmetros. O controller confere as dependências, coordena cada tentativa e registra o resultado no mesmo recurso. O workflow executa seu módulo, playbook ou script e verifica o efeito da operação.
 
+Precisa entregar um ambiente inteiro? A plataforma pode reunir várias Stacks em uma oferta de catálogo. O time envia uma única `IaCStackComposition` com os parâmetros da oferta. O Controller cria as Stacks filhas e mostra o andamento do pedido. [Experimente com dois serviços no Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+
 ## Comece com uma automação
 
 1. **Integre o workflow.** O time de plataforma registra um `WorkflowTemplate` do Argo ou uma `Pipeline` do Tekton. Um [contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) define entradas e resultados. O time escolhe as ferramentas, a identidade do runner e as verificações.

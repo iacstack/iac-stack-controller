@@ -4,13 +4,11 @@ description: Acompanhe stacks, revise planos e consulte logs pelo kubectl.
 weight: 24
 ---
 
-[Controller v0.9.0 · Impacto das saídas e evidência após a coleta]({{< relref "/docs/platform-090/impact" >}})
-
 A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI interna do runner]({{< relref "/docs/reference/execution-cli" >}}).
 
 ## Como ler o estado operacional na v0.9.1 {#operational-status}
 
-Esta seção descreve a candidata v0.9.1. Durante a atualização, consulte o guia correspondente à versão instalada.
+Use a [CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) com o Controller da mesma versão. O exemplo abaixo usa uma Stack chamada `web-stack`. Para acompanhar duas filhas, siga o [Quickstart de Composition]({{< relref "/docs/getting-started/composition-kind" >}}).
 
 ```bash
 kubectl iacstack status web-stack -n iacstack-quickstart
@@ -24,17 +22,42 @@ NAME       STATUS                  APPROVAL  DRIFT    NEXT ACTION  AGE
 web-stack  Awaiting authorization  Approved  Unknown  Wait         5m
 ```
 
-O revisor aprovou o plano atual. O workflow ainda aguarda a autorização técnica. Em `describe`, confira a entrega da decisão em **Decision delivery**, a autorização em **Write authorization**, o encerramento em **Closure** e o efeito em **Effect**. Uma execução encerrada pode ter falhado. Se o efeito for incerto, verifique o recurso antes de considerar nova tentativa. Allowed indica permissão da política. Scheduled indica que o Controller já agendou outra tentativa.
+**Preciso aprovar de novo?** Não. Na linha acima, a pessoa já aprovou o plano. O workflow ainda aguarda autorização técnica para escrever. Compare as duas colunas:
 
-AGE mede o tempo desde a criação da Stack. A coluna CONDITION_AGE_SECONDS de `list` mede a idade da condição. Consulte a fase técnica em `kubectl get iacstacks -o wide`. Leia `.summary` no JSON da CLI ou `.status.summary` na API. Evidência ausente ou antiga mantém o campo afetado como Unknown. O traço indica que o campo não se aplica ou que não há ação.
+| STATUS | APPROVAL | O que fazer |
+| --- | --- | --- |
+| Awaiting approval | Pending | Revise o plano atual antes de decidir. |
+| Awaiting authorization | Approved | Aguarde a autorização de escrita. Não envie outro voto. |
+| Applying | Approved | Acompanhe a execução. A aprovação ainda não comprova o resultado. |
 
-Quando aparecer Detected, use `kubectl iacstack list --state drift -n iacstack-quickstart`. Confira DriftDetected, as contagens por filha e o responsável em `kubectl iacstack composition describe NOME -n NAMESPACE -o json`. Um bloqueio pode ter prioridade e coexistir com o desvio. Confirme a recuperação com uma observação atual In sync. Um pedido aceito reserva trabalho. Consulte `requests` para acompanhar o pedido e `history` para examinar a evidência retida pelo motor.
+Em `describe`, **Decision delivery** informa se a decisão chegou ao workflow. **Write authorization** mostra a autorização técnica. Confira **Closure** e **Effect** separadamente: uma execução encerrada pode ter falhado. Se o efeito for incerto, verifique o recurso antes de tentar de novo. **Allowed** indica permissão da política. **Scheduled** indica que o Controller já agendou outra tentativa.
 
-A tabela padrão também vale em pipes. Migre automações para `-o json` ou use `--legacy` para as chaves de suporte. Preserve o workflow e o processo de aprovação existentes. O [guia de campos e migração](https://github.com/iacstack/iac-stack-controller/blob/main/docs/operational-status-v0.9.1.md) cobre versões mistas, reversão e testes para consumidores.
+### Como identificar a Stack com drift
+
+Se aparecer `Detected`, liste as Stacks afetadas. Para uma Composition, substitua `NOME` pelo nome do pedido e confira as filhas, as contagens e a próxima ação.
+
+```bash
+kubectl iacstack list --state drift -n iacstack-quickstart
+kubectl iacstack composition describe NOME -n iacstack-quickstart -o json
+```
+
+Uma aprovação pendente ou um bloqueio pode ter prioridade sobre `DriftDetected` na fase da Composition. Para confirmar a recuperação, procure uma observação atual `In sync` na Stack.
+
+### O que vale como evidência
+
+- `AGE` mede a idade da Stack. `CONDITION_AGE_SECONDS` em `list` mede a idade da condição. Consulte a fase técnica em `kubectl get iacstacks -o wide`.
+- Leia `.summary` no JSON da CLI ou `.status.summary` na API. Dados ausentes ou antigos deixam o campo afetado como `Unknown`. Um traço indica que o campo não se aplica ou que não há ação.
+- Um pedido aceito reserva trabalho. Consulte `requests` para acompanhar o pedido e `history` para examinar a evidência retida pelo motor.
+
+A tabela padrão também vale em pipes. Migre automações para `-o json` ou use `--legacy` para as chaves de suporte. Preserve o workflow e o processo de aprovação existentes. O [guia de campos e migração](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/docs/operational-status-v0.9.1.md#migration-and-rollback) cobre versões mistas, reversão e testes para consumidores.
 
 ## Instalação e pré-requisitos {#install}
 
+[CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) · [Atualização do Controller]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
+
 [Instale a CLI v0.9.0 para Linux, Windows ou macOS]({{< relref "/docs/platform-090/installation#cli" >}})
+
+[Controller v0.9.0 · Impacto das saídas e evidência após a coleta]({{< relref "/docs/platform-090/impact" >}})
 
 **v0.8.5** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
 

@@ -12,6 +12,16 @@ Siga as setas contínuas da stack até o runner. Cada execução usa um motor. A
 
 O runner do exemplo usa Terraform ou OpenTofu. Outros workflows podem usar Ansible ou scripts. [Cron e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}#windows) controlam etapas diferentes do ciclo de vida.
 
+## Onde entra a Composition?
+
+O diagrama mostra a execução de uma Stack. Com **Composition** habilitada, o fluxo começa um passo antes:
+
+1. A plataforma publica uma oferta e fixa a versão e o digest do template. A squad envia uma `IaCStackComposition` com a referência e os parâmetros.
+2. No mesmo Controller, o reconciliador da Composition prepara as filhas e verifica suas identidades. Cada `IaCStack` segue o fluxo do diagrama, com suas próprias dependências e regras de aprovação.
+3. O pai reúne os resultados. Consulte `status.children` para localizar a filha afetada e `status.nextAction` para saber quem age. O pai não executa um segundo apply.
+
+A Composition é opcional e usa um [CRD alpha separado](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml). [Veja o fluxo no Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+
 ## Separação de responsabilidades
 
 | Componente | Responsabilidade |

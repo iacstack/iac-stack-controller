@@ -3,13 +3,22 @@ title: IaCStack API
 weight: 10
 ---
 
-[v0.9.0 · Optional alpha parent and child identity]({{< relref "/docs/platform-090/composition" >}})
+## What to inspect in v0.9.1
 
-**v0.8.5** The chart installs seven CRDs. Upgrade the schemas before enabling the new options.
+| Question | Resource and field |
+| --- | --- |
+| What is happening to this Stack? | Read `status`, `owner` and `nextAction` together in `IaCStack.status.summary`. |
+| Did the workflow receive the decision? | Compare `approval` (the vote) with `delivery` (the handoff). `authorization` and `effect` describe separate steps. |
+| Which child needs attention? | On the `IaCStackComposition`, check `status.phase`, `status.children`, `status.counts` and `status.nextAction`. |
+| Which consumers were affected? | Compare the producer’s `status.outputContractV2` with the consumer’s `status.dependencyImpactV2`. [See an example]({{< relref "/docs/platform-090/impact" >}}). |
+
+The summary is read-only. Missing or stale fields cannot establish success. [Read v0.9.1 status]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+
+[Composition]({{< relref "/docs/getting-started/composition-kind" >}}) uses an [optional v1alpha1 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml) in addition to the seven core resources. Enable it only with catalog and admission configured.
 
 ## Seven namespaced resources
 
-All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the controller. Permissions are separate for each kind. Grant only the verbs and namespaces required by the caller.
+All seven core resources in v0.9.1 serve `iacstack.io/v1alpha1` and `iacstack.io/v1beta1`. Storage remains `v1alpha1`. Scope permissions by kind and namespace.
 
 | Kind | When to use it |
 | --- | --- |
@@ -23,7 +32,7 @@ All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the con
 
 ## Fields of all seven CRDs {#fields}
 
-Expand a resource to inspect paths, types, allowed values and bounds from the 0.8.5 schemas. **Required** applies within the parent object when present. `[]` denotes an array element and `[key]` a map entry. Treat `status` as observed data. Open JSON is also subject to controller and workflow validation.
+Expand a resource to inspect paths, types, allowed values and bounds from the v0.9.1 v1alpha1 schemas. **Required** applies within the parent object when present. `[]` denotes an array element and `[key]` a map entry. Treat `status` as observed data. Open JSON is also subject to controller and workflow validation.
 
 Declare intent in `IaCStack`. Prefer the plugin for approvals, retries and checks so it fills in attempt identities. Reserve `IaCStackClaim` for the runner. The runner and engine communicate through a [separate execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 

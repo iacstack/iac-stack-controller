@@ -4,6 +4,15 @@ description: Atualize ou reverta o controller e preserve as IaCStacks e o state.
 weight: 17
 ---
 
+## Da v0.9.0 para a v0.9.1 {#upgrade-091}
+
+1. **Atualize primeiro a [CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) e os outros leitores.** A CLI nova reconhece as duas versões. Em scripts, use `kubectl iacstack status NOME -n NAMESPACE -o json`. A tabela padrão mudou mesmo com pipes. Para consultar as chaves antigas, use `--legacy`.
+2. **Atualize os CRDs antes do Controller.** Use os [schemas da v0.9.1](https://github.com/iacstack/iac-stack-controller/tree/v0.9.1/config/crd) e confira separadamente o CRD opcional se usa Composition. O Helm não atualiza automaticamente CRDs já instalados a partir de `crds/`.
+3. **Atualize o Controller** com o chart e a imagem publicados, preservando os valores revisados. Confira o contexto, o namespace e o resultado de `kubectl iacstack version`. Esse comando confirma a CLI, não a imagem em execução no cluster.
+4. **Confira uma Stack existente.** [Leia os status da v0.9.1]({{< relref "/docs/reference/operator-cli#operational-status" >}}). Se o resumo estiver ausente, não inicie outra execução só para preenchê-lo. Confira a geração observada e as evidências no [guia de migração e rollback](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/docs/operational-status-v0.9.1.md#migration-and-rollback).
+
+Os passos abaixo são para instalações anteriores.
+
 [Controller v0.9.0 · Retorno protegido à 0.8.7]({{< relref "/docs/platform-090/installation" >}})
 
 **v0.8.5** Use a mesma versão para o controller, o chart, o plugin e o runner. Para instalações novas, use o [guia de instalação]({{< relref "/docs/getting-started/helm" >}}).

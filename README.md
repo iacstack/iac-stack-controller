@@ -16,6 +16,10 @@ Start with one workflow. Add approval rules, dashboards and self-service as your
 
 **[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [Latest release](https://github.com/iacstack/iac-stack-controller/releases/latest)
 
+**[Controller and CLI v0.9.1](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.1)** · [Your first Composition on Kind](https://iacstack.io/docs/getting-started/composition-kind/) · [Sua primeira Composition no Kind](https://iacstack.io/pt-br/docs/getting-started/composition-kind/)
+
+One catalog request creates two Stacks. Change NGINX, trace the drift to the affected child, and confirm the other Stack did not run again. [Upgrade from 0.9.0](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/docs/operational-status-v0.9.1.md#migration-and-rollback).
+
 **[Controller v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0)** · [Request a composition and check output impact](docs/platform-090-en.md) · [Peça uma composição e consulte o impacto das saídas](docs/platform-090-pt-br.md)
 
 The new paths are opt-in. The Kind validation covers Argo and Tekton with Terraform and OpenTofu. It does not establish EKS or integrated portal support. For the [0.8.7 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.7), see [beta migration](docs/beta-087-en.md) and [migração em português](docs/beta-087-pt-br.md).
@@ -75,7 +79,7 @@ Review the three additions and approve the exact plan ID. Verify the NGINX page,
 | Pass a typed input for one run | [RunRequest API](docs/run-request-api.md) · [OnDemand example](examples/day2-ondemand/README.md) |
 | Generate and validate locally | [Generate a workflow](docs/generate-workflow.md) · [Gerar em português](docs/generate-workflow.pt-BR.md) · [Tekton task roles](https://iacstack.io/docs/reference/tekton-roles/) · [Integration kit](examples/orchestration/v1/README.md) |
 | Find stacks that need attention | [Fleet dashboard in Grafana](https://iacstack.io/docs/tutorials/fleet-dashboard/) · [Diagnose a stack](https://iacstack.io/docs/operations/troubleshooting/#stack-status) |
-| Read v0.9.1 candidate status | [English](website/content/docs/reference/operator-cli.md#operational-status) · [Português](website/content/docs/reference/operator-cli.pt-br.md#operational-status) · [Fields, migration and consumer examples](docs/operational-status-v0.9.1.md) |
+| Read operational status in v0.9.1 | [English](website/content/docs/reference/operator-cli.md#operational-status) · [Português](website/content/docs/reference/operator-cli.pt-br.md#operational-status) · [Fields, migration and consumer examples](docs/operational-status-v0.9.1.md) |
 | Offer self-service | [Backstage reference architecture](https://iacstack.io/docs/reference-architectures/patterns/self-service/) · [GitOps](https://iacstack.io/docs/tutorials/sync-from-git/) |
 | Operate or upgrade | [CLI](https://iacstack.io/docs/reference/operator-cli/) · [Managed approvals](docs/managed-approval.md) · [Observability](https://iacstack.io/docs/operations/observability/) · [Helm and CRDs](https://iacstack.io/docs/operations/helm-lifecycle/) |
 | Understand the implementation | [Architecture](docs/architecture.md) · [Engine adapters](docs/implementation-architecture.md) · [Execution contract](docs/iacstack-execution-contract.md) · [API](docs/api-reference.md) |

@@ -5,6 +5,27 @@ description: Configure a seleção de templates confiáveis por nome em um names
 weight: 20
 ---
 
+## Instalação nova na v0.9.1
+
+**Vai testar Composition?** Siga o [Quickstart no Kind]({{< relref "/docs/getting-started/composition-kind" >}}) em vez de executar o bloco abaixo. O laboratório instala o CRD opcional e configura o catálogo. Se o Controller já está instalado, veja [como atualizar]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}).
+
+Para instalar apenas o Controller com a configuração padrão, use um cluster de teste com **Argo Workflows já instalado no namespace `argo`**. O chart cria os sete CRDs básicos e as permissões, inclusive no namespace do Argo. Confira o contexto e os pods do motor antes de continuar.
+
+```bash
+kubectl config current-context
+kubectl get pods -n argo
+```
+
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.9.1 -n iacstack-system --create-namespace --wait
+kubectl get pods -n iacstack-system
+```
+
+Confira se os pods do Controller estão em `Running`, com os contêineres prontos. O chart não instala seu workflow nem cria uma Stack. Não repita a instalação com uma versão anterior.
+
+## Referências de versões anteriores
+
 [Controller v0.9.0 · Escolha quais extensões instalar]({{< relref "/docs/platform-090/installation" >}})
 
 **v0.8.5.** Para atualizar uma instalação, siga o [guia de migração]({{< relref "/docs/operations/helm-lifecycle" >}}).

@@ -6,6 +6,16 @@ weight: 20
 
 [O que é o produto?]({{< relref "/docs/what-is-iacstack" >}}) · [Siga uma execução]({{< relref "/docs/how-it-works" >}}) · [Veja as fronteiras]({{< relref "/docs/architecture" >}})
 
+## Stack ou Composition?
+
+Use uma **Stack** quando você já sabe qual automação deve executar e com quais parâmetros. Use uma **Composition** quando quem faz o pedido só precisa escolher uma oferta e informar os dados que ela pede.
+
+Por exemplo, a plataforma pode publicar uma oferta com HTTP Echo e NGINX. A oferta define a ordem e o workflow de cada serviço. A squad envia um pedido em vez de escrever os dois manifestos. Cada Stack mantém o próprio plano, aprovação e resultado.
+
+Já tem duas Stacks independentes e só precisa passar um valor entre elas? Use `inputRefs`. [Output Contracts V2]({{< relref "/docs/platform-090/impact" >}}) permite investigar o efeito de uma mudança nas saídas sem exigir uma Composition.
+
+[Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}})
+
 ## Por que usar o IaC Stack Controller?
 
 Imagine uma pipeline que roda Terraform e termina com sucesso. O plano foi aplicado. Na semana seguinte, alguém altera o recurso pelo console. Quem percebe a diferença? Qual versão deveria prevalecer? A correção pode ser automática ou precisa passar pela mesma aprovação da mudança original?

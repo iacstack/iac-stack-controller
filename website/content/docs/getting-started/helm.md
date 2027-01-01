@@ -5,6 +5,27 @@ description: Let stacks name trusted templates in a fixed execution namespace. K
 weight: 20
 ---
 
+## New v0.9.1 installation
+
+**Trying Composition?** Follow the [Kind Quickstart]({{< relref "/docs/getting-started/composition-kind" >}}) instead of running the block below. It installs the optional CRD and sets up a catalog. If the Controller is already installed, see [how to upgrade]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}).
+
+For a Controller-only install with default settings, use a test cluster with **Argo Workflows already installed in the `argo` namespace**. The chart creates seven core CRDs and RBAC, including permissions in the Argo namespace. Check the context and engine pods before continuing.
+
+```bash
+kubectl config current-context
+kubectl get pods -n argo
+```
+
+```bash
+helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
+  --version 0.9.1 -n iacstack-system --create-namespace --wait
+kubectl get pods -n iacstack-system
+```
+
+Check that the Controller pods are `Running` and their containers are ready. The chart does not install your workflow or create a Stack. Do not repeat the install with an older version.
+
+## Previous versions
+
 [v0.9.0 · Choose which extensions to install]({{< relref "/docs/platform-090/installation" >}})
 
 **v0.8.5.** Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).

@@ -10,6 +10,8 @@ The controller watches `IaCStack` and records each attempt. The diagram shows bo
 
 {{< execution-flow >}}
 
+**For a [Composition]({{< relref "/docs/getting-started/composition-kind" >}})**, each child follows this flow. If only NGINX changes outside the workflow, v0.9.1 lets you locate drift on that child. The parent may show `WaitingForApproval` while a reviewer examines the plan. Check the child’s `DRIFT` column even while it waits.
+
 ## From intent to EC2 in 42 seconds
 
 {{< reconciliation-demo "en" >}}

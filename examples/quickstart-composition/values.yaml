@@ -1,0 +1,34 @@
+# Overlay the published terraform-manual workflow configuration.
+controller:
+  watchAllNamespaces: false
+  stackNamespace: iacstack-quickstart
+configRevision: kind-pair-1
+composition:
+  enabled: true
+  sources:
+    - id: local
+      mode: Mounted
+      root: /offers
+      commit: "e090546e534daf8ae398f160d580db7c00cda38e"
+      entries:
+        - name: web-pair
+          version: 1.0.0
+          digest: sha256:b46e16ba3fea85f202c54b4e172189b69304f73bca40253241450479fcaf48a5
+          path: catalog/web-pair/1.0.0/template.yaml
+          namespace: iacstack-quickstart
+          visibility: [web-catalog]
+          workflows: [terraform-manual]
+          consumeGrant: submit
+          allowDestroy: false
+  grants:
+    submit:
+      create:
+        users: ["system:serviceaccount:iacstack-quickstart:requester"]
+  mounts:
+    - name: offers
+      mountPath: /offers
+  volumes:
+    - name: offers
+      hostPath:
+        path: /var/local/web-offers
+        type: Directory

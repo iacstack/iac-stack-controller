@@ -47,7 +47,7 @@ func TestWorkflowCatalog(t *testing.T) {
 						if e := contractFile(filepath.Join(a, "generation.lock.yaml"), &lock); e != nil {
 							t.Fatal(e)
 						}
-						if lock.Catalog["name"] != name || lock.Catalog["recipe"] != "workflow/v1" || lock.Catalog["contract"] != "iacstack.io/v1alpha1" || len(lock.KitRevision) != 40 || lock.Catalog["scripts"].(map[string]any)["revision"] != lock.KitRevision {
+						if lock.Catalog["name"] != name || lock.Catalog["recipe"] != "workflow/v1" || lock.Catalog["contract"] != "iacstack.io/v1beta1" || len(lock.KitRevision) != 40 || lock.Catalog["scripts"].(map[string]any)["revision"] != lock.KitRevision {
 							t.Fatal("incomplete catalog")
 						}
 						for _, p := range []string{"workflow.yaml", "generation.lock.yaml", "README.md", "examples/stack.example.yaml"} {
@@ -79,7 +79,7 @@ func TestWorkflowCatalog(t *testing.T) {
 						if e := contractFile(filepath.Join(a, "examples/stack.example.yaml"), &example); e != nil {
 							t.Fatal(e)
 						}
-						if example.Metadata["namespace"] != "" || example.Spec.WorkflowRef == nil || example.Spec.SourceRef.Version != lock.KitRevision || example.Spec.WorkflowRef.Name != name || example.Spec.Reconciliation.Mode != "OnDemand" || example.Spec.Lifecycle.DeletionPolicy != "Retain" {
+						if example.APIVersion != "iacstack.io/v1beta1" || example.Metadata["namespace"] != "" || example.Spec.WorkflowRef == nil || example.Spec.SourceRef.Version != lock.KitRevision || example.Spec.WorkflowRef.Name != name || example.Spec.Reconciliation.Mode != "OnDemand" || example.Spec.Lifecycle.DeletionPolicy != "Retain" {
 							t.Fatal("unsafe example")
 						}
 						for _, verb := range []string{"validate", "test"} {

@@ -24,6 +24,7 @@ RUN python3 /usr/share/iacstack/runtime.py verify ansible /tmp/toolchain
     command("kind", "load", "docker-image", image, "--name", l.LAB)
     manifest = folder / driver
     stack = yaml.safe_load((folder / "stack.yaml").read_text())
+    stack["apiVersion"] = "iacstack.io/v1beta1"
     pin = stack["spec"]["sourceRef"]["version"]
     stack["metadata"]["namespace"] = NS
     stack["spec"]["sourceRef"]["version"] = sha

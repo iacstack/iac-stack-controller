@@ -97,7 +97,7 @@ func runApprovalClient(command string, args []string, in io.Reader, out, stderr 
 		return fail("decision does not match the reviewed plan or required fields")
 	}
 	if err := json.NewEncoder(out).Encode(map[string]any{
-		"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackApproval",
+		"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackApproval",
 		"metadata": map[string]string{"name": g.RecordName(m.UID), "namespace": m.Namespace},
 		"spec":     d,
 	}); err != nil {

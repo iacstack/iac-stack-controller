@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -17,7 +17,7 @@ import (
 
 func ApprovalObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
-	o.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackApproval"))
+	o.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackApproval"))
 	return o
 }
 

@@ -75,10 +75,10 @@ func TestClaimAgainstKubernetesAPI(t *testing.T) {
 			if test.initial != nil {
 				test.initial(metadata, spec, status)
 			}
-			obj := map[string]any{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack", "metadata": metadata, "spec": spec, "status": status}
+			obj := map[string]any{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack", "metadata": metadata, "spec": spec, "status": status}
 			var mu sync.Mutex
 			patches := 0
-			path := "/apis/iacstack.io/v1alpha1/namespaces/platform-system/iacstacks/network"
+			path := "/apis/iacstack.io/v1beta1/namespaces/platform-system/iacstacks/network"
 			handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				mu.Lock()
 				defer mu.Unlock()

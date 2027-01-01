@@ -18,7 +18,7 @@ func (unavailableRequests) List(context.Context, client.ObjectList, ...client.Li
 }
 func TestRunRequestMetricsBoundedScopeAndMissingCache(t *testing.T) {
 	makeRequest := func(ns, name, phase string) *unstructured.Unstructured {
-		return &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackRunRequest", "metadata": Data{"namespace": ns, "name": name, "creationTimestamp": "2026-01-01T00:00:00Z"}, "spec": Data{"runtimeOverrides": Data{"private": "NEVER-EXPORT"}}, "status": Data{"phase": phase}}}
+		return &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackRunRequest", "metadata": Data{"namespace": ns, "name": name, "creationTimestamp": "2026-01-01T00:00:00Z"}, "spec": Data{"runtimeOverrides": Data{"private": "NEVER-EXPORT"}}, "status": Data{"phase": phase}}}
 	}
 	reader := fake.NewClientBuilder().WithScheme(runtime.NewScheme()).WithObjects(makeRequest("ops", "private-request-a", "Pending"), makeRequest("ops", "private-request-b", "private-invalid-phase"), makeRequest("other", "private-other", "Running")).Build()
 	reg := prometheus.NewRegistry()

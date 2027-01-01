@@ -3,14 +3,14 @@ package controller
 import (
 	"context"
 
-	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func ReconcileRequestObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
-	o.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackReconcileRequest"))
+	o.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackReconcileRequest"))
 	return o
 }
 

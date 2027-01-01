@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -25,12 +26,12 @@ var inputKey = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)
 
 func RunRequestObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
-	o.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackRunRequest"))
+	o.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackRunRequest"))
 	return o
 }
 func runRequestList() *unstructured.UnstructuredList {
 	o := &unstructured.UnstructuredList{}
-	o.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackRunRequestList"))
+	o.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackRunRequestList"))
 	return o
 }
 func onDemand(o *unstructured.Unstructured) bool {

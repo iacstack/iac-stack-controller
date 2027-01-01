@@ -52,7 +52,7 @@ func TestFleetWaitMetricsHaveBoundedLabels(t *testing.T) {
 	const first = "2026-01-01T00:00:00Z"
 	makeStack := func(name, current, approval string, suspended bool) client.Object {
 		return &unstructured.Unstructured{Object: Data{
-			"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack",
+			"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack",
 			"metadata": Data{"name": name, "namespace": "private-namespace", "generation": int64(2)},
 			"spec":     Data{"suspend": suspended},
 			"status": Data{

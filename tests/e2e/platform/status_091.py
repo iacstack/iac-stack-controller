@@ -104,8 +104,39 @@ def metrics(name, state):
     print("PASS metrics", state)
 
 
+def verify_versions(parent, app, sibling):
+    group = json.loads(k("get", "--raw", "/apis/iacstack.io").stdout)
+    assert group["preferredVersion"]["version"] == "v1beta1"
+    paths = list(Path("config/crd").glob("*.yaml")) + [Path("config/optional/iacstackcomposition.yaml")]
+    assert len(paths) == 8
+    for path in paths:
+        crd = json.loads(k("get", "-f", str(path), "-o", "json").stdout)
+        assert crd["status"]["storedVersions"] == ["v1beta1"]
+        assert {v["name"]: v["storage"] for v in crd["spec"]["versions"] if v["served"]} == {
+            "v1alpha1": False, "v1beta1": True}
+    for resource, name in [("iacstackcompositions", parent), ("iacstacks", app), ("iacstacks", sibling)]:
+        def consistent():
+            views = []
+            for version in ("v1alpha1", "v1beta1"):
+                path = f"/apis/iacstack.io/{version}/namespaces/{NS}/{resource}/{name}"
+                item = json.loads(k("get", "--raw", path).stdout)
+                assert item["apiVersion"] == "iacstack.io/" + version
+                meta = item["metadata"]
+                views.append((meta["resourceVersion"], meta["uid"], meta["generation"], item["spec"], item["status"]))
+            if views[0][0] != views[1][0]:
+                return False
+            assert views[0] == views[1]
+            return True
+        wait(consistent, 30)
+    print("PASS beta storage x8 and cross-version UID, generation, spec and status")
+
+
 def main():
-    if (not __debug__ or not l.LAB.startswith("iacstack-rfc005-007-s091-")
+    owned = l.LAB.startswith("iacstack-rfc005-007-s091-")
+    if os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted":
+        owned = owned or (l.LAB.startswith("iacstack-rfc005-007-p" + os.environ["GITHUB_RUN_ID"] + "-")
+                          and os.environ["CANDIDATE"] == os.environ["GITHUB_SHA"])
+    if (not __debug__ or not owned
             or l.D.name != l.LAB or Path.cwd() != l.D / "tree"
             or (l.D / "created").read_text().strip() != l.LAB
             or os.environ["KUBECONFIG"] != str(l.D / "kubeconfig")
@@ -133,6 +164,7 @@ def main():
         assert st["counts"]["Ready"] == 2 and not st["counts"].get("DriftDetected")
         assert json.loads(cli("composition", "describe", PARENT, "-o", "json"))["phase"] == "Ready"
         metrics(n, "InSync")
+        verify_versions(PARENT, n, net)
         assert original == (v.uid(n), v.uid(net), run(net)["sequence"])
         print("PASS real drift and recovery", os.environ["CANDIDATE"])
 

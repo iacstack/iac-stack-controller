@@ -204,6 +204,7 @@ def control(n, mode):
 
 def new(n, prefix="", value="baseline", **args):
     stack = yaml.safe_load((ROOT / "website/static/examples/quickstart/stack.yaml").read_text())
+    stack["apiVersion"] = "iacstack.io/v1beta1"
     stack["metadata"].update(namespace=NS, name=n)
     spec = stack["spec"]
     spec["sourceRef"]["version"] = REF
@@ -1072,6 +1073,7 @@ def multinamespace():
     install(cfg)
     for site in sites:
         stack = yaml.safe_load((ROOT / "website/static/examples/quickstart/stack.yaml").read_text())
+        stack["apiVersion"] = "iacstack.io/v1beta1"
         stack["metadata"].update(namespace=site, name=n)
         spec = stack["spec"]
         spec["sourceRef"]["version"] = REF

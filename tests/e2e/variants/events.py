@@ -33,7 +33,7 @@ def ungate():
 
 
 def watch(source, rv, rows):
-    url = f"/apis/iacstack.io/v1alpha1/namespaces/{NS}/iacstacks?watch=true&timeoutSeconds=600"
+    url = f"/apis/iacstack.io/v1beta1/namespaces/{NS}/iacstacks?watch=true&timeoutSeconds=600"
     url += f"&fieldSelector=metadata.name%3D{source}&resourceVersion={rv}"
     proc = subprocess.Popen(["kubectl", "get", "--raw", url], stdout=subprocess.PIPE)
 

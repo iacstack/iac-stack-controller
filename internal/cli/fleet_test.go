@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-const fleetFixture = `{"apiVersion":"iacstack.io/v1alpha1","kind":"IaCStackList","items":[
+const fleetFixture = `{"apiVersion":"iacstack.io/v1beta1","kind":"IaCStackList","items":[
   {"metadata":{"namespace":"teams","name":"new"}},
   {"metadata":{"namespace":"teams","name":"proxy"},
    "status":{"driftPending":true,"conditions":[

@@ -124,7 +124,7 @@ func (r *Reconciler) installed(ctx context.Context, name string, fields ...strin
 		}
 		seen[str(v["name"])] = true
 	}
-	return seen["v1alpha1"] && (name == "iacstackcompositions" || seen["v1beta1"])
+	return seen["v1alpha1"] && seen["v1beta1"]
 }
 func (r *Reconciler) publishCapabilities(ctx context.Context) error {
 	p := r.Platform
@@ -132,12 +132,12 @@ func (r *Reconciler) publishCapabilities(ctx context.Context) error {
 	if err := r.Reader.Get(ctx, client.ObjectKey{Namespace: p.Namespace, Name: "iacstack-capabilities"}, cm); err != nil {
 		return err
 	}
-	caps := M{"schema": "iacstack.io/capabilities/v1", "controllerVersion": "v0.9.1", "configRevision": p.Revision, "history": "disabled", "outputContracts": "disabled", "composition": "disabled", "catalog": "disabled", "readyUntil": r.clock().Add(180 * time.Second).Format(time.RFC3339)}
+	caps := M{"schema": "iacstack.io/capabilities/v1", "controllerVersion": "v0.9.2", "configRevision": p.Revision, "history": "disabled", "outputContracts": "disabled", "composition": "disabled", "catalog": "disabled", "readyUntil": r.clock().Add(180 * time.Second).Format(time.RFC3339)}
 	if p.OutputContracts.Enabled && r.installed(ctx, "iacstacks", "outputContractV2", "dependencyImpactV2") && r.installed(ctx, "iacstackcheckrequests") {
 		caps["outputContracts"] = "v2"
 	}
 	if p.Composition.Enabled && r.installed(ctx, "iacstackcompositions", "children") && r.installed(ctx, "iacstacks") && r.protected(ctx, nil) {
-		caps["composition"] = "v1alpha1"
+		caps["composition"] = "v1beta1"
 		caps["catalog"] = "v1"
 	}
 	cm.Data = map[string]string{"capabilities.json": canonical(caps)}

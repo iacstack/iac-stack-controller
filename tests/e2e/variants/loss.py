@@ -46,7 +46,7 @@ def session(actor, log):
 def admission():
     api = events.ADMISSION
     key = events.POLICY
-    rule = dict(apiGroups=["iacstack.io"], apiVersions=["v1alpha1"], operations=["UPDATE"],
+    rule = dict(apiGroups=["iacstack.io"], apiVersions=["v1alpha1", "v1beta1"], operations=["UPDATE"],
                 resources=["iacstackcompositions/status"])
     apply(dict(apiVersion=api, kind="ValidatingAdmissionPolicy", metadata=dict(name=key),
                spec=dict(failurePolicy="Fail", matchConstraints=dict(resourceRules=[rule]),

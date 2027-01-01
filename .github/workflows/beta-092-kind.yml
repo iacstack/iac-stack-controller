@@ -1,0 +1,42 @@
+name: Beta 0.9.2 isolated Kind
+on:
+  push:
+    branches: [homologation/beta-092-kind]
+permissions:
+  contents: read
+jobs:
+  beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [argo, tekton]
+    env:
+      DRIVER: ${{ matrix.driver }}
+      PARITY_BINARY: terraform
+      LAB: iacstack-rfc005-007-p${{ github.run_id }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare disposable test tools
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "Candidate $GITHUB_SHA $DRIVER"
+          GOBIN="$RUNNER_TEMP/kind-bin" go install sigs.k8s.io/kind@v0.30.0
+          echo "$RUNNER_TEMP/kind-bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install PyYAML
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Build checked out source and start Kind
+        run: bash tests/e2e/platform/run.sh up
+      - name: Check beta storage, approval, drift and recovery
+        run: bash tests/e2e/platform/run.sh beta
+      - name: Remove owned cluster and test images
+        if: always()
+        run: bash tests/e2e/platform/run.sh down

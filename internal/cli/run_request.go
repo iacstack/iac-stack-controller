@@ -452,7 +452,7 @@ func submitIndividualRequest(ctx context.Context, opt runRequestOptions, kube ku
 		Kind       string             `json:"kind"`
 		Metadata   map[string]string  `json:"metadata"`
 		Spec       api.RunRequestSpec `json:"spec"`
-	}{api.GroupVersion.String(), "IaCStackRunRequest", map[string]string{"name": opt.name, "namespace": opt.namespace}, wanted}
+	}{beta.GroupVersion.String(), "IaCStackRunRequest", map[string]string{"name": opt.name, "namespace": opt.namespace}, wanted}
 	body, err := json.Marshal(object)
 	if err != nil {
 		return errors.New("could not encode individual request")

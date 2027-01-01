@@ -471,6 +471,7 @@ def batch(count, inflight, review=False):
                     manifest = yaml.safe_load(
                         (ROOT / "website/static/examples/quickstart/stack.yaml").read_text()
                     )
+                    manifest["apiVersion"] = "iacstack.io/v1beta1"
                     manifest["metadata"].update(namespace=NS, name=n)
                     binary = "terraform" if int(n.rsplit("-x", 1)[-1]) % 2 == 0 else "tofu"
                     manifest["spec"].update(

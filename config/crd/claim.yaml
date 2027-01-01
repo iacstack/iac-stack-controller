@@ -12,7 +12,7 @@ spec:
   versions:
     - name: v1alpha1
       served: true
-      storage: true
+      storage: false
       subresources:
         status: {}
       schema:
@@ -45,7 +45,7 @@ spec:
                 grantID: {type: string, pattern: '^[a-f0-9]{64}$'}
     - name: v1beta1
       served: true
-      storage: false
+      storage: true
       subresources:
         status: {}
       schema:

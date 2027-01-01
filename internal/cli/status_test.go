@@ -14,8 +14,8 @@ import (
 	"time"
 )
 
-const statusSlot = `{"apiVersion":"iacstack.io/v1alpha1","kind":"IaCStackReconcileRequest","metadata":{"namespace":"team","name":"stack","uid":"slot"},"spec":{"stackUID":"stack-uid","sequence":2}}`
-const statusStack = `{"apiVersion":"iacstack.io/v1alpha1","kind":"IaCStack","metadata":{"namespace":"team","name":"stack","uid":"stack-uid","generation":1},"status":{
+const statusSlot = `{"apiVersion":"iacstack.io/v1beta1","kind":"IaCStackReconcileRequest","metadata":{"namespace":"team","name":"stack","uid":"slot"},"spec":{"stackUID":"stack-uid","sequence":2}}`
+const statusStack = `{"apiVersion":"iacstack.io/v1beta1","kind":"IaCStack","metadata":{"namespace":"team","name":"stack","uid":"stack-uid","generation":1},"status":{
 "conditions":[{"type":"ExecutionWaiting","status":"True","observedGeneration":1,"reason":"Waiting","lastTransitionTime":"2026-01-01T00:01:00Z"}],
 "lastReconcileRequest":{"uid":"slot","sequence":1,"workflow":"work","acceptedAt":"2026-01-01T00:00:00Z"},
 "execution":{"intent":{"uid":"stack-uid"},"workflow":"work","workflowUID":"wf-a","integration":{"namespace":"argo"},"sequence":8,"phase":"Waiting","approvalState":"Pending","approval":{"pending":true},"authorization":"PRIVATE"},

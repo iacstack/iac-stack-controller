@@ -16,7 +16,7 @@ class Api:
             raise PermissionError()
 
     def stack(self, route):
-        return dict(apiVersion="iacstack.io/v1alpha1", kind="IaCStack", spec={},
+        return dict(apiVersion="iacstack.io/v1beta1", kind="IaCStack", spec={},
                     metadata=dict(namespace="payments", name="web", uid="one", generation=1),
                     status=dict(observedGeneration=1, capabilities=dict(
                         version="v1", alias="web", check=True, generation=1,

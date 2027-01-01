@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	ex "github.com/iacstack/iac-stack-controller/internal/execution"
 	"github.com/iacstack/iac-stack-controller/internal/execution/readonly"
 	corev1 "k8s.io/api/core/v1"
@@ -27,7 +27,7 @@ const checkQueueLimit = 16
 
 func (r *Reconciler) checkQueue(ctx context.Context, s, q *unstructured.Unstructured) (int, error) {
 	list := &unstructured.UnstructuredList{}
-	list.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackCheckRequestList"))
+	list.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackCheckRequestList"))
 	if err := r.listFor(ctx, "check_queue", list, client.InNamespace(s.GetNamespace())); err != nil {
 		return -1, err
 	}

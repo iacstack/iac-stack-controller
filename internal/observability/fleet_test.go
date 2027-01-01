@@ -15,7 +15,7 @@ import (
 )
 
 func fleetFixture() *unstructured.Unstructured {
-	return &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack", "metadata": Data{"namespace": "platform", "name": "workload", "uid": "stack-uid", "generation": int64(2)}, "spec": Data{"inputs": Data{"private-input": "DO-NOT-EXPORT"}}, "status": Data{
+	return &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack", "metadata": Data{"namespace": "platform", "name": "workload", "uid": "stack-uid", "generation": int64(2)}, "spec": Data{"inputs": Data{"private-input": "DO-NOT-EXPORT"}}, "status": Data{
 		"observedGeneration": int64(2), "conditions": []any{Data{"type": "ExecutionWaiting", "status": "True", "reason": "Waiting", "observedGeneration": int64(2)}},
 		"execution": Data{"workflow": "run", "workflowUID": "workflow-uid", "sequence": int64(1), "intent": Data{"uid": "stack-uid", "generation": int64(2)}, "integration": Data{"namespace": "platform"}, "phase": "Waiting", "approvalState": "Pending", "approvalWaitStartedAt": "2026-01-01T00:00:00Z", "approval": Data{"workflowUID": "workflow-uid", "nodeID": "private-node", "planID": "private-plan", "pending": true, "expiresAt": "2099-01-01T00:00:00Z"}},
 		"result":    Data{"details": Data{"policyDecision": "RequireApproval", "policyWorkflowUID": "workflow-uid", "secret": "DO-NOT-EXPORT"}},

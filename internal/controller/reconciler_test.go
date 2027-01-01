@@ -494,7 +494,7 @@ func TestEnvtestStatusCAS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(cfg.Host, "/")+"/apis/iacstack.io/v1alpha1/iacstacks", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(cfg.Host, "/")+"/apis/iacstack.io/v1beta1/iacstacks", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

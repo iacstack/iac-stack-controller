@@ -12,6 +12,11 @@ import (
 )
 
 func TestLocalPlatformPlugin(t *testing.T) {
+	for _, version := range []string{"v1alpha1", "v1beta1"} {
+		t.Run(version, func(t *testing.T) { testLocalPlatformPlugin(t, version) })
+	}
+}
+func testLocalPlatformPlugin(t *testing.T, version string) {
 	root, k := localPlugin(t)
 	t.Setenv("IACSTACK_INSTALLATION_NAMESPACE", "platform")
 	for _, ns := range []string{"platform", "payments"} {
@@ -32,6 +37,10 @@ func TestLocalPlatformPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	caps["readyUntil"] = time.Now().UTC().Add(2 * time.Minute).Format(time.RFC3339)
+	if version == "v1alpha1" {
+		caps["controllerVersion"] = "v0.9.1"
+		caps["composition"] = version
+	}
 	raw, _ := json.Marshal(caps)
 	k("", 0, "-n", "platform", "create", "configmap", "iacstack-capabilities", "--from-literal=capabilities.json="+string(raw))
 	k("", 0, "-n", "platform", "create", "configmap", "payments-public", "--from-file=catalog.json="+vectors+"catalog.json")
@@ -45,11 +54,29 @@ func TestLocalPlatformPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 	request := plugin(0, "composition", "generate", "payments-db", "--template", "relational-database", "--version", "1.0.0", "--catalog", "payments-public", "--parameters-file", params, "-o", "yaml")
+	if !strings.Contains(string(request), "apiVersion: iacstack.io/"+version+"\n") {
+		t.Fatal("wrong generated version")
+	}
 	path := filepath.Join(t.TempDir(), "request.yaml")
 	if err := os.WriteFile(path, request, 0600); err != nil {
 		t.Fatal(err)
 	}
 	plugin(0, "composition", "validate", "-f", path, "--catalog", "payments-public")
+	for _, other := range []string{"v1alpha1", "v1beta1", "v2"} {
+		if other == version {
+			continue
+		}
+		alternate := filepath.Join(t.TempDir(), "alternate.yaml")
+		body := strings.Replace(string(request), "iacstack.io/"+version, "iacstack.io/"+other, 1)
+		if err := os.WriteFile(alternate, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		want := 2
+		if other == "v1alpha1" {
+			want = 0
+		}
+		plugin(want, "composition", "validate", "-f", alternate, "--catalog", "payments-public")
+	}
 	preview := plugin(0, "composition", "preview", "-f", path, "--catalog", "payments-public", "-o", "json")
 	var view map[string]any
 	if json.Unmarshal(preview, &view) != nil || view["validationScope"] != "PublicSchema" || view["configRevision"] != "demo" || view["specDigest"] == nil {
@@ -70,7 +97,7 @@ func TestLocalPlatformPlugin(t *testing.T) {
 	plugin(2, "composition", "history", "payments-db", "-o", "json")
 	for _, name := range []string{"network", "db", "app"} {
 		dep := map[string]string{"db": "network", "app": "db"}[name]
-		stack := "apiVersion: iacstack.io/v1alpha1\nkind: IaCStack\nmetadata: {name: " + name + "}\nspec:\n  sourceRef: {repository: repo, path: .}\n"
+		stack := "apiVersion: iacstack.io/v1beta1\nkind: IaCStack\nmetadata: {name: " + name + "}\nspec:\n  sourceRef: {repository: repo, path: .}\n"
 		if dep != "" {
 			stack += "  dependsOn: [{name: " + dep + "}]\n"
 		}

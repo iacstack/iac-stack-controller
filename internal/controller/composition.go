@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/util/wait"
@@ -35,7 +35,7 @@ func (l compositionRetry) When(key ctrl.Request) time.Duration {
 
 func CompositionObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
-	o.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackComposition"))
+	o.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackComposition"))
 	return o
 }
 func (r *Reconciler) setupComposition(m ctrl.Manager) error {

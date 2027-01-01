@@ -11,6 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/discovery"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 )
@@ -21,7 +22,7 @@ func TestServedAPI(t *testing.T) {
 		t.Skip("requires local envtest assets")
 	}
 	local := false
-	env := &envtest.Environment{UseExistingCluster: &local, CRDDirectoryPaths: []string{filepath.Join("..", "..", "config", "crd")}, ErrorIfCRDPathMissing: true}
+	env := &envtest.Environment{UseExistingCluster: &local, CRDDirectoryPaths: []string{filepath.Join("..", "..", "config", "crd"), filepath.Join("..", "..", "config", "optional")}, ErrorIfCRDPathMissing: true}
 	cfg, err := env.Start()
 	if err != nil {
 		t.Fatal(err)
@@ -36,9 +37,27 @@ func TestServedAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
+	d, err := discovery.NewDiscoveryClientForConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, err := d.ServerGroups()
+	if err != nil {
+		t.Fatal(err)
+	}
+	preferred := ""
+	for _, g := range groups.Groups {
+		if g.Name == "iacstack.io" {
+			preferred = g.PreferredVersion.Version
+		}
+	}
+	if preferred != "v1beta1" {
+		t.Fatalf("preferred version = %q", preferred)
+	}
 	h := strings.Repeat("a", 64)
 	ref := map[string]any{"name": "stack", "uid": "uid", "generation": int64(1), "revisionAnnotation": ""}
 	specs := map[string]map[string]any{
+		"IaCStackComposition":      {"templateRef": map[string]any{"name": "web", "version": "1.0.0", "digest": "sha256:" + h}, "parameters": map[string]any{"replicas": int64(2), "enabled": true}},
 		"IaCStack":                 {"workflowRef": map[string]any{"name": "workflow"}, "sourceRef": map[string]any{"repository": "repo", "path": "."}, "inputs": map[string]any{"x": []any{true, int64(3)}}},
 		"IaCStackReconcileRequest": {"stackUID": "uid", "sequence": int64(1)},
 		"IaCStackRunRequest":       {"stackRef": ref},
@@ -50,13 +69,29 @@ func TestServedAPI(t *testing.T) {
 	versions := []string{"v1alpha1", "v1beta1"}
 	for _, crd := range env.CRDs {
 		kind := crd.Spec.Names.Kind
-		if len(crd.Spec.Versions) != 2 || !crd.Spec.Versions[0].Storage || crd.Spec.Versions[1].Storage || !reflect.DeepEqual(crd.Spec.Versions[0].Schema, crd.Spec.Versions[1].Schema) {
+		liveCRD := new(unstructured.Unstructured)
+		liveCRD.SetAPIVersion("apiextensions.k8s.io/v1")
+		liveCRD.SetKind("CustomResourceDefinition")
+		if err := c.Get(ctx, client.ObjectKey{Name: crd.Name}, liveCRD); err != nil {
+			t.Fatal(err)
+		}
+		stored, _, _ := unstructured.NestedStringSlice(liveCRD.Object, "status", "storedVersions")
+		if !reflect.DeepEqual(stored, []string{"v1beta1"}) {
+			t.Fatalf("%s stored versions: %v", kind, stored)
+		}
+		if len(crd.Spec.Versions) != 2 || crd.Spec.Versions[0].Storage || !crd.Spec.Versions[1].Storage || !reflect.DeepEqual(crd.Spec.Versions[0].Schema, crd.Spec.Versions[1].Schema) {
 			t.Fatal(kind, "storage or schema mismatch")
 		}
 		for _, version := range versions {
 			created := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "iacstack.io/" + version, "kind": kind, "metadata": map[string]any{"name": "case-" + version, "namespace": "default"}, "spec": specs[kind]}}
 			if e := c.Create(ctx, created); e != nil {
 				t.Fatal(kind, e)
+			}
+			if kind == "IaCStackComposition" {
+				created.Object["status"] = map[string]any{"phase": "Pending", "children": []any{map[string]any{"name": "web", "uid": "child-uid"}}}
+				if err := c.Status().Update(ctx, created); err != nil {
+					t.Fatal(err)
+				}
 			}
 			for _, readVersion := range versions {
 				t.Run(kind+"/"+version+"/"+readVersion, func(t *testing.T) {
@@ -67,6 +102,9 @@ func TestServedAPI(t *testing.T) {
 					}
 					if err := c.Update(ctx, live); err != nil {
 						t.Fatal(err)
+					}
+					if live.GetAPIVersion() != "iacstack.io/"+readVersion || !reflect.DeepEqual(live.Object["status"], created.Object["status"]) {
+						t.Fatal("version or status mismatch")
 					}
 					if live.GetUID() != created.GetUID() || live.GetGeneration() != created.GetGeneration() || !reflect.DeepEqual(live.Object["spec"], created.Object["spec"]) {
 						t.Fatal("lossy conversion")
@@ -80,7 +118,7 @@ func TestServedAPI(t *testing.T) {
 			}
 		}
 	}
-	if len(env.CRDs) != 7 {
+	if len(env.CRDs) != 8 {
 		t.Fatalf("installed %d CRDs", len(env.CRDs))
 	}
 	for i, version := range []string{"v1alpha1", "v1beta1"} {

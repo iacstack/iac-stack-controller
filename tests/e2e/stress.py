@@ -36,7 +36,7 @@ def controller_identity(lab):
 
 
 def stack_resource(name):
-    return {"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack",
+    return {"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack",
             "metadata": {"name": name, "namespace": STACKS,
                          "labels": {"test.iacstack.io/scenario": "kind-stress"}},
             "spec": {"sourceRef": {"repository": SOURCE, "path": "simulator"},

@@ -46,13 +46,13 @@ func project(m doc, keys ...string) doc {
 }
 func hashView(v any) string { b, _ := json.Marshal(v); return catalog.Digest(b) }
 
-const parents = "iacstackcompositions.v1alpha1.iacstack.io"
 const stacks = "iacstacks.iacstack.io"
 
 var unavailable = errors.New("Unavailable")
 var changedIdentity = errors.New("IdentityChanged")
 
 type platformRead struct {
+	parentVersion                                                                                      string
 	ctx                                                                                                context.Context
 	kube                                                                                               kubeCall
 	now                                                                                                time.Time
@@ -108,10 +108,19 @@ func runPlatformCLI(ctx context.Context, args []string, getenv func(string) stri
 	if err != nil {
 		return fail(err)
 	}
-	if json.Unmarshal(raw, &caps) != nil || caps.Schema != "iacstack.io/capabilities/v1" || (caps.ControllerVersion != "v0.9.0" && caps.ControllerVersion != "v0.9.1") || caps.ConfigRevision == "" || !caps.ReadyUntil.After(p.now) || caps.ReadyUntil.After(p.now.Add(180*time.Second)) {
+	if json.Unmarshal(raw, &caps) != nil || caps.Schema != "iacstack.io/capabilities/v1" || (caps.ControllerVersion != "v0.9.0" && caps.ControllerVersion != "v0.9.1" && caps.ControllerVersion != "v0.9.2") || caps.ConfigRevision == "" || !caps.ReadyUntil.After(p.now) || caps.ReadyUntil.After(p.now.Add(180*time.Second)) {
 		return fail(errors.New("incompatible or stale capabilities"))
 	}
-	if strings.HasPrefix(p.action, "composition ") && caps.Composition != "v1alpha1" || p.action == "impact" && caps.OutputContracts != "v2" {
+	if strings.HasPrefix(p.action, "composition ") {
+		p.parentVersion = "v1alpha1"
+		if caps.ControllerVersion == "v0.9.2" {
+			p.parentVersion = "v1beta1"
+		}
+		if caps.Composition != p.parentVersion {
+			return fail(unavailable)
+		}
+	}
+	if p.action == "impact" && caps.OutputContracts != "v2" {
 		return fail(unavailable)
 	}
 	var result any
@@ -126,7 +135,7 @@ func runPlatformCLI(ctx context.Context, args []string, getenv func(string) stri
 	case "impact", "composition describe":
 		kind := stacks
 		if strings.HasPrefix(p.action, "composition ") {
-			kind = parents
+			kind = "iacstackcompositions." + p.parentVersion + ".iacstack.io"
 		}
 		root, e := p.get(kind, p.ns, p.name)
 		if e != nil {
@@ -217,7 +226,7 @@ func (p platformRead) readCatalog(revision string) (any, error) {
 		if len(validation.IsDNS1123Label(p.name)) > 0 {
 			return nil, catalog.ErrInvalid
 		}
-		request.APIVersion = "iacstack.io/v1alpha1"
+		request.APIVersion = "iacstack.io/" + p.parentVersion
 		request.Kind = "IaCStackComposition"
 		request.Metadata.Name = p.name
 		request.Metadata.Namespace = p.ns
@@ -230,7 +239,7 @@ func (p platformRead) readCatalog(revision string) (any, error) {
 		}
 	default:
 		data, err := os.ReadFile(p.file)
-		if err != nil || catalog.Strict(data, &request) != nil || request.APIVersion != "iacstack.io/v1alpha1" || request.Kind != "IaCStackComposition" || request.Metadata.Namespace != p.ns || len(validation.IsDNS1123Label(request.Metadata.Name)) != 0 || !request.Spec.TemplateRef.Valid() {
+		if err != nil || catalog.Strict(data, &request) != nil || (request.APIVersion != "iacstack.io/v1alpha1" && request.APIVersion != "iacstack.io/"+p.parentVersion) || request.Kind != "IaCStackComposition" || request.Metadata.Namespace != p.ns || len(validation.IsDNS1123Label(request.Metadata.Name)) != 0 || !request.Spec.TemplateRef.Valid() {
 			return nil, catalog.ErrInvalid
 		}
 		p.template, p.version = request.Spec.TemplateRef.Name, request.Spec.TemplateRef.Version
@@ -311,7 +320,7 @@ func (p platformRead) parentView(parent doc) doc {
 	return view
 }
 func (p platformRead) list() (doc, error) {
-	path := fmt.Sprintf("/apis/iacstack.io/v1alpha1/namespaces/%s/iacstackcompositions?limit=%d&continue=%s", p.ns, p.limit, url.QueryEscape(p.cursor))
+	path := fmt.Sprintf("/apis/iacstack.io/%s/namespaces/%s/iacstackcompositions?limit=%d&continue=%s", p.parentVersion, p.ns, p.limit, url.QueryEscape(p.cursor))
 	raw, err := captureKube(p.ctx, p.kube, "get", "--raw", path)
 	var result doc
 	if err != nil || json.Unmarshal(raw, &result) != nil {

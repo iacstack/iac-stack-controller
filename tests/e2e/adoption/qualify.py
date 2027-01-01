@@ -105,6 +105,7 @@ def fixture(cluster, image, account_uid):
         image=image, serviceAccountName="check-readonly", serviceAccountUID=account_uid,
         executorServiceAccountName="check-results")
     manifest = yaml.safe_load((LAB / "opa-pvc-stack.yaml").read_text())
+    manifest["apiVersion"] = "iacstack.io/v1beta1"
     # The stock create is Auto. A non-default message requires managed approval.
     manifest["spec"]["inputs"]["message"] = REVIEWED
     return values, manifest

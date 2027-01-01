@@ -35,7 +35,7 @@ spec:
             command: [/bin/sh, -c]
             args: ["exit 99"]
 ---
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata: {name: fail-plan, namespace: platform-system}
 spec:
@@ -47,7 +47,7 @@ spec:
   reconciliation:
     retryPolicy: {strategy: None, maxRetries: 0}
 ---
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata: {name: fail-plan, namespace: tekton-lab}
 spec:

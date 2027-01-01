@@ -1,0 +1,29 @@
+apiVersion: catalog.iacstack.io/v1
+name: web-pair
+version: 1.0.0
+parameters: {}
+stacks:
+  - id: echo
+    spec:
+      sourceRef:
+        repository: https://github.com/iacstack/iac-stack-controller.git
+        version: e3cbceca50215bbf98cae864b545e41b080d6eb9
+        path: examples/terraform-http-echo
+      workflowRef:
+        name: terraform-manual
+      lifecycle:
+        deletionPolicy: Retain
+  - id: web
+    spec:
+      dependsOn:
+        - name: echo
+      sourceRef:
+        repository: https://github.com/iacstack/iac-stack-controller.git
+        version: e3cbceca50215bbf98cae864b545e41b080d6eb9
+        path: examples/terraform-nginx
+      workflowRef:
+        name: terraform-manual
+      reconciliation:
+        driftCheckInterval: 2m
+      lifecycle:
+        deletionPolicy: Retain

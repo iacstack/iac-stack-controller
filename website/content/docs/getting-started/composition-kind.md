@@ -13,14 +13,14 @@ You will build the catalog from scratch, submit the request and then review the 
 
 Use Linux AMD64, Bash, local Docker, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL and sha256sum. [Install the v0.9.1 plugin]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Open a fresh terminal in an empty directory. Stay in it and stop on any error.
 
-Confirm `kubectl-iacstack v0.9.1`. Fetch the exact revision of the [example](https://github.com/iacstack/iac-stack-controller/tree/8d3921c40c4236df82fe87c9deb5d9b0efedde87/examples/quickstart-composition).
+Confirm `kubectl-iacstack v0.9.1`. Fetch the exact revision of the [example](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition).
 
 ```bash
 kubectl iacstack version
 mkdir composition-lab
 cd composition-lab
 git init -q
-git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git 8d3921c40c4236df82fe87c9deb5d9b0efedde87
+git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git e4df55e63a22cba70f7fb327d4b824e150b07840
 git checkout --detach FETCH_HEAD
 ```
 
@@ -39,14 +39,18 @@ Check for a `kind-pair-…` context and a default StorageClass. Use only sample 
 
 ## 2. Install Argo and register the workflow {#step-2}
 
-Reuse the Kind [Terraform resources and workflow](https://github.com/iacstack/iac-stack-controller/tree/8d3921c40c4236df82fe87c9deb5d9b0efedde87/website/static/examples/terraform-nginx). The PVC keeps separate state for each Stack. Update only the runner image in the local copy and validate the contract before registering `terraform-manual`.
+Reuse the Kind [Terraform resources and workflow](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/website/static/examples/terraform-nginx). The PVC keeps separate state for each Stack. The workflow expects `terraform` on PATH. The [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition/Dockerfile) uses the official 0.9.1 runner to download and verify Terraform 1.17.3. Load the image into Kind without pushing it to a registry.
+
+The `sed` command changes only the image reference in the local copy. The workflow keeps the same approval contract.
 
 ```bash
 helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
   -n argo --create-namespace --wait
 cd examples/quickstart-composition
+docker build -t "composition-runner:$LAB" .
+kind load docker-image "composition-runner:$LAB" --name "$LAB"
 kubectl create -f ../../website/static/examples/terraform-nginx/resources.yaml
-sed 's/iacstack-runner-terraform:v0.8.5/iacstack-runner-terraform:v0.9.1/g' \
+sed "s|ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5|composition-runner:$LAB|g" \
   ../../website/static/examples/terraform-nginx/workflow.yaml > workflow.yaml
 kubectl iacstack contract validate workflow.yaml
 kubectl create -f workflow.yaml
@@ -253,11 +257,12 @@ In `phases.log`, look for `DriftDetected` with one ready Stack and one drifted S
 
 ## 8. Remove the lab {#cleanup}
 
-Save any records you want to keep. All resources and state in this example live in disposable Kind. With `Retain`, deleting the request is no substitute for a destroy operation. Delete only the cluster created in step 1.
+Keep any records you need. With `Retain`, deleting the request leaves resources in place. In this lab the services and state live inside Kind. Remove only the cluster from step 1 and the local image tagged for this session.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$LAB" && kind delete cluster --name "$LAB"
 kind get clusters
+docker image rm "composition-runner:$LAB"
 ```
 
 Confirm the lab name is gone and close the terminal to discard the session variables.

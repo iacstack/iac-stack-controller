@@ -76,10 +76,8 @@ kubectl -n platform-system get iacstack network-uat -o json |
 
 For a stack with a request slot already provisioned by the platform, request a new check by incrementing its sequence. The platform creates `IaCStackReconcileRequest` once in the stack namespace, under the same name as the stack, bound to its UID.
 
-Use Controller, CLI and CRDs v0.9.1 for this manifest. On 0.8.5 keep `iacstack.io/v1alpha1`.
-
 ```yaml
-apiVersion: iacstack.io/v1beta1
+apiVersion: iacstack.io/v1alpha1
 kind: IaCStackReconcileRequest
 metadata:
   name: network-uat
@@ -88,6 +86,8 @@ spec:
   stackUID: REPLACE_WITH_CURRENT_STACK_UID
   sequence: 0
 ```
+
+With the [v0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}) Controller and CRDs, you can also use `iacstack.io/v1beta1`. Keep the binding to the Stack UID and the sequence of the existing request.
 
 The platform must replace the placeholder with the actual UID, create the request once, and grant the requesting identity only the necessary permissions. See the [API contract and RBAC](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).
 

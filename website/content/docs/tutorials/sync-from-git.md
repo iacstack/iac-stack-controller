@@ -4,20 +4,18 @@ description: Use Argo CD to deliver a stack manifest and see how the controller 
 weight: 67
 ---
 
-This optional exercise connects GitOps to your [Kubernetes installation]({{< relref "/docs/getting-started/helm" >}}). Instead of applying a stack with `kubectl`, you'll commit its declaration and let Argo CD deliver it. It creates a separate ConfigMap and keeps `hello-stack` untouched.
+Complete steps 1 and 2 of [Direct apply with Kind v0.8.5]({{< relref "/docs/getting-started/quickstart-direct" >}}) and keep the cluster running. Instead of applying a stack with `kubectl`, you'll commit its declaration and let Argo CD deliver it. It creates a separate ConfigMap and keeps `hello-stack` untouched.
 
 **Argo CD** syncs the manifest. **IaC Stack Controller** sees the change in Kubernetes and starts an attempt. **Argo Workflows** runs the registered pipeline. They are separate systems: a synced manifest does not mean the infrastructure change has completed.
 
 ## 1. Put a stack declaration in your repository
 
-Use an authorized Kubernetes sandbox with the direct example from the Helm installation guide and Argo CD installed. Confirm the controller, direct alias, runner and example namespaces are ready. The same steps use your selected Kubernetes context, regardless of the cluster distribution. You need an authorized sandbox repository and an Argo CD project permitted to read it and sync an `IaCStack` into `platform-system`. If you don't have Argo CD, see [its getting started guide](https://argo-cd.readthedocs.io/en/stable/getting_started/). Argo CD is not needed to run the other labs.
+Use Argo CD with access to the same sandbox. Confirm that `hello-stack` created its ConfigMap and the `direct` alias still points to `iacstack-quickstart-direct` in `argo-workflows`. You need an authorized sandbox repository and an Argo CD project permitted to read it and sync an `IaCStack` into `platform-system`. If you don't have Argo CD, see [its getting started guide](https://argo-cd.readthedocs.io/en/stable/getting_started/). Argo CD is not needed to run the other labs.
 
 Save this as `stacks/gitops-hello.yaml` in your sandbox Git repository. Commit it to the branch you will sync. Don't apply this file with `kubectl`.
 
-Use Controller, CLI and CRDs v0.9.1 for this manifest. On 0.8.5 keep `iacstack.io/v1alpha1`.
-
 ```yaml
-apiVersion: iacstack.io/v1beta1
+apiVersion: iacstack.io/v1alpha1
 kind: IaCStack
 metadata:
   name: gitops-hello
@@ -34,6 +32,8 @@ spec:
   lifecycle:
     deletionPolicy: Retain
 ```
+
+With the [v0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}) Controller and CRDs, you can also use `iacstack.io/v1beta1`. A fresh Helm install does not configure the `direct` alias. Before syncing, the operator must register the workflow and prepare the runner, permissions and example namespaces.
 
 The application repository contains the **declaration** above. `sourceRef` points to the **module** the existing lab runner will execute. They can be different repositories, as they are here.
 

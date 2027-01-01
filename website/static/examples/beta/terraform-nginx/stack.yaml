@@ -1,0 +1,15 @@
+apiVersion: iacstack.io/v1beta1
+kind: IaCStack
+metadata:
+  name: web-stack
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: examples/terraform-nginx
+    version: "8380191a5bb7c07b533e95c80290d6ada16b2e3f"
+  workflowRef:
+    name: terraform-manual
+  reconciliation:
+    driftCheckInterval: 2m
+  lifecycle:
+    deletionPolicy: Retain

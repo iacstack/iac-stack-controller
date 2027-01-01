@@ -6,6 +6,8 @@ weight: 9
 
 Instale o [plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e abra uma pasta vazia em um repositório de trabalho. Estes exemplos são locais. O primeiro usa um PVC com OpenTofu. O segundo usa um nome fictício de bucket para o backend do Terraform.
 
+Na v0.9.1, a CLI ainda gera `examples/stack.example.yaml` em alpha. Para uma Stack nova, copie esse arquivo para fora do diretório gerado e ajuste apenas `apiVersion` para `iacstack.io/v1beta1`. [Valide a cópia com a CLI 0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}).
+
 ## Argo Workflows
 
 ```bash

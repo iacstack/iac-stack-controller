@@ -15,6 +15,8 @@ There are three objects: **WorkflowTemplate → alias → IaCStack**. OnDemand w
 
 Download [workflow.yaml]({{< site-asset "examples/day2-ondemand/workflow.yaml" >}}), [controller-values.yaml]({{< site-asset "examples/day2-ondemand/controller-values.yaml" >}}) and [stack.yaml]({{< site-asset "examples/day2-ondemand/stack.yaml" >}}). Commands assume the runner and permissions are ready; otherwise open the [optional setup]({{< relref "/docs/tutorials/ondemand-day2-setup" >}}).
 
+[Beta manifests for 0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}). This 0.8.5 walkthrough uses alpha.
+
 ## 1. Workflow: prepare → authorize → apply → verify
 
 The execution order is visible in the same YAML you install:

@@ -14,8 +14,10 @@ Use um sandbox Kubernetes autorizado com o exemplo direto do guia Helm e Argo CD
 
 Salve o exemplo como `stacks/gitops-hello.yaml` no seu repositório de sandbox. Faça commit na branch que vai sincronizar. Não use `kubectl apply` nesse arquivo.
 
+Use Controller, CLI e CRDs da v0.9.1 para este manifesto. Na 0.8.5 mantenha `iacstack.io/v1alpha1`.
+
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: gitops-hello

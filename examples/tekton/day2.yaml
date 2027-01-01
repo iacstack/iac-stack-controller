@@ -1,4 +1,4 @@
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: receipt

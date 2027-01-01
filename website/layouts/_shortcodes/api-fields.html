@@ -2,7 +2,7 @@
 {{- range $name := slice "iacstack" "reconcile-request" "run-request" "approval" "claim" "retry-request" "check-request" -}}
   {{- $file := printf "crd/%s.yaml" $name -}}
   {{- $crd := (resources.Get $file).Content | transform.Unmarshal -}}
-  {{- $version := index $crd.spec.versions 0 -}}
+  {{- $version := index (where (where $crd.spec.versions "name" "v1beta1") "served" true) 0 -}}
   {{- $schema := $version.schema.openAPIV3Schema.properties -}}
   <details class="iac-policy-source" id="fields-{{ $name }}">
     <summary><code>{{ $crd.spec.names.kind }}</code> · {{ $crd.spec.names.plural }}.{{ $crd.spec.group }}</summary>

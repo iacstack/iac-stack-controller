@@ -14,6 +14,8 @@ Você vai revisar o plano no terminal, aprovar a criação de duas réplicas e a
 
 Os runners são exemplos. Você pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}), preservando o contrato do perfil.
 
+[Manifestos beta para a 0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}). Este roteiro mantém a 0.8.5 e usa alpha.
+
 ## 1. Prepare o cluster {#plugin-download}
 
 [Instale o plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) se necessário. Use Bash com curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.

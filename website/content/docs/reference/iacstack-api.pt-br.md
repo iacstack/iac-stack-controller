@@ -16,6 +16,19 @@ O resumo serve para leitura. Campos ausentes ou desatualizados não comprovam su
 
 A [Composition]({{< relref "/docs/getting-started/composition-kind" >}}) usa um [CRD opcional v1alpha1](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml), além dos sete recursos básicos. Só habilite esse recurso com catálogo e admissão configurados.
 
+## Manifestos beta na v0.9.1 {#beta}
+
+Instale a [CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Valide a Stack localmente antes de escolher o cluster. Para aplicar, use o Controller e as CRDs da mesma versão e o workflow correspondente. Mantenha os arquivos alpha nos laboratórios da 0.8.5.
+
+Substitua os valores de exemplo de conta, região, armazenamento e revisão antes de aplicar. A validação local não verifica acesso nem executa um plano.
+
+[NGINX]({{< site-asset "examples/beta/terraform-nginx/stack.yaml" >}}) · [HTTP Echo]({{< site-asset "examples/beta/terraform-http-echo/stack.yaml" >}}) · [Ansible]({{< site-asset "examples/beta/ansible-kind/stack.yaml" >}}) · [EKS S3]({{< site-asset "examples/beta/terraform-eks/stack.yaml" >}}) · [EKS SQS]({{< site-asset "examples/beta/terraform-eks/queue-stack.yaml" >}}) · [Tekton PVC]({{< site-asset "examples/beta/tekton-lab/pvc-stack.yaml" >}}) · [Tekton S3]({{< site-asset "examples/beta/tekton-lab/s3-stack.yaml" >}}) · [Day 2]({{< site-asset "examples/beta/day2-ondemand/stack.yaml" >}})
+
+```bash
+curl -fsSL {{% site-asset "examples/beta/terraform-nginx/stack.yaml" "absolute" %}} -o stack.yaml
+kubectl iacstack contract validate stack.yaml
+```
+
 ## Sete recursos por namespace
 
 Os sete recursos básicos da v0.9.1 aceitam `iacstack.io/v1alpha1` e `iacstack.io/v1beta1`. A versão de armazenamento continua sendo `v1alpha1`. Separe as permissões por recurso e namespace.
@@ -32,7 +45,7 @@ Os sete recursos básicos da v0.9.1 aceitam `iacstack.io/v1alpha1` e `iacstack.i
 
 ## Campos dos sete CRDs {#fields}
 
-Abra o recurso para consultar caminhos, tipos, valores aceitos e limites. A tabela vem dos schemas v1alpha1 da 0.9.1. **Obrigatório** vale dentro do objeto pai, quando presente. `[]` indica um elemento e `[key]` uma chave de mapa. Campos de `status` são observações. Expanda **CEL** para ver as regras de validação entre campos. Em JSON aberto, o controller e o workflow aplicam outras regras. Por exemplo, `spec.inputs` rejeita valores nulos.
+Abra o recurso para consultar caminhos, tipos, valores aceitos e limites. A tabela vem dos schemas v1beta1 da 0.9.1. **Obrigatório** vale dentro do objeto pai, quando presente. `[]` indica um elemento e `[key]` uma chave de mapa. Campos de `status` são observações. Expanda **CEL** para ver as regras de validação entre campos. Em JSON aberto, o controller e o workflow aplicam outras regras. Por exemplo, `spec.inputs` rejeita valores nulos.
 
 Declare a intenção em `IaCStack`. Para aprovar, retentar ou checar, prefira o plugin, que preenche as identidades da tentativa. Reserve `IaCStackClaim` ao runner. A API de execução entre o runner e o motor tem [outro formato]({{< relref "/docs/reference/execution-contract" >}}).
 
@@ -121,10 +134,10 @@ kubectl explain iacstack.spec.reconciliation
 
 ## Declarar a stack
 
-Use `apiVersion: iacstack.io/v1alpha1` e `kind: IaCStack`. O workflow mapeia os inputs para variáveis do módulo. Os aliases estáticos dos exemplos abaixo precisam existir na sua instalação.
+Use `apiVersion: iacstack.io/v1beta1` e `kind: IaCStack`. O workflow mapeia os inputs para variáveis do módulo. Os aliases estáticos dos exemplos abaixo precisam existir na sua instalação.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: app-compute
@@ -159,7 +172,7 @@ spec:
 ## Exemplo com intenção de plataforma
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: eks-production

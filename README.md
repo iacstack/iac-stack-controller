@@ -12,6 +12,8 @@ IaC Stack is **your open-source control plane for infrastructure as code**. Decl
 - **[Ansible](https://iacstack.io/docs/tutorials/ansible/)** · Reuse a playbook to configure Nginx and verify its HTTP response.
 - **[Bash and AWS CLI](https://iacstack.io/docs/tutorials/day2-scripts/)** · Turn a Day 2 task like collecting an EC2 inventory into a repeatable operation.
 
+With Controller and CRDs v0.9.1, use `iacstack.io/v1beta1` for [the seven core resources](docs/api-reference.md). The optional `IaCStackComposition` requires `iacstack.io/v1alpha1`.
+
 Start with one workflow. Add approval rules, dashboards and self-service as your team needs them.
 
 **[Run your first stack locally](https://iacstack.io/docs/getting-started/quickstart/)** · **[Teste em português](https://iacstack.io/pt-br/docs/getting-started/quickstart/)** · [Bring an existing workflow](https://iacstack.io/docs/tutorials/bring-your-own/) · [Latest release](https://github.com/iacstack/iac-stack-controller/releases/latest)

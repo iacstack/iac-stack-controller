@@ -9,6 +9,8 @@ O NGINX já está no ar quando o Ansible começa. Sua tarefa é publicar a pági
 
 O NGINX e o playbook acessam o mesmo PVC em um Kind de um nó. Um segundo volume temporário guarda o checkout. Você não precisa de SSH, conta de nuvem ou state do Terraform.
 
+[Manifestos beta para a 0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}). Este roteiro mantém a 0.8.5 e usa alpha.
+
 ## 1. Prepare um Kind dedicado {#plugin-download}
 
 Use Docker, Kind, Bash, curl, Helm 3+, kubectl e o [plugin 0.8.5]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta vazia, Kubernetes 1.28 ou superior e o mesmo terminal. Pare se um comando falhar.

@@ -16,6 +16,19 @@ The summary is read-only. Missing or stale fields cannot establish success. [Rea
 
 [Composition]({{< relref "/docs/getting-started/composition-kind" >}}) uses an [optional v1alpha1 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml) in addition to the seven core resources. Enable it only with catalog and admission configured.
 
+## Beta manifests on v0.9.1 {#beta}
+
+Install the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Validate the Stack locally before choosing a cluster. To apply it, use the matching Controller, CRDs and workflow. Keep the alpha files in the 0.8.5 labs.
+
+Replace account, region, storage and revision placeholders before applying. Local validation does not check access or run a plan.
+
+[NGINX]({{< site-asset "examples/beta/terraform-nginx/stack.yaml" >}}) · [HTTP Echo]({{< site-asset "examples/beta/terraform-http-echo/stack.yaml" >}}) · [Ansible]({{< site-asset "examples/beta/ansible-kind/stack.yaml" >}}) · [EKS S3]({{< site-asset "examples/beta/terraform-eks/stack.yaml" >}}) · [EKS SQS]({{< site-asset "examples/beta/terraform-eks/queue-stack.yaml" >}}) · [Tekton PVC]({{< site-asset "examples/beta/tekton-lab/pvc-stack.yaml" >}}) · [Tekton S3]({{< site-asset "examples/beta/tekton-lab/s3-stack.yaml" >}}) · [Day 2]({{< site-asset "examples/beta/day2-ondemand/stack.yaml" >}})
+
+```bash
+curl -fsSL {{% site-asset "examples/beta/terraform-nginx/stack.yaml" "absolute" %}} -o stack.yaml
+kubectl iacstack contract validate stack.yaml
+```
+
 ## Seven namespaced resources
 
 All seven core resources in v0.9.1 serve `iacstack.io/v1alpha1` and `iacstack.io/v1beta1`. Storage remains `v1alpha1`. Scope permissions by kind and namespace.
@@ -32,7 +45,7 @@ All seven core resources in v0.9.1 serve `iacstack.io/v1alpha1` and `iacstack.io
 
 ## Fields of all seven CRDs {#fields}
 
-Expand a resource to inspect paths, types, allowed values and bounds from the v0.9.1 v1alpha1 schemas. **Required** applies within the parent object when present. `[]` denotes an array element and `[key]` a map entry. Treat `status` as observed data. Open JSON is also subject to controller and workflow validation.
+Expand a resource to inspect paths, types, allowed values and bounds from the v0.9.1 v1beta1 schemas. **Required** applies within the parent object when present. `[]` denotes an array element and `[key]` a map entry. Treat `status` as observed data. Open JSON is also subject to controller and workflow validation.
 
 Declare intent in `IaCStack`. Prefer the plugin for approvals, retries and checks so it fills in attempt identities. Reserve `IaCStackClaim` for the runner. The runner and engine communicate through a [separate execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 
@@ -126,7 +139,7 @@ kubectl explain iacstack.spec.reconciliation
 The following stack supplies string values that a registered workflow maps to IaC module variables. Use a trusted repository, pinned revision and authorized integration. The static aliases below are examples and must exist in your installation.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: app-compute
@@ -147,7 +160,7 @@ spec:
 The following example describes an EKS stack that uses an existing IaC repository, a governed execution workflow, and a network dependency.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: eks-production

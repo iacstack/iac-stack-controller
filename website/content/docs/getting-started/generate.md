@@ -6,6 +6,8 @@ weight: 9
 
 Install the [v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) and open an empty directory inside a working Git repository. These examples run locally. The first uses a PVC with OpenTofu. The second uses a placeholder bucket for Terraform state.
 
+The v0.9.1 CLI still generates `examples/stack.example.yaml` in alpha. For a new Stack, copy this file outside the generated directory and set only `apiVersion` to `iacstack.io/v1beta1`. [Validate the copy with CLI 0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}).
+
 ## Argo Workflows
 
 ```bash

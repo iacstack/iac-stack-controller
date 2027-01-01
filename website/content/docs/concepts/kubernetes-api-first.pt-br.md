@@ -7,7 +7,7 @@ weight: 10
 Um job CI convencional solicita executar comandos agora. Uma `IaCStack` é uma declaração persistente de intenção. O operador reconcilia o recurso; a CRD define seu schema e Kubernetes guarda spec e status. O controller não é engine IaC nem backend de state.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: app-compute

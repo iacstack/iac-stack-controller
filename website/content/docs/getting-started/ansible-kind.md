@@ -9,6 +9,8 @@ NGINX is running before Ansible starts. Your job is to publish its home page. Re
 
 NGINX and the playbook use the same PVC on a single-node Kind cluster. A second, temporary volume holds the checkout. No SSH, cloud account or Terraform state is required.
 
+[Beta manifests for 0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}). This 0.8.5 walkthrough uses alpha.
+
 ## 1. Prepare a dedicated Kind cluster {#plugin-download}
 
 Use Docker, Kind, Bash, curl, Helm 3+, kubectl and the [0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}). Use an empty directory, Kubernetes 1.28 or later and the same shell. Stop on any error.

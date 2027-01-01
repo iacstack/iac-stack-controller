@@ -67,8 +67,10 @@ recovery behavior is unchanged. Do not configure both schedule and interval.
 An administrator creates one request slot with the **same name and namespace**
 as the existing stack, pinned to its UID. Start with sequence zero:
 
+Use Controller, CLI and CRDs v0.9.1 for this manifest. On 0.8.5 keep `iacstack.io/v1alpha1`.
+
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackReconcileRequest
 metadata:
   name: network-uat

@@ -76,8 +76,10 @@ kubectl -n platform-system get iacstack network-uat -o json |
 
 Para uma stack com recurso de solicitação já provisionado pela plataforma, peça uma checagem incrementando sua sequência. A plataforma cria o `IaCStackReconcileRequest` uma vez, no namespace e com o mesmo nome da stack, vinculado ao seu UID.
 
+Use Controller, CLI e CRDs da v0.9.1 para este manifesto. Na 0.8.5 mantenha `iacstack.io/v1alpha1`.
+
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackReconcileRequest
 metadata:
   name: network-uat

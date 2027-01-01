@@ -14,8 +14,10 @@ Use an authorized Kubernetes sandbox with the direct example from the Helm insta
 
 Save this as `stacks/gitops-hello.yaml` in your sandbox Git repository. Commit it to the branch you will sync. Don't apply this file with `kubectl`.
 
+Use Controller, CLI and CRDs v0.9.1 for this manifest. On 0.8.5 keep `iacstack.io/v1alpha1`.
+
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: gitops-hello

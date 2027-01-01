@@ -22,7 +22,7 @@ def normalize(event):
 def request(stack, route, name):
     meta, status = stack["metadata"], stack["status"]
     caps = status["capabilities"]
-    if (stack["apiVersion"] != "iacstack.io/v1alpha1" or stack["kind"] != "IaCStack"
+    if (stack["apiVersion"] not in ("iacstack.io/v1beta1", "iacstack.io/v1alpha1") or stack["kind"] != "IaCStack"
             or (meta["namespace"], meta["name"], meta["uid"]) != (route["namespace"], route["name"], route["uid"])
             or meta.get("deletionTimestamp") or stack["spec"].get("suspend")
             or stack["spec"].get("reconciliation", {}).get("mode") == "OnDemand"
@@ -39,7 +39,7 @@ def request(stack, route, name):
     ref["revisionAnnotation"] = meta.get("annotations", {}).get("iacstack.io/revision", "")
     spec = {k: caps[k] for k in ("alias", "intentHash", "integrationHash", "resolutionHash")}
     spec.update(operation="Check", stackRef=ref)
-    return dict(apiVersion="iacstack.io/v1alpha1", kind="IaCStackCheckRequest",
+    return dict(apiVersion="iacstack.io/v1beta1", kind="IaCStackCheckRequest",
                 metadata=dict(name=name, namespace=meta["namespace"]), spec=spec)
 
 

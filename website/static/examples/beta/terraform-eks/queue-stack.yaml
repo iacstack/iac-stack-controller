@@ -1,0 +1,18 @@
+apiVersion: iacstack.io/v1beta1
+kind: IaCStack
+metadata:
+  name: queue-stack
+  namespace: iacstack-quickstart
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: examples/terraform-aws-queue
+    version: "b36c4ae7d813ea71ea43304c5cbcdda00814a433"
+  workflowRef:
+    name: terraform-manual
+  inputs:
+    account_id: "ACCOUNT_ID"
+    region: "AWS_REGION"
+    state_bucket: "STATE_BUCKET"
+  lifecycle:
+    deletionPolicy: Retain

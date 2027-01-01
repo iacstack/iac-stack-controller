@@ -146,7 +146,7 @@ cat request.yaml
 kubectl iacstack composition preview -f request.yaml --catalog web-catalog -n iacstack-quickstart
 ```
 
-The CLI generates this `request.yaml`. The `web-pair` offer has its own version (`1.0.0`) and takes no parameters.
+The CLI generates this `request.yaml`. The `web-pair` offer has its own version (`1.0.0`) and takes no parameters. The optional `IaCStackComposition` CRD serves only `v1alpha1`. Use `iacstack.io/v1beta1` when declaring an `IaCStack` directly.
 
 ```yaml
 apiVersion: iacstack.io/v1alpha1

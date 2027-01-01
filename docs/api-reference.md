@@ -1,10 +1,10 @@
 # IaCStack API reference
 
-**v0.8.5.** The chart installs seven CRDs. [Browse all field tables generated from the schemas](https://iacstack.io/docs/reference/iacstack-api/#fields). Upgrade the schemas before enabling the new options.
+**v0.9.1.** The chart installs seven CRDs. [Browse all field tables generated from the schemas](https://iacstack.io/docs/reference/iacstack-api/#fields). Upgrade the schemas before enabling the new options.
 
 ## Seven namespaced resources
 
-All use `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the controller. Permissions are separate for each kind. Grant only the verbs and namespaces required by the caller.
+In v0.9.1, use `iacstack.io/v1beta1` for all seven. The storage version remains `iacstack.io/v1alpha1`. Apply the matching CRDs before upgrading the controller. Permissions are separate for each kind. Grant only the verbs and namespaces required by the caller.
 
 | Kind | When to use it |
 | --- | --- |
@@ -92,7 +92,7 @@ kubectl iacstack retry consumer -n team --execution-uid "$FAILED_UID" -o json
 The following stack supplies string values that a registered workflow maps to IaC module variables. Use a trusted repository, pinned revision and authorized integration. The static aliases below are examples and must exist in your installation.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: app-compute
@@ -113,7 +113,7 @@ spec:
 The following example describes an EKS stack that uses an existing IaC repository, a governed execution workflow, and a network dependency.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: eks-production

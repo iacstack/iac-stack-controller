@@ -1,0 +1,17 @@
+apiVersion: iacstack.io/v1beta1
+kind: IaCStack
+metadata:
+  name: page-stack
+spec:
+  sourceRef:
+    repository: https://github.com/iacstack/iac-stack-controller.git
+    path: examples/ansible-nginx
+    version: "fd0e102696a45594bf64928359b0e491782e6b8e"
+  workflowRef:
+    name: ansible-manual
+  inputs:
+    message: Hello from Ansible
+  reconciliation:
+    driftCheckInterval: 2m
+  lifecycle:
+    deletionPolicy: Retain

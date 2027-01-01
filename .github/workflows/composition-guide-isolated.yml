@@ -13,7 +13,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          trap 'rc=$?; if [[ -n ${LAB:-} ]] && [[ -f ${KUBECONFIG:-} ]] && [[ $(kubectl config current-context) == kind-"$LAB" ]]; then kubectl get pods -A; kubectl get events -A --field-selector type=Warning | tail -18; kubectl get iacstackcomposition,iaCstack -n iacstack-quickstart -o json | jq ".items[].status | {phase, reason, counts, summary, nextAction}"; kubectl get workflows -n argo -o json | jq ".items[].status | {phase,message,nodes:[.nodes[]? | select(.phase==\"Failed\" or .phase==\"Error\") | {displayName,message}]}"; kind delete cluster --name "$LAB"; fi; exit "$rc"' EXIT
+          trap 'rc=$?; set +e; if [[ -n ${LAB:-} ]] && [[ -f ${KUBECONFIG:-} ]] && [[ $(kubectl config current-context) == kind-"$LAB" ]]; then kubectl get pods -A; kubectl logs -n argo -l workflows.argoproj.io/completed=true -c main --tail=12 --max-log-requests=12 2>&1 | grep -E 'Error|failed|not found|No such file|Denied|failed to|Invalid|exit code' | cut -c1-160; kubectl get events -A --field-selector type=Warning | tail -18; kubectl get iacstackcomposition,iaCstack -n iacstack-quickstart -o json | jq ".items[].status | {phase, reason, counts, summary, nextAction}"; kubectl get workflows -n argo -o json | jq ".items[].status | {phase,message,nodes:[.nodes[]? | select(.phase==\"Failed\" or .phase==\"Error\") | {displayName,message}]}"; kind delete cluster --name "$LAB"; fi; exit "$rc"' EXIT
           cd "$RUNNER_TEMP"
           curl -fsSLO https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64
           curl -fsSLO https://github.com/kubernetes-sigs/kind/releases/download/v0.30.0/kind-linux-amd64.sha256sum
@@ -31,7 +31,7 @@ jobs:
           mkdir composition-lab
           cd composition-lab
           git init -q
-          git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git 8d3921c40c4236df82fe87c9deb5d9b0efedde87
+          git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git e4df55e63a22cba70f7fb327d4b824e150b07840
           git checkout --detach FETCH_HEAD
           echo "BLOCK 1"
           export KUBECONFIG="$PWD/kind.yaml"
@@ -44,8 +44,10 @@ jobs:
           helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
             -n argo --create-namespace --wait
           cd examples/quickstart-composition
+          docker build -t "composition-runner:$LAB" .
+          kind load docker-image "composition-runner:$LAB" --name "$LAB"
           kubectl create -f ../../website/static/examples/terraform-nginx/resources.yaml
-          sed 's/iacstack-runner-terraform:v0.8.5/iacstack-runner-terraform:v0.9.1/g' \
+          sed "s|ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5|composition-runner:$LAB|g" \
             ../../website/static/examples/terraform-nginx/workflow.yaml > workflow.yaml
           kubectl iacstack contract validate workflow.yaml
           kubectl create -f workflow.yaml
@@ -159,5 +161,6 @@ jobs:
           echo "BLOCK 19"
           test "$(kubectl config current-context)" = "kind-$LAB" && kind delete cluster --name "$LAB"
           kind get clusters
+          docker image rm "composition-runner:$LAB"
           ! kind get clusters | grep -Fx "$LAB"
           echo CLEANUP-PASS

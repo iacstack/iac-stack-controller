@@ -4,7 +4,7 @@ description: Submit and track a RunRequest independently of the Stack declaratio
 weight: 64
 ---
 
-Start with a verified test stack, matching v0.8.5 components, Bash, jq and permission to submit a request. This exercise uses the Kubernetes API.
+Start with a verified test stack, matching v0.9.1 components, Bash, jq and permission to submit a request. This exercise uses the Kubernetes API.
 
 ## 1. Request the unchanged definition
 
@@ -20,7 +20,7 @@ read -r -p 'Unique request name: ' REQUEST
 SNAPSHOT="$(kubectl -n "$NS" get iacstack "$STACK" -o json)" &&
   jq -e --arg name "$REQUEST" '
     {
-      apiVersion: "iacstack.io/v1alpha1",
+      apiVersion: "iacstack.io/v1beta1",
       kind: "IaCStackRunRequest",
       metadata: {name: $name, namespace: .metadata.namespace},
       spec: {stackRef: {
@@ -42,7 +42,7 @@ kubectl -n "$NS" get iacstackrunrequest "$REQUEST" -w
 # Stop the watch with Ctrl+C.
 kubectl -n "$NS" get iacstackrunrequest "$REQUEST" -o json |
   jq '.status | {phase, reason, closure, sequence, attempt, workflow, baseIntentHash, intentHash}'
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl get iacstack "$STACK" -n "$NS"
 ```
 
 Expect `Succeeded / NoChanges` for a confirmed no-op. Record the workflow name, namespace and UID from the request. Later attempts can replace the current stack status. `DERIVED_REQUEST` refers to a separate reconcile slot.

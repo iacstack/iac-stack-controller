@@ -4,7 +4,7 @@ description: Envie e acompanhe uma RunRequest sem alterar a declaração da Stac
 weight: 64
 ---
 
-Use uma stack de teste verificada, componentes v0.8.5, Bash, jq e permissão para criar o pedido. O exercício usa a API Kubernetes.
+Use uma stack de teste verificada, componentes v0.9.1, Bash, jq e permissão para criar o pedido. O exercício usa a API Kubernetes.
 
 ## 1. Solicite a execução da definição sem mudanças
 
@@ -20,7 +20,7 @@ read -r -p 'Nome único do pedido: ' REQUEST
 SNAPSHOT="$(kubectl -n "$NS" get iacstack "$STACK" -o json)" &&
   jq -e --arg name "$REQUEST" '
     {
-      apiVersion: "iacstack.io/v1alpha1",
+      apiVersion: "iacstack.io/v1beta1",
       kind: "IaCStackRunRequest",
       metadata: {name: $name, namespace: .metadata.namespace},
       spec: {stackRef: {
@@ -42,7 +42,7 @@ kubectl -n "$NS" get iacstackrunrequest "$REQUEST" -w
 # Interrompa o watch com Ctrl+C.
 kubectl -n "$NS" get iacstackrunrequest "$REQUEST" -o json |
   jq '.status | {phase, reason, closure, sequence, attempt, workflow, baseIntentHash, intentHash}'
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl get iacstack "$STACK" -n "$NS"
 ```
 
 Espere `Succeeded / NoChanges` para um plano sem mudanças confirmado. Guarde o nome, namespace e UID do workflow no pedido. Outras tentativas podem substituir o status atual da stack. `DERIVED_REQUEST` descreve outro recurso de reconciliação.

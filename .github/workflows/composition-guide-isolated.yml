@@ -136,7 +136,7 @@ jobs:
           grep -F "0 to add, 1 to change, 0 to destroy" review.txt
           grep -F iacstack-demo review.txt
           test "$FIRST" != "$ID"
-          grep -E "replicas +[=] 5 -> 2" review.txt
+          grep -E "replicas +[=] \"5\" -> \"2\"" review.txt
           echo "BLOCK 16"
           kubectl get iacstackcomposition demo -n iacstack-quickstart -w \
             -o custom-columns='PHASE:.status.phase,READY:.status.counts.Ready,DRIFT:.status.counts.DriftDetected' > phases.log &

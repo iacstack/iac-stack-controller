@@ -14,15 +14,13 @@ Review the plan in your terminal, approve the creation of two replicas and open 
 
 The runners are examples. [Use your own image and plugins]({{< relref "/docs/tutorials/custom-runner" >}}) while preserving the profile contract.
 
-[Beta manifests for 0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}). This 0.8.5 walkthrough uses alpha.
-
 ## 1. Prepare the cluster {#plugin-download}
 
-[Install the v0.8.5 plugin]({{< relref "/docs/getting-started/install-cli" >}}) if needed. Use Bash with curl, kubectl and Helm 3+. Stay in the same terminal and stop if a command fails.
+[Install the v0.9.1 plugin]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) if needed. Use Bash with curl, kubectl and Helm 3+. Stay in the same terminal and stop if a command fails.
 
 **Already have a Kubernetes test cluster?** Skip Kind creation and check the context and StorageClass below. Use an isolated cluster with dynamic volume provisioning, repository access and permission to install CRDs and RBAC. Reserve the `argo` or `tekton` namespace for execution.
 
-For a local cluster, use Docker and the [latest stable Kind release](https://github.com/kubernetes-sigs/kind/releases/latest). Without `--image`, Kind uses the default image for your installed version. We tested **Kind v0.33.0 with Kubernetes v1.37.0**. The Tekton release in this guide requires Kubernetes 1.28 or later.
+For a local cluster, use Docker and the [latest stable Kind release](https://github.com/kubernetes-sigs/kind/releases/latest). Without `--image`, Kind uses the default image for your installed version. Use **Kind v0.33.0 with Kubernetes v1.37.0**. The Tekton release in this guide requires Kubernetes 1.28 or later.
 
 ```bash
 kind create cluster --name iacstack-quickstart --wait 2m
@@ -70,30 +68,32 @@ kubectl create namespace tekton
 
 ## 3. Install IaC Stack Controller {#step-3}
 
+Use a test cluster without older CRDs. Helm does not upgrade existing CRDs. The runner needs access to download and verify Terraform 1.17.3.
+
 {{< engine-part "argo" >}}
 
-The Helm flag `-n iacstack-system` selects where to install the controller. You can choose another namespace at installation. In v0.8.5, `-f` configures the `terraform-manual` alias to use the template and the `iacstack-runner` account in `argo`. Stacks from any namespace can use this alias. Wait for `STATUS: deployed`.
+The Helm flag `-n iacstack-system` selects where to install the controller. You can choose another namespace at installation. In v0.9.1, `-f` configures the `terraform-manual` alias to use the template and the `iacstack-runner` account in `argo`. Stacks from any namespace can use this alias. Wait for `STATUS: deployed`.
 
-{{< lab-file "terraform-nginx/values.yaml" >}}
+{{< lab-file "v0.9.1/terraform-nginx/values.yaml" >}}
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/values.yaml
+  --version 0.9.1 -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/values.yaml
 ```
 
 {{< engine-part "end" >}}
 
 {{< engine-part "tekton" >}}
 
-The Helm flag `-n iacstack-system` selects where to install the controller. You can choose another namespace at installation. In v0.8.5, `-f` configures the `terraform-manual` alias to use the Pipeline and the `iacstack-runner` account in `tekton`. Stacks from any namespace can use this alias. Wait for `STATUS: deployed`.
+The Helm flag `-n iacstack-system` selects where to install the controller. You can choose another namespace at installation. In v0.9.1, `-f` configures the `terraform-manual` alias to use the Pipeline and the `iacstack-runner` account in `tekton`. Stacks from any namespace can use this alias. Wait for `STATUS: deployed`.
 
-{{< lab-file "terraform-nginx/tekton/values.yaml" >}}
+{{< lab-file "v0.9.1/terraform-nginx/tekton/values.yaml" >}}
 
 ```bash
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/values.yaml
+  --version 0.9.1 -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/tekton/values.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -108,12 +108,12 @@ The runner checks out the [shared scripts](https://github.com/iacstack/iac-stack
 - `workflow.yaml` defines the Terraform plan, manual approval and application of the saved plan.
 
 {{< lab-file "terraform-nginx/resources.yaml" >}}
-{{< lab-file "terraform-nginx/workflow.yaml" >}}
+{{< lab-file "v0.9.1/terraform-nginx/workflow.yaml" >}}
 
 ```bash
 kubectl apply \
   -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/workflow.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -124,26 +124,26 @@ kubectl apply \
 - `workflow.yaml` defines the Pipeline with the Terraform plan, manual approval and application of the saved plan.
 
 {{< lab-file "terraform-nginx/tekton/resources.yaml" >}}
-{{< lab-file "terraform-nginx/tekton/workflow.yaml" >}}
+{{< lab-file "v0.9.1/terraform-nginx/tekton/workflow.yaml" >}}
 
 ```bash
 kubectl apply \
   -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/tekton/workflow.yaml
 ```
 
 {{< engine-part "end" >}}
 
 ## 5. Submit the intent {#step-5}
 
-The `web-stack` intent points to the [Terraform module in Git](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-nginx). The directory contains `main.tf` and `index.html`. With `sourceRef.version` omitted, the runner resolves the `main` branch at the first plan. The preview manifest pins a test commit. Apply uses the same checkout as the approved plan. The stack checks for drift every two minutes.
+The `web-stack` intent uses `iacstack.io/v1beta1` and points to the [Terraform module in Git](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-nginx). The directory contains `main.tf` and `index.html`. `sourceRef.version` pins the module commit. Apply uses the same checkout as the approved plan. The stack checks for drift every two minutes.
 
-{{< lab-file "terraform-nginx/stack.yaml" >}}
+{{< lab-file "beta/terraform-nginx/stack.yaml" >}}
 
 Create the `web-stack` IaCStack in the `iacstack-quickstart` namespace created in step 4.
 
 ```bash
-kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/{{% quickstart-ref "kind-stack" %}}
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/beta/terraform-nginx/stack.yaml
 ```
 
 ## 6. Review and approve the plan {#review}
@@ -170,11 +170,14 @@ kubectl iacstack approve web-stack -n iacstack-quickstart --plan-id PLAN_ID
 
 ```bash
 kubectl wait -n iacstack-quickstart iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m
-kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart -o jsonpath='{.status.execution.workflowUID}{" "}{.status.execution.reason}{" "}{.status.execution.closure}{"\n"}'
 kubectl get deployment iacstack-demo -n iacstack-quickstart
 ```
 
-Check the same UID, `Verified`, `InSync` and `2/2`. Open [the local page](http://127.0.0.1:18082) while the command below runs. Look for “Managed by Terraform” and stop forwarding with Ctrl+C.
+The table shows `NAME  STATUS  APPROVAL  DRIFT  NEXT ACTION  AGE`.
+
+Check the same UID, `Verified`, `In sync` and `2/2`. Open [the local page](http://127.0.0.1:18082) while the command below runs. Look for “Managed by Terraform” and stop forwarding with Ctrl+C.
 
 ```bash
 kubectl port-forward -n iacstack-quickstart svc/iacstack-demo 18082:80 --address 127.0.0.1
@@ -200,10 +203,10 @@ Compare this intent with step 5. Set `metadata.name` to `echo-stack` and `spec.s
 
 The [lab module](https://github.com/iacstack/iac-stack-controller/tree/{{% quickstart-ref %}}/examples/terraform-http-echo) creates a Deployment and a Service for [HashiCorp HTTP Echo](https://github.com/hashicorp/http-echo). It runs on Kind without AWS and leaves NGINX running. The intent below already includes these changes.
 
-{{< lab-file "terraform-http-echo/stack.yaml" "open" >}}
+{{< lab-file "beta/terraform-http-echo/stack.yaml" "open" >}}
 
 ```bash
-kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-http-echo/{{% quickstart-ref "kind-stack" %}}
+kubectl create -n iacstack-quickstart -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/beta/terraform-http-echo/stack.yaml
 kubectl wait -n iacstack-quickstart iacstack/echo-stack --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
   -o jsonpath='{"PLAN_ID="}{.status.execution.approval.planID}{"\n"}' &&
   kubectl iacstack plan echo-stack -n iacstack-quickstart

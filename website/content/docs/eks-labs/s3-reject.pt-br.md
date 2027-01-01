@@ -14,7 +14,8 @@ Aguarde `ApprovalRejected` e confirme que a contagem de buckets com o nome escol
 
 ```bash
 kubectl -n iacstack-quickstart wait iacstack/bucket-stack --for=jsonpath='{.status.execution.finishedAt}' --timeout=5m
-kubectl iacstack status bucket-stack -n iacstack-quickstart
+kubectl get iacstack bucket-stack -n iacstack-quickstart
+kubectl get iacstack bucket-stack -n iacstack-quickstart -o jsonpath='{.status.execution.workflowUID}{" "}{.status.execution.reason}{" "}{.status.execution.closure}{"\n"}'
 aws s3api list-buckets --query "length(Buckets[?Name=='$EXAMPLE_BUCKET'])"
 ```
 

@@ -17,14 +17,14 @@ Use Linux AMD64, Bash, local Docker, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL
 
 Open a terminal in an empty directory. [Install the v0.9.1 plugin]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Stay **in the same terminal** to keep the plugin on your PATH. Run the blocks in order and stop on any error.
 
-Confirm `kubectl-iacstack v0.9.1`. Fetch the exact revision of the [example](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition).
+Confirm `kubectl-iacstack v0.9.1`. Fetch the exact revision of the [example](https://github.com/iacstack/iac-stack-controller/tree/a72facdeab71adc8aebec89c1448101f6efdea6c/examples/quickstart-composition).
 
 ```bash
 kubectl iacstack version
 mkdir composition-lab
 cd composition-lab
 git init -q
-git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git e4df55e63a22cba70f7fb327d4b824e150b07840
+git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git a72facdeab71adc8aebec89c1448101f6efdea6c
 git checkout --detach FETCH_HEAD
 ```
 
@@ -45,19 +45,14 @@ Check for a `kind-pair-…` context and a default StorageClass. Use only sample 
 
 Argo Workflows runs the Terraform tasks. The Controller you install in step 4 decides when each Stack can proceed. Here you only register the sequence of tasks. Neither service in the offer will be created yet.
 
-Reuse the Kind [Terraform resources and workflow](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/website/static/examples/terraform-nginx). The PVC keeps separate state for each Stack. The workflow expects `terraform` on PATH. The [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition/Dockerfile) uses the official 0.9.1 runner to download and verify Terraform 1.17.3. Load the image into Kind without pushing it to a registry.
-
-The `sed` command changes only the image reference in the local copy. The workflow keeps the same approval contract.
+The [Kind workflow](https://github.com/iacstack/iac-stack-controller/blob/a72facdeab71adc8aebec89c1448101f6efdea6c/website/static/examples/v0.9.1/terraform-nginx/workflow.yaml) uses the official 0.9.1 runner to download and verify Terraform 1.17.3. The PVC keeps state separate for each Stack.
 
 ```bash
 helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
   -n argo --create-namespace --wait
 cd examples/quickstart-composition
-docker build -t "composition-runner:$LAB" .
-kind load docker-image "composition-runner:$LAB" --name "$LAB"
 kubectl create -f ../../website/static/examples/terraform-nginx/resources.yaml
-sed "s|ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5|composition-runner:$LAB|g" \
-  ../../website/static/examples/terraform-nginx/workflow.yaml > workflow.yaml
+cp ../../website/static/examples/v0.9.1/terraform-nginx/workflow.yaml workflow.yaml
 kubectl iacstack contract validate workflow.yaml
 kubectl create -f workflow.yaml
 ```
@@ -129,7 +124,7 @@ The first file registers the Argo integration. The second turns on `composition.
 ```bash
 helm install iacstack oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version 0.9.1 -n iacstack-system --wait \
-  -f ../../website/static/examples/terraform-nginx/values.yaml -f values.yaml
+  -f ../../website/static/examples/v0.9.1/terraform-nginx/values.yaml -f values.yaml
 kubectl wait -n iacstack-system configmap/iacstack-capabilities \
   --for=jsonpath='{.data.capabilities\.json}' --timeout=2m
 kubectl iacstack catalog list --catalog web-catalog -n iacstack-quickstart
@@ -239,15 +234,15 @@ kubectl scale deployment/iacstack-demo -n iacstack-quickstart --replicas=5
 kubectl rollout status deployment/iacstack-demo -n iacstack-quickstart --timeout=2m
 kubectl wait -n iacstack-quickstart "iacstack/$WEB" \
   --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m
-kubectl iacstack status "$WEB" -n iacstack-quickstart
+kubectl get iacstack "$WEB" -n iacstack-quickstart
 kubectl iacstack composition describe demo -n iacstack-quickstart
 ```
 
-Example `kubectl iacstack status` output with an abbreviated name and age omitted.
+Example `kubectl get iacstack` output with an abbreviated name.
 
 ```text
-NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION
-iacsc-web-…           Awaiting approval  Pending   Detected  Review plan
+NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION   AGE
+iacsc-web-…           Awaiting approval  Pending   Detected  Review plan   5m
 ```
 
 Look for `Detected` in the child’s `DRIFT` column. The Composition prioritizes the pending decision and shows `WaitingForApproval` with `web` as the next review. Check the new attempt.
@@ -280,7 +275,7 @@ kubectl wait -n iacstack-quickstart iacstackcomposition/demo \
   --for=jsonpath='{.status.phase}'=Ready --timeout=10m
 kill "$WATCH_PID"
 cat phases.log
-kubectl iacstack status "$WEB" -n iacstack-quickstart
+kubectl get iacstack "$WEB" -n iacstack-quickstart
 kubectl get deployments -n iacstack-quickstart
 kubectl get iacstack "$ECHO" -n iacstack-quickstart \
   -o jsonpath='{.metadata.uid} {.status.execution.sequence} {.status.execution.workflowUID}{"\n"}' > echo.after
@@ -293,12 +288,11 @@ In `phases.log`, look for `DriftDetected` with one ready Stack and one drifted S
 
 ## 8. Remove the lab {#cleanup}
 
-Keep any records you need. With `Retain`, deleting the request leaves resources in place. In this lab the services and state live inside Kind. Remove only the cluster from step 1 and the local image tagged for this session.
+Keep any records you need. With `Retain`, deleting the request leaves resources in place. In this lab the services and state live inside Kind. Remove only the cluster from step 1.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$LAB" && kind delete cluster --name "$LAB"
 kind get clusters
-docker image rm "composition-runner:$LAB"
 ```
 
 Confirm the lab name is gone and close the terminal to discard the session variables.

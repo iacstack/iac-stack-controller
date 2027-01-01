@@ -38,7 +38,7 @@ kubectl -n "$NS" wait "iacstack/$STACK" --for=jsonpath='{.status.execution.closu
 kubectl -n "$NS" get iacstack "$STACK" -o json |
   jq -e --arg uid "${REVIEW%%:*}" '.status.execution | select(.workflowUID==$uid)
     | {result,reason,closure,workflowUID}'
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl get iacstack "$STACK" -n "$NS"
 ```
 
 Exija `Ready` na aplicação ou `Destroyed` na remoção, com `Verified` e `Confirmed`. Se o UID mudou, consulte a execução pelo histórico. Para diagnosticar use `kubectl iacstack logs "$STACK" -n "$NS" --step plan` ou `--step apply`. O gate é um CustomRun, sem pod próprio.

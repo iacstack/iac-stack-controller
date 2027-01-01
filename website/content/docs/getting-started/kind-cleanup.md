@@ -25,7 +25,8 @@ Check that only resources belonging to this stack will be removed. Substitute th
 ```bash
 kubectl iacstack approve web-stack -n iacstack-quickstart --plan-id PLAN_ID
 kubectl wait -n iacstack-quickstart iacstack/web-stack --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m &&
-  kubectl iacstack status web-stack -n iacstack-quickstart
+  kubectl get iacstack web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart -o jsonpath='{.status.execution.workflowUID}{" "}{.status.execution.reason}{" "}{.status.execution.closure}{"\n"}'
 ```
 
 Confirm `Verified` and `Confirmed` before deleting the intent.
@@ -43,7 +44,7 @@ Inspect both manifests from step 4 before removing the installation. `resources.
 {{< engine-part "argo" >}}
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/workflow.yaml
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/workflow.yaml
 kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/resources.yaml
 helm uninstall iacstack-controller -n iacstack-system
 ```
@@ -53,7 +54,7 @@ helm uninstall iacstack-controller -n iacstack-system
 {{< engine-part "tekton" >}}
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/workflow.yaml
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/tekton/workflow.yaml
 kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/resources.yaml
 helm uninstall iacstack-controller -n iacstack-system
 ```

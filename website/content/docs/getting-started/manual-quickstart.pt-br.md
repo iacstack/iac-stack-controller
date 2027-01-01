@@ -13,10 +13,12 @@ Nos Quickstarts, o plugin lê a revisão pela API do Kubernetes. O Argo a inclui
 Com a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}) instalada, substitua STACK e NAMESPACE pelos valores reais:
 
 ```bash
-kubectl iacstack status STACK -n NAMESPACE
+kubectl get iacstack STACK -n NAMESPACE
 kubectl iacstack steps STACK -n NAMESPACE
 kubectl iacstack logs STACK -n NAMESPACE --step STEP
 ```
+
+A tabela mostra `NAME  STATUS  APPROVAL  DRIFT  NEXT ACTION  AGE`.
 
 Use o nome exato do step de plan. Confirme que o recurso ainda não foi criado enquanto o gate aguarda. Em aprovação gerenciada, consulte o plano com `kubectl iacstack plan STACK -n NAMESPACE` e use seu ID exato ao aprovar ou rejeitar. Não use esses comandos para gates legados; siga a receita correspondente.
 

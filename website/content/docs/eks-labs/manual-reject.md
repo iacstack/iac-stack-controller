@@ -21,7 +21,7 @@ Return to the original operator. Require a confirmed rejection, the same stack U
 test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
 test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
 kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.result.reason}'=ApprovalRejected --timeout=5m
-kubectl iacstack status "$STACK" -n platform-system
+kubectl get iacstack "$STACK" -n platform-system
 test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.closure}')" = Confirmed
 test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
 test "$(aws ec2 describe-security-groups --filters "Name=vpc-id,Values=$LAB_VPC_ID" \

@@ -13,10 +13,12 @@ The Quickstarts read review text through the Kubernetes API. Argo embeds it in t
 With the [operator CLI]({{< relref "/docs/reference/operator-cli" >}}) installed, replace STACK and NAMESPACE with actual values:
 
 ```bash
-kubectl iacstack status STACK -n NAMESPACE
+kubectl get iacstack STACK -n NAMESPACE
 kubectl iacstack steps STACK -n NAMESPACE
 kubectl iacstack logs STACK -n NAMESPACE --step STEP
 ```
+
+The table shows `NAME  STATUS  APPROVAL  DRIFT  NEXT ACTION  AGE`.
 
 Use the exact plan step name. Confirm that the resource has not been created while the gate waits. For managed approval, retrieve the plan with `kubectl iacstack plan STACK -n NAMESPACE` and use its exact ID when approving or rejecting. Do not use these commands for legacy gates; follow the corresponding recipe.
 

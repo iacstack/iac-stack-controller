@@ -5,7 +5,7 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-Choose a lab before installing the CLI. Use the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) for **Composition**. For **single-Stack NGINX** and the other labs below, follow the [v0.8.5 instructions]({{< relref "/docs/getting-started/install-cli#plugin-download" >}}). Keep the versions in separate shells.
+Use the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) with the matching Controller and CRDs. Stack examples use `iacstack.io/v1beta1`.
 
 - **[Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}})** — deploy NGINX on Kind or an existing Kubernetes test cluster and correct drift.
 - **[Kind · Composition]({{< relref "/docs/getting-started/composition-kind" >}})** · v0.9.1: submit one request, follow two Stacks and correct drift on just one.

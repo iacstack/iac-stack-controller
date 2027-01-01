@@ -28,7 +28,7 @@ Check that the Controller pods are `Running` and their containers are ready. The
 
 [v0.9.0 · Choose which extensions to install]({{< relref "/docs/platform-090/installation" >}})
 
-**v0.8.5.** Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
+Upgrading an installation? Follow the [migration guide]({{< relref "/docs/operations/helm-lifecycle" >}}).
 
 ## Default installation
 
@@ -36,7 +36,7 @@ Helm installs the controller, its RBAC and seven CRDs. Install your chosen engin
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 -n iacstack-system --create-namespace --wait
+  --version 0.9.1 -n iacstack-system --create-namespace --wait
 ```
 
 ```bash
@@ -46,9 +46,9 @@ kubectl get pods -n iacstack-system
 
 ### Why do the Quickstarts use `-f`?
 
-The [published values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/charts/iacstack-controller/values.yaml) assume the Argo alias `iacstack`, a template of the same name and the `iacstack-executor` ServiceAccount in the stack namespace. The chart does not install the example automation.
+The [published values](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/values.yaml) assume the Argo alias `iacstack`, a template of the same name and the `iacstack-executor` ServiceAccount in the stack namespace. The chart does not install the example automation.
 
-| Setting | Behavior in 0.8.5 |
+| Setting | Behavior in 0.9.1 |
 | --- | --- |
 | `-n iacstack-system` | Release namespace. An empty `controller.stackNamespace` falls back to this namespace and anchors leader election. |
 | `controller.watchAllNamespaces: true` | Observes stacks across namespaces. The runner still needs its own permissions. |
@@ -81,7 +81,7 @@ kubectl get storageclass
 
 ### 2. Set one profile for the stack namespace
 
-These [Kubernetes values](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-values.yaml) allow stacks in `platform-system` to name a trusted WorkflowTemplate in `argo-workflows`. The profile fixes the runner identity. No alias or extra CRD is needed.
+These [Kubernetes values](https://github.com/iacstack/iac-stack-controller/blob/a72facdeab71adc8aebec89c1448101f6efdea6c/website/static/examples/kind-lab/quickstart-values.yaml) allow stacks in `platform-system` to name a trusted WorkflowTemplate in `argo-workflows`. The profile fixes the runner identity. No alias or extra CRD is needed.
 
 ```yaml
 controller:
@@ -94,15 +94,15 @@ nativeWorkflows:
     serviceAccountName: iacstack-quickstart
 ```
 
-The [stack](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/kind-lab/quickstart-stack.yaml) sets `spec.workflowRef.name` to `iacstack-kind-review`. The [EKS profile](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-native.yaml) uses a different runner for `iacstack-manual-aws-sg`. Keep each example in its own lab.
+The [stack](https://github.com/iacstack/iac-stack-controller/blob/a72facdeab71adc8aebec89c1448101f6efdea6c/website/static/examples/v0.9.1/kind-lab/quickstart-stack.yaml) sets `spec.workflowRef.name` to `iacstack-kind-review`. The [EKS profile](https://github.com/iacstack/iac-stack-controller/blob/a72facdeab71adc8aebec89c1448101f6efdea6c/website/static/examples/eks-lab/quickstart-native.yaml) uses a different runner for `iacstack-manual-aws-sg`. Keep each example in its own lab.
 
 ### 3. Install once
 
 Use a fresh cluster. The chart installs the controller, RBAC and seven CRDs. Wait for `deployed`.
 
 ```bash
-VERSION=v0.8.5
-REF=v0.8.5
+VERSION=v0.9.1
+REF=a72facdeab71adc8aebec89c1448101f6efdea6c
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${VERSION#v}" -n platform-system --create-namespace \
@@ -113,8 +113,8 @@ helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controll
 Only for tutorials that use `hello-stack`, register the template and create the stack.
 
 ```bash
-kubectl create -f "$LAB/quickstart-manual.yaml"
-kubectl create -f "$LAB/quickstart-stack.yaml"
+kubectl create -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/v0.9.1/kind-lab/quickstart-manual.yaml
+kubectl create -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/v0.9.1/kind-lab/quickstart-stack.yaml
 ```
 
 Follow the [manual review]({{< relref "/docs/getting-started/manual-quickstart" >}}) for `hello-stack` in `platform-system`. Verify creation of the `hello-stack` ServiceAccount in `iacstack-quickstart` and wait for `Verified` and `Confirmed`.

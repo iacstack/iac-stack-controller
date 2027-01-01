@@ -4,7 +4,7 @@ description: Entregue a declaração da stack pelo Argo CD e observe a reconcili
 weight: 67
 ---
 
-Conclua os passos 1 e 2 de [Aplicação direta com Kind na v0.8.5]({{< relref "/docs/getting-started/quickstart-direct" >}}) e mantenha o cluster ativo. Em vez de aplicar uma stack com `kubectl`, você vai versionar a declaração e deixar o Argo CD entregá-la. O exercício cria outro ConfigMap e não altera a `hello-stack`.
+Conclua os passos 1 e 2 de [Aplicação direta com Kind na v0.9.1]({{< relref "/docs/getting-started/quickstart-direct" >}}) e mantenha o cluster ativo. Em vez de aplicar uma stack com `kubectl`, você vai versionar a declaração e deixar o Argo CD entregá-la. O exercício cria outro ConfigMap e não altera a `hello-stack`.
 
 O **Argo CD** sincroniza o manifesto. O **IaC Stack Controller** vê a mudança no Kubernetes e inicia uma tentativa. O **Argo Workflows** roda a pipeline cadastrada. São sistemas distintos: ver o manifesto sincronizado não significa que a mudança de infraestrutura terminou.
 
@@ -15,7 +15,7 @@ Use o Argo CD com acesso ao mesmo sandbox. Confirme que a `hello-stack` criou se
 Salve o exemplo como `stacks/gitops-hello.yaml` no seu repositório de sandbox. Faça commit na branch que vai sincronizar. Não use `kubectl apply` nesse arquivo.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: gitops-hello
@@ -33,7 +33,7 @@ spec:
     deletionPolicy: Retain
 ```
 
-Com o Controller e as CRDs da [v0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}), também é possível usar `iacstack.io/v1beta1`. Uma instalação limpa via Helm não configura o alias `direct`. O operador precisa registrar o workflow e preparar o runner, as permissões e os namespaces do exemplo antes da sincronização.
+Uma instalação limpa via Helm não configura o alias `direct`. O operador precisa registrar o workflow e preparar o runner, as permissões e os namespaces do exemplo antes da sincronização.
 
 O repositório da aplicação contém a **declaração** acima. O `sourceRef` aponta para o **módulo** que o runner do lab vai executar. Podem ser repositórios diferentes, como neste exemplo.
 

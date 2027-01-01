@@ -42,17 +42,15 @@ Argo Workflows is the default. Argo CD and Flux are optional ways to deliver the
 
 ## What needs my attention?
 
-In the Terraform example on Kind, ask the stack where the run stopped.
+In the v0.9.1 Kind example, check the Stack during drift correction.
 
 ```sh
-kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart
 ```
 
 ```text
-STATE                approval
-ENGINE               argo
-APPROVAL             Pending
-NEXT_ACTION          kubectl iacstack plan web-stack -n iacstack-quickstart
+NAME          STATUS             APPROVAL   DRIFT      NEXT ACTION   AGE
+web-stack     Awaiting approval  Pending    Detected   Review plan   5m
 ```
 
 Review the three additions and approve the exact plan ID. Verify the NGINX page, change the replica count and review the drift correction. [Use your own runner](https://iacstack.io/docs/tutorials/custom-runner/) to add tools or plugins while preserving the workflow contract.

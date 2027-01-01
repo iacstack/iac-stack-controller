@@ -1,6 +1,8 @@
-# Get started with IaC Stack 0.8.5
+# Get started with IaC Stack 0.9.1
 
-Install the [kubectl plugin](https://iacstack.io/docs/getting-started/install-cli/) from the [v0.8.5 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5). Verify the ZIP against the checksum file. Use the matching chart and runner. The [offline workflow exercise](https://iacstack.io/docs/getting-started/generate/) works without a cluster.
+Install the [kubectl plugin](https://iacstack.io/docs/getting-started/install-cli/#cli-091) from the [v0.9.1 release](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.1). Verify the ZIP against the checksum file. Use the matching chart and runner. The [offline workflow exercise](https://iacstack.io/docs/getting-started/generate/) works without a cluster.
+
+Use `iacstack.io/v1beta1` for Stacks. The optional [Composition quickstart](https://iacstack.io/docs/getting-started/composition-kind/) uses `iacstack.io/v1alpha1` for the catalog request.
 
 Choose your workflow engine and backend from the [Quickstarts](https://iacstack.io/docs/getting-started/). Argo Workflows is the default; Tekton Pipelines is supported and requires explicit configuration.
 

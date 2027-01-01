@@ -17,14 +17,14 @@ Use Linux AMD64, Bash, Docker local, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL
 
 Abra um terminal em uma pasta vazia. [Instale o plugin v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Continue **no mesmo terminal** para manter o plugin no PATH. Execute os blocos em ordem e pare se algum comando falhar.
 
-Confirme `kubectl-iacstack v0.9.1`. Baixe a revisão exata do [exemplo](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition).
+Confirme `kubectl-iacstack v0.9.1`. Baixe a revisão exata do [exemplo](https://github.com/iacstack/iac-stack-controller/tree/a72facdeab71adc8aebec89c1448101f6efdea6c/examples/quickstart-composition).
 
 ```bash
 kubectl iacstack version
 mkdir composition-lab
 cd composition-lab
 git init -q
-git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git e4df55e63a22cba70f7fb327d4b824e150b07840
+git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git a72facdeab71adc8aebec89c1448101f6efdea6c
 git checkout --detach FETCH_HEAD
 ```
 
@@ -45,19 +45,14 @@ Confira o contexto `kind-pair-…` e a StorageClass padrão. Use apenas dados de
 
 O Argo Workflows executa as tarefas do Terraform. O Controller, que você vai instalar no passo 4, decide quando cada Stack pode avançar. Aqui você só registra a sequência de tarefas. Nenhum serviço da oferta será criado ainda.
 
-Reutilize os [recursos e o workflow Terraform](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/website/static/examples/terraform-nginx) do Kind. O PVC mantém o estado separado por Stack. O workflow espera `terraform` no PATH. O [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition/Dockerfile) usa o preparador do runner oficial 0.9.1 para baixar e verificar o Terraform 1.17.3. Carregue a imagem no Kind, sem enviá-la a um registro.
-
-O `sed` troca apenas a referência da imagem na cópia local. O contrato de aprovação do workflow continua o mesmo.
+O [workflow do Kind](https://github.com/iacstack/iac-stack-controller/blob/a72facdeab71adc8aebec89c1448101f6efdea6c/website/static/examples/v0.9.1/terraform-nginx/workflow.yaml) usa o runner oficial da 0.9.1 para baixar e verificar o Terraform 1.17.3. O PVC mantém o estado separado por Stack.
 
 ```bash
 helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
   -n argo --create-namespace --wait
 cd examples/quickstart-composition
-docker build -t "composition-runner:$LAB" .
-kind load docker-image "composition-runner:$LAB" --name "$LAB"
 kubectl create -f ../../website/static/examples/terraform-nginx/resources.yaml
-sed "s|ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5|composition-runner:$LAB|g" \
-  ../../website/static/examples/terraform-nginx/workflow.yaml > workflow.yaml
+cp ../../website/static/examples/v0.9.1/terraform-nginx/workflow.yaml workflow.yaml
 kubectl iacstack contract validate workflow.yaml
 kubectl create -f workflow.yaml
 ```
@@ -129,7 +124,7 @@ O primeiro arquivo registra a integração com Argo. O segundo habilita `composi
 ```bash
 helm install iacstack oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version 0.9.1 -n iacstack-system --wait \
-  -f ../../website/static/examples/terraform-nginx/values.yaml -f values.yaml
+  -f ../../website/static/examples/v0.9.1/terraform-nginx/values.yaml -f values.yaml
 kubectl wait -n iacstack-system configmap/iacstack-capabilities \
   --for=jsonpath='{.data.capabilities\.json}' --timeout=2m
 kubectl iacstack catalog list --catalog web-catalog -n iacstack-quickstart
@@ -239,15 +234,15 @@ kubectl scale deployment/iacstack-demo -n iacstack-quickstart --replicas=5
 kubectl rollout status deployment/iacstack-demo -n iacstack-quickstart --timeout=2m
 kubectl wait -n iacstack-quickstart "iacstack/$WEB" \
   --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m
-kubectl iacstack status "$WEB" -n iacstack-quickstart
+kubectl get iacstack "$WEB" -n iacstack-quickstart
 kubectl iacstack composition describe demo -n iacstack-quickstart
 ```
 
-Exemplo de `kubectl iacstack status` com o nome abreviado e sem a coluna de idade.
+Exemplo de `kubectl get iacstack` com o nome abreviado.
 
 ```text
-NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION
-iacsc-web-…           Awaiting approval  Pending   Detected  Review plan
+NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION   AGE
+iacsc-web-…           Awaiting approval  Pending   Detected  Review plan   5m
 ```
 
 Na filha, procure `Detected` na coluna `DRIFT`. A Composition prioriza a ação pendente e mostra `WaitingForApproval`, com `web` como próxima revisão. Confira a nova tentativa.
@@ -280,7 +275,7 @@ kubectl wait -n iacstack-quickstart iacstackcomposition/demo \
   --for=jsonpath='{.status.phase}'=Ready --timeout=10m
 kill "$WATCH_PID"
 cat phases.log
-kubectl iacstack status "$WEB" -n iacstack-quickstart
+kubectl get iacstack "$WEB" -n iacstack-quickstart
 kubectl get deployments -n iacstack-quickstart
 kubectl get iacstack "$ECHO" -n iacstack-quickstart \
   -o jsonpath='{.metadata.uid} {.status.execution.sequence} {.status.execution.workflowUID}{"\n"}' > echo.after
@@ -293,12 +288,11 @@ Em `phases.log`, procure `DriftDetected` com uma Stack pronta e uma com drift, d
 
 ## 8. Remova o laboratório {#cleanup}
 
-Guarde os registros que quiser manter. Com `Retain`, apagar a solicitação preserva os recursos. Neste laboratório, os serviços e o estado ficam dentro do Kind. Remova só o cluster criado no passo 1 e a imagem local com a tag desta sessão.
+Guarde os registros que quiser manter. Com `Retain`, apagar a solicitação preserva os recursos. Neste laboratório, os serviços e o estado ficam dentro do Kind. Remova só o cluster criado no passo 1.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$LAB" && kind delete cluster --name "$LAB"
 kind get clusters
-docker image rm "composition-runner:$LAB"
 ```
 
 Confira que o nome do laboratório desapareceu e feche o terminal para descartar as variáveis locais.

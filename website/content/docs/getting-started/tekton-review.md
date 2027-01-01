@@ -38,7 +38,7 @@ kubectl -n "$NS" wait "iacstack/$STACK" --for=jsonpath='{.status.execution.closu
 kubectl -n "$NS" get iacstack "$STACK" -o json |
   jq -e --arg uid "${REVIEW%%:*}" '.status.execution | select(.workflowUID==$uid)
     | {result,reason,closure,workflowUID}'
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl get iacstack "$STACK" -n "$NS"
 ```
 
 Require `Ready` for apply or `Destroyed` for removal, plus `Verified` and `Confirmed`. If the UID changed, inspect history. Diagnose with `kubectl iacstack logs "$STACK" -n "$NS" --step plan` or `--step apply`. The CustomRun gate has no pod of its own.

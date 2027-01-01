@@ -5,7 +5,7 @@ description: Configure reconciliação periódica ou solicite uma checagem pela 
 weight: 62
 ---
 
-**v0.8.5 · Argo Workflows e Tekton Pipelines** Escolha o que dispara a execução e quando uma correção periódica pode começar. O gatilho não concede aprovação. Use uma stack de teste já verificada, com workflow autorizado e backend de state conhecido.
+**v0.9.1 · Argo Workflows e Tekton Pipelines** Escolha o que dispara a execução e quando uma correção periódica pode começar. O gatilho não concede aprovação. Use uma stack de teste já verificada, com workflow autorizado e backend de state conhecido.
 
 | Quero… | Escolha |
 | --- | --- |
@@ -66,7 +66,7 @@ Com a janela fechada, você pode ver `driftPending=true` e `WaitingForDriftRemed
 Troque o nome e o namespace pelos da sua stack. O campo `NEXT_WINDOW_UTC` aparece quando o controller consegue determinar a próxima abertura.
 
 ```bash
-kubectl iacstack status network-uat -n platform-system
+kubectl get iacstack network-uat -n platform-system
 kubectl -n platform-system get iacstack network-uat -o json |
   jq '.status | {observedGeneration,driftPending,execution:(.execution |
     {trigger,origin,sequence,attempt,nextAllowedWindow,retryEligible,retryBlockedReason})}'
@@ -77,7 +77,7 @@ kubectl -n platform-system get iacstack network-uat -o json |
 Para uma stack com recurso de solicitação já provisionado pela plataforma, peça uma checagem incrementando sua sequência. A plataforma cria o `IaCStackReconcileRequest` uma vez, no namespace e com o mesmo nome da stack, vinculado ao seu UID.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackReconcileRequest
 metadata:
   name: network-uat
@@ -87,7 +87,7 @@ spec:
   sequence: 0
 ```
 
-Com o Controller e as CRDs da [v0.9.1]({{< relref "/docs/reference/iacstack-api#beta" >}}), também é possível usar `iacstack.io/v1beta1`. Mantenha o vínculo com o UID da Stack e a sequência do pedido existente.
+Mantenha o vínculo com o UID da Stack e a sequência do pedido existente.
 
 A plataforma deve substituir o placeholder pelo UID real, criar o pedido uma vez e conceder à identidade solicitante apenas as permissões necessárias. Consulte o [contrato da API e RBAC](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).
 
@@ -97,7 +97,7 @@ Para um recurso de solicitação existente com sequência 0, um cliente autoriza
 kubectl -n platform-system get iacstackreconcilerequest network-uat -o yaml
 kubectl -n platform-system patch iacstackreconcilerequest network-uat \
   --type=merge -p '{"spec":{"sequence":1}}'
-kubectl iacstack status network-uat -n platform-system
+kubectl get iacstack network-uat -n platform-system
 ```
 
 Use a próxima sequência do recurso real; produtores simultâneos precisam coordenar ou usar precondição de concorrência. Repita a mesma sequência ao tentar entregar novamente. O pedido registra intenção de checar, não sucesso; pedidos pendentes podem ser consolidados. Nunca exclua ou recrie esse recurso só para forçar outra execução.
@@ -110,7 +110,7 @@ Use uma stack `Continuous` ou `OnDemand` autorizada para pedidos individuais. O 
 REQUEST="check-$(date -u +%Y%m%d%H%M%S)"
 kubectl iacstack run hello-stack -n platform-system --name "$REQUEST"
 kubectl iacstack request "$REQUEST" -n platform-system
-kubectl iacstack status hello-stack -n platform-system
+kubectl get iacstack hello-stack -n platform-system
 ```
 
 Consulte o mesmo pedido até o encerramento. Sem alterações, espere `Succeeded / NoChanges`. Se o envio expirar, consulte esse nome antes de reenviar. Outro nome pode iniciar outra operação. Se houver mudança, confira o pedido e o UID da execução antes de aprovar. [Teste um input temporário]({{< relref "/docs/tutorials/manual-run-request" >}}) ou [compare texto e JSON]({{< relref "/docs/reference/run-requests" >}}#typed-replacements).

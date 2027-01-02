@@ -18,6 +18,8 @@ else:
 
 
 ROOT = Path(__file__).resolve().parents[2] / "website/static/examples"
+CURRENT = "v0.9.2"
+EXAMPLES_REF = "be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c"
 SCRIPTS = ROOT.parents[2] / "scripts/terraform"
 DOCS = ROOT.parents[1] / "content/docs"
 KIND_GUIDE = runpy.run_path(str(Path(__file__).resolve().parents[1] / "acceptance/manual_kind.py"))
@@ -106,8 +108,9 @@ class ManualGuides(unittest.TestCase):
                 self.assertEqual(commands.count("tektoncd/pipeline/"), int(engine == "tekton"))
                 directory = "terraform-nginx/" + ("tekton/" if engine == "tekton" else "")
                 for file in ("values.yaml", "resources.yaml", "workflow.yaml"):
-                    self.assertIn("/examples/" + directory + file, commands)
-                    self.assertIn(f'lab-file "{directory}{file}"', selected)
+                    asset = ("" if file == "resources.yaml" else CURRENT + "/") + directory + file
+                    self.assertIn("/examples/" + asset, commands)
+                    self.assertIn(f'lab-file "{asset}"', selected)
                 self.assertEqual(commands.count("kubectl iacstack approve "), 2)
                 for stack in ("web-stack", "echo-stack"):
                     self.assertIn(f"kubectl iacstack approve {stack} -n iacstack-quickstart --plan-id PLAN_ID", commands)
@@ -157,7 +160,7 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(stack["spec"]["sourceRef"]["path"], "examples/terraform-http-echo")
         self.assertEqual(stack["spec"]["workflowRef"]["name"], "terraform-manual")
         guide = self.engine_page(self.page("getting-started/quickstart"))
-        self.assertIn('terraform-http-echo/{{% quickstart-ref "kind-stack" %}}', guide)
+        self.assertIn('beta/terraform-http-echo/stack.yaml', guide)
         self.assertIn("kubectl iacstack approve echo-stack -n iacstack-quickstart --plan-id PLAN_ID", guide)
         self.assertIn("2 to add, 0 to change, 0 to destroy", guide)
         self.assertIn("services/iacstack-echo:80/proxy/", guide)
@@ -167,44 +170,47 @@ class ManualGuides(unittest.TestCase):
         guide = self.engine_page(self.page("getting-started/quickstart"))
         commands = "".join(KIND_GUIDE["blocks"](guide))
         url = ("https://raw.githubusercontent.com/iacstack/iac-stack-controller/"
-               "{{% quickstart-ref %}}/website/static/examples/terraform-nginx")
+               "{{% quickstart-ref %}}/website/static/examples/")
         self.assertNotIn("$LAB", commands)
         self.assertNotIn("hello-stack", guide)
         self.assertIn("kubectl scale deployment iacstack-demo --replicas=5", commands)
         self.assertIn("0 to add, 1 to change, 0 to destroy", guide)
         for name in ("values", "resources", "workflow", "stack"):
-            filename = '{{% quickstart-ref "kind-stack" %}}' if name == 'stack' else name + '.yaml'
-            self.assertIn(f'-f {url}/{filename}', commands)
-            self.assertIn(f'lab-file "terraform-nginx/{name}.yaml"', guide)
-        values = yaml.safe_load((base / "values.yaml").read_text())
+            prefix = {"resources": "", "stack": "beta/"}.get(name, CURRENT + "/")
+            filename = f"{prefix}terraform-nginx/{name}.yaml"
+            self.assertIn(f'-f {url}{filename}', commands)
+            self.assertIn(f'lab-file "{filename}"', guide)
+        current = ROOT / CURRENT / base.name
+        values = yaml.safe_load((current / "values.yaml").read_text())
         self.assertIs(values["controller"]["watchAllNamespaces"], True)
         alias, = values["workflows"]
-        manifest = yaml.safe_load((base / "stack.yaml").read_text())
+        manifest = yaml.safe_load((ROOT / "beta" / base.name / "stack.yaml").read_text())
         self.assertNotIn("namespace", manifest["metadata"])
         self.assertNotIn("stackNamespace", values["controller"])
         self.assertEqual(alias["serviceAccountName"], "iacstack-runner")
         self.assertEqual(alias["namespace"], "argo")
         self.assertIn("-n argo --create-namespace --wait", commands)
-        self.assertEqual((base / "workflow.yaml").read_text().count("value: argo/iacstack-kind-state"), 2)
+        self.assertEqual((current / "workflow.yaml").read_text().count("value: argo/iacstack-kind-state"), 2)
         for lang in ("", ".pt-br"):
             for page in ("quickstart", "quickstart-review"):
                 self.assertNotIn("STACK_NS", self.page("getting-started/" + page, lang))
-        for action in ("plan", "status", "approve"):
+        self.assertIn("kubectl get iacstack web-stack -n iacstack-quickstart", commands)
+        for action in ("plan", "approve"):
             self.assertIn(f'kubectl iacstack {action} web-stack -n iacstack-quickstart', commands)
         stack = manifest["spec"]
         self.assertEqual(stack["workflowRef"]["name"], alias["name"])
         self.assertEqual(stack["reconciliation"]["driftCheckInterval"], "2m")
         source = stack["sourceRef"]
         self.assertEqual(source["repository"], "https://github.com/iacstack/iac-stack-controller.git")
-        self.assertNotIn("version", source)
+        self.assertEqual(manifest["apiVersion"], "iacstack.io/v1beta1")
+        self.assertRegex(source["version"], r"^[0-9a-f]{40}$")
         preview = yaml.safe_load((base / "stack-preview.yaml").read_text())
-        self.assertRegex(preview["spec"]["sourceRef"].pop("version"), r"^[0-9a-f]{40}$")
-        self.assertEqual(preview, manifest)
+        self.assertEqual(manifest["spec"], preview["spec"])
         self.assertIn('/tree/{{% quickstart-ref %}}/' + source["path"], guide)
         for name in ("main.tf", "index.html"):
             self.assertTrue((ROOT.parents[2] / source["path"] / name).is_file())
         self.assertNotIn("module.yaml", guide)
-        raw = (base / "workflow.yaml").read_text()
+        raw = (current / "workflow.yaml").read_text()
         self.assertNotRegex(raw, r"web-stack|nginx|platform-system|configmap://|mountPath: /module")
         self.assertEqual((SCRIPTS.parent / "runner/checkout.sh").read_text().count('fetch -q --depth 1 "$repo" "$ref"'), 1)
         self.assertIn("check_revision", (SCRIPTS / "apply.sh").read_text())
@@ -271,8 +277,9 @@ class ManualGuides(unittest.TestCase):
                     self.assertIn(" --plan-id PLAN_ID", script)
                     prefix = "/{{% quickstart-ref %}}/website/static/examples/"
                     files = re.findall(r'lab-file "([^"]+)"', page)
-                    expected = {f"terraform-eks/{engine}/{f}.yaml" for f in ("values","resources","workflow")}
-                    expected.update("terraform-eks/" + f for f in ("trust.json","stack.yaml","queue-stack.yaml"))
+                    expected = {f"{CURRENT}/terraform-eks/{engine}/{f}.yaml" for f in ("values", "workflow")}
+                    expected.update({f"terraform-eks/{engine}/resources.yaml", "terraform-eks/trust.json"})
+                    expected.update("beta/terraform-eks/" + f for f in ("stack.yaml", "queue-stack.yaml"))
                     self.assertEqual(set(files), expected)
                     for filename in files:
                         self.assertTrue((ROOT / filename).is_file())
@@ -307,11 +314,16 @@ class ManualGuides(unittest.TestCase):
                                        text=True, check=True)
 
     def test_linux_install_and_review_order(self):
-        version = PUBLISHED
         install = (DOCS.parents[1] / "layouts/_shortcodes/plugin-install.html").read_text()
-        self.assertIn("releases/download/" + version + "/", install)
-        self.assertIn("kubectl-iacstack-" + version + "-%s.zip", install)
-        self.assertIn('{{< plugin-install >}}', self.page("getting-started/install-cli"))
+        self.assertIn("releases/download/" + PUBLISHED + "/", install)
+        self.assertIn("kubectl-iacstack-" + PUBLISHED + "-%s.zip", install)
+        self.assertIn('{{< install-091 >}}', self.page("getting-started/install-cli"))
+        active = (DOCS.parents[1] / "layouts/_shortcodes/install-091.html").read_text()
+        self.assertIn('T "iac_version"', active)
+        self.assertIn('kubectl-iacstack-${VERSION}-%s.zip', active)
+        order = ["-fsSL", "<details>", "Get-FileHash", "shasum -a 256", "sha256sum",
+                 "</details>", "Expand-Archive", "unzip -q", "chmod +x", "export PATH", "kubectl iacstack version"]
+        self.assertEqual([active.index(x) for x in order], sorted(active.index(x) for x in order))
         self.assertNotIn("<details", install)
         markers = ["-fsSLO %s%s", "kubectl-iacstack-SHA256SUMS", "sha256sum", "grep -F '  %s' | %s -c -",
                    "unzip %s", "install -m 0755", "kubectl iacstack version"]
@@ -332,11 +344,12 @@ class ManualGuides(unittest.TestCase):
                 script = "".join(commands)
                 setup = "".join(KIND_GUIDE["blocks"](self.page(setup_page))) if setup_page else ""
                 if index == "eks-labs/_index":
-                    self.assertIn(f"VERSION={version}", setup + script)
+                    self.assertIn("VERSION=v0.9.1", setup + script)
                     self.assertIn('--version "${VERSION#v}"', script)
                 else:
                     namespace = "iacstack-system"
-                    self.assertIn("--version " + version[1:] + " -n " + namespace, script)
+                    self.assertIn("VERSION=" + CURRENT, script)
+                    self.assertIn('--version "${VERSION#v}" -n ' + namespace, script)
                     self.assertIn("/docs/getting-started/install-cli", self.page(index))
                     self.assertIn("Verified", self.page(index))
                     self.assertIn("execution.closure}'=Confirmed", script)
@@ -355,7 +368,7 @@ class ManualGuides(unittest.TestCase):
                            "kubectl iacstack approve ", completion]
                 positions = [script.index(step) for step in ordered]
                 self.assertEqual(positions, sorted(positions))
-                self.assertGreater(script.rindex("kubectl iacstack status "), positions[-1])
+                self.assertGreater(script.rindex("kubectl get iacstack "), positions[-1])
                 for cmd, page in (("approve", index), ("reject", reject)):
                     decisions = [b for b in KIND_GUIDE["blocks"](self.engine_page(self.page(page))) if f"kubectl iacstack {cmd} " in b]
                     self.assertEqual(len(decisions), 2 if cmd == "approve" else 1)
@@ -521,7 +534,7 @@ class ManualGuides(unittest.TestCase):
         self.assertTrue((ROOT.parents[2] / project["path"] / "playbook.yml").is_file())
         for engine in ("argo", "tekton"):
             with self.subTest(engine=engine):
-                path = folder / engine
+                path = ROOT / CURRENT / folder.name / engine
                 guide = "getting-started/ansible-kind"
                 commands = [KIND_GUIDE["blocks"](self.engine_page(self.page(guide, lang), engine))
                             for lang in ("", ".pt-br")]
@@ -539,7 +552,7 @@ class ManualGuides(unittest.TestCase):
                 self.assertEqual(alias["namespace"], engine)
                 self.assertTrue(alias["contract"]["controllerClaim"])
                 self.assertTrue(alias["contract"]["reviewDigest"])
-                resources = list(yaml.safe_load_all((path / "resources.yaml").read_text()))
+                resources = list(yaml.safe_load_all((folder / engine / "resources.yaml").read_text()))
                 binding, = [o for o in resources if o["kind"] == "ClusterRoleBinding"]
                 self.assertEqual(binding["metadata"]["name"], "iacstack-ansible-claim-" + engine)
                 self.assertEqual(binding["subjects"], [{"kind": "ServiceAccount", "name": alias["serviceAccountName"],
@@ -560,7 +573,9 @@ class ManualGuides(unittest.TestCase):
                 self.assertEqual(fetch["args"][-1], project["version"])
                 self.assertEqual(checkout["args"][2:], ["checkout", project["version"], "--",
                                                        "scripts/runner", "scripts/ansible"])
-                self.assertIn(project["version"] + "/examples/ansible-nginx/Dockerfile", script)
+                self.assertIn(EXAMPLES_REF + "/examples/ansible-nginx/Dockerfile.092", script)
+                self.assertIn("VERSION=" + CURRENT, script)
+                script = script.replace('"${VERSION#v}"', CURRENT[1:])
                 self.assertEqual(check["image"], update["image"])
                 self.assertIn("docker build -t " + check["image"] + " ", script)
                 self.assertIn("kind load docker-image " + check["image"] + " ", script)
@@ -571,6 +586,33 @@ class ManualGuides(unittest.TestCase):
                     target, = [m for m in step["volumeMounts"] if m["mountPath"] == "/site"]
                     self.assertEqual(target.get("readOnly", False), read_only)
                     self.assertTrue((SCRIPTS.parent / step["args"][0].split("/scripts/")[1]).is_file())
+
+    def test_versioned_runner_files(self):
+        repo = ROOT.parents[2]
+        launcher = "examples/quickstart-runtime/run.sh"
+        pin = "89e074cbd56dc54305954f6fcf54a60e645a43a9"
+        paths = [repo / "examples/quickstart-composition/extra/workflow.yaml"]
+        for version in ("v0.9.1", CURRENT):
+            for example in ("terraform-nginx", "terraform-eks"):
+                folder = ROOT / version / example
+                paths.extend([folder / "tekton/workflow.yaml",
+                              folder / ("argo/workflow.yaml" if example == "terraform-eks" else "workflow.yaml")])
+                values = yaml.safe_load((folder / "tekton/values.yaml").read_text())
+                pipeline = yaml.safe_load((folder / "tekton/workflow.yaml").read_text())
+                digest = self.pipeline_digest(pipeline)
+                self.assertEqual(values["workflows"][0]["pipelineRef"]["sha256"], digest)
+            paths.extend([ROOT / version / "kind-lab/quickstart-manual.yaml",
+                          ROOT / version / "eks-lab/quickstart-pvc.yaml"])
+        for path in paths:
+            raw = path.read_text()
+            self.assertEqual(raw.count("/" + launcher), 2, path)
+            if "/opt/kit/" in raw:
+                self.assertEqual(re.findall(r"revision: ([a-f0-9]{40})", raw), [pin] * 4)
+            else:
+                self.assertIn("- examples/quickstart-runtime\n", raw)
+                self.assertEqual(raw.count(pin), 2)
+        if sys.platform != "win32":
+            subprocess.run(["bash", "-n", str(repo / launcher)], check=True)
 
     def test_workflows_keep_shell_in_files(self):
         def mappings(node):
@@ -637,7 +679,7 @@ class ManualGuides(unittest.TestCase):
         self.assertEqual(role["rules"][0]["resourceNames"], [stack["metadata"]["name"]])
         self.assertEqual(role["rules"][1], {"apiGroups": ["iacstack.io"], "resources": ["iacstackclaims"], "verbs": ["create"]})
         self.assertEqual(results["rules"], [{"apiGroups": ["argoproj.io"], "resources": ["workflowtaskresults"], "verbs": ["create", "patch"]}])
-        flow = profile_sources(folder / ("quickstart-" + template))
+        flow = profile_sources((folder if prefix == "s3" else ROOT / "v0.9.1" / folder.name) / ("quickstart-" + template))
         if prefix == "s3":
             grants = yaml.safe_load((folder / "quickstart-s3.json").read_text())["Statement"]
             rules = {grant["Sid"]: grant for grant in grants}
@@ -665,12 +707,15 @@ class ManualGuides(unittest.TestCase):
             self.assertNotIn("artifactGC:", flow)
             return
         ref, = re.findall(r"^REF=(.+)$", commands, re.M)
-        self.assertEqual(ref, PUBLISHED)
+        self.assertEqual(ref, EXAMPLES_REF)
         self.assertIn("$REF/website/static/examples/eks-lab", commands)
         assets = [profile, "runner.yaml", "trust.json", "claim.yaml", request, template]
         assets.append("ec2.json")
         for suffix in assets:
-            self.assertIn("$LAB/quickstart-" + suffix, commands)
+            if suffix in (template, request):
+                self.assertIn("$REF/website/static/examples/v0.9.1/eks-lab/quickstart-" + suffix, commands)
+            else:
+                self.assertIn("$LAB/quickstart-" + suffix, commands)
             self.assertTrue((folder / ("quickstart-" + suffix)).is_file())
         for linked in re.findall(r"/blob/([^ )]+?)/website/static/examples/eks-lab/quickstart-", "\n".join(pages)):
             self.assertEqual(linked, ref)
@@ -824,7 +869,11 @@ class ManualAdoption(unittest.TestCase):
         version = PUBLISHED.removeprefix("v")
         for lang in ("", ".pt-br"):
             page = ROOT.parents[1] / f"content/docs/getting-started/install-cli{lang}.md"
-            self.assertIn(PUBLISHED + " {#plugin-download}", page.read_text())
+            self.assertIn("{{< install-091 >}}", page.read_text())
+            locale = lang.lstrip(".") or "en"
+            self.assertEqual(yaml.safe_load((ROOT.parents[1] / f"i18n/{locale}.yaml").read_text())["iac_version"], CURRENT)
         for path in ROOT.rglob("*.yaml"):
             for tag in re.findall(r"ghcr.io/iacstack/iacstack-runner-(?:terraform|opentofu):v([^\s]+)", path.read_text(encoding="utf-8")):
-                self.assertEqual(tag, version, str(path))
+                directory = path.relative_to(ROOT).parts[0]
+                expected = directory[1:] if directory in ("v0.9.1", CURRENT) else version
+                self.assertEqual(tag, expected, str(path))

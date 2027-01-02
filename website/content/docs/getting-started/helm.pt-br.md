@@ -75,7 +75,7 @@ kubectl get storageclass
 
 ### 2. Defina um perfil para o namespace da stack
 
-Estes [valores para Kubernetes](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
+Estes [valores para Kubernetes](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/kind-lab/quickstart-values.yaml) permitem que stacks em `platform-system` selecionem pelo nome um WorkflowTemplate confiável em `argo-workflows`. O perfil fixa a identidade do runner. Não é preciso cadastrar alias nem instalar outro CRD.
 
 ```yaml
 controller:
@@ -88,7 +88,7 @@ nativeWorkflows:
     serviceAccountName: iacstack-quickstart
 ```
 
-A [stack](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/v0.9.2/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
+A [stack](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/v0.9.2/kind-lab/quickstart-stack.yaml) usa `iacstack-kind-review` em `spec.workflowRef.name`. O [perfil do EKS](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/eks-lab/quickstart-native.yaml) usa outro runner para `iacstack-manual-aws-sg`. Mantenha cada exemplo em seu próprio laboratório.
 
 ### 3. Instale uma vez
 
@@ -96,7 +96,7 @@ Instale em um cluster novo. O chart instala o controller, o RBAC e sete CRDs. Ag
 
 ```bash
 VERSION=v0.9.2
-REF=143810fea637bf9c851552a6d80c3f892a058d1b
+REF=be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${VERSION#v}" -n platform-system --create-namespace \

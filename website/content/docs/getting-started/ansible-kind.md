@@ -50,13 +50,13 @@ kubectl create namespace tekton
 
 Use a test cluster without older CRDs. Helm does not upgrade existing CRDs.
 
-This [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/examples/ansible-nginx/Dockerfile.092) combines **Ansible Runner 2.4.3**, **Ansible Core 2.21.7** and the 0.9.2 execution CLI. Use Docker with BuildKit. The image is local. You can also [use your own image and plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
+This [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/ansible-nginx/Dockerfile.092) combines **Ansible Runner 2.4.3**, **Ansible Core 2.21.7** and the 0.9.2 execution CLI. Use Docker with BuildKit. The image is local. You can also [use your own image and plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 The playbook uses only `ansible.builtin` modules. If the project declares [additional requirements]({{< relref "/docs/reference/ansible-argo" >}}#requirements), the plan step installs them immediately after checkout.
 
 ```bash
 VERSION=v0.9.2
-curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/143810fea637bf9c851552a6d80c3f892a058d1b/examples/ansible-nginx/Dockerfile.092 -o Dockerfile.ansible &&
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/ansible-nginx/Dockerfile.092 -o Dockerfile.ansible &&
   docker build -t iacstack-ansible-runner:"${VERSION#v}" - < Dockerfile.ansible &&
   kind load docker-image iacstack-ansible-runner:"${VERSION#v}" --name iacstack-ansible
 ```

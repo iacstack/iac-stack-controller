@@ -102,7 +102,7 @@ helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstac
 
 ## 4. Register the workflow {#step-4}
 
-The runner checks out the [shared scripts](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts) once per run at a fixed commit. Validation, plan, authorization and apply share the same volume. The intent module has a separate directory. The checkout includes `opa.sh` for optional OPA steps.
+The runner checks out the [shared scripts](https://github.com/iacstack/iac-stack-controller/tree/89e074cbd56dc54305954f6fcf54a60e645a43a9/scripts) once per run at a fixed commit. Validation, plan, authorization and apply share the same volume. The intent module has a separate directory. The checkout includes `opa.sh` for optional OPA steps.
 
 {{< engine-part "argo" >}}
 

@@ -12,7 +12,13 @@ ROOT = Path(__file__).resolve().parents[2]
 def profile_script(template):
     container = template["container"]
     command, = container["command"]
-    path, = container["args"]
+    args = container["args"]
+    if len(args) == 3:
+        launcher, tool, path = args
+        assert launcher == "/opt/kit/examples/quickstart-runtime/run.sh"
+        assert tool == ("terraform" if "/eks-lab/" in path else "tofu")
+    else:
+        path, = args
     assert command in {"bash", "sh", "python3"}
     kit, = [a for a in template["inputs"]["artifacts"] if a["name"] == "reference-kit"]
     assert kit["git"]["repo"] == "https://github.com/iacstack/iac-stack-controller.git"

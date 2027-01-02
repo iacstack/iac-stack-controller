@@ -75,7 +75,7 @@ kubectl get storageclass
 
 ### 2. Set one profile for the stack namespace
 
-These [Kubernetes values](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/kind-lab/quickstart-values.yaml) allow stacks in `platform-system` to name a trusted WorkflowTemplate in `argo-workflows`. The profile fixes the runner identity. No alias or extra CRD is needed.
+These [Kubernetes values](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/kind-lab/quickstart-values.yaml) allow stacks in `platform-system` to name a trusted WorkflowTemplate in `argo-workflows`. The profile fixes the runner identity. No alias or extra CRD is needed.
 
 ```yaml
 controller:
@@ -88,7 +88,7 @@ nativeWorkflows:
     serviceAccountName: iacstack-quickstart
 ```
 
-The [stack](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/v0.9.2/kind-lab/quickstart-stack.yaml) sets `spec.workflowRef.name` to `iacstack-kind-review`. The [EKS profile](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/eks-lab/quickstart-native.yaml) uses a different runner for `iacstack-manual-aws-sg`. Keep each example in its own lab.
+The [stack](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/v0.9.2/kind-lab/quickstart-stack.yaml) sets `spec.workflowRef.name` to `iacstack-kind-review`. The [EKS profile](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/eks-lab/quickstart-native.yaml) uses a different runner for `iacstack-manual-aws-sg`. Keep each example in its own lab.
 
 ### 3. Install once
 
@@ -96,7 +96,7 @@ Use a fresh cluster. The chart installs the controller, RBAC and seven CRDs. Wai
 
 ```bash
 VERSION=v0.9.2
-REF=143810fea637bf9c851552a6d80c3f892a058d1b
+REF=be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/kind-lab
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
   --version "${VERSION#v}" -n platform-system --create-namespace \

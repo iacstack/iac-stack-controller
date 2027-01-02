@@ -19,14 +19,14 @@ Use Linux AMD64, Bash, Docker local, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL
 
 Abra um terminal em uma pasta vazia. [Instale o plugin v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Continue **no mesmo terminal** para manter o plugin no PATH. Execute os blocos em ordem e pare se algum comando falhar.
 
-Confirme `kubectl-iacstack v0.9.2`. Baixe a revisão exata do [exemplo](https://github.com/iacstack/iac-stack-controller/tree/143810fea637bf9c851552a6d80c3f892a058d1b/examples/quickstart-composition).
+Confirme `kubectl-iacstack v0.9.2`. Baixe a revisão exata do [exemplo](https://github.com/iacstack/iac-stack-controller/tree/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition).
 
 ```bash
 kubectl iacstack version
 mkdir composition-lab
 cd composition-lab
 git init -q
-git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git 143810fea637bf9c851552a6d80c3f892a058d1b
+git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c
 git checkout --detach FETCH_HEAD
 ```
 
@@ -47,7 +47,7 @@ Confira o contexto `kind-pair-…` e a StorageClass padrão. Use apenas dados de
 
 O Argo Workflows executa as tarefas do Terraform. O Controller, que você vai instalar no passo 4, decide quando cada Stack pode avançar. Aqui você só registra a sequência de tarefas. Nenhum serviço da oferta será criado ainda.
 
-O [workflow do Kind](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/v0.9.2/terraform-nginx/workflow.yaml) usa o runner oficial da 0.9.2 para baixar e verificar o Terraform 1.17.3. O PVC mantém o estado separado por Stack.
+O [workflow do Kind](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/v0.9.2/terraform-nginx/workflow.yaml) usa o runner oficial da 0.9.2 para baixar e verificar o Terraform 1.17.3. O PVC mantém o estado separado por Stack.
 
 ```bash
 helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
@@ -303,7 +303,7 @@ Confira que o nome do laboratório desapareceu e feche o terminal para descartar
 
 ## Opcional · Acompanhe um valor até o NGINX {#endpoint}
 
-Após a limpeza, repita os passos 1 a 6 em outra pasta, com curl e cmp. As duas variantes criam recursos com os mesmos nomes. No passo 2, depois de copiar `workflow.yaml` e **antes** da validação, selecione o [exemplo estendido](https://github.com/iacstack/iac-stack-controller/tree/143810fea637bf9c851552a6d80c3f892a058d1b/examples/quickstart-composition/extra).
+Após a limpeza, repita os passos 1 a 6 em outra pasta, com curl e cmp. As duas variantes criam recursos com os mesmos nomes. No passo 2, depois de copiar `workflow.yaml` e **antes** da validação, selecione o [exemplo estendido](https://github.com/iacstack/iac-stack-controller/tree/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/extra).
 
 ```bash
 cp extra/workflow.yaml extra/catalog.json extra/values.yaml .
@@ -318,7 +318,7 @@ kubectl iacstack composition generate demo --template web-pair --version 1.1.0 \
   --parameters-file parameters.json --catalog web-catalog -n iacstack-quickstart > request.yaml
 ```
 
-Confira `parameters.greeting: Ola` na solicitação e revise os dois planos como antes. O [módulo](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/examples/quickstart-composition/page/main.tf) grava `var.page` (`Ola`) em `index.html`. A saída Terraform `endpoint` usa o nome do Service. A Stack web seleciona só esse valor público com `spec.outputs: [endpoint]`. O workflow estendido envia `terraform output -json` ao resultado da execução com `--collect-outputs`. Após o passo 6, consulte a filha.
+Confira `parameters.greeting: Ola` na solicitação e revise os dois planos como antes. O [módulo](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/page/main.tf) grava `var.page` (`Ola`) em `index.html`. A saída Terraform `endpoint` usa o nome do Service. A Stack web seleciona só esse valor público com `spec.outputs: [endpoint]`. O workflow estendido envia `terraform output -json` ao resultado da execução com `--collect-outputs`. Após o passo 6, consulte a filha.
 
 ```bash
 kubectl get iacstack "$WEB" -n iacstack-quickstart \
@@ -326,6 +326,6 @@ kubectl get iacstack "$WEB" -n iacstack-quickstart \
 bash extra/check.sh "$WEB"
 ```
 
-Espere `Ola Fresh http://iacstack-demo.iacstack-quickstart.svc:80/` e depois `HTTP 200 Ola`. Público significa legível no status da Stack. O Service continua interno. O [script](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/examples/quickstart-composition/extra/check.sh) exige o endpoint esperado e atual, abre um túnel para localhost:18080 e compara o conteúdo exato da resposta. Termine com o passo 8.
+Espere `Ola Fresh http://iacstack-demo.iacstack-quickstart.svc:80/` e depois `HTTP 200 Ola`. Público significa legível no status da Stack. O Service continua interno. O [script](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/extra/check.sh) exige o endpoint esperado e atual, abre um túnel para localhost:18080 e compara o conteúdo exato da resposta. Termine com o passo 8.
 
 O `dependsOn` ordena as Stacks. Um consumidor pode usar `inputRefs` para ler uma saída declarada pelo produtor. [Output Contracts V2]({{< relref "/docs/platform-090/impact" >}}) acompanha o impacto. Aqui o script lê a filha diretamente. O pai não repassa o endpoint.

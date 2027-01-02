@@ -93,7 +93,7 @@ class BackstageKind(unittest.TestCase):
             for engine in ("argo", "tekton"):
                 parts = re.findall('{{< engine-part "' + engine + '" >}}(.*?){{< engine-part "end" >}}',
                                    page, re.DOTALL)
-                self.assertIn("install.sh " + engine, parts[0])
+                self.assertIn("install-092.sh " + engine, parts[0])
                 self.assertIn(f"namespaces/{engine}/services/ansible-web", parts[1])
             blocks = re.findall(r"```bash\n(.*?)\n```", page, re.DOTALL)
             commands.append([block.replace("seu-usuario/", "github-owner/") for block in blocks])

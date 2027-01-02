@@ -86,7 +86,7 @@ read -rp 'Runner image (repo@sha256:...): ' RUNNER_IMAGE
 [[ "$RUNNER_IMAGE" =~ @sha256:[a-f0-9]{64}$ ]]
 SESSION=$(mktemp -d)
 LAB=https://raw.githubusercontent.com/iacstack/iac-stack-controller/v0.9.2/website/static/examples/tekton-lab
-curl -fsSL "https://raw.githubusercontent.com/iacstack/iac-stack-controller/143810fea637bf9c851552a6d80c3f892a058d1b/website/static/examples/beta/tekton-lab/$PROFILE-stack.yaml" -o "$SESSION/intent.yaml"
+curl -fsSL "https://raw.githubusercontent.com/iacstack/iac-stack-controller/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/beta/tekton-lab/$PROFILE-stack.yaml" -o "$SESSION/intent.yaml"
 ```
 
 ## Instale o perfil do controller {#tekton-profile}

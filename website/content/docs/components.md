@@ -3,24 +3,40 @@ title: Components
 weight: 21
 ---
 
-Imagine your team needs a web environment. How do you get from one request to an NGINX page served through a load balancer?
+## What each component does {#who-runs-the-work}
 
-## Four Stacks for a web environment
+- **IaCStack** declares a capability in Kubernetes. In `spec`, `sourceRef` points to the code and its revision, `workflowRef.name` selects an authorized workflow and `inputs` supplies typed values.
+- **IaCStackComposition** requests a catalog offer. Each part of the offer has its own child Stack and execution.
+- **Controller** watches requests, creates child Stacks, checks dependencies and coordinates attempts. It verifies evidence and writes the result to `status`.
+- **Execution engine** coordinates the steps. In Argo Workflows, a `WorkflowTemplate` defines the steps and a `Workflow` represents one run. In Tekton Pipelines, the equivalents are `Pipeline` and `PipelineRun`.
+- **Runner** provides the environment where tools run the code, such as a Terraform module, an Ansible playbook or a script.
+- **Execution contract** defines how the workflow receives the effective intent and attempt identity and returns evidence and a structured result to the Controller.
+- **State and backend** work together. Terraform tracks the resources it manages in its state. The backend stores that state, for example on a volume or in S3.
 
-An **IaCStack** is a Kubernetes object that can represent a capability. In `spec`, `sourceRef` points to the code and its revision, `workflowRef.name` selects how to run it and `inputs` supplies typed values. Consider each Stack separately. The workflow names below are examples defined by the platform.
+## Example of how the components work together {#four-stacks-for-a-web-environment}
 
-1. **Network.** The `terraform` workflow runs a module that takes an address range and creates a VPC and its subnets. The Stack publishes the network ID (`vpc_id`) and the subnet list (`subnet_ids`).
-2. **Web infrastructure.** The same `terraform` workflow runs a different module. Using the network details, it creates an EC2 instance and a load balancer. The module registers that instance in the load balancer’s target group. The Stack publishes the Ansible target (`server_target`) and the load balancer URL (`endpoint`).
-3. **Configuration.** The `ansible` workflow receives `server_target` and the page text. Its playbook installs, configures and starts NGINX on the EC2 instance.
-4. **Verification.** The `http-check` workflow runs a script that requests `endpoint`. It retries for a limited time until it receives HTTP 200 and the expected text. If the deadline passes without both, the step fails. The execution contract carries the result back without requiring another public output.
+A team wants to serve an NGINX page through a load balancer. Consider the four Stacks in this environment. The workflow names are illustrative.
+
+1. **Network.** The `terraform` workflow runs a module that receives an address range through `inputs`, creates a VPC and subnets and publishes `vpc_id` and `subnet_ids`.
+2. **Web infrastructure.** This Stack keeps `workflowRef.name: terraform` and changes `sourceRef` to select another module. Using the network details, the module creates an EC2 instance and a load balancer and registers the instance in the target group. The Stack publishes the Ansible target (`server_target`) and the load balancer URL (`endpoint`).
+3. **Configuration.** The `ansible` workflow receives the target and the page text. The playbook installs, configures and starts NGINX on the EC2 instance.
+4. **Verification.** The `http-check` workflow runs a script that requests the URL until it receives HTTP 200 with the expected text. If the deadline expires, the check fails. The script provides execution evidence without requiring another public output.
+
+### One attempt on the infrastructure Stack
+
+A GitOps agent can deliver the manifest to Kubernetes after a merge. Once the network is ready, the Controller requests a run from the engine. Argo creates a `Workflow` or Tekton creates a `PipelineRun`. The runner reads state from the backend and generates a plan for the EC2 instance and load balancer.
+
+The workflow can evaluate the plan with OPA. With manual approval, the reviewer checks the plan and approves it using the Plan ID for this attempt. The runner still needs technical authorization to apply. After verification, the Controller validates the contract result and records evidence and public outputs in Stack `status`.
 
 ## One request through a Golden Path
 
-The platform groups these four definitions into a catalog offer. This **Golden Path** defines the parts, their order, how data flows and what the team supplies. The team submits an **IaCStackComposition**, a specific request for that offer. The Controller creates four child Stacks from the definitions, each with its own execution. It does not import existing instances.
+The platform combines the four capabilities into a reusable catalog offer, the **Golden Path**. The team submits an **IaCStackComposition** and the Controller creates four child Stacks from the offer.
 
-- **Parameters.** The team supplies “Hello” once. The offer maps that text to the page content for configuration and the expected response for verification.
+- **Parameters.** The team supplies “Hello” once. The offer uses it as the page text and the expected response.
 - **Order.** With `dependsOn`, infrastructure waits for the network and configuration waits for infrastructure. Verification depends directly on both configuration and infrastructure.
-- **Data.** With `inputRefs`, infrastructure reads the network’s public outputs. Configuration receives the target and verification receives the URL, both published by infrastructure. This lets the script wait for NGINX to be ready and test the load balancer address.
+- **Data.** With `inputRefs`, infrastructure reads the network IDs. Configuration receives `server_target` and verification receives `endpoint`, both from infrastructure. This lets the script wait for NGINX configuration and test the load balancer URL.
+
+[Output Contracts V2]({{< relref "/docs/platform-090/impact" >}}) help identify consumers that a change could affect. For a smaller hands-on example, start with [Quickstart Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}}) or follow the optional HTTP check in [Quickstart Kind · Composition]({{< relref "/docs/getting-started/composition-kind#inputrefs" >}}).
 
 ## What can you reuse?
 
@@ -29,24 +45,3 @@ The platform groups these four definitions into a catalog offer. This **Golden P
 - Change the URL and expected text to use the same script in another environment.
 
 Each environment keeps its own instances and state.
-
-## Who runs the work
-
-A GitOps agent can sync the reviewed YAML to Kubernetes. You can also submit it with `kubectl`. A Git merge alone neither synchronizes the cluster nor approves a plan.
-
-The **Controller** observes the Stack, checks dependencies and requests a run from an authorized engine. The platform registers a reusable definition. Each attempt has its own execution object.
-
-| Engine | Definition | Execution |
-| --- | --- | --- |
-| Argo Workflows | WorkflowTemplate | Workflow |
-| Tekton Pipelines | Pipeline | PipelineRun |
-
-The **runner** is the environment where tools such as Terraform run. The **execution contract** delivers the effective intent and attempt identity to the workflow. The workflow returns evidence and a structured result. The Controller checks the evidence and writes Stack status.
-
-Terraform tracks managed resources in its **state**, stored in a backend such as S3. With manual **approval**, review the plan for this attempt and approve its Plan ID. The runner still needs technical authorization to apply.
-
-OPA can evaluate a plan within a workflow. The Composition coordinates the Stacks. Output Contracts V2 help identify who might be affected by an output change.
-
-For hands-on practice in Kind, use the smaller Echo and NGINX example with its optional HTTP check.
-
-[Quickstart Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}}) · [Quickstart Kind · Composition]({{< relref "/docs/getting-started/composition-kind#inputrefs" >}}) · [Output Contracts V2]({{< relref "/docs/platform-090/impact" >}})

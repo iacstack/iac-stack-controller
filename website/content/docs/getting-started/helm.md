@@ -1,8 +1,8 @@
 ---
-title: Install on Kubernetes with Helm
-linkTitle: Install with Helm
+title: Installing the Controller
+linkTitle: Installing the Controller
 description: Let stacks name trusted templates in a fixed execution namespace. Keep existing workflow aliases.
-weight: 20
+weight: 7
 ---
 
 ## New v0.9.2 installation

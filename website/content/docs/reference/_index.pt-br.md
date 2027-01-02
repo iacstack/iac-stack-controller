@@ -3,9 +3,7 @@ title: Referência técnica
 weight: 25
 ---
 
-[Controller v0.9.0 · Mudanças de API e CLI]({{< relref "/docs/platform-090" >}})
-
-Consulte os schemas e interfaces da versão 0.8.5.
+Consulte os schemas e interfaces da versão 0.9.2.
 
 - [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 - [API da IaCStack (CRD)]({{< relref "/docs/reference/iacstack-api" >}}).
@@ -19,3 +17,5 @@ Consulte os schemas e interfaces da versão 0.8.5.
 - [Checagens, retentativas e aprovação]({{< relref "/docs/reference/qualification-v060" >}}).
 
 - [Workflows de referência]({{< relref "/docs/reference/workflows" >}}).
+
+Versão anterior · [Controller v0.9.0 · Mudanças de API e CLI]({{< relref "/docs/platform-090" >}})

@@ -13,7 +13,7 @@ As imagens de referência trazem Bash, Git, jq, certificados CA, a CLI `iacstack
 Crie um Dockerfile em um diretório de build novo (fora dos arquivos baixados do quickstart). Por exemplo, adicione curl ao runner OpenTofu. Para estender Terraform, use a imagem Terraform correspondente.
 
 ```dockerfile
-FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.8.5
+FROM ghcr.io/iacstack/iacstack-runner-opentofu:v0.9.2
 USER root
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
@@ -25,7 +25,7 @@ Instale ferramentas, scripts e certificados adicionais durante o build, fixe ver
 
 ## Opção B — Use uma imagem base própria
 
-O Dockerfile abaixo não usa as imagens do projeto nem como base, nem como estágio de build. Ele compila a CLI da tag `v0.8.5` e copia o OpenTofu da distribuição upstream para uma base Debian. Use um diretório de build novo. Se já tem seu próprio toolchain, mantenha-o e adicione apenas a CLI.
+O Dockerfile abaixo não usa as imagens do projeto nem como base, nem como estágio de build. Ele compila a CLI da tag `v0.9.2` e copia o OpenTofu da distribuição upstream para uma base Debian. Use um diretório de build novo. Se já tem seu próprio toolchain, mantenha-o e adicione apenas a CLI.
 
 ```dockerfile
 # syntax=docker/dockerfile:1
@@ -33,7 +33,7 @@ FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS cli-build
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
-RUN git clone --depth 1 --branch v0.8.5 https://github.com/iacstack/iac-stack-controller.git .
+RUN git clone --depth 1 --branch v0.9.2 https://github.com/iacstack/iac-stack-controller.git .
 RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
     go build -mod=readonly -trimpath -o /iacstack ./cmd/iacstack
 

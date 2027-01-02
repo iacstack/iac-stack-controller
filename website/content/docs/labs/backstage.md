@@ -4,7 +4,7 @@ description: "Install, configure, design and consume a Golden Path."
 weight: 32
 ---
 
-To try the portal locally with Argo or Tekton, start with [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}).
+[Backstage plugin v0.5.0](https://github.com/iacstack/backstage-plugin-iacstack/releases/tag/v0.5.0) is available separately. Compatibility with Controller 0.9.2 has not been verified. Check permissions before enabling actions.
 
 **Historical exercise · Plugin 0.3.0 with Controller 0.8.5.** Compatibility with 0.9.2 remains unverified. Use an existing Backstage host. The EKS exercise used a disposable host with Dex and PostgreSQL, manual sync and separate identities. Keep your corporate authentication and database.
 

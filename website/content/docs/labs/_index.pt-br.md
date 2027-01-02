@@ -16,7 +16,7 @@ Para a primeira execução, escolha um dos [Quickstarts]({{< relref "/docs/getti
 | Quero… | Receita |
 | --- | --- |
 | Rodar a primeira stack | [Revise o plano do Terraform para o NGINX]({{< relref "/docs/getting-started/quickstart" >}}). |
-| Solicitar infraestrutura no portal | [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) · Golden Paths |
+| Solicitar infraestrutura no portal | [Lab · Backstage]({{< relref "/docs/labs/backstage" >}}) · Golden Paths |
 | Comparar workflows com PVC em um cluster novo | [Aplicação direta]({{< relref "/docs/kind-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). |
 | Testar sem revisão manual | [Aplicação direta com Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}). |
 | Revisar um plano no Argo | [Pause e aprove ou rejeite]({{< relref "/docs/kind-labs" >}}#1-aprovação-manual). É a aprovação nativa do Argo. |

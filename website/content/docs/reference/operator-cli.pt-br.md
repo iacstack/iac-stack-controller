@@ -59,7 +59,7 @@ A tabela padrão também vale em pipes. Migre automações para `-o json` ou use
 
 [Controller v0.9.0 · Impacto das saídas e evidência após a coleta]({{< relref "/docs/platform-090/impact" >}})
 
-**v0.8.5** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
+**v0.9.2** Escolha o pacote da sua plataforma nas [releases oficiais](https://github.com/iacstack/iac-stack-controller/releases). Consulte as [opções de instalação com Krew]({{< relref "/docs/getting-started/krew" >}}) para conferir o estado do índice.
 
 No Linux ou WSL x86-64, siga o [guia de instalação]({{< relref "/docs/getting-started/install-cli" >}}) para verificar o SHA-256 e extrair o plugin. Para outros sistemas, escolha somente uma plataforma listada na release. Confira o SHA-256 do ZIP em `kubectl-iacstack-SHA256SUMS` e nas notas da release. Extraia os arquivos numa pasta nova e inclua essa pasta no `PATH`. No Windows, o executável se chama `kubectl-iacstack.exe`.
 
@@ -156,7 +156,7 @@ O histórico cobre somente o motor e namespace registrados atualmente. Mudanças
 
 Veja [aprovação]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) e [diagnóstico]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).
 
-## Entenda a tentativa na v0.8.5
+## Entenda a tentativa na v0.9.2
 
 `EXECUTION_SEQUENCE` conta as execuções reservadas para a stack. `ATTEMPT` começa em zero e aumenta a cada retry automático. `READ_ONLY_CHECK` indica a operação separada de leitura. Uma execução agendada com `DriftCheck` ainda pode chegar ao apply pelos controles normais do workflow.
 

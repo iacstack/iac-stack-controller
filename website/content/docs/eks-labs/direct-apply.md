@@ -4,6 +4,8 @@ weight: 20
 aliases: ["/docs/tutorials/direct-apply/"]
 ---
 
+**Historical lab.** Keep the pinned versions together. For a new installation use the [Quickstart]({{< relref "/docs/getting-started" >}}).
+
 **v0.8.5.** Start in a new, isolated lab. The workflows share a stack name and state volume. Never switch templates on an existing stack to try this exercise.
 
 Direct applies any planned change **without human review**, including destruction. Use it only when the workflow and all authorized requests can be trusted to change the lab. For a human decision use the manual quickstart.

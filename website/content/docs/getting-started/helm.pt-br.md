@@ -1,8 +1,8 @@
 ---
-title: Instalação no Kubernetes com Helm
-linkTitle: Instalação com Helm
+title: Instalando o Controller
+linkTitle: Instalando o Controller
 description: Configure a seleção de templates confiáveis por nome em um namespace fixo. Mantenha os aliases existentes.
-weight: 20
+weight: 7
 ---
 
 ## Instalação nova na v0.9.2

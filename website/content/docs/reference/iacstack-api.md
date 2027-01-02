@@ -223,7 +223,7 @@ The workflow may look up configuration by environment or pass values to a module
 
 ## Native JSON inputs {#json-inputs}
 
-Version 0.8.5 keeps `iacstack.io/v1alpha1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
+For new installations use `iacstack.io/v1beta1`. Supply a JSON object in `spec.inputs`. The workflow receives the effective object at `intent.inputs`. Omit `inputs` for `{}`. This fragment requires a workflow that accepts these five names.
 
 ```yaml
 spec:

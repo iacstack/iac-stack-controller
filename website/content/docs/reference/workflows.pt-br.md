@@ -8,12 +8,12 @@ Escolha o cenário e consulte os arquivos do mesmo perfil. Os runners são refer
 
 | Cenário | Motor | Perfil | Uso |
 | --- | --- | --- | --- |
-| [Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}}?engine=argo) | Argo | `terraform-manual` | NGINX · PVC |
-| [Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}}?engine=tekton) | Tekton | `terraform-manual` | NGINX · PVC |
-| [EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}}?engine=argo) | Argo | `terraform-manual` | S3 · SQS |
-| [EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}}?engine=tekton) | Tekton | `terraform-manual` | S3 · SQS |
-| [Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}?engine=argo) | Argo | `ansible-manual` | Página do NGINX |
-| [Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}?engine=tekton) | Tekton | `ansible-manual` | Página do NGINX |
+| [Quickstart Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}}?engine=argo) | Argo | `terraform-manual` | NGINX · PVC |
+| [Quickstart Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}}?engine=tekton) | Tekton | `terraform-manual` | NGINX · PVC |
+| [Quickstart EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}}?engine=argo) | Argo | `terraform-manual` | S3 · SQS |
+| [Quickstart EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}}?engine=tekton) | Tekton | `terraform-manual` | S3 · SQS |
+| [Quickstart Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}?engine=argo) | Argo | `ansible-manual` | Página do NGINX |
+| [Quickstart Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}}?engine=tekton) | Tekton | `ansible-manual` | Página do NGINX |
 
 ## Arquivos por ambiente
 

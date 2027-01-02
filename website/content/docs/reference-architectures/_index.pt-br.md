@@ -25,7 +25,7 @@ Os diagramas de referência usam Argo Workflows na execução. Com [Tekton]({{< 
 | [Terraform / OpenTofu]({{< relref "/docs/reference-architectures/patterns/terraform-opentofu" >}}) | Provisionamento governado, aprovação, verificação e detecção de drift. |
 | [Terraform / OpenTofu + Ansible]({{< relref "/docs/reference-architectures/patterns/terraform-ansible" >}}) | Provisionamento e configuração em um workflow composto ou conectados por dependências e outputs confiáveis. |
 | [Operações de Day 2]({{< relref "/docs/reference-architectures/patterns/day2" >}}) | Execução de playbooks, scripts e CLIs reutilizáveis em recursos existentes. |
-| [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) | Jornada da solicitação ao serviço com GitOps; o plugin oficial do IaC Stack permanece em proposta. |
+| [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) | [Plugin do Backstage v0.5.0](https://github.com/iacstack/backstage-plugin-iacstack/releases/tag/v0.5.0) · GitOps e controles de acesso |
 | [Event-Driven e OnDemand]({{< relref "/docs/reference-architectures/patterns/event-driven" >}}) | Um adaptador autenticado converte um alerta ou webhook em uma solicitação de execução individual. |
 
 Selecione um diagrama para abri-lo em tamanho completo. Os diagramas são exemplos conceituais de arquitetura, não uma matriz de certificação de ambientes. Cada página explica o fluxo, os repositórios, as responsabilidades, os trade-offs e fornece links para os guias de implementação. Os nomes de repositórios e recursos de cloud são ilustrativos.

@@ -4,6 +4,10 @@ description: Entenda os builds e o escopo dos checks de segurança do controller
 weight: 18
 ---
 
+[{{% current-release %}}](https://github.com/iacstack/iac-stack-controller/releases/tag/{{% current-release %}}) · [Controller release](https://github.com/iacstack/iac-stack-controller/blob/daa025414ec68fb51ab88b837c9263c28aa75b81/.github/workflows/release.yml)
+
+## Processo histórico · 0.8.5
+
 A v0.8.5 usa o workflow manual [Publish Controller 0.8.5](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-085.yml). A etapa de empacotamento confere as entradas do produto, as fontes correspondentes, os avisos, a proveniência, o inventário de componentes e o scan do controller.
 
 A CLI empacotada gera workflows e testa contratos offline para os seis perfis. O Kind testa o exemplo de NGINX e a reversão para o controller anterior com stacks legadas. Após a revisão manual do pacote exato, a publicação verifica os hashes, publica as fontes e confere o acesso anônimo antes de marcar a versão como Latest. Os testes offline não executam workloads no EKS.

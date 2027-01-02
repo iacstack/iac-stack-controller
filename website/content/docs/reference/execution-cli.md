@@ -26,7 +26,7 @@ env:
     value: "{{workflow.uid}}"
 ```
 
-Version 0.8.5 preserves types in `intent.inputs`. See the [JSON file examples for Terraform, OpenTofu and Ansible]({{< relref "/docs/reference/execution-contract#json-files" >}}).
+Version 0.9.2 preserves types in `intent.inputs`. See the [JSON file examples for Terraform, OpenTofu and Ansible]({{< relref "/docs/reference/execution-contract#json-files" >}}).
 
 The CLI validates the envelope, including the workflow/intent identity. `WORKFLOW` confirms the transport identity when set. Use `iacstack --intent-file /path/intent.json --output-dir /path/outputs COMMAND` to override the input and output directory; global flags precede the command. By default it reads `INTENT` and writes private atomic files under `/tmp`. The workflow is responsible for target validation and resolving the effective source, including honoring a supplied pinned reference and existing binding.
 
@@ -105,7 +105,7 @@ outputs:
 
 Configure the same names under the alias in Helm values. For progress and authorization, map `/tmp/execution-state` and `/tmp/authorization-request` similarly in the steps producing them. Optional signals must not become required inputs in an integration that omits them. Outputs are observed when Argo publishes them; writing a file alone does not notify the controller immediately.
 
-Use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` in the registry. Argo names are configurable; the files written by CLI v0.8.5 have their own names. The mapping below connects those two parts without changing envelopes or status.
+Use `executionBinding`, `executionProgress`, `authorizationRequest` and `executionResult` in the registry. Argo names are configurable; the files written by CLI v0.9.2 have their own names. The mapping below connects those two parts without changing envelopes or status.
 
 ## 4. Authorization-enabled workflow
 
@@ -208,6 +208,6 @@ The claim checks the concrete Workflow UID and frozen request/base identity. Mis
 
 Install the [operator plugin]({{< relref "/docs/getting-started/install-cli" >}}) on your workstation. Use `status` for the current attempt, `steps` to identify a task and `logs --step` to inspect it. For a retained run use `--sequence`. Review with `plan` and bind `approve` or `reject` to `--plan-id`. See [permissions and review storage]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Executor command spelling (v0.8.5)
+## Executor command spelling (v0.9.2)
 
-The grouped commands use the same execution handlers and files as earlier spellings. Use a matching v0.8.5 runner binary with the updated kit revision; earlier pinned kits may keep `resolve`, `progress`, and `result`. The flat aliases `execution-binding`, `execution-progress`, and `execution-result` also work. The wire contract and approval/authorization commands do not change.
+The grouped commands use the same execution handlers and files as earlier spellings. Use a matching v0.9.2 runner binary with the updated kit revision; earlier pinned kits may keep `resolve`, `progress`, and `result`. The flat aliases `execution-binding`, `execution-progress`, and `execution-result` also work. The wire contract and approval/authorization commands do not change.

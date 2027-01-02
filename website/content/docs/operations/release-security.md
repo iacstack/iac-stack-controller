@@ -4,6 +4,10 @@ description: Understand the build and scope of the controller security checks.
 weight: 18
 ---
 
+[{{% current-release %}}](https://github.com/iacstack/iac-stack-controller/releases/tag/{{% current-release %}}) · [Controller release](https://github.com/iacstack/iac-stack-controller/blob/daa025414ec68fb51ab88b837c9263c28aa75b81/.github/workflows/release.yml)
+
+## Historical process · 0.8.5
+
 Version 0.8.5 uses the manual [Publish Controller 0.8.5](https://github.com/iacstack/iac-stack-controller/actions/workflows/release-085.yml) workflow. Packaging checks the product inputs, corresponding source, notices, provenance, component inventory and controller scan.
 
 The packaged CLI generates workflows and checks contracts offline for all six profiles. Kind exercises the NGINX example and a rollback to the previous controller with legacy stacks. After manual review of the exact package, the publication job verifies hashes, publishes corresponding source and checks anonymous access before marking the release Latest. Offline checks do not run EKS workloads.

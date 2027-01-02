@@ -6,11 +6,40 @@ toc_hide: true
 hide_summary: true
 ---
 
-O controller observa a `IaCStack` e registra cada tentativa. O diagrama mostra os dois motores. O exemplo abaixo usa Argo Workflows. Para Tekton, [acompanhe um PipelineRun no Kind]({{< relref "/docs/getting-started/tekton-kind" >}}).
+O controller observa a `IaCStack` e registra cada tentativa. O diagrama mostra os dois motores.
 
 {{< execution-flow >}}
 
 **Quando o pedido é uma [Composition]({{< relref "/docs/getting-started/composition-kind" >}})**, cada filha passa por esse fluxo. Se apenas o NGINX mudar fora do workflow, a v0.9.2 permite localizar o drift nessa filha. O pai pode mostrar `WaitingForApproval` enquanto o plano aguarda a revisão. Confira a coluna `DRIFT` da filha mesmo durante a espera.
+
+## Acompanhe o Quickstart {#manual}
+
+Comece pelo [Kind ou Kubernetes]({{< relref "/docs/getting-started/quickstart" >}}). Instale um motor. A plataforma registra o alias `terraform-manual` com definição, namespace e identidade de execução autorizados. A Stack também pode indicar a definição pelo nome quando o [perfil autorizado]({{< relref "/docs/getting-started/helm" >}}) permite. Um alias de mesmo nome tem precedência.
+
+| Motor | Instale e registre | Execução e revisão |
+| --- | --- | --- |
+| Argo Workflows | Argo + WorkflowTemplate | Workflow · revisão antes de retomar a etapa suspensa |
+| Tekton Pipelines | Tekton + Pipeline + gate de aprovação | PipelineRun · revisão do Secret vinculado enquanto o CustomRun aguarda |
+
+Acompanhe uma mudança no exemplo com aprovação manual.
+
+1. **Intenção.** A equipe envia `web-stack` com `iacstack.io/v1beta1`. Um agente GitOps pode sincronizar o mesmo YAML após o merge. Um [RunRequest]({{< relref "/docs/reference/run-requests" >}}) solicita uma operação pontual com ajustes permitidos.
+2. **Plano.** O runner busca a revisão fixada do módulo e compara as duas réplicas desejadas do NGINX com o ambiente. Um workflow com [OPA]({{< relref "/docs/tutorials/policy-gate" >}}) pode avaliar o plano salvo antes da decisão.
+
+```bash
+kubectl get iacstack web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart -o wide
+kubectl iacstack plan web-stack -n iacstack-quickstart
+```
+
+3. **Decisão.** Siga a [revisão]({{< relref "/docs/getting-started/quickstart#review" >}}) para conferir o UID da execução e o Plan ID. Se a tentativa mudar, revise novamente. O Apply também exige autorização técnica e claim.
+4. **Evidência.** Após a criação, confira `Verified`, `Confirmed` e duas réplicas prontas. Um plano posterior pode informar `NoChanges`.
+
+```bash
+kubectl get iacstack web-stack -n iacstack-quickstart \
+  -o jsonpath='{.status.execution.reason} {.status.execution.closure}{"\n"}'
+kubectl get deployment iacstack-demo -n iacstack-quickstart
+```
 
 ## Da intenção à EC2 em 42 segundos
 
@@ -18,9 +47,11 @@ O controller observa a `IaCStack` e registra cada tentativa. O diagrama mostra o
 
 Um **WorkflowTemplate** é a receita reutilizável. Um **Workflow** é uma tentativa executada pelo Argo. A pipeline é a sequência de etapas da receita, com os scripts e ferramentas que você escolher. Você pode incluir testes de segurança, usar sua própria imagem ou não ter nenhuma pausa.
 
-## Antes da primeira execução
+## Exemplo legado · Direct
 
-O exemplo abaixo explica o fluxo Direct legado com alias estático e ConfigMap. Para a primeira instalação, use o [Quickstart Manual]({{< relref "/docs/getting-started/quickstart" >}}). Ele publica o NGINX com Terraform. A v0.8.5 também permite selecionar uma definição pelo nome em um [perfil autorizado por namespace]({{< relref "/docs/getting-started/helm" >}}). Um alias estático de mesmo nome tem precedência.
+### Antes da primeira execução
+
+Este exemplo anterior usa Argo, o alias estático `direct` e um ConfigMap. Mantenha-o separado do laboratório de aprovação manual.
 
 1. **Tenha Kubernetes e Argo Workflows rodando.** O Argo precisa observar o namespace que vai receber os Workflows. No lab, é `argo-workflows`. A entrega por GitOps é opcional; este lab não precisa de Argo CD nem de nuvem.
 2. **Instale o IaC Stack Controller e registre o alias.** O [chart Helm]({{< relref "/docs/getting-started/helm" >}}) instala o controller, o CRD de `IaCStack` e suas permissões. Nos values, cada alias aponta para um namespace do Argo, um template, a identidade do runner e o mapeamento dos parâmetros. Este é o registro do lab direto:
@@ -49,7 +80,7 @@ O exemplo abaixo explica o fluxo Direct legado com alias estático e ConfigMap. 
 
 [Veja o exemplo completo de WorkflowTemplate e alias]({{< relref "/docs/tutorials/create-workflow" >}}) · [Siga o Quickstart Manual]({{< relref "/docs/getting-started/quickstart" >}})
 
-## 1. Declare a stack
+### 1. Declare a stack
 
 Este é o manifesto Direct legado. Ele cria um ConfigMap com um módulo pequeno de OpenTofu.
 
@@ -64,7 +95,7 @@ Este é o manifesto Direct legado. Ele cria um ConfigMap com um módulo pequeno 
 
 O mesmo manifesto pode ser aplicado com `kubectl` ou entregue por GitOps. [Referência da API]({{< relref "/docs/reference/iacstack-api" >}})
 
-## 2. Da declaração ao workflow
+### 2. Da declaração ao workflow
 
 1. **O controller vê a stack.** Ele verifica se a stack pode executar, incluindo alias, dependências e suspensão. Cria uma tentativa e dispara no Argo um Workflow a partir do template registrado. A operação, a fonte, os inputs e a identidade da tentativa vão em `intent`.
 2. **O Argo sobe o pod.** Ele executa a imagem e o script configurados com o ServiceAccount do runner. No lab direto, o script chama `iacstack intent read` para validar e ler a intenção, resolve o módulo para um commit e roda validate, plan e apply do OpenTofu quando há mudança.
@@ -73,7 +104,7 @@ O mesmo manifesto pode ser aplicado com `kubectl` ou entregue por GitOps. [Refer
 
 [Contrato de execução]({{< relref "/docs/reference/execution-contract" >}}) · [Referência da CLI]({{< relref "/docs/reference/execution-cli" >}}) · [Integração com Argo]({{< relref "/docs/how-it-works/argo-workflows" >}})
 
-## 3. Acompanhe o resultado
+### 3. Acompanhe o resultado
 
 Comece pelo status no Kubernetes. O campo `status.execution.workflow` identifica a execução no Argo.
 
@@ -85,7 +116,7 @@ kubectl -n argo-workflows get workflow -l iacstack.io/stack-name=hello-stack
 
 O resultado `Ready` indica uma execução concluída para aquela intenção. A razão ajuda a distinguir `Verified`, quando o workflow aplicou e verificou a mudança, de `NoChanges`, quando o plan confirmou o estado atual. Para a [aprovação gerenciada]({{< relref "/docs/operations/approval" >}}), confira o plano e registre a decisão com `kubectl iacstack`. Se a tentativa falhar ou for bloqueada, compare a condição da stack com o resultado e os logs do workflow.
 
-## 4. Reconcilie após a primeira execução
+### 4. Reconcilie após a primeira execução
 
 No laboratório, mudar `spec.inputs.message` inicia uma nova tentativa e altera o ConfigMap. Em um ambiente governado, uma stack também pode depender de outra, agendar uma checagem de drift e usar uma política de exclusão diferente. Por exemplo, se `governed` for um alias cadastrado:
 

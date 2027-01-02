@@ -6,7 +6,7 @@ weight: 66
 
 For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m`.
 
-**v0.8.5** Continue after [verifying the Argo Kind stack]({{< relref "/docs/getting-started/helm" >}}#hello-stack). Keep the same terminal open.
+**v0.9.2** Continue after [verifying the Argo Kind stack]({{< relref "/docs/getting-started/helm" >}}#hello-stack). Keep the same terminal open.
 
 ## 1. Check the target and permissions
 

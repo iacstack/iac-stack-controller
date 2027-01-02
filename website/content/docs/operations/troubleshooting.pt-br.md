@@ -12,7 +12,7 @@ Em uma instalação existente, as colunas novas precisam do CRD atualizado. Veja
 
 ## Leia o diagnóstico de uma stack {#stack-status}
 
-Confira a [instalação do plugin]({{< relref "/docs/reference/operator-cli" >}}#install). Se aparecer `iacstack: not found`, use `kubectl plugin list` para identificar um wrapper antigo no `PATH`. O plugin v0.8.5 usa um único executável. Verifique o contexto e o namespace antes de consultar a stack.
+Confira a [instalação do plugin]({{< relref "/docs/reference/operator-cli" >}}#install). Se aparecer `iacstack: not found`, use `kubectl plugin list` para identificar um wrapper antigo no `PATH`. O plugin v0.9.2 usa um único executável. Verifique o contexto e o namespace antes de consultar a stack.
 
 ```bash
 kubectl config current-context
@@ -22,7 +22,7 @@ kubectl iacstack status web-stack -n iacstack-quickstart -o json
 
 **Na v0.9.2**, comece por `STATUS` e `NEXT ACTION`. Se `APPROVAL` mostrar `Approved` e o status for `Awaiting authorization`, aguarde. Não aprove o mesmo plano outra vez. Para uma Composition, [identifique a Stack com drift]({{< relref "/docs/reference/operator-cli#operational-status" >}}) antes de investigar o workflow.
 
-Na v0.8.5 ou com `status --legacy` na v0.9.2, o texto mostra campos como `STACK`, `STATE`, `REASON` e, quando há evidência, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` ou `EXECUTION_POLICY`. Use JSON em scripts. Código `0` significa que a leitura da stack produziu uma resposta, não que a stack esteja pronta; `2` indica argumentos inválidos e `5`, falha na leitura/validação da stack ou na saída. Se o slot estiver inacessível, a resposta ainda pode sair com `0` e indicar `Forbidden`.
+Com `status --legacy` na v0.9.2, o texto mostra campos como `STACK`, `STATE`, `REASON` e, quando há evidência, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` ou `EXECUTION_POLICY`. Use JSON em scripts. Código `0` significa que a leitura da stack produziu uma resposta, não que a stack esteja pronta; `2` indica argumentos inválidos e `5`, falha na leitura/validação da stack ou na saída. Se o slot estiver inacessível, a resposta ainda pode sair com `0` e indicar `Forbidden`.
 
 Conceda `get` apenas na `iacstack` e, para diagnosticar pedidos, também no `iacstackreconcilerequest` de mesmo nome, no namespace da stack (`resourceNames` na Role). O comando não consulta o Argo. Para ver passos, logs ou artefatos, use as permissões de leitura apropriadas; um Workflow registrado no status pode já não existir. `Accepted` confirma que um pedido foi aceito, não que a execução terminou nem que recebeu aprovação.
 
@@ -173,7 +173,7 @@ Ao reportar um problema, inclua a revisão do código, as versões de Kubernetes
 
 Para a execução atual, use `kubectl iacstack steps STACK -n NAMESPACE` e `kubectl iacstack logs STACK -n NAMESPACE --step STEP`, substituindo os placeholders e usando o nome exato do step. Veja a [CLI do operador]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Diagnóstico da v0.8.5
+## Diagnóstico da v0.9.2
 
 | Sintoma | Próxima verificação |
 | --- | --- |

@@ -37,7 +37,7 @@ Extraia os comandos de plano do job para `plan.sh`. Fa√ßa checkout de uma revis√
 
 ```yaml
 container:
-  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
   command: [bash]
   args: [/opt/automation/plan.sh]
   env:

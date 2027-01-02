@@ -1,6 +1,6 @@
 ---
-title: Quickstart Kind com Ansible
-linkTitle: Kind · Ansible
+title: Quickstart Kind · Ansible
+linkTitle: Quickstart Kind · Ansible
 description: "Configure a página do NGINX com Ansible, revise a mudança e corrija drift."
 weight: 11
 ---

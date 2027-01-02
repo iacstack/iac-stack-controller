@@ -3,9 +3,7 @@ title: Technical reference
 weight: 25
 ---
 
-[v0.9.0 · API and CLI changes]({{< relref "/docs/platform-090" >}})
-
-Explore the schemas and interfaces of release 0.8.5.
+Explore the schemas and interfaces of release 0.9.2.
 
 - [Operator CLI]({{< relref "/docs/reference/operator-cli" >}}).
 - [IaCStack API (CRD)]({{< relref "/docs/reference/iacstack-api" >}}).
@@ -19,3 +17,5 @@ Explore the schemas and interfaces of release 0.8.5.
 - [Checks, retries and approval]({{< relref "/docs/reference/qualification-v060" >}}).
 
 - [Reference workflows]({{< relref "/docs/reference/workflows" >}}).
+
+Earlier release · [v0.9.0 · API and CLI changes]({{< relref "/docs/platform-090" >}})

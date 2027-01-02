@@ -5,10 +5,11 @@
 {{- $groups := slice
   (dict "title" (cond $pt "Introdução" "Introduction") "items" (slice
     (dict "path" "/docs/what-is-iacstack" "label" (cond $pt "O que é IaC Stack" "What is IaC Stack"))
+    (dict "path" "/docs/concepts/kubernetes-api-first")
+    (dict "path" "/docs/concepts" "label" (cond $pt "Stack ou Composition?" "Stack or Composition?"))
     (dict "path" "/docs/components")
     (dict "path" "/docs/how-it-works" "label" (cond $pt "Como funciona" "How it works"))
-    (dict "path" "/docs/architecture" "label" (cond $pt "Arquitetura" "Architecture"))
-    (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Concepts"))))
+    (dict "path" "/docs/architecture" "label" (cond $pt "Arquitetura" "Architecture"))))
   (dict "index" ($page.Site.GetPage "/docs/getting-started") "items" (slice
     (dict "path" "/docs/getting-started/install-cli")
     (dict "path" "/docs/getting-started/helm")
@@ -25,13 +26,14 @@
     (dict "path" "/docs/tutorials/build-pipeline" "label" (cond $pt "Pipeline com OPA" "Pipeline with OPA"))))
   (dict "title" (cond $pt "Operações" "Operations") "items" (slice
     (dict "path" "/docs/operations" "label" (cond $pt "Visão geral" "Overview"))
-    (dict "path" "/docs/platform-090/composition" "label" (cond $pt "Catálogo e Composition" "Catalog and Composition"))
-    (dict "path" "/docs/platform-090/impact" "label" (cond $pt "Impacto das saídas" "Output impact"))
-    (dict "path" "/docs/operations/approval" "label" (cond $pt "Aprovação e permissões" "Approval and permissions"))
+    (dict "path" "/docs/reference/operator-cli" "fragment" "#operational-status" "label" (cond $pt "Status de Stacks e Compositions" "Stack and Composition status"))
+    (dict "path" "/docs/platform-090/impact" "label" (cond $pt "Impacto das saídas · v0.9.0" "Output impact · v0.9.0"))
+    (dict "path" "/docs/operations/approval" "label" (cond $pt "Governança e aprovação" "Governance and approval"))
     (dict "path" "/docs/tutorials/reconciliation-triggers" "label" (cond $pt "Drift e agendamentos" "Drift and schedules"))
     (dict "path" "/docs/reference/qualification-v060" "label" (cond $pt "Checagem e retentativa" "Checks and retry"))
     (dict "path" "/docs/reference/run-requests" "label" "Run Requests")
     (dict "path" "/docs/operations/observability" "label" (cond $pt "Observabilidade" "Observability"))
+    (dict "path" "/docs/tutorials/fleet-dashboard")
     (dict "path" "/docs/operations/troubleshooting" "label" (cond $pt "Diagnóstico" "Troubleshooting"))
     (dict "path" "/docs/operations/helm-lifecycle" "label" (cond $pt "Atualização e rollback" "Upgrade and rollback"))))
   (dict "title" (cond $pt "Laboratórios avançados" "Advanced labs") "items" (slice

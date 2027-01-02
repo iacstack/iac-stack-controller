@@ -6,9 +6,9 @@
       <p>{{ T "iac_execution_intent" }}</p>
       <pre aria-label="{{ T "iac_execution_yaml_label" }}"><code>spec:
   workflowRef:
-    name: manual-aws-sg
-  inputs:
-    vpc_id: vpc-…</code></pre>
+    name: terraform-manual
+  reconciliation:
+    driftCheckInterval: 2m</code></pre>
     </li>
     <li class="iac-execution__step iac-execution__step--controller">
       <div class="iac-execution__heading"><span aria-hidden="true">2</span><strong>IaC Stack Controller</strong></div>

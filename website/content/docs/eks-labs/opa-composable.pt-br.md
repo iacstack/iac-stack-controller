@@ -1,9 +1,9 @@
 ---
-title: Composição avançada — OPA
+title: Composição avançada — OPA · histórico
 weight: 52
 ---
 
-> Este cenário usa os arquivos renderizados e a preparação do lab anterior. Para o controller atual, siga o [guia com PVC]({{< relref "/docs/eks-labs/opa-governance" >}}). Não misture os manifests, as roles nem os comandos de limpeza.
+> **Exercício histórico.** Use os arquivos e a configuração do laboratório original. Para começar no EKS, siga o [Quickstart com S3]({{< relref "/docs/eks-labs/s3" >}}). Mantenha os manifestos, as roles e os passos de limpeza de cada laboratório separados.
 
 **AWS sandbox · Requer configuração EKS, role para OPA e acesso ao Argo · Reserve 20–30 min.**
 

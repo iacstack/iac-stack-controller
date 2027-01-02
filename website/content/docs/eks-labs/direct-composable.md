@@ -1,9 +1,9 @@
 ---
-title: Advanced composition — Direct
+title: Advanced composition — Direct · historical
 weight: 51
 ---
 
-> This scenario uses rendered files from the previous lab setup. For the current controller follow the [PVC guide]({{< relref "/docs/eks-labs/direct-apply" >}}). Keep the manifests, roles and cleanup steps separate.
+> **Historical exercise.** Use the original lab files and setup. For a new EKS installation, follow the [S3 quickstart]({{< relref "/docs/eks-labs/s3" >}}). Keep the manifests, roles and cleanup steps for each lab separate.
 
 **AWS sandbox · separate lab setup required · Set aside 10–15 min for the Security Group example.**
 

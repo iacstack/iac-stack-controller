@@ -1,9 +1,9 @@
 ---
-title: Advanced composition — OPA
+title: Advanced composition — OPA · historical
 weight: 52
 ---
 
-> This scenario uses rendered files from the previous lab setup. For the current controller follow the [PVC guide]({{< relref "/docs/eks-labs/opa-governance" >}}). Keep the manifests, roles and cleanup steps separate.
+> **Historical exercise.** Use the original lab files and setup. For a new EKS installation, follow the [S3 quickstart]({{< relref "/docs/eks-labs/s3" >}}). Keep the manifests, roles and cleanup steps for each lab separate.
 
 **AWS sandbox · EKS setup, OPA role and Argo access required · Set aside 20–30 min.**
 

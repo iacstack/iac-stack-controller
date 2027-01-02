@@ -1,9 +1,9 @@
 ---
-title: Composição avançada — Aplicação direta
+title: Composição avançada — Aplicação direta · histórico
 weight: 51
 ---
 
-> Este cenário usa os arquivos renderizados e a preparação do lab anterior. Para o controller atual, siga o [guia com PVC]({{< relref "/docs/eks-labs/direct-apply" >}}). Não misture os manifests, as roles nem os comandos de limpeza.
+> **Exercício histórico.** Use os arquivos e a configuração do laboratório original. Para começar no EKS, siga o [Quickstart com S3]({{< relref "/docs/eks-labs/s3" >}}). Mantenha os manifestos, as roles e os passos de limpeza de cada laboratório separados.
 
 **AWS sandbox · Requer preparação separada do laboratório · Reserve 10–15 min para o exemplo de Security Group.**
 

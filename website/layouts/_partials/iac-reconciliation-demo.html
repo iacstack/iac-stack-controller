@@ -10,9 +10,9 @@
   </video>
   <figcaption>
     {{ if $pt -}}
-    Exemplo animado, sem áudio. O YAML aponta para um módulo Terraform versionado no Git. Uma tag muda na AWS sem mudar o YAML. Na checagem de drift, o workflow pode corrigir a diferença ou exigir aprovação. <a href="{{ $file }}">Abrir ou baixar o MP4</a>.
+    Drift em uma EC2 com Terraform · 42 s, sem áudio. <a href="{{ $file }}">Abrir ou baixar o MP4</a>.
     {{- else -}}
-    Silent animated example. The YAML references a versioned Terraform module in Git. An AWS tag changes while the YAML stays the same. On a drift check, the workflow can correct the difference or require approval. <a href="{{ $file }}">Open or download the MP4</a>.
+    EC2 drift with Terraform · 42 seconds, silent. <a href="{{ $file }}">Open or download the MP4</a>.
     {{- end }}
   </figcaption>
   <details class="iac-reconciliation-gif">

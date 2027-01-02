@@ -2,6 +2,7 @@
 title: Siga uma mudança de rede até os consumidores
 linkTitle: Impacto das saídas
 description: Associe uma seleção de saídas a um Check somente leitura e encontre a evidência da tentativa atual.
+archiveVersion: v0.9.0
 weight: 3
 ---
 

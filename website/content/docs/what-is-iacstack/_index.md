@@ -2,15 +2,17 @@
 title: What is IaC Stack Controller?
 linkTitle: What is IaC Stack Controller?
 description: Learn the components and the flows for creation, drift detection, and remediation.
+keywords: ["what is IaC Stack", "what is IaCStack"]
 weight: 1
 ---
 
+Your team already has a Terraform module and a pipeline that applies it. A week later, someone changes a resource from the cloud console. Who spots the difference? Who can approve a repair? Where does the team check the result?
 
-A team needs an environment. Your module already creates it, but who can request it? Where can they see a pending approval? A week later, how do you know the environment still matches the request?
+**IaC Stack is an open-source Kubernetes controller for infrastructure as code.** A Stack (`IaCStack`) is a persistent Kubernetes resource. Its `spec` describes the code, inputs and workflow to use. Its `status` reports what the controller last observed. You can follow the same Stack across many runs.
 
-IaC Stack is an open-source control center for infrastructure on Kubernetes. The team declares an `IaCStack` with the workflow and inputs. The controller checks dependencies, coordinates each attempt and records the outcome on that same resource. The workflow runs your module, playbook or script and verifies the result.
+The controller checks dependencies and starts your workflow when a check is due. The workflow compares the target with the code. If they differ, it can report the **drift**, wait for approval or repair and verify the change according to your policy. [Why use Kubernetes for this?]({{< relref "/docs/concepts/kubernetes-api-first" >}})
 
-Need to deliver a whole environment? The platform can group several Stacks into a catalog offering. A team submits one `IaCStackComposition` with the offering’s parameters. The Controller creates the child Stacks and reports progress on the request. [Try two services on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+**Need a whole environment?** The platform can offer several Stacks together in a catalog. A team submits one `IaCStackComposition`. The controller creates the child Stacks and reports progress on the request. [Compare a Stack and a Composition]({{< relref "/docs/concepts" >}}).
 
 ## Start with one automation
 
@@ -23,7 +25,7 @@ Need to deliver a whole environment? The platform can group several Stacks into 
 ## Who owns what?
 
 - **Your tools and state.** IaC Stack coordinates reconciliation and records the result. Terraform or OpenTofu still manages your infrastructure through its own backend. The team keeps its modules, state, and locking configuration.
-- **Your workflow engine or general-purpose CI.** The engine runs the registered pipeline. Argo Workflows is the default. Tekton Pipelines is supported through explicitly configured authorized profiles. To reuse GitHub Actions scripts, adapt them to the IaCStack execution contract. Keep pull request checks in your CI system.
+- **Execution and CI.** The engine runs the registered pipeline. Argo Workflows is the default. Tekton Pipelines is supported through explicitly configured authorized profiles. To reuse GitHub Actions scripts, adapt them to the IaCStack execution contract. Keep pull request checks in your CI system.
 
 ## Main components
 
@@ -60,8 +62,8 @@ The Go binary `iacstack` helps the pipeline read intent and produce a result in 
 
 Imagine a stack that declares three instances. The first execution plans and creates all three. If someone removes one outside IaC, a subsequent check can detect the difference. A governed workflow can restore the instance automatically or pause to let the team review the corrective plan.
 
-**Next step: [Create your first stack on Kubernetes]({{< relref "/docs/getting-started" >}}).**
+**[Create your first Stack on Kind]({{< relref "/docs/getting-started/quickstart" >}})** or learn how to [review a plan]({{< relref "/docs/operations/approval" >}}) and [investigate a failure]({{< relref "/docs/operations/observability" >}}).
 
-Explore [Kubernetes API-first]({{< relref "/docs/concepts/kubernetes-api-first" >}}) and [Platform Engineering integration]({{< relref "/docs/concepts/platform-engineering" >}}) to see how this interface fits GitOps, Backstage and internal developer platforms.
+Explore [Why Kubernetes?]({{< relref "/docs/concepts/kubernetes-api-first" >}}) and [Platform Engineering integration]({{< relref "/docs/concepts/platform-engineering" >}}) to see how this interface fits GitOps, Backstage and internal developer platforms.
 
-IaC Stack is pre-1.0: evaluate API and workflow compatibility before adopting it in production.
+IaC Stack is still pre-1.0. Evaluate API and workflow compatibility before adopting it in production.

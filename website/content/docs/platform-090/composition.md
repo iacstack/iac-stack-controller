@@ -1,6 +1,7 @@
 ---
 title: Request a database or web environment
 linkTitle: Composition
+archiveVersion: v0.9.0
 weight: 2
 description: Preview a catalog request and follow its children without creating a second writer.
 ---

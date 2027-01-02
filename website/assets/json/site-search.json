@@ -1,5 +1,9 @@
 {{- $entries := slice -}}
 {{- range where .Pages "Kind" "in" (slice "section" "page") -}}
-  {{- $entries = $entries | append (dict "title" .Title "href" .RelPermalink "body" .Plain) -}}
+  {{- $title := .Title -}}
+  {{- with .Params.archiveVersion -}}
+    {{- $title = printf "%s · %s" $title . -}}
+  {{- end -}}
+  {{- $entries = $entries | append (dict "title" $title "href" .RelPermalink "body" .Plain "keywords" .Keywords "archived" (isset .Params "archiveversion")) -}}
 {{- end -}}
 {{- $entries | jsonify -}}

@@ -2,6 +2,7 @@
 title: RBAC, identity and permissions
 linkTitle: RBAC and identity
 description: Separate Kubernetes permissions, workflow identities and access to infrastructure and artifacts.
+keywords: ["governance", "access control"]
 weight: 5
 ---
 

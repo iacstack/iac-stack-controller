@@ -1,5 +1,6 @@
 ---
 title: OPA decisions on EKS
+archiveVersion: v0.8.5
 weight: 30
 aliases: ["/docs/tutorials/opa-governance/"]
 ---

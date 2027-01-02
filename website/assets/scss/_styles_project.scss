@@ -368,9 +368,6 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   color: #071726;
 }
 .iac-home .iac-button--primary:hover { background: #c8e9ff; color: #071726; }
-.iac-home .iac-github { color: var(--ink); padding: .55rem; text-decoration: none; font-weight: 640; }
-.iac-github i { font-size: 1.2em; vertical-align: -.05em; margin-right: .2em; }
-
 .iac-hero, .iac-finale {
   background:
     radial-gradient(ellipse at 50% 10%, #163c61 0%, transparent 67%),
@@ -407,7 +404,7 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 }
 .iac-toolbelt li + li { border-left: 1px solid #34506a; }
 .iac-toolbelt a, .iac-engines a { gap: .55rem; color: var(--ink); font-weight: 650; text-decoration: none; }
-.iac-toolbelt a:hover, .iac-engines a:hover, .iac-github:hover { text-decoration: underline; }
+.iac-toolbelt a:hover, .iac-engines a:hover { text-decoration: underline; }
 .iac-toolbelt img { padding: 4px; border-radius: .5rem; background: #f1f7ff; }
 .iac-engines { font-size: .97rem; gap: .9rem; }
 .iac-engines img { filter: brightness(0) invert(1); }
@@ -459,13 +456,94 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 .iac-next, .iac-shortcuts, .iac-triggers a { font-weight: 650; color: var(--link); }
 .iac-next, .iac-shortcuts { font-size: .94rem; }
 .iac-shortcuts { justify-content: flex-start; gap: .75rem 1.8rem; margin-top: 1.4rem; }
-.iac-resources { margin-top: 1.5rem; text-align: center; }
-.iac-resources > a, .iac-film summary { font-size: .95rem; font-weight: 650; color: var(--link); }
-.iac-film summary { width: fit-content; margin: .75rem auto 0; cursor: pointer; }
+.iac-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(1.75rem, 5vw, 4rem);
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.iac-split h2 + p { margin-bottom: 1rem; }
+.iac-film summary { font-size: .95rem; font-weight: 650; color: var(--link); width: fit-content; margin: .75rem auto 0; cursor: pointer; }
 .iac-film summary:hover { text-decoration: underline; }
-.iac-film figure { margin: 1rem auto 0; max-width: 64ch; scroll-margin-top: 5rem; }
+.iac-film figure { margin: 0 auto; text-align: center; max-width: 30rem; scroll-margin-top: 5rem; }
 .iac-film video, .iac-film img { margin: 0 auto 1rem; border-radius: .7rem; }
 .iac-film figcaption { font-size: .92rem; color: var(--copy); }
+
+.iac-decision, figure.iac-pair {
+  background: #0e2034;
+  color: #d8e9fa;
+  padding: clamp(.9rem, 2vw, 1.5rem);
+  border: 1px solid #34506a;
+  border-radius: .9rem;
+  margin: 0;
+}
+.iac-decision figcaption, figure.iac-pair figcaption {
+  font-size: 1rem;
+  font-weight: 680;
+  color: #f1f7ff;
+  margin: 0 0 1rem;
+}
+.iac-decision dl { font: .92rem/1.5 ui-monospace, monospace; }
+.iac-decision dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: .15rem 1rem;
+  flex-wrap: wrap;
+  padding-block: .65rem;
+  border-top: 1px solid var(--line);
+}
+.iac-decision dd { margin: 0; color: var(--mint); overflow-wrap: anywhere; }
+.iac-decision a { font-size: .95rem; }
+figure.iac-pair {
+  max-width: 34rem;
+  width: 100%;
+  margin-inline: auto;
+  text-align: center;
+  line-height: 1.45;
+  font-size: .95rem;
+  overflow-wrap: anywhere;
+}
+.td-content figure.iac-pair { margin-block: 1.25rem; }
+.iac-pair__offer { font-size: .9rem; }
+.iac-pair__parent, figure.iac-pair li {
+  border-radius: .5rem;
+  border: 1px solid #406787;
+  background: #142f4a;
+  padding: .7rem .25rem;
+  position: relative;
+}
+.iac-pair__parent { margin: .55rem auto 1.65rem; width: fit-content; padding-inline: 1rem; }
+.iac-pair__parent::after, figure.iac-pair li::before {
+  position: absolute;
+  content: "";
+  height: .85rem;
+  top: 100%;
+  left: 50%;
+  border-left: 1px solid #75add7;
+}
+figure.iac-pair ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+figure.iac-pair ol::before {
+  content: "";
+  position: absolute;
+  inset: -.85rem calc(25% - .16rem) auto;
+  border-top: 1px solid #75add7;
+}
+figure.iac-pair li { margin: 0; }
+figure.iac-pair li::before { top: auto; bottom: 100%; }
+figure.iac-pair span { font: .86rem ui-monospace, monospace; color: #a7d8ff; }
+figure.iac-pair strong { color: #fff; }
+figure.iac-pair li strong, figure.iac-pair small { display: block; margin-top: .25rem; }
+figure.iac-pair small { color: #7ee9cd; }
+figure.iac-pair li + li small { color: #ffcd70; }
 
 .iac-fleet {
   background: radial-gradient(ellipse at 13% 60%, #10394e, transparent 65%), #0b1c30;
@@ -563,7 +641,7 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
   .iac-hero { padding-top: 5.5rem; }
   .iac-toolbelt { grid-template-columns: repeat(3, 1fr); row-gap: 1.15rem; }
   .iac-toolbelt li:nth-child(4) { border: none; }
-  .iac-fleet-grid, .iac-triggers { grid-template-columns: minmax(0, 1fr); }
+  .iac-split, .iac-fleet-grid, .iac-triggers { grid-template-columns: minmax(0, 1fr); }
   .iac-findings { grid-template-columns: repeat(3, 1fr); }
   .iac-trio { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .iac-work--operate { grid-column: 1 / -1; }

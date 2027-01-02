@@ -1,20 +1,28 @@
 ---
-title: Conceitos
-description: Veja por que adotar o controller, como reaproveitar pipelines e onde GitOps entra.
+title: Stack ou Composition?
+linkTitle: Conceitos
+description: Escolha entre declarar uma automação e solicitar um ambiente pelo catálogo. Veja como o time revisa a correção de apenas uma das Stacks.
+keywords: ["Composition", "Stack Composition", "IaCStackComposition", "catálogo", "composição", "autosserviço"]
 weight: 20
 ---
 
-[O que é o produto?]({{< relref "/docs/what-is-iacstack" >}}) · [Siga uma execução]({{< relref "/docs/how-it-works" >}}) · [Veja as fronteiras]({{< relref "/docs/architecture" >}})
+[O que é o IaC Stack?]({{< relref "/docs/what-is-iacstack" >}}) · [Como funciona uma execução]({{< relref "/docs/how-it-works" >}}) · [Quem cuida de cada parte]({{< relref "/docs/architecture" >}})
 
-## Stack ou Composition?
+## Como pedir infraestrutura {#stack-ou-composition}
 
-Use uma **Stack** quando você já sabe qual automação deve executar e com quais parâmetros. Use uma **Composition** quando quem faz o pedido só precisa escolher uma oferta e informar os dados que ela pede.
+Use uma **IaCStack** quando você escolhe o workflow e seus parâmetros. A Stack continua na API do Kubernetes depois de cada execução. Para uma operação pontual em uma Stack existente, envie uma [RunRequest]({{< relref "/docs/reference/run-requests" >}}).
 
-Por exemplo, a plataforma pode publicar uma oferta com HTTP Echo e NGINX. A oferta define a ordem e o workflow de cada serviço. A squad envia um pedido em vez de escrever os dois manifestos. Cada Stack mantém o próprio plano, aprovação e resultado.
+Use uma **IaCStackComposition** para solicitar uma oferta versionada do catálogo. A plataforma define quais Stacks o controller cria, as dependências entre elas e os parâmetros que o time pode informar. A Composition é opcional. A plataforma registra esse tipo de recurso no Kubernetes, configura o catálogo e limita o acesso com [papéis e políticas de admissão]({{< relref "/docs/operations/rbac-identity" >}}).
 
-Já tem duas Stacks independentes e só precisa passar um valor entre elas? Use `inputRefs`. [Output Contracts V2]({{< relref "/docs/platform-090/impact" >}}) permite investigar o efeito de uma mudança nas saídas sem exigir uma Composition.
+No [laboratório com Kind]({{< relref "/docs/getting-started/composition-kind" >}}), a plataforma publica a oferta `web-pair`. O time faz o pedido `demo`. O controller cria duas Stacks filhas. O NGINX (`web`) aguarda o HTTP Echo (`echo`) ficar pronto. Cada uma tem plano, aprovação e resultado próprios.
 
-[Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}})
+{{< composition-flow >}}
+
+**O que exige atenção?** Alguém aumentou as réplicas do NGINX de duas para cinco fora do Terraform. Neste laboratório, só `web` tem checagem periódica de drift. A Composition mostra `WaitingForApproval` e indica `web` em `status.nextAction`. A filha mostra `Detected` na coluna DRIFT. Revise o novo plano para voltar a duas réplicas. Após a correção, confirme que o workflow do Echo não rodou de novo.
+
+[Confira o pedido e as filhas]({{< relref "/docs/getting-started/composition-kind#verified" >}}) · [Interprete o status na CLI]({{< relref "/docs/reference/operator-cli#operational-status" >}})
+
+Já tem duas Stacks? Use `dependsOn` para ordenar a execução e `inputRefs` para ler uma saída publicada. Ambos funcionam independentemente da Composition. [Passe um endpoint a outra Stack]({{< relref "/docs/getting-started/composition-kind#inputrefs" >}}).
 
 ## Por que usar o IaC Stack Controller?
 
@@ -32,7 +40,7 @@ O controller coordena o ciclo de vida, incluindo dependências, novas tentativas
 
 Se uma pipeline do GitHub Actions já gerencia sua infraestrutura, comece mapeando o que ela faz hoje. Por exemplo, uma esteira típica clona o repositório, escolhe um backend, faz plan, espera aprovação e aplica o plano. Os módulos, os scripts, a imagem do runner e a lógica de governança podem ser reaproveitados quando forem compatíveis com o novo ambiente.
 
-1. **Adapte as etapas para o Argo.** Coloque a sequência ou DAG num `WorkflowTemplate`. A pipeline recebe a intenção da stack e devolve ao controller a revisão usada e o resultado, através da CLI `iacstack` ou do contrato de execução.
+1. **Adapte as etapas para o motor escolhido.** Use um `WorkflowTemplate` no Argo ou uma `Pipeline` no Tekton. A pipeline recebe a intenção da stack e devolve ao controller a revisão usada e o resultado, através da CLI `iacstack` ou do contrato de execução.
 2. **Registre a integração.** Configure um alias, o namespace, o template e a ServiceAccount. Uma stack pode selecionar esse alias com `spec.workflowRef.name`.
 3. **Valide a adoção do state.** Confira revisão, inputs, identidade, destino, endereço do state e lock. Restrinja a escrita da automação antiga durante a transferência de controle. Se o código corresponde aos recursos existentes, o primeiro plan deve retornar `NoChanges`. Investigue mudanças inesperadas antes de aplicar.
 
@@ -42,10 +50,10 @@ Se uma pipeline do GitHub Actions já gerencia sua infraestrutura, comece mapean
 
 ## Onde o GitOps entra
 
-No GitOps, o estado desejado fica versionado em Git e um agente acompanha o repositório e sincroniza as declarações. Aqui, o objeto sincronizado pode ser justamente a `IaCStack`. Pense em três passos, cada um com um responsável:
+No GitOps, o estado desejado fica versionado em Git e um agente acompanha o repositório e sincroniza as declarações. Aqui, o objeto sincronizado pode ser justamente a `IaCStack`. Cada uma das três etapas tem um responsável.
 
 1. **Git → Kubernetes.** Uma pessoa muda um input ou a versão do módulo em um PR. Após o merge, Argo CD ou Flux sincroniza o manifesto `IaCStack` na API do Kubernetes.
-2. **Kubernetes → execução.** O IaC Stack Controller observa a alteração no objeto e coordena a próxima tentativa. O alias da stack determina o workflow que o Argo Workflows vai executar.
+2. **Kubernetes → execução.** O IaC Stack Controller observa a alteração no objeto e coordena a próxima tentativa. A integração selecionada inicia um Workflow no Argo Workflows ou uma PipelineRun no Tekton.
 3. **Execução → infraestrutura e status.** O workflow faz plan, aplica as regras de governança e, quando permitido, executa o apply. O controller publica o resultado na stack.
 
 Por exemplo, uma alteração de `instance_count: "2"` para `"3"` pode chegar pelo mesmo caminho de revisão que o time já usa. O merge autoriza a mudança do manifesto no Git. Se a pipeline da stack também pede aprovação do plano, essa decisão acontece no workflow, depois que o impacto real aparece.

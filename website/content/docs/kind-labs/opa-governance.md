@@ -1,5 +1,6 @@
 ---
 title: OPA decisions on Kind
+archiveVersion: v0.8.5
 weight: 30
 ---
 

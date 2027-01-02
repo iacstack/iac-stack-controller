@@ -1,0 +1,30 @@
+{
+  "schema": "iacstack.io/catalog/v1",
+  "configRevision": "kind-pair-2",
+  "entries": [
+    {
+      "name": "web-pair",
+      "version": "1.1.0",
+      "digest": "sha256:fdecb3b151f8b806cfc58f92afd6421a2543a9ef674d006f854b2224e636dec6",
+      "parameters": {
+        "greeting": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "Hello",
+            "Ola"
+          ]
+        }
+      },
+      "childIDs": [
+        "echo",
+        "web"
+      ],
+      "dependencies": {
+        "web": [
+          "echo"
+        ]
+      }
+    }
+  ]
+}

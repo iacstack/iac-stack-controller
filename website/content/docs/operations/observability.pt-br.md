@@ -10,8 +10,21 @@ Use a API do Kubernetes para saber o estado atual de uma stack, os logs para inv
 | --- | --- | --- |
 | Status e eventos | `kubectl describe iacstack`, `kubectl get iacstack -o yaml` | Qual geração foi observada? Qual tentativa está registrada? Por que a reconciliação está aguardando, bloqueada ou falhou? |
 | Logs JSON do controller | stdout dos Pods do IaC Stack Controller | O que aconteceu na reconciliação, no registro da execução ou na autorização? Correlacione por stack, namespace e, quando presentes, `workflow` ou `intentHash`. |
-| Logs e artefatos da pipeline | UI do Argo ou Pods do Workflow | O que o Terraform ou OpenTofu, o backend ou o passo de política reportou? |
+| Logs e artefatos da pipeline | UI do Argo ou Pods do Workflow · Tekton: PipelineRun → TaskRun → Pod | O que o Terraform ou OpenTofu, o backend ou o passo de política reportou? |
 | Métricas | `GET /metrics` no controller, porta `8080` | Quantas tentativas estão ativas? Quais stacks têm drift pendente? Quanto tempo as tentativas levam? |
+
+**Logs no Tekton.** No Quickstart, leia o nome e o UID da PipelineRun na Stack. Substitua `RUN` pelo nome e confira o UID antes de procurar a TaskRun com `SUCCEEDED=False`. Use o nome da coluna `POD` no último comando.
+
+```bash
+kubectl get iacstack web-stack -n iacstack-quickstart \
+  -o jsonpath='{.status.execution.workflow}{" "}{.status.execution.workflowUID}{"\n"}'
+kubectl get pipelinerun RUN -n tekton -o jsonpath='{.metadata.uid}{"\n"}'
+kubectl get taskruns -n tekton -l tekton.dev/pipelineRun=RUN \
+  -o custom-columns='TASKRUN:.metadata.name,SUCCEEDED:.status.conditions[?(@.type=="Succeeded")].status,POD:.status.podName'
+kubectl logs -n tekton pod/POD --all-containers=true --prefix=true
+```
+
+Se não houver Pod, consulte `kubectl describe taskrun TASKRUN -n tekton`. Uma CustomRun aguardando aprovação é uma pausa prevista.
 
 Na v0.9.2, uma alteração de agenda pode preservar o plano e a geração original da execução. Enquanto o status ou a Condition não observar a nova geração, o estado da frota e a decisão aparecem como desconhecidos. Após a atualização, a mesma aprovação válida pode voltar a mostrar o instante original da espera. Confira UID, revisão e prazo no recurso. Métricas não autorizam apply.
 

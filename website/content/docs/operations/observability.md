@@ -10,8 +10,21 @@ Use the Kubernetes API to check a stack's current state, logs to investigate dec
 | --- | --- | --- |
 | Status and events | `kubectl describe iacstack`, `kubectl get iacstack -o yaml` | Which generation did the controller observe? Which attempt is recorded? Why is reconciliation waiting, blocked, or failed? |
 | Controller JSON logs | IaC Stack Controller Pod stdout | What happened during reconciliation, execution registration, or authorization? Correlate by stack and namespace, and by `workflow` or `intentHash` when present. |
-| Pipeline logs and artifacts | Argo UI or Workflow Pods | What did Terraform or OpenTofu, the backend, or the policy step report? |
+| Pipeline logs and artifacts | Argo UI or Workflow Pods · Tekton: PipelineRun → TaskRun → Pod | What did Terraform or OpenTofu, the backend, or the policy step report? |
 | Metrics | `GET /metrics` on the controller, port `8080` | How many attempts are active? Which stacks have outstanding drift? How long do attempts take? |
+
+**Tekton logs.** In the Quickstart, read the PipelineRun name and UID from the Stack. Replace `RUN` with the name and match the UID before looking for the TaskRun with `SUCCEEDED=False`. Use the `POD` column for the last command.
+
+```bash
+kubectl get iacstack web-stack -n iacstack-quickstart \
+  -o jsonpath='{.status.execution.workflow}{" "}{.status.execution.workflowUID}{"\n"}'
+kubectl get pipelinerun RUN -n tekton -o jsonpath='{.metadata.uid}{"\n"}'
+kubectl get taskruns -n tekton -l tekton.dev/pipelineRun=RUN \
+  -o custom-columns='TASKRUN:.metadata.name,SUCCEEDED:.status.conditions[?(@.type=="Succeeded")].status,POD:.status.podName'
+kubectl logs -n tekton pod/POD --all-containers=true --prefix=true
+```
+
+If there is no Pod, use `kubectl describe taskrun TASKRUN -n tekton`. A CustomRun waiting for approval is an expected pause.
 
 In v0.9.2, a schedule edit can preserve the plan and original execution generation. Fleet state and policy decision stay unknown while status or the Condition is stale. Once both observe the current generation, the same valid approval may show its original wait start again. Verify UID, revision and deadline on the resource. Metrics never authorize apply.
 

@@ -1,6 +1,6 @@
 ---
-title: "Controller v0.9.0"
-linkTitle: "v0.9.0"
+title: "Historical guide · v0.9.0"
+linkTitle: "Historical guide · v0.9.0"
 weight: 19
 description: Request a group of stacks, trace an output change and decide when it is safe to proceed.
 ---

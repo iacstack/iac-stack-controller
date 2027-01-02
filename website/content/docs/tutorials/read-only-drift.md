@@ -4,7 +4,7 @@ description: Observe a pinned target periodically without authorizing remediatio
 weight: 66
 ---
 
-**v0.8.5.** Use an isolated, verified Continuous stack with an authorized check profile. The [manual drift lab]({{< relref "/docs/tutorials/manual-drift" >}}) exercises the default governed workflow and does not install a checker.
+**v0.9.2.** Use an isolated, verified Continuous stack with an authorized check profile. The [manual drift lab]({{< relref "/docs/tutorials/manual-drift" >}}) exercises the default governed workflow and does not install a checker.
 
 ## Check the prerequisites
 

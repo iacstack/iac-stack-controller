@@ -4,7 +4,7 @@ description: Observe um alvo fixado periodicamente sem autorizar remediação.
 weight: 66
 ---
 
-**v0.8.5.** Use uma stack Continuous isolada e verificada, com perfil de checagem autorizado. O [laboratório de drift manual]({{< relref "/docs/tutorials/manual-drift" >}}) usa o workflow governado padrão e não instala o verificador.
+**v0.9.2.** Use uma stack Continuous isolada e verificada, com perfil de checagem autorizado. O [laboratório de drift manual]({{< relref "/docs/tutorials/manual-drift" >}}) usa o workflow governado padrão e não instala o verificador.
 
 ## Confira os pré-requisitos
 

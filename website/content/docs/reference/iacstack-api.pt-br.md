@@ -217,7 +217,7 @@ O controller entrega o objeto efetivo em `intent.inputs`. O workflow pode consul
 
 ## Inputs JSON nativos {#json-inputs}
 
-A v0.8.5 mantém `iacstack.io/v1alpha1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
+Para instalações novas, use `iacstack.io/v1beta1`. Informe um objeto JSON em `spec.inputs`. O workflow recebe o objeto efetivo em `intent.inputs`. Se omitir `inputs`, o workflow recebe `{}`. Este trecho exige um workflow que aceite os cinco nomes.
 
 ```yaml
 spec:

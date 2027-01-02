@@ -4,6 +4,8 @@ type: docs
 weight: 1
 ---
 
+[Components]({{< relref "/docs/components" >}}) · [Compare controllers]({{< relref "/docs/concepts/choosing-a-controller" >}}) · [Quickstart Kind · Composition]({{< relref "/docs/getting-started/composition-kind" >}})
+
 IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect an existing workflow to the execution contract, then follow each change from the initial request to the verified result.
 
 ## Run your first stack
@@ -32,7 +34,7 @@ IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect a
 | What changed outside the workflow? | [Try drift in Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [Fleet dashboard]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
 | When can a periodic repair start? | [Cron, intervals and remediation windows]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) |
 | Can I request one operation? | [RunRequest]({{< relref "/docs/reference/run-requests" >}}) · [Hands-on example]({{< relref "/docs/tutorials/manual-run-request" >}}) |
-| How can a team request its own environment? | [Self-service with Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) · [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) |
+| How can a team request its own environment? | [Self-service with Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) · [Lab · Backstage]({{< relref "/docs/labs/backstage" >}}) |
 
 [Architecture]({{< relref "/docs/architecture" >}}) · [API and contract]({{< relref "/docs/reference" >}}) · [Helm upgrades]({{< relref "/docs/operations/helm-lifecycle" >}})
 

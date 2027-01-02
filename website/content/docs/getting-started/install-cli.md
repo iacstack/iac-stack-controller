@@ -1,8 +1,8 @@
 ---
-title: Install kubectl iacstack
-linkTitle: Install the CLI
+title: Installing the CLI
+linkTitle: Installing the CLI
 description: Generate workflows for Argo or Tekton and review plans in your terminal.
-weight: 11
+weight: 6
 ---
 
 Match the CLI to your guide. The CLI is a `kubectl` plugin. Installing it on your computer does not change your cluster.

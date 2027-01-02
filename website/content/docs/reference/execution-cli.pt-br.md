@@ -26,7 +26,7 @@ env:
     value: "{{workflow.uid}}"
 ```
 
-A v0.8.5 preserva tipos em `intent.inputs`. Leia os [exemplos de arquivos JSON para Terraform, OpenTofu e Ansible]({{< relref "/docs/reference/execution-contract#json-files" >}}).
+A v0.9.2 preserva tipos em `intent.inputs`. Leia os [exemplos de arquivos JSON para Terraform, OpenTofu e Ansible]({{< relref "/docs/reference/execution-contract#json-files" >}}).
 
 A CLI valida o envelope, incluindo a identidade do workflow/intenção. `WORKFLOW` confirma a identidade do transporte quando definido. Use `iacstack --intent-file /path/intent.json --output-dir /path/outputs COMMAND` para sobrescrever entrada e diretório de saída; flags globais vêm antes do comando. Por padrão, lê `INTENT` e grava arquivos privados de forma atômica em `/tmp`. O workflow é responsável por validar o alvo e resolver a fonte efetiva, respeitando referência fixada e binding existente.
 
@@ -105,7 +105,7 @@ outputs:
 
 Configure os mesmos nomes no alias dos values Helm. Para progresso e autorização, mapeie `/tmp/execution-state` e `/tmp/authorization-request` da mesma forma nos steps produtores. Sinais opcionais não devem virar inputs obrigatórios em integrações que os omitem. Os outputs são observados quando o Argo os publica; gravar um arquivo não notifica imediatamente o controller.
 
-Use `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult` no registro. Os nomes Argo são configuráveis; os arquivos escritos pela CLI v0.8.5 têm seus nomes próprios. O mapeamento abaixo conecta essas duas partes sem alterar os envelopes ou o status.
+Use `executionBinding`, `executionProgress`, `authorizationRequest` e `executionResult` no registro. Os nomes Argo são configuráveis; os arquivos escritos pela CLI v0.9.2 têm seus nomes próprios. O mapeamento abaixo conecta essas duas partes sem alterar os envelopes ou o status.
 
 ## 4. Workflow com autorização habilitada
 
@@ -208,6 +208,6 @@ O claim confere o UID concreto do Workflow e a identidade congelada do pedido/ba
 
 Instale o [plugin de operação]({{< relref "/docs/getting-started/install-cli" >}}) na sua máquina. Consulte `status` para a tentativa atual, `steps` para localizar a tarefa e `logs --step` para ver os logs. Para uma execução retida, use `--sequence`. Revise com `plan` e vincule `approve` ou `reject` ao `--plan-id`. Consulte [permissões e armazenamento da revisão]({{< relref "/docs/reference/operator-cli" >}}).
 
-## Nomes dos comandos do executor (v0.8.5)
+## Nomes dos comandos do executor (v0.9.2)
 
-Os nomes agrupados usam os mesmos handlers, argumentos e arquivos dos comandos anteriores. Use o binário 0.8.5 com a revisão correspondente do kit atualizado; kits fixados em revisões anteriores podem manter `resolve`, `progress` e `result`. Os aliases `execution-binding`, `execution-progress` e `execution-result` também funcionam. O contrato de transporte, approval e authorization não mudam.
+Os nomes agrupados usam os mesmos handlers, argumentos e arquivos dos comandos anteriores. Use o binário 0.9.2 com a revisão correspondente do kit atualizado; kits fixados em revisões anteriores podem manter `resolve`, `progress` e `result`. Os aliases `execution-binding`, `execution-progress` e `execution-result` também funcionam. O contrato de transporte, approval e authorization não mudam.

@@ -4,6 +4,8 @@ type: docs
 weight: 1
 ---
 
+[Componentes]({{< relref "/docs/components" >}}) · [Compare os controllers]({{< relref "/docs/concepts/choosing-a-controller" >}}) · [Quickstart Kind · Composition]({{< relref "/docs/getting-started/composition-kind" >}})
+
 O IaC Stack é um plano de controle para infraestrutura como código no Kubernetes. Integre um workflow que você já usa ao contrato de execução e acompanhe cada mudança desde o pedido até a verificação do resultado.
 
 ## Rode a primeira stack
@@ -32,7 +34,7 @@ O IaC Stack é um plano de controle para infraestrutura como código no Kubernet
 | O que mudou fora do workflow? | [Teste de drift no Kind]({{< relref "/docs/getting-started/quickstart" >}}#verified) · [Painel no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}) |
 | Quando uma correção periódica pode começar? | [Cron, intervalos e janelas de correção]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) |
 | Como solicito uma única operação? | [RunRequest]({{< relref "/docs/reference/run-requests" >}}) · [Exemplo prático]({{< relref "/docs/tutorials/manual-run-request" >}}) |
-| Como um time pode pedir seu próprio ambiente? | [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) · [Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) |
+| Como um time pode pedir seu próprio ambiente? | [Autosserviço com Backstage]({{< relref "/docs/reference-architectures/patterns/self-service" >}}) · [Lab · Backstage]({{< relref "/docs/labs/backstage" >}}) |
 
 [Arquitetura]({{< relref "/docs/architecture" >}}) · [API e contrato]({{< relref "/docs/reference" >}}) · [Atualizações via Helm]({{< relref "/docs/operations/helm-lifecycle" >}})
 

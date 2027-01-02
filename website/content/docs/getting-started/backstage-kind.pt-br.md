@@ -1,4 +1,5 @@
 ---
+draft: true
 title: Quickstart Kind com Backstage
 linkTitle: Kind · Backstage
 description: "Solicite NGINX ou HTTP Echo pelo catálogo do Backstage e aprove a execução no Kind com Argo Workflows ou Tekton Pipelines."

@@ -59,7 +59,7 @@ The default table also applies through pipes. Switch automation to `-o json` or 
 
 [v0.9.0 · Output impact and evidence after cleanup]({{< relref "/docs/platform-090/impact" >}})
 
-**v0.8.5** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
+**v0.9.2** Select the matching package for your platform in [official releases](https://github.com/iacstack/iac-stack-controller/releases). See [Krew installation options]({{< relref "/docs/getting-started/krew" >}}) for the index status.
 
 On Linux or WSL x86-64, follow the [installation guide]({{< relref "/docs/getting-started/install-cli" >}}) to verify the SHA-256 and extract the plugin. For other systems, choose only a platform listed in the release. Check the ZIP digest against `kubectl-iacstack-SHA256SUMS` and the release notes. Extract into a new directory and add it to `PATH`. The Windows executable is `kubectl-iacstack.exe`.
 
@@ -156,7 +156,7 @@ History covers only the currently recorded engine and namespace. Incompatible bi
 
 See [approval]({{< relref "/docs/operations/approval" >}}), [RBAC]({{< relref "/docs/operations/rbac-identity" >}}) and [troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}#stack-status).
 
-## Inspect a v0.8.5 attempt
+## Inspect a v0.9.2 attempt
 
 `EXECUTION_SEQUENCE` counts reservations for this stack. `ATTEMPT` starts at zero and increments for automatic retries. `READ_ONLY_CHECK` describes the separate check operation. A scheduled `DriftCheck` can still reach apply through the workflow's normal controls.
 

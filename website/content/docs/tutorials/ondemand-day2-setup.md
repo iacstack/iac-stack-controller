@@ -5,6 +5,8 @@ description: Custom runner, dedicated namespaces and named target permissions.
 weight: 65
 ---
 
+**Historical lab.** Keep the pinned versions together. For a new installation use the [Quickstart]({{< relref "/docs/getting-started" >}}).
+
 The [Day-2 guide]({{< relref "/docs/tutorials/ondemand-day2" >}}) starts with the workflow. This setup assumes Argo and the v0.8.5 Controller/CLI are installed. It does not install cloud infrastructure or publish an image.
 
 ## Runner and namespaces

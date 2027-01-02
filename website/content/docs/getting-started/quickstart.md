@@ -1,8 +1,8 @@
 ---
-title: Quickstart Kind
-linkTitle: Kind · Terraform
+title: Quickstart Kind · Terraform
+linkTitle: Quickstart Kind · Terraform
 description: Deploy NGINX with Terraform, approve the plan and correct drift using Argo Workflows or Tekton Pipelines.
-weight: 10
+weight: 8
 aliases:
   - /docs/getting-started/quickstart-kubernetes/
   - /docs/getting-started/quickstart-nginx/

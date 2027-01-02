@@ -5,17 +5,17 @@
 {{- $groups := slice
   (dict "title" (cond $pt "Introdução" "Introduction") "items" (slice
     (dict "path" "/docs/what-is-iacstack" "label" (cond $pt "O que é IaC Stack" "What is IaC Stack"))
+    (dict "path" "/docs/components")
     (dict "path" "/docs/how-it-works" "label" (cond $pt "Como funciona" "How it works"))
     (dict "path" "/docs/architecture" "label" (cond $pt "Arquitetura" "Architecture"))
     (dict "path" "/docs/concepts" "label" (cond $pt "Conceitos" "Concepts"))))
   (dict "index" ($page.Site.GetPage "/docs/getting-started") "items" (slice
     (dict "path" "/docs/getting-started/install-cli")
+    (dict "path" "/docs/getting-started/helm")
     (dict "path" "/docs/getting-started/quickstart")
-    (dict "path" "/docs/getting-started/composition-kind" "label" "Kind · Composition")
+    (dict "path" "/docs/getting-started/composition-kind")
     (dict "path" "/docs/eks-labs/s3")
-    (dict "path" "/docs/getting-started/ansible-kind")
-    (dict "path" "/docs/getting-started/backstage-kind")
-    (dict "path" "/docs/getting-started/helm")))
+    (dict "path" "/docs/getting-started/ansible-kind")))
   (dict "title" (cond $pt "Construindo workflows" "Building workflows") "items" (slice
     (dict "path" "/docs/tutorials" "label" (cond $pt "Guias de integração" "Integration guides"))
     (dict "path" "/docs/tutorials/create-workflow" "label" (cond $pt "Crie seu workflow" "Create a workflow"))

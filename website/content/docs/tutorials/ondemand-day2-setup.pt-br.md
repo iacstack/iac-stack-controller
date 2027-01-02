@@ -5,6 +5,8 @@ description: Runner personalizado, namespaces dedicados e permissões por alvo n
 weight: 65
 ---
 
+**Laboratório histórico.** Mantenha as versões fixadas em conjunto. Para uma instalação nova, use o [Quickstart]({{< relref "/docs/getting-started" >}}).
+
 O [guia de Day 2]({{< relref "/docs/tutorials/ondemand-day2" >}}) começa pelo workflow. Este setup assume Argo e Controller/CLI v0.8.5 já instalados. Não instala infraestrutura cloud nem publica imagem.
 
 ## Runner e namespaces

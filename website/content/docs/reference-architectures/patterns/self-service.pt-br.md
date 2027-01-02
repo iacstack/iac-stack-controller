@@ -1,4 +1,6 @@
 ---
+aliases:
+  - /docs/getting-started/backstage-kind/
 title: Autosserviço com Backstage
 description: Ofereça capacidades de infraestrutura aprovadas pelo portal de desenvolvimento, GitOps e contrato IaC Stack.
 weight: 40
@@ -30,7 +32,7 @@ Mudanças no template são revisadas separadamente das solicitações da squad. 
 
 ## Capacidade atual e experiência planejada
 
-O Backstage pode enviar manifestos por Git ou Kubernetes. O [plugin do Backstage](https://github.com/iacstack/backstage-plugin-iacstack) é uma integração separada. Confira permissões e compatibilidade antes de habilitar ações.
+[Plugin do Backstage v0.5.0](https://github.com/iacstack/backstage-plugin-iacstack/releases/tag/v0.5.0) já foi publicado separadamente. A compatibilidade com o Controller 0.9.2 ainda não foi homologada. Confira as permissões antes de habilitar ações.
 
 ## Trade-offs
 
@@ -40,4 +42,4 @@ O Backstage pode enviar manifestos por Git ou Kubernetes. O [plugin do Backstage
 
 ## Aprofunde-se
 
-[Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}}) · [Entrega GitOps]({{< relref "/docs/tutorials/sync-from-git" >}}) · [Conceitos de engenharia de plataforma]({{< relref "/docs/concepts/platform-engineering" >}}) · [API IaCStack]({{< relref "/docs/reference/iacstack-api" >}}) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}}) · [Documentação do Policy Gate](https://policygate.iacstack.io/pt/)
+[Lab · Backstage]({{< relref "/docs/labs/backstage" >}}) · [Entrega GitOps]({{< relref "/docs/tutorials/sync-from-git" >}}) · [Conceitos de engenharia de plataforma]({{< relref "/docs/concepts/platform-engineering" >}}) · [API IaCStack]({{< relref "/docs/reference/iacstack-api" >}}) · [Aprovação e permissões]({{< relref "/docs/operations/approval" >}}) · [Documentação do Policy Gate](https://policygate.iacstack.io/pt/)

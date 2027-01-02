@@ -5,7 +5,7 @@ description: Um plano, uma decisão e três caminhos fáceis de acompanhar.
 weight: 35
 ---
 
-> O laboratório para download usa versões próprias e fixas das ferramentas. Mantenha-o separado dos quickstarts v0.8.5. Para um workflow novo, [comece pelo gerador]({{< relref "/docs/getting-started/generate" >}}).
+> O laboratório para download usa versões próprias e fixas das ferramentas. Mantenha-o separado dos quickstarts v0.9.2. Para um workflow novo, [comece pelo gerador]({{< relref "/docs/getting-started/generate" >}}).
 
 O **IaC Policy Gate** é uma ferramenta CLI escrita em Go, com OPA integrado, que avalia o JSON de planos Terraform e OpenTofu usando regras e perfis versionados. Ele atua entre plan e apply e devolve Allow, RequireApproval ou Deny; não executa apply nem substitui a aprovação. A [documentação do Policy Gate](https://policygate.iacstack.io/pt/) explica regras, perfis e comandos.
 

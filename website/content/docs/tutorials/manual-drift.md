@@ -6,7 +6,7 @@ weight: 65
 
 For this OpenTofu exercise, create a separate Kind cluster with `kind create cluster --name iacstack-manual --wait 2m`.
 
-**v0.8.5** Continue in the original [Argo Kind session]({{< relref "/docs/getting-started/helm" >}}#hello-stack) after verifying creation. For EKS, follow the tag exercise in [Argo]({{< relref "/docs/eks-labs/s3" >}}#verified) or [Tekton]({{< relref "/docs/eks-labs/s3" >}}?engine=tekton#verified).
+**v0.9.2** Continue in the original [Argo Kind session]({{< relref "/docs/getting-started/helm" >}}#hello-stack) after verifying creation. For EKS, follow the tag exercise in [Argo]({{< relref "/docs/eks-labs/s3" >}}#verified) or [Tekton]({{< relref "/docs/eks-labs/s3" >}}?engine=tekton#verified).
 
 ## 1. Confirm your lab {#baseline}
 

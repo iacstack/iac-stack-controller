@@ -1,8 +1,8 @@
 ---
-title: Quickstart Kind
-linkTitle: Kind · Terraform
+title: Quickstart Kind · Terraform
+linkTitle: Quickstart Kind · Terraform
 description: Publique o NGINX com Terraform, aprove o plano e corrija o drift usando Argo Workflows ou Tekton Pipelines.
-weight: 10
+weight: 8
 aliases:
   - /docs/getting-started/quickstart-kubernetes/
   - /docs/getting-started/quickstart-nginx/

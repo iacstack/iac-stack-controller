@@ -37,7 +37,7 @@ Extract the plan commands from the job into `plan.sh`. Check out a trusted autom
 
 ```yaml
 container:
-  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5
+  image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
   command: [bash]
   args: [/opt/automation/plan.sh]
   env:

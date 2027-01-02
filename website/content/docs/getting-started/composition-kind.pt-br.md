@@ -1,8 +1,8 @@
 ---
 title: Quickstart Kind · Composition
-linkTitle: Kind · Composition
+linkTitle: Quickstart Kind · Composition
 description: Crie duas Stacks com uma solicitação e corrija o drift do NGINX sem executar o HTTP Echo de novo.
-weight: 13
+weight: 9
 ---
 
 Uma equipe quer dois serviços. A plataforma oferece `web-pair` no catálogo. A equipe solicita `demo` uma vez e o Controller cria duas Stacks. `echo` instala o HTTP Echo. `web` espera `echo` ficar pronta e instala o NGINX com duas réplicas. Cada Stack tem seu próprio plano e aprovação.
@@ -10,6 +10,8 @@ Uma equipe quer dois serviços. A plataforma oferece `web-pair` no catálogo. A 
 Você vai montar o catálogo do zero, assumir o papel de solicitante e depois revisar os planos. No final, vai alterar só o NGINX e comprovar que o HTTP Echo não executou de novo.
 
 A instalação usa o chart OCI e a CRD opcional do mesmo pacote. O checkout fornece o exemplo, com catálogo, permissões, valores e workflow. O runner baixa os scripts genéricos e módulos nas revisões indicadas.
+
+Extensões opcionais · [publique um endpoint](#endpoint) ou [envie a URL para uma verificação HTTP](#inputrefs).
 
 ## 1. Prepare um Kind descartável {#plugin-download}
 
@@ -19,14 +21,14 @@ Use Linux AMD64, Bash, Docker local, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL
 
 Abra um terminal em uma pasta vazia. [Instale o plugin v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Continue **no mesmo terminal** para manter o plugin no PATH. Execute os blocos em ordem e pare se algum comando falhar.
 
-Confirme `kubectl-iacstack v0.9.2`. Baixe a revisão exata do [exemplo](https://github.com/iacstack/iac-stack-controller/tree/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition).
+Confirme `kubectl-iacstack v0.9.2`. Baixe a revisão exata do [exemplo](https://github.com/iacstack/iac-stack-controller/tree/bdba0a76782c215ec2fcbce78886fa31299c9332/examples/quickstart-composition).
 
 ```bash
 kubectl iacstack version
 mkdir composition-lab
 cd composition-lab
 git init -q
-git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c
+git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git bdba0a76782c215ec2fcbce78886fa31299c9332
 git checkout --detach FETCH_HEAD
 ```
 
@@ -47,7 +49,7 @@ Confira o contexto `kind-pair-…` e a StorageClass padrão. Use apenas dados de
 
 O Argo Workflows executa as tarefas do Terraform. O Controller, que você vai instalar no passo 4, decide quando cada Stack pode avançar. Aqui você só registra a sequência de tarefas. Nenhum serviço da oferta será criado ainda.
 
-O [workflow do Kind](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/v0.9.2/terraform-nginx/workflow.yaml) usa o runner oficial da 0.9.2 para baixar e verificar o Terraform 1.17.3. O PVC mantém o estado separado por Stack.
+O [workflow do Kind](https://github.com/iacstack/iac-stack-controller/blob/bdba0a76782c215ec2fcbce78886fa31299c9332/website/static/examples/v0.9.2/terraform-nginx/workflow.yaml) usa o runner oficial da 0.9.2 para baixar e verificar o Terraform 1.17.3. O PVC mantém o estado separado por Stack.
 
 ```bash
 helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
@@ -303,7 +305,7 @@ Confira que o nome do laboratório desapareceu e feche o terminal para descartar
 
 ## Opcional · Acompanhe um valor até o NGINX {#endpoint}
 
-Após a limpeza, repita os passos 1 a 6 em outra pasta, com curl e cmp. As duas variantes criam recursos com os mesmos nomes. No passo 2, depois de copiar `workflow.yaml` e **antes** da validação, selecione o [exemplo estendido](https://github.com/iacstack/iac-stack-controller/tree/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/extra).
+Após a limpeza, repita os passos 1 a 6 em outra pasta, com curl e cmp. As duas variantes criam recursos com os mesmos nomes. No passo 2, depois de copiar `workflow.yaml` e **antes** da validação, selecione o [exemplo estendido](https://github.com/iacstack/iac-stack-controller/tree/bdba0a76782c215ec2fcbce78886fa31299c9332/examples/quickstart-composition/extra).
 
 ```bash
 cp extra/workflow.yaml extra/catalog.json extra/values.yaml .
@@ -318,7 +320,7 @@ kubectl iacstack composition generate demo --template web-pair --version 1.1.0 \
   --parameters-file parameters.json --catalog web-catalog -n iacstack-quickstart > request.yaml
 ```
 
-Confira `parameters.greeting: Ola` na solicitação e revise os dois planos como antes. O [módulo](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/page/main.tf) grava `var.page` (`Ola`) em `index.html`. A saída Terraform `endpoint` usa o nome do Service. A Stack web seleciona só esse valor público com `spec.outputs: [endpoint]`. O workflow estendido envia `terraform output -json` ao resultado da execução com `--collect-outputs`. Após o passo 6, consulte a filha.
+Confira `parameters.greeting: Ola` na solicitação e revise os dois planos como antes. O [módulo](https://github.com/iacstack/iac-stack-controller/blob/bdba0a76782c215ec2fcbce78886fa31299c9332/examples/quickstart-composition/page/main.tf) grava `var.page` (`Ola`) em `index.html`. A saída Terraform `endpoint` usa o nome do Service. A Stack web seleciona só esse valor público com `spec.outputs: [endpoint]`. O workflow estendido envia `terraform output -json` ao resultado da execução com `--collect-outputs`. Após o passo 6, consulte a filha.
 
 ```bash
 kubectl get iacstack "$WEB" -n iacstack-quickstart \
@@ -326,6 +328,59 @@ kubectl get iacstack "$WEB" -n iacstack-quickstart \
 bash extra/check.sh "$WEB"
 ```
 
-Espere `Ola Fresh http://iacstack-demo.iacstack-quickstart.svc:80/` e depois `HTTP 200 Ola`. Público significa legível no status da Stack. O Service continua interno. O [script](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/extra/check.sh) exige o endpoint esperado e atual, abre um túnel para localhost:18080 e compara o conteúdo exato da resposta. Termine com o passo 8.
+Espere `Ola Fresh http://iacstack-demo.iacstack-quickstart.svc:80/` e depois `HTTP 200 Ola`. Público significa legível no status da Stack. O Service continua interno. O [script](https://github.com/iacstack/iac-stack-controller/blob/bdba0a76782c215ec2fcbce78886fa31299c9332/examples/quickstart-composition/extra/check.sh) exige o endpoint esperado e atual, abre um túnel para localhost:18080 e compara o conteúdo exato da resposta. Termine com o passo 8.
 
 O `dependsOn` ordena as Stacks. Um consumidor pode usar `inputRefs` para ler uma saída declarada pelo produtor. [Output Contracts V2]({{< relref "/docs/platform-090/impact" >}}) acompanha o impacto. Aqui o script lê a filha diretamente. O pai não repassa o endpoint.
+
+## Opcional · Passe o endpoint a outra Stack {#inputrefs}
+
+No exercício anterior, seu terminal lê o status. Aqui uma terceira Stack, `probe`, verifica o NGINX a partir do pod de Apply. Use um Kind novo e outra pasta. Repita os passos 1 a 5 com duas mudanças.
+
+**Passo 2** · Depois de copiar `workflow.yaml`, antes de validá-lo, escolha o workflow estendido e a [oferta 1.2.0](https://github.com/iacstack/iac-stack-controller/blob/bdba0a76782c215ec2fcbce78886fa31299c9332/examples/quickstart-composition/health/catalog/web-pair/1.2.0/template.yaml). Use `1.2.0` a partir do passo 3 e confira o novo digest nos dois arquivos.
+
+```bash
+cp extra/workflow.yaml health/catalog.json health/values.yaml .
+cp -R health/catalog/web-pair/1.2.0 catalog/web-pair/
+```
+
+**Passo 5** · Substitua o comando de geração. Confira a ordem `echo → web → probe` na prévia. Envie com a mesma identidade de solicitante.
+
+```bash
+printf '%s\n' '{"greeting":"Ola"}' > parameters.json
+kubectl iacstack composition generate demo --template web-pair --version 1.2.0 \
+  --parameters-file parameters.json --catalog web-catalog -n iacstack-quickstart > request.yaml
+```
+
+A oferta liga `Ola` a `web.inputs.page` e `probe.inputs.expected`. Este trecho da filha consumidora mostra de onde vem a URL.
+
+```yaml
+dependsOn:
+  - name: web
+inputRefs:
+  endpoint:
+    stack: web
+    output: endpoint
+```
+
+No passo 6, revise e aprove os planos de Echo e NGINX. **Antes de esperar pelo pai**, confira o terceiro plano. O Controller resolve `web` para o nome gerado e entrega a saída atual ao Terraform em `var.endpoint`. Mantenha o claim do Controller habilitado no workflow.
+
+```bash
+PROBE=$(kubectl get iacstackcomposition demo -n iacstack-quickstart \
+  -o jsonpath='{.status.children[?(@.id=="probe")].name}')
+kubectl wait -n iacstack-quickstart "iacstack/$PROBE" \
+  --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m \
+  -o jsonpath='{"Workflow UID: "}{.status.execution.approval.workflowUID}{"\nPlan ID: "}{.status.execution.approval.planID}{"\n"}'
+kubectl iacstack plan "$PROBE" -n iacstack-quickstart
+```
+
+Revise o [módulo](https://github.com/iacstack/iac-stack-controller/blob/bdba0a76782c215ec2fcbce78886fa31299c9332/examples/quickstart-composition/health/probe/main.tf) e o [script](https://github.com/iacstack/iac-stack-controller/blob/bdba0a76782c215ec2fcbce78886fa31299c9332/examples/quickstart-composition/health/probe/check.py). Espere apenas `terraform_data.health`, a URL interna `http://iacstack-demo.iacstack-quickstart.svc:80/` e `Ola`. Use o Plan ID desta tentativa.
+
+```bash
+kubectl iacstack approve "$PROBE" -n iacstack-quickstart --plan-id PLAN_ID
+kubectl wait -n iacstack-quickstart iacstackcomposition/demo \
+  --for=jsonpath='{.status.phase}'=Ready --timeout=10m
+kubectl get iacstack -n iacstack-quickstart
+kubectl iacstack logs "$PROBE" -n iacstack-quickstart --step apply --container main
+```
+
+Confira as três filhas prontas e `HTTP 200 Ola`. Outro conteúdo ou código HTTP faz o Apply falhar. A verificação roda na criação ou substituição do recurso Terraform. Para monitoramento contínuo, use uma sonda própria. Limpe pelo passo 8.

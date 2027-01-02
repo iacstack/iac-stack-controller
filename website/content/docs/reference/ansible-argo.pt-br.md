@@ -10,7 +10,7 @@ Siga o [Quickstart Kind com Ansible]({{< relref "/docs/getting-started/ansible-k
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/Dockerfile) | Usa o [arquivo de versões do projeto](https://github.com/iacstack/iac-stack-controller/blob/e458ac07a136b4e1b9da9a6b3f597e9683edd2a0/licensing/native/ansible.lock) para instalar Ansible Runner 2.4.3 e Core 2.21.7 com a CLI 0.8.5. |
+| [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/daa025414ec68fb51ab88b837c9263c28aa75b81/examples/ansible-nginx/Dockerfile.092) | Usa o [arquivo de versões do projeto](https://github.com/iacstack/iac-stack-controller/blob/e458ac07a136b4e1b9da9a6b3f597e9683edd2a0/licensing/native/ansible.lock) para instalar Ansible Runner 2.4.3 e Core 2.21.7 com a CLI 0.9.2. |
 | [playbook.yml](https://github.com/iacstack/iac-stack-controller/blob/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/playbook.yml) | Recebe `inputs.message` e administra `/site/index.html` com `ansible.builtin.copy`. |
 | [Scripts Ansible](https://github.com/iacstack/iac-stack-controller/tree/fd0e102696a45594bf64928359b0e491782e6b8e/scripts/ansible) | Validam origem, revisão e alvo. Executam syntax check, check, aplicação e verificação. |
 | [Adaptadores de revisão](https://github.com/iacstack/iac-stack-controller/tree/fd0e102696a45594bf64928359b0e491782e6b8e/scripts/runner) | Publicam a revisão conforme o motor. O exemplo exige decisão humana e autorização técnica separadas. |

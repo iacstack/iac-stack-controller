@@ -3,9 +3,9 @@ title: Contrato de execução e CLI
 weight: 20
 ---
 
-**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.8.5, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
+**Motores de workflow.** Os exemplos de transporte abaixo usam Argo. Na v0.9.2, Tekton Pipelines é suportado e exige configuração explícita. O controller observa resultados intermediários das TaskRuns antes de autorizar Apply. Uma CustomRun aguarda a decisão de aprovação existente. Quando exigido, confira o digest do preview sanitizado e valide o plano salvo privado separadamente. O runner deve obter o claim técnico exigido antes da mutação. [Arquitetura]({{< relref "/docs/architecture" >}}) · [API do operador]({{< relref "/docs/reference/iacstack-api" >}})
 
-A plataforma configura um alias estático ou um perfil autorizado por namespace. O controller envia a intenção como JSON. O workflow resolve fonte e alvo efetivos antes de publicar os resultados. Na v0.8.5, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam os produtores de evidência sem fixar o grafo.
+A plataforma configura um alias estático ou um perfil autorizado por namespace. O controller envia a intenção como JSON. O workflow resolve fonte e alvo efetivos antes de publicar os resultados. Na v0.9.2, os [papéis do Tekton]({{< relref "/docs/reference/tekton-roles" >}}) identificam os produtores de evidência sem fixar o grafo.
 
 | Sinal | Significado |
 | --- | --- |
@@ -35,7 +35,7 @@ O Argo usa parâmetros globais e uma suspensão para a revisão. O Tekton entreg
 
 ## Inputs da tentativa
 
-A v0.8.5 envia um único objeto JSON em `intent.inputs` no Argo e no Tekton. Se a stack omitir inputs, o runner recebe `{}`. O texto existente continua como texto. Um RunRequest substitui os valores permitidos no primeiro nível antes da execução. Preserve o envelope original, a identidade da tentativa e o digest para o claim e o resultado. [Tipos e limites]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Valores temporários]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
+A v0.9.2 envia um único objeto JSON em `intent.inputs` no Argo e no Tekton. Se a stack omitir inputs, o runner recebe `{}`. O texto existente continua como texto. Um RunRequest substitui os valores permitidos no primeiro nível antes da execução. Preserve o envelope original, a identidade da tentativa e o digest para o claim e o resultado. [Tipos e limites]({{< relref "/docs/reference/iacstack-api#json-inputs" >}}) · [Valores temporários]({{< relref "/docs/reference/run-requests#typed-replacements" >}})
 
 ### Enviar dados à ferramenta {#json-files}
 
@@ -124,7 +124,7 @@ Um pedido individual acrescenta `intent.runRequest` com name, UID, baseIntentHas
 
 Status do pedido é projeção da reserva na Stack; não é autorização. Operação bem-sucedida resulta em RunSucceeded/Idle, sem declarar convergência da stack base. O `status.execution.resolvedSource` por tentativa continua um campo JSON real; aliases de registro não o renomeiam. Veja [pedidos, limites e recuperação]({{< relref "/docs/reference/run-requests" >}}).
 
-## Outputs nativos e dados de execução opcionais (0.8.5)
+## Outputs nativos e dados de execução opcionais (0.9.2)
 
 Stack produtora:
 

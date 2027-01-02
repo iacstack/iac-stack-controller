@@ -1,6 +1,7 @@
 ---
 title: Construa uma pipeline do zero
 description: Monte e execute um WorkflowTemplate multi-step.
+keywords: ["OPA", "Open Policy Agent"]
 weight: 80
 ---
 

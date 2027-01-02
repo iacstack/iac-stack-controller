@@ -2,8 +2,8 @@
 {{ $dashboard := "images/observability/iacstack-fleet-v2-lab.png" | relURL }}
 {{ $cases := slice
   (dict "key" "approval" "label" "Terraform" "path" "eks-labs/s3")
-  (dict "key" "opa" "label" "OPA" "path" "eks-labs/opa-governance")
-  (dict "key" "drift" "label" "Drift" "path" "tutorials/manual-drift")
+  (dict "key" "opa" "label" "OPA" "path" "tutorials/policy-gate")
+  (dict "key" "drift" "label" "Drift" "path" "operations/orchestration")
   (dict "key" "ec2" "label" "Terraform + Ansible" "path" "reference-architectures/patterns/terraform-ansible")
   (dict "key" "agent" "label" "Day 2" "path" "tutorials/usage-patterns" "anchor" "agent-rollout")
   (dict "key" "cost" "label" "Bash + AWS CLI" "path" "tutorials/usage-patterns" "anchor" "finops")
@@ -22,9 +22,9 @@
       <h1>{{ T "iac_home_headline" }}</h1>
       <p class="iac-lead">{{ T "iac_home_summary" }}</p>
       <div class="iac-actions">
-        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started").RelPermalink }}">{{ T "iac_start" }} <span aria-hidden="true">→</span></a>
-        <a class="iac-button" href="#use-cases">{{ T "iac_home_cases" }}</a>
-        <a class="iac-github" href="{{ site.Params.github_repo }}"><i class="fa-brands fa-github" aria-hidden="true"></i> GitHub</a>
+        <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/what-is-iacstack").RelPermalink }}">{{ T "iac_path_learn" }} <span aria-hidden="true">→</span></a>
+        <a class="iac-button" href="#reconciliation-demo"><i class="fa-solid fa-play" aria-hidden="true"></i> {{ T "iac_home_film" }}</a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_start_kind" }}</a>
       </div>
       <ul class="iac-toolbelt" aria-label="{{ T "iac_home_tools" }}">
         {{ range slice
@@ -44,10 +44,41 @@
         <span>{{ T "iac_home_engines" }}</span>
         <a href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}"><img src="{{ "images/tools/argo.svg" | relURL }}" width="24" height="24" alt="">Argo Workflows</a>
         <span>{{ T "iac_home_or" }}</span>
-        <a href="{{ (site.GetPage "/docs/getting-started/tekton-kind").RelPermalink }}"><img src="{{ "images/tools/tekton.svg" | relURL }}" width="24" height="24" alt="">Tekton Pipelines</a>
+        <a href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}?engine=tekton"><img src="{{ "images/tools/tekton.svg" | relURL }}" width="24" height="24" alt="">Tekton Pipelines</a>
       </div>
     </div>
   </header>
+
+  <section class="iac-shell iac-band iac-split iac-demo" aria-labelledby="why-title">
+    <div>
+      <p class="iac-kicker">{{ T "iac_home_why" }}</p>
+      <h2 id="why-title">{{ T "iac_home_after" }}</h2>
+      <p>{{ T "iac_home_demo_request" }}</p>
+      <p>{{ T "iac_home_drift" }}</p>
+      <p>{{ T "iac_home_stack" }}</p>
+      <div class="iac-shortcuts">
+        <a href="{{ (site.GetPage "/docs/concepts/kubernetes-api-first").RelPermalink }}">{{ T "iac_home_api" }} →</a>
+        <a href="{{ (site.GetPage "/docs/tutorials/evaluating-adoption").RelPermalink }}">{{ T "iac_home_adopt" }}</a>
+      </div>
+    </div>
+    <div class="iac-film">
+      {{ partial "iac-reconciliation-demo.html" . }}
+    </div>
+  </section>
+
+  <section class="iac-shell iac-band iac-split" aria-labelledby="pair-title">
+    <div>
+      <p class="iac-kicker">{{ T "iac_home_catalog" }}</p>
+      <h2 id="pair-title">{{ T "iac_home_pair" }}</h2>
+      <p>{{ T "iac_home_offer" }}</p>
+      <p>{{ T "iac_home_repair" }}</p>
+      <div class="iac-shortcuts">
+        <a href="{{ (site.GetPage "/docs/concepts").RelPermalink }}">{{ T "iac_home_compare" }} →</a>
+        <a href="{{ (site.GetPage "/docs/getting-started/composition-kind").RelPermalink }}">{{ T "iac_home_pair_lab" }}</a>
+      </div>
+    </div>
+    {{ partial "composition-flow.html" . }}
+  </section>
 
   <section class="iac-shell iac-band" aria-labelledby="work-title">
     <h2 id="work-title">{{ T "iac_home_work_title" }}</h2>
@@ -67,13 +98,9 @@
         </a>
       {{ end }}
     </div>
-    <div class="iac-resources">
+    <div class="iac-shortcuts">
       <a href="{{ (site.GetPage "/docs/getting-started/generate").RelPermalink }}">{{ T "iac_home_generate" }}</a>
-      <p class="mt-2 mb-0"><a href="{{ (site.GetPage "/docs/getting-started/composition-kind").RelPermalink }}">{{ if eq .Site.Language.Lang "pt-br" }}Um pedido, duas Stacks: experimente Composition no Kind{{ else }}One request, two Stacks: try Composition on Kind{{ end }} →</a></p>
-      <details class="iac-film">
-        <summary>{{ T "iac_home_film" }}</summary>
-        {{ partial "iac-reconciliation-demo.html" (dict "pt" (eq site.Language.Lang "pt-br")) }}
-      </details>
+      <a href="#use-cases">{{ T "iac_home_cases" }} →</a>
     </div>
   </section>
 
@@ -105,6 +132,7 @@
       </div>
       <div class="iac-shortcuts">
         <a class="iac-button" href="{{ (site.GetPage "/docs/tutorials/fleet-dashboard").RelPermalink }}">{{ T "iac_home_install_dashboard" }} <span aria-hidden="true">→</span></a>
+        <a href="{{ (site.GetPage "/docs/operations/observability").RelPermalink }}">{{ T "iac_home_signals" }}</a>
         <a href="{{ (site.GetPage "/docs/operations/troubleshooting").RelPermalink }}#stack-status">{{ T "iac_home_cli" }}</a>
         <a href="{{ (site.GetPage "/docs/tutorials/event-run-inspection").RelPermalink }}">{{ T "iac_home_requests" }}</a>
       </div>
@@ -116,6 +144,27 @@
         <img loading="lazy" src="{{ $dashboard }}" width="1920" height="1080" alt="{{ T "iac_home_observe_alt" }}">
       </dialog>
     </div>
+  </section>
+
+  <section class="iac-shell iac-band iac-split" aria-labelledby="governance-title">
+    <div>
+      <p class="iac-kicker">{{ T "iac_home_governance" }}</p>
+      <h2 id="governance-title">{{ T "iac_home_decision" }}</h2>
+      <p>{{ T "iac_home_review" }}</p>
+      <div class="iac-shortcuts">
+        <a href="{{ (site.GetPage "/docs/operations/approval").RelPermalink }}">{{ T "iac_home_roles" }} →</a>
+        <a href="{{ (site.GetPage "/docs/operations/rbac-identity").RelPermalink }}">{{ T "iac_home_rbac" }}</a>
+      </div>
+    </div>
+    <figure class="iac-decision">
+      <figcaption>{{ T "iac_home_review_example" }}</figcaption>
+      <dl>
+        <div><dt>APPROVAL</dt><dd>Approved</dd></div>
+        <div><dt>STATUS</dt><dd>Awaiting authorization</dd></div>
+        <div><dt>NEXT ACTION</dt><dd>Wait</dd></div>
+      </dl>
+      <a href="{{ (site.GetPage "/docs/reference/operator-cli").RelPermalink }}#operational-status">{{ T "iac_home_wait" }}</a>
+    </figure>
   </section>
 
   <section class="iac-shell iac-band" id="use-cases" aria-labelledby="cases-title">
@@ -161,7 +210,7 @@
       <p>{{ T "iac_home_try" }}</p>
       <div class="iac-actions">
         <a class="iac-button iac-button--primary" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}">{{ T "iac_home_try_argo" }} <span aria-hidden="true">→</span></a>
-        <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started/tekton-kind").RelPermalink }}">{{ T "iac_home_try_tekton" }} <span aria-hidden="true">→</span></a>
+        <a class="iac-button" href="{{ (site.GetPage "/docs/getting-started/quickstart").RelPermalink }}?engine=tekton">{{ T "iac_home_try_tekton" }} <span aria-hidden="true">→</span></a>
       </div>
       <p class="iac-kit">{{ T "iac_home_kit" }} <a href="{{ (site.GetPage "/docs/getting-started").RelPermalink }}">{{ T "iac_home_all_guides" }}</a></p>
     </div>

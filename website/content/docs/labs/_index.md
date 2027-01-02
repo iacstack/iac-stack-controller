@@ -8,7 +8,7 @@ aliases: ["/labs/"]
 
 [EKS]({{< relref "/docs/eks-labs/s3" >}}) · [Ansible]({{< relref "/docs/reference/ansible-argo" >}}) · [Web server lab]({{< relref "/docs/labs/web-server" >}}) · [Backstage]({{< relref "/docs/labs/backstage" >}})
 
-For your first run, choose one of the [Quickstarts]({{< relref "/docs/getting-started" >}}): Argo or Tekton with Kind/PVC or EKS/S3.
+Start with [the Quickstarts]({{< relref "/docs/getting-started" >}}). The Terraform labs let you choose Argo Workflows or Tekton Pipelines. The Composition lab uses Argo Workflows.
 
 ## Local labs with Kind
 
@@ -18,7 +18,8 @@ For your first run, choose one of the [Quickstarts]({{< relref "/docs/getting-st
 | --- | --- |
 | Run the first stack | [Review the Terraform plan for NGINX]({{< relref "/docs/getting-started/quickstart" >}}). |
 | Request infrastructure in the portal | [Lab · Backstage]({{< relref "/docs/labs/backstage" >}}) · Golden Paths |
-| Compare PVC workflows in a fresh cluster | [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). |
+| Request two services and fix drift on one | [Composition on Kind]({{< relref "/docs/getting-started/composition-kind" >}}) |
+| Compare historical PVC workflows · v0.8.5 | [Direct]({{< relref "/docs/kind-labs/direct-apply" >}}) · [OPA]({{< relref "/docs/kind-labs/opa-governance" >}}). |
 | Skip manual review in the lab | [Direct apply with Kind]({{< relref "/docs/getting-started/quickstart-direct" >}}). |
 | Review a plan in Argo | [Pause and approve or reject]({{< relref "/docs/kind-labs" >}}#1-manual-approval). This is native Argo approval. |
 | Enforce a policy | [Compare OPA Allow and Deny outcomes]({{< relref "/docs/kind-labs" >}}#2-opa-governance). |
@@ -37,13 +38,13 @@ To create a private S3 bucket with manual approval, follow the [EKS Quickstart](
 
 ### Legacy exercises (not Quickstarts)
 
-In a fresh sandbox, reuse the PVC setup for [direct apply without human review]({{< relref "/docs/eks-labs/direct-apply" >}}) or [OPA decisions with managed review and denial]({{< relref "/docs/eks-labs/opa-governance" >}}). Follow the cleanup instructions for your chosen scenario.
+For the **v0.8.5 labs**, use the PVC setup in a fresh sandbox for [direct apply without human review]({{< relref "/docs/eks-labs/direct-apply" >}}) or [OPA decisions with managed review and denial]({{< relref "/docs/eks-labs/opa-governance" >}}). Follow the cleanup instructions for your chosen scenario.
 
 Use the [earlier lab setup]({{< relref "/docs/eks-labs/manual-troubleshooting" >}}#how-to-read-the-lab-files) in a separate cluster. The exercises below use a different configuration.
 
 - [HTML report and native Argo approval]({{< relref "/docs/eks-labs/manual-approval" >}}).
 - [Clean up the sandbox lab]({{< relref "/docs/eks-labs/cleanup" >}}) after the run.
 
-**Not published as runnable recipes:** the EC2 reconciliation video is a demonstration, not the security-group recipe; EC2 configuration over SSM and AWS CLI/Bash Day-2 automation are planned.
+The EC2 reconciliation video illustrates drift. To practice locally, [try the NGINX exercise]({{< relref "/docs/getting-started/quickstart#verified" >}}).
 
 {{< alpha-guide "labs/composable" >}}

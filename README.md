@@ -65,11 +65,11 @@ Review the three additions and approve the exact plan ID. Verify the NGINX page,
 2. **Declare a stack.** A team selects that workflow and supplies inputs in an `IaCStack`. A `Continuous` stack can start immediately. An `OnDemand` stack waits for a RunRequest.
 3. **Follow the work.** Inspect steps, review plans and check the outcome with `kubectl iacstack`. A later drift check can reveal a change made outside the workflow.
 
-### From intent to EC2 in 42 seconds
+### From VPC to NGINX in 57 seconds
 
-[![Silent animation: an IaCStack references a versioned Terraform module, provisions an EC2 instance, and reconciles drift after an AWS tag changes outside the pipeline.](docs/media/ec2-reconciliation.gif)](https://iacstack.io/docs/how-it-works/#reconciliation-demo)
+[![A Composition requests three Stacks. Terraform creates the VPC and EC2 instance. Ansible installs NGINX and later repairs the modified page.](docs/media/composition-web.en.gif)](https://iacstack.io/#reconciliation-demo)
 
-[Play or pause the MP4 on the documentation site](https://iacstack.io/docs/how-it-works/#reconciliation-demo) · [See the complete execution flow](https://iacstack.io/docs/how-it-works/)
+[Watch the silent demo with Argo Workflows](https://iacstack.io/#reconciliation-demo) · [Follow the inputs, outputs and repair](https://iacstack.io/docs/how-it-works/#reconciliation-demo)
 
 ## Build on your first workflow
 

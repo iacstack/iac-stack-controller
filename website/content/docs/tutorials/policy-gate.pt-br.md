@@ -2,6 +2,7 @@
 title: Integre IaC Policy Gate ao seu workflow
 linkTitle: IaC Policy Gate
 description: Um plano, uma decisão e três caminhos fáceis de acompanhar.
+keywords: ["OPA", "Open Policy Agent"]
 weight: 35
 ---
 

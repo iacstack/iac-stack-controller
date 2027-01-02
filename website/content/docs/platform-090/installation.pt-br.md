@@ -1,6 +1,7 @@
 ---
 title: Prepare o destino e planeje a volta à 0.8.7
 linkTitle: Instalação e recuperação
+archiveVersion: v0.9.0
 weight: 1
 description: Escolha o perfil necessário, teste a autorização e mantenha um caminho seguro de volta às stacks diretas.
 ---

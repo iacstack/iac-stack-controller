@@ -6,7 +6,7 @@ toc_hide: true
 hide_summary: true
 ---
 
-O controller observa a `IaCStack` e registra cada tentativa. O diagrama mostra os dois motores.
+O time pede duas réplicas do NGINX. O recurso `web-stack` descreve o pedido. O controller inicia uma execução em um dos motores, Argo Workflows ou Tekton Pipelines. O runner executa o Terraform. Depois que o workflow verifica a mudança, o controller registra o resultado na Stack.
 
 {{< execution-flow >}}
 
@@ -21,7 +21,7 @@ Comece pelo [Kind ou Kubernetes]({{< relref "/docs/getting-started/quickstart" >
 | Argo Workflows | Argo + WorkflowTemplate | Workflow · revisão antes de retomar a etapa suspensa |
 | Tekton Pipelines | Tekton + Pipeline + gate de aprovação | PipelineRun · revisão do Secret vinculado enquanto o CustomRun aguarda |
 
-Acompanhe uma mudança no exemplo com aprovação manual.
+O `WorkflowTemplate` do Argo ou a `Pipeline` do Tekton define as etapas reutilizáveis. Cada tentativa da Stack gera uma execução dessas etapas, chamada `Workflow` no Argo ou `PipelineRun` no Tekton.
 
 1. **Intenção.** A equipe envia `web-stack` com `iacstack.io/v1beta1`. Um agente GitOps pode sincronizar o mesmo YAML após o merge. Um [RunRequest]({{< relref "/docs/reference/run-requests" >}}) solicita uma operação pontual com ajustes permitidos.
 2. **Plano.** O runner busca a revisão fixada do módulo e compara as duas réplicas desejadas do NGINX com o ambiente. Um workflow com [OPA]({{< relref "/docs/tutorials/policy-gate" >}}) pode avaliar o plano salvo antes da decisão.
@@ -41,17 +41,36 @@ kubectl get iacstack web-stack -n iacstack-quickstart \
 kubectl get deployment iacstack-demo -n iacstack-quickstart
 ```
 
-## Da intenção à EC2 em 42 segundos
+## Após a primeira execução
 
-{{< reconciliation-demo "pt-br" >}}
+No [exercício de drift no Kind]({{< relref "/docs/getting-started/quickstart#verified" >}}), o NGINX passa a ter cinco réplicas sem alterar o módulo. Dois minutos após o fim da execução anterior, o controller agenda uma checagem. O workflow propõe voltar a duas réplicas. Revise o novo plano antes de aprovar. Depois da correção, confira a Stack e a quantidade real de réplicas.
 
-Um **WorkflowTemplate** é a receita reutilizável. Um **Workflow** é uma tentativa executada pelo Argo. A pipeline é a sequência de etapas da receita, com os scripts e ferramentas que você escolher. Você pode incluir testes de segurança, usar sua própria imagem ou não ter nenhuma pausa.
+## Da VPC ao NGINX com Argo Workflows
+
+{{< reconciliation-demo >}}
+
+Este exemplo ilustrativo usa uma oferta de catálogo chamada `bundle`. O time envia uma `IaCStackComposition` chamada `site` no namespace `web-demo`. O parâmetro `message` define o título da página. O vídeo abrevia o digest. Para um pedido real, gere o YAML com a versão e o digest completos do seu catálogo.
+
+| Tempo | O que acontece |
+| --- | --- |
+| 0:06 | A equipe pede a versão `1.0.0` com `message: Portal`. O controller cria três Stacks. Cada uma tem seu próprio workflow no Argo. |
+| 0:14 | `dependsOn` define quem precisa ficar pronto. `inputRefs` indica quais saídas atuais a próxima Stack recebe como entradas. |
+| 0:19 | O Terraform cria a VPC. A Stack `web-vpc` publica `vpc_id`, `subnet_id` e a lista `security_group_ids` para `web-ec2`. |
+| 0:25 | O Terraform usa a rede para criar a instância EC2. A Stack `web-ec2` publica `instance_id` e o objeto `host_vars`. |
+| 0:31 | A Stack `web-nginx` usa esses dados para executar o Ansible via SSM. O playbook instala o NGINX e publica a página com o título “Portal”. |
+| 0:37 | Alguém troca o título por “Manutenção” na EC2. O site ainda responde HTTP 200. A comparação com o HTML esperado revela o drift. |
+| 0:44 | O operador solicita outra execução de `web-nginx`. O revisor aprova a correção. Após a autorização de escrita, o Ansible restaura a página. |
+| 0:52 | O HTML volta a corresponder ao pedido. As três Stacks estão prontas. Apenas `web-nginx` executou duas vezes. |
+
+O [laboratório de servidor web]({{< relref "/docs/labs/web-server" >}}) mostra as três Stacks individuais e a correção solicitada pelo operador. A oferta do vídeo depende da configuração da plataforma. Para experimentar uma Composition localmente, o [Quickstart no Kind]({{< relref "/docs/getting-started/composition-kind" >}}) usa outra oferta, com HTTP Echo e NGINX.
 
 ## Exemplo legado · Direct
 
-### Antes da primeira execução
+Este exemplo anterior usa Argo, o alias estático `direct` e um ConfigMap. Mantenha-o separado do laboratório do NGINX.
 
-Este exemplo anterior usa Argo, o alias estático `direct` e um ConfigMap. Mantenha-o separado do laboratório de aprovação manual.
+{{< legacy-direct "Ver o fluxo anterior com OpenTofu sem aprovação manual" >}}
+
+### Antes da primeira execução
 
 1. **Tenha Kubernetes e Argo Workflows rodando.** O Argo precisa observar o namespace que vai receber os Workflows. No lab, é `argo-workflows`. A entrega por GitOps é opcional; este lab não precisa de Argo CD nem de nuvem.
 2. **Instale o IaC Stack Controller e registre o alias.** O [chart Helm]({{< relref "/docs/getting-started/helm" >}}) instala o controller, o CRD de `IaCStack` e suas permissões. Nos values, cada alias aponta para um namespace do Argo, um template, a identidade do runner e o mapeamento dos parâmetros. Este é o registro do lab direto:
@@ -135,3 +154,5 @@ spec:
 Esse trecho é parte de uma stack. O workflow precisa implementar a checagem e reportar o resultado para o controller. O intervalo agenda a tentativa. A política do workflow define se o drift fica para revisão ou se pode ser corrigido automaticamente. Veja [gatilhos de reconciliação]({{< relref "/docs/tutorials/reconciliation-triggers" >}}) e [modos de aprovação]({{< relref "/docs/operations/approval" >}}).
 
 [Arquitetura e responsabilidades]({{< relref "/docs/architecture" >}}) · [Operação]({{< relref "/docs/operations" >}})
+
+{{< /legacy-direct >}}

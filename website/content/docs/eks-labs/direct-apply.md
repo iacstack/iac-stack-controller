@@ -1,5 +1,6 @@
 ---
 title: Direct apply on EKS
+archiveVersion: v0.8.5
 weight: 20
 aliases: ["/docs/tutorials/direct-apply/"]
 ---

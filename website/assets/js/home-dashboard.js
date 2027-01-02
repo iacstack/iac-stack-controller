@@ -13,7 +13,25 @@ if (dashboard && viewer?.showModal) {
   });
 }
 
-const demo = document.querySelector('.iac-film');
-demo?.addEventListener('toggle', () => {
-  if (!demo.open) demo.querySelector('video')?.pause();
-});
+// Chapter links open the equivalent MP4 fragment when JavaScript is disabled.
+const demo = document.querySelector('#reconciliation-demo');
+const player = demo?.querySelector('video');
+if (player) {
+  const gif = demo.querySelector('details');
+  gif.addEventListener('toggle', () => { if (gif.open) player.pause(); });
+  player.addEventListener('play', () => { gif.open = false; });
+  const play = () => player.play().catch(() => player.focus());
+  const watch = document.querySelector('a[href="#reconciliation-demo"]');
+  watch?.addEventListener('click', (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    play();
+  });
+  for (const chapter of demo.querySelectorAll('[data-start]')) {
+    chapter.addEventListener('click', (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      player.currentTime = Number(chapter.dataset.start);
+      play();
+    });
+  }
+}

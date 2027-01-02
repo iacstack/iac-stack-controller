@@ -2,6 +2,7 @@
 title: RBAC, identidade e permissões
 linkTitle: RBAC e identidade
 description: Separe permissões Kubernetes, identidades dos workflows e acessos à infraestrutura e aos artefatos.
+keywords: ["governança", "controle de acesso"]
 weight: 5
 ---
 

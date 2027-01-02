@@ -1,8 +1,6 @@
-const searchIndexes = new Map();
+import { rankPages, searchKey } from './search-rank.mjs';
 
-function searchKey(text) {
-  return text.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
-}
+const searchIndexes = new Map();
 
 for (const search of document.querySelectorAll('.iac-search')) {
   const input = search.querySelector('input');
@@ -13,7 +11,7 @@ for (const search of document.querySelectorAll('.iac-search')) {
   }
 
   async function update() {
-    const query = searchKey(input.value.trim());
+    const query = searchKey(input.value);
     if (query.length < 2) {
       close();
       return;
@@ -31,24 +29,12 @@ for (const search of document.querySelectorAll('.iac-search')) {
       }
 
       const pages = await searchIndexes.get(search.dataset.index);
-      if (document.activeElement !== input || query !== searchKey(input.value.trim())) return;
-      const terms = query.split(/\s+/);
-      const matches = pages
-        .map((page) => {
-          const title = searchKey(page.title);
-          const full = title + ' ' + searchKey(page.body);
-          const score = terms.every((term) => full.includes(term))
-            ? 1 + terms.filter((term) => title.includes(term)).length
-            : 0;
-          return { page, score };
-        })
-        .filter(({ score }) => score > 0)
-        .sort((a, b) => b.score - a.score)
-        .slice(0, 7);
+      if (document.activeElement !== input || query !== searchKey(input.value)) return;
+      const matches = rankPages(pages, query);
 
       results.replaceChildren();
       if (matches.length === 0) results.textContent = search.dataset.empty;
-      for (const { page } of matches) {
+      for (const page of matches) {
         const link = document.createElement('a');
         link.href = page.href;
         link.textContent = page.title;
@@ -56,7 +42,7 @@ for (const search of document.querySelectorAll('.iac-search')) {
       }
       results.hidden = false;
     } catch {
-      if (document.activeElement !== input || query !== searchKey(input.value.trim())) return;
+      if (document.activeElement !== input || query !== searchKey(input.value)) return;
       results.textContent = search.dataset.error;
       results.hidden = false;
     }

@@ -1,6 +1,7 @@
 ---
 title: Prepare a destination and plan the return to 0.8.7
 linkTitle: Installation and recovery
+archiveVersion: v0.9.0
 weight: 1
 description: Select the smallest profile, test authorization and keep a safe path back to direct stacks.
 ---

@@ -2,6 +2,7 @@
 title: Trace a network change to its consumers
 linkTitle: Output impact
 description: Connect an explicit output selection to a read-only Check and find evidence for the current attempt.
+archiveVersion: v0.9.0
 weight: 3
 ---
 

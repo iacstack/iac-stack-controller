@@ -1,20 +1,28 @@
 ---
-title: Concepts
-description: Learn why to adopt the controller, how to reuse pipelines, and where GitOps fits.
+title: Stack or Composition?
+linkTitle: Concepts
+description: Choose between declaring a workflow and requesting an environment from a catalog. See how a team can review a fix for just one child Stack.
+keywords: ["Composition", "Stack Composition", "IaCStackComposition", "catalog", "self-service"]
 weight: 20
 ---
 
-[What is the product?]({{< relref "/docs/what-is-iacstack" >}}) · [Follow a run]({{< relref "/docs/how-it-works" >}}) · [See the responsibilities]({{< relref "/docs/architecture" >}})
+[What is IaC Stack?]({{< relref "/docs/what-is-iacstack" >}}) · [Follow a run]({{< relref "/docs/how-it-works" >}}) · [Who owns each step?]({{< relref "/docs/architecture" >}})
 
-## Stack or Composition?
+## Choose how to request infrastructure {#stack-or-composition}
 
-Use a **Stack** when you know which automation to run and what inputs it needs. Use a **Composition** when the requester only needs to choose a catalog offering and supply the parameters it asks for.
+Use an **IaCStack** when you choose the workflow and its inputs. The Stack stays in the Kubernetes API after each run. For a one-off operation against an existing Stack, submit a [RunRequest]({{< relref "/docs/reference/run-requests" >}}).
 
-For example, a platform team can offer HTTP Echo and NGINX together. The offering defines the order and workflow for each service. The squad submits one request instead of writing both manifests. Each Stack keeps its own plan, approval and outcome.
+Use an **IaCStackComposition** to request a versioned offering from a catalog. The platform defines which Stacks the controller creates, their dependencies and the inputs a team can supply. Composition is optional. The platform registers this resource type in Kubernetes, configures the catalog and restricts access through [roles and admission policies]({{< relref "/docs/operations/rbac-identity" >}}).
 
-Already have two independent Stacks and just need to pass a value between them? Use `inputRefs`. [Output Contracts V2]({{< relref "/docs/platform-090/impact" >}}) lets you trace changes in published outputs without requiring a Composition.
+In the [Kind lab]({{< relref "/docs/getting-started/composition-kind" >}}), the platform publishes `web-pair`. The team requests `demo`. The controller creates two child Stacks. NGINX (`web`) waits for HTTP Echo (`echo`). Each has its own plan, approval and result.
 
-[Your first Composition on Kind]({{< relref "/docs/getting-started/composition-kind" >}})
+{{< composition-flow >}}
+
+**What needs attention?** Someone scaled NGINX from two replicas to five outside Terraform. Only `web` has a scheduled drift check in this lab. The parent shows `WaitingForApproval` and identifies `web` in `status.nextAction`. The child shows `Detected` in the DRIFT column. Review its new plan to return to two replicas. After the repair, verify that Echo did not run again.
+
+[Inspect the request and both children]({{< relref "/docs/getting-started/composition-kind#verified" >}}) · [Read the CLI status]({{< relref "/docs/reference/operator-cli#operational-status" >}})
+
+Already have two Stacks? Use `dependsOn` for ordering and `inputRefs` to read a published output. Both work independently of Composition. [Pass an endpoint to another Stack]({{< relref "/docs/getting-started/composition-kind#inputrefs" >}}).
 
 ## Why use IaC Stack Controller?
 
@@ -32,7 +40,7 @@ The controller coordinates dependencies, retries, suspension and deletion. Terra
 
 If a GitHub Actions pipeline already manages your infrastructure, first map the steps it performs today. A typical pipeline checks out code, selects a backend, runs plan, waits for approval, and applies. You can reuse the modules, scripts, runner image, and governance logic where they fit the new execution environment.
 
-1. **Adapt the steps for Argo.** Put the sequence or DAG in a `WorkflowTemplate`. The pipeline receives the stack intent and reports the effective revision and result through the `iacstack` CLI or the execution contract.
+1. **Adapt the steps for your engine.** Use an Argo `WorkflowTemplate` or a Tekton `Pipeline`. The pipeline receives the stack intent and reports the effective revision and result through the `iacstack` CLI or the execution contract.
 2. **Register the integration.** Configure an alias, namespace, template and ServiceAccount. A stack selects the alias with `spec.workflowRef.name`.
 3. **Validate the state handoff.** Check the revision, inputs, identity, target, state address and locking. Disable writes from the previous automation during the handoff. If the code matches the existing infrastructure, the first plan should return `NoChanges`. Investigate unexpected changes before applying.
 
@@ -45,7 +53,7 @@ If a GitHub Actions pipeline already manages your infrastructure, first map the 
 In GitOps, the desired state is versioned in Git, and an agent watches the repository and syncs the declarations. The object being synced here can be the `IaCStack` itself. Think of it as three steps, each with an owner:
 
 1. **Git → Kubernetes.** A person changes an input or module version in a pull request. After merge, Argo CD or Flux syncs the `IaCStack` manifest to the Kubernetes API.
-2. **Kubernetes → execution.** IaC Stack Controller sees the object change and coordinates the next attempt. The stack's alias determines which workflow Argo Workflows runs.
+2. **Kubernetes → execution.** IaC Stack Controller sees the object change and coordinates the next attempt. The selected integration starts a Workflow in Argo Workflows or a PipelineRun in Tekton.
 3. **Execution → infrastructure and status.** The workflow runs plan, applies its governance rules, and executes the change if allowed. The controller reports the result on the stack.
 
 For example, a team can review a change from `instance_count: "2"` to `"3"` through its existing PR process. Merging accepts the manifest change in Git. If the selected pipeline also requires plan approval, that decision happens in the workflow once the actual impact is known.

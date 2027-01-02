@@ -1,5 +1,6 @@
 ---
 title: Aplicação direta no Kind
+archiveVersion: v0.8.5
 weight: 20
 ---
 

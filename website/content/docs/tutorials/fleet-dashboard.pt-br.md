@@ -1,6 +1,7 @@
 ---
 title: Sua frota no Grafana
 description: Importe o dashboard e descubra quais stacks precisam de atenção.
+keywords: ["visibilidade", "observabilidade", "painel", "dashboard"]
 weight: 35
 ---
 

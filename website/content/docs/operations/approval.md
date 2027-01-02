@@ -1,12 +1,27 @@
 ---
 title: Approval and permissions
 description: Separate the request, the review decision, and permission to execute.
+keywords: ["governance", "approval", "access control"]
 weight: 6
 ---
 
 Creating an `IaCStack` or requesting reconciliation never grants approval. The workflow defines whether to apply directly, apply only if policy allows it, or wait for a person. A schedule or an external request cannot bypass that decision.
 
+## Who can request, approve and apply a change?
+
+In a workflow with managed approval and technical authorization, these responsibilities can belong to different people and services.
+
+| Role | Responsibility |
+| --- | --- |
+| Platform team | Registers trusted workflows and runner identities. Restricts access with [RBAC and admission policies]({{< relref "/docs/operations/rbac-identity" >}}). |
+| Requester | Submits a Stack or catalog request and follows its status. |
+| Workflow | Generates a plan. An optional [OPA policy]({{< relref "/docs/tutorials/policy-gate" >}}) can allow, deny or require review. |
+| Reviewer | Checks the plan and its run, then approves or rejects that plan for that attempt. A new attempt requires a new review. |
+| Controller and runner | The controller authorizes the attempt. The runner claims that authorization before writing, applies the saved plan with its own permissions and verifies the result. |
+
 **In v0.9.2**, `Approved` means the decision was accepted. If delivery is still pending, wait rather than approving again. `Awaiting authorization` means the workflow still needs technical permission to change the resource. [Check the decision and the outcome separately]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+
+## Choose an approval mode
 
 | Mode | Who decides and where |
 | --- | --- |
@@ -20,4 +35,4 @@ For managed approval, give requesters only the stack or reconcile-request permis
 
 A PR review can govern what reaches Git; it does not approve an active execution. There is no built-in Slack or PR approval integration. To understand whether a run is waiting on approval, start with [stack diagnostics]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 
-**Next step:** [Try a native approval flow in a local lab]({{< relref "/docs/kind-labs" >}}).
+[Review a plan on Kind]({{< relref "/docs/getting-started/quickstart#review" >}}) · [Compare native Argo approval in the earlier lab]({{< relref "/docs/kind-labs" >}})

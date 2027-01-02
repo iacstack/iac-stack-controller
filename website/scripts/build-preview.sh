@@ -45,6 +45,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 npm ci --ignore-scripts
 hugo --baseURL "$preview_url" --gc --minify --panicOnWarning --cleanDestinationDir "${args[@]}"
 python3 scripts/guard-official-assets.py --site . --output public --base-url "$preview_url"
+node scripts/check-search.mjs
 
 # Cloudflare is a public mirror/preview; iacstack.io remains the official site.
 # Preserve noindex on main, development branches and pull request previews.
@@ -62,19 +63,19 @@ for lang in en pt-br; do
   home="$root/index.html"
   article="$root/docs/how-it-works/index.html"
   test "$(grep -o '<video' "$home" | wc -l)" -eq 1
-  gif=ec2-reconciliation.en.gif
-  if [[ "$lang" == pt-br ]]; then gif=ec2-reconciliation.gif; fi
-  test "$(grep -Fo "/media/$gif" "$home" | wc -l)" -eq 1
-  test -s "public/media/$gif"
+  media="/media/composition-web.$lang"
+  for format in mp4 webp gif; do
+    grep -Fq "$media.$format" "$home"
+    test -s "public$media.$format"
+  done
+  for chapter in 6 19 37 44; do
+    grep -Fq "$media.mp4#t=$chapter" "$home"
+  done
   grep -Fq "#reconciliation-demo" "$article"
-  if grep -Eq '<video|/media/ec2-reconciliation(\.en)?\.gif' "$article"; then
+  if grep -Eq '<video|/media/composition-web\..*\.gif' "$article"; then
     echo 'The article should link to the demo, not embed it again.' >&2
     exit 1
   fi
-  for format in mp4 webp; do
-    grep -Fq "/media/ec2-reconciliation.$lang.$format" "$home"
-    test -s "public/media/ec2-reconciliation.$lang.$format"
-  done
   if (( ${#args[@]} )); then
     test -s "$root/docs/labs/composable/index.html"
     test -s "$root/docs/operations/terminal-approval/index.html"
@@ -90,4 +91,4 @@ for lang in en pt-br; do
     fi
   fi
 done
-cmp ../docs/media/ec2-reconciliation.gif public/media/ec2-reconciliation.gif
+cmp ../docs/media/composition-web.en.gif public/media/composition-web.en.gif

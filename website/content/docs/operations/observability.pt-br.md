@@ -1,10 +1,21 @@
 ---
 title: Observabilidade
 description: Acompanhe condições de stacks, logs do controller, métricas de execução e drift.
+keywords: ["observabilidade", "visibilidade", "monitoramento"]
 weight: 15
 ---
 
 Use a API do Kubernetes para saber o estado atual de uma stack, os logs para investigar decisões e falhas, e as métricas para acompanhar o conjunto de stacks ao longo do tempo.
+
+## Do painel até a etapa que falhou
+
+1. **Localize a Stack.** No [exemplo do Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}), `rds-transactions` esgotou as tentativas. Anote cluster, namespace e nome. Sem Grafana, use `kubectl iacstack list -A` se tiver permissão.
+2. **Confirme a tentativa.** No cluster correto, use `kubectl iacstack status STACK -n NAMESPACE` com esses valores. Confira geração observada, UID do workflow e próxima ação. Uma observação ausente ou antiga deixa o resultado desconhecido.
+3. **Descubra a causa.** Consulte [etapas e logs]({{< relref "/docs/operations/troubleshooting#stack-status" >}}) daquela execução. Verifique o destino e o lock do state antes de repetir um apply que pode ter alterado parte dos recursos. Para uma operação individual, consulte a [RunRequest]({{< relref "/docs/reference/run-requests" >}}).
+
+O controller expõe métricas, logs JSON, status e eventos. A plataforma configura coleta, retenção, painéis e alertas. O painel do Grafana é de leitura. Para ver vários clusters, colete métricas de cada instalação e preserve um identificador distinto por cluster.
+
+## Escolha o sinal
 
 | Sinal | Onde consultar | O que responde |
 | --- | --- | --- |
@@ -28,10 +39,6 @@ Se não houver Pod, consulte `kubectl describe taskrun TASKRUN -n tekton`. Uma C
 
 Na v0.9.2, uma alteração de agenda pode preservar o plano e a geração original da execução. Enquanto o status ou a Condition não observar a nova geração, o estado da frota e a decisão aparecem como desconhecidos. Após a atualização, a mesma aprovação válida pode voltar a mostrar o instante original da espera. Confira UID, revisão e prazo no recurso. Métricas não autorizam apply.
 
-Para seguir uma stack específica entre esses sinais, use o [guia de troubleshooting]({{< relref "/docs/operations/troubleshooting" >}}).
-
-
-Para investigar uma stack específica, comece pelo [`kubectl iacstack status`]({{< relref "/docs/operations/troubleshooting#stack-status" >}}).
 O [contrato completo de métricas](https://github.com/iacstack/iac-stack-controller/blob/main/docs/observability-contract.md) define labels, atualização, semântica de réplicas e limites conhecidos. Para conectar as ferramentas passo a passo, use [Sua frota no Grafana]({{< relref "/docs/tutorials/fleet-dashboard" >}}).
 
 ## Cinco métricas instantâneas

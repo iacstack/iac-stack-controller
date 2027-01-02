@@ -1,6 +1,7 @@
 ---
 title: Your fleet in Grafana
 description: Import the dashboard and find stacks that need attention.
+keywords: ["visibility", "observability", "dashboard"]
 weight: 35
 ---
 

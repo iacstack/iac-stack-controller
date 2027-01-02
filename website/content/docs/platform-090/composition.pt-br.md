@@ -1,6 +1,7 @@
 ---
 title: Peça um banco ou um ambiente web
 linkTitle: Composição
+archiveVersion: v0.9.0
 weight: 2
 description: Confira um pedido de catálogo e acompanhe as filhas sem duplicar a entrega.
 ---

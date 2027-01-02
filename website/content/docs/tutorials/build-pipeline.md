@@ -1,6 +1,7 @@
 ---
 title: Build a pipeline from scratch
 description: Build and execute a multi-step WorkflowTemplate.
+keywords: ["OPA", "Open Policy Agent"]
 weight: 80
 ---
 

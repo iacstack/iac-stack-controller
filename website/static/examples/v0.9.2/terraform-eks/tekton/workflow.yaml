@@ -62,7 +62,7 @@ spec:
         - --depth
         - '1'
         - https://github.com/iacstack/iac-stack-controller.git
-        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        - 89e074cbd56dc54305954f6fcf54a60e645a43a9
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -77,10 +77,11 @@ spec:
         - -C
         - /workspace/work/tools
         - checkout
-        - 5123a9127b85f82a4cc05403095db8d275a4002f
+        - 89e074cbd56dc54305954f6fcf54a60e645a43a9
         - --
         - scripts/runner
         - scripts/terraform
+        - examples/quickstart-runtime
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -115,12 +116,8 @@ spec:
         - name: review
           mountPath: /review
         args:
-        - -ec
-        - |
-          python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
-          python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
-          export PATH="/tmp/toolchain/payload/bin:$PATH"
-          exec bash "$0"
+        - /workspace/work/tools/examples/quickstart-runtime/run.sh
+        - terraform
         - /workspace/work/tools/scripts/runner/tekton/plan.sh
       - name: publish
         image: curlimages/curl:8.17.0@sha256:935d9100e9ba842cdb060de42472c7ca90cfe9a7c96e4dacb55e79e560b3ff40
@@ -234,12 +231,8 @@ spec:
             - ALL
           runAsNonRoot: true
         args:
-        - -ec
-        - |
-          python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
-          python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
-          export PATH="/tmp/toolchain/payload/bin:$PATH"
-          exec bash "$0"
+        - /workspace/work/tools/examples/quickstart-runtime/run.sh
+        - terraform
         - /workspace/work/tools/scripts/terraform/apply.sh
       workspaces:
       - name: work

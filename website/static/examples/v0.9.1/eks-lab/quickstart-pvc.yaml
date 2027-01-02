@@ -81,12 +81,8 @@ spec:
       - name: backend
         mountPath: /state
       args:
-      - -ec
-      - |
-        python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
-        python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
-        export PATH="/tmp/toolchain/payload/bin:$PATH"
-        exec bash "$0"
+      - /opt/kit/examples/quickstart-runtime/run.sh
+      - terraform
       - /opt/kit/scripts/profiles/eks-lab/pvc/plan.sh
     outputs:
       parameters:
@@ -120,7 +116,7 @@ spec:
         path: /opt/kit
         git:
           repo: https://github.com/iacstack/iac-stack-controller.git
-          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+          revision: 89e074cbd56dc54305954f6fcf54a60e645a43a9
   - name: change
     inputs:
       parameters:
@@ -188,7 +184,7 @@ spec:
         path: /opt/kit
         git:
           repo: https://github.com/iacstack/iac-stack-controller.git
-          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+          revision: 89e074cbd56dc54305954f6fcf54a60e645a43a9
     container:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
       command:
@@ -241,7 +237,7 @@ spec:
         path: /opt/kit
         git:
           repo: https://github.com/iacstack/iac-stack-controller.git
-          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+          revision: 89e074cbd56dc54305954f6fcf54a60e645a43a9
     container:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
       command:
@@ -282,7 +278,7 @@ spec:
         path: /opt/kit
         git:
           repo: https://github.com/iacstack/iac-stack-controller.git
-          revision: 5123a9127b85f82a4cc05403095db8d275a4002f
+          revision: 89e074cbd56dc54305954f6fcf54a60e645a43a9
     container:
       image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.1
       command:
@@ -308,12 +304,8 @@ spec:
       - name: backend
         mountPath: /state
       args:
-      - -ec
-      - |
-        python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
-        python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
-        export PATH="/tmp/toolchain/payload/bin:$PATH"
-        exec bash "$0"
+      - /opt/kit/examples/quickstart-runtime/run.sh
+      - terraform
       - /opt/kit/scripts/profiles/eks-lab/pvc/apply.sh
     outputs:
       parameters:

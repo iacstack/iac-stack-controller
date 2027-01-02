@@ -62,12 +62,8 @@ spec:
       - name: workspace
         mountPath: /workspace
       args:
-      - -ec
-      - |
-        python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
-        python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
-        export PATH="/tmp/toolchain/payload/bin:$PATH"
-        exec bash "$0"
+      - /workspace/tools/examples/quickstart-runtime/run.sh
+      - terraform
       - /workspace/tools/scripts/runner/argo/plan.sh
     outputs:
       parameters:
@@ -119,7 +115,7 @@ spec:
       - --depth
       - '1'
       - https://github.com/iacstack/iac-stack-controller.git
-      - 5123a9127b85f82a4cc05403095db8d275a4002f
+      - 89e074cbd56dc54305954f6fcf54a60e645a43a9
       volumeMounts:
       - name: workspace
         mountPath: /workspace
@@ -131,10 +127,11 @@ spec:
       - -C
       - /workspace/tools
       - checkout
-      - 5123a9127b85f82a4cc05403095db8d275a4002f
+      - 89e074cbd56dc54305954f6fcf54a60e645a43a9
       - --
       - scripts/runner
       - scripts/terraform
+      - examples/quickstart-runtime
       volumeMounts:
       - name: workspace
         mountPath: /workspace
@@ -309,12 +306,8 @@ spec:
       - name: workspace
         mountPath: /workspace
       args:
-      - -ec
-      - |
-        python3 /usr/share/iacstack/runtime.py prepare terraform /tmp/toolchain
-        python3 /usr/share/iacstack/runtime.py verify terraform /tmp/toolchain
-        export PATH="/tmp/toolchain/payload/bin:$PATH"
-        exec bash "$0"
+      - /workspace/tools/examples/quickstart-runtime/run.sh
+      - terraform
       - /workspace/tools/scripts/terraform/apply.sh
     outputs:
       parameters:

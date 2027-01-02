@@ -1,6 +1,6 @@
 ---
-title: "Controller v0.9.0"
-linkTitle: "v0.9.0"
+title: "Guia histórico · v0.9.0"
+linkTitle: "Guia histórico · v0.9.0"
 weight: 19
 description: Peça um conjunto de stacks, investigue uma mudança de saída e saiba quando é seguro prosseguir.
 ---

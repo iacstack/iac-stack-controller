@@ -7,8 +7,8 @@ Imagine que um time pede uma página com duas réplicas do NGINX. Quem faz o qu�
 
 ## O que você solicita
 
-- **IaCStack** · Um objeto do Kubernetes com a configuração desejada. Em `spec`, você indica a revisão do código, as entradas e o workflow. O Controller registra o resultado em `status`.
-- **IaCStackComposition** · Uma solicitação de uma oferta do catálogo. O Controller cria uma Stack filha por parte da oferta, como Echo e NGINX. Cada filha tem plano, decisão e resultado próprios.
+- **IaCStack** · Um objeto do Kubernetes com a configuração desejada. Em `spec`, você indica a revisão do código, as entradas e o workflow. O Controller registra o resultado em `status`. Pode representar uma capacidade (*capability*), como criar um servidor com Terraform, configurá-lo com Ansible ou verificar a aplicação com um script.
+- **IaCStackComposition** · A oferta pode reunir essas capacidades em um Golden Path reutilizável. A Composition é o pedido concreto da equipe. O Controller cria uma Stack filha por parte da oferta, como Echo e NGINX. Cada filha tem plano, decisão e resultado próprios.
 
 ## Quem executa
 

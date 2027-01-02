@@ -7,8 +7,8 @@ Think of a team requesting a page with two NGINX replicas. Which part makes it h
 
 ## What you request
 
-- **IaCStack** · A Kubernetes object with the desired configuration. Its `spec` selects a source revision, inputs and a workflow. The Controller reports what happened in `status`.
-- **IaCStackComposition** · One request for a catalog offer. The Controller creates a child Stack for each part, such as Echo and NGINX. Each child has its own plan, decision and result.
+- **IaCStack** · A Kubernetes object with the desired configuration. Its `spec` selects a source revision, inputs and a workflow. The Controller reports what happened in `status`. It can represent a capability, such as provisioning a server with Terraform, configuring it with Ansible or checking the application with a script.
+- **IaCStackComposition** · The offer can combine these capabilities into a reusable Golden Path. The Composition is the team’s specific request. The Controller creates a child Stack for each part, such as Echo and NGINX. Each child has its own plan, decision and result.
 
 ## Who runs the work
 

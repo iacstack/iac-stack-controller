@@ -1,32 +1,31 @@
-{{- $pt := .pt -}}
-{{- $file := cond $pt "media/ec2-reconciliation.pt-br.mp4" "media/ec2-reconciliation.en.mp4" | relURL -}}
-{{- $gif := cond $pt "media/ec2-reconciliation.gif" "media/ec2-reconciliation.en.gif" | relURL -}}
-{{- $poster := cond $pt "media/ec2-reconciliation.pt-br.webp" "media/ec2-reconciliation.en.webp" | relURL -}}
-{{- $label := cond $pt "Da intenção à EC2, em 42 segundos" "From intent to EC2 in 42 seconds" -}}
+{{- $pt := eq site.Language.Lang "pt-br" -}}
+{{- $base := printf "media/composition-web.%s" site.Language.Lang -}}
+{{- $file := printf "%s.mp4" $base | relURL -}}
+{{- $gif := printf "%s.gif" $base | relURL -}}
+{{- $poster := printf "%s.webp" $base | relURL -}}
+{{- $label := cond $pt "Da VPC ao NGINX com Argo Workflows" "From VPC to NGINX with Argo Workflows" -}}
 <figure id="reconciliation-demo">
-  <video controls loop muted playsinline preload="none" poster="{{ $poster }}" width="900" height="900"
-    style="display:block;width:100%;max-width:480px;height:auto" aria-label="{{ $label }}">
+  <video controls loop muted playsinline preload="metadata" poster="{{ $poster }}" width="1200" height="1200" aria-label="{{ $label }}">
     <source src="{{ $file }}" type="video/mp4">
   </video>
   <figcaption>
-    {{ if $pt -}}
-    Drift em uma EC2 com Terraform · 42 s, sem áudio. <a href="{{ $file }}">Abrir ou baixar o MP4</a>.
-    {{- else -}}
-    EC2 drift with Terraform · 42 seconds, silent. <a href="{{ $file }}">Open or download the MP4</a>.
-    {{- end }}
+    <strong>{{ $label }}</strong>
+    <div class="iac-chapters" role="group" aria-label="{{ if $pt }}Capítulos do vídeo{{ else }}Video chapters{{ end }}">
+      {{ range slice
+        (dict "time" 6 "label" "YAML")
+        (dict "time" 19 "label" (cond $pt "Dados" "Outputs"))
+        (dict "time" 37 "label" "Drift")
+        (dict "time" 44 "label" (cond $pt "Correção" "Repair"))
+      }}
+        <a href="{{ $file }}#t={{ .time }}" data-start="{{ .time }}"><span>{{ printf "0:%02d" .time }}</span> {{ .label }}</a>
+      {{ end }}
+    </div>
+    {{ if $pt }}57 s, sem áudio · <a href="{{ $file }}">Abrir MP4</a> · <a href="{{ (site.GetPage "/docs/how-it-works").RelPermalink }}#reconciliation-demo">Ler a demonstração</a>
+    {{ else }}57 seconds, silent · <a href="{{ $file }}">Open MP4</a> · <a href="{{ (site.GetPage "/docs/how-it-works").RelPermalink }}#reconciliation-demo">Read the walkthrough</a>{{ end }}
   </figcaption>
   <details class="iac-reconciliation-gif">
     <summary>{{ if $pt }}Ver a animação em GIF{{ else }}View the animated GIF{{ end }}</summary>
-    <img src="{{ $gif }}" loading="lazy" width="720" height="720" style="display:block;max-width:100%;height:auto"
-      alt="{{ if $pt }}Demonstração da criação de uma EC2 e da reconciliação após uma alteração fora da pipeline.{{ else }}Demo of EC2 provisioning and reconciliation after an out-of-band change.{{ end }}">
+    <img src="{{ $gif }}" loading="lazy" width="720" height="720"
+      alt="{{ if $pt }}Uma Composition cria as Stacks de VPC, EC2 e NGINX. Apenas o NGINX executa novamente para restaurar a página alterada.{{ else }}A Composition creates VPC, EC2 and NGINX Stacks. Only the NGINX Stack runs again to restore the edited page.{{ end }}">
   </details>
 </figure>
-<script>
-  (() => {
-    const figure = document.currentScript.previousElementSibling;
-    const player = figure.querySelector("video");
-    const gif = figure.querySelector("details");
-    if (!player) return;
-    if (gif) gif.addEventListener("toggle", () => { if (gif.open) player.pause(); });
-  })();
-</script>

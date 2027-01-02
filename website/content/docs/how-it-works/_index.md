@@ -45,9 +45,24 @@ kubectl get deployment iacstack-demo -n iacstack-quickstart
 
 The [Kind drift exercise]({{< relref "/docs/getting-started/quickstart#verified" >}}) scales NGINX to five replicas without changing the module. Two minutes after the previous run finishes, the controller schedules a check. The workflow proposes returning to two replicas. Inspect the new plan before approving. After the repair, check both the Stack and the actual replica count.
 
-## From intent to EC2 in 42 seconds
+## From VPC to NGINX with Argo Workflows
 
-{{< reconciliation-demo "en" >}}
+{{< reconciliation-demo >}}
+
+This illustration uses a catalog offering called `bundle`. The team submits an `IaCStackComposition` named `site` in the `web-demo` namespace. The `message` parameter sets the page heading. The video shortens the digest. For a real request, generate the YAML with the version and full digest from your catalog.
+
+| Time | What happens |
+| --- | --- |
+| 0:06 | The team requests version `1.0.0` with `message: Portal`. The controller creates three Stacks. Each gets its own Argo workflow. |
+| 0:14 | `dependsOn` specifies which Stack must be ready. `inputRefs` specifies which current outputs the next Stack receives as inputs. |
+| 0:19 | Terraform creates the VPC. The `web-vpc` Stack publishes `vpc_id`, `subnet_id` and the `security_group_ids` list for `web-ec2`. |
+| 0:25 | Terraform uses the network to launch an EC2 instance. The `web-ec2` Stack publishes `instance_id` and the `host_vars` object. |
+| 0:31 | The `web-nginx` Stack uses these values to run Ansible over SSM. The playbook installs NGINX and publishes the page with the heading “Portal”. |
+| 0:37 | Someone changes the heading to “Maintenance” on EC2. The site still returns HTTP 200. Comparing the response with the expected HTML reveals drift. |
+| 0:44 | The operator requests a new run of `web-nginx`. The reviewer approves the fix. Once the write is authorized, Ansible restores the page. |
+| 0:52 | The HTML matches the request again. All three Stacks are ready. Only `web-nginx` ran twice. |
+
+The [web server lab]({{< relref "/docs/labs/web-server" >}}) shows the three individual Stacks and the operator-initiated repair. The offering in the video requires platform setup. To try a Composition locally, the [Kind quickstart]({{< relref "/docs/getting-started/composition-kind" >}}) uses a different offering with HTTP Echo and NGINX.
 
 ## Legacy example · Direct
 

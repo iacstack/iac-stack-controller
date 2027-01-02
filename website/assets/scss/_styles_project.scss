@@ -466,8 +466,26 @@ nav.foldable-nav .with-child > input[type='checkbox']:focus-visible + label::bef
 .iac-split h2 + p { margin-bottom: 1rem; }
 .iac-film summary { font-size: .95rem; font-weight: 650; color: var(--link); width: fit-content; margin: .75rem auto 0; cursor: pointer; }
 .iac-film summary:hover { text-decoration: underline; }
-.iac-film figure { margin: 0 auto; text-align: center; max-width: 30rem; scroll-margin-top: 5rem; }
-.iac-film video, .iac-film img { margin: 0 auto 1rem; border-radius: .7rem; }
+@media (min-width: 992px) {
+  .iac-demo { grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr); }
+}
+.iac-film figure { margin: 0 auto; text-align: center; max-width: 36rem; scroll-margin-top: .75rem; }
+.iac-film video, .iac-film img { display: block; width: 100%; height: auto; margin: 0 auto 1rem; border-radius: .7rem; }
+.iac-film figcaption strong { color: var(--ink); font-size: 1.06rem; }
+.iac-chapters { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin: .75rem 0; }
+.iac-chapters a {
+  flex: 1 0 6.5rem;
+  padding: .55rem .25rem;
+  border-radius: .45rem;
+  background: #102940;
+  text-decoration: none;
+  font-weight: 650;
+}
+.iac-chapters a:hover, .iac-chapters a:focus-visible { background: #1b3c5e; text-decoration: underline; }
+.iac-chapters span { color: var(--copy); font-size: .82rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) {
+  .iac-chapters a { flex-basis: 40%; }
+}
 .iac-film figcaption { font-size: .92rem; color: var(--copy); }
 
 .iac-decision, figure.iac-pair {

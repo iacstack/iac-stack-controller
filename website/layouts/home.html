@@ -49,10 +49,11 @@
     </div>
   </header>
 
-  <section class="iac-shell iac-band iac-split" aria-labelledby="why-title">
+  <section class="iac-shell iac-band iac-split iac-demo" aria-labelledby="why-title">
     <div>
       <p class="iac-kicker">{{ T "iac_home_why" }}</p>
       <h2 id="why-title">{{ T "iac_home_after" }}</h2>
+      <p>{{ T "iac_home_demo_request" }}</p>
       <p>{{ T "iac_home_drift" }}</p>
       <p>{{ T "iac_home_stack" }}</p>
       <div class="iac-shortcuts">
@@ -61,7 +62,7 @@
       </div>
     </div>
     <div class="iac-film">
-      {{ partial "iac-reconciliation-demo.html" (dict "pt" (eq site.Language.Lang "pt-br")) }}
+      {{ partial "iac-reconciliation-demo.html" . }}
     </div>
   </section>
 

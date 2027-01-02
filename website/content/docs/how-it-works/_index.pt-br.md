@@ -45,9 +45,24 @@ kubectl get deployment iacstack-demo -n iacstack-quickstart
 
 No [exercício de drift no Kind]({{< relref "/docs/getting-started/quickstart#verified" >}}), o NGINX passa a ter cinco réplicas sem alterar o módulo. Dois minutos após o fim da execução anterior, o controller agenda uma checagem. O workflow propõe voltar a duas réplicas. Revise o novo plano antes de aprovar. Depois da correção, confira a Stack e a quantidade real de réplicas.
 
-## Da intenção à EC2 em 42 segundos
+## Da VPC ao NGINX com Argo Workflows
 
-{{< reconciliation-demo "pt-br" >}}
+{{< reconciliation-demo >}}
+
+Este exemplo ilustrativo usa uma oferta de catálogo chamada `bundle`. O time envia uma `IaCStackComposition` chamada `site` no namespace `web-demo`. O parâmetro `message` define o título da página. O vídeo abrevia o digest. Para um pedido real, gere o YAML com a versão e o digest completos do seu catálogo.
+
+| Tempo | O que acontece |
+| --- | --- |
+| 0:06 | A equipe pede a versão `1.0.0` com `message: Portal`. O controller cria três Stacks. Cada uma tem seu próprio workflow no Argo. |
+| 0:14 | `dependsOn` define quem precisa ficar pronto. `inputRefs` indica quais saídas atuais a próxima Stack recebe como entradas. |
+| 0:19 | O Terraform cria a VPC. A Stack `web-vpc` publica `vpc_id`, `subnet_id` e a lista `security_group_ids` para `web-ec2`. |
+| 0:25 | O Terraform usa a rede para criar a instância EC2. A Stack `web-ec2` publica `instance_id` e o objeto `host_vars`. |
+| 0:31 | A Stack `web-nginx` usa esses dados para executar o Ansible via SSM. O playbook instala o NGINX e publica a página com o título “Portal”. |
+| 0:37 | Alguém troca o título por “Manutenção” na EC2. O site ainda responde HTTP 200. A comparação com o HTML esperado revela o drift. |
+| 0:44 | O operador solicita outra execução de `web-nginx`. O revisor aprova a correção. Após a autorização de escrita, o Ansible restaura a página. |
+| 0:52 | O HTML volta a corresponder ao pedido. As três Stacks estão prontas. Apenas `web-nginx` executou duas vezes. |
+
+O [laboratório de servidor web]({{< relref "/docs/labs/web-server" >}}) mostra as três Stacks individuais e a correção solicitada pelo operador. A oferta do vídeo depende da configuração da plataforma. Para experimentar uma Composition localmente, o [Quickstart no Kind]({{< relref "/docs/getting-started/composition-kind" >}}) usa outra oferta, com HTTP Echo e NGINX.
 
 ## Exemplo legado · Direct
 

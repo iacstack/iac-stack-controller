@@ -5,10 +5,10 @@ description: Install on Kubernetes or choose a hands-on example.
 weight: 5
 ---
 
-Use the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) with the matching Controller and CRDs. Stack examples use `iacstack.io/v1beta1`.
+Use the [v0.9.2 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) with the matching Controller and CRDs. Stack examples use `iacstack.io/v1beta1`.
 
 - **[Kind · Terraform]({{< relref "/docs/getting-started/quickstart" >}})** — deploy NGINX on Kind or an existing Kubernetes test cluster and correct drift.
-- **[Kind · Composition]({{< relref "/docs/getting-started/composition-kind" >}})** · v0.9.1: submit one request, follow two Stacks and correct drift on just one.
+- **[Kind · Composition]({{< relref "/docs/getting-started/composition-kind" >}})** · v0.9.2: submit one request, follow two Stacks and correct drift on just one.
 - **[EKS · Terraform]({{< relref "/docs/eks-labs/s3" >}})** — use EKS Pod Identity to create a private S3 bucket in a sandbox account. AWS charges apply.
 - **[Kind · Ansible]({{< relref "/docs/getting-started/ansible-kind" >}})** — configure the NGINX page and repair a manual edit.
 - **[Kind · Backstage]({{< relref "/docs/getting-started/backstage-kind" >}})** — request NGINX or HTTP Echo through a Golden Path with Terraform or Ansible.

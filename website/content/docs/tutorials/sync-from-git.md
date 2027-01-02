@@ -4,7 +4,7 @@ description: Use Argo CD to deliver a stack manifest and see how the controller 
 weight: 67
 ---
 
-Complete steps 1 and 2 of [Direct apply with Kind v0.9.1]({{< relref "/docs/getting-started/quickstart-direct" >}}) and keep the cluster running. Instead of applying a stack with `kubectl`, you'll commit its declaration and let Argo CD deliver it. It creates a separate ConfigMap and keeps `hello-stack` untouched.
+Complete steps 1 and 2 of [Direct apply with Kind v0.9.2]({{< relref "/docs/getting-started/quickstart-direct" >}}) and keep the cluster running. Instead of applying a stack with `kubectl`, you'll commit its declaration and let Argo CD deliver it. It creates a separate ConfigMap and keeps `hello-stack` untouched.
 
 **Argo CD** syncs the manifest. **IaC Stack Controller** sees the change in Kubernetes and starts an attempt. **Argo Workflows** runs the registered pipeline. They are separate systems: a synced manifest does not mean the infrastructure change has completed.
 

@@ -16,7 +16,7 @@ Os runners são exemplos. Você pode [usar sua própria imagem e plugins]({{< re
 
 ## 1. Prepare o cluster {#plugin-download}
 
-[Instale o plugin v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) se necessário. Use Bash com curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
+[Instale o plugin v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) se necessário. Use Bash com curl, kubectl e Helm 3+. Mantenha o mesmo terminal aberto e pare se um comando falhar.
 
 **Já tem um cluster Kubernetes de teste?** Pule a criação do Kind e confira o contexto e a StorageClass abaixo. Use um cluster isolado com provisionamento dinâmico de volumes, acesso aos repositórios e permissão para instalar CRDs e RBAC. Reserve o namespace `argo` ou `tekton` para a execução.
 
@@ -72,28 +72,30 @@ Use um cluster de teste sem CRDs antigas. O Helm não atualiza CRDs existentes. 
 
 {{< engine-part "argo" >}}
 
-O `-n iacstack-system` escolhe onde instalar o controller. Você pode usar outro namespace na instalação. Na v0.9.1, o `-f` configura o alias `terraform-manual` para usar o template e a conta `iacstack-runner` em `argo`. Esse alias atende stacks de qualquer namespace. Aguarde `STATUS: deployed`.
+O `-n iacstack-system` escolhe onde instalar o controller. Você pode usar outro namespace na instalação. Na v0.9.2, o `-f` configura o alias `terraform-manual` para usar o template e a conta `iacstack-runner` em `argo`. Esse alias atende stacks de qualquer namespace. Aguarde `STATUS: deployed`.
 
-{{< lab-file "v0.9.1/terraform-nginx/values.yaml" >}}
+{{< lab-file "v0.9.2/terraform-nginx/values.yaml" >}}
 
 ```bash
+VERSION=v0.9.2
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.9.1 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/values.yaml
+  --version "${VERSION#v}" -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-nginx/values.yaml
 ```
 
 {{< engine-part "end" >}}
 
 {{< engine-part "tekton" >}}
 
-O `-n iacstack-system` escolhe onde instalar o controller. Você pode usar outro namespace na instalação. Na v0.9.1, o `-f` configura o alias `terraform-manual` para usar a Pipeline e a conta `iacstack-runner` em `tekton`. Esse alias atende stacks de qualquer namespace. Aguarde `STATUS: deployed`.
+O `-n iacstack-system` escolhe onde instalar o controller. Você pode usar outro namespace na instalação. Na v0.9.2, o `-f` configura o alias `terraform-manual` para usar a Pipeline e a conta `iacstack-runner` em `tekton`. Esse alias atende stacks de qualquer namespace. Aguarde `STATUS: deployed`.
 
-{{< lab-file "v0.9.1/terraform-nginx/tekton/values.yaml" >}}
+{{< lab-file "v0.9.2/terraform-nginx/tekton/values.yaml" >}}
 
 ```bash
+VERSION=v0.9.2
 helm upgrade --install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.9.1 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/tekton/values.yaml
+  --version "${VERSION#v}" -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-nginx/tekton/values.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -108,12 +110,12 @@ O runner baixa os [scripts compartilhados](https://github.com/iacstack/iac-stack
 - `workflow.yaml` define o plano do Terraform, a aprovação manual e a aplicação do plano salvo.
 
 {{< lab-file "terraform-nginx/resources.yaml" >}}
-{{< lab-file "v0.9.1/terraform-nginx/workflow.yaml" >}}
+{{< lab-file "v0.9.2/terraform-nginx/workflow.yaml" >}}
 
 ```bash
 kubectl apply \
   -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-nginx/workflow.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -124,12 +126,12 @@ kubectl apply \
 - `workflow.yaml` define a Pipeline com o plano do Terraform, a aprovação manual e a aplicação do plano salvo.
 
 {{< lab-file "terraform-nginx/tekton/resources.yaml" >}}
-{{< lab-file "v0.9.1/terraform-nginx/tekton/workflow.yaml" >}}
+{{< lab-file "v0.9.2/terraform-nginx/tekton/workflow.yaml" >}}
 
 ```bash
 kubectl apply \
   -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/tekton/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-nginx/tekton/workflow.yaml
 ```
 
 {{< engine-part "end" >}}
@@ -238,4 +240,4 @@ test "$(kubectl config current-context)" = kind-iacstack-quickstart &&
   kind delete cluster --name iacstack-quickstart
 ```
 
-**Próximo laboratório:** [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Abra um terminal novo: o exemplo com duas Stacks usa a v0.9.1 e outro cluster.
+**Próximo laboratório:** [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Abra um terminal novo: o exemplo com duas Stacks usa a v0.9.2 e outro cluster.

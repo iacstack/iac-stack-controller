@@ -4,7 +4,7 @@ description: Submit and track a RunRequest independently of the Stack declaratio
 weight: 64
 ---
 
-Start with a verified test stack, matching v0.9.1 components, Bash, jq and permission to submit a request. This exercise uses the Kubernetes API.
+Start with a verified test stack, matching v0.9.2 components, Bash, jq and permission to submit a request. This exercise uses the Kubernetes API.
 
 ## 1. Request the unchanged definition
 

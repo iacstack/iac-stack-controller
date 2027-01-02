@@ -6,7 +6,7 @@ Development branch only. Read the [trust and upgrade notes](../../docs/design/rf
 
 The [literal Pipeline](pipeline.yaml) uses fixed task names. In v0.8.5 a trusted Pipeline author can instead mark [contract producers](../../docs/design/rfc-010-tekton-task-roles.md). See a [plan-only example](../typed-inputs/tekton.yaml). Do not combine an incomplete set of markers with legacy role inference. The controller never interprets the graph as approval. Protect task authors and external dependencies, and require a successful claim before a write.
 
-The instructions below exercise the disposable development fixture only. For the consumer path, use the [standalone plugin](../../website/content/docs/getting-started/install-cli.md) and [Tekton quickstart](https://iacstack.io/docs/getting-started/quickstart/?engine=tekton) for v0.9.1.
+The instructions below exercise the disposable development fixture only. For the consumer path, use the [standalone plugin](../../website/content/docs/getting-started/install-cli.md) and [Tekton quickstart](https://iacstack.io/docs/getting-started/quickstart/?engine=tekton) for v0.9.2.
 
 ## Platform setup
 

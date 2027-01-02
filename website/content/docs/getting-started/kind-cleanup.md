@@ -44,7 +44,7 @@ Inspect both manifests from step 4 before removing the installation. `resources.
 {{< engine-part "argo" >}}
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/workflow.yaml
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-nginx/workflow.yaml
 kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/resources.yaml
 helm uninstall iacstack-controller -n iacstack-system
 ```
@@ -54,7 +54,7 @@ helm uninstall iacstack-controller -n iacstack-system
 {{< engine-part "tekton" >}}
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-nginx/tekton/workflow.yaml
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-nginx/tekton/workflow.yaml
 kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-nginx/tekton/resources.yaml
 helm uninstall iacstack-controller -n iacstack-system
 ```

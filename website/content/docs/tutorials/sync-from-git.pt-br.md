@@ -4,7 +4,7 @@ description: Entregue a declaração da stack pelo Argo CD e observe a reconcili
 weight: 67
 ---
 
-Conclua os passos 1 e 2 de [Aplicação direta com Kind na v0.9.1]({{< relref "/docs/getting-started/quickstart-direct" >}}) e mantenha o cluster ativo. Em vez de aplicar uma stack com `kubectl`, você vai versionar a declaração e deixar o Argo CD entregá-la. O exercício cria outro ConfigMap e não altera a `hello-stack`.
+Conclua os passos 1 e 2 de [Aplicação direta com Kind na v0.9.2]({{< relref "/docs/getting-started/quickstart-direct" >}}) e mantenha o cluster ativo. Em vez de aplicar uma stack com `kubectl`, você vai versionar a declaração e deixar o Argo CD entregá-la. O exercício cria outro ConfigMap e não altera a `hello-stack`.
 
 O **Argo CD** sincroniza o manifesto. O **IaC Stack Controller** vê a mudança no Kubernetes e inicia uma tentativa. O **Argo Workflows** roda a pipeline cadastrada. São sistemas distintos: ver o manifesto sincronizado não significa que a mudança de infraestrutura terminou.
 

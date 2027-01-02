@@ -3,7 +3,7 @@ title: IaCStack API
 weight: 10
 ---
 
-## What to inspect in v0.9.1
+## What to inspect in v0.9.2
 
 | Question | Resource and field |
 | --- | --- |
@@ -12,13 +12,13 @@ weight: 10
 | Which child needs attention? | On the `IaCStackComposition`, check `status.phase`, `status.children`, `status.counts` and `status.nextAction`. |
 | Which consumers were affected? | Compare the producer’s `status.outputContractV2` with the consumer’s `status.dependencyImpactV2`. [See an example]({{< relref "/docs/platform-090/impact" >}}). |
 
-The summary is read-only. Missing or stale fields cannot establish success. [Read v0.9.1 status]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+The summary is read-only. Missing or stale fields cannot establish success. [Read v0.9.2 status]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
 
-[Composition]({{< relref "/docs/getting-started/composition-kind" >}}) uses an [optional v1alpha1 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml) in addition to the seven core resources. Enable it only with catalog and admission configured.
+[Composition]({{< relref "/docs/getting-started/composition-kind" >}}) uses an [optional v1beta1 CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/charts/iacstack-controller/optional/iacstackcomposition.yaml) in addition to the seven core resources. Enable it only with catalog and admission configured.
 
-## Beta manifests on v0.9.1 {#beta}
+## Beta manifests on v0.9.2 {#beta}
 
-Install the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Validate the Stack locally before choosing a cluster. To apply it, use the matching Controller, CRDs and workflow. Keep the alpha files in the 0.8.5 labs.
+Install the [v0.9.2 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Validate the Stack locally before choosing a cluster. To apply it, use the matching Controller, CRDs and workflow. Keep the alpha files in the 0.8.5 labs.
 
 Replace account, region, storage and revision placeholders before applying. Local validation does not check access or run a plan.
 
@@ -31,7 +31,7 @@ kubectl iacstack contract validate stack.yaml
 
 ## Seven namespaced resources
 
-All seven core resources in v0.9.1 serve `iacstack.io/v1alpha1` and `iacstack.io/v1beta1`. Storage remains `v1alpha1`. Scope permissions by kind and namespace.
+The seven core resources and optional Composition default to `iacstack.io/v1beta1`. Only beta stores new writes. The API still serves `v1alpha1` for compatibility. Scope permissions by kind and namespace.
 
 | Kind | When to use it |
 | --- | --- |
@@ -45,7 +45,7 @@ All seven core resources in v0.9.1 serve `iacstack.io/v1alpha1` and `iacstack.io
 
 ## Fields of all seven CRDs {#fields}
 
-Expand a resource to inspect paths, types, allowed values and bounds from the v0.9.1 v1beta1 schemas. **Required** applies within the parent object when present. `[]` denotes an array element and `[key]` a map entry. Treat `status` as observed data. Open JSON is also subject to controller and workflow validation.
+Expand a resource to inspect paths, types, allowed values and bounds from the v0.9.2 v1beta1 schemas. **Required** applies within the parent object when present. `[]` denotes an array element and `[key]` a map entry. Treat `status` as observed data. Open JSON is also subject to controller and workflow validation.
 
 Declare intent in `IaCStack`. Prefer the plugin for approvals, retries and checks so it fills in attempt identities. Reserve `IaCStackClaim` for the runner. The runner and engine communicate through a [separate execution contract]({{< relref "/docs/reference/execution-contract" >}}).
 

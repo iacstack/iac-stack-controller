@@ -5,7 +5,9 @@ description: "Solicite NGINX ou HTTP Echo pelo catálogo do Backstage e aprove a
 weight: 12
 ---
 
-Você vai subir o Backstage no Kind com o **plugin IaC Stack 0.3.0** e o **controller 0.9.1**. No portal, escolha um Golden Path, dê um nome à instância e revise a `IaCStack` gerada. No terminal, envie a intenção ao cluster, confira o plano e aprove a execução.
+**Compatibilidade em avaliação.** O plugin 0.3.0 e o Controller 0.9.2 ainda não foram homologados juntos.
+
+Você vai subir o Backstage no Kind com o **plugin IaC Stack 0.3.0** e o **controller 0.9.2**. No portal, escolha um Golden Path, dê um nome à instância e revise a `IaCStack` gerada. No terminal, envie a intenção ao cluster, confira o plano e aprove a execução.
 
 Comece por **Terraform · NGINX**. Os outros dois exemplos usam o mesmo portal e o mesmo cluster. Cada Golden Path gera uma stack independente.
 
@@ -17,7 +19,7 @@ Comece por **Terraform · NGINX**. Os outros dois exemplos usam o mesmo portal e
 
 ## 1. Prepare o Kind {#step-1}
 
-Use Linux/amd64, Bash, Docker com BuildKit, Kind recente, kubectl, Helm 3+, Git, Python 3.9+ e [kubectl iacstack 0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Reserve as portas locais `3000`, `5556` e `7007`. Você também vai precisar de um **repositório público vazio no GitHub** e acesso para fazer `git push`.
+Use Linux/amd64, Bash, Docker com BuildKit, Kind recente, kubectl, Helm 3+, Git, Python 3.9+ e [kubectl iacstack 0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Reserve as portas locais `3000`, `5556` e `7007`. Você também vai precisar de um **repositório público vazio no GitHub** e acesso para fazer `git push`.
 
 Use um cluster descartável e dados de exemplo. Os runners podem ler stacks e criar claims em todos os namespaces. Quem tem acesso aos Workflows do Argo ou aos Secrets de revisão do Tekton pode ler o plano.
 
@@ -38,12 +40,12 @@ Confirme `kind-iacstack-backstage`. Execute os próximos comandos na raiz desse 
 
 {{< engine-tabs >}}
 
-O [instalador](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/install-091.sh) instala o motor e uma única instância do controller. Ele também monta o runner de Ansible e aplica os arquivos de RBAC, volumes e workflows dos dois Quickstarts. Cada intenção seleciona `terraform-manual` ou `ansible-manual` pelo nome.
+O [instalador](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/install-092.sh) instala o motor e uma única instância do controller. Ele também monta o runner de Ansible e aplica os arquivos de RBAC, volumes e workflows dos dois Quickstarts. Cada intenção seleciona `terraform-manual` ou `ansible-manual` pelo nome.
 
 {{< engine-part "argo" >}}
 
 ```bash
-bash examples/backstage-kind/install-091.sh argo
+bash examples/backstage-kind/install-092.sh argo
 kubectl -n argo get workflowtemplates.argoproj.io
 ```
 
@@ -54,11 +56,11 @@ O [values.yaml do Argo](https://github.com/iacstack/iac-stack-controller/blob/{{
 {{< engine-part "tekton" >}}
 
 ```bash
-bash examples/backstage-kind/install-091.sh tekton
+bash examples/backstage-kind/install-092.sh tekton
 kubectl -n tekton get pipelines.tekton.dev
 ```
 
-O [values.yaml do Tekton](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/tekton/values-091.yaml) aponta para os dois Pipelines em `tekton` e fixa os digests das especificações admitidas pelo Tekton Pipelines `v1.20.0`.
+O [values.yaml do Tekton](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/tekton/values-092.yaml) aponta para os dois Pipelines em `tekton` e fixa os digests das especificações admitidas pelo Tekton Pipelines `v1.20.0`.
 
 {{< engine-part "end" >}}
 

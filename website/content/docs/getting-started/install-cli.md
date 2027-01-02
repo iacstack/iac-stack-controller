@@ -15,7 +15,7 @@ Open an empty directory with `kubectl` available. Choose the system that runs it
 
 {{< install-091 >}}
 
-**Next:** [Your first Composition on Kind]({{< relref "/docs/getting-started/composition-kind" >}}). If you already run 0.9.0, follow the [cluster upgrade steps]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}).
+**Next:** [Your first Composition on Kind]({{< relref "/docs/getting-started/composition-kind" >}}). If you already run 0.9.0, follow the [cluster upgrade steps]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}}).
 
 ## Next steps {#plugin-related}
 

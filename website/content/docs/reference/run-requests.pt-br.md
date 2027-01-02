@@ -69,7 +69,7 @@ O nome explícito é a chave idempotente **enquanto o registro existir**. Repeti
 
 A CLI captura esta estrutura; um manifesto manual precisa dos valores atuais reais:
 
-Use Controller, CLI e CRDs da v0.9.1 para este manifesto. Na 0.8.5 mantenha `iacstack.io/v1alpha1`.
+Use Controller, CLI e CRDs da v0.9.2 para este manifesto. Na 0.8.5 mantenha `iacstack.io/v1alpha1`.
 
 ```yaml
 apiVersion: iacstack.io/v1beta1

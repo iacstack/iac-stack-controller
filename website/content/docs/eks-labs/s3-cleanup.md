@@ -67,7 +67,7 @@ aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --associat
 If the controller and manifests are dedicated to this test, remove them after preserving evidence. Check that the `iacstack-quickstart` namespace and permissions are not shared.
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/terraform-eks/$ENGINE_NS/workflow.yaml
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-eks/$ENGINE_NS/workflow.yaml
 kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-eks/$ENGINE_NS/resources.yaml
 helm uninstall iacstack-controller -n iacstack-system
 ```

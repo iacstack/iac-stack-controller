@@ -6,7 +6,7 @@ weight: 6
 
 Creating an `IaCStack` or requesting reconciliation never grants approval. The workflow defines whether to apply directly, apply only if policy allows it, or wait for a person. A schedule or an external request cannot bypass that decision.
 
-**In v0.9.1**, `Approved` means the decision was accepted. If delivery is still pending, wait rather than approving again. `Awaiting authorization` means the workflow still needs technical permission to change the resource. [Check the decision and the outcome separately]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+**In v0.9.2**, `Approved` means the decision was accepted. If delivery is still pending, wait rather than approving again. `Awaiting authorization` means the workflow still needs technical permission to change the resource. [Check the decision and the outcome separately]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
 
 | Mode | Who decides and where |
 | --- | --- |

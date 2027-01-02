@@ -67,7 +67,7 @@ For an internal installation, serve the [same SVG]({{< site-asset "examples/obse
 
 ## 3. Go from overview to cause
 
-Click **Failed stacks**, **Stacks awaiting approval** or another state card to open its matching table, or choose **View**. Namespace and stack filters stay selected; overview counts keep that scope. **DriftDetected** uses `iacstack_drift_detected` in v0.9.1. A Stack can be waiting for approval and have drift. Its table row keeps the real State.
+Click **Failed stacks**, **Stacks awaiting approval** or another state card to open its matching table, or choose **View**. Namespace and stack filters stay selected; overview counts keep that scope. **DriftDetected** uses `iacstack_drift_detected` in v0.9.2. A Stack can be waiting for approval and have drift. Its table row keeps the real State.
 
 | Read in this order | What to do |
 | --- | --- |

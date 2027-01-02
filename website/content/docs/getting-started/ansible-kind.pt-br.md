@@ -11,7 +11,7 @@ O NGINX e o playbook acessam o mesmo PVC em um Kind de um nó. Um segundo volume
 
 ## 1. Prepare um Kind dedicado {#plugin-download}
 
-Use Docker, Kind, Bash, curl, Helm 3+, kubectl e o [plugin 0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Use uma pasta vazia, Kubernetes 1.28 ou superior e o mesmo terminal. Pare se um comando falhar.
+Use Docker, Kind, Bash, curl, Helm 3+, kubectl e o [plugin 0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Use uma pasta vazia, Kubernetes 1.28 ou superior e o mesmo terminal. Pare se um comando falhar.
 
 ```bash
 kind create cluster --name iacstack-ansible --wait 2m
@@ -50,14 +50,15 @@ kubectl create namespace tekton
 
 Use um cluster de teste sem CRDs antigas. O Helm não atualiza CRDs existentes.
 
-Este [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/a72facdeab71adc8aebec89c1448101f6efdea6c/examples/ansible-nginx/Dockerfile.091) combina **Ansible Runner 2.4.3**, **Ansible Core 2.21.7** e a CLI de execução 0.9.1. Use o Docker com BuildKit. A imagem é local. Você também pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
+Este [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/143810fea637bf9c851552a6d80c3f892a058d1b/examples/ansible-nginx/Dockerfile.092) combina **Ansible Runner 2.4.3**, **Ansible Core 2.21.7** e a CLI de execução 0.9.2. Use o Docker com BuildKit. A imagem é local. Você também pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 O playbook usa apenas módulos `ansible.builtin`. Se o projeto declarar [requisitos adicionais]({{< relref "/docs/reference/ansible-argo" >}}#requirements), a etapa de plano os instala logo após o checkout.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/a72facdeab71adc8aebec89c1448101f6efdea6c/examples/ansible-nginx/Dockerfile.091 -o Dockerfile.ansible &&
-  docker build -t iacstack-ansible-runner:0.9.1 - < Dockerfile.ansible &&
-  kind load docker-image iacstack-ansible-runner:0.9.1 --name iacstack-ansible
+VERSION=v0.9.2
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/143810fea637bf9c851552a6d80c3f892a058d1b/examples/ansible-nginx/Dockerfile.092 -o Dockerfile.ansible &&
+  docker build -t iacstack-ansible-runner:"${VERSION#v}" - < Dockerfile.ansible &&
+  kind load docker-image iacstack-ansible-runner:"${VERSION#v}" --name iacstack-ansible
 ```
 
 ## 4. Instale o controller e o exemplo {#step-4}
@@ -70,18 +71,18 @@ Use somente projetos confiáveis e dados públicos. O runner pode ler stacks e c
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.9.1 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/ansible-kind/argo/values.yaml
+  --version "${VERSION#v}" -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/argo/values.yaml
 kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/argo/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/ansible-kind/argo/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/argo/workflow.yaml
 kubectl rollout status deployment/ansible-web -n argo --timeout=2m
 ```
 
-{{< lab-file "v0.9.1/ansible-kind/argo/values.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/argo/values.yaml" >}}
 
 {{< lab-file "ansible-kind/argo/resources.yaml" >}}
 
-{{< lab-file "v0.9.1/ansible-kind/argo/workflow.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/argo/workflow.yaml" >}}
 
 {{< engine-part "end" >}}
 
@@ -89,18 +90,18 @@ kubectl rollout status deployment/ansible-web -n argo --timeout=2m
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.9.1 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/ansible-kind/tekton/values.yaml
+  --version "${VERSION#v}" -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/tekton/values.yaml
 kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/tekton/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.1/ansible-kind/tekton/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/tekton/workflow.yaml
 kubectl rollout status deployment/ansible-web -n tekton --timeout=2m
 ```
 
-{{< lab-file "v0.9.1/ansible-kind/tekton/values.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/tekton/values.yaml" >}}
 
 {{< lab-file "ansible-kind/tekton/resources.yaml" >}}
 
-{{< lab-file "v0.9.1/ansible-kind/tekton/workflow.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/tekton/workflow.yaml" >}}
 
 {{< engine-part "end" >}}
 

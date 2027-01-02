@@ -4,7 +4,7 @@ description: Envie e acompanhe uma RunRequest sem alterar a declaração da Stac
 weight: 64
 ---
 
-Use uma stack de teste verificada, componentes v0.9.1, Bash, jq e permissão para criar o pedido. O exercício usa a API Kubernetes.
+Use uma stack de teste verificada, componentes v0.9.2, Bash, jq e permissão para criar o pedido. O exercício usa a API Kubernetes.
 
 ## 1. Solicite a execução da definição sem mudanças
 

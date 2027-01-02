@@ -1,5 +1,5 @@
 {{- $pt := eq .Page.Language.Lang "pt-br" -}}
-{{- $version := "v0.9.1" -}}
+{{- $version := T "iac_version" -}}
 {{- $root := "https://github.com/iacstack/iac-stack-controller/releases/download" -}}
 {{- $base := printf "%s/%s/" $root $version -}}
 {{- $targets := slice "linux-amd64" "windows-amd64" "darwin-arm64" -}}

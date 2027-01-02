@@ -15,7 +15,7 @@ Abra uma pasta vazia com `kubectl` disponível e escolha o sistema em que ele ro
 
 {{< install-091 >}}
 
-**Próximo passo:** [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Se você já opera a 0.9.0, siga a [ordem de atualização do cluster]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}).
+**Próximo passo:** [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Se você já opera a 0.9.0, siga a [ordem de atualização do cluster]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}}).
 
 ## Próximos passos {#plugin-related}
 

@@ -5,7 +5,7 @@ description: Configure reconciliação periódica ou solicite uma checagem pela 
 weight: 62
 ---
 
-**v0.9.1 · Argo Workflows e Tekton Pipelines** Escolha o que dispara a execução e quando uma correção periódica pode começar. O gatilho não concede aprovação. Use uma stack de teste já verificada, com workflow autorizado e backend de state conhecido.
+**v0.9.2 · Argo Workflows e Tekton Pipelines** Escolha o que dispara a execução e quando uma correção periódica pode começar. O gatilho não concede aprovação. Use uma stack de teste já verificada, com workflow autorizado e backend de state conhecido.
 
 | Quero… | Escolha |
 | --- | --- |

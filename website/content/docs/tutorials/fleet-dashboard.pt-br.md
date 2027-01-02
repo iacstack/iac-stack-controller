@@ -67,7 +67,7 @@ Numa instalação interna, sirva o [mesmo SVG]({{< site-asset "examples/observab
 
 ## 3. Da visão geral à causa
 
-Clique em **Failed stacks**, **Stacks awaiting approval** ou outro card de estado para abrir a tabela correspondente, ou use **View**. Os filtros de namespace e stack são preservados; os totais da visão geral mantêm esse escopo. **DriftDetected** usa `iacstack_drift_detected` na v0.9.1. Uma Stack pode aguardar aprovação e ter drift. Sua linha conserva o State real.
+Clique em **Failed stacks**, **Stacks awaiting approval** ou outro card de estado para abrir a tabela correspondente, ou use **View**. Os filtros de namespace e stack são preservados; os totais da visão geral mantêm esse escopo. **DriftDetected** usa `iacstack_drift_detected` na v0.9.2. Uma Stack pode aguardar aprovação e ter drift. Sua linha conserva o State real.
 
 | Leia nesta ordem | O que fazer |
 | --- | --- |

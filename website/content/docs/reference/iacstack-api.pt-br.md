@@ -3,7 +3,7 @@ title: API da IaCStack
 weight: 10
 ---
 
-## O que consultar na v0.9.1
+## O que consultar na v0.9.2
 
 | Pergunta | Recurso e campo |
 | --- | --- |
@@ -12,13 +12,13 @@ weight: 10
 | Qual filha precisa de atenção? | Na `IaCStackComposition`, leia `status.phase`, `status.children`, `status.counts` e `status.nextAction`. |
 | Quais consumidoras foram afetadas? | Compare `status.outputContractV2` da produtora com `status.dependencyImpactV2` da consumidora. [Veja um exemplo]({{< relref "/docs/platform-090/impact" >}}). |
 
-O resumo serve para leitura. Campos ausentes ou desatualizados não comprovam sucesso. [Leia os status da v0.9.1]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+O resumo serve para leitura. Campos ausentes ou desatualizados não comprovam sucesso. [Leia os status da v0.9.2]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
 
-A [Composition]({{< relref "/docs/getting-started/composition-kind" >}}) usa um [CRD opcional v1alpha1](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml), além dos sete recursos básicos. Só habilite esse recurso com catálogo e admissão configurados.
+A [Composition]({{< relref "/docs/getting-started/composition-kind" >}}) usa um [CRD opcional v1beta1](https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/charts/iacstack-controller/optional/iacstackcomposition.yaml), além dos sete recursos básicos. Só habilite esse recurso com catálogo e admissão configurados.
 
-## Manifestos beta na v0.9.1 {#beta}
+## Manifestos beta na v0.9.2 {#beta}
 
-Instale a [CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Valide a Stack localmente antes de escolher o cluster. Para aplicar, use o Controller e as CRDs da mesma versão e o workflow correspondente. Mantenha os arquivos alpha nos laboratórios da 0.8.5.
+Instale a [CLI v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Valide a Stack localmente antes de escolher o cluster. Para aplicar, use o Controller e as CRDs da mesma versão e o workflow correspondente. Mantenha os arquivos alpha nos laboratórios da 0.8.5.
 
 Substitua os valores de exemplo de conta, região, armazenamento e revisão antes de aplicar. A validação local não verifica acesso nem executa um plano.
 
@@ -31,7 +31,7 @@ kubectl iacstack contract validate stack.yaml
 
 ## Sete recursos por namespace
 
-Os sete recursos básicos da v0.9.1 aceitam `iacstack.io/v1alpha1` e `iacstack.io/v1beta1`. A versão de armazenamento continua sendo `v1alpha1`. Separe as permissões por recurso e namespace.
+Os sete recursos básicos e Composition opcional usam `iacstack.io/v1beta1` por padrão. Só beta armazena novas gravações. A API `v1alpha1` continua disponível para compatibilidade. Separe as permissões por recurso e namespace.
 
 | Recurso | Quando usar |
 | --- | --- |
@@ -45,7 +45,7 @@ Os sete recursos básicos da v0.9.1 aceitam `iacstack.io/v1alpha1` e `iacstack.i
 
 ## Campos dos sete CRDs {#fields}
 
-Abra o recurso para consultar caminhos, tipos, valores aceitos e limites. A tabela vem dos schemas v1beta1 da 0.9.1. **Obrigatório** vale dentro do objeto pai, quando presente. `[]` indica um elemento e `[key]` uma chave de mapa. Campos de `status` são observações. Expanda **CEL** para ver as regras de validação entre campos. Em JSON aberto, o controller e o workflow aplicam outras regras. Por exemplo, `spec.inputs` rejeita valores nulos.
+Abra o recurso para consultar caminhos, tipos, valores aceitos e limites. A tabela vem dos schemas v1beta1 da 0.9.2. **Obrigatório** vale dentro do objeto pai, quando presente. `[]` indica um elemento e `[key]` uma chave de mapa. Campos de `status` são observações. Expanda **CEL** para ver as regras de validação entre campos. Em JSON aberto, o controller e o workflow aplicam outras regras. Por exemplo, `spec.inputs` rejeita valores nulos.
 
 Declare a intenção em `IaCStack`. Para aprovar, retentar ou checar, prefira o plugin, que preenche as identidades da tentativa. Reserve `IaCStackClaim` ao runner. A API de execução entre o runner e o motor tem [outro formato]({{< relref "/docs/reference/execution-contract" >}}).
 

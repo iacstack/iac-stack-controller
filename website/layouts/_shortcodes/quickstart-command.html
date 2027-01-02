@@ -7,22 +7,21 @@ kubectl wait --for=condition=Established \
   crd/workflows.argoproj.io crd/workflowtemplates.argoproj.io --timeout=120s` -}}
 {{- else if eq $step "versions" -}}
 {{- `CHART=oci://ghcr.io/iacstack/charts/iacstack-controller
-CHART_VERSION=0.9.1
-APP_VERSION=v0.9.1` -}}
+VERSION=v0.9.2` -}}
 {{- else if eq $step "files" -}}
 {{- printf "mkdir -p quickstart\n%s" (partial "lab-downloads.html" "quickstart") -}}
 {{- else if eq $step "install" -}}
-{{- `helm upgrade --install iacstack-controller "$CHART" --version "$CHART_VERSION" \
+{{- `helm upgrade --install iacstack-controller "$CHART" --version "${VERSION#v}" \
   --namespace platform-system --create-namespace --values controller-config.yaml \
   --wait --timeout 4m
 kubectl wait --for=condition=Established crd/iacstacks.iacstack.io --timeout=120s` -}}
 {{- else if eq $step "render" -}}
 {{- `kubectl kustomize . > workflow-bundle.yaml` -}}
 {{- else if eq $step "runner" -}}
-{{- `sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$APP_VERSION|" \
+{{- `sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-opentofu:$VERSION|" \
   workflow-bundle.yaml > workflow-release.yaml` -}}
 {{- else if eq $step "terraform" -}}
-{{- `sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-terraform:$APP_VERSION|;s|value: tofu|value: terraform|" \
+{{- `sed "s|iacstack-runner-opentofu:local|ghcr.io/iacstack/iacstack-runner-terraform:$VERSION|;s|value: tofu|value: terraform|" \
   workflow-bundle.yaml > workflow-release.yaml` -}}
 {{- else if eq $step "apply-workflow" -}}
 {{- `kubectl apply -f workflow-release.yaml

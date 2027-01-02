@@ -5,7 +5,7 @@ weight: 2
 description: Confira um pedido de catálogo e acompanhe as filhas sem duplicar a entrega.
 ---
 
-**Começando do zero?** Siga o [Quickstart de Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}) com a v0.9.1. Este guia da v0.9.0 parte de um catálogo já configurado.
+**Começando do zero?** Siga o [Quickstart de Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}) com a v0.9.2. Este guia da v0.9.0 parte de um catálogo já configurado.
 
 [Confira as capacidades]({{< relref "/docs/platform-090" >}}). Peça à plataforma uma oferta de teste, um único canal de entrega e acesso ao destino escolhido. Use um diretório privado vazio, Python 3 e o mesmo terminal da consulta inicial. Execute um comando por vez. Pare no primeiro erro.
 

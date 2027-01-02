@@ -5,7 +5,7 @@ weight: 1
 description: Select the smallest profile, test authorization and keep a safe path back to direct stacks.
 ---
 
-This guide uses v0.9.0. For the new lab, use the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). For an existing installation, see [upgrading to v0.9.1]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}).
+This guide uses v0.9.0. For the new lab, use the [v0.9.2 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). For an existing installation, see [upgrade considerations]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}}).
 
 Start with a backed-up 0.8.7 installation or a clean test namespace. Keep the existing engine, state backend, locks, workload identities and workflow registrations under their owners' control. The controller coordinates work. The registered workflow plans, applies and verifies it.
 

@@ -5,7 +5,7 @@ description: Configure periodic reconciliation or request a check through the Ku
 weight: 62
 ---
 
-**v0.9.1 · Argo Workflows and Tekton Pipelines** Decide how to start work and when a periodic repair can begin. A trigger never grants approval. Use a verified test stack with an authorized workflow and a known state backend.
+**v0.9.2 · Argo Workflows and Tekton Pipelines** Decide how to start work and when a periodic repair can begin. A trigger never grants approval. Use a verified test stack with an authorized workflow and a known state backend.
 
 | I want to… | Choose |
 | --- | --- |

@@ -10,7 +10,7 @@ O controller observa a `IaCStack` e registra cada tentativa. O diagrama mostra o
 
 {{< execution-flow >}}
 
-**Quando o pedido é uma [Composition]({{< relref "/docs/getting-started/composition-kind" >}})**, cada filha passa por esse fluxo. Se apenas o NGINX mudar fora do workflow, a v0.9.1 permite localizar o drift nessa filha. O pai pode mostrar `WaitingForApproval` enquanto o plano aguarda a revisão. Confira a coluna `DRIFT` da filha mesmo durante a espera.
+**Quando o pedido é uma [Composition]({{< relref "/docs/getting-started/composition-kind" >}})**, cada filha passa por esse fluxo. Se apenas o NGINX mudar fora do workflow, a v0.9.2 permite localizar o drift nessa filha. O pai pode mostrar `WaitingForApproval` enquanto o plano aguarda a revisão. Confira a coluna `DRIFT` da filha mesmo durante a espera.
 
 ## Da intenção à EC2 em 42 segundos
 

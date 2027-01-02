@@ -5,7 +5,7 @@ description: Configure periodic reconciliation or request a check through the Ku
 weight: 62
 ---
 
-**v0.8.5 · Argo Workflows and Tekton Pipelines** Decide how to start work and when a periodic repair can begin. A trigger never grants approval. Use a verified test stack with an authorized workflow and a known state backend.
+**v0.9.2 · Argo Workflows and Tekton Pipelines** Decide how to start work and when a periodic repair can begin. A trigger never grants approval. Use a verified test stack with an authorized workflow and a known state backend.
 
 | I want to… | Choose |
 | --- | --- |
@@ -66,7 +66,7 @@ A closed window can leave `driftPending=true` and `WaitingForDriftRemediationWin
 Inspect the stack below, substituting your own name and namespace. `NEXT_WINDOW_UTC` appears only when the controller can determine the next opening.
 
 ```bash
-kubectl iacstack status network-uat -n platform-system
+kubectl get iacstack network-uat -n platform-system
 kubectl -n platform-system get iacstack network-uat -o json |
   jq '.status | {observedGeneration,driftPending,execution:(.execution |
     {trigger,origin,sequence,attempt,nextAllowedWindow,retryEligible,retryBlockedReason})}'
@@ -77,7 +77,7 @@ kubectl -n platform-system get iacstack network-uat -o json |
 For a stack with a request slot already provisioned by the platform, request a new check by incrementing its sequence. The platform creates `IaCStackReconcileRequest` once in the stack namespace, under the same name as the stack, bound to its UID.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackReconcileRequest
 metadata:
   name: network-uat
@@ -87,6 +87,8 @@ spec:
   sequence: 0
 ```
 
+Keep the binding to the Stack UID and the sequence of the existing request.
+
 The platform must replace the placeholder with the actual UID, create the request once, and grant the requesting identity only the necessary permissions. See the [API contract and RBAC](https://github.com/iacstack/iac-stack-controller/blob/main/docs/reconciliation-triggers.md).
 
 For an existing slot with sequence 0, an authorized client can request check 1:
@@ -95,7 +97,7 @@ For an existing slot with sequence 0, an authorized client can request check 1:
 kubectl -n platform-system get iacstackreconcilerequest network-uat -o yaml
 kubectl -n platform-system patch iacstackreconcilerequest network-uat \
   --type=merge -p '{"spec":{"sequence":1}}'
-kubectl iacstack status network-uat -n platform-system
+kubectl get iacstack network-uat -n platform-system
 ```
 
 Use the next sequence from your actual slot; multiple producers must coordinate or use a concurrency precondition. Repeat the same sequence when retrying delivery. A request acknowledges intent to check, not success; pending requests can coalesce. Never delete or reseed a slot merely to force another run.
@@ -108,7 +110,7 @@ Use an authorized `Continuous` or `OnDemand` stack with individual requests enab
 REQUEST="check-$(date -u +%Y%m%d%H%M%S)"
 kubectl iacstack run hello-stack -n platform-system --name "$REQUEST"
 kubectl iacstack request "$REQUEST" -n platform-system
-kubectl iacstack status hello-stack -n platform-system
+kubectl get iacstack hello-stack -n platform-system
 ```
 
 Read the same request again until it closes. With an unchanged target expect `Succeeded / NoChanges`. If submission times out, check that name before resubmitting. A different name can start another operation. For a change, verify the request and execution UID before approving. [Try a temporary input]({{< relref "/docs/tutorials/manual-run-request" >}}) or [compare text and JSON overrides]({{< relref "/docs/reference/run-requests" >}}#typed-replacements).

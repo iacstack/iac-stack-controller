@@ -101,7 +101,7 @@ class NativeVariants(unittest.TestCase):
                     self.assertNotRegex(commands, r"(?m)^(REF|LAB)=")
                     if env == "eks":
                         setup = (DOCS / "eks-labs/_index.md").read_text(encoding="utf-8")
-                        self.assertEqual(re.findall(r"(?m)^REF=(.+)$", setup), [version])
+                        self.assertEqual(re.findall(r"(?m)^REF=(.+)$", setup), ["be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c"])
                         self.assertIn("/$REF/website/static/examples/eks-lab", setup)
                         base = "$LAB"
                         self.assertNotRegex(commands, r"\$(?:ARGO_)?NS\b")

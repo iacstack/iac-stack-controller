@@ -6,9 +6,9 @@ weight: 24
 
 A CLI do operador usa o contexto Kubernetes autorizado. Ela é distinta da [CLI interna do runner]({{< relref "/docs/reference/execution-cli" >}}).
 
-## Como ler o estado operacional na v0.9.1 {#operational-status}
+## Como ler o estado operacional na v0.9.2 {#operational-status}
 
-Use a [CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) com o Controller da mesma versão. O exemplo abaixo usa uma Stack chamada `web-stack`. Para acompanhar duas filhas, siga o [Quickstart de Composition]({{< relref "/docs/getting-started/composition-kind" >}}).
+Use a [CLI v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) com o Controller da mesma versão. O exemplo abaixo usa uma Stack chamada `web-stack`. Para acompanhar duas filhas, siga o [Quickstart de Composition]({{< relref "/docs/getting-started/composition-kind" >}}).
 
 ```bash
 kubectl iacstack status web-stack -n iacstack-quickstart
@@ -49,11 +49,11 @@ Uma aprovação pendente ou um bloqueio pode ter prioridade sobre `DriftDetected
 - Leia `.summary` no JSON da CLI ou `.status.summary` na API. Dados ausentes ou antigos deixam o campo afetado como `Unknown`. Um traço indica que o campo não se aplica ou que não há ação.
 - Um pedido aceito reserva trabalho. Consulte `requests` para acompanhar o pedido e `history` para examinar a evidência retida pelo motor.
 
-A tabela padrão também vale em pipes. Migre automações para `-o json` ou use `--legacy` para as chaves de suporte. Preserve o workflow e o processo de aprovação existentes. O [guia de campos e migração](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/docs/operational-status-v0.9.1.md#migration-and-rollback) cobre versões mistas, reversão e testes para consumidores.
+A tabela padrão também vale em pipes. Migre automações para `-o json` ou use `--legacy` para as chaves de suporte. Preserve o workflow e o processo de aprovação existentes. O [guia de campos e migração](https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/docs/operational-status-v0.9.1.md#migration-and-rollback) cobre versões mistas, reversão e testes para consumidores.
 
 ## Instalação e pré-requisitos {#install}
 
-[CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) · [Atualização do Controller]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
+[CLI v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) · [Atualização do Controller]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}})
 
 [Instale a CLI v0.9.0 para Linux, Windows ou macOS]({{< relref "/docs/platform-090/installation#cli" >}})
 

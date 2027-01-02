@@ -18,7 +18,7 @@ NS=platform-system
 STACK=hello-stack
 STACK_UID=$(kubectl --context "$CTX" -n "$NS" get iacstack "$STACK" -o jsonpath='{.metadata.uid}')
 test -n "$STACK_UID" && kubectl --context "$CTX" -n "$NS" create -f - <<EOF
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackReconcileRequest
 metadata:
   name: $STACK

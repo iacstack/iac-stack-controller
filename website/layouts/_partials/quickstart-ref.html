@@ -1,7 +1,1 @@
-{{- /* Pin preview downloads to the reviewed examples independently of branch retention. */ -}}
-{{- $host := (urls.Parse .Site.BaseURL).Hostname -}}
-{{- if or hugo.IsServer (in (slice "localhost" "127.0.0.1") $host) (strings.HasSuffix $host ".iac-stack-controller.pages.dev") -}}
-  {{- "aaad8460ffe41312754c6c74a8c723a0f6228265" -}}
-{{- else -}}
-  {{- "main" -}}
-{{- end -}}
+{{- "be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c" -}}

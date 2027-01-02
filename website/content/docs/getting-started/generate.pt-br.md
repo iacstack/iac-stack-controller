@@ -1,10 +1,12 @@
 ---
 title: Gerar e revisar um workflow
-description: Teste a geração com o plugin v0.8.5 sem acesso a um cluster.
+description: Teste a geração com o plugin v0.9.2 sem acesso a um cluster.
 weight: 9
 ---
 
-Instale o [plugin v0.8.5]({{< relref "/docs/getting-started/install-cli" >}}) e abra uma pasta vazia em um repositório de trabalho. Estes exemplos são locais. O primeiro usa um PVC com OpenTofu. O segundo usa um nome fictício de bucket para o backend do Terraform.
+Instale o [plugin v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) e abra uma pasta vazia em um repositório de trabalho. Estes exemplos são locais. O primeiro usa um PVC com OpenTofu. O segundo usa um nome fictício de bucket para o backend do Terraform.
+
+A CLI 0.9.2 gera `examples/stack.example.yaml` com `iacstack.io/v1beta1`. [Valide o YAML]({{< relref "/docs/reference/iacstack-api#beta" >}}).
 
 ## Argo Workflows
 

@@ -2,11 +2,11 @@
 {{- range $name := slice "iacstack" "reconcile-request" "run-request" "approval" "claim" "retry-request" "check-request" -}}
   {{- $file := printf "crd/%s.yaml" $name -}}
   {{- $crd := (resources.Get $file).Content | transform.Unmarshal -}}
-  {{- $version := index $crd.spec.versions 0 -}}
+  {{- $version := index (where (where $crd.spec.versions "name" "v1beta1") "served" true) 0 -}}
   {{- $schema := $version.schema.openAPIV3Schema.properties -}}
   <details class="iac-policy-source" id="fields-{{ $name }}">
     <summary><code>{{ $crd.spec.names.kind }}</code> · {{ $crd.spec.names.plural }}.{{ $crd.spec.group }}</summary>
-    <p><a href="https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/config/{{ $file }}">{{ if $pt }}Schema completo e validações{{ else }}Full schema and validations{{ end }}</a></p>
+    <p><a href="https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/config/{{ $file }}">{{ if $pt }}Schema completo e validações{{ else }}Full schema and validations{{ end }}</a></p>
     {{ range $part := slice "spec" "status" }}
       {{ with index $schema $part }}
       {{ partial "api-rules.html" . }}

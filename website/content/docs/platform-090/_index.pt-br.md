@@ -5,7 +5,7 @@ weight: 19
 description: Peça um conjunto de stacks, investigue uma mudança de saída e saiba quando é seguro prosseguir.
 ---
 
-**Usando a v0.9.1?** Comece por [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Se você já usa a 0.9.0, veja [como atualizar]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}) e [como ler o novo status]({{< relref "/docs/reference/operator-cli#operational-status" >}}). Os exemplos abaixo preservam os requisitos da v0.9.0.
+**Usando a v0.9.2?** Comece por [Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}). Se você já usa a 0.9.0, veja [como atualizar]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}}) e [como ler o novo status]({{< relref "/docs/reference/operator-cli#operational-status" >}}). Os exemplos abaixo preservam os requisitos da v0.9.0.
 
 **[Controller v0.9.0](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.0)** · **As duas extensões, Composition e Output Contracts V2, começam desligadas.** Você pode continuar operando stacks diretas com as integrações existentes. O [guia de início rápido]({{< relref "/docs/getting-started/quickstart" >}}) ensina o fluxo básico e não instala essas extensões.
 

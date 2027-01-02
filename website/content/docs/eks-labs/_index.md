@@ -11,7 +11,7 @@ This is a legacy lab, kept for existing exercise links and reference. The only r
 
 Create one security group in an existing EKS Auto Mode sandbox, review the Terraform plan in your terminal, approve it, verify it in EC2 and remove it. Use one Bash session and a new private directory. Run one block at a time. Stop on any error.
 
-> **v0.8.5** Use matching release assets. Confirm EKS qualification before running this lab. The EC2 policy still needs live testing. This lab incurs AWS charges. Use a dedicated cluster and disposable account, with no other workloads or data. Keep identifiers and logs private.
+> **v0.9.1** Use matching release assets. Confirm EKS qualification before running this lab. The EC2 policy still needs live testing. This lab incurs AWS charges. Use a dedicated cluster and disposable account, with no other workloads or data. Keep identifiers and logs private.
 
 ## 1. Check your access {#setup}
 
@@ -32,12 +32,12 @@ Check the context, nodes, account and caller ARN against the sandbox. The empty 
 
 ## 2. Install the prebuilt plugin {#plugin}
 
-The plugin adds `kubectl iacstack` to your workstation and uses your current Kubernetes access. No Go build, clone or Argo CLI is required. From [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.8.5) save `kubectl-iacstack-v0.8.5-linux-amd64.zip` and `kubectl-iacstack-SHA256SUMS` in this directory. Stop if either is missing.
+The plugin adds `kubectl iacstack` to your workstation and uses your current Kubernetes access. No Go build, clone or Argo CLI is required. From [GitHub Releases](https://github.com/iacstack/iac-stack-controller/releases/tag/v0.9.1) save `kubectl-iacstack-v0.9.1-linux-amd64.zip` and `kubectl-iacstack-SHA256SUMS` in this directory. Stop if either is missing.
 
 ```bash
 set -eo pipefail
 umask 077
-VERSION=v0.8.5
+VERSION=v0.9.1
 ASSET="kubectl-iacstack-$VERSION-linux-amd64.zip"
 sha256sum "$ASSET"
 grep -Fx "$(sha256sum "$ASSET")" kubectl-iacstack-SHA256SUMS
@@ -57,7 +57,7 @@ kubectl iacstack version
 test "$(kubectl iacstack version)" = "kubectl-iacstack $VERSION"
 ```
 
-Expect one `kubectl-iacstack` and version `v0.8.5`. Resolve duplicate plugins before continuing.
+Expect one `kubectl-iacstack` and version `v0.9.1`. Resolve duplicate plugins before continuing.
 
 ## 3. Match the cluster, account and VPC {#identity}
 
@@ -121,14 +121,14 @@ helm install argo-workflows argo-workflows \
 
 ## 6. Create the runner identity {#runner}
 
-The ServiceAccount can report step results. Only trusted operators may launch pods with this account or mount the state volume. Inspect each downloaded file before applying it. Use `REF=v0.8.5` and stop if a file is missing or differs from the reviewed copy. The runner checks out the infrastructure at an immutable commit.
+The ServiceAccount can report step results. Only trusted operators may launch pods with this account or mount the state volume. Inspect each downloaded file before applying it. Use `REF=be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c` and stop if a file is missing or differs from the reviewed copy. The runner checks out the infrastructure at an immutable commit.
 
-[quickstart-runner.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-runner.yaml)
+[quickstart-runner.yaml](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/eks-lab/quickstart-runner.yaml)
 
 {{< lab-file "eks-lab/quickstart-runner.yaml" >}}
 
 ```bash
-REF=v0.8.5
+REF=be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c
 LAB="https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/eks-lab"
 curl -fsSL "$LAB/quickstart-runner.yaml" -o runner.yaml
 cat runner.yaml
@@ -145,7 +145,7 @@ kubectl -n argo-workflows get serviceaccount "$SA"
 
 The trust policy restricts role assumption to the expected cluster, namespace and service account through [EKS session tags](https://docs.aws.amazon.com/eks/latest/userguide/pod-id-abac.html). Confirm those values in the rendered JSON.
 
-[quickstart-trust.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-trust.json)
+[quickstart-trust.json](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/eks-lab/quickstart-trust.json)
 
 {{< lab-file "eks-lab/quickstart-trust.json" >}}
 
@@ -170,7 +170,7 @@ printf '%s\n' "$ROLE_ARN"
 
 Review the region, account, VPC, allowed actions and tag conditions. Keep `Project=iacstack-lab` and `Purpose=aws-sg-validation` intact through destruction. Stop on unexpected permissions or `AccessDenied`. Inspect the failing action and conditions before changing policy.
 
-[quickstart-ec2.json](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-ec2.json)
+[quickstart-ec2.json](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/eks-lab/quickstart-ec2.json)
 
 {{< lab-file "eks-lab/quickstart-ec2.json" >}}
 
@@ -210,7 +210,7 @@ aws eks describe-pod-identity-association --cluster-name "$EKS_CLUSTER" --associ
 
 The chart installs the controller and CRDs. Its native profile resolves the exact Argo template name in the configured namespace with the authorized runner. Inspect these values first.
 
-[quickstart-native.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-native.yaml)
+[quickstart-native.yaml](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/eks-lab/quickstart-native.yaml)
 
 {{< lab-file "eks-lab/quickstart-native.yaml" >}}
 
@@ -231,7 +231,7 @@ kubectl -n platform-system get pods
 
 The runner needs to read the named stack and create claim requests. These permissions do not let it approve a plan or edit stack status. Inspect both the Role and RoleBinding.
 
-[quickstart-claim.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-claim.yaml)
+[quickstart-claim.yaml](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/eks-lab/quickstart-claim.yaml)
 
 {{< lab-file "eks-lab/quickstart-claim.yaml" >}}
 
@@ -251,12 +251,12 @@ kubectl -n platform-system get rolebinding iacstack-sg-claim -o jsonpath='{.subj
 
 The template validates the source, saves the plan, publishes a text review and waits for managed approval. Before apply it checks the saved plan and obtains a technical claim. The state PVC survives each execution. Anyone with Workflow read access can see the review.
 
-[quickstart-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-pvc.yaml)
+[quickstart-pvc.yaml](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/v0.9.1/eks-lab/quickstart-pvc.yaml)
 
-{{< lab-file "eks-lab/quickstart-pvc.yaml" >}}
+{{< lab-file "v0.9.1/eks-lab/quickstart-pvc.yaml" >}}
 
 ```bash
-curl -fsSL "$LAB/quickstart-pvc.yaml" -o quickstart-pvc.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/v0.9.1/eks-lab/quickstart-pvc.yaml -o quickstart-pvc.yaml
 sed -e "s/LAB_ACCOUNT_ID/\"$AWS_ACCOUNT_ID\"/g" -e "s/LAB_REGION/$AWS_REGION/g" \
   -e "s/LAB_VPC_ID/$LAB_VPC_ID/g" quickstart-pvc.yaml > workflow.yaml
 kubectl apply --dry-run=server -f workflow.yaml
@@ -290,12 +290,12 @@ kubectl auth can-i get pods --subresource=log -n argo-workflows
 
 Here is the complete IaCStack. `sourceRef` pins the Terraform root and commit. `workflowRef.name` selects the installed template. `inputs.vpc_id` receives your VPC. `Retain` keeps the group if someone deletes only the stack.
 
-[quickstart-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/v0.8.5/website/static/examples/eks-lab/quickstart-pvc-stack.yaml)
+[quickstart-pvc-stack.yaml](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/v0.9.1/eks-lab/quickstart-pvc-stack.yaml)
 
-{{< lab-file "eks-lab/quickstart-pvc-stack.yaml" "open" >}}
+{{< lab-file "v0.9.1/eks-lab/quickstart-pvc-stack.yaml" "open" >}}
 
 ```bash
-curl -fsSL "$LAB/quickstart-pvc-stack.yaml" -o stack-template.yaml
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/$REF/website/static/examples/v0.9.1/eks-lab/quickstart-pvc-stack.yaml -o stack-template.yaml
 sed "s/LAB_VPC_ID/$LAB_VPC_ID/" stack-template.yaml > stack.yaml
 kubectl create --dry-run=server -f stack.yaml
 cat stack.yaml
@@ -313,8 +313,8 @@ kubectl -n platform-system wait iacstack/"$STACK" --for=jsonpath='{.status.execu
 Expect the stack to be waiting for approval. Inspect the steps and the plan log without exposing the output.
 
 ```bash
-kubectl iacstack list -n platform-system
-kubectl iacstack status "$STACK" -n platform-system
+kubectl get iacstack -n platform-system
+kubectl get iacstack "$STACK" -n platform-system
 kubectl iacstack steps "$STACK" -n platform-system
 kubectl iacstack logs "$STACK" -n platform-system --step plan
 ```
@@ -350,7 +350,7 @@ Return to the operator. Require a successful execution with `Verified` and confi
 
 ```bash
 kubectl -n platform-system wait iacstack/"$STACK" --for=condition=Ready --timeout=10m
-kubectl iacstack status "$STACK" -n platform-system
+kubectl get iacstack "$STACK" -n platform-system
 test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.reason}:{.status.execution.closure}')" = Verified:Confirmed
 ```
 
@@ -372,7 +372,7 @@ Keep the state and IAM association until AWS confirms deletion. Return to the or
 set -eo pipefail
 test "$(aws sts get-caller-identity --query Account --output text)" = "$AWS_ACCOUNT_ID"
 test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "$ENDPOINT"
-kubectl iacstack status "$STACK" -n platform-system
+kubectl get iacstack "$STACK" -n platform-system
 kubectl -n argo-workflows get pvc
 test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.metadata.uid}')" = "$STACK_UID"
 test "$(kubectl get iacstack "$STACK" -n platform-system -o jsonpath='{.status.execution.closure}')" = Confirmed

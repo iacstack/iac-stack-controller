@@ -20,9 +20,9 @@ kubectl iacstack status web-stack -n iacstack-quickstart
 kubectl iacstack status web-stack -n iacstack-quickstart -o json
 ```
 
-**In v0.9.1**, start with `STATUS` and `NEXT ACTION`. If `APPROVAL` reads `Approved` and the status is `Awaiting authorization`, wait. Do not approve the same plan again. For a Composition, [identify the Stack with drift]({{< relref "/docs/reference/operator-cli#operational-status" >}}) before investigating the workflow.
+**In v0.9.2**, start with `STATUS` and `NEXT ACTION`. If `APPROVAL` reads `Approved` and the status is `Awaiting authorization`, wait. Do not approve the same plan again. For a Composition, [identify the Stack with drift]({{< relref "/docs/reference/operator-cli#operational-status" >}}) before investigating the workflow.
 
-In v0.8.5 or with `status --legacy` in v0.9.1, text mode shows fields such as `STACK`, `STATE`, `REASON` and, when available, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
+In v0.8.5 or with `status --legacy` in v0.9.2, text mode shows fields such as `STACK`, `STATE`, `REASON` and, when available, `DERIVED_REQUEST`, `RUN_REQUEST`, `FAILED_STEP`, `NEXT_ACTION`, `WORKFLOW`, `APPROVAL` or `EXECUTION_POLICY`. Use JSON in scripts. Exit `0` means the stack was read and a response was written, not that the stack is ready; `2` means invalid arguments and `5` means stack read/validation or output failure. A denied request-slot read can still produce exit `0` with `Forbidden`.
 
 Grant named `get` access to the stack and, to diagnose requests, its same-name request slot in the stack namespace (`resourceNames` in the Role). The command never queries Argo. Inspecting steps, logs or artifacts has separate read permissions, and a Workflow recorded in status may no longer exist. `Accepted` means a request was accepted, not that it finished or received approval.
 

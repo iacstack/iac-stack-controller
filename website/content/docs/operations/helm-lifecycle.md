@@ -4,6 +4,12 @@ description: Upgrade the controller, roll back its configuration, and preserve I
 weight: 17
 ---
 
+## Before upgrading to 0.9.2 {#upgrade-092}
+
+Fresh installations store the seven core resources and optional Composition as `v1beta1`. Helm does not upgrade existing CRDs automatically. Review `status.storedVersions`, clients and admission policies before planning an upgrade. Changing the default does not convert older objects. Preserve both served versions and storage history. Never apply alpha-only CRDs over beta data. [Decision and limits](https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/docs/adr/0043-beta-new-installations.md).
+
+The procedures below are historical.
+
 ## From v0.9.0 to v0.9.1 {#upgrade-091}
 
 1. **Upgrade the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) and other readers first.** The newer CLI understands both versions. Use `kubectl iacstack status NAME -n NAMESPACE -o json` in scripts. The default table changed even through pipes. Use `--legacy` for the previous support keys.

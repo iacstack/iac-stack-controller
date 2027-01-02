@@ -69,8 +69,10 @@ The explicit name is the idempotency key **while that record exists**. Retrying 
 
 The CLI captures this request structure; manually created manifests must supply the actual current values:
 
+Use Controller, CLI and CRDs v0.9.2 for this manifest. On 0.8.5 keep `iacstack.io/v1alpha1`.
+
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackRunRequest
 metadata:
   name: install-a

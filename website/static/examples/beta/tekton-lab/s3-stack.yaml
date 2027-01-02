@@ -1,0 +1,20 @@
+apiVersion: iacstack.io/v1beta1
+kind: IaCStack
+metadata:
+  name: manual-approval-security-group
+  namespace: platform-system
+spec:
+  sourceRef:
+    repository: quickstart
+    path: sg
+    version: "KIT_SHA"
+  workflowRef:
+    name: tekton-sg
+  inputs:
+    account_id: "LAB_ACCOUNT_ID"
+    vpc_id: "LAB_VPC_ID"
+    region: "LAB_REGION"
+  reconciliation:
+    mode: Continuous
+  lifecycle:
+    deletionPolicy: Retain

@@ -5,7 +5,7 @@ weight: 1
 description: Escolha o perfil necessário, teste a autorização e mantenha um caminho seguro de volta às stacks diretas.
 ---
 
-Este guia usa a v0.9.0. Para o novo laboratório, use a [CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Para mudar uma instalação existente, veja a [atualização para a v0.9.1]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}}).
+Este guia usa a v0.9.0. Para o novo laboratório, use a [CLI v0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Para mudar uma instalação existente, veja a [atualização para a v0.9.2]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}}).
 
 Comece em uma instalação 0.8.7 com cópia de segurança ou em um namespace limpo de teste. Mantenha motor, backend de state, locks, identidades e registros de workflow sob controle dos respectivos responsáveis. O Controller coordena o trabalho. O workflow registrado planeja, aplica e verifica.
 

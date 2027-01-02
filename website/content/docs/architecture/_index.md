@@ -20,7 +20,7 @@ The diagram follows one Stack. With **Composition** enabled, the flow starts one
 2. In the same Controller, the Composition reconciler stages the children and checks their identities. Each `IaCStack` follows the flow in the diagram with its own dependencies and approval rules.
 3. The parent aggregates results. Read `status.children` to find the affected child and `status.nextAction` to see who acts next. The parent does not run a second apply.
 
-Composition is optional and uses a [separate alpha CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/charts/iacstack-controller/optional/iacstackcomposition.yaml). [Follow the flow on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
+Composition is optional and uses a [separate beta CRD](https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/charts/iacstack-controller/optional/iacstackcomposition.yaml). [Follow the flow on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).
 
 ## Separation of responsibilities
 

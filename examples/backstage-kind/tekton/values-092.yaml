@@ -1,0 +1,30 @@
+controller:
+  watchAllNamespaces: true
+
+# The chart needs an explicit default when it registers multiple aliases.
+defaultWorkflow: terraform-manual
+workflows:
+  - name: terraform-manual
+    engine: tekton
+    namespace: tekton
+    serviceAccountName: iacstack-runner
+    contract:
+      authorization: true
+      controllerClaim: true
+      reviewDigest: true
+    pipelineRef:
+      name: terraform-manual
+      # SHA-256 of the Pipeline spec admitted by Tekton v1.20.0.
+      sha256: "b99a570f0fc3322f6161fdbadd4aa3ced88a680da558a38ad6431c7cd28e14e8"
+  - name: ansible-manual
+    engine: tekton
+    namespace: tekton
+    serviceAccountName: ansible-runner
+    contract:
+      authorization: true
+      controllerClaim: true
+      reviewDigest: true
+    pipelineRef:
+      name: ansible-manual
+      # SHA-256 of the Pipeline spec admitted by Tekton v1.20.0.
+      sha256: "4053c74b8f604bcb4692e8fac26ffd595191a8f8899bd9f8f7df2119eaf60095"

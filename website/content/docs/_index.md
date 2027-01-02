@@ -16,7 +16,7 @@ IaC Stack is a control plane for infrastructure as code on Kubernetes. Connect a
 
 **[Your first Composition on Kind]({{< relref "/docs/getting-started/composition-kind" >}}).** The platform defines an offering with HTTP Echo and NGINX. Submit one request and follow both Stacks. Scale NGINX from two replicas to five, then verify the correction without rerunning Echo.
 
-[Read v0.9.1 status]({{< relref "/docs/reference/operator-cli#operational-status" >}}) · [Trace an output change]({{< relref "/docs/platform-090/impact" >}}) · [Upgrade from 0.9.0]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
+[Read v0.9.2 status]({{< relref "/docs/reference/operator-cli#operational-status" >}}) · [Trace an output change]({{< relref "/docs/platform-090/impact" >}}) · [Upgrade from 0.9.0]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}})
 
 ## Use automation you already have
 

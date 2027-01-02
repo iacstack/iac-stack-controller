@@ -6,9 +6,9 @@ weight: 24
 
 The operator CLI uses your authorized Kubernetes context. It is distinct from the [internal runner CLI]({{< relref "/docs/reference/execution-cli" >}}).
 
-## Reading operational status in v0.9.1 {#operational-status}
+## Reading operational status in v0.9.2 {#operational-status}
 
-Use the [v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) with the matching Controller. This example uses a Stack named `web-stack`. To follow two children, try the [Composition Quickstart]({{< relref "/docs/getting-started/composition-kind" >}}).
+Use the [v0.9.2 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) with the matching Controller. This example uses a Stack named `web-stack`. To follow two children, try the [Composition Quickstart]({{< relref "/docs/getting-started/composition-kind" >}}).
 
 ```bash
 kubectl iacstack status web-stack -n iacstack-quickstart
@@ -49,11 +49,11 @@ A pending review or a blocker can take precedence over `DriftDetected` in the Co
 - Read `.summary` in CLI JSON or `.status.summary` on the API object. Missing or stale evidence leaves the affected value `Unknown`. A dash means not applicable or no next action.
 - An accepted request reserves work. Use `requests` for the request phase and `history` for retained engine evidence.
 
-The default table also applies through pipes. Switch automation to `-o json` or use `--legacy` for the support keys. Keep the existing workflow and approval process. See the [field and migration guide](https://github.com/iacstack/iac-stack-controller/blob/v0.9.1/docs/operational-status-v0.9.1.md#migration-and-rollback) for mixed versions, rollback and consumer tests.
+The default table also applies through pipes. Switch automation to `-o json` or use `--legacy` for the support keys. Keep the existing workflow and approval process. See the [field and migration guide](https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/docs/operational-status-v0.9.1.md#migration-and-rollback) for mixed versions, rollback and consumer tests.
 
 ## Installation and prerequisites {#install}
 
-[v0.9.1 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) · [Controller upgrade]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
+[v0.9.2 CLI]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) · [Controller upgrade]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}})
 
 [Install the v0.9.0 CLI for Linux, Windows or macOS]({{< relref "/docs/platform-090/installation#cli" >}})
 

@@ -5,7 +5,11 @@
   {{- if .IsDir -}}
     {{- $body = printf "%smkdir -p %q\n%s" $body $path (partial "lab-downloads.html" $path) -}}
   {{- else -}}
-    {{- $body = printf "%scurl -fsSL %q -o %q\n" $body (printf "https://raw.githubusercontent.com/iacstack/iac-stack-controller/main/website/static/examples/%s" $path) $path -}}
+    {{- $source := $path -}}
+    {{- if in (slice "quickstart/stack.yaml" "quickstart/scripts/validate-plan-apply.sh") $path -}}
+      {{- $source = printf "v0.9.2/%s" $path -}}
+    {{- end -}}
+    {{- $body = printf "%scurl -fsSL %q -o %q\n" $body (printf "https://raw.githubusercontent.com/iacstack/iac-stack-controller/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/%s" $source) $path -}}
   {{- end -}}
 {{- end -}}
 {{- return $body -}}

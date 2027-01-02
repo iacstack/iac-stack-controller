@@ -5,11 +5,11 @@ description: "From VPC to verified HTML over SSM."
 weight: 31
 ---
 
-Build a network, one managed instance and a page. Use the same graph in [Backstage]({{< relref "/docs/labs/backstage" >}}). The EKS exercise verified this sequence with a dedicated Ansible workflow using ansible-playbook. These sanitized manifests require your own approved roots and profiles. The generic PR #177 runner has no destroy support.
+Build a network, one managed instance and a page. Use the same graph in [Backstage]({{< relref "/docs/labs/backstage" >}}). The EKS exercise on 0.8.5 verified this sequence with a dedicated Ansible workflow using ansible-playbook. These sanitized manifests require your own approved roots and profiles. The generic PR #177 runner has no destroy support.
 
 ## 1. Platform prerequisites
 
-- Use a dedicated sandbox with EKS, Controller and CLI 0.8.5, Argo Workflows 4.1.7, private TLS review access, isolated versioned S3 state keys with locking, private artifacts and separate workload identities. Check account, region, context and costs including compute, storage, public IPv4, NAT if used and traffic. Reserve cleanup time.
+- Use a dedicated sandbox with EKS, Controller, CRDs and CLI 0.9.2, Argo Workflows 4.1.7, private TLS review access, isolated versioned S3 state keys with locking, private artifacts and separate workload identities. Check account, region, context and costs including compute, storage, public IPv4, NAT if used and traffic. Reserve cleanup time.
 - The operator supplies the approved AMI, instance profile, SSM agent and outbound connectivity, scoped runner identity, Session Manager plugin, private transfer bucket and pinned transport dependencies and role. Test SSM readiness after EC2 creation. No inbound HTTP or SSH is needed.
 - Reuse approved Argo templates, or install their reviewed bundle and register aliases in the Controller profile with manual approval, reviewDigest, authorization and claim. Require typed output collection for Terraform and an Ansible profile qualified for both apply and removal. The NGINX and S3 Quickstarts do not include these lab profiles.
 
@@ -34,7 +34,7 @@ Replace example.org, the illustrative SHA, paths and aliases with approved bindi
 
 {{< quickstart-extra "web-vpc.yaml" >}}
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: web-vpc
@@ -61,7 +61,7 @@ spec:
 
 {{< quickstart-extra "web-ec2.yaml" >}}
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: web-ec2
@@ -99,7 +99,7 @@ spec:
 
 {{< quickstart-extra "web-nginx.yaml" >}}
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStack
 metadata:
   name: web-nginx
@@ -143,7 +143,7 @@ STACK=web-vpc
 Continuous starts the chain. DependencyBlocked is expected until the producer is ready with Fresh outputs. With the [private reviewer connection]({{< relref "/docs/eks-labs/s3" >}}#review), repeat this cycle per Pending attempt. Review CIDR, subnet and egress first. For web-ec2 verify the published IDs, one instance, approved AMI, encrypted disk and SSM profile. For web-nginx match the instance and page revision.
 
 ```bash
-kubectl iacstack status "$STACK" -n "$NS"
+kubectl get iacstack "$STACK" -n "$NS"
 PLAN_ID=$(kubectl -n "$NS" get iacstack "$STACK" -o json |
   jq -er '.status.execution | select(.approvalState=="Pending" and .workflowUID==.approval.workflowUID) | .approval.planID | select(length>0)')
 kubectl iacstack plan "$STACK" -n "$NS"

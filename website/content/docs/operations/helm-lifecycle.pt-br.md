@@ -4,6 +4,12 @@ description: Atualize ou reverta o controller e preserve as IaCStacks e o state.
 weight: 17
 ---
 
+## Antes de atualizar para a 0.9.2 {#upgrade-092}
+
+Em instalações novas, os sete recursos básicos e Composition opcional usam `v1beta1` para gravação. O Helm não atualiza CRDs existentes automaticamente. Confira `status.storedVersions`, clientes e políticas de admissão antes de planejar a mudança. O novo padrão não converte objetos antigos. Preserve as duas versões servidas e o histórico. Não reinstale CRDs somente alpha sobre dados beta. [Decisão e limites](https://github.com/iacstack/iac-stack-controller/blob/v0.9.2/docs/adr/0043-beta-new-installations.md).
+
+Os procedimentos abaixo são históricos.
+
 ## Da v0.9.0 para a v0.9.1 {#upgrade-091}
 
 1. **Atualize primeiro a [CLI v0.9.1]({{< relref "/docs/getting-started/install-cli#cli-091" >}}) e os outros leitores.** A CLI nova reconhece as duas versões. Em scripts, use `kubectl iacstack status NOME -n NAMESPACE -o json`. A tabela padrão mudou mesmo com pipes. Para consultar as chaves antigas, use `--legacy`.

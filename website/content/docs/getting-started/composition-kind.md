@@ -9,22 +9,24 @@ A team needs two services. The platform offers `web-pair` in a catalog. The team
 
 You will build the catalog from scratch, submit the request and then review the plans. Finally, change only NGINX and prove that HTTP Echo did not run again.
 
+Installation uses the OCI chart and the optional CRD from that same package. The checkout supplies the sample catalog, permissions, values and workflow. The runner downloads the generic scripts and modules at their pinned revisions.
+
 ## 1. Prepare a disposable Kind cluster {#plugin-download}
 
 **How to read the example:** `web-pair` is the reusable offer. `demo` is one team’s request. `echo` and `web` are the two parts of that request. You submit one YAML file but review two creation plans.
 
 Use Linux AMD64, Bash, local Docker, Kind v0.30.0, kubectl, Helm 3, Git, OpenSSL and sha256sum. You need internet access to fetch files, images and dependencies, but no cloud account.
 
-Open a terminal in an empty directory. [Install the v0.9.1 plugin]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Stay **in the same terminal** to keep the plugin on your PATH. Run the blocks in order and stop on any error.
+Open a terminal in an empty directory. [Install the v0.9.2 plugin]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Stay **in the same terminal** to keep the plugin on your PATH. Run the blocks in order and stop on any error.
 
-Confirm `kubectl-iacstack v0.9.1`. Fetch the exact revision of the [example](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition).
+Confirm `kubectl-iacstack v0.9.2`. Fetch the exact revision of the [example](https://github.com/iacstack/iac-stack-controller/tree/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition).
 
 ```bash
 kubectl iacstack version
 mkdir composition-lab
 cd composition-lab
 git init -q
-git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git e4df55e63a22cba70f7fb327d4b824e150b07840
+git fetch --depth 1 https://github.com/iacstack/iac-stack-controller.git be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c
 git checkout --detach FETCH_HEAD
 ```
 
@@ -45,19 +47,14 @@ Check for a `kind-pair-…` context and a default StorageClass. Use only sample 
 
 Argo Workflows runs the Terraform tasks. The Controller you install in step 4 decides when each Stack can proceed. Here you only register the sequence of tasks. Neither service in the offer will be created yet.
 
-Reuse the Kind [Terraform resources and workflow](https://github.com/iacstack/iac-stack-controller/tree/e4df55e63a22cba70f7fb327d4b824e150b07840/website/static/examples/terraform-nginx). The PVC keeps separate state for each Stack. The workflow expects `terraform` on PATH. The [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/e4df55e63a22cba70f7fb327d4b824e150b07840/examples/quickstart-composition/Dockerfile) uses the official 0.9.1 runner to download and verify Terraform 1.17.3. Load the image into Kind without pushing it to a registry.
-
-The `sed` command changes only the image reference in the local copy. The workflow keeps the same approval contract.
+The [Kind workflow](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/website/static/examples/v0.9.2/terraform-nginx/workflow.yaml) uses the official 0.9.2 runner to download and verify Terraform 1.17.3. The PVC keeps state separate for each Stack.
 
 ```bash
 helm install argo-workflows argo-workflows --repo https://argoproj.github.io/argo-helm \
   -n argo --create-namespace --wait
 cd examples/quickstart-composition
-docker build -t "composition-runner:$LAB" .
-kind load docker-image "composition-runner:$LAB" --name "$LAB"
 kubectl create -f ../../website/static/examples/terraform-nginx/resources.yaml
-sed "s|ghcr.io/iacstack/iacstack-runner-terraform:v0.8.5|composition-runner:$LAB|g" \
-  ../../website/static/examples/terraform-nginx/workflow.yaml > workflow.yaml
+cp ../../website/static/examples/v0.9.2/terraform-nginx/workflow.yaml workflow.yaml
 kubectl iacstack contract validate workflow.yaml
 kubectl create -f workflow.yaml
 ```
@@ -118,7 +115,9 @@ docker cp catalog "$LAB-control-plane:/var/local/web-offers/"
 kubectl create namespace iacstack-system
 kubectl create configmap web-catalog -n iacstack-system --from-file=catalog.json
 kubectl create -f requester.yaml
-kubectl create -f ../../charts/iacstack-controller/optional/iacstackcomposition.yaml
+VERSION=v0.9.2
+helm pull oci://ghcr.io/iacstack/charts/iacstack-controller --version "${VERSION#v}" --untar
+kubectl create -f iacstack-controller/optional/iacstackcomposition.yaml
 kubectl wait --for=condition=Established crd/iacstackcompositions.iacstack.io
 ```
 
@@ -127,9 +126,9 @@ kubectl wait --for=condition=Established crd/iacstackcompositions.iacstack.io
 The first file registers the Argo integration. The second turns on `composition.enabled` and limits observation to `iacstack-quickstart`. Wait for the Controller to advertise its capabilities and look for `web-pair` version `1.0.0` with `echo` and `web`.
 
 ```bash
-helm install iacstack oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.9.1 -n iacstack-system --wait \
-  -f ../../website/static/examples/terraform-nginx/values.yaml -f values.yaml
+helm install iacstack ./iacstack-controller \
+  -n iacstack-system --wait \
+  -f ../../website/static/examples/v0.9.2/terraform-nginx/values.yaml -f values.yaml
 kubectl wait -n iacstack-system configmap/iacstack-capabilities \
   --for=jsonpath='{.data.capabilities\.json}' --timeout=2m
 kubectl iacstack catalog list --catalog web-catalog -n iacstack-quickstart
@@ -146,10 +145,10 @@ cat request.yaml
 kubectl iacstack composition preview -f request.yaml --catalog web-catalog -n iacstack-quickstart
 ```
 
-The CLI generates this `request.yaml`. The `web-pair` offer has its own version (`1.0.0`) and takes no parameters.
+The CLI generates this `request.yaml`. The `web-pair` offer has its own version (`1.0.0`) and takes no parameters. The CLI emits the Composition as `iacstack.io/v1beta1`.
 
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackComposition
 metadata:
   name: demo
@@ -239,15 +238,15 @@ kubectl scale deployment/iacstack-demo -n iacstack-quickstart --replicas=5
 kubectl rollout status deployment/iacstack-demo -n iacstack-quickstart --timeout=2m
 kubectl wait -n iacstack-quickstart "iacstack/$WEB" \
   --for=jsonpath='{.status.execution.approval.pending}'=true --timeout=10m
-kubectl iacstack status "$WEB" -n iacstack-quickstart
+kubectl get iacstack "$WEB" -n iacstack-quickstart
 kubectl iacstack composition describe demo -n iacstack-quickstart
 ```
 
-Example `kubectl iacstack status` output with an abbreviated name and age omitted.
+Example `kubectl get iacstack` output with an abbreviated name.
 
 ```text
-NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION
-iacsc-web-…           Awaiting approval  Pending   Detected  Review plan
+NAME                  STATUS             APPROVAL  DRIFT     NEXT ACTION   AGE
+iacsc-web-…           Awaiting approval  Pending   Detected  Review plan   5m
 ```
 
 Look for `Detected` in the child’s `DRIFT` column. The Composition prioritizes the pending decision and shows `WaitingForApproval` with `web` as the next review. Check the new attempt.
@@ -280,7 +279,7 @@ kubectl wait -n iacstack-quickstart iacstackcomposition/demo \
   --for=jsonpath='{.status.phase}'=Ready --timeout=10m
 kill "$WATCH_PID"
 cat phases.log
-kubectl iacstack status "$WEB" -n iacstack-quickstart
+kubectl get iacstack "$WEB" -n iacstack-quickstart
 kubectl get deployments -n iacstack-quickstart
 kubectl get iacstack "$ECHO" -n iacstack-quickstart \
   -o jsonpath='{.metadata.uid} {.status.execution.sequence} {.status.execution.workflowUID}{"\n"}' > echo.after
@@ -293,12 +292,40 @@ In `phases.log`, look for `DriftDetected` with one ready Stack and one drifted S
 
 ## 8. Remove the lab {#cleanup}
 
-Keep any records you need. With `Retain`, deleting the request leaves resources in place. In this lab the services and state live inside Kind. Remove only the cluster from step 1 and the local image tagged for this session.
+Keep any records you need. With `Retain`, deleting the request leaves resources in place. In this lab the services and state live inside Kind. Remove only the cluster from step 1.
 
 ```bash
 test "$(kubectl config current-context)" = "kind-$LAB" && kind delete cluster --name "$LAB"
 kind get clusters
-docker image rm "composition-runner:$LAB"
 ```
 
 Confirm the lab name is gone and close the terminal to discard the session variables.
+
+## Optional · Follow a value through NGINX {#endpoint}
+
+After cleanup, repeat steps 1–6 in a new directory with curl and cmp. The two variants create the same Kubernetes names. In step 2, after copying `workflow.yaml` and **before** validation, select the [extended example](https://github.com/iacstack/iac-stack-controller/tree/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/extra).
+
+```bash
+cp extra/workflow.yaml extra/catalog.json extra/values.yaml .
+cp -R extra/catalog/web-pair/1.1.0 catalog/web-pair/
+```
+
+Use offer **1.1.0** instead of 1.0.0 from step 3 onward. Check its digest against the two new files. In the template, `bindings` maps the string `greeting` to the web Stack’s `spec.inputs.page`. In step 5 replace only the generation command.
+
+```bash
+printf '%s\n' '{"greeting":"Ola"}' > parameters.json
+kubectl iacstack composition generate demo --template web-pair --version 1.1.0 \
+  --parameters-file parameters.json --catalog web-catalog -n iacstack-quickstart > request.yaml
+```
+
+Check `parameters.greeting: Ola` in the request and review both plans as before. The [module](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/page/main.tf) writes `var.page` (`Ola`) to `index.html`. Its Terraform output `endpoint` uses the Service name. The web Stack selects only this public value with `spec.outputs: [endpoint]`. The extended workflow pipes `terraform output -json` into the execution result with `--collect-outputs`. After step 6, check the child.
+
+```bash
+kubectl get iacstack "$WEB" -n iacstack-quickstart \
+  -o jsonpath='{.spec.inputs.page} {.status.outputPublication.state} {.status.outputs.endpoint}{"\n"}'
+bash extra/check.sh "$WEB"
+```
+
+Expect `Ola Fresh http://iacstack-demo.iacstack-quickstart.svc:80/` and then `HTTP 200 Ola`. Public means readable in Stack status. The Service stays internal. The [script](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/quickstart-composition/extra/check.sh) requires a fresh matching endpoint, forwards the Service to localhost:18080 and compares the exact response body. Finish with step 8.
+
+`dependsOn` orders the Stacks. A consumer can use `inputRefs` to read a producer’s declared output. [Output Contracts V2]({{< relref "/docs/platform-090/impact" >}}) tracks impact. Here the script reads the child directly. The parent does not relay the endpoint.

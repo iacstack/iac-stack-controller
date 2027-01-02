@@ -33,7 +33,8 @@ kubectl iacstack approve queue-stack -n iacstack-quickstart --plan-id PLAN_ID
 
 ```bash
 kubectl wait -f queue-stack.yaml --for=jsonpath='{.status.execution.result}'=Destroyed --timeout=10m &&
-  kubectl iacstack status queue-stack -n iacstack-quickstart
+  kubectl get iacstack queue-stack -n iacstack-quickstart
+kubectl get iacstack queue-stack -n iacstack-quickstart -o jsonpath='{.status.execution.workflowUID}{" "}{.status.execution.reason}{" "}{.status.execution.closure}{"\n"}'
 ```
 
 Confirm `Verified` and `Confirmed` before deleting the intent.
@@ -66,7 +67,7 @@ aws eks delete-pod-identity-association --cluster-name "$EKS_CLUSTER" --associat
 If the controller and manifests are dedicated to this test, remove them after preserving evidence. Check that the `iacstack-quickstart` namespace and permissions are not shared.
 
 ```bash
-kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-eks/$ENGINE_NS/workflow.yaml
+kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/terraform-eks/$ENGINE_NS/workflow.yaml
 kubectl delete -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/terraform-eks/$ENGINE_NS/resources.yaml
 helm uninstall iacstack-controller -n iacstack-system
 ```

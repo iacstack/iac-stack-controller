@@ -5,7 +5,9 @@ description: "Request NGINX or HTTP Echo from the Backstage catalog and approve 
 weight: 12
 ---
 
-Run Backstage on Kind with **IaC Stack plugin 0.3.0** and **controller 0.8.5**. In the portal, pick a Golden Path, name your instance and review the generated `IaCStack`. In the terminal, send the intent to the cluster, inspect the plan and approve the run.
+**Compatibility under review.** Plugin 0.3.0 and Controller 0.9.2 have not been qualified together.
+
+Run Backstage on Kind with **IaC Stack plugin 0.3.0** and **controller 0.9.2**. In the portal, pick a Golden Path, name your instance and review the generated `IaCStack`. In the terminal, send the intent to the cluster, inspect the plan and approve the run.
 
 Start with **Terraform · NGINX**. You can try the other two examples in the same portal and cluster. Each Golden Path produces an independent stack.
 
@@ -17,7 +19,7 @@ Start with **Terraform · NGINX**. You can try the other two examples in the sam
 
 ## 1. Prepare Kind {#step-1}
 
-Use Linux/amd64, Bash, Docker with BuildKit, a recent Kind, kubectl, Helm 3+, Git, Python 3.9+ and [kubectl iacstack 0.8.5]({{< relref "/docs/getting-started/install-cli" >}}). Reserve local ports `3000`, `5556` and `7007`. You also need an **empty public GitHub repository** and access to push to it.
+Use Linux/amd64, Bash, Docker with BuildKit, a recent Kind, kubectl, Helm 3+, Git, Python 3.9+ and [kubectl iacstack 0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Reserve local ports `3000`, `5556` and `7007`. You also need an **empty public GitHub repository** and access to push to it.
 
 Use a disposable cluster and sample data. Runners can read stacks and create claims across namespaces. Anyone with access to Argo Workflows or Tekton review Secrets can read the plan.
 
@@ -38,12 +40,12 @@ Confirm `kind-iacstack-backstage`. Run the remaining commands from the root of t
 
 {{< engine-tabs >}}
 
-The [installer](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/install.sh) installs the engine and a single controller release. It builds the Ansible runner and applies the RBAC, volumes and workflows from both Quickstarts. Each intent selects `terraform-manual` or `ansible-manual` by name.
+The [installer](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/install-092.sh) installs the engine and a single controller release. It builds the Ansible runner and applies the RBAC, volumes and workflows from both Quickstarts. Each intent selects `terraform-manual` or `ansible-manual` by name.
 
 {{< engine-part "argo" >}}
 
 ```bash
-bash examples/backstage-kind/install.sh argo
+bash examples/backstage-kind/install-092.sh argo
 kubectl -n argo get workflowtemplates.argoproj.io
 ```
 
@@ -54,11 +56,11 @@ The [Argo values.yaml](https://github.com/iacstack/iac-stack-controller/blob/{{%
 {{< engine-part "tekton" >}}
 
 ```bash
-bash examples/backstage-kind/install.sh tekton
+bash examples/backstage-kind/install-092.sh tekton
 kubectl -n tekton get pipelines.tekton.dev
 ```
 
-The [Tekton values.yaml](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/tekton/values.yaml) points to both Pipelines in `tekton` and pins the digests of the specs admitted by Tekton Pipelines `v1.20.0`.
+The [Tekton values.yaml](https://github.com/iacstack/iac-stack-controller/blob/{{% quickstart-ref %}}/examples/backstage-kind/tekton/values-092.yaml) points to both Pipelines in `tekton` and pins the digests of the specs admitted by Tekton Pipelines `v1.20.0`.
 
 {{< engine-part "end" >}}
 
@@ -101,9 +103,11 @@ Keep the terminal open. Go to [IaC Stack in Backstage](http://localhost:3000/iac
 2. Enter `web` under **Instance name**. Confirm the `kind/iacstack-quickstart` destination and click **Preview files**.
 3. Expand `infra/kind/iacstack-quickstart/web-stack.yaml`. Check `web-stack`, `modules/terraform-nginx`, the module commit and `terraform-manual`.
 
+Use `apiVersion: iacstack.io/v1beta1` for the Stack. If the plugin emits alpha, change only this field in your local copy before pasting or in the PR before review. Verify the final YAML before syncing.
+
 The portal generates the manifest without access to the Kubernetes API. In this lab you sync it to Kind manually. Choose **one** of the following options.
 
-**With the preview**, open a second terminal in the clone root, confirm the context and run the second command. Paste only the displayed YAML, press Enter and then Ctrl+D.
+**With the preview**, open a second terminal in the clone root, confirm the context and run the second command. Paste only the reviewed YAML, press Enter and then Ctrl+D.
 
 ```bash
 kubectl config current-context
@@ -139,11 +143,14 @@ kubectl iacstack approve web-stack -n iacstack-quickstart --plan-id PLAN_ID
 
 ```bash
 kubectl wait -n iacstack-quickstart iacstack/web-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m &&
-  kubectl iacstack status web-stack -n iacstack-quickstart
+  kubectl get iacstack web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart -o jsonpath='{.status.execution.workflowUID}{" "}{.status.execution.reason}{" "}{.status.execution.closure}{"\n"}'
 kubectl get --raw /api/v1/namespaces/iacstack-quickstart/services/iacstack-demo:80/proxy/
 ```
 
-Look for `Verified`, `InSync` and the HTML for the “Managed by Terraform” page.
+The table shows `NAME  STATUS  APPROVAL  DRIFT  NEXT ACTION  AGE`.
+
+Look for `Verified`, `In sync` and the HTML for the “Managed by Terraform” page.
 
 {{< lab-example "Try Ansible and HTTP Echo in the same catalog" >}}
 

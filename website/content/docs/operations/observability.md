@@ -69,7 +69,7 @@ The probes report process health. To verify stack convergence, check the generat
 | --- | --- |
 | `iacstack_condition`, `iacstack_execution_phase` | Persisted condition and phase by stack. The current series has a value of 1. |
 | `iacstack_execution_active`, `iacstack_suspended`, `iacstack_observed_generation_current` | An unfinished recorded attempt, a suspended stack, and status for the current generation. Confirm Pod activity in Argo. |
-| `iacstack_drift_detected`, `iacstack_drift_observation_state` | In v0.9.1 the first series reports 1 for Detected and 0 for InSync. Unknown omits the first series. The second identifies the state. |
+| `iacstack_drift_detected`, `iacstack_drift_observation_state` | In v0.9.2 the first series reports 1 for Detected and 0 for InSync. Unknown omits the first series. The second identifies the state. |
 | `iacstack_drift_pending`, `iacstack_last_drift_timestamp_seconds` | Reported drift without confirmed convergence and the last detection time. A missing drift series means the state is unknown. |
 | `iacstack_last_check_timestamp_seconds`, `iacstack_last_success_timestamp_seconds`, `iacstack_execution_scheduled_timestamp_seconds`, `iacstack_retry_attempts` | Last completed attempt, last `Ready` result, scheduling time for the recorded attempt, and its retry number. |
 | `iacstack_active_executions`, `iacstack_blocked_executions`, `iacstack_resource_health_available` | Cache totals for unfinished attempts and stacks with `ReconcileBlocked` on the current generation, plus cache read availability. |

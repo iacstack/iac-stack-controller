@@ -7,7 +7,7 @@ Check the context, stack status and pods for the engine selected in the [EKS Qui
 
 ```bash
 kubectl config current-context
-kubectl iacstack status bucket-stack -n iacstack-quickstart
+kubectl get iacstack bucket-stack -n iacstack-quickstart
 kubectl iacstack steps bucket-stack -n iacstack-quickstart
 kubectl get pods,pvc -n "$ENGINE_NS"
 ```

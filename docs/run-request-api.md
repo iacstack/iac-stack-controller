@@ -67,8 +67,10 @@ Each key must already exist and be explicitly allowed. Preserve its JSON type. N
 
 A complete request shape is:
 
+Use Controller, CLI and CRDs v0.9.1 for this manifest. On 0.8.5 keep `iacstack.io/v1alpha1`.
+
 ```yaml
-apiVersion: iacstack.io/v1alpha1
+apiVersion: iacstack.io/v1beta1
 kind: IaCStackRunRequest
 metadata:
   name: install-a

@@ -1,0 +1,332 @@
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: terraform-manual
+  namespace: argo
+spec:
+  serviceAccountName: iacstack-runner
+  entrypoint: pipeline
+  securityContext:
+    runAsUser: 10001
+    runAsGroup: 10001
+    runAsNonRoot: true
+    fsGroup: 10001
+  arguments:
+    parameters:
+    - name: intent
+  volumes:
+  - name: backend
+    persistentVolumeClaim:
+      claimName: iacstack-kind-state
+  volumeClaimGC:
+    strategy: OnWorkflowCompletion
+  volumeClaimTemplates:
+  - metadata:
+      name: workspace
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+  templates:
+  - name: pipeline
+    steps:
+    - - name: plan
+        template: plan
+    - - name: change
+        template: change
+        when: '{{steps.plan.outputs.parameters.plan-action}} == apply'
+        arguments:
+          parameters:
+          - name: token
+            value: '{{steps.plan.outputs.parameters.plan-token}}'
+          - name: text
+            value: '{{steps.plan.outputs.parameters.preview}}'
+  - name: plan
+    activeDeadlineSeconds: '900'
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: WORK_DIR
+        value: /workspace
+      - name: BACKEND
+        value: pvc
+      - name: STATE_PVC
+        value: argo/iacstack-kind-state
+      - name: IAC_TOOL
+        value: terraform
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: backend
+        mountPath: /state
+      args:
+      - /workspace/tools/examples/quickstart-runtime/run.sh
+      - terraform
+      - /workspace/tools/scripts/runner/argo/plan.sh
+    outputs:
+      parameters:
+      - name: execution-binding
+        globalName: execution-binding
+        valueFrom:
+          path: /tmp/resolved-source
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+      - name: plan-action
+        valueFrom:
+          path: /tmp/plan-action
+      - name: plan-token
+        valueFrom:
+          path: /tmp/plan-token
+      - name: execution-progress
+        globalName: execution-progress
+        valueFrom:
+          path: /tmp/execution-state
+      - name: preview
+        valueFrom:
+          path: /workspace/review.txt
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Terraform-Plan
+    initContainers:
+    - name: git-init
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
+      command:
+      - git
+      args:
+      - init
+      - -q
+      - /workspace/tools
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+    - name: git-fetch
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
+      command:
+      - git
+      args:
+      - -C
+      - /workspace/tools
+      - fetch
+      - -q
+      - --depth
+      - '1'
+      - https://github.com/iacstack/iac-stack-controller.git
+      - 89e074cbd56dc54305954f6fcf54a60e645a43a9
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+    - name: checkout
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
+      command:
+      - git
+      args:
+      - -C
+      - /workspace/tools
+      - checkout
+      - 89e074cbd56dc54305954f6fcf54a60e645a43a9
+      - --
+      - scripts/runner
+      - scripts/terraform
+      - examples/quickstart-runtime
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+  - name: change
+    inputs:
+      parameters:
+      - name: token
+      - name: text
+    steps:
+    - - name: review
+        template: review
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          artifacts:
+          - name: text
+            raw:
+              data: '{{inputs.parameters.text}}'
+    - - name: manual-approval
+        template: approval
+        arguments:
+          parameters:
+          - name: iacstack-approval-request
+            value: '{{steps.review.outputs.parameters.envelope}}'
+    - - name: authorize
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+          - name: approval
+            value: '{{steps.manual-approval.outputs.parameters.approval}}'
+        template: authorize
+    - - name: apply
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+        template: apply
+        when: '{{steps.manual-approval.outputs.parameters.approval}} == Approve'
+  - name: review
+    inputs:
+      parameters:
+      - name: token
+      artifacts:
+      - name: text
+    steps:
+    - - name: announce
+        template: announce
+        arguments:
+          parameters:
+          - name: token
+            value: '{{inputs.parameters.token}}'
+    outputs:
+      parameters:
+      - name: envelope
+        valueFrom:
+          parameter: '{{steps.announce.outputs.parameters.envelope}}'
+      artifacts:
+      - name: plan-review-text
+        from: '{{inputs.artifacts.text}}'
+  - name: announce
+    inputs:
+      parameters:
+      - name: token
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: WORK_DIR
+        value: /workspace
+      args:
+      - /workspace/tools/scripts/runner/argo/review.sh
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+        readOnly: true
+    outputs:
+      parameters:
+      - name: envelope
+        globalName: approval-request
+        valueFrom:
+          path: /tmp/iacstack-approval-request
+  - name: approval
+    suspend:
+      duration: 1h
+    inputs:
+      parameters:
+      - name: approval
+        default: Reject
+        enum:
+        - Reject
+        - Approve
+      - name: iacstack-approval-request
+    outputs:
+      parameters:
+      - name: approval
+        valueFrom:
+          supplied: {}
+          default: Reject
+  - name: authorize
+    inputs:
+      parameters:
+      - name: token
+      - name: approval
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: APPROVAL
+        value: '{{inputs.parameters.approval}}'
+      args:
+      - /workspace/tools/scripts/runner/authorization.sh
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+        readOnly: true
+    outputs:
+      parameters:
+      - name: authorization-request
+        globalName: authorization-request
+        valueFrom:
+          path: /tmp/authorization-request
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Execution-Authorization
+  - name: apply
+    activeDeadlineSeconds: '900'
+    inputs:
+      parameters:
+      - name: token
+    container:
+      image: ghcr.io/iacstack/iacstack-runner-terraform:v0.9.2
+      command:
+      - bash
+      env:
+      - name: INTENT
+        value: '{{workflow.parameters.intent}}'
+      - name: WORKFLOW
+        value: '{{workflow.name}}'
+      - name: IACSTACK_WORKFLOW_UID
+        value: '{{workflow.uid}}'
+      - name: TOKEN
+        value: '{{inputs.parameters.token}}'
+      - name: WORK_DIR
+        value: /workspace
+      - name: BACKEND
+        value: pvc
+      - name: STATE_PVC
+        value: argo/iacstack-kind-state
+      volumeMounts:
+      - name: workspace
+        mountPath: /workspace
+      - name: backend
+        mountPath: /state
+      args:
+      - /workspace/tools/examples/quickstart-runtime/run.sh
+      - terraform
+      - /workspace/tools/scripts/terraform/apply.sh
+    outputs:
+      parameters:
+      - name: execution-result
+        globalName: execution-result
+        valueFrom:
+          path: /tmp/execution-result
+    metadata:
+      annotations:
+        workflows.argoproj.io/display-name: Terraform-Apply

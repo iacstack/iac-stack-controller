@@ -37,7 +37,7 @@ Confira primeiro o contexto. No Kind, espere `kind-iacstack-quickstart`. Em clus
 ```bash
 kubectl config current-context
 kubectl iacstack list -n iacstack-quickstart
-kubectl iacstack status web-stack -n iacstack-quickstart
+kubectl get iacstack web-stack -n iacstack-quickstart
 kubectl iacstack steps web-stack -n iacstack-quickstart
 kubectl iacstack artifacts web-stack -n iacstack-quickstart
 ```

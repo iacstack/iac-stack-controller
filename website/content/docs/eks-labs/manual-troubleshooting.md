@@ -7,8 +7,8 @@ weight: 14
 Use the same terminal. Confirm the recorded execution and step name. If a name repeats, select its `NODE_ID` with `--node`. Keep all output private.
 
 ```bash
-kubectl iacstack list -n platform-system
-kubectl iacstack status "$STACK" -n platform-system
+kubectl get iacstack -n platform-system
+kubectl get iacstack "$STACK" -n platform-system
 kubectl iacstack steps "$STACK" -n platform-system
 kubectl iacstack artifacts "$STACK" -n platform-system
 kubectl iacstack logs "$STACK" -n platform-system --step plan

@@ -11,7 +11,7 @@ O NGINX e o playbook acessam o mesmo PVC em um Kind de um nó. Um segundo volume
 
 ## 1. Prepare um Kind dedicado {#plugin-download}
 
-Use Docker, Kind, Bash, curl, Helm 3+, kubectl e o [plugin 0.8.5]({{< relref "/docs/getting-started/install-cli" >}}). Use uma pasta vazia, Kubernetes 1.28 ou superior e o mesmo terminal. Pare se um comando falhar.
+Use Docker, Kind, Bash, curl, Helm 3+, kubectl e o [plugin 0.9.2]({{< relref "/docs/getting-started/install-cli#cli-091" >}}). Use uma pasta vazia, Kubernetes 1.28 ou superior e o mesmo terminal. Pare se um comando falhar.
 
 ```bash
 kind create cluster --name iacstack-ansible --wait 2m
@@ -48,14 +48,17 @@ kubectl create namespace tekton
 
 ## 3. Monte o runner de exemplo {#step-3}
 
-Este [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/Dockerfile) combina **Ansible Runner 2.4.3**, **Ansible Core 2.21.7** e a CLI de execução 0.8.5. Use o Docker com BuildKit. A imagem é local. Você também pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
+Use um cluster de teste sem CRDs antigas. O Helm não atualiza CRDs existentes.
+
+Este [Dockerfile](https://github.com/iacstack/iac-stack-controller/blob/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/ansible-nginx/Dockerfile.092) combina **Ansible Runner 2.4.3**, **Ansible Core 2.21.7** e a CLI de execução 0.9.2. Use o Docker com BuildKit. A imagem é local. Você também pode [usar sua própria imagem e plugins]({{< relref "/docs/tutorials/custom-runner" >}}).
 
 O playbook usa apenas módulos `ansible.builtin`. Se o projeto declarar [requisitos adicionais]({{< relref "/docs/reference/ansible-argo" >}}#requirements), a etapa de plano os instala logo após o checkout.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/Dockerfile -o Dockerfile.ansible &&
-  docker build -t iacstack-ansible-runner:0.8.5 - < Dockerfile.ansible &&
-  kind load docker-image iacstack-ansible-runner:0.8.5 --name iacstack-ansible
+VERSION=v0.9.2
+curl -fsSL https://raw.githubusercontent.com/iacstack/iac-stack-controller/be29938a7e8e345ef6ac411cc7cc97bcc11fdf0c/examples/ansible-nginx/Dockerfile.092 -o Dockerfile.ansible &&
+  docker build -t iacstack-ansible-runner:"${VERSION#v}" - < Dockerfile.ansible &&
+  kind load docker-image iacstack-ansible-runner:"${VERSION#v}" --name iacstack-ansible
 ```
 
 ## 4. Instale o controller e o exemplo {#step-4}
@@ -68,18 +71,18 @@ Use somente projetos confiáveis e dados públicos. O runner pode ler stacks e c
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/argo/values.yaml
+  --version "${VERSION#v}" -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/argo/values.yaml
 kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/argo/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/argo/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/argo/workflow.yaml
 kubectl rollout status deployment/ansible-web -n argo --timeout=2m
 ```
 
-{{< lab-file "ansible-kind/argo/values.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/argo/values.yaml" >}}
 
 {{< lab-file "ansible-kind/argo/resources.yaml" >}}
 
-{{< lab-file "ansible-kind/argo/workflow.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/argo/workflow.yaml" >}}
 
 {{< engine-part "end" >}}
 
@@ -87,18 +90,18 @@ kubectl rollout status deployment/ansible-web -n argo --timeout=2m
 
 ```bash
 helm install iacstack-controller oci://ghcr.io/iacstack/charts/iacstack-controller \
-  --version 0.8.5 -n iacstack-system --create-namespace --wait \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/tekton/values.yaml
+  --version "${VERSION#v}" -n iacstack-system --create-namespace --wait \
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/tekton/values.yaml
 kubectl apply -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/tekton/resources.yaml \
-  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/tekton/workflow.yaml
+  -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/v0.9.2/ansible-kind/tekton/workflow.yaml
 kubectl rollout status deployment/ansible-web -n tekton --timeout=2m
 ```
 
-{{< lab-file "ansible-kind/tekton/values.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/tekton/values.yaml" >}}
 
 {{< lab-file "ansible-kind/tekton/resources.yaml" >}}
 
-{{< lab-file "ansible-kind/tekton/workflow.yaml" >}}
+{{< lab-file "v0.9.2/ansible-kind/tekton/workflow.yaml" >}}
 
 {{< engine-part "end" >}}
 
@@ -107,10 +110,10 @@ kubectl rollout status deployment/ansible-web -n tekton --timeout=2m
 A intenção aponta para o [playbook](https://github.com/iacstack/iac-stack-controller/blob/fd0e102696a45594bf64928359b0e491782e6b8e/examples/ansible-nginx/playbook.yml) e fornece o texto em `spec.inputs.message`.
 
 ```bash
-kubectl create -n iacstack-ansible -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/ansible-kind/stack.yaml
+kubectl create -n iacstack-ansible -f https://raw.githubusercontent.com/iacstack/iac-stack-controller/{{% quickstart-ref %}}/website/static/examples/beta/ansible-kind/stack.yaml
 ```
 
-{{< lab-file "ansible-kind/stack.yaml" >}}
+{{< lab-file "beta/ansible-kind/stack.yaml" >}}
 
 ## 6. Revise o check e aprove {#review}
 
@@ -134,8 +137,11 @@ O runner repete a checagem antes do claim e verifica a convergência após a esc
 
 ```bash
 kubectl wait -n iacstack-ansible iacstack/page-stack --for=jsonpath='{.status.execution.closure}'=Confirmed --timeout=10m &&
-  kubectl iacstack status page-stack -n iacstack-ansible
+  kubectl get iacstack page-stack -n iacstack-ansible
+kubectl get iacstack page-stack -n iacstack-ansible -o jsonpath='{.status.execution.workflowUID}{" "}{.status.execution.reason}{" "}{.status.execution.closure}{"\n"}'
 ```
+
+A tabela mostra `NAME  STATUS  APPROVAL  DRIFT  NEXT ACTION  AGE`.
 
 {{< lab-example "Opcional · Consulte os eventos do Ansible Runner" >}}
 

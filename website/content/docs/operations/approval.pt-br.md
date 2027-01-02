@@ -6,7 +6,7 @@ weight: 6
 
 Criar uma `IaCStack` ou pedir reconciliação nunca concede aprovação. O workflow define se pode aplicar direto, se aplica apenas quando a política permite ou se precisa esperar uma pessoa. Uma agenda ou pedido externo não pula essa decisão.
 
-**Na v0.9.1**, `Approved` significa que a decisão foi aceita. Se a entrega ainda estiver pendente, aguarde em vez de aprovar outra vez. `Awaiting authorization` indica que o workflow ainda espera autorização técnica para alterar o recurso. [Confira a decisão e o resultado separadamente]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
+**Na v0.9.2**, `Approved` significa que a decisão foi aceita. Se a entrega ainda estiver pendente, aguarde em vez de aprovar outra vez. `Awaiting authorization` indica que o workflow ainda espera autorização técnica para alterar o recurso. [Confira a decisão e o resultado separadamente]({{< relref "/docs/reference/operator-cli#operational-status" >}}).
 
 | Modo | Quem decide e onde |
 | --- | --- |

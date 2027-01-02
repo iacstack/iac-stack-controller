@@ -1,4 +1,4 @@
-iac_version: "v0.8.5"
+iac_version: "v0.9.2"
 iac_home_identity: "Kubernetes-native infrastructure orchestration"
 iac_home_headline: "Your control plane for infrastructure as code"
 iac_home_summary: "Reuse your modules, playbooks and scripts on Kubernetes. Start with one workflow and add approvals, continuous reconciliation and observability at your own pace."

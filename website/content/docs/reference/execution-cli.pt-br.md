@@ -171,7 +171,7 @@ Nunca faça apply se o claim retornar código diferente de zero. Claim não é a
 
 ### Como o Tekton entrega os mesmos dados
 
-Os [exemplos Tekton]({{< relref "/docs/reference/tekton-roles" >}}) usam `pipelineRef` com o digest da Pipeline admitida. A Task de plano recebe `intent`, `workflow` e `uid` como parâmetros. Os [scripts do runner](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts/runner/tekton) fazem a entrega.
+Os [exemplos Tekton]({{< relref "/docs/reference/tekton-roles" >}}) usam `pipelineRef` com o digest da Pipeline admitida. A Task de plano recebe `intent`, `workflow` e `uid` como parâmetros. Os [scripts do runner](https://github.com/iacstack/iac-stack-controller/tree/89e074cbd56dc54305954f6fcf54a60e645a43a9/scripts/runner/tekton) fazem a entrega.
 
 1. `plan.sh` grava `decision` e `plan-id`. Em caso de mudança, gera a revisão e o pedido de aprovação.
 2. `publish.sh` cria o Secret imutável da revisão quando necessário. `signal.sh` publica o resultado `signal` com a identidade, a resolução, a decisão e as referências da revisão, se houver.

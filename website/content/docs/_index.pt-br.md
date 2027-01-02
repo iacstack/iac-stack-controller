@@ -16,7 +16,7 @@ O IaC Stack é um plano de controle para infraestrutura como código no Kubernet
 
 **[Sua primeira Composition no Kind]({{< relref "/docs/getting-started/composition-kind" >}}).** A plataforma define uma oferta com HTTP Echo e NGINX. Você envia um pedido e acompanha as duas Stacks. Depois, muda as réplicas do NGINX de duas para cinco e confere a correção sem reexecutar o Echo.
 
-[Leia os status da v0.9.1]({{< relref "/docs/reference/operator-cli#operational-status" >}}) · [Consulte o impacto de uma saída]({{< relref "/docs/platform-090/impact" >}}) · [Atualize da 0.9.0]({{< relref "/docs/operations/helm-lifecycle#upgrade-091" >}})
+[Leia os status da v0.9.2]({{< relref "/docs/reference/operator-cli#operational-status" >}}) · [Consulte o impacto de uma saída]({{< relref "/docs/platform-090/impact" >}}) · [Atualize da 0.9.0]({{< relref "/docs/operations/helm-lifecycle#upgrade-092" >}})
 
 ## Reaproveite suas automações
 

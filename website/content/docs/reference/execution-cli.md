@@ -171,7 +171,7 @@ Never apply when claim exits nonzero. A claim is not a human approval or an infr
 
 ### How Tekton delivers the same data
 
-The [Tekton examples]({{< relref "/docs/reference/tekton-roles" >}}) use `pipelineRef` with the digest of the admitted Pipeline. The planning Task receives `intent`, `workflow` and `uid` as parameters. The [runner scripts](https://github.com/iacstack/iac-stack-controller/tree/5123a9127b85f82a4cc05403095db8d275a4002f/scripts/runner/tekton) handle delivery.
+The [Tekton examples]({{< relref "/docs/reference/tekton-roles" >}}) use `pipelineRef` with the digest of the admitted Pipeline. The planning Task receives `intent`, `workflow` and `uid` as parameters. The [runner scripts](https://github.com/iacstack/iac-stack-controller/tree/89e074cbd56dc54305954f6fcf54a60e645a43a9/scripts/runner/tekton) handle delivery.
 
 1. `plan.sh` writes `decision` and `plan-id`. For a change it prepares the review and approval request.
 2. `publish.sh` creates the immutable review Secret when needed. `signal.sh` publishes the `signal` result with identity, resolution, decision and any review references.

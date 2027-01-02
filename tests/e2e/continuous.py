@@ -34,7 +34,7 @@ def submit(lab, name, overrides=None, denied=False):
     spec = {"stackRef": {key: meta[key] for key in ("name", "uid", "generation")}}
     if overrides:
         spec["runtimeOverrides"] = overrides
-    obj = {"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackRunRequest",
+    obj = {"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackRunRequest",
            "metadata": {"namespace": STACKS, "name": name}, "spec": spec}
     actor = ("--as=system:serviceaccount:default:default",) if denied else ()
     result = lab.kubectl(*actor, "create", "-f", "-", "-o", "json", data=json.dumps(obj), check=not denied)

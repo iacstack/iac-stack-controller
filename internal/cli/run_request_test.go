@@ -13,13 +13,13 @@ import (
 	"testing"
 )
 
-const individualStackJSON = `{"apiVersion":"iacstack.io/v1alpha1","kind":"IaCStack","metadata":{"name":"stack","namespace":"team","uid":"stack-uid","generation":3,"annotations":{"iacstack.io/revision":"rev-3","private":"PRIVATE"}},"spec":{"inputs":{"base":"PRIVATE"}},"status":{"claim":{"authorization":"PRIVATE"}}}`
+const individualStackJSON = `{"apiVersion":"iacstack.io/v1beta1","kind":"IaCStack","metadata":{"name":"stack","namespace":"team","uid":"stack-uid","generation":3,"annotations":{"iacstack.io/revision":"rev-3","private":"PRIVATE"}},"spec":{"inputs":{"base":"PRIVATE"}},"status":{"claim":{"authorization":"PRIVATE"}}}`
 
 func individualRequestJSON(name, namespace string, spec map[string]any, status map[string]any) string {
 	if spec == nil {
 		spec = map[string]any{"stackRef": map[string]any{"name": "stack", "uid": "stack-uid", "generation": 3, "revisionAnnotation": "rev-3"}, "runtimeOverrides": map[string]any{"instance_id": "local-b"}}
 	}
-	data, _ := json.Marshal(map[string]any{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackRunRequest",
+	data, _ := json.Marshal(map[string]any{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackRunRequest",
 		"metadata": map[string]any{"name": name, "namespace": namespace, "uid": "request-uid", "generation": 1, "annotations": map[string]any{"actor": "PRIVATE"}}, "spec": spec, "status": status})
 	return string(data)
 }
@@ -51,7 +51,7 @@ func (f *individualCLI) kube(_ context.Context, in io.Reader, out io.Writer, arg
 			return f.createErr
 		}
 		var data map[string]any
-		if json.Unmarshal(body, &data) != nil {
+		if json.Unmarshal(body, &data) != nil || data["apiVersion"] != "iacstack.io/v1beta1" {
 			f.t.Fatal("invalid submitted JSON")
 		}
 		metadata := data["metadata"].(map[string]any)

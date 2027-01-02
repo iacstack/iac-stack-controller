@@ -15,13 +15,15 @@ class BetaContract(unittest.TestCase):
     def test_all_served_schemas(self):
         sources = list((ROOT / "config/crd").glob("*.yaml"))
         self.assertEqual(len(sources), 7)
-        for source in sources:
-            self.assertEqual(source.read_bytes(), (CHART / "crds" / source.name).read_bytes())
+        optional = ROOT / "config/optional/iacstackcomposition.yaml"
+        self.assertFalse((CHART / "crds" / optional.name).exists())
+        for source in sources + [optional]:
+            self.assertEqual(source.read_bytes(), (CHART / ("optional" if source == optional else "crds") / source.name).read_bytes())
             a, b = yaml.safe_load(source.read_text())["spec"]["versions"]
             self.assertEqual((a["name"], a["storage"], b["name"], b["storage"]),
-                             ("v1alpha1", True, "v1beta1", False))
+                             ("v1alpha1", False, "v1beta1", True))
             self.assertTrue(a["served"] and b["served"])
-            self.assertEqual(dict(a, name=b["name"], storage=False), b)
+            self.assertEqual(dict(a, name=b["name"], storage=True), b)
 
     @unittest.skipUnless(shutil.which("helm"), "requires Helm")
     def test_default_and_upgrade(self):

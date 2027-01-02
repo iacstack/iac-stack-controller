@@ -10,6 +10,7 @@ import (
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	execengine "github.com/iacstack/iac-stack-controller/internal/execution"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -47,12 +48,12 @@ func equal(a, b any) bool                     { return canonical(a) == canonical
 func StackObject() *unstructured.Unstructured { return stackObject() }
 func stackObject() *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
-	o.SetGroupVersionKind(api.StackGVK)
+	o.SetGroupVersionKind(beta.IaCStackGVK)
 	return o
 }
 func stackList() *unstructured.UnstructuredList {
 	o := &unstructured.UnstructuredList{}
-	o.SetGroupVersionKind(api.StackListGVK)
+	o.SetGroupVersionKind(beta.IaCStackListGVK)
 	return o
 }
 func specOf(o *unstructured.Unstructured) (api.StackSpec, error) {

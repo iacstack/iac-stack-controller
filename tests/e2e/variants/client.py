@@ -13,7 +13,7 @@ import live as v
 import parents
 from rfc_kind import NS, apply, command, get, install, k, run, wait
 
-API = f"/apis/iacstack.io/v1alpha1/namespaces/{NS}/iacstackcompositions"
+API = f"/apis/iacstack.io/v1beta1/namespaces/{NS}/iacstackcompositions"
 ROOT = l.D / "requests"
 
 
@@ -47,7 +47,7 @@ def permission(user, name, rules):
 
 def allowed(caps, rev, now):
     until = datetime.fromisoformat(caps["readyUntil"].replace("Z", "+00:00"))
-    return (caps["controllerVersion"] == "v0.9.0" and caps.get("composition") == "v1alpha1"
+    return (caps["controllerVersion"] == "v0.9.2" and caps.get("composition") == "v1beta1"
             and caps.get("catalog") == "v1" and caps.get("history") == "disabled" and caps.get("outputContracts") == "v2" and caps["configRevision"] == rev
             and now < until <= now + timedelta(seconds=181))
 
@@ -70,7 +70,7 @@ def requests():
     assert not allowed(caps, "stale-revision", now)
     offer = next(r for r in index["entries"] if r["name"] == "bundle")
     ref = {key: offer[key] for key in ("name", "version", "digest")}
-    base = dict(apiVersion="iacstack.io/v1alpha1", kind="IaCStackComposition",
+    base = dict(apiVersion="iacstack.io/v1beta1", kind="IaCStackComposition",
                 spec=dict(templateRef=ref, suspend=False, parameters=dict(message="served-by-kind")))
     gitops = dict(base, metadata=dict(namespace=NS, name="from-git"))
     direct = dict(base, metadata=dict(namespace=NS, name="from-api"))

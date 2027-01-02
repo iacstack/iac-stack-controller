@@ -248,3 +248,11 @@ For a trusted destination read the named `iacstack-capabilities` ConfigMap in th
 ## Development projections
 
 Existing v1alpha1 resources keep the same operations. Read optional status.execution.reviewBinding and status.driftObservation using the [consumer compatibility rules](design/rfc-011-consumer-compatibility.md). Never infer a permission, duration or successful closure from an omitted projection. See the [offline kit](../examples/orchestration/v1/README.md).
+
+## v0.9.2 candidate · new installations only
+
+Use `iacstack.io/v1beta1` for all seven core resources and the optional [Composition CRD](../config/optional/iacstackcomposition.yaml). Beta is the preferred and only storage version. Alpha remains served. Review [installation and upgrade limits](adr/0043-beta-new-installations.md) before testing. This candidate is unpublished.
+
+### Instalações novas
+
+Na candidata 0.9.2, use `iacstack.io/v1beta1` para os sete recursos básicos e para Composition, que continua opcional. Use CLI, Controller e chart da mesma candidata. Instale a CRD opcional antes de habilitar Composition. A descoberta prefere beta e apenas beta armazena novas gravações. Alpha continua disponível. Confira `status.storedVersions` nas CRDs instaladas. O Helm não atualiza CRDs existentes automaticamente. Instalações anteriores precisam de avaliação própria de atualização e recuperação. Não apague as CRDs nem o histórico de versões. A 0.9.1 publicada continua inalterada.

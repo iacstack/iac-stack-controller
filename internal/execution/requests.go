@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 
-	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
 func Object(kind string) *unstructured.Unstructured {
 	o := &unstructured.Unstructured{}
-	o.SetGroupVersionKind(api.GroupVersion.WithKind(kind))
+	o.SetGroupVersionKind(beta.GroupVersion.WithKind(kind))
 	return o
 }
 

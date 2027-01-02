@@ -23,7 +23,7 @@ func fixture(engine string) (*unstructured.Unstructured, Data, Data, Data) {
 	r := Data{"workflowUID": g.WorkflowUID, "intent": i, "workflow": id.Workflow, "intentHash": id.IntentHash, "sequence": int64(3), "integration": Data{"engine": engine, "namespace": "exec"}, "phase": "Waiting", "approvalState": "Pending", "approval": gate, "closure": "Active"}
 	c := Data{"type": "ExecutionWaiting", "status": "True", "observedGeneration": int64(2), "reason": "Waiting"}
 	st := Data{"execution": r, "observedGeneration": int64(2), "conditions": []any{c}}
-	s := &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack", "metadata": Data{"uid": "stack-uid", "name": "web", "namespace": "team", "generation": int64(2)}, "status": st}}
+	s := &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack", "metadata": Data{"uid": "stack-uid", "name": "web", "namespace": "team", "generation": int64(2)}, "status": st}}
 	r["reviewBinding"] = ex.ReviewBinding(s, r, now)
 	return s, st, r, c
 }

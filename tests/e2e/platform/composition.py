@@ -71,7 +71,7 @@ def catalog(cfg):
 
     def available():
         caps = json.loads(get("cm", "iacstack-capabilities").get("data", {}).get("capabilities.json", "{}"))
-        return caps.get("composition") == "v1alpha1" and caps["configRevision"] == cfg["configRevision"]
+        return caps.get("composition") == "v1beta1" and caps["configRevision"] == cfg["configRevision"]
 
     wait(available, 110)
     print("PASS capability discovery", commit)
@@ -97,6 +97,7 @@ def generate(name, template):
     params.write_text(json.dumps(dict(message="initial")))
     doc = json.loads(cli("composition", "generate", name, "--template", template, *common,
                          "--parameters-file", str(params), "-o", "json"))
+    assert doc["apiVersion"] == "iacstack.io/v1beta1" and doc["kind"] == "IaCStackComposition"
     file.write_text(json.dumps(doc))
     view = json.loads(cli("composition", "preview", "-f", str(file), "--catalog", AUDIENCE, "-o", "json"))
     assert view["templateRef"]["digest"] == ref["digest"] and view["items"] == ref["childIDs"]

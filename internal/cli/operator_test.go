@@ -27,7 +27,7 @@ type operatorFixture struct {
 
 func makeOperatorFixture(t *testing.T) *operatorFixture {
 	t.Helper()
-	stack := `{"apiVersion":"iacstack.io/v1alpha1","kind":"IaCStack","metadata":{"name":"stack","namespace":"team","uid":"stack-uid","generation":1},"status":{"execution":{"workflow":"work","workflowUID":"wf-uid","intent":{"generation":1},"integration":{"namespace":"workflows"},"approval":{"uid":"stack-uid","generation":1,"execution":"execution-id","workflow":"work","workflowUID":"wf-uid","nodeID":"n-gate","artifactNodeID":"n-1","planID":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","artifact":"review","pending":true,"expiresAt":"EXPIRY"}}}}`
+	stack := `{"apiVersion":"iacstack.io/v1beta1","kind":"IaCStack","metadata":{"name":"stack","namespace":"team","uid":"stack-uid","generation":1},"status":{"execution":{"workflow":"work","workflowUID":"wf-uid","intent":{"generation":1},"integration":{"namespace":"workflows"},"approval":{"uid":"stack-uid","generation":1,"execution":"execution-id","workflow":"work","workflowUID":"wf-uid","nodeID":"n-gate","artifactNodeID":"n-1","planID":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","artifact":"review","pending":true,"expiresAt":"EXPIRY"}}}}`
 	return &operatorFixture{
 		t:         t,
 		namespace: "team",
@@ -135,9 +135,10 @@ func TestOperatorIdentityAndLegacyApproval(t *testing.T) {
 			t.Fatal(err)
 		}
 		var approval struct {
-			Spec map[string]any
+			APIVersion string
+			Spec       map[string]any
 		}
-		if err := json.Unmarshal([]byte(f.created), &approval); err != nil || approval.Spec["workflowUID"] != "wf-uid" || approval.Spec["planID"] != "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" || approval.Spec["decision"] != "Approve" {
+		if err := json.Unmarshal([]byte(f.created), &approval); err != nil || approval.APIVersion != "iacstack.io/v1beta1" || approval.Spec["workflowUID"] != "wf-uid" || approval.Spec["planID"] != "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" || approval.Spec["decision"] != "Approve" {
 			t.Fatalf("bad explicit approval: %q (%v)", f.created, err)
 		}
 	})

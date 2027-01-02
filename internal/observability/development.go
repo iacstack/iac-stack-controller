@@ -7,6 +7,7 @@ import (
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	"github.com/prometheus/client_golang/prometheus"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -86,7 +87,7 @@ func (c *CheckRequestCollector) Collect(ch chan<- prometheus.Metric) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	list := &unstructured.UnstructuredList{}
-	list.SetGroupVersionKind(api.GroupVersion.WithKind("IaCStackCheckRequestList"))
+	list.SetGroupVersionKind(beta.GroupVersion.WithKind("IaCStackCheckRequestList"))
 	if err := c.reader.List(ctx, list, client.InNamespace(c.namespace)); err != nil {
 		return
 	}

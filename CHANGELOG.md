@@ -2,6 +2,10 @@
 
 Notable changes are recorded here. Releases use Semantic Versioning; prereleases do not guarantee a stable API.
 
+## v0.9.2 — Unreleased candidate
+
+- New installations serve alpha and beta for the seven core CRDs and optional Composition. Kubernetes prefers and stores beta. Use the matching CLI and Controller. Existing installations need a separate upgrade review. See [ADR 0043](docs/adr/0043-beta-new-installations.md).
+
 ## Unreleased
 
 ### 0.9.0 candidate

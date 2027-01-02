@@ -1,0 +1,16 @@
+controller:
+  watchAllNamespaces: true
+
+workflows:
+  - name: ansible-manual
+    engine: tekton
+    namespace: tekton
+    serviceAccountName: ansible-runner
+    contract:
+      authorization: true
+      controllerClaim: true
+      reviewDigest: true
+    pipelineRef:
+      name: ansible-manual
+      # SHA-256 of the Pipeline spec admitted by Tekton v1.20.0.
+      sha256: "4053c74b8f604bcb4692e8fac26ffd595191a8f8899bd9f8f7df2119eaf60095"

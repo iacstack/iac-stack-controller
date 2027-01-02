@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verifica o contrato v1alpha1 e o transporte da pipeline."""
+"""Verifica o contrato v1beta1 e o transporte da pipeline."""
 
 import importlib.util
 import tempfile
@@ -19,7 +19,7 @@ class IaCStackContractTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         crd = yaml.safe_load(CRD.read_text(encoding="utf-8"))
-        cls.schema = crd["spec"]["versions"][0]["schema"]["openAPIV3Schema"]
+        cls.schema = next(v for v in crd["spec"]["versions"] if v["name"] == "v1beta1" and v["served"] and v["storage"])["schema"]["openAPIV3Schema"]
         Draft7Validator.check_schema(cls.schema)
         spec = cls.schema["properties"]["spec"]
         for fields in (spec, spec["properties"]["sourceRef"], spec["properties"]["lifecycle"]):

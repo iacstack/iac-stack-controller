@@ -126,7 +126,7 @@ def exercise(cfg):
     first = l.done(name)
     ids = v.served_objects(name)
     assert len(ids) == 7
-    print("storage v1alpha1", json.dumps(ids, sort_keys=True))
+    print("storage v1beta1", json.dumps(ids, sort_keys=True))
     results = [v.test_case(roundtrip), v.test_case(old_client, name), v.test_case(downgrade, cfg)]
     assert run(name)["workflowUID"] == first["workflowUID"]
     assert all(results)

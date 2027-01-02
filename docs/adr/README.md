@@ -55,3 +55,5 @@ New design work starts by reading related records and identifying constraints th
 - [ADR 0040 — Review a single native Controller 0.9.0 build on GitHub](0040-controller-090-hosted.md) — Proposed for v0.9.0 only
 - [ADR 0041 — Independent native pairs for Controller 0.9.0](0041-controller-090-platforms.md) — Proposed for v0.9.0 only
 - [ADR 0042 — Operational status and evidence](0042-operational-status.md) — Proposed for v0.9.1
+
+- [ADR 0043 — Beta by default on new installations](0043-beta-new-installations.md) — Accepted for local v0.9.2 development

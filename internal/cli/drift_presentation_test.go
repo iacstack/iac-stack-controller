@@ -22,7 +22,7 @@ func driftFixture(condition, reason string, extras map[string]any, execFields ma
 		status[key] = val
 	}
 	data, _ := json.Marshal(map[string]any{
-		"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack",
+		"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack",
 		"metadata": map[string]any{"namespace": "team", "name": "stack", "uid": "stack-uid", "generation": 1},
 		"status":   status,
 	})

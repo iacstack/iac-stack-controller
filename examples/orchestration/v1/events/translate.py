@@ -22,7 +22,7 @@ def normalize(event):
 def request(stack, route, name):
     meta, status = stack["metadata"], stack["status"]
     caps = status["capabilities"]
-    if (stack["apiVersion"] not in ("iacstack.io/v1beta1", "iacstack.io/v1alpha1") or stack["kind"] != "IaCStack"
+    if (stack["apiVersion"] not in ("iacstack.io/v1alpha1", "iacstack.io/v1beta1") or stack["kind"] != "IaCStack"
             or (meta["namespace"], meta["name"], meta["uid"]) != (route["namespace"], route["name"], route["uid"])
             or meta.get("deletionTimestamp") or stack["spec"].get("suspend")
             or stack["spec"].get("reconciliation", {}).get("mode") == "OnDemand"

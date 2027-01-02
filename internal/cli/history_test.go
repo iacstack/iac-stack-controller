@@ -40,7 +40,7 @@ func historyFixture(t *testing.T, engine string) *retainedFixture {
 	meta := hMap{"name": req.Workflow, "uid": "native-uid", "namespace": "workflows"}
 	spec := hMap{"serviceAccountName": "runner", "workflowTemplateRef": hMap{"name": "manual"}, "arguments": hMap{"parameters": []any{hMap{"name": "intent", "value": string(wire)}}}}
 	x := hMap{"namespace": "workflows", "templateRef": "manual", "serviceAccountName": "runner", "intent": "intent", "state": "state", "authorization": "authorization", "result": "result", "resolvedSource": "source"}
-	stack := hMap{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack", "metadata": hMap{"name": "stack", "namespace": "team", "uid": "stack-uid"}, "status": hMap{"execution": hMap{"workflow": "current", "workflowUID": "current-uid", "sequence": 3, "integration": x}}}
+	stack := hMap{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack", "metadata": hMap{"name": "stack", "namespace": "team", "uid": "stack-uid"}, "status": hMap{"execution": hMap{"workflow": "current", "workflowUID": "current-uid", "sequence": 3, "integration": x}}}
 	meta["labels"] = hMap{"iacstack.io/stack-name": "stack", "iacstack.io/stack-namespace": "team", "iacstack.io/stack-uid": "stack-uid", "iacstack.io/workflow": "iacstack"}
 	step := hMap{"type": "Pod", "phase": "Failed", "name": req.Workflow + ".plan", "displayName": "plan", "id": "node", "outputs": hMap{"artifacts": []any{hMap{"name": "review"}}}}
 	run := hMap{"apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow", "metadata": meta, "spec": spec, "status": hMap{"phase": "Failed", "nodes": hMap{"node": step}}}

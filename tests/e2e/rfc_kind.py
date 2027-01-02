@@ -15,7 +15,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples/tekton"
 NS, EXEC = "production", "iacstack-execution"
-API = "iacstack.io/v1alpha1"
+API = "iacstack.io/v1beta1"
 
 
 def command(*args, data=None, fail=True):
@@ -457,6 +457,7 @@ def negative(name):
 def infrastructure(profile):
     name = "compose-" + profile + os.environ.get("SUFFIX", "")
     stack = yaml.safe_load((ROOT / "website/static/examples/quickstart/stack.yaml").read_text())
+    stack["apiVersion"] = "iacstack.io/v1beta1"
     stack["metadata"].update(namespace=NS, name=name)
     stack["spec"]["workflowRef"]["name"] = profile
     stack["spec"]["sourceRef"]["version"] = "1cb0b8cf6fba47fd7e514285cee0a7ad6bbb723d"

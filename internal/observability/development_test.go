@@ -25,7 +25,7 @@ func (f checkCacheFailure) List(ctx context.Context, l client.ObjectList, opts .
 func TestContractProjections(t *testing.T) {
 	const opening = "2026-01-01T00:00:00Z"
 	run := Data{"intent": Data{"uid": "s", "generation": int64(1)}, "integration": Data{"templateRef": "legacy"}, "retryEligible": false, "nextAllowedWindow": opening}
-	s := &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack", "metadata": Data{"namespace": "team", "name": "one", "uid": "s", "generation": int64(1)}, "status": Data{"execution": run, "conditions": []any{Data{"type": "ExecutionWaiting", "status": "True", "observedGeneration": int64(1)}}}}}
+	s := &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack", "metadata": Data{"namespace": "team", "name": "one", "uid": "s", "generation": int64(1)}, "status": Data{"execution": run, "conditions": []any{Data{"type": "ExecutionWaiting", "status": "True", "observedGeneration": int64(1)}}}}}
 	h := Health{Stack: "one", Namespace: "team", Current: true, Condition: "ExecutionWaiting", Reason: "WaitingForDriftRemediationWindow"}
 	health := NewHealthCollector(nil, "team")
 	health.DriftConfigured = func(*unstructured.Unstructured) (bool, bool) { return true, true }
@@ -68,7 +68,7 @@ func TestContractProjections(t *testing.T) {
 }
 
 func TestCheckRequestCacheAvailability(t *testing.T) {
-	q := &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStackCheckRequest", "metadata": Data{"namespace": "team", "name": "private"}, "status": Data{"phase": "not-a-phase"}}}
+	q := &unstructured.Unstructured{Object: Data{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStackCheckRequest", "metadata": Data{"namespace": "team", "name": "private"}, "status": Data{"phase": "not-a-phase"}}}
 	reader := fake.NewClientBuilder().WithScheme(runtime.NewScheme()).WithObjects(q).Build()
 	for i, r := range []client.Reader{reader, checkCacheFailure{reader}, unavailableRequests{}} {
 		reg := prometheus.NewRegistry()

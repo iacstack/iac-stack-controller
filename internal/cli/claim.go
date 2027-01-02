@@ -11,6 +11,7 @@ import (
 	"time"
 
 	api "github.com/iacstack/iac-stack-controller/api/v1alpha1"
+	beta "github.com/iacstack/iac-stack-controller/api/v1beta1"
 	"github.com/iacstack/iac-stack-controller/internal/execution"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -47,7 +48,7 @@ func inClusterStacks(namespace string) (stackStatusClient, error) {
 }
 
 func (s restStacks) stackPath(name string) []string {
-	return []string{"apis", api.GroupVersion.Group, api.GroupVersion.Version, "namespaces", s.namespace, "iacstacks", name}
+	return []string{"apis", beta.GroupVersion.Group, beta.GroupVersion.Version, "namespaces", s.namespace, "iacstacks", name}
 }
 
 func (s restStacks) Get(ctx context.Context, name string) (*unstructured.Unstructured, error) {

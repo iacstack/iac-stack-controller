@@ -345,7 +345,7 @@ func TestVariantCommittedChild(t *testing.T) {
 	raw := published.Data["capabilities.json"]
 	var caps M
 	must(json.Unmarshal([]byte(raw), &caps))
-	if caps["history"] != "disabled" || caps["composition"] != "v1alpha1" || caps["catalog"] != "v1" || caps["outputContracts"] != "v2" {
+	if caps["history"] != "disabled" || caps["composition"] != "v1beta1" || caps["catalog"] != "v1" || caps["outputContracts"] != "v2" {
 		t.Fatal(raw)
 	}
 	if dest := os.Getenv("IACSTACK_CAPABILITIES_FIXTURE"); dest != "" {

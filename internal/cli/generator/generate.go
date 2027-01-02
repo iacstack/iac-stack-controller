@@ -14,7 +14,7 @@ import (
 const example = "examples/stack.example.yaml"
 
 func stack(c object) object {
-	return object{"apiVersion": "iacstack.io/v1alpha1", "kind": "IaCStack", "metadata": object{"name": "example"},
+	return object{"apiVersion": "iacstack.io/v1beta1", "kind": "IaCStack", "metadata": object{"name": "example"},
 		"spec": object{"workflowRef": object{"name": c["name"]},
 			"reconciliation": object{"mode": "OnDemand"}, "lifecycle": object{"deletionPolicy": "Retain"},
 			"inputs":    object{"label": "007", "enabled": false, "size": 0},
